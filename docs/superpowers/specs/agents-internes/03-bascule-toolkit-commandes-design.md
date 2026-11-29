@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "bascule-toolkit-commandes"
 goal: "Écrire ou réécrire sur les outils de l'app les sept autres commandes CRM des skills freelance, au contrat des jobs d'agent-os."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "none"
 execution: "inline"
