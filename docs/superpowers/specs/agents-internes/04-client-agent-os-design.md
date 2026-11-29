@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "client-agent-os"
 goal: "Donner à l'app un client typé de l'API interne d'agent-os et un relais SSE authentifié vers le navigateur."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -36,7 +36,8 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/server/agent-os/client.integration.test.ts`, `src/server/agent-os/events.integration.test.ts`, `src/server/agent-os/errors.test.ts`
 - **À créer** : `src/lib/agent-os/run-events.ts` (format d'événements du portfolio, partagé avec le navigateur), `src/lib/agent-os/run-events.test.ts`
 - **À créer** : `src/app/admin/(protected)/api/runs/[id]/events/route.ts`, `src/app/admin/(protected)/api/runs/[id]/events/route.integration.test.ts`
-- **À créer** : `src/testing/agent-os.ts` (faux `agent-os`)
+- **À créer** : `src/testing/agent-os.ts` (faux `agent-os`), `src/testing/agent-os-fixtures.ts` (runs et événements fictifs partagés par les tests)
+- **À modifier** : `eslint.config.mjs` (`src/generated/` ignoré, comme le client Prisma), `.claude/skills/verify/SKILL.md` (flux du relais)
 - **À modifier** : `compose.yaml` (réseau `dokploy-network` externe), `compose.override.yaml` (même réseau, non externe, pour le Docker local)
 - **À modifier** : `Dockerfile` (copie du contrat et configuration de génération dans l'étape d'installation, que le `postinstall` lit)
 - **À modifier** : `docs/PRODUCTION.md` (variables, rotation du jeton, réseau, compression du flux), `docs/ARCHITECTURE.md` (client et contrat, § Backend > Services Externes), `docs/VERSIONS.md` (dépendances)
@@ -46,7 +47,7 @@ Aucune : ce sub-project est autoporté.
 
 - **Contrat** ([ADR-019](../../../adrs/019-communication-inter-services.md), ADR-006 d'`agent-os`) : `agent-os` ne versionne pas son schéma, il le sert par `GET /openapi.json` sous jeton. Le portfolio en garde une copie dans le dépôt, produite puis rafraîchie par une recette `just` contre l'instance locale d'`agent-os` du poste, lancée et configurée, avec le jeton de service de l'environnement local ; si la génération refuse la description du flux (OpenAPI 3.2), la recette retire de la copie le contenu `text/event-stream` de la route du flux et le dit ; tout changement du contrat passe par une PR qui met à jour cette copie. La génération tourne au `postinstall`, sans réseau, comme celle de Prisma : le build Docker la rejoue depuis la copie
 - **Génération** : `@hey-api/openapi-ts` et son plugin Zod produisent types et schémas des routes ; le client valide chaque réponse par ces schémas avant de la rendre (`.claude/rules/zod/validation.md`). Versions, prise en charge d'OpenAPI 3.1 et de Zod 4 vérifiées à l'implémentation par `docs/tech-researcher`, puis écrites dans `docs/VERSIONS.md` et la fiche de connaissance
-- **Événements du flux** : le contrat décrit le flux d'une façon (OpenAPI 3.2, `itemSchema`) que la génération ne couvre pas ; le schéma Zod des événements d'`agent-os` s'écrit dans `src/server/agent-os/events.ts`, union discriminée par `kind` (`status`, `text`, `question`, `approval`, `finding`, `tool`, `entity`). Un `kind` inconnu (l'événement `image` des pièces jointes à venir) est ignoré et journalisé, jamais une erreur
+- **Événements du flux** : la génération type la route du flux en `unknown` (OpenAPI 3.2, `itemSchema`) mais produit les schémas de chaque événement, déclarés à part dans le contrat. `src/server/agent-os/events.ts` les réunit en une union discriminée par `kind` (`status`, `text`, `question`, `approval`, `finding`, `tool`, `entity`), sans l'union générée. `failure_reason` y est lu en texte, par le même schéma que la lecture des runs du client, pour qu'une raison d'échec ajoutée par `agent-os` ne casse ni le flux ni la relecture du run. Un `kind` inconnu (l'événement `image` des pièces jointes à venir) est ignoré et journalisé, jamais une erreur
 - **Variables** (`.claude/rules/nextjs/configuration.md`) : `AGENT_OS_URL` (URL du service sur le réseau Docker) et `AGENT_OS_SERVICE_TOKEN` (32 caractères au moins, le `SERVICE_TOKEN` d'`agent-os`), serveur seul, obligatoires, déclarées dans `src/env.ts` et documentées dans `docs/PRODUCTION.md`
 - **Client** (`src/server/agent-os/client.ts`, `server-only`) : une fonction par route utile, chacune en `Authorization: Bearer`, avec un délai par appel, rendant un `DomainResult` (`src/server/result.ts`) :
   - runs : créer (`request`, clé d'idempotence), lire, lister, arrêter, répondre à une question, décider d'un accord, relancer, envoyer un message
