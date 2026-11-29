@@ -140,6 +140,10 @@ NEXT_PUBLIC_CALENDLY_URL_EN=        # URL Calendly EN (ex: https://calendly.com/
 # Sentry (monitoring d'erreurs et tracing, DSN exposé au navigateur)
 # ⚠️ Inlinée dans le bundle JS au build → propagée via build args du job `deploy` de `release-please.yml` (input `vars.NEXT_PUBLIC_SENTRY_DSN` GitHub Repository Variables)
 NEXT_PUBLIC_SENTRY_DSN=             # DSN du projet Sentry (Project Settings → SDK Setup → Client Keys). Fiche : knowledges/sentry.md
+
+# agent-os (API interne, jamais exposée, ADR-019)
+AGENT_OS_URL=                       # URL complète (schéma et port, validée par `z.url()`) du service `api` d'agent-os : `http://<service>:<port>`, nom de service et port d'agent-os sur `dokploy-network`, à définir au déploiement. Requis, comme toute variable de `src/env.ts`
+                                    # Dev local : l'agent-os local, valeur dans `.env.example`
 ```
 
 > **Dev local uniquement (`POSTGRES_*`)** : `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` sont consommés par `compose.override.yaml` pour initialiser le Postgres local et ne sont pas utilisés en prod (Dokploy gère sa propre Database avec ses credentials). Voir `.env.example` pour les valeurs par défaut dev.
@@ -182,6 +186,9 @@ GOOGLE_CLIENT_ID=                  # Identifiant du client OAuth (Google Cloud C
 GOOGLE_CLIENT_SECRET=              # Secret du client OAuth
 BETTER_AUTH_SECRET=                # Secret de signature des sessions et jetons. Générer : openssl rand -base64 32
 ADMIN_EMAIL=                       # Seule adresse de compte Google autorisée à créer un compte, comparée dans le hook databaseHooks.user.create.before
+
+# agent-os (client HTTP interne, src/server/agent-os/)
+AGENT_OS_SERVICE_TOKEN=            # Le `SERVICE_TOKEN` d'agent-os, 32+ caractères, porté en Bearer sur chaque appel. Même valeur des deux côtés
 ```
 
 ### Règles
@@ -222,6 +229,8 @@ ADMIN_EMAIL=                       # Seule adresse de compte Google autorisée �
 > ⚠️ **Le déploiement coupe brièvement le service, en `404`** : un Compose recrée le container, il n'y a pas de rolling update, et Traefik ne route que vers un container `healthy` ([knowledges/dokploy.md](knowledges/dokploy.md#traefik-et-lets-encrypt)). Le temps du `prisma migrate deploy` puis du démarrage Next, le domaine répond `404` : c'est une protection, pas une panne (moins de 10 s mesurées au redeploy du 2026-09-21, sans migration). Une migration lourde (`ALTER TABLE` sur table volumineuse) allonge d'autant la fenêtre : dans ce cas, l'appliquer manuellement avant le déploiement.
 
 > ℹ️ **Healthcheck** : `compose.yaml` interroge `/api/health` toutes les 30 s, et toutes les 5 s (défaut Docker) pendant le `start_period` de 60 s qui couvre les migrations. Il conditionne le routage Traefik et rend l'état du container observable : `docker ps` le montre `unhealthy`, et c'est ce que sonde le monitoring externe (§ Observabilité).
+
+> ℹ️ **Réseau** : le service `nextjs` de `compose.yaml` rejoint `dokploy-network` (externe, créé par Dokploy) en plus du réseau par défaut du Compose, pour joindre l'`api` d'`agent-os` par son nom de service ([ADR-019](adrs/019-communication-inter-services.md)). L'API d'`agent-os` n'est jamais exposée par Traefik. `compose.override.yaml` déclare le réseau non externe pour le dev local.
 
 > ⚠️ **`/api/health` est un contrôle de vie, pas de disponibilité** : la route retourne `{ status: 'ok' }` sans interroger la base, exécutée à chaque requête par `await connection()` (sans lui, `cacheComponents` la prérendait au build et le healthcheck lisait un fichier figé). Postgres injoignable pendant que le process Node tient, et le container reste `healthy`, la sonde externe ne voit rien. Une panne BDD se détecte donc dans les logs (§ Incident Response), jamais par le healthcheck. L'y ajouter un `SELECT 1` reviendrait à faire redémarrer l'app à chaque hoquet réseau de la base : c'est un arbitrage, pas un oubli.
 
@@ -317,6 +326,7 @@ Items effectués une fois, après le premier déploiement validé : ils exigeaie
 | Dépendances npm | Mensuelle | PRs Dependabot sur `develop` (cf. § Dépendances) → CI verte → merge | Dev |
 | Next.js, Prisma (major) | Sur release majeure | PR dédiée, jamais groupée : suivre le guide de migration → build de l'image → smoke test prod | Dev |
 | Image Docker Node | Au fil des PRs Dependabot | Le `FROM` du `Dockerfile` est surveillé par l'écosystème `docker` de Dependabot → pris en compte au prochain build GHA. `devEngines.runtime` n'est pas monté par Dependabot (dependabot-core#13722) : monter les deux ensemble à la main | Dev |
+| Contrat OpenAPI d'`agent-os` | À chaque PR de contrat d'`agent-os` | `just agent-os-contract` depuis l'`agent-os` local lancé, relire le diff de `src/server/agent-os/openapi.json`, puis PR dans ce dépôt. Les types sont régénérés au `postinstall` et dans l'image ([knowledges/hey-api-openapi-ts.md](knowledges/hey-api-openapi-ts.md#rafraîchir-le-contrat)) | Dev |
 | Image Docker Postgres | Trimestrielle | **Production** : image de la Database Dokploy, déclarée dans Dokploy et non dans le dépôt, donc hors de portée de Dependabot : changer `dockerImage` sur la Database → redeploy. **Dev local et CI** : `postgres:18-alpine`, déclarée dans `compose.override.yaml` et `ci.yml`, versionnée dans le dépôt (cf. [VERSIONS.md § PostgreSQL](VERSIONS.md)) | Dev |
 
 > ✅ **Toujours vérifier le build et les tests avant de merger une mise à jour de dépendances**
@@ -363,6 +373,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | Dokploy : Environment du Compose | Via `env` (`src/lib/auth.ts`), construction des redirect URIs OAuth ; `BETTER_AUTH_SECRET` côté serveur uniquement (signature des sessions et jetons) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Dokploy : Environment du Compose | Via `env`, provider Google OAuth ; `GOOGLE_CLIENT_SECRET` côté serveur uniquement |
 | `ADMIN_EMAIL` | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (hook de whitelist `databaseHooks.user.create.before`) |
+| `AGENT_OS_SERVICE_TOKEN` | Dokploy : Environment du Compose (et celui d'`agent-os`, sous le nom `SERVICE_TOKEN`) | Via `env`, côté serveur uniquement (Bearer du client `src/server/agent-os/`) |
 
 > **Lecture des secrets dans le code** : toujours via `env` (`src/env.ts`, `@t3-oss/env-nextjs`), jamais `process.env` : la validation Zod est ce qui garantit le typage et une erreur explicite dès le démarrage quand une variable manque. Deux exceptions : `prisma.config.ts`, exécuté par la CLI Prisma hors du runtime Next, qui lit `process.env.DATABASE_URL`, et `src/instrumentation-client.ts`, chargé par le navigateur sur toutes les pages publiques, où `@/env` embarquerait Zod. Détail de la convention : [.claude/rules/zod/validation.md](../.claude/rules/zod/validation.md).
 
@@ -380,6 +391,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | `BETTER_AUTH_SECRET` | En cas de compromission | Régénérer (`openssl rand -base64 32`) → Dokploy → Redeploy. Invalide toutes les sessions actives, la prochaine connexion les recrée |
 | `GOOGLE_CLIENT_SECRET` | En cas de compromission | Google Cloud Console → Credentials → régénérer le secret du client OAuth → recopier dans Dokploy → Redeploy |
 | `ADMIN_EMAIL` | En cas de changement du compte administrateur | Mettre à jour dans Dokploy → Redeploy. Le hook de whitelist n'autorise plus le précédent compte qu'à la prochaine tentative de création |
+| `AGENT_OS_SERVICE_TOKEN` | En cas de compromission | Générer la nouvelle valeur, la poser des deux côtés (Environment du Compose `Portfolio-app` et `SERVICE_TOKEN` d'`agent-os`), puis redéployer les deux : l'appariement n'est vérifié qu'à l'appel, un seul côté changé fait refuser les appels |
 | Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Le domaine `portfolio` ne se coche que sur la clé du poste, jamais sur celle des jobs d'`agent-os` |
 
 ## Demandes RGPD
@@ -716,6 +728,19 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 - [x] `will-change` et import `motion` inutiles retirés (`v1.6.4`) ; Zod sorti du bundle public (`v2.0.1`), JS inutilisé de `/fr` 102 → 42 Kio ([baselines/cwv-2026-09-25.md](baselines/cwv-2026-09-25.md))
 - [x] Baseline Core Web Vitals reprise sur les pages clés × 2 locales ([baselines/](baselines/)). L'élément LCP est le `H1`, donc un texte. L'INP n'est pas mesurable ici : il demande du terrain, et CrUX reste vide
 - [ ] **LCP mobile de l'accueil** : cible 2,5 s, mesure en § Benchmarks. Cause : le thread principal (hydratation `react-dom` 700 ms, `motion` 359 ms), non le réseau (TTFB 40 ms contre 2 310 ms de délai d'affichage du `H1`). Les 216 cellules de `BackgroundRippleEffect` ne pèsent que 55 ms : écartées. Détail et pistes : [baselines/cwv-2026-09-05.md](baselines/cwv-2026-09-05.md)
+
+> ⚠️ **`compress-br` doit exclure `text/event-stream`** : le relais SSE de `/admin/api/runs/[id]/events` traverse l'apex, et un flux compressé arrive par paquets. Réglage à ajouter au middleware existant, dans le `dynamic/middlewares.yml` de Traefik sur le VPS (contexte du middleware : [knowledges/dokploy.md](knowledges/dokploy.md#compression-brotli-via-traefik)) :
+>
+> ```yaml
+> http:
+>   middlewares:
+>     compress-br:
+>       compress:
+>         excludedContentTypes:
+>           - text/event-stream
+> ```
+>
+> Vérifier après toute modification du middleware : `curl -N` sur le relais avec le cookie de session admin et l'identifiant d'un run existant, les événements arrivent au fil de l'eau et la réponse ne porte pas de `Content-Encoding`.
 
 > Cache `'use cache'` en mémoire : une écriture faite hors de l'app (chargement SQL compris) n'invalide rien, un Redeploy le vide. Tags et invalidation : [ARCHITECTURE.md § Cache](ARCHITECTURE.md#cache).
 

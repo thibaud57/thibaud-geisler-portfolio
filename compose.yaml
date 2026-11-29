@@ -4,6 +4,10 @@ services:
     pull_policy: always
     restart: unless-stopped
     env_file: .env
+    # dokploy-network permet d'atteindre l'api d'agent-os par son nom de service.
+    networks:
+      - default
+      - dokploy-network
     # Node en PID 1 ne récolte pas les processus orphelins.
     init: true
     # Sans plafond, l'OOM killer du VPS peut tuer un autre service que celui qui fuit.
@@ -26,3 +30,7 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+
+networks:
+  dokploy-network:
+    external: true

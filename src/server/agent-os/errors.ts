@@ -1,0 +1,93 @@
+import "server-only"
+
+import { z } from "zod"
+
+import type { ErrorCode } from "@/generated/agent-os/types.gen"
+import { zErrorCode } from "@/generated/agent-os/zod.gen"
+import type { DomainResult } from "@/server/result"
+
+export type AgentOsError =
+  | {
+      readonly code: "rejected"
+      readonly status: number
+      readonly reason: ErrorCode | "unknown"
+      readonly requestId: string | null
+    }
+  | { readonly code: "quota"; readonly window: string | null; readonly resetsAt: Date | null }
+  | {
+      readonly code: "invalid_request"
+      readonly issues: readonly Readonly<z.infer<typeof validationSchema>["detail"][number]>[]
+    }
+  | { readonly code: "unreachable" }
+  | { readonly code: "unexpected_response"; readonly status: number }
+
+export type AgentOsResult<T> = DomainResult<T, AgentOsError>
+
+const nullable = <T extends z.ZodType>(schema: T) =>
+  schema.nullish().transform((value) => value ?? null)
+
+// `code` reste une string : agent-os élargit ses codes par PR, le schéma généré refuserait un code inconnu.
+const rejectionSchema = z.object({
+  code: z.string(),
+  request_id: nullable(z.string()),
+})
+
+// Une date de reprise illisible n'enlève pas son caractère de quota à la réponse : `resetsAt` vaut alors `null`.
+const quotaSchema = z.object({
+  code: z.literal("quota_guard"),
+  window: nullable(z.string()),
+  resets_at: nullable(z.iso.datetime({ offset: true }).transform((value) => new Date(value))).catch(
+    null,
+  ),
+})
+
+const validationSchema = z.object({
+  detail: z.array(
+    z.object({
+      loc: z.array(z.union([z.string(), z.int()])),
+      msg: z.string(),
+      type: z.string(),
+    }),
+  ),
+})
+
+export const unexpected = (status: number): AgentOsError => ({
+  code: "unexpected_response",
+  status,
+})
+
+/** `undefined` quand le texte n'est pas du JSON : `JSON.parse` ne rend jamais `undefined`, le cas est donc sans ambiguïté. */
+export const parseJsonOrUndefined = (text: string): unknown => {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    return parsed
+  } catch (err) {
+    if (!(err instanceof SyntaxError)) throw err
+    return undefined
+  }
+}
+
+const readRejection = (status: number, body: unknown): AgentOsError => {
+  const parsed = rejectionSchema.safeParse(body)
+  if (!parsed.success) return unexpected(status)
+
+  const known = zErrorCode.safeParse(parsed.data.code)
+  return {
+    code: "rejected",
+    status,
+    reason: known.success ? known.data : "unknown",
+    requestId: parsed.data.request_id,
+  }
+}
+
+export const readErrorResponse = (status: number, body: unknown): AgentOsError => {
+  const quota = status === 429 ? quotaSchema.safeParse(body) : null
+  if (quota?.success) {
+    return { code: "quota", window: quota.data.window, resetsAt: quota.data.resets_at }
+  }
+
+  const validation = status === 422 ? validationSchema.safeParse(body) : null
+  if (validation?.success) return { code: "invalid_request", issues: validation.data.detail }
+
+  return readRejection(status, body)
+}

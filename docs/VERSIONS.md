@@ -1,10 +1,10 @@
 ---
 title: "VERSIONS : Thibaud Geisler Portfolio"
 description: "Matrice de compatibilité, versions recommandées et configuration pour la stack Next.js + Prisma + PostgreSQL du portfolio (MVP + post-MVP)."
-date: "2026-11-18"
+date: "2026-11-29"
 keywords: ["versions", "dependencies", "compatibility", "setup", "nextjs", "prisma", "postgresql", "docker", "dokploy"]
 scope: ["docs", "config", "setup"]
-technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "Magic UI", "Aceternity UI", "ReUI", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
+technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "Magic UI", "Aceternity UI", "ReUI", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
 > **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **18 novembre 2026** ; les lignes relevées à une autre date portent la leur.
@@ -26,6 +26,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | Prettier | `3.9.10` | ✅ | `eslint-config-prettier` `10.1.8` en dernier bloc de la flat config ; `prettier-plugin-tailwindcss` `0.8.1` trie les classes (`.prettierrc`, feuille `src/app/globals.css`) |
 | just | `1.58.0` (plancher) | ✅ | `set minimum-version := "1.58.0"` dans le `Justfile`, pas une version épinglée : la composite `.github/actions/setup-just` lit ce plancher et installe cette version en CI (relevé le 29 octobre 2026) |
 | tsx | `4.23.15` | ✅ | Scripts TypeScript hors Next (relevé le 29 octobre 2026) |
+| @hey-api/openapi-ts | `0.99.0` | ⚠️ | Génère les types et schémas Zod du contrat OpenAPI d'agent-os (`openapi-ts.config.ts`, sortie `src/generated/agent-os/` ignorée par git), lancé par le `postinstall`. Épinglé sans `^` : encore en 0.x, les breaking changes tombent en mineure. Node >= 22.18.0, peer `typescript >=5.5.3`. Publiée le 22 juin 2026 (npm, relevé le 29 novembre 2026). Détail : [knowledges/hey-api-openapi-ts.md](knowledges/hey-api-openapi-ts.md) |
 | @types/node | `26.6.6` | ✅ | Même ligne majeure que le runtime (relevé le 4 novembre 2026) |
 
 ## Framework & UI
@@ -72,6 +73,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | Better Auth | `1.7.20` | ✅ | Admin, Google OAuth unique provider, aucun Credentials (ADR-002). Épinglé sans `^` avec `@better-auth/api-key`, monté avec lui. Détail : § Better Auth |
 | @better-auth/api-key | `1.7.20` | ✅ | Clés d'API des agents sur la route MCP (ADR-025). Épinglé sans `^` à la version exacte de `better-auth`, à monter avec lui (peers `better-auth ^1.7.20` et `better-call 1.4.5` exacte). Relevé le 17 novembre 2026 |
 | MCP TypeScript SDK (`@modelcontextprotocol/server`) | `2.4.0` | ✅ | Serveur MCP de l'app (ADR-025), `createMcpHandler` sur la route `/api/mcp/[domain]`. Dépend de `zod ^4.2.0` et de Node >= 20. `@modelcontextprotocol/client` `2.4.0` en dev pour les tests, à monter ensemble. Ligne v1 `@modelcontextprotocol/sdk` écartée : régression du mode sans état ([typescript-sdk #1994](https://github.com/modelcontextprotocol/typescript-sdk/issues/1994)). Publiée le 23 octobre 2026, relevé le 6 novembre 2026. Détail : [knowledges/modelcontextprotocol-server.md](knowledges/modelcontextprotocol-server.md) |
+| eventsource-parser | `4.1.3` | ✅ | Découpe le flux SSE d'agent-os en évènements (`EventSourceParserStream`, import `eventsource-parser/stream`). v4 : ESM seul, aucune dépendance, Node >= 22.12. Publiée le 25 octobre 2026 (npm, relevé le 29 novembre 2026). Épinglé sans `^` |
 | sharp | `0.35.5` | ✅ | Conversion PNG des logos récupérés (ADR-023). Même version que la dépendance optionnelle de Next 16.4.6 (`^0.35.5`), épinglée sans `^` pour garder une seule copie (binaires natifs) : l'aligner sur Next à chaque montée de Next (épingle passée à 0.35.5 le 12 octobre 2026) |
 | decode-ico | `0.4.1` | ✅ | Plus grande image d'un conteneur ICO, que sharp ne lit pas (spec `domaine-freelance-crm/06`, amendement du 12 octobre 2026). JavaScript pur, trois dépendances du même auteur, dernière publication en novembre 2022 : sur alerte de sécurité sans correctif, le remplacer par un parseur maison des seules entrées PNG et DIB 32 bits. Épinglé sans `^` |
 | Tiptap (15 paquets `@tiptap/*`) | `3.33.1` | ⚠️ | Moteur du « Pages CMS Editor » (ADR-024). Épinglés sans `^`, à monter ensemble. Détail : § Tiptap |
@@ -357,6 +359,8 @@ Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux
 | Prisma 7.10.1 | Better Auth 1.7.20 | ✅ | `prisma.config.ts` concerne la CLI Prisma uniquement, pas le runtime Better Auth |
 | Better Auth 1.7.20 | @better-auth/api-key 1.7.20 | ✅ | Même version exigée. Modèle Prisma nommé `Apikey`, jamais `ApiKey` (l'adaptateur appelle `prisma.apikey`) |
 | MCP TypeScript SDK 2.4.0 | Zod 4.6.7 | ✅ | `zod ^4.2.0` requis : un schéma Zod 3 lève à la conversion JSON Schema |
+| @hey-api/openapi-ts 0.99.0 | Zod 4.6.7 | ✅ | Le plugin `zod` suit le `zod` installé (Zod 4) et importe `zod`. Plugins explicites `@hey-api/typescript` + `zod` : ni SDK ni client produits (relevé le 29 novembre 2026) |
+| @hey-api/openapi-ts 0.99.0 | Dockerfile | ⚠️ | `pnpm deploy --legacy --prod` du stage `deploy-prisma` rejoue le `postinstall` : ce stage copie lui aussi `openapi-ts.config.ts` et le contrat, sans quoi le build échoue (relevé le 29 novembre 2026). Détail : [knowledges/hey-api-openapi-ts.md](knowledges/hey-api-openapi-ts.md) |
 | pnpm 12.15.0 | TypeScript 6.0.3 | ⚠️ | Ne pas activer `preserveSymlinks: true` |
 | pnpm 12.15.0 | Node.js 26.13.0 | ✅ | Installation par `npm install -g pnpm@12` + `devEngines` depuis le 15 octobre 2026, `docker build --target runner` vérifié le 29 octobre 2026 avec Node 26 |
 | `postgres:18-alpine` | Volume Docker | ⚠️ | PG18+ : monter `/var/lib/postgresql`, pas `/var/lib/postgresql/data` |
@@ -386,7 +390,7 @@ Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux
 
 ## package.json
 
-Le fichier réel est la source de vérité. Points imposés par la stack : `"type": "module"` (Prisma 7 ESM-only), `devEngines.runtime` (`node` `26.13.0`) et `devEngines.packageManager` (`pnpm` `12.15.0`), tous deux `onFail: download`, seule déclaration de ces versions (lue par pnpm sur le poste et dans le Dockerfile, et par `pnpm/setup`), `postinstall: "prisma generate"`, `version` bumpée par release-please et jamais à la main.
+Le fichier réel est la source de vérité. Points imposés par la stack : `"type": "module"` (Prisma 7 ESM-only), `devEngines.runtime` (`node` `26.13.0`) et `devEngines.packageManager` (`pnpm` `12.15.0`), tous deux `onFail: download`, seule déclaration de ces versions (lue par pnpm sur le poste et dans le Dockerfile, et par `pnpm/setup`), `postinstall: "prisma generate && openapi-ts"` (client Prisma, puis types et schémas Zod du contrat agent-os), `version` bumpée par release-please et jamais à la main.
 
 ## pnpm-workspace.yaml
 
@@ -572,6 +576,8 @@ Rien de ce qui suit n'existe dans le dépôt (ni `package.json`, ni compose, ni 
 - [Better Auth + Prisma + Next.js](https://www.prisma.io/docs/guides/authentication/better-auth/nextjs)
 - [Better Auth : plugin API Key](https://better-auth.com/docs/plugins/api-key)
 - [MCP TypeScript SDK : dépôt](https://github.com/modelcontextprotocol/typescript-sdk)
+- [Hey API : configuration d'openapi-ts](https://heyapi.dev/docs/openapi/typescript/configuration)
+- [eventsource-parser : dépôt](https://github.com/rexxars/eventsource-parser)
 
 ### Tests
 

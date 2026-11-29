@@ -11,7 +11,7 @@ RUN npm install -g pnpm@12
 
 
 # =============================================================================
-# Stage: deps — Install full (deps + devDeps) + génération client Prisma
+# Stage: deps — Install full (deps + devDeps) + génération client Prisma et types agent-os
 # Cache mount sur le store pnpm : profite aux builds locaux. Le runner GHA du job deploy repart
 # à froid, seul son cache de couches (`cache-from: type=gha`) évite de réinstaller.
 # =============================================================================
@@ -19,6 +19,9 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY prisma ./prisma
 COPY prisma.config.ts ./
+# Le postinstall génère aussi les types et schémas Zod du contrat agent-os (src/generated/agent-os).
+COPY openapi-ts.config.ts ./
+COPY src/server/agent-os/openapi.json ./src/server/agent-os/openapi.json
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 
@@ -47,7 +50,7 @@ ENV NEXT_PUBLIC_SENTRY_DSN=$NEXT_PUBLIC_SENTRY_DSN
 # --- Sources + node_modules ------------------------------------------------
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# Prisma 7 génère le client dans src/generated/ (gitignored), non ramené par `COPY . .`.
+# Prisma 7 et openapi-ts génèrent dans src/generated/ (gitignored), non ramené par `COPY . .`.
 COPY --from=deps /app/src/generated ./src/generated
 
 # --- Build Next.js ---------------------------------------------------------
@@ -68,6 +71,9 @@ FROM base AS deploy-prisma
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
 COPY prisma ./prisma
+# `pnpm deploy` rejoue le postinstall du projet : sans config ni contrat, openapi-ts plante (importFileExtension) et casse le stage.
+COPY openapi-ts.config.ts ./
+COPY src/server/agent-os/openapi.json ./src/server/agent-os/openapi.json
 RUN pnpm deploy --legacy --prod --filter=. /prod
 
 

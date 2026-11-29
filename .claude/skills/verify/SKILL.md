@@ -169,6 +169,7 @@ docker rm -f verif-app verif-pg && docker network rm verif-net && docker rmi por
 - `just stop` tue ce qui écoute sur le port 3000, quel qu'en soit le propriétaire
 - L'onglet de réservation du formulaire de contact charge Calendly et ses cookies tiers une fois activé
 - Chercher la valeur d'un secret dans le build exigerait de lire `.env` : geste du propriétaire
+- L'agent-os local ne sert jamais d'amont au relais : son api lit le bot Telegram de production dès le démarrage (409, messages en attente consommés et répondus). Le relais se pilote contre un faux agent-os
 
 ## Flux par zone
 
@@ -194,6 +195,7 @@ Zones sous `src/`, sauf mention.
 | `app/api/assets/`, `server/assets/`, `lib/r2.ts` | Site : le lien du CV de l'accueil télécharge un PDF non vide | `visiteur-cv` |
 | `app/api/assets/`, `server/assets/`, `lib/r2.ts`, écran `assets` | `GET /api/assets/<clé>` : 200 pour l'asset d'un projet publié, 404 sinon. Dossiers privés par `/admin/api/assets/<clé>` avec le jar. Admin : l'écran Assets liste les fichiers | aucun |
 | `app/api/mcp/`, `server/mcp/`, `lib/mcp-domains.ts`, écran `cles-api` | MCP : `initialize` sans clé : 401. Avec une clé créée par l'écran, appeler l'outil touché puis relire la fiche par l'écran admin. CRM : l'entité légale écrite par `crm_update` se relit dans la card Entité légale, les points d'un lead donnent un score par `crm_fetch`, un candidat de sourcing se crée, s'écarte puis se refuse à la recréation | `agents-crm`, `agents-portfolio` |
+| `server/agent-os/`, `lib/agent-os/`, `app/admin/(protected)/api/runs/` | Relais d'un run : sans session 307, cookie forgé 401 sans appel amont. Sous `just dev-login`, contre un faux agent-os jetable (script `node:http` d'un dossier temporaire sur un port libre, `AGENT_OS_URL` et `AGENT_OS_SERVICE_TOKEN` passés en variables au lancement de `just dev`) : événements traduits avec leur `id`, finding et `kind` inconnu absents, `end` après un statut final, aucun `end` pour un run actif, `Last-Event-ID` transmis | aucun |
 | `app/sitemap.ts`, `app/robots.ts`, `app/llms.txt/`, `lib/seo.ts` | `sitemap.xml`, `robots.txt` et `llms.txt` ne listent que les pages et projets publiés | `referencement`, `publication` |
 | `env.ts`, `instrumentation.ts`, `instrumentation-client.ts`, racine : `next.config.ts`, `sentry.*.config.ts` | démarrage sans erreur dans le log, en-têtes de `/fr/contact`, une page de chaque domaine | aucun |
 | Racine : `package.json`, `pnpm-lock.yaml`, `Dockerfile`, `compose.yaml` | image de production : build, migrations listées, routes publiques en 200 | tous |

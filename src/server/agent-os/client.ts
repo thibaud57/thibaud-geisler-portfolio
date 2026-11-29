@@ -1,0 +1,181 @@
+import "server-only"
+
+import { z } from "zod"
+
+import { env } from "@/env"
+import type {
+  AnswerIn,
+  DecisionIn,
+  MessageIn,
+  RunCreate,
+  StopOut,
+} from "@/generated/agent-os/types.gen"
+import {
+  zConversationRunOut,
+  zHealthDownOut,
+  zHealthOut,
+  zRunOut,
+  zRunPage,
+  zStopOut,
+} from "@/generated/agent-os/zod.gen"
+import { logger } from "@/lib/logger"
+import { fail, ok } from "@/server/result"
+
+import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
+
+export const AGENT_OS_TIMEOUT_MS = 10_000
+
+// Signatures réseau d'undici : `fetch failed` (connexion, DNS ou redirection refusée, porte une `cause`) et `terminated`
+// (corps coupé). Tout autre `TypeError` est une erreur de programmation et remonte.
+const UNDICI_NETWORK_MESSAGES: ReadonlySet<string> = new Set(["fetch failed", "terminated"])
+
+export const isNetworkFailure = (err: unknown): err is TypeError | DOMException =>
+  (err instanceof TypeError && UNDICI_NETWORK_MESSAGES.has(err.message)) ||
+  (err instanceof DOMException && (err.name === "AbortError" || err.name === "TimeoutError"))
+
+// Seul le nom de l'erreur et le chemin sans query sont loggués : ni URL, ni en-têtes, ni jeton, ni corps.
+const reportNetworkFailure = (path: string, err: unknown): null => {
+  if (!isNetworkFailure(err)) throw err
+  logger.warn({ event: "agent_os:unreachable", cause: err.name, path: path.split("?")[0] })
+  return null
+}
+
+/**
+ * Appel authentifié d'agent-os. `null` : échec réseau ou délai dépassé (loggué en `warn`), toute autre erreur est relancée.
+ * L'URL est fixée par l'env, pas fournie par un utilisateur : `safeFetch` (SSRF) refuserait justement
+ * cette adresse interne. `redirect: "error"` empêche une redirection d'emporter le jeton ailleurs.
+ */
+export async function agentOsFetch(path: string, init: RequestInit): Promise<Response | null> {
+  const headers = new Headers(init.headers)
+  headers.set("Authorization", `Bearer ${env.AGENT_OS_SERVICE_TOKEN}`)
+  if (init.body !== undefined && init.body !== null) headers.set("Content-Type", "application/json")
+  const url = new URL(`${env.AGENT_OS_URL.replace(/\/$/, "")}${path}`)
+
+  try {
+    return await fetch(url, {
+      ...init,
+      headers,
+      redirect: "error",
+      cache: "no-store",
+      signal: init.signal ?? AbortSignal.timeout(AGENT_OS_TIMEOUT_MS),
+    })
+  } catch (err) {
+    return reportNetworkFailure(path, err)
+  }
+}
+
+// Une réponse par statut accepté : le schéma qui la lit rend aussi la valeur du domaine.
+type Accepted<T> = Readonly<Partial<Record<number, z.ZodType<T>>>>
+
+/**
+ * `failure_reason` reste une string : agent-os élargit ses raisons par PR, l'énumération générée ferait refuser
+ * un run (ou un statut du flux) `failed` porteur d'une raison nouvelle. Une seule politique pour tout le client.
+ */
+export const zOpenFailureReason = z.string().nullable()
+
+const zAgentOsRun = zRunOut.extend({ failure_reason: zOpenFailureReason })
+const zAgentOsRunPage = zRunPage.extend({ items: z.array(zAgentOsRun) })
+const zAgentOsConversationRun = zConversationRunOut.extend({ run: zAgentOsRun })
+
+export type AgentOsRun = z.infer<typeof zAgentOsRun>
+export type AgentOsRunPage = z.infer<typeof zAgentOsRunPage>
+export type AgentOsConversationRun = z.infer<typeof zAgentOsConversationRun>
+
+/** `null` : coupure pendant la lecture du corps, le service n'a pas fini de répondre. */
+export const readBody = async (
+  path: string,
+  response: Response,
+): Promise<{ readonly json: unknown } | null> => {
+  try {
+    return { json: parseJsonOrUndefined(await response.text()) }
+  } catch (err) {
+    return reportNetworkFailure(path, err)
+  }
+}
+
+const call = async <T>(
+  method: "GET" | "POST",
+  path: string,
+  accepted: Accepted<T>,
+  body?: unknown,
+): Promise<AgentOsResult<T>> => {
+  const response = await agentOsFetch(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  if (response === null) return fail({ code: "unreachable" })
+
+  const read = await readBody(path, response)
+  if (read === null) return fail({ code: "unreachable" })
+
+  const schema = accepted[response.status]
+  if (schema === undefined) return fail(readErrorResponse(response.status, read.json))
+
+  const parsed = schema.safeParse(read.json)
+  return parsed.success ? ok(parsed.data) : fail(unexpected(response.status))
+}
+
+const runPath = (runId: string, action?: string) =>
+  `/runs/${encodeURIComponent(runId)}${action === undefined ? "" : `/${action}`}`
+
+const RUN: Accepted<AgentOsRun> = { 200: zAgentOsRun }
+const RUN_OR_CREATED: Accepted<AgentOsRun> = { 200: zAgentOsRun, 201: zAgentOsRun }
+const RUN_PAGE: Accepted<AgentOsRunPage> = { 200: zAgentOsRunPage }
+const STOP: Accepted<StopOut> = { 200: zStopOut }
+const CONVERSATION_RUN: Accepted<AgentOsConversationRun> = {
+  200: zAgentOsConversationRun,
+  201: zAgentOsConversationRun,
+}
+const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
+  200: zAgentOsRun.transform((run) => ({ run, created: false })),
+  201: zAgentOsRun.transform((run) => ({ run, created: true })),
+}
+const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
+  200: zHealthOut.transform(() => ({ up: true, stopped: [] })),
+  503: zHealthDownOut.transform(({ stopped }) => ({ up: false, stopped })),
+}
+
+export const createRun = (request: RunCreate["request"], idempotencyKey: string) =>
+  call("POST", "/runs", REPLAYABLE_RUN, { request, idempotency_key: idempotencyKey })
+
+export const getRun = (runId: string) => call("GET", runPath(runId), RUN)
+
+export function listRuns(page: {
+  limit?: number
+  before?: string
+}): Promise<AgentOsResult<AgentOsRunPage>> {
+  const query = new URLSearchParams()
+  if (page.limit !== undefined) query.set("limit", String(page.limit))
+  if (page.before !== undefined) query.set("before", page.before)
+  const suffix = query.size === 0 ? "" : `?${query.toString()}`
+  return call("GET", `/runs${suffix}`, RUN_PAGE)
+}
+
+export const stopRun = (runId: string) => call("POST", runPath(runId, "stop"), STOP)
+
+export const answerRun = (runId: string, answers: AnswerIn["answers"]) =>
+  call("POST", runPath(runId, "answer"), RUN, { answers })
+
+export const decideRun = (runId: string, approvalId: string, decision: DecisionIn["decision"]) =>
+  call("POST", runPath(runId, "decision"), RUN, { approval_id: approvalId, decision })
+
+export const retryRun = (runId: string) => call("POST", runPath(runId, "retry"), RUN)
+
+export const sendRunMessage = (runId: string, message: string, idempotencyKey: string) =>
+  call("POST", runPath(runId, "messages"), RUN_OR_CREATED, {
+    message,
+    idempotency_key: idempotencyKey,
+  })
+
+export const startConversation = (input: MessageIn) =>
+  call("POST", "/conversations", CONVERSATION_RUN, input)
+
+export const sendConversationMessage = (conversationId: string, input: MessageIn) =>
+  call(
+    "POST",
+    `/conversations/${encodeURIComponent(conversationId)}/messages`,
+    CONVERSATION_RUN,
+    input,
+  )
+
+export const getHealth = () => call("GET", "/health", HEALTH)

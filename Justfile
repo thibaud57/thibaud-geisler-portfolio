@@ -38,6 +38,20 @@ dev-login FILE:
     # react-server : auth.ts importe server-only, qui lève hors d'un Server Component et se résout en module vide sous cette condition
     pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
 
+# Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
+# Prérequis : l'agent-os local lancé et configuré, AGENT_OS_URL et AGENT_OS_SERVICE_TOKEN (son SERVICE_TOKEN) dans l'environnement local
+# Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
+[group('dev')]
+[script]
+agent-os-contract:
+    set -o pipefail
+    trap 'rm -f src/server/agent-os/openapi.json.tmp' EXIT
+    curl -fsS -H "Authorization: Bearer $AGENT_OS_SERVICE_TOKEN" "$AGENT_OS_URL/openapi.json" \
+      | pnpm exec prettier --stdin-filepath src/server/agent-os/openapi.json \
+      > src/server/agent-os/openapi.json.tmp
+    mv src/server/agent-os/openapi.json.tmp src/server/agent-os/openapi.json
+    pnpm generate:agent-os
+
 # ── Quality ───────────────────────────────────────────────────────────────────
 
 # Build de production Next.js

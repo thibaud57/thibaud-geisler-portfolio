@@ -326,6 +326,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 - **nodemailer** : envoi SMTP via IONOS (formulaire contact)
 - **Fetch sortant vers une URL saisie par l'admin** : le logo d'une entreprise se lit à l'adresse du champ site web, soit son site, soit la capture Wayback Machine que l'admin y a collée quand le site a disparu, puis aux icônes que cette page déclare ([ADR-023](adrs/023-source-logos-entreprise.md)). Le fetch passe par `src/server/company-logo/safe-fetch.ts` et `address-guard.ts` : adresses privées, loopback et métadonnées du VPS refusées, redirections et taille de réponse bornées, délai plafonné
+- **`agent-os`** : client HTTP dans `src/server/agent-os/`, sur le réseau Docker interne et jamais exposé ([ADR-019](adrs/019-communication-inter-services.md)). Copie versionnée du contrat OpenAPI, types et schémas Zod générés à partir d'elle, relais SSE de l'espace admin traduit vers le format de flux du portfolio ([ADR-027](adrs/027-composants-chat.md))
 - **API LLM** (post-MVP) : mode d'accès tranché par [ADR-016](adrs/016-acces-llm.md), choix du modèle par [ADR-012](adrs/012-api-llm-chatbot-rag.md). Aucun appel direct depuis ce dépôt : les services IA voisins portent ces appels
 
 ## 🗄️ Données (Base de Données)
