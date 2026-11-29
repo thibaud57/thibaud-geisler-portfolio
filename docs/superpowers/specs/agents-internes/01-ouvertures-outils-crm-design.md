@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "ouvertures-outils-crm"
 goal: "Ouvrir les outils CRM de l'app à l'écriture de l'entité légale, aux candidats du sourcing et aux critères de qualification d'un lead, dont l'app calcule le score."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "full"
 execution: "subagent-driven"
