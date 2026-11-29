@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "bascule-toolkit-socle"
 goal: "Faire du skill CRM et des commandes d'ajout de lead et d'action des skills freelance des clients des outils de l'app, la version Notion restant utilisable à part."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "none"
 execution: "inline"
