@@ -1,4 +1,4 @@
-// Parcours de prospection du propriétaire : une entreprise, un lead, une action à faire (pipeline, journal),
+// Parcours de prospection du propriétaire : une entreprise, un lead qualifié par pilier, une action à faire (pipeline, journal),
 // faite par glisser, réponse reçue, puis suppression de l'action et de l'entreprise par les écrans.
 // Tout porte le préfixe du passage, retiré par l'app puis par SQL en dernier recours.
 
@@ -13,6 +13,13 @@ const names = {
   action: `${prefix} message`,
 }
 const today = frDate(new Date())
+// Grille Outbound du lead : pilier, puis palier choisi (3, 2, 1 et 2 points, soit 8 sur 10)
+const QUALIFICATION = [
+  ["Capacité à payer (3)", "Grand compte ou boîte établie · 3 pts"],
+  ["Force du signal (3)", "Offre CDI, levée ou expansion · 2 pts"],
+  ["Accessibilité du décideur (2)", "Intermédiaire warm · 1 pt"],
+  ["Angle différenciant (2)", "Narrative claire et actionnable · 2 pts"],
+]
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
@@ -41,6 +48,35 @@ await play(
         "lead créé, rattaché à l'entreprise, statut Nouveau",
         names.person,
       )
+    }],
+    ["qualification", async (report) => {
+      await screens.openForm(`/admin/leads/${ids.person}`)
+      const score = page.getByRole("textbox", { name: "Score", exact: true })
+      report.check((await score.inputValue()) === "Non calculé", "formulaire du lead sans point : le champ Score affiche Non calculé")
+      for (const [pillar, tier] of QUALIFICATION) {
+        await screens.choose(page, pillar, tier)
+      }
+      report.check(
+        (await score.inputValue()) === "8 / 10",
+        "paliers 3, 2, 1 et 2 choisis : le champ Score affiche 8 / 10 avant l'enregistrement",
+        await score.inputValue(),
+      )
+      await screens.save(page)
+      await screens.toasts().filter({ hasText: "Lead mis à jour" }).first().waitFor()
+      const detail = await screens.detailText(`/admin/leads?detail=${ids.person}`)
+      // Les titres de bloc s'affichent en capitales : `innerText` les rend tels, la comparaison ignore la casse
+      const lower = detail.toLowerCase()
+      const block = lower.slice(Math.max(lower.indexOf("qualification"), 0))
+      report.check(
+        lower.includes("qualification") && block.includes("score 8 / 10"),
+        "vue détail : bloc Qualification, Score 8 / 10",
+        block.slice(0, 200),
+      )
+      // Le formulaire ajoute le maximum au libellé du pilier (« Besoin (3) »), la vue détail non
+      const missing = QUALIFICATION.map(([pillar, tier]) => [pillar.replace(/ \(\d\)$/, ""), tier])
+        .filter(([pillar, tier]) => !block.includes(`${pillar} ${tier}`.toLowerCase()))
+        .map(([pillar]) => pillar)
+      report.check(missing.length === 0, "vue détail : une ligne par pilier avec son palier", missing.join(", "))
     }],
     ["action à faire", async (report) => {
       await screens.createAction({ title: names.action, person: names.person, message: "Bonjour, message de vérification." })

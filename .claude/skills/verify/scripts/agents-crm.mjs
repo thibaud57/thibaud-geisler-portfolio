@@ -1,13 +1,14 @@
 // Parcours d'un agent sur le serveur MCP du CRM : refus sans clé, clé limitée au CRM créée par l'écran, entreprise et
-// lead créés et retrouvés par les outils, vus dans l'admin, refus sur le domaine portfolio, suppression de la clé.
+// lead créés et retrouvés par les outils, vus dans l'admin, entité légale et qualification écrites par les outils, candidat
+// de sourcing créé, écarté puis refusé à la recréation, refus sur le domaine portfolio, suppression de la clé.
 // La valeur de la clé reste en mémoire du script.
 
 import {
-  apiKeyScreens, callTool, connectMcp, initializeStatus, play, runPrefix, searchRows, sql, openAdmin, closeAdmin, sampleErrors,
+  apiKeyScreens, callTool, connectMcp, initializeStatus, isoDay, play, runPrefix, searchRows, sql, openAdmin, closeAdmin, sampleErrors,
 } from "./_common.mjs"
 
 const session = await openAdmin()
-const { page, errors } = session
+const { page, errors, screens } = session
 const { keyRow, createKey, deleteKey } = apiKeyScreens(page)
 
 const prefix = runPrefix()
@@ -17,8 +18,29 @@ const names = {
   companySlug: `${prefix}-acme`,
   companyName: `${prefix} Acme`,
   person: `${prefix} Verify Exemple`,
+  legalName: `${prefix} Acme SAS`,
+  candidateCompany: `${prefix} Globex`,
+  candidateSource: `https://jobs.example.com/${prefix}`,
 }
-const state = { key: "", client: null, companyId: "", leadId: "" }
+const legalAddress = { street: "1 rue de l'Exemple", postalCode: "75001", city: "Paris", country: "FR" }
+const candidate = {
+  entity: "sourcing-candidate",
+  data: {
+    companyName: names.candidateCompany,
+    title: "Mission de vérification",
+    family: "OFFRE_MISSION",
+    signalType: "OFFRE_POSTE",
+    occurredOn: isoDay(new Date()),
+    relevance: "HAUTE",
+    matchReason: "Candidat de test du passage de vérification.",
+    sourceUrl: names.candidateSource,
+  },
+}
+const state = { key: "", client: null, companyId: "", leadId: "", candidateId: "" }
+
+// Message du refus d'un outil, null quand l'outil a écrit
+const refusalOf = (promise) => promise.then(() => null, (error) => String(error.message).replace(/\s+/g, " "))
+const detail = (refusal, length) => refusal?.slice(0, length) ?? "écriture acceptée"
 
 await play(
   "agents-crm",
@@ -77,6 +99,75 @@ await play(
       const leads = await searchRows(page, "/admin/leads", names.person)
       report.check((await leads.count()) === 1, "le lead créé par l'outil figure dans /admin/leads", names.person)
     }],
+    ["entité légale par les outils crm", async (report) => {
+      await callTool(state.client, "crm_update", {
+        entity: "company",
+        id: state.companyId,
+        fields: { legalEntity: { name: names.legalName, address: legalAddress } },
+      })
+      await screens.openForm(`/admin/entreprises/${state.companyId}`)
+      const form = page.locator("form:visible").filter({ has: page.locator('input[name="legalEntityName"]') })
+      const read = await Promise.all(
+        ["legalEntityName", "legalEntityStreet", "legalEntityPostalCode", "legalEntityCity"].map((name) =>
+          form.locator(`input[name="${name}"]`).inputValue(),
+        ),
+      )
+      report.check(
+        read.join("|") === [names.legalName, legalAddress.street, legalAddress.postalCode, legalAddress.city].join("|"),
+        "crm_update écrit l'entité légale, relue dans la card Entité légale du formulaire de l'entreprise",
+        read.join(" | "),
+      )
+      const country = await form.getByRole("combobox", { name: "Pays", exact: true }).innerText()
+      report.check(country.includes("France"), "la card affiche le pays du siège écrit par l'outil", country)
+      const refusal = await refusalOf(
+        callTool(state.client, "crm_update", { entity: "company", id: state.companyId, fields: { legalEntity: { name: names.legalName } } }),
+      )
+      report.check(refusal !== null, "sonde : une entité légale sans adresse est refusée", detail(refusal, 80))
+    }],
+    ["qualification par les outils crm", async (report) => {
+      await callTool(state.client, "crm_update", {
+        entity: "lead",
+        id: state.leadId,
+        fields: { budgetPoints: 3, authorityPoints: 2 },
+      })
+      const fetched = await callTool(state.client, "crm_fetch", { entity: "lead", id: state.leadId })
+      report.check(
+        fetched.budgetPoints === 3 && fetched.authorityPoints === 2 && fetched.score === 5,
+        "crm_update de deux points : crm_fetch rend les points et le score calculé 5",
+        `score ${fetched.score}`,
+      )
+      const refusal = await refusalOf(callTool(state.client, "crm_update", { entity: "lead", id: state.leadId, fields: { score: 9 } }))
+      report.check(refusal !== null, "sonde : un score écrit directement est refusé", detail(refusal, 80))
+    }],
+    ["candidat de sourcing par les outils crm", async (report) => {
+      state.candidateId = (await callTool(state.client, "crm_create", candidate)).id
+      const queried = await callTool(state.client, "crm_query", {
+        entity: "sourcing-candidate",
+        filters: { status: "A_TRIER" },
+        limit: 50,
+      })
+      const row = queried.rows.find((item) => item.id === state.candidateId)
+      report.check(
+        row?.companyName === names.candidateCompany && row.status === "A_TRIER" && row.freshness === "RECENT",
+        "crm_query liste le candidat créé, À trier, signal récent",
+        row ? `${row.status} ${row.freshness}` : "absent",
+      )
+
+      const triage = { entity: "sourcing-candidate", id: state.candidateId, fields: { status: "ECARTE" } }
+      await callTool(state.client, "crm_update", triage)
+      const discarded = await callTool(state.client, "crm_fetch", { entity: "sourcing-candidate", id: state.candidateId })
+      report.check(discarded.status === "ECARTE", "crm_update écarte le candidat, crm_fetch le relit Écarté", discarded.status)
+
+      const again = await refusalOf(callTool(state.client, "crm_update", { ...triage, fields: { status: "GARDE" } }))
+      report.check(again !== null, "sonde : un candidat déjà trié ne se trie pas deux fois", detail(again, 80))
+
+      const recreated = await refusalOf(callTool(state.client, "crm_create", candidate))
+      report.check(
+        recreated !== null && recreated.includes(state.candidateId) && recreated.includes("ECARTE"),
+        "la même source recréée est refusée avec l'id et le statut Écarté du candidat",
+        detail(recreated, 100),
+      )
+    }],
     ["clé du CRM sur portfolio", async (report) => {
       const status = await initializeStatus("portfolio", state.key)
       report.check(status === 403, "la clé limitée au CRM est refusée sur /api/mcp/portfolio", String(status))
@@ -94,22 +185,32 @@ await play(
   ],
   async (report) => {
     // Avant la déconnexion : une panne du serveur ne doit pas empêcher de retirer les données.
-    // Ordre des clés étrangères : lead, personne, entreprise, clé
+    // Ordre des clés étrangères : lead, personne, entreprise, entité légale, adresse, clé
     const likePerson = `'${prefix} %'`
     const likeSlug = `'${prefix}-%'`
+    const likeSource = `'https://jobs.example.com/${prefix}%'`
     try {
+      // Aucun écran ne supprime un candidat de sourcing : il part ici, par sa source.
+      // L'entité légale écrite par crm_update survit à son entreprise (SetNull) : elle part
+      // par son slug, puis son siège, dont l'id est lu avant qu'elle disparaisse.
       sql(`
+        DELETE FROM freelance."SourcingCandidate" WHERE "sourceUrl" LIKE ${likeSource} OR "companyName" LIKE ${likePerson};
         DELETE FROM freelance."Lead" WHERE "personId" IN (SELECT id FROM freelance."Person" WHERE name LIKE ${likePerson});
         DELETE FROM freelance."Person" WHERE name LIKE ${likePerson};
         DELETE FROM freelance."Company" WHERE slug LIKE ${likeSlug};
+        CREATE TEMP TABLE run_addresses AS SELECT "addressId" AS id FROM public."LegalEntity" WHERE slug LIKE ${likeSlug} AND "addressId" IS NOT NULL;
+        DELETE FROM public."LegalEntity" WHERE slug LIKE ${likeSlug};
+        DELETE FROM public."Address" WHERE id IN (SELECT id FROM run_addresses);
         DELETE FROM auth.apikey WHERE name LIKE ${likePerson};
       `)
       const left = sql(`
         SELECT (SELECT count(*) FROM freelance."Person" WHERE name LIKE ${likePerson})
           || ' ' || (SELECT count(*) FROM freelance."Company" WHERE slug LIKE ${likeSlug})
-          || ' ' || (SELECT count(*) FROM auth.apikey WHERE name LIKE ${likePerson});
+          || ' ' || (SELECT count(*) FROM public."LegalEntity" WHERE slug LIKE ${likeSlug})
+          || ' ' || (SELECT count(*) FROM auth.apikey WHERE name LIKE ${likePerson})
+          || ' ' || (SELECT count(*) FROM freelance."SourcingCandidate" WHERE "sourceUrl" LIKE ${likeSource} OR "companyName" LIKE ${likePerson});
       `)
-      report.check(left === "0 0 0", "nettoyage : aucune personne, entreprise ni clé restante", left)
+      report.check(left === "0 0 0 0 0", "nettoyage : aucune personne, entreprise, entité légale, clé ni candidat restant", left)
     } finally {
       const failure = await closeAdmin(session)
       report.check(failure === null, "déconnexion de la session admin", failure ?? "")

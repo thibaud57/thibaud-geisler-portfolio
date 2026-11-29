@@ -1,6 +1,6 @@
 import "server-only"
 
-import type { LegalForm, Prisma } from "@/generated/prisma/client"
+import type { CompanyType, LegalForm, Prisma } from "@/generated/prisma/client"
 import { companyFields } from "@/lib/crm/companies"
 import { DEFAULT_CURRENCY, isFrenchCountry } from "@/lib/crm/legal-entities"
 import type { CompanyId } from "@/lib/ids"
@@ -39,6 +39,18 @@ export type CompanyCreateError =
 export type CompanyFieldsError = CompanyCreateError | { code: "not_found" }
 
 export type CompanyWriteError = CompanyFieldsError | DetailsSectionError
+
+// Option que seul l'outil MCP passe : le formulaire admin écrit l'entité légale de la société du propriétaire, qui est celle de l'éditeur du site.
+export const AGENT_WRITE = { ownerLegalEntity: "locked" } as const
+
+export interface OwnerLegalEntityError {
+  code: "owner_legal_entity_locked"
+}
+
+const OWNER_TYPE = "MA_SOCIETE" satisfies CompanyType
+
+const hasOwnerType = (types: readonly CompanyType[] | undefined): boolean =>
+  types?.includes(OWNER_TYPE) ?? false
 
 const SUMMARY_SELECT = { id: true, slug: true, name: true } as const
 
@@ -183,9 +195,21 @@ function uniqueViolation(err: unknown): CompanyCreateError | null {
   return { code: "slug_taken" }
 }
 
+export function createCompany(
+  data: CompanyWriteData,
+): Promise<DomainResult<CompanySummary, CompanyCreateError>>
+export function createCompany(
+  data: CompanyWriteData,
+  options: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyCreateError | OwnerLegalEntityError>>
 export async function createCompany(
   data: CompanyWriteData,
-): Promise<DomainResult<CompanySummary, CompanyCreateError>> {
+  options?: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyCreateError | OwnerLegalEntityError>> {
+  if (options && hasOwnerType(data.types) && toLegalEntityDraft(data)) {
+    return fail({ code: "owner_legal_entity_locked" })
+  }
+
   try {
     return ok(await prisma.company.create({ data: toCreateData(data), select: SUMMARY_SELECT }))
   } catch (err) {
@@ -201,7 +225,8 @@ async function writeFields(
   tx: Tx,
   id: CompanyId,
   fields: Partial<CompanyInput>,
-): Promise<DomainResult<CompanySummary, CompanyFieldsError>> {
+  options: typeof AGENT_WRITE | undefined,
+): Promise<DomainResult<CompanySummary, CompanyFieldsError | OwnerLegalEntityError>> {
   const legal = toLegalEntityDraft(fields)
   if (!legal) {
     return ok(
@@ -217,10 +242,15 @@ async function writeFields(
     where: { id },
     select: {
       slug: true,
+      types: true,
       legalEntity: { select: { addressId: true, publisher: { select: { id: true } } } },
     },
   })
   if (!current) return fail({ code: "not_found" })
+  // Les types courants se lisent dans la transaction de l'écriture.
+  if (options && hasOwnerType([...current.types, ...(fields.types ?? [])])) {
+    return fail({ code: "owner_legal_entity_locked" })
+  }
 
   return ok(
     await tx.company.update({
@@ -258,17 +288,23 @@ export function updateCompany(
   id: CompanyId,
   patch: CompanyPatch,
 ): Promise<DomainResult<CompanySummary, CompanyWriteError>>
+export function updateCompany(
+  id: CompanyId,
+  patch: CompanyPatch,
+  options: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError>>
 export async function updateCompany(
   id: CompanyId,
   patch: CompanyPatch,
-): Promise<DomainResult<CompanySummary, CompanyWriteError>> {
+  options?: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError>> {
   try {
     return await prisma.$transaction(async (tx) => {
-      if (patch.kind === "fields") return writeFields(tx, id, patch.fields)
+      if (patch.kind === "fields") return writeFields(tx, id, patch.fields, options)
 
       const details = await resolveDetails(tx, id, patch.detailsSection)
       if (!details.ok) return details
-      return writeFields(tx, id, { ...patch.fields, details: details.value })
+      return writeFields(tx, id, { ...patch.fields, details: details.value }, options)
     })
   } catch (err) {
     const taken = uniqueViolation(err)

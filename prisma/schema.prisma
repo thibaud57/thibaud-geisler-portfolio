@@ -481,13 +481,18 @@ model Person {
 
 // Le rôle « prospect » d'une personne : ce qui décrit le pipeline, rien de ce qui la décrit elle.
 model Lead {
-  personId String        @id
-  person   Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
-  origin   LeadOrigin
-  status   LeadStatus    @default(NOUVEAU)
-  interest LeadInterest?
-  channel  LeadChannel?
-  score    Int?
+  personId        String        @id
+  person          Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  origin          LeadOrigin
+  status          LeadStatus    @default(NOUVEAU)
+  interest        LeadInterest?
+  channel         LeadChannel?
+  score           Int?
+  // Points par pilier de la grille de qualification, bornés par un CHECK de la migration. Null : non renseigné, distinct du palier 0.
+  budgetPoints    Int?
+  needPoints      Int?
+  authorityPoints Int?
+  fitPoints       Int?
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -615,6 +620,51 @@ model Signal {
 
   @@index([companyId])
   @@index([personId])
+  @@schema("freelance")
+}
+
+enum CandidateFamily {
+  OFFRE_MISSION
+  SIGNAL_ENTREPRISE
+
+  @@schema("freelance")
+}
+
+enum CandidateRelevance {
+  HAUTE
+  MOYENNE
+  FAIBLE
+
+  @@schema("freelance")
+}
+
+enum CandidateStatus {
+  A_TRIER
+  GARDE
+  ECARTE
+
+  @@schema("freelance")
+}
+
+// Une ouverture trouvée par un agent, en attente de tri : elle n'entre au CRM que si elle est gardée.
+model SourcingCandidate {
+  id              String             @id @default(uuid(7))
+  companyName     String
+  title           String
+  family          CandidateFamily
+  signalType      SignalType
+  occurredOn      DateTime           @db.Date
+  relevance       CandidateRelevance
+  zone            Zone?
+  contactName     String?
+  contactJobTitle String?
+  matchReason     String
+  sourceUrl       String             @unique
+  status          CandidateStatus    @default(A_TRIER)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
   @@schema("freelance")
 }
 

@@ -24,6 +24,7 @@ import {
   leadDetailsTemplate,
   OPPORTUNITY_DETAILS_TEMPLATE,
 } from "@/lib/crm/details-templates"
+import { dateColumnIsoDay } from "@/lib/date-time"
 import { jsonOf, textOf, setupMcpSession } from "@/testing/mcp"
 import {
   CLOSED_WEEK_COUNTS,
@@ -37,7 +38,10 @@ import {
   seedEsn,
   seedOptedOutLead,
   seedPerson,
+  seedSourcingCandidate,
   storedAction,
+  storedCandidate,
+  storedLead,
   storedReview,
   storedSignal,
 } from "@/testing/prisma"
@@ -471,6 +475,177 @@ describe("crm_create", () => {
     expect(update.isError).toBe(true)
     expect(await prisma.company.count({ where: { slug: "globex" } })).toBe(0)
     expect(await prisma.legalEntity.count()).toBe(0)
+  })
+})
+
+describe("legal entity in crm_create and crm_update", () => {
+  const LEGAL = {
+    name: "Acme SAS",
+    legalForm: "SAS",
+    siret: "12345678901234",
+    address: { street: "1 rue de l'Exemple", postalCode: "75000", city: "Paris", country: "FR" },
+  }
+
+  it("writes the legal entity of a client company and reads it back", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: LEGAL },
+    })
+
+    const fetched = await call("crm_fetch", { entity: "company", id: acme.id })
+    expect(result.isError).toBeFalsy()
+    expect(jsonOf(fetched)).toMatchObject({
+      legalEntity: {
+        slug: "acme",
+        name: "Acme SAS",
+        legalForm: "SAS",
+        siret: "12345678901234",
+        address: { city: "Paris" },
+      },
+    })
+  })
+
+  it("creates a company with its legal entity", async () => {
+    const result = await call(
+      "crm_create",
+      createCompanyArgs({
+        slug: "globex",
+        name: "Globex",
+        legalEntity: { ...LEGAL, name: "Globex SAS", siret: "98765432109876" },
+      }),
+    )
+
+    expect(result.isError).toBeFalsy()
+    expect(
+      await prisma.legalEntity.findUniqueOrThrow({
+        where: { slug: "globex" },
+        include: { address: true },
+      }),
+    ).toMatchObject({ name: "Globex SAS", siret: "98765432109876", address: { city: "Paris" } })
+  })
+
+  it("refuses the legal entity of the owner's company and points to the admin", async () => {
+    const owner = await seedCompany({ types: ["MA_SOCIETE"] })
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: owner.id,
+      fields: { legalEntity: LEGAL },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("MA_SOCIETE")
+    expect(await prisma.legalEntity.count()).toBe(0)
+  })
+
+  it("refuses the legal entity of a company created as the owner's", async () => {
+    const result = await call(
+      "crm_create",
+      createCompanyArgs({
+        slug: "globex",
+        name: "Globex",
+        types: ["MA_SOCIETE"],
+        legalEntity: LEGAL,
+      }),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("MA_SOCIETE")
+    expect(await prisma.company.count()).toBe(0)
+  })
+
+  it("names the missing address field and leaves the legal entity untouched", async () => {
+    const acme = await seedCompanyWithLegalEntity()
+    const { city: _city, ...address } = LEGAL.address
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: { ...LEGAL, name: "Other", address } },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("city")
+    expect((await prisma.legalEntity.findFirstOrThrow()).name).toBe("Acme SAS")
+  })
+
+  it("keeps an omitted field and clears a field set to null", async () => {
+    const acme = await seedCompanyWithLegalEntity({
+      siret: "12345678901234",
+      phone: "+33 1 00 00 00 00",
+    })
+
+    await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: { name: "Acme SAS", address: LEGAL.address, phone: null } },
+    })
+
+    expect(await prisma.legalEntity.findFirstOrThrow()).toMatchObject({
+      siret: "12345678901234",
+      phone: null,
+    })
+  })
+
+  it("refuses legalEntity sent with detailsSection", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: LEGAL },
+      detailsSection: { heading: "À propos", content: "Texte" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("detailsSection")
+    expect(await prisma.legalEntity.count()).toBe(0)
+  })
+
+  it("refuses legalEntity null", async () => {
+    const acme = await seedCompanyWithLegalEntity()
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: null },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(await prisma.legalEntity.count()).toBe(1)
+  })
+
+  it.each([
+    ["a capital currency sent without its amount", { capitalCurrency: "CHF" }, "capitalAmount"],
+    ["a capital above the 32-bit integer range", { capitalAmount: 2_147_483_648 }, "capitalAmount"],
+    ["a SIRET that is not 14 digits", { siret: "123" }, "siret"],
+  ] as const)("refuses %s", async (_name, override, term) => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: { ...LEGAL, ...override } },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(term)
+    expect(await prisma.legalEntity.count()).toBe(0)
+  })
+
+  it("ignores the RCS number of a French registered office", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: { ...LEGAL, rcsNumber: "B123456" } },
+    })
+
+    expect((await prisma.legalEntity.findFirstOrThrow()).rcsNumber).toBeNull()
   })
 })
 
@@ -958,6 +1133,47 @@ describe("persons in crm_fetch", () => {
     expect(jsonOf(result)).not.toHaveProperty("plannedCalls")
   })
 
+  it("returns RDV_PLANIFIE as the displayed status of a lead with an interview planned tomorrow", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const opportunity = await prisma.opportunity.create({
+      data: { title: "Plateforme data", referrerId: jane.id },
+    })
+    await prisma.interview.create({
+      data: {
+        opportunityId: opportunity.id,
+        side: "CLIENT_FINAL",
+        type: "TECHNIQUE",
+        status: "PLANIFIE",
+        scheduledAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        correspondents: { connect: { id: jane.id } },
+      },
+    })
+
+    const fetched = await call("crm_fetch", { entity: "lead", id: jane.id })
+
+    expect(jsonOf(fetched)).toMatchObject({ displayStatus: "RDV_PLANIFIE" })
+  })
+
+  it("returns DEAL as the displayed status of a lead whose referred opportunity is accepted", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.opportunity.create({
+      data: { title: "Plateforme data", status: "ACCEPTEE", referrerId: jane.id },
+    })
+
+    const fetched = await call("crm_fetch", { entity: "lead", id: jane.id })
+
+    expect(jsonOf(fetched)).toMatchObject({ displayStatus: "DEAL" })
+  })
+
+  it("returns the stored status as the displayed status when no fact applies", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.lead.update({ where: { personId: jane.id }, data: { status: "SUSPECT" } })
+
+    const fetched = await call("crm_fetch", { entity: "lead", id: jane.id })
+
+    expect(jsonOf(fetched)).toMatchObject({ displayStatus: "SUSPECT" })
+  })
+
   it("fetches a lead with its links and its roles", async () => {
     const acme = await seedCompany()
     const jane = await seedPerson({
@@ -1079,6 +1295,7 @@ describe("persons in crm_query", () => {
           name: "Jane Doe",
           company: { id: acme.id, name: "Acme" },
           status: "NOUVEAU",
+          score: null,
           updatedAt: expect.any(String) as unknown,
         },
       ],
@@ -1097,6 +1314,15 @@ describe("persons in crm_query", () => {
     })
 
     expect(jsonOf(result)).toMatchObject({ total: 3, rows: [{ name: "NOUVEAU 1" }] })
+  })
+
+  it("lists the score in the lead rows of crm_query", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.lead.update({ where: { personId: jane.id }, data: { score: 8 } })
+
+    const result = await call("crm_query", { entity: "lead" })
+
+    expect(jsonOf(result)).toMatchObject({ rows: [{ id: jane.id, score: 8 }] })
   })
 
   it("keeps opted-out persons out of crm_query", async () => {
@@ -1299,6 +1525,30 @@ describe("persons in crm_create", () => {
     expect(textOf(result)).toContain("Jane Doe")
   })
 
+  it("computes the lead score from the points sent to crm_create", async () => {
+    await call(
+      "crm_create",
+      createLeadArgs({
+        name: "Jane Doe",
+        origin: "INBOUND",
+        budgetPoints: 3,
+        needPoints: 2,
+        authorityPoints: 1,
+        fitPoints: 2,
+      }),
+    )
+
+    const person = await prisma.person.findFirstOrThrow()
+    const fetched = await call("crm_fetch", { entity: "lead", id: person.id })
+    expect(jsonOf(fetched)).toMatchObject({
+      score: 8,
+      budgetPoints: 3,
+      needPoints: 2,
+      authorityPoints: 1,
+      fitPoints: 2,
+    })
+  })
+
   it("rejects a score in crm_create", async () => {
     const result = await call(
       "crm_create",
@@ -1346,12 +1596,101 @@ describe("persons in crm_update", () => {
     expect(stored).toMatchObject({ types: ["MENTOR"], status: "A_RECONTACTER" })
   })
 
+  it("recomputes the score on crm_update and leaves the other pillars unset", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+
+    const result = await call("crm_update", {
+      entity: "lead",
+      id: jane.id,
+      fields: { budgetPoints: 2, needPoints: 3 },
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(await storedLead(jane.id)).toMatchObject({
+      score: 5,
+      authorityPoints: null,
+      fitPoints: null,
+    })
+  })
+
+  it("keeps a carried-over score when crm_update changes another field", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.lead.update({ where: { personId: jane.id }, data: { score: 7 } })
+
+    await call("crm_update", { entity: "lead", id: jane.id, fields: { status: "SUSPECT" } })
+
+    expect(await storedLead(jane.id)).toMatchObject({
+      status: "SUSPECT",
+      score: 7,
+    })
+  })
+
+  it("applies the points sent with a new origin", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.lead.update({
+      where: { personId: jane.id },
+      data: {
+        origin: "INBOUND",
+        budgetPoints: 3,
+        needPoints: 3,
+        authorityPoints: 2,
+        fitPoints: 2,
+        score: 10,
+      },
+    })
+
+    await call("crm_update", {
+      entity: "lead",
+      id: jane.id,
+      fields: { origin: "OUTBOUND", needPoints: 2 },
+    })
+
+    expect(await storedLead(jane.id)).toMatchObject({
+      origin: "OUTBOUND",
+      score: 2,
+      needPoints: 2,
+      budgetPoints: null,
+      authorityPoints: null,
+      fitPoints: null,
+    })
+  })
+
+  it("clears a point sent as null", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await prisma.lead.update({
+      where: { personId: jane.id },
+      data: { budgetPoints: 3, needPoints: 2, score: 5 },
+    })
+
+    await call("crm_update", { entity: "lead", id: jane.id, fields: { budgetPoints: null } })
+
+    expect(await storedLead(jane.id)).toMatchObject({
+      budgetPoints: null,
+      needPoints: 2,
+      score: 2,
+    })
+  })
+
+  it("rejects a point above its pillar maximum without writing", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+
+    const result = await call("crm_update", {
+      entity: "lead",
+      id: jane.id,
+      fields: { budgetPoints: 4 },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("budgetPoints")
+    expect((await storedLead(jane.id)).budgetPoints).toBeNull()
+  })
+
   it("rejects score in crm_update and keeps the score unchanged", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
 
     const result = await call("crm_update", { entity: "lead", id: jane.id, fields: { score: 8 } })
 
-    const stored = await prisma.lead.findUniqueOrThrow({ where: { personId: jane.id } })
+    const stored = await storedLead(jane.id)
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("score")
     expect(stored.score).toBeNull()
@@ -2678,6 +3017,49 @@ describe("signals in crm_search, crm_query and crm_fetch", () => {
     })
   })
 
+  it("returns the freshness of each company signal in crm_fetch", async () => {
+    const acme = await seedCompany({ name: "Acme" })
+    await seedSignal(
+      { companyId: acme.id },
+      { type: "LEVEE", occurredOn: monthsAgo(8), content: "Levée de fonds" },
+    )
+
+    const fetched = await call("crm_fetch", { entity: "company", id: acme.id })
+
+    expect(jsonOf(fetched)).toMatchObject({
+      signals: [{ type: "LEVEE", freshness: "A_CONFIRMER" }],
+    })
+  })
+
+  it("returns the freshness of signal rows in crm_query, null for a type without a rule", async () => {
+    const acme = await seedCompany({ name: "Acme" })
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await seedSignal({ companyId: acme.id }, { occurredOn: monthsAgo(7) })
+    await seedSignal({ personId: jane.id }, { occurredOn: monthsAgo(1) })
+
+    const result = await call("crm_query", { entity: "signal", sort: "createdAt" })
+
+    expect(jsonOf(result)).toMatchObject({
+      rows: [
+        { type: "OFFRE_POSTE", freshness: "PERIME" },
+        { type: "POST", freshness: null },
+      ],
+    })
+  })
+
+  it("returns the freshness of a lead signal in crm_fetch", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    await seedSignal({ personId: jane.id }, { type: "POST" })
+    const acme = await seedCompany({ name: "Acme" })
+    const onCompany = await seedSignal({ companyId: acme.id }, { occurredOn: monthsAgo(1) })
+
+    const fetchedLead = await call("crm_fetch", { entity: "lead", id: jane.id })
+    const fetchedSignal = await call("crm_fetch", { entity: "signal", id: onCompany.id })
+
+    expect(jsonOf(fetchedLead)).toMatchObject({ signals: [{ type: "POST", freshness: null }] })
+    expect(jsonOf(fetchedSignal)).toMatchObject({ freshness: "RECENT" })
+  })
+
   it("writes back the day it reads without shifting the signal", async () => {
     const acme = await seedCompany()
     const signal = await seedSignal({ companyId: acme.id })
@@ -2942,6 +3324,187 @@ describe("weekly reviews in crm_search, crm_query and crm_fetch", () => {
   })
 })
 
+const createCandidateArgs = (data: Record<string, unknown> = {}) => ({
+  entity: "sourcing-candidate",
+  data: {
+    companyName: "Acme",
+    title: "Mission freelance : agents IA",
+    family: "OFFRE_MISSION",
+    signalType: "OFFRE_POSTE",
+    occurredOn: dateColumnIsoDay(monthsAgo(1)),
+    relevance: "HAUTE",
+    contactName: "Jane Doe",
+    contactJobTitle: "CTO",
+    matchReason: "Offre directe",
+    sourceUrl: "https://jobs.example.com/offres/123",
+    ...data,
+  },
+})
+
+describe("sourcing candidates", () => {
+  it("creates a candidate that crm_query lists with its freshness", async () => {
+    const created = await call("crm_create", createCandidateArgs())
+
+    const listed = await call("crm_query", {
+      entity: "sourcing-candidate",
+      filters: { status: "A_TRIER" },
+    })
+
+    const stored = await prisma.sourcingCandidate.findFirstOrThrow()
+    expect(jsonOf(created)).toEqual({ id: stored.id })
+    expect(jsonOf(listed)).toMatchObject({
+      total: 1,
+      rows: [{ id: stored.id, companyName: "Acme", freshness: "RECENT" }],
+    })
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/leads", "layout")
+    expect(childLog.info).toHaveBeenCalledWith({
+      event: "sourcing_candidate:created",
+      id: stored.id,
+    })
+  })
+
+  it("ages the freshness with the day of the signal and leaves it empty for a type without a rule", async () => {
+    const fourMonthsAgo = dateColumnIsoDay(monthsAgo(4))
+    const aging = await call("crm_create", createCandidateArgs({ occurredOn: fourMonthsAgo }))
+    const pivot = await call(
+      "crm_create",
+      createCandidateArgs({
+        signalType: "PIVOT",
+        occurredOn: fourMonthsAgo,
+        sourceUrl: "https://news.example.com/pivot",
+      }),
+    )
+
+    const fetchedAging = await call("crm_fetch", {
+      entity: "sourcing-candidate",
+      id: idBodySchema.parse(jsonOf(aging)).id,
+    })
+    const fetchedPivot = await call("crm_fetch", {
+      entity: "sourcing-candidate",
+      id: idBodySchema.parse(jsonOf(pivot)).id,
+    })
+
+    expect(jsonOf(fetchedAging)).toMatchObject({ freshness: "A_CONFIRMER" })
+    expect(jsonOf(fetchedPivot)).toMatchObject({ freshness: null })
+  })
+
+  it("refuses a source already recorded and tells its status", async () => {
+    await seedSourcingCandidate({ status: "ECARTE" })
+
+    const result = await call("crm_create", createCandidateArgs({ companyName: "Globex" }))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("ECARTE")
+    expect(await prisma.sourcingCandidate.count()).toBe(1)
+  })
+
+  it("triages a candidate once and clears its contact", async () => {
+    const candidate = await seedSourcingCandidate()
+    const triage = { entity: "sourcing-candidate", id: candidate.id, fields: { status: "ECARTE" } }
+
+    const first = await call("crm_update", triage)
+    const second = await call("crm_update", triage)
+
+    expect(first.isError).toBeFalsy()
+    expect(await storedCandidate(candidate.id)).toMatchObject({
+      status: "ECARTE",
+      contactName: null,
+      contactJobTitle: null,
+    })
+    expect(second.isError).toBe(true)
+  })
+
+  it("refuses a candidate whose signal is already outdated", async () => {
+    const result = await call(
+      "crm_create",
+      createCandidateArgs({ occurredOn: dateColumnIsoDay(monthsAgo(7)) }),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("PERIME")
+    expect(await prisma.sourcingCandidate.count()).toBe(0)
+  })
+
+  it("refuses any other field than status in crm_update", async () => {
+    const candidate = await seedSourcingCandidate()
+
+    const result = await call("crm_update", {
+      entity: "sourcing-candidate",
+      id: candidate.id,
+      fields: { relevance: "FAIBLE" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("relevance")
+    expect((await storedCandidate(candidate.id)).relevance).toBe("HAUTE")
+  })
+
+  it("refuses a status back to A_TRIER", async () => {
+    const candidate = await seedSourcingCandidate({ status: "GARDE" })
+
+    const result = await call("crm_update", {
+      entity: "sourcing-candidate",
+      id: candidate.id,
+      fields: { status: "A_TRIER" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect((await storedCandidate(candidate.id)).status).toBe("GARDE")
+  })
+
+  it("finds a candidate by its company or its title, with title and status as hint", async () => {
+    const candidate = await seedSourcingCandidate()
+
+    const byTitle = await call("crm_search", {
+      query: "agents ia",
+      entities: ["sourcing-candidate"],
+    })
+    const byCompany = await call("crm_search", { query: "acme", entities: ["sourcing-candidate"] })
+
+    const hit = {
+      entity: "sourcing-candidate",
+      id: candidate.id,
+      label: "Acme",
+      hint: "Mission freelance : agents IA · A_TRIER",
+    }
+    expect(jsonOf(byTitle)).toEqual({ results: [hit] })
+    expect(jsonOf(byCompany)).toEqual({ results: [hit] })
+  })
+
+  it("lists the latest spotted candidate first by default", async () => {
+    const first = await seedSourcingCandidate({
+      sourceUrl: "https://jobs.example.com/offres/1",
+      createdAt: monthsAgo(2),
+    })
+    const second = await seedSourcingCandidate({
+      sourceUrl: "https://jobs.example.com/offres/2",
+      createdAt: monthsAgo(1),
+    })
+
+    const byDefault = await call("crm_query", { entity: "sourcing-candidate" })
+    const ascending = await call("crm_query", { entity: "sourcing-candidate", order: "asc" })
+
+    expect(jsonOf(byDefault)).toMatchObject({ rows: [{ id: second.id }, { id: first.id }] })
+    expect(jsonOf(ascending)).toMatchObject({ rows: [{ id: first.id }, { id: second.id }] })
+  })
+
+  it("never lists an expired candidate", async () => {
+    await seedSourcingCandidate({ createdAt: monthsAgo(19) })
+
+    const listed = await call("crm_query", { entity: "sourcing-candidate" })
+
+    expect(jsonOf(listed)).toMatchObject({ total: 0, rows: [] })
+  })
+
+  it("refuses a lead signal type", async () => {
+    const result = await call("crm_create", createCandidateArgs({ signalType: "POST" }))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("OFFRE_POSTE")
+    expect(await prisma.sourcingCandidate.count()).toBe(0)
+  })
+})
+
 // Chaque filtre de dates du registre s'ajoute ici : un intervalle inversé doit être refusé partout.
 const RANGE_FILTERS = [
   {
@@ -3039,6 +3602,7 @@ async function seedDatedRecords() {
     { occurredOn: new Date("2026-10-02T00:00:00Z"), content: "Post sur l'IA générative" },
   )
   const review = await seedReview()
+  const candidate = await seedSourcingCandidate({ occurredOn: new Date("2026-10-27T00:00:00Z") })
   return {
     esn: esn.id,
     acme: acme.id,
@@ -3050,6 +3614,7 @@ async function seedDatedRecords() {
     acmeSignal: acmeSignal.id,
     janeSignal: janeSignal.id,
     review: review.id,
+    candidate: candidate.id,
   }
 }
 
@@ -3115,6 +3680,7 @@ const actionFetch = inFetch("prospecting-action", ({ action }) => action)
 const companySignalFetch = inFetch("signal", ({ acmeSignal }) => acmeSignal)
 const leadSignalFetch = inFetch("signal", ({ janeSignal }) => janeSignal)
 const reviewFetch = inFetch("weekly-review", ({ review }) => review)
+const candidateFetch = inFetch("sourcing-candidate", ({ candidate }) => candidate)
 
 const DATE_CASES: readonly DateCase[] = [
   companyFetch(["signals", 0, "occurredOn"], "2026-10-01"),
@@ -3153,6 +3719,7 @@ const DATE_CASES: readonly DateCase[] = [
   reviewFetch(["closingFriday"], CLOSED_WEEK_FRIDAY),
   inQuery("weekly-review")("closingFriday", CLOSED_WEEK_FRIDAY),
   inSearch("weekly-review", CLOSED_WEEK_FRIDAY)(CLOSED_WEEK_FRIDAY),
+  candidateFetch(["occurredOn"], "2026-10-27"),
 ]
 
 // Les dates des fixtures sont celles d'un mois à venir : l'horloge passe après elles, sinon `lastContactAt` les écarterait comme futures.
@@ -3216,6 +3783,7 @@ describe("day fields nested anywhere in crm_fetch and crm_query", () => {
       ["signal", ids.acmeSignal],
       ["signal", ids.janeSignal],
       ["weekly-review", ids.review],
+      ["sourcing-candidate", ids.candidate],
     ]
 
     const bodies = [
@@ -3338,6 +3906,7 @@ describe("unknown id in crm_update", () => {
     { entity: "lead", id: "missing-id", fields: { notes: "x" } },
     { entity: "signal", id: "missing-signal", fields: { content: "x" } },
     { entity: "weekly-review", id: "missing-review", fields: { wins: "x" } },
+    { entity: "sourcing-candidate", id: "missing-candidate", fields: { status: "ECARTE" } },
   ])("points to crm_search for an unknown $entity id", async (args) => {
     const result = await call("crm_update", args)
 
@@ -3365,6 +3934,12 @@ const WITHOUT_DETAILS = [
     seed: async () => (await seedReview()).id,
     read: storedReview,
     fields: { wins: "Trois réponses" },
+  },
+  {
+    entity: "sourcing-candidate",
+    seed: async () => (await seedSourcingCandidate()).id,
+    read: storedCandidate,
+    fields: { status: "ECARTE" },
   },
 ] as const
 

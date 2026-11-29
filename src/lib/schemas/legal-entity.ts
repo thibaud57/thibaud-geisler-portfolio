@@ -11,6 +11,13 @@ import {
 
 const optionalText = optionalTextField.optional()
 
+// Bornes et motifs partagés avec l'entrée de l'outil MCP crm_create et crm_update.
+export const LEGAL_ENTITY_NAME_MAX_LENGTH = 160
+export const SIRET_PATTERN = /^\d{14}$/
+export const VAT_NUMBER_PATTERN = /^[A-Z]{2}[A-Z0-9]{8,12}$/
+// `capitalAmount` est un `Int` Postgres sur 32 bits.
+export const CAPITAL_AMOUNT_MAX = 2_147_483_647
+
 const nullableEnum = <T extends string>(values: readonly T[], error: string) =>
   nullableEnumField(values, error).optional()
 
@@ -18,13 +25,16 @@ export const legalEntityFields = {
   legalEntityName: z
     .string()
     .trim()
-    .max(160, "La raison sociale ne peut pas dépasser 160 caractères")
+    .max(
+      LEGAL_ENTITY_NAME_MAX_LENGTH,
+      `La raison sociale ne peut pas dépasser ${LEGAL_ENTITY_NAME_MAX_LENGTH} caractères`,
+    )
     .optional(),
   legalEntityStatusKey: nullableEnum(LEGAL_FORMS, "Forme juridique inconnue"),
   legalEntitySiret: z
     .string()
     .transform((value) => value.replace(/\s/g, ""))
-    .refine((value) => value === "" || /^\d{14}$/.test(value), {
+    .refine((value) => value === "" || SIRET_PATTERN.test(value), {
       error: "Le SIRET compte 14 chiffres",
     })
     .transform(emptyToNull)
@@ -32,7 +42,7 @@ export const legalEntityFields = {
   legalEntityVatNumber: z
     .string()
     .transform((value) => value.replace(/\s/g, "").toUpperCase())
-    .refine((value) => value === "" || /^[A-Z]{2}[A-Z0-9]{8,12}$/.test(value), {
+    .refine((value) => value === "" || VAT_NUMBER_PATTERN.test(value), {
       error: "Le numéro de TVA commence par deux lettres, suivies de 8 à 12 caractères",
     })
     .transform(emptyToNull)
@@ -50,6 +60,9 @@ export const legalEntityFields = {
       error: "Le capital est un nombre entier",
     })
     .transform((value) => (value === "" ? null : Number(value)))
+    .refine((value) => value === null || value <= CAPITAL_AMOUNT_MAX, {
+      error: `Le capital ne peut pas dépasser ${CAPITAL_AMOUNT_MAX}`,
+    })
     .optional(),
   legalEntityCapitalCurrency: nullableEnum(CAPITAL_CURRENCIES, "Devise inconnue"),
   legalEntityStreet: optionalText,

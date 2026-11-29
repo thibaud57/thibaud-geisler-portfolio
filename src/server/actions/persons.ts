@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { personIdSchema } from "@/lib/ids"
 import { REPLYABLE_CHANNELS } from "@/lib/crm/action-views"
+import { EMPTY_QUALIFICATION } from "@/lib/crm/lead-qualification"
 import { OPTED_OUT_CLEARED, optOutDeletesPerson } from "@/lib/crm/persons"
 import { prisma } from "@/lib/prisma"
 import { createActionLogger } from "@/lib/server-utils"
@@ -68,6 +69,8 @@ export async function optOutPerson(id: string): Promise<OptOutPersonState> {
           where: { id },
           data: { ...OPTED_OUT_CLEARED, optedOutAt },
         })
+        // Les points de qualification décrivent la personne et partent avec elle ; le score reste, trace de la qualification passée. Le rôle Lead existe : la garde plus haut refuse sinon.
+        await tx.lead.update({ where: { personId: id }, data: EMPTY_QUALIFICATION })
         // Les signaux ne servaient qu'à cibler la prospection : l'opposition leur ôte toute finalité, à la différence de l'historique des échanges, gardé comme preuve.
         await tx.signal.deleteMany({ where: { personId: id } })
         // Une personne opposée quitte la liste du réseau : la trace de l'opposition reste sur le rôle Lead.

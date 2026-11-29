@@ -8,6 +8,7 @@ import type {
   Prisma,
 } from "@/generated/prisma/client"
 import type { CompanyId, PersonId } from "@/lib/ids"
+import { pointsOf, type QualificationPoints } from "@/lib/crm/lead-qualification"
 import { lastContactAtOf } from "@/lib/crm/person-last-contact"
 import {
   HELD_CALL_WHERE,
@@ -90,25 +91,26 @@ function adminLeadIncludeAt(now: Date) {
   } satisfies Prisma.LeadInclude
 }
 
-export type AdminLead = FlatPerson & {
-  id: string
-  optedOutAt: Date | null
-  exchangesErasedAt: Date | null
-  plannedCalls: readonly { occurredAt: Date }[]
-  // Traitement 7 (registre) : point de départ des 3 ans de conservation, avec la date de création du rôle.
-  lastContactAt: Date | null
-  origin: LeadOrigin
-  status: LeadStatus
-  interest: LeadInterest | null
-  channel: LeadChannel | null
-  score: number | null
-  createdAt: Date
-  actionsCount: number
-  interviews: LeadWithPerson["person"]["interviews"]
-  hasContactRole: boolean
-  opportunities: readonly OpportunitySummary[]
-  signals: readonly SignalItem[]
-}
+export type AdminLead = FlatPerson &
+  QualificationPoints & {
+    id: string
+    optedOutAt: Date | null
+    exchangesErasedAt: Date | null
+    plannedCalls: readonly { occurredAt: Date }[]
+    // Traitement 7 (registre) : point de départ des 3 ans de conservation, avec la date de création du rôle.
+    lastContactAt: Date | null
+    origin: LeadOrigin
+    status: LeadStatus
+    interest: LeadInterest | null
+    channel: LeadChannel | null
+    score: number | null
+    createdAt: Date
+    actionsCount: number
+    interviews: LeadWithPerson["person"]["interviews"]
+    hasContactRole: boolean
+    opportunities: readonly OpportunitySummary[]
+    signals: readonly SignalItem[]
+  }
 
 // La personne aplatie sur son rôle Lead : liste et formulaire lisent une seule forme, jamais une relation imbriquée.
 function toAdminLead(row: LeadWithPerson, now: Date): AdminLead {
@@ -127,6 +129,7 @@ function toAdminLead(row: LeadWithPerson, now: Date): AdminLead {
     interest: row.interest,
     channel: row.channel,
     score: row.score,
+    ...pointsOf(row),
     createdAt: row.createdAt,
     actionsCount: row.person._count.prospectingActions,
     interviews,
@@ -146,8 +149,10 @@ export async function findAllLeadsForAdmin(): Promise<AdminLead[]> {
   return rows.map((row) => toAdminLead(row, now))
 }
 
-export async function findLeadByIdForAdmin(personId: PersonId): Promise<AdminLead | null> {
-  const now = new Date()
+export async function findLeadByIdForAdmin(
+  personId: PersonId,
+  now = new Date(),
+): Promise<AdminLead | null> {
   const row = await prisma.lead.findUnique({
     where: { personId },
     include: adminLeadIncludeAt(now),
@@ -182,6 +187,7 @@ export async function findLeadsOfCompany(companyId: CompanyId) {
 const leadRowSelect = {
   personId: true,
   status: true,
+  score: true,
   updatedAt: true,
   person: { select: personRowSelect },
 } as const
@@ -199,6 +205,7 @@ export async function findLeadsPage(
     rows: rows.map((row) => ({
       ...toPersonRow(row),
       status: row.status,
+      score: row.score,
       updatedAt: row.updatedAt,
     })),
     total,

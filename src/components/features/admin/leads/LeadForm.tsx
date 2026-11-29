@@ -7,8 +7,9 @@ import { DetailsCard } from "@/components/features/admin/form/DetailsCard"
 import { FormCard } from "@/components/features/admin/form/FormCard"
 import { FormPage } from "@/components/features/admin/form/FormPage"
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
-import { NumberField } from "@/components/features/admin/form/NumberField"
 import { OptionalDateField } from "@/components/features/admin/form/OptionalDateField"
+import { ReadOnlyField } from "@/components/features/admin/form/ReadOnlyField"
+import { QualificationCard } from "@/components/features/admin/leads/QualificationCard"
 import { OptOutPersonDialog } from "@/components/features/admin/persons/OptOutPersonDialog"
 import { PersonFields } from "@/components/features/admin/persons/PersonFields"
 import { SelectField } from "@/components/features/admin/form/SelectField"
@@ -18,6 +19,16 @@ import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import { contactDetailHrefOf } from "@/lib/crm/person-links"
 import { detailsAfterOriginChange } from "@/lib/crm/details-templates"
+import {
+  DEFAULT_GRID_ORIGIN,
+  EMPTY_QUALIFICATION,
+  formatLeadScore,
+  pointsOf,
+  qualificationScore,
+  resolveQualification,
+  type QualificationField,
+  type QualificationPoints,
+} from "@/lib/crm/lead-qualification"
 import {
   LEAD_CHANNEL_ICONS,
   LEAD_CHANNEL_LABELS,
@@ -55,6 +66,15 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
   const [details, setDetails] = useState(lead?.details ?? "")
   const [editorKey, setEditorKey] = useState(0)
   const [metAt, setMetAt] = useState<Date | undefined>(lead?.metAt ?? undefined)
+  const savedPoints = lead ? pointsOf(lead) : EMPTY_QUALIFICATION
+  const [points, setPoints] = useState<QualificationPoints>(savedPoints)
+  // Même résolution que le domaine : le score affiché est celui que l'enregistrement va écrire.
+  const score = lead
+    ? resolveQualification(
+        { origin: lead.origin, points: savedPoints, score: lead.score },
+        { origin: origin ?? lead.origin, points },
+      ).score
+    : qualificationScore(points)
 
   useSaveFeedback(state, {
     saved: lead ? "Lead mis à jour" : "Lead créé",
@@ -76,7 +96,19 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
         setEditorKey((key) => key + 1)
       }
     }
+    // Les paliers n'ont plus le même sens quand la grille affichée change (sans origine, la carte montre la grille par défaut). Revenir à l'origine enregistrée restitue les points enregistrés.
+    setPoints(
+      nextOrigin === (origin ?? DEFAULT_GRID_ORIGIN)
+        ? points
+        : nextOrigin === lead?.origin
+          ? savedPoints
+          : EMPTY_QUALIFICATION,
+    )
     setOrigin(nextOrigin)
+  }
+
+  function handlePointsChange(field: QualificationField, value: number | null) {
+    setPoints((current) => ({ ...current, [field]: value }))
   }
 
   return (
@@ -183,17 +215,20 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
               errors={state.errors.metAt}
             />
 
-            <NumberField
+            <ReadOnlyField
               id={`${formId}-score`}
-              name="score"
               label={LEAD_FIELD_LABELS.score}
-              min={0}
-              max={10}
-              step={1}
-              defaultValue={lead?.score?.toString() ?? ""}
-              errors={state.errors.score}
+              value={formatLeadScore(score) ?? "Non calculé"}
             />
           </FormCard>
+
+          <QualificationCard
+            formId={formId}
+            origin={origin}
+            points={points}
+            onPointsChange={handlePointsChange}
+            errors={state.errors}
+          />
 
           <NotesCard
             formId={formId}

@@ -108,6 +108,7 @@ export const LEAD_FIELD_LABELS = {
 
 export const LEAD_SECTION_TITLES = {
   pipeline: "Pipeline",
+  qualification: "Qualification",
   actions: PERSON_SECTION_TITLES.actions,
   opportunities: "Opportunités apportées",
   interviews: "Entretiens",

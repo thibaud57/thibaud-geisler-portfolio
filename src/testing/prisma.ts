@@ -6,6 +6,7 @@ import {
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
+  sourcingCandidateIdSchema,
   tagIdSchema,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
@@ -15,7 +16,7 @@ export async function resetDatabase(): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."SourcingCandidate", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
   )
 }
 
@@ -109,6 +110,26 @@ export const seedEsn = () =>
 export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
   const row = await prisma.opportunity.create({ data: { title: "Plateforme data", ...data } })
   return opportunityIdSchema.parse(row.id)
+}
+
+export function seedSourcingCandidate(
+  overrides: Partial<Prisma.SourcingCandidateCreateInput> = {},
+) {
+  return prisma.sourcingCandidate.create({
+    data: {
+      companyName: "Acme",
+      title: "Mission freelance : agents IA",
+      family: "OFFRE_MISSION",
+      signalType: "OFFRE_POSTE",
+      occurredOn: new Date("2026-10-27"),
+      relevance: "HAUTE",
+      contactName: "Jane Doe",
+      contactJobTitle: "CTO",
+      matchReason: "Offre directe",
+      sourceUrl: "https://jobs.example.com/offres/123",
+      ...overrides,
+    },
+  })
 }
 
 export const OPTED_OUT_AT = new Date("2026-10-01T00:00:00Z")
@@ -212,10 +233,19 @@ export const projectIdOf = (project: { id: string }) => projectIdSchema.parse(pr
 
 export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(company.id)
 
+export const candidateIdOf = (candidate: { id: string }) =>
+  sourcingCandidateIdSchema.parse(candidate.id)
+
 export const storedAction = (id: string) =>
   prisma.prospectingAction.findUniqueOrThrow({ where: { id } })
 
 export const storedSignal = (id: string) => prisma.signal.findUniqueOrThrow({ where: { id } })
+
+export const storedCandidate = (id: string) =>
+  prisma.sourcingCandidate.findUniqueOrThrow({ where: { id } })
+
+export const storedLead = (personId: string) =>
+  prisma.lead.findUniqueOrThrow({ where: { personId } })
 
 export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThrow({ where: { id } })
 

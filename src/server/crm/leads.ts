@@ -1,5 +1,6 @@
 import "server-only"
 
+import { pointsOf, qualificationScore, resolveQualification } from "@/lib/crm/lead-qualification"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { LeadInput } from "@/lib/schemas/lead"
@@ -16,8 +17,7 @@ import {
 } from "./person-write"
 import { ok, type DomainResult } from "@/server/result"
 
-// L'admin passe le score, l'outil jamais.
-export type LeadWriteData = Omit<LeadInput, "score"> & { score?: LeadInput["score"] }
+export type LeadWriteData = LeadInput
 
 export type LeadPatch = Partial<LeadWriteData> & { detailsSection?: DetailsSection }
 
@@ -39,13 +39,32 @@ function writeFailure(err: unknown): PersonFieldsError | null {
 }
 
 export function createLead(data: LeadWriteData): LeadWriteResult<PersonFieldsError> {
-  const { origin, status, interest, channel, score, ...person } = data
+  const {
+    origin,
+    status,
+    interest,
+    channel,
+    budgetPoints,
+    needPoints,
+    authorityPoints,
+    fitPoints,
+    ...person
+  } = data
+  const points = pointsOf(data)
 
   return writePersonRecord(async (tx) => {
     await assertNewIdentity(tx, data, null)
     const created = await tx.person.create({ data: person })
     await tx.lead.create({
-      data: { origin, status, interest, channel, score, personId: created.id },
+      data: {
+        origin,
+        status,
+        interest,
+        channel,
+        ...points,
+        score: qualificationScore(points),
+        personId: created.id,
+      },
     })
     return ok({ personId: created.id })
   }, writeFailure)
@@ -60,13 +79,42 @@ export function updateLead(
   personId: PersonId,
   patch: LeadPatch,
 ): LeadWriteResult<PersonWriteError> {
-  const { origin, status, interest, channel, score, detailsSection, ...person } = patch
+  const {
+    origin,
+    status,
+    interest,
+    channel,
+    detailsSection,
+    budgetPoints,
+    needPoints,
+    authorityPoints,
+    fitPoints,
+    ...person
+  } = patch
 
   return writePersonRecord(
     (tx) =>
-      updatePersonFields(tx, personId, person, detailsSection, () =>
-        tx.lead.update({ where: { personId }, data: { origin, status, interest, channel, score } }),
-      ),
+      updatePersonFields(tx, personId, person, detailsSection, async () => {
+        const current = await tx.lead.findUniqueOrThrow({
+          where: { personId },
+          select: {
+            origin: true,
+            score: true,
+            budgetPoints: true,
+            needPoints: true,
+            authorityPoints: true,
+            fitPoints: true,
+          },
+        })
+        const { points, score } = resolveQualification(
+          { origin: current.origin, points: pointsOf(current), score: current.score },
+          { origin, points: { budgetPoints, needPoints, authorityPoints, fitPoints } },
+        )
+        await tx.lead.update({
+          where: { personId },
+          data: { origin, status, interest, channel, ...points, score },
+        })
+      }),
     writeFailure,
     () => rowExists(prisma.lead, { personId }),
   )

@@ -36,7 +36,7 @@ import {
 } from "@/server/queries/signals"
 
 import { dateRange } from "../date-range"
-import { withSignalDay } from "../day-fields"
+import { withSignalFacts } from "../day-fields"
 import { personRef } from "../person-ref"
 
 const entityField = z.literal("signal").describe('Type of CRM record: always "signal" here.')
@@ -130,11 +130,13 @@ const updateSchema = updateSchemaWithoutDetailsOf(
 type QueryInput = z.output<typeof querySchema>
 
 // Le lead opposé n'est connu que par son identifiant : ni email ni LinkedIn ne sortent d'un outil.
-const withTarget = <T extends SignalTargets & { occurredOn: Date }>({
-  company,
-  person,
-  ...row
-}: T) => ({ ...withSignalDay(row), company, lead: person && personRef(person) })
+const withTarget =
+  (now: Date) =>
+  <T extends SignalTargets & { type: SignalType; occurredOn: Date }>({
+    company,
+    person,
+    ...row
+  }: T) => ({ ...withSignalFacts(now)(row), company, lead: person && personRef(person) })
 
 function toWhere(filters: QueryInput["filters"]): Prisma.SignalWhereInput {
   const range = filters?.occurredOn
@@ -189,9 +191,9 @@ export const signalEntity = defineEntity({
   docs: {
     search: 'the type label and "company or lead · date" for a signal (found by its content)',
     fetch:
-      "For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day.",
+      "For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day; freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read.",
     queryRow:
-      "for a signal id, type, day occurredOn, content, link, and its company or lead as id and name",
+      "for a signal id, type, day occurredOn, freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read, content, link, and its company or lead as id and name",
     querySort: "A signal has no name: sort name orders by day.",
     create:
       "For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out.",
@@ -214,17 +216,18 @@ export const signalEntity = defineEntity({
   },
   async fetch(id) {
     const signal = await findSignalById(id)
-    return signal && withTarget(signal)
+    return signal && withTarget(new Date())(signal)
   },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
+    const now = new Date()
     const { rows, total } = await findSignalsPage({
       where: toWhere(filters),
       orderBy: idOrderBy(sort, order, nameOrder),
       take: limit,
       skip: offset,
     })
-    return { rows: rows.map(withTarget), total }
+    return { rows: rows.map(withTarget(now)), total }
   },
   createSchema,
   create: ({ data: { companyId, personId, ...fields } }, ctx) =>

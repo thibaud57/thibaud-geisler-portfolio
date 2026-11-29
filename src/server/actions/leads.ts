@@ -45,7 +45,10 @@ function collectValues(formData: FormData): LeadFormState["values"] {
     status: stringField(formData, "status"),
     interest: stringField(formData, "interest"),
     channel: stringField(formData, "channel"),
-    score: stringField(formData, "score"),
+    budgetPoints: stringField(formData, "budgetPoints"),
+    needPoints: stringField(formData, "needPoints"),
+    authorityPoints: stringField(formData, "authorityPoints"),
+    fitPoints: stringField(formData, "fitPoints"),
   }
 }
 

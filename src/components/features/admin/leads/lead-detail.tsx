@@ -20,6 +20,7 @@ import {
   LEAD_DISPLAY_STATUS_LABELS,
   leadDisplayStatus,
 } from "@/lib/crm/lead-display-status"
+import { formatLeadScore, pointsOf, qualificationRows } from "@/lib/crm/lead-qualification"
 import {
   LEAD_CHANNEL_ICONS,
   LEAD_CHANNEL_LABELS,
@@ -127,10 +128,6 @@ export function buildLeadDetail(
         title: LEAD_SECTION_TITLES.pipeline,
         rows: [
           { label: LEAD_FIELD_LABELS.interest, value: interestBadge(lead) },
-          {
-            label: LEAD_FIELD_LABELS.score,
-            value: lead.score === null ? null : `${lead.score} / 10`,
-          },
           { label: LEAD_FIELD_LABELS.origin, value: originBadge(lead) },
           { label: LEAD_FIELD_LABELS.channel, value: channelBadge(lead) },
           {
@@ -141,6 +138,13 @@ export function buildLeadDetail(
             label: LEAD_FIELD_LABELS.lastContactAt,
             value: formatShortInstantDate(lead.lastContactAt),
           },
+        ],
+      },
+      {
+        title: LEAD_SECTION_TITLES.qualification,
+        rows: [
+          { label: LEAD_FIELD_LABELS.score, value: formatLeadScore(lead.score) },
+          ...qualificationRows(lead.origin, pointsOf(lead)),
         ],
       },
       textSection(PERSON_SECTION_TITLES.notes, lead.notes),

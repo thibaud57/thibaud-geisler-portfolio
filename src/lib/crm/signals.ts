@@ -114,7 +114,7 @@ const FRESHNESS_MONTHS: Partial<Record<SignalType, readonly [number, number]>> =
   NOUVEAU_PRODUIT: [6, 12],
 }
 
-function addUtcMonths(date: Date, months: number): Date {
+export function addUtcMonths(date: Date, months: number): Date {
   const year = date.getUTCFullYear()
   const month = date.getUTCMonth() + months
   // Jour 0 du mois suivant : dernier jour du mois cible, qui borne le 31 d'un mois plus court.

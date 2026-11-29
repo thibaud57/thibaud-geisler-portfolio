@@ -2,7 +2,7 @@
   {
     "name": "crm_search",
     "title": "Search CRM records by name",
-    "description": "Find CRM records by an approximate name, case and accents ignored. Call this first: crm_fetch and crm_update need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint tells two homonyms apart: the slug for a company, the company and roles for a lead or contact (found by name, email or LinkedIn URL), \"client · status\" for an opportunity (found by title or by the name of its client or intermediary), the label \"Entretien N · type\" (or \"Premier contact\" for a first contact) and \"opportunity title · date and time in Paris\" for an interview (found by that label or by its opportunity title), \"lead · date · status\" for a prospecting action (found by its title or by the name of its lead), the type label and \"company or lead · date\" for a signal (found by its content), the week label (\"S44 · 2026\") and the closing Friday as YYYY-MM-DD for a weekly review (found by that label or that date). A person who opted out of prospecting is returned only on their exact email or LinkedIn URL, as { label: \"Opposée à la prospection\", optedOut: true } without name: never recreate or contact them.",
+    "description": "Find CRM records by an approximate name, case and accents ignored. Call this first: crm_fetch and crm_update need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint tells two homonyms apart: the slug for a company, the company and roles for a lead or contact (found by name, email or LinkedIn URL), \"client · status\" for an opportunity (found by title or by the name of its client or intermediary), the label \"Entretien N · type\" (or \"Premier contact\" for a first contact) and \"opportunity title · date and time in Paris\" for an interview (found by that label or by its opportunity title), \"lead · date · status\" for a prospecting action (found by its title or by the name of its lead), the type label and \"company or lead · date\" for a signal (found by its content), the week label (\"S44 · 2026\") and the closing Friday as YYYY-MM-DD for a weekly review (found by that label or that date), the title and status for a sourcing candidate (found by its company or its title). A person who opted out of prospecting is returned only on their exact email or LinkedIn URL, as { label: \"Opposée à la prospection\", optedOut: true } without name: never recreate or contact them.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -25,7 +25,8 @@
               "interview",
               "prospecting-action",
               "signal",
-              "weekly-review"
+              "weekly-review",
+              "sourcing-candidate"
             ]
           }
         },
@@ -49,7 +50,7 @@
   {
     "name": "crm_fetch",
     "title": "Fetch a CRM record",
-    "description": "Fetch one CRM record by id, with its links. For a company: the legal entity, opportunities as intermediary and as client, signals and attached persons (id, name, roles lead or contact). For a lead or contact: their record, company and roles, and for a lead their referred opportunities, interviews, signals and prospecting action count. For an opportunity: its referrer (id and name, or id only when they opted out), intermediary, client and interviews. For an interview: its title, opportunity with intermediary and client, and correspondents (id and name, or id only when opted out). For a prospecting action: its fields and its lead (id and name, or id only when opted out); its day fields occurredAt and respondedAt are YYYY-MM-DD days, the format crm_create and crm_update take. For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day. For a weekly review: its eight counters and its qualitative fields; closingFriday is a YYYY-MM-DD day. A person who opted out is reduced to { id, name: null, optedOut: true, optedOutAt }. Call crm_search first to get the id. Returns an error naming the id if nothing matches. Dates with a time are ISO 8601 in Paris time, with their offset.",
+    "description": "Fetch one CRM record by id, with its links. For a company: the legal entity, opportunities as intermediary and as client, signals with their freshness and attached persons (id, name, roles lead or contact). For a lead or contact: their record, company and roles, and for a lead their displayStatus (DEAL when a referred opportunity is accepted, RDV_PLANIFIE when an interview or a call is planned, else the stored status), referred opportunities, interviews, signals with their freshness and prospecting action count. For an opportunity: its referrer (id and name, or id only when they opted out), intermediary, client and interviews. For an interview: its title, opportunity with intermediary and client, and correspondents (id and name, or id only when opted out). For a prospecting action: its fields and its lead (id and name, or id only when opted out); its day fields occurredAt and respondedAt are YYYY-MM-DD days, the format crm_create and crm_update take. For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day; freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read. For a weekly review: its eight counters and its qualitative fields; closingFriday is a YYYY-MM-DD day. For a sourcing candidate: its fields and its freshness (RECENT, A_CONFIRMER, PERIME or null), derived from signalType and occurredOn; occurredOn is a YYYY-MM-DD day, createdAt the day it was spotted. A person who opted out is reduced to { id, name: null, optedOut: true, optedOutAt }. Call crm_search first to get the id. Returns an error naming the id if nothing matches. Dates with a time are ISO 8601 in Paris time, with their offset.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -64,7 +65,8 @@
             "interview",
             "prospecting-action",
             "signal",
-            "weekly-review"
+            "weekly-review",
+            "sourcing-candidate"
           ],
           "description": "Type of CRM record to fetch."
         },
@@ -88,7 +90,7 @@
   {
     "name": "crm_query",
     "title": "List CRM records with filters",
-    "description": "List CRM records of one entity, filtered, sorted and paginated. Use it to browse (e.g. all active companies); use crm_search to find one record by name. Returns { rows, total }: summary rows (id, name, slug or company, status, types, zones, updated date; for an opportunity id, title, status, daily rate, start month, client and intermediary; for an interview id, title (Entretien N · type, or Premier contact), type, side, status, outcome, date, score and opportunity title; for a prospecting action id, title, channel, status, date, reply date and lead as id and name, or id only when opted out; for a signal id, type, day occurredOn, content, link, and its company or lead as id and name; for a weekly review id, closingFriday, the eight counters, status, motivation and updated date) and the total count before pagination. Persons who opted out are never listed. Page with offset. An interview has no name: sort name orders by opportunity title then date. A prospecting action is sorted by its title, and its day fields come as YYYY-MM-DD. A signal has no name: sort name orders by day. A weekly review has no name: sort name orders by closingFriday, and the default order is desc, so the first row is the last review, closingFriday as a YYYY-MM-DD day. Dates with a time are ISO 8601 in Paris time, with their offset.",
+    "description": "List CRM records of one entity, filtered, sorted and paginated. Use it to browse (e.g. all active companies); use crm_search to find one record by name. Returns { rows, total }: summary rows (id, name, slug or company, status, types, zones, updated date; for a lead its score; for an opportunity id, title, status, daily rate, start month, client and intermediary; for an interview id, title (Entretien N · type, or Premier contact), type, side, status, outcome, date, score and opportunity title; for a prospecting action id, title, channel, status, date, reply date and lead as id and name, or id only when opted out; for a signal id, type, day occurredOn, freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read, content, link, and its company or lead as id and name; for a weekly review id, closingFriday, the eight counters, status, motivation and updated date; for a sourcing candidate its company name, title, family, signal type, day occurredOn, relevance, zone, contact, match reason, source link, status and freshness) and the total count before pagination. Persons who opted out are never listed. Page with offset. An interview has no name: sort name orders by opportunity title then date. A prospecting action is sorted by its title, and its day fields come as YYYY-MM-DD. A signal has no name: sort name orders by day. A weekly review has no name: sort name orders by closingFriday, and the default order is desc, so the first row is the last review, closingFriday as a YYYY-MM-DD day. A sourcing candidate sorts by createdAt desc by default, the latest spotted first; sort name orders by company name. Dates with a time are ISO 8601 in Paris time, with their offset.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -103,7 +105,8 @@
             "interview",
             "prospecting-action",
             "signal",
-            "weekly-review"
+            "weekly-review",
+            "sourcing-candidate"
           ],
           "description": "Type of CRM record to list."
         },
@@ -608,6 +611,67 @@
                 }
               },
               "additionalProperties": false
+            },
+            {
+              "title": "sourcing-candidate",
+              "description": "Filters, combined with AND.",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "Only this status.",
+                  "type": "string",
+                  "enum": [
+                    "A_TRIER",
+                    "GARDE",
+                    "ECARTE"
+                  ]
+                },
+                "family": {
+                  "description": "Only this family.",
+                  "type": "string",
+                  "enum": [
+                    "OFFRE_MISSION",
+                    "SIGNAL_ENTREPRISE"
+                  ]
+                },
+                "relevance": {
+                  "description": "Only this relevance.",
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "FAIBLE"
+                  ]
+                },
+                "zone": {
+                  "description": "Only this zone.",
+                  "type": "string",
+                  "enum": [
+                    "GRAND_EST",
+                    "PARIS",
+                    "FRANCE",
+                    "LUXEMBOURG",
+                    "BELGIQUE",
+                    "SUISSE",
+                    "ALLEMAGNE",
+                    "EUROPE",
+                    "MONDE"
+                  ]
+                },
+                "signalType": {
+                  "description": "Only this signal type.",
+                  "type": "string",
+                  "enum": [
+                    "OFFRE_POSTE",
+                    "LEVEE",
+                    "EXPANSION",
+                    "NOUVEAU_PRODUIT",
+                    "PIVOT",
+                    "ACQUISITION"
+                  ]
+                }
+              },
+              "additionalProperties": false
             }
           ],
           "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
@@ -622,7 +686,7 @@
           ]
         },
         "order": {
-          "description": "Sort direction. Defaults to asc, desc for a weekly review.",
+          "description": "Sort direction. Defaults to asc, desc for a weekly review and a sourcing candidate.",
           "type": "string",
           "enum": [
             "asc",
@@ -654,7 +718,7 @@
   {
     "name": "crm_create",
     "title": "Create a CRM record",
-    "description": "Create a CRM record. Call crm_search first to check it does not exist yet. For a company, slug, name and types are required, and the Details get the standard section template unless you send your own. For a lead, only name and origin are required. A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field. For an opportunity, only title is required: the referrer must not have opted out, the intermediary must be a company of type ESN_RECRUTEMENT, the client must differ from the intermediary, onSiteDays cannot exceed daysPerWeek, and the Details get the standard template unless you send your own. For an interview, opportunityId, side, type and scheduledAt (ISO 8601 with its offset) are required: side ESN needs an intermediary on the opportunity, correspondentIds must be existing persons who did not opt out (create a new one with crm_create first), and the Details get the template of its type unless you send your own. An interview is a meeting tied to an opportunity; calls are CALL prospecting actions (see the prospecting action rule). For a prospecting action, personId (a lead who did not opt out and holds a lead record), title, channel and occurredAt (a day, YYYY-MM-DD) are required: the status starts at A_FAIRE, must be one the channel allows, and the dates follow the status rules. A meeting tied to an opportunity is an interview (crm_create with the entity interview), never a CALL action; a call outside any opportunity (qualification, discovery, networking) is a CALL action; a call that gives birth to an opportunity is set to CONVERTI and its follow-up is held as interviews, so nothing is counted twice. For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out. For a weekly review, only closingFriday (a Friday, YYYY-MM-DD, unique: one review per week) is required: the eight counters left out are computed by the app for that week, never count them yourself, and a counter you send is kept. status (BONNE, MOYENNE, MAUVAISE), motivation (HAUTE, POSITIVE, NEUTRE, BASSE), wins, blockers, nextWeekPlan and notes are optional. No cadence check: to know the last review, call crm_query on weekly-review. A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity cannot be written here, nor the score of a lead. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.",
+    "description": "Create a CRM record. Call crm_search first to check it does not exist yet. For a company, slug, name and types are required, and the Details get the standard section template unless you send your own. The optional legalEntity is written whole (name and address required). For a lead, only name and origin are required; the score is computed by the app from budgetPoints, needPoints, authorityPoints and fitPoints. A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field. For an opportunity, only title is required: the referrer must not have opted out, the intermediary must be a company of type ESN_RECRUTEMENT, the client must differ from the intermediary, onSiteDays cannot exceed daysPerWeek, and the Details get the standard template unless you send your own. For an interview, opportunityId, side, type and scheduledAt (ISO 8601 with its offset) are required: side ESN needs an intermediary on the opportunity, correspondentIds must be existing persons who did not opt out (create a new one with crm_create first), and the Details get the template of its type unless you send your own. An interview is a meeting tied to an opportunity; calls are CALL prospecting actions (see the prospecting action rule). For a prospecting action, personId (a lead who did not opt out and holds a lead record), title, channel and occurredAt (a day, YYYY-MM-DD) are required: the status starts at A_FAIRE, must be one the channel allows, and the dates follow the status rules. A meeting tied to an opportunity is an interview (crm_create with the entity interview), never a CALL action; a call outside any opportunity (qualification, discovery, networking) is a CALL action; a call that gives birth to an opportunity is set to CONVERTI and its follow-up is held as interviews, so nothing is counted twice. For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out. For a weekly review, only closingFriday (a Friday, YYYY-MM-DD, unique: one review per week) is required: the eight counters left out are computed by the app for that week, never count them yourself, and a counter you send is kept. status (BONNE, MOYENNE, MAUVAISE), motivation (HAUTE, POSITIVE, NEUTRE, BASSE), wins, blockers, nextWeekPlan and notes are optional. No cadence check: to know the last review, call crm_query on weekly-review. For a sourcing candidate, companyName, title, family, signalType (a company signal type), occurredOn, relevance, matchReason and sourceUrl are required; a source already recorded is refused with the status of its candidate, a signal already outdated for its type (freshness PERIME) is refused, and the status always starts at A_TRIER. A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -669,7 +733,8 @@
             "interview",
             "prospecting-action",
             "signal",
-            "weekly-review"
+            "weekly-review",
+            "sourcing-candidate"
           ],
           "description": "Type of CRM record to create."
         },
@@ -817,6 +882,181 @@
                       "type": "null"
                     }
                   ]
+                },
+                "legalEntity": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "description": "Legal name, at most 160 characters. Required."
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "street": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Street line of the registered office."
+                        },
+                        "postalCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Postal code."
+                        },
+                        "city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "City."
+                        },
+                        "country": {
+                          "type": "string",
+                          "enum": [
+                            "FR",
+                            "LU",
+                            "BE",
+                            "CH",
+                            "DE",
+                            "NL",
+                            "GB",
+                            "US"
+                          ],
+                          "description": "Country code of the registered office: FR, LU, BE, CH, DE, NL, GB, US."
+                        }
+                      },
+                      "required": [
+                        "street",
+                        "postalCode",
+                        "city",
+                        "country"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Registered office, written whole: street, postalCode, city and country. Required."
+                    },
+                    "legalForm": {
+                      "description": "Legal form (e.g. SAS, SARL, SA_LU). null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "ENTREPRENEUR_INDIVIDUEL",
+                            "EURL",
+                            "SARL",
+                            "SAS",
+                            "SASU",
+                            "SA",
+                            "SNC",
+                            "SCI",
+                            "ASSOCIATION",
+                            "SARL_LU",
+                            "SARL_S_LU",
+                            "SA_LU",
+                            "INCORPORATED_US"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "siret": {
+                      "description": "SIRET, 14 digits without spaces. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{14}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "vatNumber": {
+                      "description": "Intra-community VAT number: two letters then 8 to 12 letters or digits, without spaces. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2}[A-Z0-9]{8,12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rcsCity": {
+                      "description": "RCS registration city. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rcsNumber": {
+                      "description": "RCS number. Ignored when the registered office is in France. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "phone": {
+                      "description": "Phone number. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "capitalAmount": {
+                      "description": "Share capital as a whole number, at most 2147483647. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "capitalCurrency": {
+                      "description": "Currency of the capital (EUR, CHF, USD, GBP; EUR when capitalAmount is sent alone). Only with capitalAmount.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "CHF",
+                            "USD",
+                            "GBP"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "address"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Legal entity of the company, written whole: name and the full address are required at every write. Another field left out stays unchanged, null clears it. Not for the company of type MA_SOCIETE."
                 }
               },
               "required": [
@@ -1018,6 +1258,62 @@
                     }
                   ],
                   "description": "Channel of the first contact. null clears it."
+                },
+                "budgetPoints": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 3. null clears it. INBOUND Budget: 3 = TJM au niveau de la cible, 2 = TJM proche de la cible, 1 = TJM sous la cible, full remote, 0 = TJM inconnu. OUTBOUND Capacité à payer: 3 = Grand compte ou boîte établie, 2 = PME tech rentable, 1 = Startup early, signal flou, 0 = Pas d'info exploitable."
+                },
+                "needPoints": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 3. null clears it. INBOUND Besoin: 3 = Brief complet, 2 = Brief partiel, 1 = Brief minimal, 0 = Pas de brief. OUTBOUND Force du signal: 3 = Offre de mission récente, 2 = Offre CDI, levée ou expansion, 1 = Post ou présence en conf, 0 = Aucun signal d'activité."
+                },
+                "authorityPoints": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 2. null clears it. INBOUND Autorité ou relation: 2 = Décideur, ex-client ou recommandation, 1 = Intermédiaire avec accès au décideur, 0 = Sans accès au décideur. OUTBOUND Accessibilité du décideur: 2 = Décideur joignable directement, 1 = Intermédiaire warm, 0 = Décideur enfoui."
+                },
+                "fitPoints": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 2. null clears it. INBOUND Fit technique et sectoriel: 2 = Trois critères sur trois, 1 = Deux critères sur trois, 0 = Un critère ou moins. OUTBOUND Angle différenciant: 2 = Narrative claire et actionnable, 1 = Angle valide mais générique, 0 = Pas d'angle clair."
                 },
                 "details": {
                   "description": "Whole Details text in markdown. Omit it to get the standard lead template for the origin. null creates the lead without Details.",
@@ -1965,6 +2261,134 @@
                 "closingFriday"
               ],
               "additionalProperties": false
+            },
+            {
+              "title": "sourcing-candidate",
+              "description": "Fields of the sourcing candidate to create. Required: companyName, title, family, signalType, occurredOn, relevance, matchReason and sourceUrl. The status always starts at A_TRIER.",
+              "type": "object",
+              "properties": {
+                "companyName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "description": "Name of the company. At most 120 characters."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "Title of the opening. At most 200 characters."
+                },
+                "family": {
+                  "type": "string",
+                  "enum": [
+                    "OFFRE_MISSION",
+                    "SIGNAL_ENTREPRISE"
+                  ],
+                  "description": "OFFRE_MISSION for a mission or a job offer, SIGNAL_ENTREPRISE for a signal about a company."
+                },
+                "signalType": {
+                  "type": "string",
+                  "enum": [
+                    "OFFRE_POSTE",
+                    "LEVEE",
+                    "EXPANSION",
+                    "NOUVEAU_PRODUIT",
+                    "PIVOT",
+                    "ACQUISITION"
+                  ],
+                  "description": "Type of the signal, a company one: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION."
+                },
+                "occurredOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the signal, YYYY-MM-DD: the day when the source gives it, the 1st of the month otherwise."
+                },
+                "relevance": {
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "FAIBLE"
+                  ],
+                  "description": "Relevance for the owner: HAUTE, MOYENNE, FAIBLE."
+                },
+                "zone": {
+                  "default": null,
+                  "description": "Geographic zone of the opening: GRAND_EST, PARIS, FRANCE, LUXEMBOURG, BELGIQUE, SUISSE, ALLEMAGNE, EUROPE, MONDE. null when unknown.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "GRAND_EST",
+                        "PARIS",
+                        "FRANCE",
+                        "LUXEMBOURG",
+                        "BELGIQUE",
+                        "SUISSE",
+                        "ALLEMAGNE",
+                        "EUROPE",
+                        "MONDE"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "contactName": {
+                  "default": null,
+                  "description": "Name of the contact found for the opening. At most 120 characters, null when unknown.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "contactJobTitle": {
+                  "default": null,
+                  "description": "Job title of that contact. At most 120 characters, null when unknown.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "matchReason": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 500,
+                  "description": "Why this opening matches the owner. At most 500 characters."
+                },
+                "sourceUrl": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2048,
+                  "description": "Link to the source, unique among the candidates, at most 2048 characters."
+                }
+              },
+              "required": [
+                "companyName",
+                "title",
+                "family",
+                "signalType",
+                "occurredOn",
+                "relevance",
+                "matchReason",
+                "sourceUrl"
+              ],
+              "additionalProperties": false
             }
           ],
           "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
@@ -1980,7 +2404,7 @@
   {
     "name": "crm_update",
     "title": "Update a CRM record",
-    "description": "Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action and a weekly review take fields only and refuse detailsSection. The legal entity cannot be written here, nor the score of a lead, and the record of a person who opted out is locked. The same rules as at creation apply to an opportunity, checked against its stored values when you send one field only. For an interview, correspondentIds replaces the whole list (omit it to keep it) and outcome is cleared unless the status is FAIT. For a prospecting action, the status must be one its channel allows (the channel is checked as patched, so a patch that changes only the channel is refused when the stored status does not fit the new one), and A_FAIRE to IGNORE is refused unless the action is a call. A status change applies the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day) unless occurredAt moves to another day in the same patch, REPONDU, CONVERTI and REFUSE keep the respondedAt sent with them (else the stored one, else today) on a channel other than CALL, any other status clears the reply and its date. The lead must not have opted out. For a signal, the target never changes and the type must keep fitting it. For a weekly review, a counter left out stays unchanged and is never recomputed, and closingFriday must stay a Friday no other review holds. Returns the id (and the slug and name for a company, the title for an opportunity).",
+    "description": "Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. For a company, legalEntity is written whole (name and address required): another field left out stays unchanged, null clears it. It cannot be sent with detailsSection: make two calls. The same rules as at creation apply to an opportunity, checked against its stored values when you send one field only. For an interview, correspondentIds replaces the whole list (omit it to keep it) and outcome is cleared unless the status is FAIT. For a prospecting action, the status must be one its channel allows (the channel is checked as patched, so a patch that changes only the channel is refused when the stored status does not fit the new one), and A_FAIRE to IGNORE is refused unless the action is a call. A status change applies the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day) unless occurredAt moves to another day in the same patch, REPONDU, CONVERTI and REFUSE keep the respondedAt sent with them (else the stored one, else today) on a channel other than CALL, any other status clears the reply and its date. The lead must not have opted out. For a signal, the target never changes and the type must keep fitting it. For a weekly review, a counter left out stays unchanged and is never recomputed, and closingFriday must stay a Friday no other review holds. For a sourcing candidate, only status changes, to GARDE or ECARTE, once: the triage clears its contact. A candidate is kept 18 months after it was spotted. Returns the id (and the slug and name for a company, the title for an opportunity).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1995,7 +2419,8 @@
             "interview",
             "prospecting-action",
             "signal",
-            "weekly-review"
+            "weekly-review",
+            "sourcing-candidate"
           ],
           "description": "Type of CRM record to update."
         },
@@ -2144,13 +2569,188 @@
                     }
                   ],
                   "description": "Whole Details text in markdown, sections introduced by \"# \" headings. To change one section only, use detailsSection instead. null clears it."
+                },
+                "legalEntity": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 160,
+                      "description": "Legal name, at most 160 characters. Required."
+                    },
+                    "address": {
+                      "type": "object",
+                      "properties": {
+                        "street": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Street line of the registered office."
+                        },
+                        "postalCode": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Postal code."
+                        },
+                        "city": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "City."
+                        },
+                        "country": {
+                          "type": "string",
+                          "enum": [
+                            "FR",
+                            "LU",
+                            "BE",
+                            "CH",
+                            "DE",
+                            "NL",
+                            "GB",
+                            "US"
+                          ],
+                          "description": "Country code of the registered office: FR, LU, BE, CH, DE, NL, GB, US."
+                        }
+                      },
+                      "required": [
+                        "street",
+                        "postalCode",
+                        "city",
+                        "country"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Registered office, written whole: street, postalCode, city and country. Required."
+                    },
+                    "legalForm": {
+                      "description": "Legal form (e.g. SAS, SARL, SA_LU). null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "ENTREPRENEUR_INDIVIDUEL",
+                            "EURL",
+                            "SARL",
+                            "SAS",
+                            "SASU",
+                            "SA",
+                            "SNC",
+                            "SCI",
+                            "ASSOCIATION",
+                            "SARL_LU",
+                            "SARL_S_LU",
+                            "SA_LU",
+                            "INCORPORATED_US"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "siret": {
+                      "description": "SIRET, 14 digits without spaces. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{14}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "vatNumber": {
+                      "description": "Intra-community VAT number: two letters then 8 to 12 letters or digits, without spaces. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^[A-Z]{2}[A-Z0-9]{8,12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rcsCity": {
+                      "description": "RCS registration city. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "rcsNumber": {
+                      "description": "RCS number. Ignored when the registered office is in France. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "phone": {
+                      "description": "Phone number. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "capitalAmount": {
+                      "description": "Share capital as a whole number, at most 2147483647. null clears it, left out stays unchanged.",
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2147483647
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "capitalCurrency": {
+                      "description": "Currency of the capital (EUR, CHF, USD, GBP; EUR when capitalAmount is sent alone). Only with capitalAmount.",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "EUR",
+                            "CHF",
+                            "USD",
+                            "GBP"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "address"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Legal entity of the company, written whole: name and the full address are required at every write. Another field left out stays unchanged, null clears it. Not for the company of type MA_SOCIETE."
                 }
               },
               "additionalProperties": false
             },
             {
               "title": "lead",
-              "description": "Fields to change. A field left out stays unchanged, null clears an optional field.",
+              "description": "Fields to change. A field left out stays unchanged, null clears an optional field. Changing origin clears the qualification points the same call does not send (their tiers mean something else under the other origin), so send the new points in the same call.",
               "type": "object",
               "properties": {
                 "name": {
@@ -2341,6 +2941,58 @@
                     }
                   ],
                   "description": "Channel of the first contact. null clears it."
+                },
+                "budgetPoints": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 3. null clears it. INBOUND Budget: 3 = TJM au niveau de la cible, 2 = TJM proche de la cible, 1 = TJM sous la cible, full remote, 0 = TJM inconnu. OUTBOUND Capacité à payer: 3 = Grand compte ou boîte établie, 2 = PME tech rentable, 1 = Startup early, signal flou, 0 = Pas d'info exploitable."
+                },
+                "needPoints": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 3
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 3. null clears it. INBOUND Besoin: 3 = Brief complet, 2 = Brief partiel, 1 = Brief minimal, 0 = Pas de brief. OUTBOUND Force du signal: 3 = Offre de mission récente, 2 = Offre CDI, levée ou expansion, 1 = Post ou présence en conf, 0 = Aucun signal d'activité."
+                },
+                "authorityPoints": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 2. null clears it. INBOUND Autorité ou relation: 2 = Décideur, ex-client ou recommandation, 1 = Intermédiaire avec accès au décideur, 0 = Sans accès au décideur. OUTBOUND Accessibilité du décideur: 2 = Décideur joignable directement, 1 = Intermédiaire warm, 0 = Décideur enfoui."
+                },
+                "fitPoints": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Qualification points, 0 to 2. null clears it. INBOUND Fit technique et sectoriel: 2 = Trois critères sur trois, 1 = Deux critères sur trois, 0 = Un critère ou moins. OUTBOUND Angle différenciant: 2 = Narrative claire et actionnable, 1 = Angle valide mais générique, 0 = Pas d'angle clair."
                 }
               },
               "additionalProperties": false
@@ -3148,6 +3800,25 @@
                   "description": "One-line markers, at most 200 characters. null clears it."
                 }
               },
+              "additionalProperties": false
+            },
+            {
+              "title": "sourcing-candidate",
+              "description": "Fields to change: only status, once. The triage clears the contact.",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "GARDE",
+                    "ECARTE"
+                  ],
+                  "description": "Triage of the candidate: GARDE to keep it, ECARTE to discard it."
+                }
+              },
+              "required": [
+                "status"
+              ],
               "additionalProperties": false
             }
           ],
