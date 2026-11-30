@@ -1,8 +1,15 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { Building2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { toast } from "sonner"
+import { JobBadge } from "@/components/features/admin/agents/JobBadge"
+import { useJobThread } from "@/components/features/admin/agents/JobThreadProvider"
+import {
+  StopRunDialog,
+  type StopCloseReason,
+} from "@/components/features/admin/agents/StopRunDialog"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { Facet } from "@/lib/admin/facets"
@@ -35,12 +42,16 @@ import {
 import { COMPANY_RELATION_DISPLAY_STATUSES } from "@/lib/crm/company-relation-status"
 import type { CompanyView } from "@/lib/crm/company-views"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
+import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
+import { ENRICH_COMPANY_JOB, JOB_LABELS, withTarget } from "@/lib/agent-jobs/jobs"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { signalFacet } from "@/lib/crm/signals"
 import { ZONE_LABELS, ZONES } from "@/lib/crm/zones"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import type { AdminCompany } from "@/server/queries/companies"
+import type { LastRun } from "@/server/queries/job-runs"
+import { launchCompanyJob } from "@/server/actions/agent-jobs"
 import {
   TYPE_ICONS_BY_LABEL,
   buildCompanyDetail,
@@ -58,7 +69,11 @@ const VIEW_FILTER: Record<CompanyView, (company: AdminCompany) => boolean> = {
   prospects: (company) => company.isProspect,
 }
 
-function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
+function buildColumns(
+  view: CompanyView,
+  lastRuns: Readonly<Record<string, LastRun>>,
+  openThread: (company: AdminCompany, runId: string) => void,
+): readonly Column<AdminCompany>[] {
   const visibleByDefault = COMPANY_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   return [
     {
@@ -114,6 +129,23 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
       ...hideableColumn(visibleByDefault, "relationStatus"),
       cell: (company) =>
         enumBadge(company.displayRelationStatus, RELATION_STATUS_LABELS, COMPANY_STATUS_ICONS),
+    },
+    {
+      key: "run",
+      header: COMPANY_FIELD_LABELS.run,
+      width: COMPANY_COLUMN_WIDTHS.run,
+      ...hideableColumn(visibleByDefault, "run"),
+      cell: (company) => {
+        const run = lastRuns[company.id]
+        return run ? (
+          <JobBadge
+            run={run}
+            onOpen={() => {
+              openThread(company, run.runId)
+            }}
+          />
+        ) : null
+      },
     },
     {
       key: "worked",
@@ -216,40 +248,139 @@ const facets: readonly Facet<AdminCompany>[] = [
 
 interface Props {
   companies: readonly AdminCompany[]
+  lastRuns: Readonly<Record<string, LastRun>>
   view: CompanyView
   initialDetailId?: string
 }
 
-export function CompaniesTable({ companies, view, initialDetailId }: Props) {
+interface StopTarget {
+  company: AdminCompany
+  runId: string
+}
+
+const JOB_ORIGIN = "la fiche de l'entreprise"
+
+// Un lancement dont le délai est dépassé a pu créer son run chez agent-os : l'essai suivant rejoue la même clé
+// (agent-os rend le run, le serveur l'enregistre) au lieu d'en créer un second.
+const launchKeys = createIdempotencyKeys()
+
+export function CompaniesTable({ companies, lastRuns, view, initialDetailId }: Props) {
   const router = useRouter()
+  const { open: openJobThread } = useJobThread()
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
+  const [stop, setStop] = useState<StopTarget | null>(null)
+  // La vue détail se ferme avant l'appel : le garde-fou du double clic ne peut pas être un bouton désactivé.
+  const launching = useRef(false)
 
   const viewFacets = useMemo(() => [...facets, signalFacet<AdminCompany>(now)], [now])
 
   const viewCompanies = useMemo(() => companies.filter(VIEW_FILTER[view]), [companies, view])
-  const columns = useMemo<readonly Column<AdminCompany>[]>(() => buildColumns(view), [view])
 
-  const buildDetail = useCallback(
-    (company: AdminCompany): DetailContent =>
-      detailFor({ kind: "company", id: company.id, name: company.name }) ??
-      buildCompanyDetail(
-        company,
-        () => {
-          router.push(`${ADMIN_COMPANIES_PATH}/${company.id}`)
-        },
-        now,
-        openSignal,
-      ),
-    [detailFor, now, router, openSignal],
+  const openThread = useCallback(
+    (company: AdminCompany, runId: string) => {
+      openJobThread({
+        runId,
+        from: JOB_ORIGIN,
+        target: company.name,
+        job: ENRICH_COMPANY_JOB,
+      })
+    },
+    [openJobThread],
   )
 
-  const { open, dialog } = useRowDetail({
+  const columns = useMemo<readonly Column<AdminCompany>[]>(
+    () => buildColumns(view, lastRuns, openThread),
+    [view, lastRuns, openThread],
+  )
+
+  const enrich = useCallback(
+    async (company: AdminCompany) => {
+      if (launching.current) return
+      launching.current = true
+      try {
+        const result = await launchCompanyJob(company.id, launchKeys.keyFor(company.id))
+        if (!result.ok) {
+          toast.error(result.message)
+          return
+        }
+        launchKeys.forget(company.id)
+
+        toast.success(`${JOB_LABELS[ENRICH_COMPANY_JOB]} lancé`, {
+          description: `${company.name} · Telegram te prévient s'il attend une réponse et quand il se termine.`,
+        })
+        openThread(company, result.value.runId)
+      } finally {
+        launching.current = false
+      }
+    },
+    [openThread],
+  )
+
+  const buildDetail = useCallback(
+    (
+      company: AdminCompany,
+      _open: (row: AdminCompany) => void,
+      closeThen: (next: () => void) => void,
+    ): DetailContent => {
+      const lastRun = lastRuns[company.id] ?? null
+      return (
+        detailFor({ kind: "company", id: company.id, name: company.name }) ??
+        buildCompanyDetail(
+          company,
+          () => {
+            router.push(`${ADMIN_COMPANIES_PATH}/${company.id}`)
+          },
+          now,
+          openSignal,
+          {
+            lastRun,
+            onEnrich: () => {
+              void enrich(company)
+            },
+            onStop: () => {
+              if (!lastRun) return
+              setStop({ company, runId: lastRun.runId })
+            },
+            // Le fil flotte sous les modales : il s'ouvre une fois la vue détail fermée pour rester cliquable.
+            onOpenThread: () => {
+              if (!lastRun) return
+              closeThen(() => {
+                openThread(company, lastRun.runId)
+              })
+            },
+          },
+        )
+      )
+    },
+    [detailFor, now, router, openSignal, lastRuns, enrich, openThread],
+  )
+
+  const { open, dialog, closeThen } = useRowDetail({
     rows: companies,
     initialDetailId,
     build: buildDetail,
     onClose: reset,
   })
+
+  const stopTarget = useMemo(
+    () =>
+      stop && {
+        runId: stop.runId,
+        name: withTarget(JOB_LABELS[ENRICH_COMPANY_JOB], stop.company.name),
+      },
+    [stop],
+  )
+
+  // Annuler l'arrêt rouvre la vue détail, le confirmer non : le run passe Interrompu et la liste se rafraîchit.
+  const handleStopClose = (reason: StopCloseReason) => {
+    setStop(null)
+    if (reason === "dismissed" && stop) {
+      closeThen(() => {
+        open(stop.company)
+      })
+    }
+  }
 
   return (
     <>
@@ -273,6 +404,7 @@ export function CompaniesTable({ companies, view, initialDetailId }: Props) {
       />
       {dialog}
       {formDialog}
+      <StopRunDialog target={stopTarget} onClose={handleStopClose} />
     </>
   )
 }

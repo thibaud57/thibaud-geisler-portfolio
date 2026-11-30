@@ -1172,6 +1172,21 @@
         "required": ["company"],
         "title": "AddLeadJob"
       },
+      "AnswerEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "answer", "title": "Kind" },
+          "answers": {
+            "additionalProperties": { "$ref": "#/components/schemas/AnswerItemOut" },
+            "type": "object",
+            "title": "Answers"
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "answers", "at"],
+        "title": "AnswerEventOut",
+        "description": "Clé : texte exact de la question posée."
+      },
       "AnswerIn": {
         "properties": {
           "answers": {
@@ -1196,6 +1211,19 @@
           "mapping": {
             "choice": "#/components/schemas/ChoiceAnswerIn",
             "text": "#/components/schemas/TextAnswerIn"
+          }
+        }
+      },
+      "AnswerItemOut": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/ChoiceAnswerOut" },
+          { "$ref": "#/components/schemas/TextAnswerOut" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "choice": "#/components/schemas/ChoiceAnswerOut",
+            "text": "#/components/schemas/TextAnswerOut"
           }
         }
       },
@@ -1310,6 +1338,15 @@
         "required": ["kind", "labels"],
         "title": "ChoiceAnswerIn"
       },
+      "ChoiceAnswerOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "choice", "title": "Kind" },
+          "labels": { "items": { "type": "string" }, "type": "array", "title": "Labels" }
+        },
+        "type": "object",
+        "required": ["kind", "labels"],
+        "title": "ChoiceAnswerOut"
+      },
       "ConversationRunOut": {
         "properties": {
           "conversation_id": { "type": "string", "format": "uuid", "title": "Conversation Id" },
@@ -1417,6 +1454,18 @@
         "title": "DailyReviewJob"
       },
       "Decision": { "type": "string", "enum": ["approve", "deny"], "title": "Decision" },
+      "DecisionEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "decision", "title": "Kind" },
+          "approval_id": { "type": "string", "title": "Approval Id" },
+          "decision": { "$ref": "#/components/schemas/Decision" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "approval_id", "decision", "at"],
+        "title": "DecisionEventOut",
+        "description": "Sans `tool_call_id` : l'`approval_id` désigne l'accord tranché, comme `ApprovalEventOut`."
+      },
       "DecisionIn": {
         "properties": {
           "approval_id": { "$ref": "#/components/schemas/ApprovalIdIn" },
@@ -2200,6 +2249,8 @@
           { "$ref": "#/components/schemas/TextEventOut" },
           { "$ref": "#/components/schemas/QuestionEventOut" },
           { "$ref": "#/components/schemas/ApprovalEventOut" },
+          { "$ref": "#/components/schemas/AnswerEventOut" },
+          { "$ref": "#/components/schemas/DecisionEventOut" },
           { "$ref": "#/components/schemas/FindingEventOut" },
           { "$ref": "#/components/schemas/ToolEventOut" },
           { "$ref": "#/components/schemas/EntityEventOut" },
@@ -2208,7 +2259,9 @@
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
+            "answer": "#/components/schemas/AnswerEventOut",
             "approval": "#/components/schemas/ApprovalEventOut",
+            "decision": "#/components/schemas/DecisionEventOut",
             "entity": "#/components/schemas/EntityEventOut",
             "finding": "#/components/schemas/FindingEventOut",
             "image": "#/components/schemas/ImageEventOut",
@@ -2499,6 +2552,15 @@
         "type": "object",
         "required": ["kind", "text"],
         "title": "TextAnswerIn"
+      },
+      "TextAnswerOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "text", "title": "Kind" },
+          "text": { "type": "string", "title": "Text" }
+        },
+        "type": "object",
+        "required": ["kind", "text"],
+        "title": "TextAnswerOut"
       },
       "TextEventOut": {
         "properties": {

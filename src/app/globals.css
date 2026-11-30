@@ -55,6 +55,9 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
 
+  /* Le registry fixe son propre interligne sur les composants de chat : ce nom y remet les 20px de l'échelle admin. */
+  --leading-sm: 1.25rem;
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

@@ -1,10 +1,18 @@
 import * as z from "zod"
 
 import type { RunStatus } from "@/generated/agent-os"
-import { zEntityAction, zRunStatus, zToolPhase } from "@/generated/agent-os/zod.gen"
+import {
+  zAnswerItemOut,
+  zDecision,
+  zEntityAction,
+  zRunStatus,
+  zToolPhase,
+} from "@/generated/agent-os/zod.gen"
 import { assertNever } from "@/lib/assert-never"
 // Import de type seul : `events.ts` est `server-only`, ce module est aussi importé par le navigateur.
 import type { AgentOsEvent } from "@/server/agent-os/events"
+
+export const runIdSchema = z.uuid()
 
 const runQuestionSchema = z.object({
   question: z.string(),
@@ -31,6 +39,18 @@ export const runEventSchema = z.discriminatedUnion("type", [
     arguments: z.string(),
     decisionReason: z.string().nullable(),
     blockedPath: z.string().nullable(),
+    at: z.string(),
+  }),
+  // Clé : texte exact de la question. Aucun champ de provenance : une réponse donnée sur Telegram est identique.
+  z.object({
+    type: z.literal("answer"),
+    answers: z.record(z.string(), zAnswerItemOut),
+    at: z.string(),
+  }),
+  z.object({
+    type: z.literal("decision"),
+    approvalId: z.string(),
+    decision: zDecision,
     at: z.string(),
   }),
   z.object({
@@ -84,6 +104,15 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
         arguments: event.arguments,
         decisionReason: event.decision_reason,
         blockedPath: event.blocked_path,
+        at: event.at,
+      }
+    case "answer":
+      return { type: "answer", answers: event.answers, at: event.at }
+    case "decision":
+      return {
+        type: "decision",
+        approvalId: event.approval_id,
+        decision: event.decision,
         at: event.at,
       }
     case "tool":

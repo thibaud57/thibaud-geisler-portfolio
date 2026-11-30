@@ -1,10 +1,10 @@
 ---
 title: "VERSIONS : Thibaud Geisler Portfolio"
 description: "Matrice de compatibilité, versions recommandées et configuration pour la stack Next.js + Prisma + PostgreSQL du portfolio (MVP + post-MVP)."
-date: "2026-11-29"
+date: "2026-11-30"
 keywords: ["versions", "dependencies", "compatibility", "setup", "nextjs", "prisma", "postgresql", "docker", "dokploy"]
 scope: ["docs", "config", "setup"]
-technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "Magic UI", "Aceternity UI", "ReUI", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
+technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "Magic UI", "Aceternity UI", "ReUI", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
 > **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **18 novembre 2026** ; les lignes relevées à une autre date portent la leur.
@@ -49,6 +49,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | country-flag-icons | `1.6.20` | ✅ | Drapeaux SVG du LanguageSwitcher (FR et GB, ratio 3:2). Pas de type public : le mapping se type par `satisfies Record<Locale, typeof FR>` (TS 6) |
 | lucide-react | `1.71.0` | ✅ | Icônes de l'UI, fournies avec shadcn/ui. Les icônes liées à une devise (`*Euro`, `*Dollar`, etc.) sont dépréciées depuis la 1.64.0 (`deprecationReason` « icon.use-case », sans remplaçant) et `@typescript-eslint/no-deprecated` casse le lint : `ReceiptText` (menu Facturation) et `Handshake` (entretien Négociation) les remplacent (relevé le 4 novembre 2026). |
 | radix-ui | `1.8.1` | ✅ | Primitives des composants shadcn `radix-nova` |
+| @shadcn/react | `0.3.1` | ✅ | Primitives headless de `message-scroller` et `questionnaire` (fil de chat), tirées par `shadcn add`. MIT, peers `react >=19`, publiée le 31 août 2026 (npm, relevé le 30 novembre 2026). Pré-1.0 : épinglée sans `^`, relire son changelog à chaque montée, même mineure. **Bug amont** : un `Questionnaire.Input` monté avec des choix dans un même item reboucle (« Maximum update depth exceeded », shadcn-ui/ui#12596, 0.3.1 dernière version au 30 novembre 2026). Contournement dans `questionnaire.tsx` (`QuestionnaireInput` monte le primitif après un effet) : à retirer quand une release de `@shadcn/react` contient la PR #12299 |
 | class-variance-authority | `0.7.1` | ✅ | Variantes (`cva`) des composants shadcn |
 | cmdk | `1.1.1` | ✅ | Composant shadcn `command` |
 | react-day-picker | `10.0.2` | ✅ | Composant shadcn `calendar` |
@@ -67,6 +68,8 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | react-calendly | `4.4.0` | ✅ | `InlineWidget` et `useCalendlyEventListener` (`CalendlyWidget.tsx`). Iframe : la CSP doit l'autoriser ([PRODUCTION.md](PRODUCTION.md) § Sécurité & Configuration > Security Headers), montage conditionné au consentement marketing (§ c15t). Dernière publication en mai 2025 : peu actif |
 | c15t | `3.2.2` | ✅ | CMP de consentement cookies. Monté en v3 le 27 octobre 2026. Détail : § c15t |
 | react-markdown | `10.1.0` | ✅ | Markdown des case studies et pages légales (`MarkdownContent.tsx`). `defaultUrlTransform` neutralise `javascript:`, HTML brut désactivé, `rehype-raw` absent : **ne pas poser de `urlTransform` ni ajouter `rehype-raw` sans revalider**. `remark-gfm` `4.0.1`, paquet distinct à monter avec lui (sans lui un tableau markdown se rend en texte brut) |
+| remend | `1.5.1` | ✅ | Répare le markdown incomplet d'une réponse en streaming avant `<ReactMarkdown>` (ADR-027). Apache-2.0, aucune dépendance, ESM seul, publiée le 24 novembre 2026 (npm, relevé le 30 novembre 2026). Avec `react-markdown` 10, passer `linkMode: "text-only"` : le mode par défaut écrit un href `streamdown:incomplete-link` que l'`urlTransform` de react-markdown vide. Ne répare ni un marqueur en début d'item de liste (`- **`) ni, faute de confirmation, une fence non fermée. Épinglée sans `^` |
+| marked | `17.0.6` | ✅ | Découpe en blocs le markdown d'une réponse en streaming (`Lexer.lex`, `StreamingMarkdown.tsx`, ADR-027) : seul le dernier bloc se rend à nouveau. Aucun rendu par marked, c'est react-markdown qui rend. Épinglée sans `^` à la version que `@tiptap/markdown` 3.33.1 résout déjà (lockfile, relevé le 30 novembre 2026) : une seule copie dans le bundle |
 | pg | `8.23.1` | ✅ | Driver consommé par `@prisma/adapter-pg` (relevé le 29 octobre 2026). `@types/pg` même version |
 | Sentry (`@sentry/nextjs`) | `11.12.0` | ⚠️ | ADR-017. **v11 : un `dataCollection` absent collecte tout**, d'où `SENTRY_DATA_COLLECTION` dans les trois `Sentry.init`. Spans des Server Actions absents sous Turbopack. Détail : § Sentry |
 | @aws-sdk/client-s3 | `3.1166.0` | ✅ | Client S3 pour Cloudflare R2 (ADR-011). `requestChecksumCalculation: 'WHEN_REQUIRED'` obligatoire, R2 rejette le CRC32 par défaut du SDK. Détail : [knowledges/cloudflare-r2.md](knowledges/cloudflare-r2.md) |
@@ -191,6 +194,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 **Pièges** :
 - Magic UI : shadcn CLI > 2.8.0 peut générer des imports sans alias `@/` dans certains composants, vérifier après ajout (`@/lib/utils`). `magicui-cli` est dormant (dernière publication en juillet 2024, ne pas l'utiliser), `@magicuidesign/cli` reste l'installeur documenté du serveur MCP
+- Chat (`message`, `bubble`, `message-scroller`, `marker`, `questionnaire`, `trace`, `item`) : `shadcn add` propose d'écraser `button` et `separator`, dépendances déjà installées et ajustées au projet : refuser. Sa propre installation de `@shadcn/react` échoue sous Windows (« Le chemin d'accès spécifié est introuvable », 30 novembre 2026) : faire `pnpm add -E @shadcn/react` avant. Les fichiers livrés demandent le réglage de l'échelle admin (DESIGN.md § Mapping Composants)
 - Aceternity UI : `motion` v12+ (`motion/react`), jamais `framer-motion` (remplacement étendu à tous les templates le 15 juillet 2026) ; le paquet npm `aceternity-ui` (v0.2.2) est abandonné ; syntaxe namespacée `@aceternity/<component>` (CLI 3.0+)
 
 ### 3. next-intl
@@ -563,6 +567,8 @@ Rien de ce qui suit n'existe dans le dépôt (ni `package.json`, ni compose, ni 
 ### Librairies applicatives
 
 - [Zod v4 Migration](https://zod.dev/v4/changelog)
+- [remend : dépôt (monorepo Streamdown)](https://github.com/vercel/streamdown/tree/main/packages/remend)
+- [remend : terminaison du markdown (Streamdown)](https://streamdown.ai/docs/termination)
 - [nodemailer : CHANGELOG](https://github.com/nodemailer/nodemailer/blob/master/CHANGELOG.md)
 - [Pino : getpino.io](https://getpino.io)
 - [sharp : Documentation](https://sharp.pixelplumbing.com/)

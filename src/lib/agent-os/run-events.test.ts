@@ -32,6 +32,20 @@ const approval = (): AgentOsEvent => ({
   blocked_path: "/tmp/x",
   at: AT,
 })
+const answer = (): AgentOsEvent => ({
+  kind: "answer",
+  answers: {
+    "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
+    "Quel secteur ?": { kind: "text", text: "fintech" },
+  },
+  at: AT,
+})
+const decision = (): AgentOsEvent => ({
+  kind: "decision",
+  approval_id: "0123456789abcdef",
+  decision: "approve",
+  at: AT,
+})
 const tool = (): AgentOsEvent => ({
   kind: "tool",
   tool_call_id: "call-1",
@@ -115,6 +129,30 @@ describe("toRunEvent", () => {
     })
   })
 
+  it("translates an answer keeping each answer keyed by its question", () => {
+    const translated = toRunEvent(answer())
+
+    expect(translated).toEqual({
+      type: "answer",
+      answers: {
+        "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
+        "Quel secteur ?": { kind: "text", text: "fintech" },
+      },
+      at: AT,
+    })
+  })
+
+  it("translates a decision into the portfolio format", () => {
+    const translated = toRunEvent(decision())
+
+    expect(translated).toEqual({
+      type: "decision",
+      approvalId: "0123456789abcdef",
+      decision: "approve",
+      at: AT,
+    })
+  })
+
   it("translates a tool with a null error flag", () => {
     const translated = toRunEvent(tool())
 
@@ -159,6 +197,8 @@ describe("runEventSchema", () => {
     ["text", text],
     ["question", question],
     ["approval", approval],
+    ["answer", answer],
+    ["decision", decision],
     ["tool", tool],
     ["entity", entity],
   ])("accepts a translated %s", (_kind, createSample) => {

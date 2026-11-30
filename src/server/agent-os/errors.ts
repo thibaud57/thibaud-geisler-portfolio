@@ -80,6 +80,20 @@ const readRejection = (status: number, body: unknown): AgentOsError => {
   }
 }
 
+// agent-os purge ses runs à 30 jours : un run inconnu ne compte plus (ni pour un lancement, ni pour une chaîne, ni pour un état).
+export const isRunNotFound = (error: AgentOsError): boolean =>
+  error.code === "rejected" && error.status === 404 && error.reason === "run_not_found"
+
+// Le run a avancé pendant que l'admin lisait son état : la même issue pour trois refus d'agent-os.
+const CONFLICT_REASONS: ReadonlySet<string> = new Set([
+  "not_waiting",
+  "stale_approval",
+  "state_changed",
+])
+
+export const isRunConflict = (error: AgentOsError): boolean =>
+  error.code === "rejected" && CONFLICT_REASONS.has(error.reason)
+
 export const readErrorResponse = (status: number, body: unknown): AgentOsError => {
   const quota = status === 429 ? quotaSchema.safeParse(body) : null
   if (quota?.success) {

@@ -97,6 +97,7 @@ export const COMPANY_FIELD_LABELS = {
   lastInteractionAt: "Dernière interaction",
   endClients: "Clients finaux",
   zones: "Localités",
+  run: "Run",
   notes: "Notes",
   details: "Détails",
 } as const

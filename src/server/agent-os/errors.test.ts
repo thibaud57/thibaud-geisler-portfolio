@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest"
 
-import { readErrorResponse } from "./errors"
+import { quota, rejected, runNotFound } from "@/testing/agent-os-fixtures"
+
+import { isRunConflict, readErrorResponse } from "./errors"
 
 describe("readErrorResponse", () => {
   it("keeps an error code unknown to the contract copy", () => {
@@ -94,5 +96,24 @@ describe("readErrorResponse", () => {
     const error = readErrorResponse(502, "<html>")
 
     expect(error).toEqual({ code: "unexpected_response", status: 502 })
+  })
+})
+
+describe("isRunConflict", () => {
+  it.each(["not_waiting", "stale_approval", "state_changed"] as const)(
+    "reads a %s refusal as a run that moved on",
+    (reason) => {
+      const error = rejected(reason, 409).error
+
+      const result = isRunConflict(error)
+
+      expect(result).toBe(true)
+    },
+  )
+
+  it("does not read a missing run or a quota as a conflict", () => {
+    const results = [isRunConflict(runNotFound().error), isRunConflict(quota().error)]
+
+    expect(results).toEqual([false, false])
   })
 })

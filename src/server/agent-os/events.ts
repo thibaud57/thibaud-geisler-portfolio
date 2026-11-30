@@ -4,7 +4,9 @@ import { EventSourceParserStream, type EventSourceMessage } from "eventsource-pa
 import { z } from "zod"
 
 import {
+  zAnswerEventOut,
   zApprovalEventOut,
+  zDecisionEventOut,
   zEntityEventOut,
   zFindingEventOut,
   zQuestionEventOut,
@@ -25,7 +27,7 @@ import {
 import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
 
 /**
- * Les sept genres du contrat. `image` (pièces jointes) en est absent : le portfolio ne le lit pas encore,
+ * Les genres d'événement du contrat. `image` (pièces jointes) en est absent : le portfolio ne le lit pas encore,
  * il est sauté comme tout genre inconnu. `failure_reason` suit la politique tolérante du client.
  */
 export const agentOsEventSchema = z.discriminatedUnion("kind", [
@@ -33,6 +35,8 @@ export const agentOsEventSchema = z.discriminatedUnion("kind", [
   zTextEventOut,
   zQuestionEventOut,
   zApprovalEventOut,
+  zAnswerEventOut,
+  zDecisionEventOut,
   zFindingEventOut,
   zToolEventOut,
   zEntityEventOut,

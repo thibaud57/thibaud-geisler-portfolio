@@ -1,5 +1,9 @@
+import { Building2, OctagonX } from "lucide-react"
+
+import { JobBadge } from "@/components/features/admin/agents/JobBadge"
 import {
   headerBadge,
+  type DetailAction,
   type DetailContent,
   type DetailSection,
 } from "@/components/features/admin/detail/DetailDialog"
@@ -44,7 +48,9 @@ import { detailHref } from "@/lib/admin/detail-links"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { type SignalItem } from "@/lib/crm/signals"
 import { ZONE_LABELS } from "@/lib/crm/zones"
+import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import type { AdminCompany } from "@/server/queries/companies"
+import type { LastRun } from "@/server/queries/job-runs"
 
 export function typeLabels(company: AdminCompany): readonly string[] {
   return company.types.map((type) => COMPANY_TYPE_LABELS[type])
@@ -139,11 +145,32 @@ function legalEntitySection(company: AdminCompany): DetailSection {
   }
 }
 
+export interface CompanyRunActions {
+  lastRun: LastRun | null
+  onEnrich: () => void
+  onStop: () => void
+  onOpenThread: () => void
+}
+
+// Un run actif ne se relance pas : la fiche propose de l'arrêter, sinon d'enrichir.
+function runAction({ lastRun, onEnrich, onStop }: CompanyRunActions): DetailAction {
+  return lastRun !== null && isActiveRunStatus(lastRun.status)
+    ? {
+        key: "stop",
+        label: "Arrêter le run",
+        icon: OctagonX,
+        variant: "destructive",
+        onClick: onStop,
+      }
+    : { key: "enrich", label: "Enrichir", icon: Building2, variant: "outline", onClick: onEnrich }
+}
+
 export function buildCompanyDetail(
   company: AdminCompany,
   onEdit: () => void,
   now: Date,
   onOpenSignal: (signal: SignalItem) => void,
+  run: CompanyRunActions,
 ): DetailContent {
   return {
     image: { assetKey: company.logoFilename },
@@ -165,6 +192,10 @@ export function buildCompanyDetail(
           {
             label: COMPANY_FIELD_LABELS.zones,
             value: <BadgeList labels={zoneLabels(company)} noun="localités" max={Infinity} />,
+          },
+          {
+            label: COMPANY_FIELD_LABELS.run,
+            value: run.lastRun ? <JobBadge run={run.lastRun} onOpen={run.onOpenThread} /> : null,
           },
         ],
       },
@@ -235,5 +266,6 @@ export function buildCompanyDetail(
       ...signalsSection(company.signals, now, onOpenSignal),
     ],
     onEdit,
+    actions: [runAction(run)],
   }
 }

@@ -45,6 +45,47 @@ describe("openRunEvents", () => {
     expect(fake.requests.at(-1)?.lastEventId).toBeUndefined()
   })
 
+  it("reads an answer and a decision, whichever channel the owner used", async () => {
+    fake.script(
+      "run-1",
+      [
+        {
+          id: "1",
+          kind: "answer",
+          data: {
+            kind: "answer",
+            answers: {
+              "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
+              "Quel secteur ?": { kind: "text", text: "fintech" },
+            },
+            at: AT,
+          },
+        },
+        {
+          id: "2",
+          kind: "decision",
+          data: { kind: "decision", approval_id: "approval-1", decision: "deny", at: AT },
+        },
+      ],
+      "close",
+    )
+
+    const opened = await open("run-1")
+    const events = opened.ok ? await Array.fromAsync(opened.value) : []
+
+    expect(events.map(({ event }) => event)).toEqual([
+      {
+        kind: "answer",
+        answers: {
+          "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
+          "Quel secteur ?": { kind: "text", text: "fintech" },
+        },
+        at: AT,
+      },
+      { kind: "decision", approval_id: "approval-1", decision: "deny", at: AT },
+    ])
+  })
+
   it("skips a keep-alive, an unknown kind and a broken payload without logging their content", async () => {
     fake.script(
       "run-1",

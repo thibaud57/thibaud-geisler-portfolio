@@ -1,4 +1,7 @@
-import type { RunOut } from "@/generated/agent-os/types.gen"
+import type { ErrorCode, RunOut } from "@/generated/agent-os/types.gen"
+import type { AgentOsRun } from "@/server/agent-os/client"
+import type { AgentOsError } from "@/server/agent-os/errors"
+import { fail } from "@/server/result"
 
 import type { FakeEvent } from "./agent-os"
 
@@ -28,6 +31,40 @@ export const runOut = (overrides: Partial<RunOut> = {}): RunOut => ({
   updated_at: AT,
   ...overrides,
 })
+
+// Le type affiné par le client (`failure_reason` ouvert), que renvoie `getRun` : `runOut` rend le type généré.
+export const agentOsRun = (overrides: Partial<AgentOsRun> = {}): AgentOsRun => ({
+  id: RUN_ID,
+  status: "running",
+  failure_reason: null,
+  pr_url: null,
+  worker: "assistant",
+  card_id: null,
+  parent_run_id: null,
+  request: { type: "enrich_company", company_id: "c-1" },
+  question: null,
+  approval: null,
+  abandoned_at: null,
+  quota_resets_at: null,
+  model: null,
+  cost: "0",
+  quota_delta: null,
+  summary: null,
+  entities: [],
+  produced_specs: null,
+  created_at: AT,
+  updated_at: AT,
+  ...overrides,
+})
+
+export const QUOTA_RESETS_AT = new Date("2026-11-30T14:00:00Z")
+
+export const rejected = (reason: ErrorCode, status: number) =>
+  fail<AgentOsError>({ code: "rejected", status, reason, requestId: null })
+export const runNotFound = () => rejected("run_not_found", 404)
+export const quota = () =>
+  fail<AgentOsError>({ code: "quota", window: "five_hour", resetsAt: QUOTA_RESETS_AT })
+export const unreachable = () => fail<AgentOsError>({ code: "unreachable" })
 
 export const toolEvent = (id: string, phase: "started" | "finished"): FakeEvent => ({
   id,

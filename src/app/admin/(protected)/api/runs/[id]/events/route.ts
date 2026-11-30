@@ -1,7 +1,12 @@
 import { connection } from "next/server"
 import * as z from "zod"
 
-import { isActiveRunStatus, toRunEvent, type RunEvent } from "@/lib/agent-os/run-events"
+import {
+  isActiveRunStatus,
+  runIdSchema,
+  toRunEvent,
+  type RunEvent,
+} from "@/lib/agent-os/run-events"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
 import { getRun, isNetworkFailure } from "@/server/agent-os/client"
@@ -9,7 +14,6 @@ import { openRunEvents, type RunStreamEvent } from "@/server/agent-os/events"
 
 const log = logger.child({ route: "/admin/api/runs/[id]/events" })
 
-const runIdSchema = z.uuid()
 // Les identifiants SSE d'agent-os sont des entiers jusqu'à 2^63 (19 chiffres)
 const lastEventIdSchema = z.string().regex(/^\d{1,19}$/)
 // Sous le délai d'inactivité des proxys : le lecteur d'agent-os écarte ses propres commentaires

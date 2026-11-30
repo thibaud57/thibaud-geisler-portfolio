@@ -1,6 +1,7 @@
 import { cookies } from "next/headers"
 import { Suspense, type CSSProperties, type ReactNode } from "react"
 
+import { JobThreadProvider } from "@/components/features/admin/agents/JobThreadProvider"
 import { AdminHeader } from "@/components/layout/admin/AdminHeader"
 import { AdminSidebar } from "@/components/layout/admin/AdminSidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -21,10 +22,12 @@ async function Shell({ children }: { children: ReactNode }) {
         style={{ "--sidebar-width": "13rem" } as CSSProperties}
       >
         <AdminSidebar />
-        <SidebarInset>
-          <AdminHeader account={account} />
-          {children}
-        </SidebarInset>
+        <JobThreadProvider>
+          <SidebarInset>
+            <AdminHeader account={account} />
+            {children}
+          </SidebarInset>
+        </JobThreadProvider>
       </SidebarProvider>
     </TooltipProvider>
   )
