@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "jobs-fil-de-run"
 goal: "Lancer un job d'enrichissement depuis une fiche entreprise, suivre son run par un badge et le piloter dans son fil."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -27,7 +27,7 @@ Pose le socle des jobs dans l'admin sur le premier d'entre eux, l'enrichissement
 - `03-bascule-toolkit-commandes-design.md` (statut: draft) : `crm-enrich-company "<id>"` et la forme de la proposition qu'elle pose
 - `04-client-agent-os-design.md` (statut: draft) : client typé, relais `/admin/api/runs/[id]/events` et format d'événements du portfolio
 
-Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os` (demande du 2026-11-27 à son dépôt), sans lesquels le fil ne sait pas dire l'issue d'une question ou d'un accord passés. Leur forme se lit dans la PR d'`agent-os` : la tâche qui les traduit vient en dernier, après le rafraîchissement de la copie du contrat.
+Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os` (v1.1.0, sub-project `attente-longue-et-reprise/04` d'`agent-os`), sans lesquels le fil ne sait pas dire l'issue d'une question ou d'un accord passés. Ils ne portent pas de provenance (admin ou Telegram) : l'admin n'affiche que l'issue. La tâche qui les traduit vient en dernier, après le rafraîchissement de la copie du contrat.
 
 ## Références de design
 
@@ -72,7 +72,7 @@ Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os
   - `tool` : une ligne `Trace` par appel, libellée par `tool-labels.ts` (outils de l'app, recherche web, lecture de page ; un outil inconnu garde son nom), en cours puis faite avec sa durée, en erreur si `isError`
   - `text` : texte accumulé dans la bulle markdown en streaming (`StreamingMarkdown`, `react-markdown`, `remark-gfm`, `remend`, mêmes garanties que `MarkdownContent`, ADR-027)
   - `entity` : une ligne par écriture, avec le lien vers la vue détail quand l'entité en a une (entreprise, lead, `detailHref`), sans lien sinon (signal)
-  - `question` : une question d'en-tête `Proposition` aux options `Accepter` et `Refuser` devient une carte `ThreadProposal` (ADR-027) à l'icône du job, toute autre un `Questionnaire` ; un `answer` tranche la question en attente qui le précède (un run n'en attend qu'une à la fois) et en donne l'issue : Acceptée, Refusée, Remplacée quand une réponse tapée précède une nouvelle proposition
+  - `question` : une question d'en-tête `Proposition` aux options `Accepter` et `Refuser` devient une carte `ThreadProposal` (ADR-027) à l'icône du job, toute autre un `Questionnaire` ; un `answer` tranche la question en attente qui le précède (un run n'en attend qu'une à la fois) et en donne l'issue : Acceptée, Refusée, Remplacée dès qu'une réponse tapée la corrige, nouvelle proposition ou pas (décision du propriétaire du 2026-11-30)
   - `approval` : la même carte, Refuser puis Autoriser ; `decision` en donne l'issue
   - `status` : badge de l'en-tête ; En file, Échec (raison, heure de reprise) et Interrompu en `Marker` au glyphe coloré ; « Aussi envoyé sur Telegram » sous une attente
   - à chaque `status`, `router.refresh()` pour que le badge de la liste et la fiche suivent le run et montrent ce qu'il a écrit ; fil fermé, la liste se lit au rendu suivant
@@ -107,7 +107,7 @@ Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os
 ### Scénario 4 : correction
 **GIVEN** une proposition en attente
 **WHEN** le propriétaire tape « le secteur est la fintech » dans la saisie
-**THEN** la réponse part en texte, la carte passe Remplacée quand la nouvelle proposition arrive
+**THEN** la réponse part en texte et la carte passe Remplacée, avant même la nouvelle proposition
 
 ### Scénario 5 : arrêt
 **GIVEN** un run actif
@@ -137,7 +137,7 @@ Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os
   - étapes d'outils ouvertes puis fermées avec leur durée, en erreur si `isError`
   - morceaux de texte accumulés en une bulle, nouvelle bulle après une étape
   - question d'en-tête `Proposition` aux options `Accepter` et `Refuser` en carte, toute autre en questionnaire
-  - issues : Acceptée, Refusée, Remplacée (réponse tapée suivie d'une nouvelle proposition) ; accord Autorisé ou Refusé
+  - issues : Acceptée, Refusée, Remplacée (dès la réponse tapée) ; accord Autorisé ou Refusé
   - statuts En file, Échec avec heure de reprise, Interrompu en ligne d'état ; « Aussi envoyé sur Telegram » sous une attente
 - `src/lib/agent-jobs/tool-labels.test.ts` :
   - outils de l'app et outils web vers leur libellé, outil inconnu gardé tel quel

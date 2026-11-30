@@ -565,10 +565,10 @@ Expected: scénarios 1, 2, 3 (sans l'issue rejouée), 5, 6, 8 du spec observés
 - Modify: `src/lib/agent-jobs/thread.ts`, `src/lib/agent-jobs/thread.test.ts`
 
 **Interfaces:**
-- Consumes: forme des événements `answer` et `decision` fixée par la PR d'`agent-os`
-- Produces: `RunEvent` gagne `{ type: "answer"; answers: Record<string, { kind: "choice"; labels: string[] } | { kind: "text"; text: string }>; via: "admin" | "telegram"; at: string }` et `{ type: "decision"; approvalId: string; decision: "approve" | "deny"; via: "admin" | "telegram"; at: string }`, champs alignés sur la PR
+- Consumes: événements `answer` (`AnswerEventOut` : `answers`, `at`) et `decision` (`DecisionEventOut` : `approval_id`, `decision`, `at`) d'`agent-os` v1.1.0 (sub-project `attente-longue-et-reprise/04` d'`agent-os`), sans provenance
+- Produces: `RunEvent` gagne `{ type: "answer"; answers: Record<string, { kind: "choice"; labels: string[] } | { kind: "text"; text: string }>; at: string }` et `{ type: "decision"; approvalId: string; decision: "approve" | "deny"; at: string }`
 
-- [ ] **Step 1: Vérifier le prérequis** : la PR d'`agent-os` qui émet `answer` et `decision` est fusionnée et déployée en local. Sinon, la tâche s'arrête et le dit au propriétaire
+- [ ] **Step 1: Vérifier le prérequis** : l'`agent-os` local répond en v1.1.0 ou plus, son `/openapi.json` porte `AnswerEventOut` et `DecisionEventOut`. Sinon, la tâche s'arrête et le dit au propriétaire
 
 - [ ] **Step 2: Rafraîchir le contrat**
 
@@ -579,7 +579,7 @@ Expected: copie mise à jour, génération verte
 
 ```ts
 it("marks a proposal replaced when a typed answer precedes a new proposal", () => {
-  const entries = [waitingProposal("run-1", "Écrire la fiche d'Acme ?"), entry("run-1", { type: "answer", answers: { "Écrire la fiche d'Acme ?": { kind: "text", text: "le secteur est la fintech" } }, via: "admin", at: AT }), waitingProposal("run-1", "Écrire la fiche d'Acme ? (fintech)")]
+  const entries = [waitingProposal("run-1", "Écrire la fiche d'Acme ?"), entry("run-1", { type: "answer", answers: { "Écrire la fiche d'Acme ?": { kind: "text", text: "le secteur est la fintech" } }, at: AT }), waitingProposal("run-1", "Écrire la fiche d'Acme ? (fintech)")]
 
   const thread = reduceThread(entries, { quotaResetsAt: null })
 
@@ -587,7 +587,7 @@ it("marks a proposal replaced when a typed answer precedes a new proposal", () =
 })
 ```
 
-`waitingProposal` : fabrique locale. Autres `it` : choix `Accepter` donne Acceptée, `Refuser` Refusée, y compris `via: "telegram"` ; `decision` `approve` donne Autorisé, `deny` Refusé ; traduction des deux événements dans `run-events.test.ts` ; lecture des deux `kind` dans `events.integration.test.ts`
+`waitingProposal` : fabrique locale. Autres `it` : choix `Accepter` donne Acceptée, `Refuser` Refusée (le flux ne distingue pas une réponse donnée sur Telegram) ; `decision` `approve` donne Autorisé, `deny` Refusé, rattachée à l'accord de même `approvalId` ; une issue rejouée remplace l'état local du clic (Task 9) ; traduction des deux événements dans `run-events.test.ts` ; lecture des deux `kind` dans `events.integration.test.ts`
 
 - [ ] **Step 4: Lancer les tests, ils doivent échouer**
 
