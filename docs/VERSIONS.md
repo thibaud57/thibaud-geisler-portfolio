@@ -132,7 +132,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 **Breaking Changes qui touchent le projet** :
 - **`allowBuilds` va dans `pnpm-workspace.yaml`**, seul emplacement documenté et seul où le projet l'a vu pris en compte (constat projet, une déclaration dans `package.json` reste sans effet). Chaque package listé explicitement, les globs ne sont pas supportés ([issue #11171](https://github.com/pnpm/pnpm/issues/11171), ouverte le 2 avril 2026). Depuis la 11, **`strictDepBuilds` vaut `true`** : une dépendance à scripts de build absente d'`allowBuilds` fait échouer l'install. Le projet y a ajouté `esbuild: false`, dont le script était déjà ignoré en pnpm 10 (binaire fourni par `@esbuild/<plateforme>`)
-- **`minimumReleaseAge` vaut 1 440 min par défaut**, non strict : la résolution retombe sur une version trop récente. Mais `pnpm install --frozen-lockfile` réapplique la règle à chaque entrée du lockfile et échoue (constaté le 9 octobre 2026). `pnpm add` d'une version de moins de 24 h écrit des `minimumReleaseAgeExclude` dans `pnpm-workspace.yaml`, à retirer une fois le délai passé
+- **`minimumReleaseAge` posé dans `pnpm-workspace.yaml`** (1 440 min par défaut), donc strict : la résolution ne retombe pas sur une version trop récente. Et `pnpm install --frozen-lockfile` réapplique la règle à chaque entrée du lockfile et échoue (constaté le 9 octobre 2026). `pnpm add` d'une version trop récente écrit des `minimumReleaseAgeExclude` dans `pnpm-workspace.yaml`, à retirer une fois le délai passé
 - **Lockfile à deux documents** (12.0, dès que `devEngines.packageManager` est déclaré) : le premier porte `packageManagerDependencies` (la résolution de pnpm lui-même), `pnpm install --frozen-lockfile` échoue (`ERR_PNPM_FROZEN_LOCKFILE_WITH_OUTDATED_LOCKFILE`) s'il manque, `pnpm install` le régénère à chaque montée. `lockfileVersion` reste `'9.0'`
 - Une clé inconnue de `pnpm-workspace.yaml` fait échouer la commande (`ERR_PNPM_UNRECOGNIZED_WORKSPACE_SETTINGS`) quand le pnpm courant satisfait la version épinglée, sinon un warning
 - `pnpm install --frozen-lockfile false` n'existe plus : `--no-frozen-lockfile`
@@ -370,7 +370,7 @@ Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux
 |---|---|---|
 | nodemailer < 8.0.5 (CRLF injection) ou 10.0.0 à 10.0.10 (entrée CommonJS cassée) | 🔴 Critique | Rester sur `>= 10.0.11` |
 | Prisma 7 `.env` non chargé au runtime | 🟡 Moyen | `@next/env` (`loadEnvConfig`) dans `prisma.config.ts` (erreur P1010 si oublié) |
-| pnpm 11 `minimumReleaseAge` + install `--frozen-lockfile` | 🟡 Moyen | Une version de moins de 24 h dans le lockfile fait échouer la CI et le Dockerfile. Retirer les `minimumReleaseAgeExclude` qu'écrit `pnpm add` une fois le délai passé |
+| pnpm 11 `minimumReleaseAge` + install `--frozen-lockfile` | 🟡 Moyen | Une version plus jeune que le délai dans le lockfile fait échouer la CI et le Dockerfile. Retirer les `minimumReleaseAgeExclude` qu'écrit `pnpm add` une fois le délai passé |
 | `@tailwindcss/typography` + `postcss-selector-parser` | 🟢 Faible | `@tailwindcss/typography@0.5.20` épingle `postcss-selector-parser` à `6.0.10`, touché par GHSA-rj75-hqrm-r3gf (CPU exhaustion, corrigé en 6.1.5). Un `overrides` de `pnpm-workspace.yaml` force `6.1.5` (même majeure), `pnpm audit` vide depuis le 27 octobre 2026, 193 règles CSS `prose` identiques avant et après. Retirer l'override quand `@tailwindcss/typography` relève la dépendance à `>=6.1.5` |
 | ESLint 10 + peers des plugins de `eslint-config-next` | 🟢 Faible | Montée en v10 le 9 octobre 2026, débloquée par `eslint-config-next@16.4.0` ([vercel/next.js#99628](https://github.com/vercel/next.js/pull/99628)). `eslint-plugin-react`, `-import`, `-jsx-a11y` déclarent ESLint <= 9 : `pnpm peers check` les signale, sans effet, toutes leurs règles se déclenchent (vérifié par un fichier sonde). Revérifier par un fichier sonde à chaque montée d'ESLint ou de Next |
 | Deux copies de `typescript-eslint` (direct, exact, et celle que tire `eslint-config-next` en `^8.56.0`) | 🟡 Moyen | Le lint échoue au chargement de la config (`Cannot redefine plugin "@typescript-eslint"`), constaté le 10 novembre 2026 en montant la dépendance directe vers la 8.72.2 alors que le lockfile gardait la 8.72.1 pour `eslint-config-next`. Après chaque montée de `typescript-eslint`, `pnpm update typescript-eslint --depth Infinity` ramène la copie transitive à la même version, `pnpm why typescript-eslint` doit n'en montrer qu'une |
@@ -438,7 +438,7 @@ pnpm typecheck && pnpm lint && pnpm test
 - [ ] nodemailer >= 10.0.11
 - [ ] `dataCollection: SENTRY_DATA_COLLECTION` dans chacun des trois `Sentry.init`
 - [ ] Image Node `node:26.13.0-alpine` égale à `devEngines.runtime` (pas `node:20-*`), image Postgres `postgres:18-alpine` avec PGDATA adapté
-- [ ] `allowBuilds` exhaustif, aucun `minimumReleaseAgeExclude` résiduel une fois les 24 h passées
+- [ ] `allowBuilds` exhaustif, aucun `minimumReleaseAgeExclude` résiduel une fois le délai passé
 - [ ] `partialPrefetching: true` à côté de `cacheComponents: true`
 - [ ] Package `motion` installé (pas `framer-motion`) si Aceternity UI
 - [ ] Runner CI `ubuntu-24.04` (pas `ubuntu-latest`), actions épinglées par SHA (§ GitHub Actions)

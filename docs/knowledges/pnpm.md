@@ -92,7 +92,7 @@ minimumReleaseAgeExclude:
 ```
 
 ```text
-$ pnpm install --frozen-lockfile    # après retrait de l'exception, avant les 24 h
+$ pnpm install --frozen-lockfile    # après retrait de l'exception, avant la fin du délai
 lucide-react@1.54.0 was published at 2026-10-09T06:11:00.000Z, within the minimumReleaseAge cutoff
 The lockfile contains entries that the active policies reject.
 ```
@@ -101,7 +101,7 @@ The lockfile contains entries that the active policies reject.
 
 - `pnpm add` d'une version trop récente écrit seul des `minimumReleaseAgeExclude` (une entrée par paquet du même lot, `@sentry/*` en compte une quinzaine) : les retirer une fois le délai passé, puis vérifier par `pnpm install --frozen-lockfile`
 - Constaté le 9 octobre 2026 : sans ces exceptions, l'install figée de la CI et du Dockerfile échoue tant que le lockfile contient une version de moins de 24 h
-- Le cooldown de Dependabot (7 jours, `dependabot.yml`) couvre ce délai pour les mises à jour de version. Ses mises à jour de sécurité y échappent : une PR de sécurité vers une version publiée le jour même peut faire échouer la CI
+- Le cooldown de Dependabot (`dependabot.yml`) couvre ce délai pour les mises à jour de version. Ses mises à jour de sécurité y échappent : une PR de sécurité vers une version trop récente peut faire échouer la CI
 - `minimumReleaseAgeStrict: true` (implicite dès qu'on pose `minimumReleaseAge` explicitement) fait échouer la résolution au lieu de retomber sur une version trop jeune
 
 ---
@@ -260,7 +260,7 @@ pnpm peers check                      # liste les peers non satisfaites (pnpm 11
 
 - Committer `pnpm-lock.yaml` systématiquement
 - Déclarer dans `allowBuilds` chaque dépendance à scripts de build, à `true` ou `false`, sans attendre l'échec de l'install
-- Retirer les `minimumReleaseAgeExclude` une fois les 24 h passées
+- Retirer les `minimumReleaseAgeExclude` une fois le délai passé
 - Utiliser `pnpm exec prisma` plutôt que `npx prisma` pour garantir la version du projet
 - `pnpm dlx` pour les CLIs one-shot (shadcn, create-next-app)
 - Mettre les réglages pnpm dans `pnpm-workspace.yaml` : depuis la v11, `.npmrc` ne porte plus que le registre et l'authentification
