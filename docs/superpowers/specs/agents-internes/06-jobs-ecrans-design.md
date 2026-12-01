@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "jobs-ecrans"
 goal: "Brancher sur leurs écrans les jobs de pré-remplissage d'entité légale, de qualification, d'ajout de lead, de revues et de sourcing, avec la vue Sourcing qui trie les candidats."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "partial"
 execution: "subagent-driven"
