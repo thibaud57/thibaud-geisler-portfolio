@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.11.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.11.0...v2.11.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* release Sentry posée sur les événements ([#294](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/294)) ([6ea1e44](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/6ea1e44127936bc133c48a1e600c6a1f0893b5a1))
+
 ## [2.11.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.10.0...v2.11.0) (2026-11-27)
 
 
