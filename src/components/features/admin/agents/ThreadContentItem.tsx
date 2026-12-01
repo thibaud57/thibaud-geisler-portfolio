@@ -19,7 +19,7 @@ import type {
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 
-import { JOB_ICONS } from "./job-display"
+import { JOB_ICONS } from "./job-icons"
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
 import { ThreadQuestionnaire } from "./ThreadQuestionnaire"

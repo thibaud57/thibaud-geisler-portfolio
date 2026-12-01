@@ -1,6 +1,7 @@
 import { onTestFinished, vi } from "vitest"
 
 import type { Prisma } from "@/generated/prisma/client"
+import { leadVersion } from "@/lib/crm/record-version"
 import {
   companyIdSchema,
   opportunityIdSchema,
@@ -244,6 +245,12 @@ export const storedSignal = (id: string) => prisma.signal.findUniqueOrThrow({ wh
 export const storedCandidate = (id: string) =>
   prisma.sourcingCandidate.findUniqueOrThrow({ where: { id } })
 
+export const storedCompanyWithLegalEntity = (id: string) =>
+  prisma.company.findUniqueOrThrow({
+    where: { id },
+    include: { legalEntity: { include: { address: true } } },
+  })
+
 export const storedLead = (personId: string) =>
   prisma.lead.findUniqueOrThrow({ where: { personId } })
 
@@ -251,6 +258,15 @@ export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThro
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })
+
+// La version de fiche que le formulaire lirait pour ce lead, relue en base.
+export async function storedLeadVersion(personId: string): Promise<string> {
+  const lead = await prisma.lead.findUniqueOrThrow({
+    where: { personId },
+    include: { person: true },
+  })
+  return leadVersion({ personUpdatedAt: lead.person.updatedAt, leadUpdatedAt: lead.updatedAt })
+}
 
 // Remplace, dans une vraie transaction, un appel que les gardes rendent inatteignable sans course. Le spy est rendu à la fin du test même sans usage.
 export function stubNextTransactionCall(

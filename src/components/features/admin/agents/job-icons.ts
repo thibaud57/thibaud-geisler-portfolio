@@ -6,12 +6,12 @@ import {
   ListTodo,
   UserPlus,
   UserSearch,
+  type LucideIcon,
 } from "lucide-react"
 
 import type { CrmJob } from "@/generated/prisma/client"
-import type { IconComponent } from "@/lib/icons"
 
-export const JOB_ICONS: Record<CrmJob, IconComponent> = {
+export const JOB_ICONS: Readonly<Record<CrmJob, LucideIcon>> = {
   ADD_LEAD: UserPlus,
   SOURCE_LEADS: UserSearch,
   ENRICH_COMPANY: Building2,

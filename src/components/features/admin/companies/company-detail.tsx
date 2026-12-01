@@ -1,9 +1,9 @@
-import { Building2, OctagonX } from "lucide-react"
+import { Building2 } from "lucide-react"
 
 import { JobBadge } from "@/components/features/admin/agents/JobBadge"
+import { runDetailAction } from "@/components/features/admin/agents/use-job-row-actions"
 import {
   headerBadge,
-  type DetailAction,
   type DetailContent,
   type DetailSection,
 } from "@/components/features/admin/detail/DetailDialog"
@@ -48,9 +48,8 @@ import { detailHref } from "@/lib/admin/detail-links"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { type SignalItem } from "@/lib/crm/signals"
 import { ZONE_LABELS } from "@/lib/crm/zones"
-import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import type { AdminCompany } from "@/server/queries/companies"
-import type { LastRun } from "@/server/queries/job-runs"
+import type { LastRun } from "@/lib/agent-jobs/jobs"
 
 export function typeLabels(company: AdminCompany): readonly string[] {
   return company.types.map((type) => COMPANY_TYPE_LABELS[type])
@@ -150,19 +149,6 @@ export interface CompanyRunActions {
   onEnrich: () => void
   onStop: () => void
   onOpenThread: () => void
-}
-
-// Un run actif ne se relance pas : la fiche propose de l'arrêter, sinon d'enrichir.
-function runAction({ lastRun, onEnrich, onStop }: CompanyRunActions): DetailAction {
-  return lastRun !== null && isActiveRunStatus(lastRun.status)
-    ? {
-        key: "stop",
-        label: "Arrêter le run",
-        icon: OctagonX,
-        variant: "destructive",
-        onClick: onStop,
-      }
-    : { key: "enrich", label: "Enrichir", icon: Building2, variant: "outline", onClick: onEnrich }
 }
 
 export function buildCompanyDetail(
@@ -266,6 +252,13 @@ export function buildCompanyDetail(
       ...signalsSection(company.signals, now, onOpenSignal),
     ],
     onEdit,
-    actions: [runAction(run)],
+    actions: [
+      runDetailAction(run, {
+        key: "enrich",
+        label: "Enrichir",
+        icon: Building2,
+        onClick: run.onEnrich,
+      }),
+    ],
   }
 }

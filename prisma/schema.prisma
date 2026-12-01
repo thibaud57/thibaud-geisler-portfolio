@@ -638,19 +638,23 @@ enum CrmJob {
 }
 
 // Référence d'un run lancé dans agent-os : le run lui-même y vit, ici seulement ce qui le rattache à une fiche.
-// Ni entreprise ni personne : un job de page (sourcing, revues).
+// Ni entreprise, ni personne, ni candidat : un job de page (sourcing, revues, ajout avant la création du lead).
 model CrmJobRun {
-  id        String   @id @default(uuid(7))
-  runId     String   @unique
-  job       CrmJob
-  companyId String?
-  company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  personId  String?
-  person    Person?  @relation(fields: [personId], references: [id], onDelete: Cascade)
+  id          String             @id @default(uuid(7))
+  runId       String             @unique
+  job         CrmJob
+  companyId   String?
+  company     Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId    String?
+  person      Person?            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  // Un run lancé sur une ouverture du sourcing : le candidat disparaît avec ses runs.
+  candidateId String?
+  candidate   SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([job, companyId, createdAt])
+  @@index([candidateId, createdAt])
   @@schema("freelance")
 }
 
@@ -692,6 +696,7 @@ model SourcingCandidate {
   matchReason     String
   sourceUrl       String             @unique
   status          CandidateStatus    @default(A_TRIER)
+  jobRuns         CrmJobRun[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz

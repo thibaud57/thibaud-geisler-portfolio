@@ -1,6 +1,8 @@
 import "server-only"
 
+import type { Prisma } from "@/generated/prisma/client"
 import { pointsOf, qualificationScore, resolveQualification } from "@/lib/crm/lead-qualification"
+import { leadVersion, type StaleError } from "@/lib/crm/record-version"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { LeadInput } from "@/lib/schemas/lead"
@@ -15,7 +17,7 @@ import {
   type PersonFieldsError,
   type PersonWriteError,
 } from "./person-write"
-import { ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult } from "@/server/result"
 
 export type LeadWriteData = LeadInput
 
@@ -24,6 +26,21 @@ export type LeadPatch = Partial<LeadWriteData> & { detailsSection?: DetailsSecti
 type LeadFieldsPatch = Partial<LeadWriteData> & { detailsSection?: undefined }
 
 type LeadWriteResult<E extends { code: string }> = Promise<DomainResult<{ personId: string }, E>>
+
+export interface LeadJobFacts {
+  optedOut: boolean
+}
+
+export async function findLeadJobFacts(
+  personId: PersonId,
+  db: Prisma.TransactionClient = prisma,
+): Promise<LeadJobFacts | null> {
+  const lead = await db.lead.findUnique({
+    where: { personId },
+    select: { person: { select: { optedOutAt: true } } },
+  })
+  return lead === null ? null : { optedOut: lead.person.optedOutAt !== null }
+}
 
 function writeFailure(err: unknown): PersonFieldsError | null {
   const guard = guardFailure(err)
@@ -70,6 +87,24 @@ export function createLead(data: LeadWriteData): LeadWriteResult<PersonFieldsErr
   }, writeFailure)
 }
 
+// Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
+async function checkVersion(
+  tx: Prisma.TransactionClient,
+  personId: PersonId,
+  expected: string,
+): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
+  const current = await tx.lead.findUnique({
+    where: { personId },
+    select: { updatedAt: true, person: { select: { updatedAt: true } } },
+  })
+  if (!current) return fail({ code: "not_found" })
+  const version = leadVersion({
+    personUpdatedAt: current.person.updatedAt,
+    leadUpdatedAt: current.updatedAt,
+  })
+  return version === expected ? ok(true) : fail({ code: "stale" })
+}
+
 export function updateLead(
   personId: PersonId,
   patch: LeadFieldsPatch,
@@ -77,8 +112,14 @@ export function updateLead(
 export function updateLead(personId: PersonId, patch: LeadPatch): LeadWriteResult<PersonWriteError>
 export function updateLead(
   personId: PersonId,
+  patch: LeadFieldsPatch,
+  expectedVersion: string,
+): LeadWriteResult<PersonFieldsError | StaleError>
+export function updateLead(
+  personId: PersonId,
   patch: LeadPatch,
-): LeadWriteResult<PersonWriteError> {
+  expectedVersion?: string,
+): LeadWriteResult<PersonWriteError | StaleError> {
   const {
     origin,
     status,
@@ -92,9 +133,13 @@ export function updateLead(
     ...person
   } = patch
 
-  return writePersonRecord(
-    (tx) =>
-      updatePersonFields(tx, personId, person, detailsSection, async () => {
+  return writePersonRecord<PersonWriteError | StaleError>(
+    async (tx) => {
+      if (expectedVersion !== undefined) {
+        const version = await checkVersion(tx, personId, expectedVersion)
+        if (!version.ok) return version
+      }
+      return updatePersonFields(tx, personId, person, detailsSection, async () => {
         const current = await tx.lead.findUniqueOrThrow({
           where: { personId },
           select: {
@@ -114,7 +159,8 @@ export function updateLead(
           where: { personId },
           data: { origin, status, interest, channel, ...points, score },
         })
-      }),
+      })
+    },
     writeFailure,
     () => rowExists(prisma.lead, { personId }),
   )

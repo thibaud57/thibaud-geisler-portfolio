@@ -101,6 +101,8 @@ export const LEAD_FIELD_LABELS = {
   interest: "Intérêt",
   channel: "Canal",
   score: "Score",
+  company: "Entreprise",
+  run: "Run",
   lastContactAt: "Dernier contact de sa part",
   retentionEnd: "À conserver jusqu'au",
   contactRole: "Fiche contact",

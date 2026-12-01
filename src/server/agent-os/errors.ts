@@ -80,7 +80,7 @@ const readRejection = (status: number, body: unknown): AgentOsError => {
   }
 }
 
-// agent-os purge ses runs à 30 jours : un run inconnu ne compte plus (ni pour un lancement, ni pour une chaîne, ni pour un état).
+// agent-os purge ses runs au-delà de leur rétention (`RUN_RETENTION_DAYS`) : un run inconnu ne compte plus (ni pour un lancement, ni pour une chaîne, ni pour un état).
 export const isRunNotFound = (error: AgentOsError): boolean =>
   error.code === "rejected" && error.status === 404 && error.reason === "run_not_found"
 

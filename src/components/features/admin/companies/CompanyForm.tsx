@@ -19,6 +19,7 @@ import type { CompanySector, Zone } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
+import { STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import {
   COMPANY_FIELD_LABELS,
   COMPANY_SECTION_TITLES,
@@ -30,7 +31,7 @@ import { COMPANY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import { COMPANY_SECTORS, COMPANY_TYPES } from "@/lib/schemas/company"
 import { sortZones, ZONE_OPTIONS } from "@/lib/crm/zones"
 import { createCompany, updateCompany } from "@/server/actions/companies"
-import { initialCompanyFormState } from "@/server/actions/companies.types"
+import { initialCompanyFormState, type CompanyFormState } from "@/server/actions/companies.types"
 import type { AssetEntry } from "@/server/queries/assets"
 import type { AdminCompanyDetail } from "@/server/queries/companies"
 
@@ -41,16 +42,60 @@ const SECTOR_OPTIONS = COMPANY_SECTORS.map((value) => ({
 
 interface Props {
   company: AdminCompanyDetail | null
+  // Version lue à l'ouverture (`companyVersion`), null à la création.
+  version: string | null
   logoAssets: readonly AssetEntry[]
   relatedCards?: React.ReactNode
+  legalEntityAction?: React.ReactNode
 }
 
-export function CompanyForm({ company, logoAssets, relatedCards }: Props) {
+export function CompanyForm({ company, version, ...rest }: Props) {
   const router = useRouter()
-  const formId = useId()
   const action = company ? updateCompany.bind(null, company.id) : createCompany
   const [state, formAction, pending] = useActionState(action, initialCompanyFormState)
   const handleSubmit = useFormActionSubmit(formAction)
+
+  useSaveFeedback(state, {
+    saved: company ? "Entreprise mise à jour" : "Entreprise créée",
+    onSaved: () => {
+      router.push(ADMIN_COMPANIES_PATH)
+    },
+    messages: { company_stale: STALE_RECORD_TOAST },
+    gone: { code: "company_not_found", toast: "Cette entreprise a été supprimée" },
+  })
+
+  // Clé sur la version : le router.refresh() du fil recharge les champs sur les valeurs écrites par l'agent. L'état de l'action et son retour (toast, redirection) vivent au-dessus de cette clé : un enregistrement change la version, sans quoi le remontage perdrait son propre retour.
+  return (
+    <CompanyFormBody
+      key={version ?? "new"}
+      company={company}
+      version={version}
+      state={state}
+      pending={pending}
+      onSubmit={handleSubmit}
+      {...rest}
+    />
+  )
+}
+
+interface BodyProps extends Omit<Props, "version"> {
+  version: string | null
+  state: CompanyFormState
+  pending: boolean
+  onSubmit: React.ComponentProps<typeof FormPage>["onSubmit"]
+}
+
+function CompanyFormBody({
+  company,
+  version,
+  logoAssets,
+  relatedCards,
+  legalEntityAction,
+  state,
+  pending,
+  onSubmit,
+}: BodyProps) {
+  const formId = useId()
   const [sectors, setSectors] = useState<readonly CompanySector[]>(company?.sectors ?? [])
   const [zones, setZones] = useState<readonly Zone[]>(company?.zones ?? [])
   // Le gabarit ne s'applique qu'à la création : une fiche existante garde son contenu enregistré, vide ou non.
@@ -61,22 +106,16 @@ export function CompanyForm({ company, logoAssets, relatedCards }: Props) {
   const [slug, setSlug] = useState(company?.slug ?? "")
   const [websiteUrl, setWebsiteUrl] = useState(company?.websiteUrl ?? "")
 
-  useSaveFeedback(state, {
-    saved: company ? "Entreprise mise à jour" : "Entreprise créée",
-    onSaved: () => {
-      router.push(ADMIN_COMPANIES_PATH)
-    },
-    gone: { code: "company_not_found", toast: "Cette entreprise a été supprimée" },
-  })
-
   return (
     <FormPage
       title={company ? company.name : "Nouvelle entreprise"}
       cancelHref={ADMIN_COMPANIES_PATH}
       pending={pending}
-      onSubmit={handleSubmit}
+      onSubmit={onSubmit}
       main={
         <>
+          {version !== null && <input type="hidden" name="version" value={version} />}
+
           <FormCard title={COMPANY_SECTION_TITLES.identity} columns={2}>
             <FieldInput
               id={`${formId}-name`}
@@ -209,6 +248,7 @@ export function CompanyForm({ company, logoAssets, relatedCards }: Props) {
             formId={formId}
             errors={state.errors}
             legalEntity={company?.legalEntity ?? null}
+            action={legalEntityAction}
           />
 
           <NotesCard

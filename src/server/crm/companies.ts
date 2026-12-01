@@ -3,6 +3,7 @@ import "server-only"
 import type { CompanyType, LegalForm, Prisma } from "@/generated/prisma/client"
 import { companyFields } from "@/lib/crm/companies"
 import { DEFAULT_CURRENCY, isFrenchCountry } from "@/lib/crm/legal-entities"
+import { companyVersion, type StaleError } from "@/lib/crm/record-version"
 import type { CompanyId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
@@ -51,6 +52,19 @@ const OWNER_TYPE = "MA_SOCIETE" satisfies CompanyType
 
 const hasOwnerType = (types: readonly CompanyType[] | undefined): boolean =>
   types?.includes(OWNER_TYPE) ?? false
+
+export interface CompanyJobFacts {
+  /** La société du propriétaire : ses outils refusent l'entité légale, le job « Entité légale » aussi. */
+  ownCompany: boolean
+}
+
+export async function findCompanyJobFacts(
+  id: CompanyId,
+  db: Prisma.TransactionClient = prisma,
+): Promise<CompanyJobFacts | null> {
+  const company = await db.company.findUnique({ where: { id }, select: { types: true } })
+  return company === null ? null : { ownCompany: hasOwnerType(company.types) }
+}
 
 const SUMMARY_SELECT = { id: true, slug: true, name: true } as const
 
@@ -280,6 +294,23 @@ async function resolveDetails(
   return resolveDetailsSection(company.details, section)
 }
 
+// Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
+async function checkVersion(
+  tx: Tx,
+  id: CompanyId,
+  expected: string,
+): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
+  const current = await tx.company.findUnique({
+    where: { id },
+    select: {
+      updatedAt: true,
+      legalEntity: { select: { updatedAt: true, address: { select: { updatedAt: true } } } },
+    },
+  })
+  if (!current) return fail({ code: "not_found" })
+  return companyVersion(current) === expected ? ok(true) : fail({ code: "stale" })
+}
+
 export function updateCompany(
   id: CompanyId,
   patch: FieldsPatch,
@@ -293,13 +324,25 @@ export function updateCompany(
   patch: CompanyPatch,
   options: typeof AGENT_WRITE,
 ): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError>>
+export function updateCompany(
+  id: CompanyId,
+  patch: FieldsPatch,
+  expectedVersion: string,
+): Promise<DomainResult<CompanySummary, CompanyFieldsError | StaleError>>
 export async function updateCompany(
   id: CompanyId,
   patch: CompanyPatch,
-  options?: typeof AGENT_WRITE,
-): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError>> {
+  optionsOrVersion?: typeof AGENT_WRITE | string,
+): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError | StaleError>> {
+  const [options, expectedVersion] =
+    typeof optionsOrVersion === "string" ? [undefined, optionsOrVersion] : [optionsOrVersion]
+
   try {
     return await prisma.$transaction(async (tx) => {
+      if (expectedVersion !== undefined) {
+        const version = await checkVersion(tx, id, expectedVersion)
+        if (!version.ok) return version
+      }
       if (patch.kind === "fields") return writeFields(tx, id, patch.fields, options)
 
       const details = await resolveDetails(tx, id, patch.detailsSection)

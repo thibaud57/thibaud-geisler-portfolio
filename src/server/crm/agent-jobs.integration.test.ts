@@ -7,36 +7,72 @@ vi.mock("@/server/agent-os/client", async (original) => ({
 }))
 
 import { createRun, getRun, type AgentOsRun } from "@/server/agent-os/client"
+import { sourcingCandidateIdSchema } from "@/lib/ids"
 import { ok } from "@/server/result"
 import { agentOsRun, quota, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
-import { companyIdOf, prisma, resetDatabase, seedCompany } from "@/testing/prisma"
+import {
+  companyIdOf,
+  idOf,
+  prisma,
+  resetDatabase,
+  seedCompany,
+  seedOptedOutLead,
+  seedPerson,
+  seedSourcingCandidate,
+} from "@/testing/prisma"
 
-import { launchCompanyEnrichment } from "./agent-jobs"
-import { latestRunIdOf, recordJobRun, type JobRunTarget } from "./job-runs"
+import { launchJob } from "./agent-jobs"
+import { latestRunIdOf, latestRunOfTarget, recordJobRun, type JobRunTarget } from "./job-runs"
 
 const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
 const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
+const PAGE = { kind: "page" } as const satisfies JobRunTarget
 
 async function companyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
   const company = await seedCompany(overrides)
   return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget
 }
 
+const leadTarget = async () =>
+  ({ kind: "person", personId: idOf(await seedPerson()) }) as const satisfies JobRunTarget
+
 const countRuns = () => prisma.crmJobRun.count()
+
+const created = (id: string, replayed = false) =>
+  ok({ run: agentOsRun({ id }), created: !replayed })
+
+const running = (runId: string) => ok(agentOsRun({ id: runId, status: "running" }))
 
 beforeEach(async () => {
   await resetDatabase()
 })
 
-describe("launchCompanyEnrichment", () => {
+describe("launchJob on a company", () => {
   it("refuses a launch while the latest run of the company is active", async () => {
     const target = await companyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(ok(agentOsRun({ id: "run-1", status: "waiting" })))
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
+    )
 
-    expect(launched).toEqual({ ok: false, error: { code: "run_active" } })
+    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ENRICH_COMPANY" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it("refuses the legal entity while another job runs on the same company", async () => {
+    const target = await companyTarget()
+    await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
+    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
+
+    const launched = await launchJob(
+      { job: "PREFILL_LEGAL_ENTITY", companyId: target.companyId },
+      "key-1",
+    )
+
+    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ENRICH_COMPANY" } })
     expect(createRun).not.toHaveBeenCalled()
   })
 
@@ -44,11 +80,29 @@ describe("launchCompanyEnrichment", () => {
     const target = await companyTarget()
     await prisma.company.delete({ where: { id: target.companyId } })
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
+    )
 
     expect(launched).toEqual({ ok: false, error: { code: "company_gone" } })
     expect(createRun).not.toHaveBeenCalled()
     expect(getRun).not.toHaveBeenCalled()
+  })
+
+  it("refuses the legal entity of the owner company but enriches it", async () => {
+    const target = await companyTarget({ types: ["MA_SOCIETE"] })
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    const prefill = await launchJob(
+      { job: "PREFILL_LEGAL_ENTITY", companyId: target.companyId },
+      "key-1",
+    )
+    const enrich = await launchJob({ job: "ENRICH_COMPANY", companyId: target.companyId }, "key-2")
+
+    expect(prefill).toEqual({ ok: false, error: { code: "own_company" } })
+    expect(enrich).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "company" } })
+    expect(createRun).toHaveBeenCalledTimes(1)
   })
 
   it.each([
@@ -58,37 +112,42 @@ describe("launchCompanyEnrichment", () => {
     const target = await companyTarget()
     vi.mocked(createRun).mockResolvedValueOnce(refusal())
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
+    )
 
     expect(launched).toEqual({ ok: false, error: { code: "agent_os", error: refusal().error } })
     expect(await countRuns()).toBe(0)
   })
 
-  it("creates the run and records it for the company", async () => {
+  it.each([
+    ["ENRICH_COMPANY", (companyId: string) => ({ type: "enrich_company", company_id: companyId })],
+    [
+      "PREFILL_LEGAL_ENTITY",
+      (companyId: string) => ({ type: "prefill_legal_entity", company_id: companyId }),
+    ],
+  ] as const)("creates the %s run and records it for the company", async (job, request) => {
     const target = await companyTarget()
-    vi.mocked(createRun).mockResolvedValueOnce(
-      ok({ run: agentOsRun({ id: RUN_1 }), created: true }),
-    )
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
+    const launched = await launchJob({ job, companyId: target.companyId }, "key-1")
 
-    expect(launched).toEqual({ ok: true, value: { runId: RUN_1 } })
-    expect(createRun).toHaveBeenCalledWith(
-      { type: "enrich_company", company_id: target.companyId },
-      "key-1",
-    )
-    expect(await latestRunIdOf("ENRICH_COMPANY", target)).toBe(RUN_1)
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "company" } })
+    expect(createRun).toHaveBeenCalledWith(request(target.companyId), "key-1")
+    expect(await latestRunIdOf(job, target)).toBe(RUN_1)
   })
 
   it("records a run that agent-os replayed, in case the first launch failed before writing", async () => {
     const target = await companyTarget()
-    vi.mocked(createRun).mockResolvedValueOnce(
-      ok({ run: agentOsRun({ id: RUN_1 }), created: false }),
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1, true))
+
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
     )
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
-
-    expect(launched).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "company" } })
     expect(await latestRunIdOf("ENRICH_COMPANY", target)).toBe(RUN_1)
   })
 
@@ -101,13 +160,14 @@ describe("launchCompanyEnrichment", () => {
     const target = await companyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(previous)
-    vi.mocked(createRun).mockResolvedValueOnce(
-      ok({ run: agentOsRun({ id: RUN_2 }), created: true }),
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
+
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
     )
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
-
-    expect(launched).toEqual({ ok: true, value: { runId: RUN_2 } })
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_2, targetKind: "company" } })
   })
 
   it("refuses a launch it cannot check against the previous run", async () => {
@@ -115,7 +175,10 @@ describe("launchCompanyEnrichment", () => {
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(unreachable())
 
-    const launched = await launchCompanyEnrichment(target.companyId, "key-1")
+    const launched = await launchJob(
+      { job: "ENRICH_COMPANY", companyId: target.companyId },
+      "key-1",
+    )
 
     expect(launched).toEqual({ ok: false, error: { code: "agent_os", error: unreachable().error } })
     expect(createRun).not.toHaveBeenCalled()
@@ -123,27 +186,29 @@ describe("launchCompanyEnrichment", () => {
 
   it("creates one run when two launches with different keys race for the same company", async () => {
     const target = await companyTarget()
-    const created = new Map<string, AgentOsRun>()
+    const runs = new Map<string, AgentOsRun>()
     vi.mocked(createRun).mockImplementation(async () => {
       // La latence d'agent-os laisse le second lancement lire « aucun run actif » si rien ne le retient.
       await new Promise((resolve) => setTimeout(resolve, 100))
-      const run = agentOsRun({ id: `run-${String(created.size + 1)}`, status: "running" })
-      created.set(run.id, run)
+      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
+      runs.set(run.id, run)
       return ok({ run, created: true })
     })
     vi.mocked(getRun).mockImplementation((runId) => {
-      const run = created.get(runId)
+      const run = runs.get(runId)
       return Promise.resolve(run === undefined ? runNotFound() : ok(run))
     })
 
     const launches = await Promise.all([
-      launchCompanyEnrichment(target.companyId, "key-tab-1"),
-      launchCompanyEnrichment(target.companyId, "key-tab-2"),
+      launchJob({ job: "ENRICH_COMPANY", companyId: target.companyId }, "key-tab-1"),
+      launchJob({ job: "PREFILL_LEGAL_ENTITY", companyId: target.companyId }, "key-tab-2"),
     ])
 
     expect(createRun).toHaveBeenCalledTimes(1)
-    expect(launches).toContainEqual({ ok: true, value: { runId: "run-1" } })
-    expect(launches).toContainEqual({ ok: false, error: { code: "run_active" } })
+    expect(launches.filter((launched) => launched.ok)).toHaveLength(1)
+    expect(launches.flatMap((launched) => (launched.ok ? [] : [launched.error.code]))).toEqual([
+      "run_active",
+    ])
     expect(await countRuns()).toBe(1)
   })
 
@@ -152,15 +217,250 @@ describe("launchCompanyEnrichment", () => {
     const globex = await companyTarget({ slug: "globex", name: "Globex" })
     vi.mocked(createRun).mockImplementation(async (_request, idempotencyKey) => {
       await new Promise((resolve) => setTimeout(resolve, 50))
-      return ok({ run: agentOsRun({ id: `run-${idempotencyKey}` }), created: true })
+      return created(`run-${idempotencyKey}`)
     })
 
     const launches = await Promise.all([
-      launchCompanyEnrichment(acme.companyId, "key-1"),
-      launchCompanyEnrichment(globex.companyId, "key-2"),
+      launchJob({ job: "ENRICH_COMPANY", companyId: acme.companyId }, "key-1"),
+      launchJob({ job: "ENRICH_COMPANY", companyId: globex.companyId }, "key-2"),
     ])
 
     expect(launches.every((launched) => launched.ok)).toBe(true)
     expect(createRun).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe("launchJob on a lead", () => {
+  it("creates the qualification run and records it for the person", async () => {
+    const target = await leadTarget()
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: target.personId }, "key-1")
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "person" } })
+    expect(createRun).toHaveBeenCalledWith(
+      { type: "qualify_lead", lead_id: target.personId },
+      "key-1",
+    )
+    expect(await latestRunIdOf("QUALIFY_LEAD", target)).toBe(RUN_1)
+  })
+
+  it("refuses a lead who opted out, without calling agent-os", async () => {
+    const lead = await seedOptedOutLead()
+
+    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: idOf(lead) }, "key-1")
+
+    expect(launched).toEqual({ ok: false, error: { code: "opted_out" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it("refuses a person who is not a lead", async () => {
+    const contact = await seedPerson({}, { lead: false, contact: true })
+
+    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: idOf(contact) }, "key-1")
+
+    expect(launched).toEqual({ ok: false, error: { code: "lead_gone" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it("refuses a launch while an addition runs on the same lead", async () => {
+    const target = await leadTarget()
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target })
+    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
+
+    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: target.personId }, "key-1")
+
+    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ADD_LEAD" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+})
+
+describe("launchJob on a page job", () => {
+  it.each([
+    ["SOURCE_LEADS", { job: "SOURCE_LEADS" }, { type: "source_leads" }],
+    ["DAILY_REVIEW", { job: "DAILY_REVIEW" }, { type: "daily_review" }],
+    [
+      "WEEKLY_REVIEW",
+      { job: "WEEKLY_REVIEW", friday: "2026-11-27" },
+      { type: "weekly_review", friday: "2026-11-27" },
+    ],
+  ] as const)("creates the %s run and records it for the page", async (job, launch, request) => {
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    const launched = await launchJob(launch, "key-1")
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "page" } })
+    expect(createRun).toHaveBeenCalledWith(request, "key-1")
+    expect(await latestRunIdOf(job, PAGE)).toBe(RUN_1)
+  })
+
+  it("refuses a sourcing while the last sourcing is active", async () => {
+    await recordJobRun({ runId: "run-1", job: "SOURCE_LEADS", target: PAGE })
+    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
+
+    const launched = await launchJob({ job: "SOURCE_LEADS" }, "key-1")
+
+    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "SOURCE_LEADS" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it("launches a sourcing while another page job is active", async () => {
+    await recordJobRun({ runId: "run-1", job: "DAILY_REVIEW", target: PAGE })
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
+
+    const launched = await launchJob({ job: "SOURCE_LEADS" }, "key-1")
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_2, targetKind: "page" } })
+    expect(getRun).not.toHaveBeenCalled()
+  })
+
+  it("records a replayed page launch", async () => {
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1, true))
+
+    await launchJob({ job: "DAILY_REVIEW" }, "key-1")
+
+    expect(await latestRunIdOf("DAILY_REVIEW", PAGE)).toBe(RUN_1)
+  })
+
+  it("creates one run when two launches race for the same page job", async () => {
+    const runs = new Map<string, AgentOsRun>()
+    vi.mocked(createRun).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
+      runs.set(run.id, run)
+      return ok({ run, created: true })
+    })
+    vi.mocked(getRun).mockImplementation((runId) => {
+      const run = runs.get(runId)
+      return Promise.resolve(run === undefined ? runNotFound() : ok(run))
+    })
+
+    const launches = await Promise.all([
+      launchJob({ job: "DAILY_REVIEW" }, "key-tab-1"),
+      launchJob({ job: "DAILY_REVIEW" }, "key-tab-2"),
+    ])
+
+    expect(createRun).toHaveBeenCalledTimes(1)
+    expect(launches.filter((launched) => launched.ok)).toHaveLength(1)
+    expect(await countRuns()).toBe(1)
+  })
+})
+
+describe("launchJob for an addition", () => {
+  it("sends the company and the name, and records the run for the page", async () => {
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    const launched = await launchJob(
+      { job: "ADD_LEAD", company: "Acme", name: "Jane Doe" },
+      "key-1",
+    )
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "page" } })
+    expect(createRun).toHaveBeenCalledWith(
+      { type: "add_lead", company: "Acme", name: "Jane Doe" },
+      "key-1",
+    )
+    expect(await latestRunIdOf("ADD_LEAD", PAGE)).toBe(RUN_1)
+  })
+
+  it("omits the name when there is none", async () => {
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    await launchJob({ job: "ADD_LEAD", company: "Acme", name: null }, "key-1")
+
+    expect(createRun).toHaveBeenCalledWith({ type: "add_lead", company: "Acme" }, "key-1")
+  })
+
+  it("launches while an earlier addition is still active", async () => {
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: PAGE })
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
+
+    const launched = await launchJob({ job: "ADD_LEAD", company: "Acme", name: null }, "key-1")
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_2, targetKind: "page" } })
+    expect(getRun).not.toHaveBeenCalled()
+  })
+
+  it("records nothing when agent-os refuses", async () => {
+    vi.mocked(createRun).mockResolvedValueOnce(quota())
+
+    const launched = await launchJob({ job: "ADD_LEAD", company: "Acme", name: null }, "key-1")
+
+    expect(launched).toEqual({ ok: false, error: { code: "agent_os", error: quota().error } })
+    expect(await countRuns()).toBe(0)
+  })
+
+  it("records the run for the sourcing candidate it adds", async () => {
+    const candidate = await seedSourcingCandidate()
+    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    await launchJob({ job: "ADD_LEAD", company: "Acme", name: null, candidateId }, "key-1")
+
+    expect(await latestRunOfTarget({ kind: "candidate", candidateId })).toEqual({
+      runId: RUN_1,
+      job: "ADD_LEAD",
+    })
+  })
+
+  it("replaying the same click records no duplicate run", async () => {
+    const candidate = await seedSourcingCandidate()
+    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    vi.mocked(createRun)
+      .mockResolvedValueOnce(created(RUN_1))
+      .mockResolvedValueOnce(created(RUN_1, true))
+    const launch = { job: "ADD_LEAD", company: "Acme", name: null, candidateId } as const
+
+    const launches = [await launchJob(launch, "key-1"), await launchJob(launch, "key-1")]
+
+    expect(launches.every((launched) => launched.ok)).toBe(true)
+    expect(await countRuns()).toBe(1)
+  })
+
+  it("refuses an addition while the latest run of the candidate is active", async () => {
+    const candidate = await seedSourcingCandidate()
+    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    await recordJobRun({
+      runId: "run-1",
+      job: "ADD_LEAD",
+      target: { kind: "candidate", candidateId },
+    })
+    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
+
+    const launched = await launchJob(
+      { job: "ADD_LEAD", company: "Acme", name: null, candidateId },
+      "key-1",
+    )
+
+    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ADD_LEAD" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it("creates one run when two additions race for the same candidate", async () => {
+    const candidate = await seedSourcingCandidate()
+    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    const runs = new Map<string, AgentOsRun>()
+    vi.mocked(createRun).mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
+      runs.set(run.id, run)
+      return ok({ run, created: true })
+    })
+    vi.mocked(getRun).mockImplementation((runId) => {
+      const run = runs.get(runId)
+      return Promise.resolve(run === undefined ? runNotFound() : ok(run))
+    })
+    const launch = { job: "ADD_LEAD", company: "Acme", name: null, candidateId } as const
+
+    const launches = await Promise.all([
+      launchJob(launch, "key-tab-1"),
+      launchJob(launch, "key-tab-2"),
+    ])
+
+    expect(createRun).toHaveBeenCalledTimes(1)
+    expect(launches.flatMap((launched) => (launched.ok ? [] : [launched.error.code]))).toEqual([
+      "run_active",
+    ])
+    expect(await countRuns()).toBe(1)
   })
 })

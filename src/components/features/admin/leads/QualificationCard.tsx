@@ -1,5 +1,7 @@
 "use client"
 
+import type { ReactNode } from "react"
+
 import { FormCard } from "@/components/features/admin/form/FormCard"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import type { LeadOrigin } from "@/generated/prisma/client"
@@ -22,17 +24,25 @@ interface Props {
   points: QualificationPoints
   onPointsChange: (field: QualificationField, points: number | null) => void
   errors: Partial<Record<QualificationField, readonly string[]>>
+  action?: ReactNode
 }
 
 // Du palier le plus fort au plus faible, comme la maquette.
 const tiersOf = (origin: LeadOrigin, field: QualificationField): readonly number[] =>
   LEAD_QUALIFICATION_GRID[origin][field].tiers.map((_, points) => points).reverse()
 
-export function QualificationCard({ formId, origin, points, onPointsChange, errors }: Props) {
+export function QualificationCard({
+  formId,
+  origin,
+  points,
+  onPointsChange,
+  errors,
+  action,
+}: Props) {
   const gridOrigin = origin ?? DEFAULT_GRID_ORIGIN
 
   return (
-    <FormCard title={LEAD_SECTION_TITLES.qualification}>
+    <FormCard title={LEAD_SECTION_TITLES.qualification} action={action}>
       {QUALIFICATION_FIELDS.map((field) => {
         const options = tiersOf(gridOrigin, field).map(String)
         const current = points[field]

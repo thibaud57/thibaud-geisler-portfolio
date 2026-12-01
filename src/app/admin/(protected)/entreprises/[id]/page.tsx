@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation"
 
+import { JobButtonSlot } from "@/components/features/admin/agents/JobButtonSlot"
 import { AdminFormContent, AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { CompanyForm } from "@/components/features/admin/companies/CompanyForm"
 import { RelatedLinksCard } from "@/components/features/admin/detail/RelatedLinksCard"
@@ -14,11 +15,13 @@ import {
 import { COMPANY_PAGE_SKELETON } from "@/components/features/admin/companies/company-table-widths"
 import { COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
 import { COMPANY_SECTION_TITLES, companyOpportunities } from "@/lib/crm/companies"
+import { companyVersion } from "@/lib/crm/record-version"
 import { toLeadLink } from "@/lib/crm/leads"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
 import { findCompanyByIdForAdmin } from "@/server/queries/companies"
 import { listAdminAssets } from "@/server/queries/assets"
 import { findLeadsOfCompany } from "@/server/queries/leads"
+import { launchCompanyJob } from "@/server/actions/agent-jobs"
 
 async function EditCompanySection({ id }: { id: CompanyId }) {
   const [company, logoAssets, leads] = await Promise.all([
@@ -27,6 +30,7 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
     findLeadsOfCompany(id),
   ])
   if (!company) notFound()
+  const version = companyVersion(company)
 
   return (
     <AdminFormContent
@@ -34,7 +38,21 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
     >
       <CompanyForm
         company={company}
+        version={version}
         logoAssets={logoAssets}
+        // La société du propriétaire n'a pas de pré-remplissage : les outils refusent d'écrire son entité légale.
+        legalEntityAction={
+          company.types.includes("MA_SOCIETE") ? null : (
+            <JobButtonSlot
+              job="PREFILL_LEGAL_ENTITY"
+              runTarget={{ kind: "company", companyId: id }}
+              label="Pré-remplir"
+              size="sm"
+              launch={launchCompanyJob.bind(null, "PREFILL_LEGAL_ENTITY", company.id)}
+              target={company.name}
+            />
+          )
+        }
         relatedCards={
           <>
             <RelatedLinksCard

@@ -1,6 +1,21 @@
+import type { RunOut, RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
+import { DAY_MS } from "@/lib/date-time"
+import { type PersonId, personIdSchema } from "@/lib/ids"
 
-export const JOB_LABELS: Record<CrmJob, string> = {
+export interface LastRun {
+  runId: string
+  status: RunStatus
+  job: CrmJob
+}
+
+// Au-delà, agent-os a purgé le run : l'app le tient pour purgé sans le relire.
+const RUN_RETENTION_DAYS = 30
+
+export const runRetentionCutoff = (now: Date): Date =>
+  new Date(now.getTime() - RUN_RETENTION_DAYS * DAY_MS)
+
+export const JOB_LABELS: Readonly<Record<CrmJob, string>> = {
   ADD_LEAD: "Ajout de lead",
   SOURCE_LEADS: "Sourcing",
   ENRICH_COMPANY: "Enrichissement",
@@ -10,9 +25,56 @@ export const JOB_LABELS: Record<CrmJob, string> = {
   WEEKLY_REVIEW: "Revue de la semaine",
 }
 
-// Le job des entreprises : lu par l'action de lancement, la liste (derniers runs) et le fil qu'ouvre son badge.
+export const JOB_LAUNCHED_TOASTS: Readonly<Record<CrmJob, string>> = {
+  ADD_LEAD: "Ajout de lead lancé",
+  SOURCE_LEADS: "Sourcing lancé",
+  ENRICH_COMPANY: "Enrichissement lancé",
+  QUALIFY_LEAD: "Qualification lancée",
+  PREFILL_LEGAL_ENTITY: "Pré-remplissage lancé",
+  DAILY_REVIEW: "Revue du jour lancée",
+  WEEKLY_REVIEW: "Revue de la semaine lancée",
+}
+
+/** Origine d'un fil ouvert depuis la vue Sourcing, y compris celui d'un ajout de lead lancé depuis un candidat. */
+export const SOURCING_VIEW_ORIGIN = "Leads · Sourcing"
+
+// Origine affichée dans le fil (« Lancé depuis … ») quand le run n'en porte pas d'autre.
+export const JOB_DEFAULT_ORIGINS: Readonly<Record<CrmJob, string>> = {
+  ADD_LEAD: "Leads",
+  SOURCE_LEADS: SOURCING_VIEW_ORIGIN,
+  ENRICH_COMPANY: "la fiche de l'entreprise",
+  QUALIFY_LEAD: "la fiche du lead",
+  PREFILL_LEGAL_ENTITY: "l'entité légale",
+  DAILY_REVIEW: "Actions",
+  WEEKLY_REVIEW: "Revue hebdo",
+}
+
+// Le job que lance le bouton de la fiche entreprise ; la liste et le fil lisent le job du run (`run.job`).
 export const ENRICH_COMPANY_JOB = "ENRICH_COMPANY" as const satisfies CrmJob
 
-/** Libellé suivi de sa cible (« Enrichissement · Acme »), le libellé seul quand la cible est vide. */
-export const withTarget = (label: string, target: string): string =>
-  target === "" ? label : `${label} · ${target}`
+// Les parties vides (cible absente ou vide) sont omises.
+export const joinParts = (...parts: readonly (string | null)[]): string =>
+  parts.filter((part) => part !== null && part !== "").join(" · ")
+
+/** Libellé suivi de sa cible (« Enrichissement · Acme »), le libellé seul quand la cible est absente ou vide. */
+export const withTarget = (label: string, target: string | null): string => joinParts(label, target)
+
+const LAUNCHED_DESCRIPTION = "Telegram te prévient s'il attend une réponse et quand il se termine."
+
+/** Description du toast de lancement : la cible suivie du rappel de la notification Telegram. */
+export const launchedToastDescription = (target: string | null): string =>
+  joinParts(target, LAUNCHED_DESCRIPTION)
+
+export const launchedFromText = (from: string, target: string | null): string =>
+  `Lancé depuis ${withTarget(from, target)}`
+
+/** Le lead qu'un ajout a créé : un lead seulement mis à jour n'est pas un ajout. */
+export const createdLeadId = (entities: RunOut["entities"]): PersonId | null => {
+  const created = entities.find((entity) => entity.entity === "lead" && entity.action === "created")
+
+  if (created === undefined) return null
+
+  // Un identifiant illisible n'est pas un lead rattachable : un run ne doit pas casser les vues qui lisent les autres.
+  const parsed = personIdSchema.safeParse(created.id)
+  return parsed.success ? parsed.data : null
+}

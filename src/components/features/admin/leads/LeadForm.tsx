@@ -17,6 +17,7 @@ import type { LeadOrigin } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
+import { STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { contactDetailHrefOf } from "@/lib/crm/person-links"
 import { detailsAfterOriginChange } from "@/lib/crm/details-templates"
 import {
@@ -45,22 +46,70 @@ import { PERSON_FIELD_LABELS, PERSON_SECTION_TITLES, personDisplayName } from "@
 import { LEAD_CHANNELS, LEAD_INTERESTS, LEAD_ORIGINS, LEAD_STATUSES } from "@/lib/schemas/lead"
 import { NONE_LABEL } from "@/lib/schemas/none-value"
 import { createLead, updateLead } from "@/server/actions/leads"
-import { initialLeadFormState } from "@/server/actions/leads.types"
+import { initialLeadFormState, type LeadFormState } from "@/server/actions/leads.types"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminLead } from "@/server/queries/leads"
 
 interface Props {
   lead: AdminLead | null
+  // Version lue à l'ouverture (`leadVersion`), null à la création.
+  version: string | null
   companyOptions: readonly CompanyOption[]
   relatedCards?: React.ReactNode
+  qualificationAction?: React.ReactNode
 }
 
-export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
+export function LeadForm({ lead, version, ...rest }: Props) {
   const router = useRouter()
-  const formId = useId()
   const action = lead ? updateLead.bind(null, lead.id) : createLead
   const [state, formAction, pending] = useActionState(action, initialLeadFormState)
   const handleSubmit = useFormActionSubmit(formAction)
+
+  useSaveFeedback(state, {
+    saved: lead ? "Lead mis à jour" : "Lead créé",
+    onSaved: () => {
+      router.push(ADMIN_LEADS_PATH)
+    },
+    messages: {
+      lead_stale: STALE_RECORD_TOAST,
+      lead_opted_out_locked:
+        "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
+    },
+    gone: { code: "lead_not_found", toast: "Ce lead a été supprimé" },
+  })
+
+  // Clé sur la version : le router.refresh() du fil recharge les champs sur les valeurs écrites par l'agent. L'état de l'action et son retour (toast, redirection) vivent au-dessus de cette clé : un enregistrement change la version, sans quoi le remontage perdrait son propre retour.
+  return (
+    <LeadFormBody
+      key={version ?? "new"}
+      lead={lead}
+      version={version}
+      state={state}
+      pending={pending}
+      onSubmit={handleSubmit}
+      {...rest}
+    />
+  )
+}
+
+interface BodyProps extends Props {
+  state: LeadFormState
+  pending: boolean
+  onSubmit: React.ComponentProps<typeof FormPage>["onSubmit"]
+}
+
+function LeadFormBody({
+  lead,
+  version,
+  companyOptions,
+  relatedCards,
+  qualificationAction,
+  state,
+  pending,
+  onSubmit,
+}: BodyProps) {
+  const router = useRouter()
+  const formId = useId()
 
   const [origin, setOrigin] = useState<LeadOrigin | null>(lead?.origin ?? null)
   const [details, setDetails] = useState(lead?.details ?? "")
@@ -75,18 +124,6 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
         { origin: origin ?? lead.origin, points },
       ).score
     : qualificationScore(points)
-
-  useSaveFeedback(state, {
-    saved: lead ? "Lead mis à jour" : "Lead créé",
-    onSaved: () => {
-      router.push(ADMIN_LEADS_PATH)
-    },
-    messages: {
-      lead_opted_out_locked:
-        "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
-    },
-    gone: { code: "lead_not_found", toast: "Ce lead a été supprimé" },
-  })
 
   function handleOriginChange(nextOrigin: LeadOrigin) {
     if (!lead) {
@@ -116,7 +153,7 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
       title={lead ? personDisplayName(lead) : "Nouveau lead"}
       cancelHref={ADMIN_LEADS_PATH}
       pending={pending}
-      onSubmit={handleSubmit}
+      onSubmit={onSubmit}
       actions={
         lead ? (
           <OptOutPersonDialog
@@ -131,6 +168,8 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
       }
       main={
         <>
+          {version !== null && <input type="hidden" name="version" value={version} />}
+
           <PersonFields
             formId={formId}
             companyOptions={companyOptions}
@@ -228,6 +267,7 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
             points={points}
             onPointsChange={handlePointsChange}
             errors={state.errors}
+            action={qualificationAction}
           />
 
           <NotesCard

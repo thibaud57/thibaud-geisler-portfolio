@@ -1,4 +1,3 @@
-import { ENRICH_COMPANY_JOB } from "@/lib/agent-jobs/jobs"
 import { CompaniesTable } from "@/components/features/admin/companies/CompaniesTable"
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
@@ -13,9 +12,10 @@ interface Props {
 }
 
 async function CompaniesSection({ view, initialDetailId }: Props) {
+  const now = new Date()
   const [companies, lastRuns] = await Promise.all([
     findAllCompaniesForAdmin(),
-    findCompanyLastRuns(ENRICH_COMPANY_JOB),
+    findCompanyLastRuns(now),
   ])
   return (
     <CompaniesTable

@@ -9,7 +9,7 @@ import { JobThread } from "./JobThread"
 export interface OpenJobThread {
   readonly runId: string
   readonly from: string
-  readonly target: string
+  readonly target: string | null
   readonly job: CrmJob
 }
 

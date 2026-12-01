@@ -29,6 +29,7 @@ import {
   ADMIN_CONTACTS_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
+  ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
 import { LinkedinIcon } from "@/lib/icons"
@@ -103,6 +104,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Chauds", href: "/admin/leads/chauds" },
           { label: "À qualifier", href: "/admin/leads/a-qualifier" },
           { label: "Stand-by", href: "/admin/leads/stand-by" },
+          { label: "Sourcing", href: ADMIN_SOURCING_PATH },
           { label: "Tous", href: "/admin/leads" },
         ],
       },

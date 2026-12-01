@@ -1,66 +1,215 @@
 import "server-only"
 
-import { ENRICH_COMPANY_JOB } from "@/lib/agent-jobs/jobs"
+import type { RunCreate, RunStatus } from "@/generated/agent-os/types.gen"
+import type { CrmJob, Prisma } from "@/generated/prisma/client"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
-import type { CompanyId } from "@/lib/ids"
+import { assertNever } from "@/lib/assert-never"
+import type { CompanyId, PersonId, SourcingCandidateId } from "@/lib/ids"
+import type { CompanyJob } from "@/lib/schemas/agent-job"
 import { prisma } from "@/lib/prisma"
-import type { RunStatus } from "@/generated/agent-os/types.gen"
 import { AGENT_OS_TIMEOUT_MS, createRun, getRun } from "@/server/agent-os/client"
 import { isRunNotFound, type AgentOsError, type AgentOsResult } from "@/server/agent-os/errors"
+import { getRunIfKept } from "@/server/agent-os/read-run"
 import { fail, ok, type DomainResult } from "@/server/result"
 
+import { findCompanyJobFacts } from "./companies"
 import {
-  companyExists,
   latestRunIdOf,
-  lockCompanyLaunches,
+  latestRunOfTarget,
+  lockLaunches,
   recordJobRun,
+  type JobRunRef,
   type JobRunTarget,
 } from "./job-runs"
+import { findLeadJobFacts } from "./leads"
 
 export type LaunchError =
-  { code: "company_gone" } | { code: "run_active" } | { code: "agent_os"; error: AgentOsError }
+  | { code: "company_gone" }
+  | { code: "own_company" }
+  | { code: "lead_gone" }
+  | { code: "opted_out" }
+  | { code: "run_active"; job: CrmJob }
+  | { code: "agent_os"; error: AgentOsError }
+
+export type JobLaunch =
+  | { job: CompanyJob; companyId: CompanyId }
+  | { job: "QUALIFY_LEAD"; personId: PersonId }
+  | { job: "ADD_LEAD"; company: string; name: string | null; candidateId?: SourcingCandidateId }
+  | { job: "SOURCE_LEADS" | "DAILY_REVIEW" }
+  | { job: "WEEKLY_REVIEW"; friday: string }
+
+interface LaunchPlan {
+  job: CrmJob
+  request: RunCreate["request"]
+  target: JobRunTarget
+  /** La cible dont les lancements se sérialisent ; `null` : pas de fiche, aucune garde (un ajout sans candidat). */
+  lockScope: string | null
+}
+
+// Un ajout de candidat se suit depuis la vue Sourcing et se garde comme une fiche (deux Garder concurrents ne
+// lancent qu'un run) ; celui de « Nouveau lead » n'a pas de fiche.
+const addLeadScope = (
+  candidateId: SourcingCandidateId | undefined,
+): Pick<LaunchPlan, "target" | "lockScope"> =>
+  candidateId === undefined
+    ? { target: { kind: "page" }, lockScope: null }
+    : { target: { kind: "candidate", candidateId }, lockScope: `candidate:${candidateId}` }
+
+const planOf = (launch: JobLaunch): LaunchPlan => {
+  switch (launch.job) {
+    case "ENRICH_COMPANY":
+      return {
+        job: launch.job,
+        request: { type: "enrich_company", company_id: launch.companyId },
+        target: { kind: "company", companyId: launch.companyId },
+        lockScope: `company:${launch.companyId}`,
+      }
+    case "PREFILL_LEGAL_ENTITY":
+      return {
+        job: launch.job,
+        request: { type: "prefill_legal_entity", company_id: launch.companyId },
+        target: { kind: "company", companyId: launch.companyId },
+        lockScope: `company:${launch.companyId}`,
+      }
+    case "QUALIFY_LEAD":
+      return {
+        job: launch.job,
+        request: { type: "qualify_lead", lead_id: launch.personId },
+        target: { kind: "person", personId: launch.personId },
+        lockScope: `person:${launch.personId}`,
+      }
+    case "ADD_LEAD":
+      return {
+        job: launch.job,
+        // `name` est omis quand il manque : le contrat d'agent-os le refuse vide.
+        request:
+          launch.name === null
+            ? { type: "add_lead", company: launch.company }
+            : { type: "add_lead", company: launch.company, name: launch.name },
+        ...addLeadScope(launch.candidateId),
+      }
+    case "SOURCE_LEADS":
+      return {
+        job: launch.job,
+        request: { type: "source_leads" },
+        target: { kind: "page" },
+        lockScope: `page:${launch.job}`,
+      }
+    case "DAILY_REVIEW":
+      return {
+        job: launch.job,
+        request: { type: "daily_review" },
+        target: { kind: "page" },
+        lockScope: `page:${launch.job}`,
+      }
+    case "WEEKLY_REVIEW":
+      return {
+        job: launch.job,
+        request: { type: "weekly_review", friday: launch.friday },
+        target: { kind: "page" },
+        lockScope: `page:${launch.job}`,
+      }
+    default:
+      return assertNever(launch)
+  }
+}
+
+// Ce que les faits de la fiche, lus sous le verrou, interdisent.
+async function refusalOf(
+  launch: JobLaunch,
+  db: Prisma.TransactionClient,
+): Promise<LaunchError | null> {
+  switch (launch.job) {
+    case "ENRICH_COMPANY":
+    case "PREFILL_LEGAL_ENTITY": {
+      const facts = await findCompanyJobFacts(launch.companyId, db)
+      if (facts === null) return { code: "company_gone" }
+      return launch.job === "PREFILL_LEGAL_ENTITY" && facts.ownCompany
+        ? { code: "own_company" }
+        : null
+    }
+    case "QUALIFY_LEAD": {
+      const facts = await findLeadJobFacts(launch.personId, db)
+      if (facts === null) return { code: "lead_gone" }
+      return facts.optedOut ? { code: "opted_out" } : null
+    }
+    case "ADD_LEAD":
+    case "SOURCE_LEADS":
+    case "DAILY_REVIEW":
+    case "WEEKLY_REVIEW":
+      return null
+    default:
+      return assertNever(launch)
+  }
+}
+
+// Une fiche garde son dernier run tous jobs confondus, un job de page le sien.
+const previousRunOf = async (
+  { job, target }: LaunchPlan,
+  db: Prisma.TransactionClient,
+): Promise<JobRunRef | null> => {
+  if (target.kind !== "page") return latestRunOfTarget(target, db)
+
+  const runId = await latestRunIdOf(job, target, db)
+  return runId === null ? null : { runId, job }
+}
+
+// agent-os ne vérifie aucun run actif par fiche : le garde-fou contre le double lancement est ici.
+// Un run purgé ne garde rien ; toute autre erreur d'agent-os interdit de trancher.
+async function activeRunOf(previous: JobRunRef | null): Promise<AgentOsResult<JobRunRef | null>> {
+  if (previous === null) return ok(null)
+
+  const state = await getRunIfKept(previous.runId)
+  if (!state.ok) return state
+  return ok(state.value !== null && isActiveRunStatus(state.value.status) ? previous : null)
+}
+
+export interface LaunchedJob {
+  runId: string
+  /** La cible que le journal nomme, jamais un identifiant ni un nom. */
+  targetKind: JobRunTarget["kind"]
+}
+
+async function createAndRecord(
+  { job, request, target }: LaunchPlan,
+  idempotencyKey: string,
+  db: Prisma.TransactionClient,
+): Promise<DomainResult<LaunchedJob, LaunchError>> {
+  const created = await createRun(request, idempotencyKey)
+  if (!created.ok) return fail({ code: "agent_os", error: created.error })
+
+  // Écrit même pour un run rejoué (`created: false`) : le lancement d'origine a pu échouer avant l'écriture.
+  const { run } = created.value
+  await recordJobRun({ runId: run.id, job, target }, db)
+  return ok({ runId: run.id, targetKind: target.kind })
+}
 
 // La transaction tient le verrou pendant la lecture du dernier run puis la création du run, deux appels qui
 // peuvent chacun durer `AGENT_OS_TIMEOUT_MS`. Un lancement concurrent attend la fin du premier avant de
 // commencer les siens : le délai couvre les deux séquences, sinon il expirerait en attendant le verrou.
 const LAUNCH_TRANSACTION_TIMEOUT_MS = 4 * AGENT_OS_TIMEOUT_MS + 5_000
 
-/** Lance l'enrichissement d'une fiche : un seul run actif par fiche, même sous deux lancements simultanés. */
-export function launchCompanyEnrichment(
-  companyId: CompanyId,
+/** Lance un job : un seul run actif par fiche ou par job de page, même sous deux lancements simultanés. */
+export function launchJob(
+  launch: JobLaunch,
   idempotencyKey: string,
-): Promise<DomainResult<{ runId: string }, LaunchError>> {
-  const target: JobRunTarget = { kind: "company", companyId }
+): Promise<DomainResult<LaunchedJob, LaunchError>> {
+  const plan = planOf(launch)
+  const { lockScope } = plan
+  if (lockScope === null) return createAndRecord(plan, idempotencyKey, prisma)
 
   return prisma.$transaction(
-    async (tx): Promise<DomainResult<{ runId: string }, LaunchError>> => {
-      await lockCompanyLaunches(tx, companyId)
+    async (tx): Promise<DomainResult<LaunchedJob, LaunchError>> => {
+      await lockLaunches(tx, lockScope)
 
-      const [exists, previousRunId] = await Promise.all([
-        companyExists(companyId, tx),
-        latestRunIdOf(ENRICH_COMPANY_JOB, target, tx),
-      ])
-      if (!exists) return fail({ code: "company_gone" })
+      const refusal = await refusalOf(launch, tx)
+      if (refusal !== null) return fail(refusal)
 
-      // agent-os ne vérifie aucun run actif par fiche : le garde-fou contre le double lancement est ici.
-      const previous = previousRunId === null ? null : await getRun(previousRunId)
-      if (previous?.ok === false && !isRunNotFound(previous.error)) {
-        return fail({ code: "agent_os", error: previous.error })
-      }
-      if (previous?.ok === true && isActiveRunStatus(previous.value.status)) {
-        return fail({ code: "run_active" })
-      }
+      const active = await activeRunOf(await previousRunOf(plan, tx))
+      if (!active.ok) return fail({ code: "agent_os", error: active.error })
+      if (active.value !== null) return fail({ code: "run_active", job: active.value.job })
 
-      const created = await createRun(
-        { type: "enrich_company", company_id: companyId },
-        idempotencyKey,
-      )
-      if (!created.ok) return fail({ code: "agent_os", error: created.error })
-
-      // Écrit même pour un run rejoué (`created: false`) : le lancement d'origine a pu échouer avant l'écriture.
-      const { run } = created.value
-      await recordJobRun({ runId: run.id, job: ENRICH_COMPANY_JOB, target }, tx)
-      return ok({ runId: run.id })
+      return createAndRecord(plan, idempotencyKey, tx)
     },
     { timeout: LAUNCH_TRANSACTION_TIMEOUT_MS },
   )

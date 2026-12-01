@@ -1,38 +1,60 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/server/agent-os/client", async (original) => ({
+  ...(await original<typeof import("@/server/agent-os/client")>()),
+  getRun: vi.fn(),
+}))
 
 import { personIdSchema } from "@/lib/ids"
-import { companyIdOf, prisma, resetDatabase, seedCompany, seedPerson } from "@/testing/prisma"
+import { getRun } from "@/server/agent-os/client"
+import { ok } from "@/server/result"
+import { agentOsRun, unreachable } from "@/testing/agent-os-fixtures"
+import {
+  candidateIdOf,
+  companyIdOf,
+  idOf,
+  prisma,
+  resetDatabase,
+  seedCompany,
+  seedPerson,
+  seedSourcingCandidate,
+} from "@/testing/prisma"
 
 import {
-  companyExists,
+  attachPersonToRun,
   jobRunOf,
-  latestCompanyRunIds,
   latestRunIdOf,
+  latestRunOfTarget,
+  latestRunsByTarget,
   recordJobRun,
+  settleAddLeadRuns,
   type JobRunTarget,
 } from "./job-runs"
+
+const NOW = new Date("2026-11-30T12:00:00Z")
 
 async function companyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
   const company = await seedCompany(overrides)
   return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget
 }
 
+async function candidateTarget(overrides: Parameters<typeof seedSourcingCandidate>[0] = {}) {
+  const candidate = await seedSourcingCandidate(overrides)
+  return {
+    kind: "candidate",
+    candidateId: candidateIdOf(candidate),
+  } as const satisfies JobRunTarget
+}
+
+const addedLead = (id: string) =>
+  agentOsRun({
+    id: "run-1",
+    status: "done",
+    entities: [{ entity: "lead", id, action: "created" }],
+  })
+
 beforeEach(async () => {
   await resetDatabase()
-})
-
-describe("companyExists", () => {
-  it("tells a stored company from a deleted one", async () => {
-    const { companyId } = await companyTarget()
-    await prisma.company.delete({ where: { id: companyId } })
-    const stored = await companyTarget()
-
-    const found = await companyExists(stored.companyId)
-    const gone = await companyExists(companyId)
-
-    expect(found).toBe(true)
-    expect(gone).toBe(false)
-  })
 })
 
 describe("recordJobRun", () => {
@@ -96,23 +118,175 @@ describe("latestRunIdOf", () => {
   })
 })
 
-describe("latestCompanyRunIds", () => {
-  it("returns one entry per company, the most recent run", async () => {
-    const acme = await companyTarget()
-    const globex = await companyTarget({ slug: "globex", name: "Globex" })
-    await recordJobRun({ runId: "acme-1", job: "ENRICH_COMPANY", target: acme })
-    await recordJobRun({ runId: "globex-1", job: "ENRICH_COMPANY", target: globex })
-    await recordJobRun({ runId: "acme-2", job: "ENRICH_COMPANY", target: acme })
-    await recordJobRun({ runId: "other-job", job: "QUALIFY_LEAD", target: globex })
+describe("latestRunOfTarget", () => {
+  it("returns the latest run of a company whatever its job", async () => {
+    const target = await companyTarget()
+    await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
+    await recordJobRun({ runId: "run-2", job: "PREFILL_LEGAL_ENTITY", target })
 
-    const latest = await latestCompanyRunIds("ENRICH_COMPANY")
+    const latest = await latestRunOfTarget(target)
+
+    expect(latest).toEqual({ runId: "run-2", job: "PREFILL_LEGAL_ENTITY" })
+  })
+
+  it("returns the latest run of a candidate", async () => {
+    const target = await candidateTarget()
+    await recordJobRun({ runId: "run-1", job: "QUALIFY_LEAD", target })
+    await recordJobRun({ runId: "run-2", job: "QUALIFY_LEAD", target })
+
+    const latest = await latestRunOfTarget(target)
+
+    expect(latest).toEqual({ runId: "run-2", job: "QUALIFY_LEAD" })
+  })
+
+  it("returns null for a target without run", async () => {
+    const target = await candidateTarget()
+
+    const latest = await latestRunOfTarget(target)
+
+    expect(latest).toBeNull()
+  })
+})
+
+describe("latestRunsByTarget", () => {
+  it("returns one entry per candidate, the most recent run", async () => {
+    const first = await candidateTarget()
+    const second = await candidateTarget({ sourceUrl: "https://jobs.example.com/offres/456" })
+    await recordJobRun({ runId: "first-1", job: "QUALIFY_LEAD", target: first })
+    await recordJobRun({ runId: "second-1", job: "QUALIFY_LEAD", target: second })
+    await recordJobRun({ runId: "first-2", job: "ADD_LEAD", target: first })
+
+    const latest = await latestRunsByTarget("candidate")
 
     expect(latest).toEqual(
       new Map([
-        [acme.companyId, "acme-2"],
-        [globex.companyId, "globex-1"],
+        [first.candidateId, { runId: "first-2", job: "ADD_LEAD", personId: null }],
+        [second.candidateId, { runId: "second-1", job: "QUALIFY_LEAD", personId: null }],
       ]),
     )
+  })
+
+  it("ignores a run older than the given date", async () => {
+    const target = await candidateTarget()
+    await recordJobRun({ runId: "old", job: "QUALIFY_LEAD", target })
+    await prisma.crmJobRun.update({
+      where: { runId: "old" },
+      data: { createdAt: new Date("2026-10-01T00:00:00Z") },
+    })
+
+    const latest = await latestRunsByTarget("candidate", new Date("2026-11-01T00:00:00Z"))
+
+    expect(latest).toEqual(new Map())
+  })
+
+  it("keys the runs of the companies by company id", async () => {
+    const target = await companyTarget()
+    await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
+
+    const latest = await latestRunsByTarget("company")
+
+    expect(latest).toEqual(
+      new Map([[target.companyId, { runId: "run-1", job: "ENRICH_COMPANY", personId: null }]]),
+    )
+  })
+})
+
+describe("attachPersonToRun", () => {
+  it("leaves a run already tied to a person on its person", async () => {
+    const first = await seedPerson()
+    const second = await seedPerson({ name: "Jane Doe" })
+    await recordJobRun({
+      runId: "run-1",
+      job: "QUALIFY_LEAD",
+      target: { kind: "person", personId: idOf(first) },
+    })
+
+    await attachPersonToRun("run-1", idOf(second))
+
+    expect(await jobRunOf("run-1")).toEqual({
+      job: "QUALIFY_LEAD",
+      target: { kind: "person", personId: idOf(first) },
+    })
+  })
+})
+
+describe("settleAddLeadRuns", () => {
+  it("attaches the created lead to its addition once", async () => {
+    const person = await seedPerson()
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: { kind: "page" } })
+    vi.mocked(getRun).mockResolvedValue(ok(addedLead(person.id)))
+
+    await settleAddLeadRuns(NOW)
+    await settleAddLeadRuns(NOW)
+
+    expect(await latestRunOfTarget({ kind: "person", personId: idOf(person) })).toEqual({
+      runId: "run-1",
+      job: "ADD_LEAD",
+    })
+    expect(getRun).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps a settled candidate addition as the latest run of both its lead and its candidate", async () => {
+    const person = await seedPerson()
+    const candidate = await candidateTarget()
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: candidate })
+    vi.mocked(getRun).mockResolvedValue(ok(addedLead(person.id)))
+
+    await settleAddLeadRuns(NOW)
+
+    const expected = { runId: "run-1", job: "ADD_LEAD" }
+    const personTarget = { kind: "person", personId: idOf(person) } as const
+    expect(await latestRunOfTarget(personTarget)).toEqual(expected)
+    expect(await latestRunOfTarget(candidate)).toEqual(expected)
+    expect(await latestRunIdOf("ADD_LEAD", personTarget)).toBe("run-1")
+    expect(await latestRunIdOf("ADD_LEAD", candidate)).toBe("run-1")
+    const attached = { ...expected, personId: idOf(person) }
+    expect(await latestRunsByTarget("person")).toEqual(new Map([[idOf(person), attached]]))
+    expect(await latestRunsByTarget("candidate")).toEqual(
+      new Map([[candidate.candidateId, attached]]),
+    )
+  })
+
+  it("does not attach a failed addition", async () => {
+    const person = await seedPerson()
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: { kind: "page" } })
+    vi.mocked(getRun).mockResolvedValue(ok({ ...addedLead(person.id), status: "failed" }))
+
+    await settleAddLeadRuns(NOW)
+
+    expect(await jobRunOf("run-1")).toEqual({ job: "ADD_LEAD", target: { kind: "page" } })
+  })
+
+  it("does not attach a lead that no longer exists", async () => {
+    const person = await seedPerson()
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: { kind: "page" } })
+    vi.mocked(getRun).mockResolvedValue(ok(addedLead(person.id)))
+    await prisma.person.delete({ where: { id: person.id } })
+
+    await settleAddLeadRuns(NOW)
+
+    expect(await jobRunOf("run-1")).toEqual({ job: "ADD_LEAD", target: { kind: "page" } })
+  })
+
+  it("leaves an addition untouched when agent-os is unreachable", async () => {
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: { kind: "page" } })
+    vi.mocked(getRun).mockResolvedValue(unreachable())
+
+    await settleAddLeadRuns(NOW)
+
+    expect(await jobRunOf("run-1")).toEqual({ job: "ADD_LEAD", target: { kind: "page" } })
+  })
+
+  it("does not read an addition older than the retention of runs", async () => {
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: { kind: "page" } })
+    await prisma.crmJobRun.update({
+      where: { runId: "run-1" },
+      data: { createdAt: new Date("2026-10-01T00:00:00Z") },
+    })
+
+    await settleAddLeadRuns(NOW)
+
+    expect(getRun).not.toHaveBeenCalled()
   })
 })
 
@@ -127,6 +301,7 @@ describe("jobRunOf", () => {
           personId: personIdSchema.parse((await seedPerson()).id),
         }) as const satisfies JobRunTarget,
     ],
+    ["a candidate", () => candidateTarget()],
     ["no record", () => Promise.resolve({ kind: "page" } as const satisfies JobRunTarget)],
   ])("returns the job and the target of a run tied to %s", async (_label, makeTarget) => {
     const target = await makeTarget()
@@ -141,6 +316,17 @@ describe("jobRunOf", () => {
     const found = await jobRunOf("missing-run")
 
     expect(found).toBeNull()
+  })
+})
+
+describe("candidate deletion", () => {
+  it("deletes the runs of the candidate", async () => {
+    const target = await candidateTarget()
+    await recordJobRun({ runId: "run-1", job: "QUALIFY_LEAD", target })
+
+    await prisma.sourcingCandidate.delete({ where: { id: target.candidateId } })
+
+    expect(await jobRunOf("run-1")).toBeNull()
   })
 })
 

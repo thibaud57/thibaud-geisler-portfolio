@@ -588,6 +588,9 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 
 - **Reprise d'un quota épuisé dans le fil d'un job** : date et heure (`formatShortDateTime`), « reprise possible le <date et heure> », là où la maquette (`jobThreadPanel`, `STATUS_LINE`) n'écrit que l'heure : un quota hebdomadaire reprend un autre jour. Décidé le 2026-11-30
 - **Proposition d'écriture corrigée par une réponse tapée dans la saisie** : la carte passe Remplacée dès l'envoi de la réponse, sans attendre la nouvelle proposition, là où la maquette (`chatProposal`, `PROPOSAL_OUTCOMES`) la passe Remplacée au retour de l'agent. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Case de sélection d'un candidat dont l'ajout tourne (vue Sourcing)** : la cellule reste vide, sans `EmptyValue`, là où la maquette (`CAND_COLUMNS`, colonne `pick`) rend `null`, que la table affiche en tiret : le tiret dit une valeur absente, ici c'est un état (la ligne n'est plus sélectionnable). Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Libellé de l'entreprise d'un candidat ou d'un lead à ajouter** : « Entreprise » pour le champ de « Nouveau lead », son message d'erreur et la recherche de la vue Sourcing, là où la maquette (`dlgAddLead`, recherche de la vue `atrier`) écrit « Société » : un seul mot pour cette donnée dans l'admin. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Bloc Source de la vue détail d'un candidat** : l'URL de l'offre en pleine largeur, comme la maquette (`candDetail`), en écart à la règle « jamais un lien en pleine largeur » de la vue détail : une URL d'offre longue s'y tronquerait. Décidé le 2026-11-30
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

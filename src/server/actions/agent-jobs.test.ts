@@ -13,29 +13,50 @@ vi.mock("@/server/agent-os/client", () => ({
   sendRunMessage: vi.fn(),
 }))
 vi.mock("@/server/crm/agent-jobs", () => ({
-  launchCompanyEnrichment: vi.fn(),
+  launchJob: vi.fn(),
   readRunChain: vi.fn(),
 }))
 vi.mock("@/server/crm/job-runs", () => ({
   recordJobRun: vi.fn(),
   jobRunOf: vi.fn(),
 }))
+vi.mock("@/server/crm/sourcing-candidates", () => ({
+  triageSourcingCandidate: vi.fn(),
+  revalidateCandidateLists: vi.fn(),
+}))
+vi.mock("@/server/crm/keep-candidates", () => ({
+  keepSourcingCandidates: vi.fn(),
+}))
 
 import { revalidatePath } from "next/cache"
 
 import type { AnswerIn } from "@/generated/agent-os/types.gen"
-import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
+import {
+  ADMIN_COMPANIES_PATH,
+  ADMIN_LEADS_PATH,
+  ADMIN_PROSPECTING_ACTIONS_PATH,
+  ADMIN_SOURCING_PATH,
+  ADMIN_WEEKLY_REVIEWS_PATH,
+} from "@/lib/admin/routes"
+import type { AddLeadInput } from "@/lib/schemas/agent-job"
 import { formatShortDateTime } from "@/lib/date-time"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { companyIdSchema } from "@/lib/ids"
+import { companyIdSchema, personIdSchema, sourcingCandidateIdSchema } from "@/lib/ids"
 import {
   FOLLOW_UP_CONTROL_MESSAGE,
   FOLLOW_UP_EMPTY_MESSAGE,
   FOLLOW_UP_TOO_LONG_MESSAGE,
 } from "@/lib/schemas/agent-job"
 import { answerRun, decideRun, sendRunMessage, stopRun } from "@/server/agent-os/client"
-import { launchCompanyEnrichment, readRunChain } from "@/server/crm/agent-jobs"
+import { launchJob, readRunChain, type LaunchError } from "@/server/crm/agent-jobs"
 import { jobRunOf, recordJobRun } from "@/server/crm/job-runs"
+import { revalidateCandidateLists, triageSourcingCandidate } from "@/server/crm/sourcing-candidates"
+import {
+  keepSourcingCandidates,
+  type KeepOutcome,
+  type KeepRefusal,
+} from "@/server/crm/keep-candidates"
+import type { CandidateTriageError } from "@/server/crm/sourcing-candidates"
 import { fail, ok } from "@/server/result"
 import {
   agentOsRun,
@@ -49,17 +70,29 @@ import {
 import {
   answerJobRun,
   decideJobRun,
+  dropCandidates,
   followUpJobRun,
+  keepCandidates,
+  launchAddLead,
   launchCompanyJob,
+  launchLeadJob,
+  launchPageJob,
   readJobRunChain,
   stopJobRun,
 } from "./agent-jobs"
+import type { PageJobInput } from "./agent-jobs.types"
 
 const COMPANY_ID = "company-1"
+const PERSON_ID = "person-1"
 const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
 const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
+const C1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c01"
+const C2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c02"
+const C3 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c03"
+const CLICK_KEY = "click-1"
+const UNREADABLE_MESSAGE =
+  "Nom ou entreprise illisible pour l'agent : ajoutez-le par « Nouveau lead »"
 const CONFLICT_MESSAGE = "Le run a changé entre-temps, le fil se recharge"
-const ACTIVE_MESSAGE = "Un run est déjà en cours pour cette fiche"
 const QUOTA_MESSAGE = `Quota atteint, reprise possible le ${formatShortDateTime(QUOTA_RESETS_AT)}`
 
 const enrichJobRun = () => ({
@@ -67,73 +100,248 @@ const enrichJobRun = () => ({
   target: { kind: "company" as const, companyId: companyIdSchema.parse(COMPANY_ID) },
 })
 
+const refused = (error: LaunchError) => fail(error)
+
+const LAUNCH_REFUSALS = [
+  ["a run already active", { code: "run_active", job: "ENRICH_COMPANY" }, "run_active"],
+  ["a quota refusal", { code: "agent_os", error: quota().error }, "quota"],
+  ["an unreachable agent-os", { code: "agent_os", error: unreachable().error }, "unreachable"],
+] as const satisfies readonly (readonly [string, LaunchError, string])[]
+
+const LAUNCH_MESSAGES = {
+  run_active: "Un run « Enrichissement » est déjà en cours pour cette fiche",
+  quota: QUOTA_MESSAGE,
+  unreachable: "agent-os ne répond pas, réessayez plus tard",
+} as const
+
+const launchedRun = () => ({ runId: RUN_1, targetKind: "company" as const })
+
+const triaged = (id: string) => ok({ id: sourcingCandidateIdSchema.parse(id) })
+
 beforeEach(() => {
+  vi.mocked(triageSourcingCandidate).mockResolvedValue(triaged(C1))
   vi.mocked(jobRunOf).mockResolvedValue(enrichJobRun())
+  vi.mocked(launchJob).mockResolvedValue(ok(launchedRun()))
 })
 
 describe("launchCompanyJob", () => {
-  it("creates the run through the domain, then revalidates the companies and logs the launch", async () => {
-    vi.mocked(launchCompanyEnrichment).mockResolvedValueOnce(ok({ runId: RUN_1 }))
-
-    const result = await launchCompanyJob(COMPANY_ID, "key-1")
+  it("launches the job through the domain, then revalidates the companies and logs the launch", async () => {
+    const result = await launchCompanyJob("PREFILL_LEGAL_ENTITY", COMPANY_ID, "key-1")
 
     expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
-    expect(launchCompanyEnrichment).toHaveBeenCalledWith(COMPANY_ID, "key-1")
+    expect(launchJob).toHaveBeenCalledWith(
+      { job: "PREFILL_LEGAL_ENTITY", companyId: COMPANY_ID },
+      "key-1",
+    )
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_COMPANIES_PATH, "layout")
     expect(log.info).toHaveBeenCalledWith({
       event: "agent_job:launched",
-      job: "ENRICH_COMPANY",
+      job: "PREFILL_LEGAL_ENTITY",
+      target: "company",
       runId: RUN_1,
     })
   })
 
   it.each([
-    ["a run already active", fail({ code: "run_active" as const }), "run_active", ACTIVE_MESSAGE],
     [
       "a company deleted in the meantime",
-      fail({ code: "company_gone" as const }),
-      "company_gone",
-      "Cette entreprise n'existe plus",
+      { code: "company_gone" },
+      "Cette entreprise a été supprimée",
     ],
     [
-      "a quota refusal",
-      fail({ code: "agent_os" as const, error: quota().error }),
-      "quota",
-      QUOTA_MESSAGE,
+      "the owner company",
+      { code: "own_company" },
+      "Votre société : son entité légale se saisit à la main",
     ],
-    [
-      "an unreachable agent-os",
-      fail({ code: "agent_os" as const, error: unreachable().error }),
-      "unreachable",
-      "agent-os ne répond pas, réessayez plus tard",
-    ],
-  ])("renders %s and revalidates nothing", async (_label, launched, reason, message) => {
-    vi.mocked(launchCompanyEnrichment).mockResolvedValueOnce(launched)
+  ] as const)(
+    "renders the domain refusal for %s, revalidating nothing",
+    async (_label, error, message) => {
+      vi.mocked(launchJob).mockResolvedValueOnce(refused(error))
 
-    const result = await launchCompanyJob(COMPANY_ID, "key-1")
+      const result = await launchCompanyJob("PREFILL_LEGAL_ENTITY", COMPANY_ID, "key-1")
 
-    expect(result).toEqual({ ok: false, message })
-    expect(revalidatePath).not.toHaveBeenCalled()
-    expect(log.warn).toHaveBeenCalledWith({
-      event: "agent_job:launch_failed",
-      job: "ENRICH_COMPANY",
-      reason,
-    })
-  })
+      expect(result).toEqual({ ok: false, message })
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(log.warn).toHaveBeenCalledWith({
+        event: "agent_job:launch_failed",
+        job: "PREFILL_LEGAL_ENTITY",
+        reason: error.code,
+      })
+    },
+  )
+
+  it.each(LAUNCH_REFUSALS)(
+    "renders %s from the guard or agent-os, revalidating nothing",
+    async (_label, error, reason) => {
+      vi.mocked(launchJob).mockResolvedValueOnce(refused(error))
+
+      const result = await launchCompanyJob("ENRICH_COMPANY", COMPANY_ID, "key-1")
+
+      expect(result).toEqual({ ok: false, message: LAUNCH_MESSAGES[reason] })
+      expect(revalidatePath).not.toHaveBeenCalled()
+      expect(log.warn).toHaveBeenCalledWith({
+        event: "agent_job:launch_failed",
+        job: "ENRICH_COMPANY",
+        reason,
+      })
+    },
+  )
 
   it("refuses an idempotency key that agent-os would not accept, without launching", async () => {
-    const result = await launchCompanyJob(COMPANY_ID, "key with spaces")
+    const result = await launchCompanyJob("ENRICH_COMPANY", COMPANY_ID, "key with spaces")
 
     expect(result.ok).toBe(false)
-    expect(launchCompanyEnrichment).not.toHaveBeenCalled()
+    expect(launchJob).not.toHaveBeenCalled()
   })
 
   it("refuses a company id that is not one, without launching", async () => {
-    const result = await launchCompanyJob("", "key-1")
+    const result = await launchCompanyJob("ENRICH_COMPANY", "", "key-1")
 
     expect(result).toEqual({ ok: false, message: "Demande invalide" })
-    expect(launchCompanyEnrichment).not.toHaveBeenCalled()
+    expect(launchJob).not.toHaveBeenCalled()
   })
+})
+
+describe("launchLeadJob", () => {
+  it("launches the qualification through the domain and revalidates the leads", async () => {
+    const result = await launchLeadJob(PERSON_ID, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launchJob).toHaveBeenCalledWith(
+      { job: "QUALIFY_LEAD", personId: personIdSchema.parse(PERSON_ID) },
+      "key-1",
+    )
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_LEADS_PATH, "layout")
+  })
+
+  it.each([
+    [
+      "a lead who opted out",
+      { code: "opted_out" },
+      "Ce lead est en opposition : aucun job ne le traite",
+    ],
+    ["a lead deleted in the meantime", { code: "lead_gone" }, "Ce lead a été supprimé"],
+    [
+      "an addition running on the same lead",
+      { code: "run_active", job: "ADD_LEAD" },
+      "Un run « Ajout de lead » est déjà en cours pour cette fiche",
+    ],
+  ] as const)("renders %s", async (_label, error, message) => {
+    vi.mocked(launchJob).mockResolvedValueOnce(refused(error))
+
+    const result = await launchLeadJob(PERSON_ID, "key-1")
+
+    expect(result).toEqual({ ok: false, message })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})
+
+describe("launchAddLead", () => {
+  it("launches the addition with its company and name, and revalidates nothing", async () => {
+    const result = await launchAddLead({ name: "Jane Doe", company: "Acme" }, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launchJob).toHaveBeenCalledWith(
+      { job: "ADD_LEAD", name: "Jane Doe", company: "Acme" },
+      "key-1",
+    )
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it("launches an addition without a name", async () => {
+    await launchAddLead({ name: null, company: "Acme" }, "key-1")
+
+    expect(launchJob).toHaveBeenCalledWith(
+      { job: "ADD_LEAD", name: null, company: "Acme" },
+      "key-1",
+    )
+  })
+
+  it.each([
+    ["no input", null],
+    ["a company that is not a text", { name: null, company: 42 }],
+    ["a name that is not a text", { name: 42, company: "Acme" }],
+  ])("refuses %s as a demand it cannot read, without launching", async (_label, forged) => {
+    const result = await launchAddLead(forged as unknown as AddLeadInput, "key-1")
+
+    expect(result).toEqual({ ok: false, message: "Demande invalide" })
+    expect(launchJob).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["a double quote", 'Acme "Corp"'],
+    ["a line feed", "Acme\nCorp"],
+    ["201 characters", "a".repeat(201)],
+    ["only spaces", "   "],
+  ])("refuses a company with %s, without launching", async (_label, company) => {
+    const result = await launchAddLead({ name: null, company }, "key-1")
+
+    expect(result.ok).toBe(false)
+    expect(launchJob).not.toHaveBeenCalled()
+  })
+})
+
+describe("launchPageJob", () => {
+  it("launches the weekly review with its friday and revalidates the weekly reviews", async () => {
+    const result = await launchPageJob({ job: "WEEKLY_REVIEW", friday: "2026-11-27" }, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launchJob).toHaveBeenCalledWith({ job: "WEEKLY_REVIEW", friday: "2026-11-27" }, "key-1")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_WEEKLY_REVIEWS_PATH, "layout")
+  })
+
+  it.each([
+    ["SOURCE_LEADS", ADMIN_LEADS_PATH],
+    ["DAILY_REVIEW", ADMIN_PROSPECTING_ACTIONS_PATH],
+  ] as const)("launches %s and revalidates its screen", async (job, path) => {
+    const result = await launchPageJob({ job }, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launchJob).toHaveBeenCalledWith({ job }, "key-1")
+    expect(revalidatePath).toHaveBeenCalledWith(path, "layout")
+  })
+
+  it("renders the job of the run that is already active", async () => {
+    vi.mocked(launchJob).mockResolvedValueOnce(refused({ code: "run_active", job: "SOURCE_LEADS" }))
+
+    const result = await launchPageJob({ job: "SOURCE_LEADS" }, "key-1")
+
+    expect(result).toEqual({
+      ok: false,
+      message: "Un run « Sourcing » est déjà en cours pour cette fiche",
+    })
+  })
+
+  it.each([
+    ["a record job", { job: "ENRICH_COMPANY", companyId: "company-1" }],
+    ["an addition", { job: "ADD_LEAD", company: 'x"y', name: null }],
+    ["an unknown job", { job: "DROP_TABLE" }],
+    ["a missing job", {}],
+    ["no input", null],
+  ])("refuses a forged input carrying %s, without launching", async (_label, forged) => {
+    const result = await launchPageJob(forged as unknown as PageJobInput, "key-1")
+
+    expect(result).toEqual({ ok: false, message: "Demande invalide" })
+    expect(launchJob).not.toHaveBeenCalled()
+  })
+
+  it("launches only the fields of a page job", async () => {
+    const forged = { job: "DAILY_REVIEW", companyId: "company-1" } as unknown as PageJobInput
+
+    await launchPageJob(forged, "key-1")
+
+    expect(launchJob).toHaveBeenCalledWith({ job: "DAILY_REVIEW" }, "key-1")
+  })
+
+  it.each(["2026-11-26", "2026-02-31", "not-a-day"])(
+    "refuses the review day %s without launching",
+    async (friday) => {
+      const result = await launchPageJob({ job: "WEEKLY_REVIEW", friday }, "key-1")
+
+      expect(result).toEqual({ ok: false, message: "Date de revue invalide" })
+      expect(launchJob).not.toHaveBeenCalled()
+    },
+  )
 })
 
 describe("answerJobRun", () => {
@@ -244,6 +452,35 @@ describe("followUpJobRun", () => {
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_COMPANIES_PATH, "layout")
   })
 
+  it.each([
+    ["a lead", { kind: "person", personId: personIdSchema.parse(PERSON_ID) }, ADMIN_LEADS_PATH],
+    [
+      "a candidate",
+      { kind: "candidate", candidateId: sourcingCandidateIdSchema.parse(C1) },
+      ADMIN_SOURCING_PATH,
+    ],
+  ] as const)(
+    "revalidates the screen that reads the last run of %s",
+    async (_label, target, path) => {
+      vi.mocked(jobRunOf).mockResolvedValueOnce({ job: "ADD_LEAD", target })
+      vi.mocked(sendRunMessage).mockResolvedValueOnce(ok(agentOsRun({ id: RUN_2 })))
+
+      await followUpJobRun(RUN_1, "Ajoute le secteur", "key-1")
+
+      expect(revalidatePath).toHaveBeenCalledTimes(1)
+      expect(revalidatePath).toHaveBeenCalledWith(path, "layout")
+    },
+  )
+
+  it("revalidates nothing for the follow-up of a page job", async () => {
+    vi.mocked(jobRunOf).mockResolvedValueOnce({ job: "DAILY_REVIEW", target: { kind: "page" } })
+    vi.mocked(sendRunMessage).mockResolvedValueOnce(ok(agentOsRun({ id: RUN_2 })))
+
+    await followUpJobRun(RUN_1, "Ajoute le secteur", "key-1")
+
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
   it("records a follow-up that agent-os replayed from the same key", async () => {
     vi.mocked(sendRunMessage).mockResolvedValue(ok(agentOsRun({ id: RUN_2 })))
 
@@ -338,13 +575,148 @@ describe("readJobRunChain", () => {
   })
 })
 
+const launchedKeep = (id: string, triage: CandidateTriageError | null = null): KeepOutcome => ({
+  kind: "launched",
+  id: sourcingCandidateIdSchema.parse(id),
+  triage,
+})
+
+const refusedKeep = (id: string, refusal: KeepRefusal, companyName = "Acme"): KeepOutcome => ({
+  kind: "refused",
+  id: sourcingCandidateIdSchema.parse(id),
+  companyName,
+  refusal,
+})
+
+describe("keepCandidates", () => {
+  it("hands the selection and the click key to the domain, then counts and logs the launches", async () => {
+    vi.mocked(keepSourcingCandidates).mockResolvedValueOnce([launchedKeep(C1), launchedKeep(C2)])
+
+    const result = await keepCandidates([C1, C2, C1], CLICK_KEY)
+
+    expect(result).toEqual({ ok: true, value: { launched: 2, failures: [] } })
+    expect(keepSourcingCandidates).toHaveBeenCalledWith([C1, C2], CLICK_KEY, expect.any(Date))
+    expect(revalidateCandidateLists).toHaveBeenCalledTimes(1)
+    expect(log.info).toHaveBeenCalledWith({
+      event: "agent_job:candidates_kept",
+      launched: 2,
+      failed: 0,
+    })
+  })
+
+  it.each([
+    ["a candidate that is gone", { code: "candidate_gone" }, "Candidat introuvable"],
+    ["a discarded candidate", { code: "already_dropped" }, "Candidat déjà écarté"],
+    ["a candidate already kept", { code: "already_kept" }, "Candidat déjà gardé"],
+    ["an addition already running", { code: "addition_running" }, "Ajout déjà en cours"],
+    ["an addition agent-os would refuse", { code: "unreadable" }, UNREADABLE_MESSAGE],
+    [
+      "a run that cannot be read",
+      { code: "read_failed", error: unreachable().error },
+      LAUNCH_MESSAGES.unreachable,
+    ],
+    [
+      "a launch refused for an active run",
+      { code: "launch_failed", error: { code: "run_active", job: "ADD_LEAD" } },
+      "Ajout déjà en cours",
+    ],
+    [
+      "a launch refused by agent-os",
+      { code: "launch_failed", error: { code: "agent_os", error: quota().error } },
+      QUOTA_MESSAGE,
+    ],
+    [
+      "a launch skipped after the quota",
+      { code: "quota_exhausted", error: quota().error },
+      QUOTA_MESSAGE,
+    ],
+  ] as const satisfies readonly (readonly [string, KeepRefusal, string])[])(
+    "renders %s as the failure of its candidate",
+    async (_label, refusal, message) => {
+      vi.mocked(keepSourcingCandidates).mockResolvedValueOnce([
+        launchedKeep(C1),
+        refusedKeep(C2, refusal, "Globex"),
+      ])
+
+      const result = await keepCandidates([C1, C2], CLICK_KEY)
+
+      expect(result).toEqual({
+        ok: true,
+        value: { launched: 1, failures: [{ candidateId: C2, companyName: "Globex", message }] },
+      })
+    },
+  )
+
+  it("logs the refused launch and the triage that failed after a launch, without failing the click", async () => {
+    vi.mocked(keepSourcingCandidates).mockResolvedValueOnce([
+      launchedKeep(C1, { code: "already_triaged", status: "GARDE" }),
+      refusedKeep(C2, { code: "launch_failed", error: { code: "agent_os", error: quota().error } }),
+    ])
+
+    await keepCandidates([C1, C2], CLICK_KEY)
+
+    expect(log.warn).toHaveBeenCalledWith({
+      event: "agent_job:candidate_triage_failed",
+      reason: "already_triaged",
+    })
+    expect(log.warn).toHaveBeenCalledWith({
+      event: "agent_job:launch_failed",
+      job: "ADD_LEAD",
+      reason: "quota",
+    })
+  })
+
+  it("refuses a selection or a click key that is not valid, without calling the domain", async () => {
+    const results = [
+      await keepCandidates(["not-a-uuid"], CLICK_KEY),
+      await keepCandidates([C1], "key with spaces"),
+    ]
+
+    expect(results).toEqual([
+      { ok: false, message: "Demande invalide" },
+      { ok: false, message: "Demande invalide" },
+    ])
+    expect(keepSourcingCandidates).not.toHaveBeenCalled()
+  })
+})
+
+describe("dropCandidates", () => {
+  it("discards each candidate and counts only the ones that were triaged", async () => {
+    vi.mocked(triageSourcingCandidate)
+      .mockResolvedValueOnce(triaged(C1))
+      .mockResolvedValueOnce(fail({ code: "already_triaged", status: "ECARTE" }))
+      .mockResolvedValueOnce(fail({ code: "not_found" }))
+
+    const result = await dropCandidates([C1, C2, C3])
+
+    expect(result).toEqual({ ok: true, value: { dropped: 1 } })
+    for (const id of [C1, C2, C3]) {
+      expect(triageSourcingCandidate).toHaveBeenCalledWith(id, "ECARTE", expect.any(Date))
+    }
+    expect(revalidateCandidateLists).toHaveBeenCalledTimes(1)
+    expect(log.info).toHaveBeenCalledWith({ event: "agent_job:candidates_dropped", dropped: 1 })
+  })
+
+  it("refuses a selection that is not valid, without triaging", async () => {
+    const result = await dropCandidates(["not-a-uuid"])
+
+    expect(result).toEqual({ ok: false, message: "Demande invalide" })
+    expect(triageSourcingCandidate).not.toHaveBeenCalled()
+  })
+})
+
 describe("authentication", () => {
   it("calls no agent-os function when the session is refused", async () => {
     vi.mocked(getCurrentUser).mockRejectedValue(new Error("unauthorized"))
     const answers: AnswerIn["answers"] = { Q: { kind: "text", text: "oui" } }
 
     const calls = [
-      launchCompanyJob(COMPANY_ID, "key-1"),
+      launchCompanyJob("ENRICH_COMPANY", COMPANY_ID, "key-1"),
+      launchLeadJob(PERSON_ID, "key-1"),
+      launchAddLead({ name: null, company: "Acme" }, "key-1"),
+      launchPageJob({ job: "DAILY_REVIEW" }, "key-1"),
+      keepCandidates([C1], CLICK_KEY),
+      dropCandidates([C1]),
       answerJobRun(RUN_1, answers),
       decideJobRun(RUN_1, "approval-1", "approve"),
       stopJobRun(RUN_1),
@@ -354,7 +726,9 @@ describe("authentication", () => {
 
     for (const call of calls) await expect(call).rejects.toThrow("unauthorized")
     const guarded = [
-      launchCompanyEnrichment,
+      launchJob,
+      triageSourcingCandidate,
+      keepSourcingCandidates,
       readRunChain,
       stopRun,
       answerRun,

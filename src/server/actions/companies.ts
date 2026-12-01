@@ -4,10 +4,12 @@ import "server-only"
 import { updateTag } from "next/cache"
 
 import { assertNever } from "@/lib/assert-never"
+import type { StaleError } from "@/lib/crm/record-version"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { companyIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { companySchema, type CompanyInput } from "@/lib/schemas/company"
+import { recordVersionSchema } from "@/lib/schemas/record-version"
 import {
   isPrismaError,
   optionalStringField,
@@ -73,7 +75,7 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
 const failure = domainFailure<CompanyInput, CompanyFormMessage>
 
 function mapDomainError(
-  error: CompanyFieldsError,
+  error: CompanyFieldsError | StaleError,
   values: CompanyFormState["values"],
 ): DomainFailure<CompanyFormState> {
   switch (error.code) {
@@ -97,6 +99,8 @@ function mapDomainError(
       )
     case "not_found":
       return failure(values, {}, "company_not_found", true)
+    case "stale":
+      return failure(values, {}, "company_stale")
     default:
       return assertNever(error)
   }
@@ -112,11 +116,18 @@ function saveCompany(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: CompanyInput) => Promise<DomainResult<CompanySummary, CompanyFieldsError>>,
+  persist: (
+    data: CompanyInput,
+  ) => Promise<DomainResult<CompanySummary, CompanyFieldsError | StaleError>>,
 ): Promise<CompanyFormState> {
   const values = collectValues(formData)
 
-  return saveEntity<CompanyInput, CompanyFormState, CompanySummary, CompanyFieldsError>({
+  return saveEntity<
+    CompanyInput,
+    CompanyFormState,
+    CompanySummary,
+    CompanyFieldsError | StaleError
+  >({
     actionName,
     events,
     schema: companySchema,
@@ -152,6 +163,9 @@ export async function updateCompany(
 ): Promise<CompanyFormState> {
   await getCurrentUser()
 
+  // Absente ou malformée, la version ne peut prouver que la fiche est celle qu'on a ouverte : même refus qu'une version dépassée.
+  const version = recordVersionSchema.safeParse(formData.get("version"))
+
   return saveCompany(
     "updateCompany",
     { success: "company:updated", failure: "company:update_failed" },
@@ -159,9 +173,9 @@ export async function updateCompany(
     async (data) => {
       // Un id invalide ne désigne aucune fiche : même réponse qu'une entreprise supprimée, sous l'instrumentation de l'action.
       const parsedId = companyIdSchema.safeParse(id)
-      return parsedId.success
-        ? updateCompanyRecord(parsedId.data, { kind: "fields", fields: data })
-        : fail({ code: "not_found" })
+      if (!parsedId.success) return fail({ code: "not_found" })
+      if (!version.success) return fail({ code: "stale" })
+      return updateCompanyRecord(parsedId.data, { kind: "fields", fields: data }, version.data)
     },
   )
 }

@@ -2,20 +2,23 @@
 
 import "server-only"
 
+import type { StaleError } from "@/lib/crm/record-version"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { personIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { leadSchema, type LeadInput } from "@/lib/schemas/lead"
+import { recordVersionSchema } from "@/lib/schemas/record-version"
 import { rowExists, stringField } from "@/lib/server-utils"
 import { createLead as createLeadRecord, updateLead as updateLeadRecord } from "@/server/crm/leads"
 import {
   assertOptOutOver,
+  type ConflictField,
   deletePersonIfRoleless,
   PersonLockedError,
   revalidatePersonLists,
 } from "@/server/crm/person-guards"
 import type { PersonFieldsError } from "@/server/crm/person-write"
-import type { DomainResult } from "@/server/result"
+import { fail, type DomainResult } from "@/server/result"
 
 import {
   collectPersonValues,
@@ -23,7 +26,13 @@ import {
   mapPersonFieldsError,
   type PersonFailureMessages,
 } from "./_support/person-form"
-import { deleteEntity, formStateHandlers, saveEntity, type ActionEvents } from "./_support/shared"
+import {
+  deleteEntity,
+  domainFailure,
+  formStateHandlers,
+  saveEntity,
+  type ActionEvents,
+} from "./_support/shared"
 import type { LeadFormMessage, LeadDeleteState, LeadFormState } from "./leads.types"
 
 const MESSAGES = {
@@ -58,22 +67,32 @@ function saveLead(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: LeadInput) => Promise<DomainResult<{ personId: string }, PersonFieldsError>>,
+  persist: (
+    data: LeadInput,
+  ) => Promise<DomainResult<{ personId: string }, PersonFieldsError | StaleError>>,
 ): Promise<LeadFormState> {
   const values = collectValues(formData)
 
-  return saveEntity<LeadInput, LeadFormState, { personId: string }, PersonFieldsError>({
-    actionName,
-    events,
-    schema: leadSchema,
-    input: values,
-    persist,
-    successLogFields: (_data, lead) => ({ personId: lead.personId }),
-    invalidateCaches: revalidatePersonLists,
-    onDomainError: (error) =>
-      mapPersonFieldsError<LeadInput, LeadFormMessage>(error, values, MESSAGES, LEAD_WORDING),
-    ...formStateHandlers(values),
-  })
+  return saveEntity<LeadInput, LeadFormState, { personId: string }, PersonFieldsError | StaleError>(
+    {
+      actionName,
+      events,
+      schema: leadSchema,
+      input: values,
+      persist,
+      successLogFields: (_data, lead) => ({ personId: lead.personId }),
+      invalidateCaches: revalidatePersonLists,
+      onDomainError: (error) =>
+        error.code === "stale"
+          ? domainFailure<LeadInput, LeadFormMessage, ConflictField | "companyId">(
+              values,
+              {},
+              "lead_stale",
+            )
+          : mapPersonFieldsError<LeadInput, LeadFormMessage>(error, values, MESSAGES, LEAD_WORDING),
+      ...formStateHandlers(values),
+    },
+  )
 }
 
 export async function createLead(
@@ -103,12 +122,15 @@ export async function updateLead(
     return { ok: false, errors: {}, message: "lead_not_found", values: collectValues(formData) }
   }
   const personId = parsedId.data
+  // Absente ou malformée, la version ne peut prouver que la fiche est celle qu'on a ouverte : même refus qu'une version dépassée.
+  const version = recordVersionSchema.safeParse(formData.get("version"))
 
   return saveLead(
     "updateLead",
     { success: "lead:updated", failure: "lead:update_failed" },
     formData,
-    (data) => updateLeadRecord(personId, data),
+    async (data) =>
+      version.success ? updateLeadRecord(personId, data, version.data) : fail({ code: "stale" }),
   )
 }
 

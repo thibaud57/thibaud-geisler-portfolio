@@ -35,7 +35,10 @@ import { fail, ok } from "@/server/result"
 import { createLead, deleteLead, updateLead } from "./leads"
 import { initialLeadFormState } from "./leads.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   name: "Jane Doe",
   jobRole: NONE_VALUE,
   zone: NONE_VALUE,
@@ -228,6 +231,7 @@ describe("updateLead", () => {
     expect(updateLeadRecord).toHaveBeenCalledWith(
       personIdSchema.parse("p1"),
       objectMatch({ email: "jane.doe@example.com", name: "Jane Doe" }),
+      VERSION,
     )
   })
 
@@ -244,6 +248,32 @@ describe("updateLead", () => {
 
     expect(state.message).toBe("lead_opted_out_locked")
   })
+
+  it("answers lead_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateLeadRecord).mockResolvedValue(fail({ code: "stale" }))
+
+    const state = await updateLead("p1", initialLeadFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers lead_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateLead("p1", initialLeadFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+      expect(updateLeadRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("reports a lead deleted since the page loaded and realigns the lists", async () => {
     vi.mocked(updateLeadRecord).mockResolvedValue(fail({ code: "not_found" }))

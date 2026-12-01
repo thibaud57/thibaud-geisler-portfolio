@@ -20,7 +20,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_LABELS, withTarget } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS, launchedFromText, withTarget } from "@/lib/agent-jobs/jobs"
 import {
   isMarkerItem,
   type MarkerItem,
@@ -35,7 +35,7 @@ import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 import { ChatPrompt } from "./ChatPrompt"
 import { FloatingPanel } from "./FloatingPanel"
-import { JOB_ICONS } from "./job-display"
+import { JOB_ICONS } from "./job-icons"
 import { RunStatusBadge } from "./RunStatusBadge"
 import { StopRunDialog } from "./StopRunDialog"
 import {
@@ -119,7 +119,7 @@ const reportResult = (
 interface Props {
   runId: string
   from: string
-  target: string
+  target: string | null
   job: CrmJob
   onClose: () => void
 }
@@ -260,7 +260,7 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
                     <MarkerIcon>
                       <MapPin />
                     </MarkerIcon>
-                    <MarkerContent>{withTarget(`Lancé depuis ${from}`, target)}</MarkerContent>
+                    <MarkerContent>{launchedFromText(from, target)}</MarkerContent>
                   </Marker>
                 </MessageScrollerItem>
                 {segments.map((segment) => (

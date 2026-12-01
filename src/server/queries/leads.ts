@@ -105,6 +105,9 @@ export type AdminLead = FlatPerson &
     channel: LeadChannel | null
     score: number | null
     createdAt: Date
+    // Entrent dans la version de la fiche (`leadVersion`) : le formulaire les relit à l'ouverture.
+    personUpdatedAt: Date
+    leadUpdatedAt: Date
     actionsCount: number
     interviews: LeadWithPerson["person"]["interviews"]
     hasContactRole: boolean
@@ -131,6 +134,8 @@ function toAdminLead(row: LeadWithPerson, now: Date): AdminLead {
     score: row.score,
     ...pointsOf(row),
     createdAt: row.createdAt,
+    personUpdatedAt: row.person.updatedAt,
+    leadUpdatedAt: row.updatedAt,
     actionsCount: row.person._count.prospectingActions,
     interviews,
     hasContactRole: row.person.contact !== null,

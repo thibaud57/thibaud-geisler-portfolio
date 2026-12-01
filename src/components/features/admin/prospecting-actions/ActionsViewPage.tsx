@@ -1,6 +1,8 @@
+import { PageJobButtonSlot } from "@/components/features/admin/agents/JobButtonSlot"
 import { NewActionHeaderButton } from "@/components/features/admin/prospecting-actions/NewActionHeaderButton"
 import { ProspectingActionsTable } from "@/components/features/admin/prospecting-actions/ProspectingActionsTable"
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
+import { ADMIN_HEADER_ACTIONS_CLASS } from "@/components/layout/admin/AdminPageShell"
 import { ACTION_VIEW_PAGES, type ActionView } from "@/lib/crm/action-views"
 import { actionSkeletonWidths } from "@/components/features/admin/prospecting-actions/action-table-widths"
 import { findPersonOptionsWithLeadRole, type PersonOption } from "@/server/queries/persons"
@@ -37,7 +39,12 @@ export function ActionsViewPage({ view, initialDetailId }: Props) {
     <AdminListPage
       title={title}
       subtitle={subtitle}
-      actions={<NewActionHeaderButton personOptions={personOptions} />}
+      actions={
+        <span className={ADMIN_HEADER_ACTIONS_CLASS}>
+          <PageJobButtonSlot job="DAILY_REVIEW" label="Revue du jour" />
+          <NewActionHeaderButton personOptions={personOptions} />
+        </span>
+      }
       skeletonWidths={actionSkeletonWidths(view)}
     >
       <ActionsSection view={view} initialDetailId={initialDetailId} personOptions={personOptions} />

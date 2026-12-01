@@ -7,6 +7,7 @@ import type { LeadView } from "@/lib/crm/lead-views"
 export const LEAD_COLUMN_WIDTHS = {
   ...PERSON_COLUMN_WIDTHS,
   status: 112,
+  run: 120,
   interest: 88,
   score: 88,
   origin: 112,
@@ -23,6 +24,7 @@ type LeadColumnKey = keyof typeof LEAD_COLUMN_WIDTHS
 
 const ALL_LEAD_COLUMNS: readonly LeadColumnKey[] = [
   "status",
+  "run",
   "interest",
   "score",
   "origin",
