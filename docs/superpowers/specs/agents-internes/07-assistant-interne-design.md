@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "assistant-interne"
 goal: "Ouvrir depuis l'admin une fenêtre flottante d'assistant qui garde sa conversation, connaît la page en cours et propose ses écritures, avec une page qui liste les conversations."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "partial"
 execution: "subagent-driven"
