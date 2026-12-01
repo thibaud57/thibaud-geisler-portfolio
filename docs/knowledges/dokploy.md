@@ -2,7 +2,7 @@
 title: "Dokploy : Self-hosted PaaS"
 version: "0.30"
 description: "Référence technique pour Dokploy : déploiement par API, Traefik, environments et CLI."
-date: "2026-10-29"
+date: "2026-12-01"
 keywords: ["dokploy", "paas", "self-hosted", "traefik", "deployment"]
 scope: ["docs"]
 technologies: ["Docker", "Docker Compose", "Traefik", "GitHub"]
@@ -161,6 +161,8 @@ Référencement : Application → onglet **Domains** → éditer `www.thibaud-ge
 - Une faute de frappe dans le nom du middleware ne remonte **aucune erreur** dans l'UI, il est silencieusement ignoré (comportement documenté par le mainteneur sur [PR #3374](https://github.com/Dokploy/dokploy/pull/3374))
 - **Ne jamais passer par les labels** (Advanced → Swarm Settings) pour un middleware custom : ils atterrissent dans `ContainerSpec.Labels`, pas dans les labels de service lus par le provider Swarm, et se perdent au redéploiement suivant ([discussion #4228](https://github.com/Dokploy/dokploy/discussions/4228))
 - **Toujours redéployer le compose après une modification de domaine** : le bandeau bleu de l'onglet Domains le rappelle, sans ce redeploy le middleware référencé reste inactif
+- **Un `middlewares.yml` invalide ou vidé coupe tous les sites du VPS, Dokploy compris** : les routers référencent des middlewares `@file` (`security-headers` et `rate-limit` sur le point d'entrée), Traefik les refuse tous et répond 404, et le CLI `dokploy`, qui passe par le domaine de Dokploy, devient inutilisable (constaté le 2026-12-01). Récupération sans SSH root : tunnel `ssh -L <port local>:localhost:3000` vers le VPS, connexion à l'UI sur ce port, puis réécriture par Traefik File System ou par l'API tRPC `settings.updateMiddlewareTraefikConfig` de la session. Garder une copie du fichier (`dokploy settings read-middleware-traefik-config --json`) avant toute écriture
+- **`dokploy settings update-middleware-traefik-config --traefikConfig` ne prend le YAML qu'en argument** : le passer par un shell (`shell: true`, `cmd /c`) coupe le contenu au premier saut de ligne et vide le fichier. L'appeler sans shell, avec `node <cli>/dist/index.js` et un tableau d'arguments, puis relire le fichier
 
 ---
 
