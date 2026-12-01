@@ -421,7 +421,8 @@
       "SARL_LU": "S.à r.l. (Luxembourg)",
       "SARL_S_LU": "S.à r.l.-S (Luxembourg)",
       "SA_LU": "SA (Luxembourg)",
-      "INCORPORATED_US": "Incorporated (US)"
+      "INCORPORATED_US": "Incorporated (US)",
+      "SE": "SE (European company)"
     },
     "ape": {
       "6201Z": "Computer programming"

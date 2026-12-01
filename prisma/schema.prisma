@@ -815,9 +815,9 @@ model Address {
   @@schema("public")
 }
 
-// Formes juridiques des deux marchés visés, France puis Luxembourg, plus l'Incorporated américaine
-// que portent déjà des sous-traitants des pages légales. Un nouveau pays = une migration, accepté :
-// la liste est fermée et courte, l'enum garantit la valeur en base et dans le code.
+// Formes juridiques des deux marchés visés, France puis Luxembourg, la société européenne commune aux deux,
+// plus l'Incorporated américaine que portent déjà des sous-traitants des pages légales. Un nouveau pays = une
+// migration, accepté : la liste est fermée et courte, l'enum garantit la valeur en base et dans le code.
 enum LegalForm {
   ENTREPRENEUR_INDIVIDUEL
   EURL
@@ -832,6 +832,7 @@ enum LegalForm {
   SARL_S_LU
   SA_LU
   INCORPORATED_US
+  SE
 
   @@schema("public")
 }

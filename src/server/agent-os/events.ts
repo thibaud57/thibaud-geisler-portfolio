@@ -120,8 +120,9 @@ async function* readEvents(
       }
     }
   } catch (err) {
-    // L'abandon du client fait échouer la lecture du corps : c'est la fin attendue de l'itération
-    if (!(signal.aborted && isNetworkFailure(err))) throw err
+    // L'abandon du client fait échouer la lecture du corps par sa raison (Next pose `ResponseAborted` quand le navigateur
+    // part) ou par une coupure : c'est la fin attendue de l'itération
+    if (!(signal.aborted && (err === signal.reason || isNetworkFailure(err)))) throw err
   }
 }
 

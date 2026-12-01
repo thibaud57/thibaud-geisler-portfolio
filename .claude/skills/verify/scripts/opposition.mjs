@@ -1,9 +1,13 @@
 // Parcours de l'opposition à la prospection : un lead contacté (un échange fait, une relance à faire) et déjà
 // contact, puis « Ne plus contacter ». Son nom est effacé, la relance disparaît du journal, l'échange déjà eu
-// reste, le lead sort de la liste des contacts. Tout porte le préfixe du passage.
+// reste, le lead sort de la liste des contacts. Un agent, par une clé du seul domaine CRM, ne peut plus recréer
+// la personne et ne lit que sa fiche réduite. Tout porte le préfixe du passage.
 // Le rôle Contact est posé par SQL : la promotion par son formulaire est le parcours `contacts`.
 
-import { BASE, one, play, runPrefix, sql, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, personId } from "./_common.mjs"
+import {
+  BASE, apiKeyScreens, callTool, connectMcp, one, play, refusalDetail, refusalOf, runPrefix, sql, openAdmin, closeAdmin, purgeCrmLeftovers,
+  sampleErrors, personId,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -11,11 +15,14 @@ const names = {
   email: `${prefix}@example.com`,
   done: `${prefix} échange`,
   todo: `${prefix} relance`,
+  key: `${prefix} agent`,
 }
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
+const { createKey } = apiKeyScreens(page)
 const ids = { person: "" }
+const agent = { client: null }
 
 await play(
   "opposition",
@@ -66,16 +73,47 @@ await play(
         `rôle Contact en base : ${role}`,
       )
     }],
+    ["garde des outils crm", async (report) => {
+      agent.client = await connectMcp("crm", await createKey(names.key))
+      const refusal = await refusalOf(
+        callTool(agent.client, "crm_create", {
+          entity: "lead",
+          data: { name: `${prefix} Exemple recréé`, origin: "OUTBOUND", email: names.email },
+        }),
+      )
+      report.check(
+        refusal?.includes("This person opted out of prospecting on") ?? false,
+        "crm_create d'un lead au même e-mail refusé : la personne s'est opposée",
+        refusalDetail(refusal, 120),
+      )
+      const fetched = await callTool(agent.client, "crm_fetch", { entity: "lead", id: ids.person })
+      report.check(
+        fetched.optedOut === true && Boolean(fetched.optedOutAt) && fetched.name === null,
+        "crm_fetch rend la fiche réduite : opposée, sa date, sans nom",
+        JSON.stringify(Object.keys(fetched)),
+      )
+    }],
     ["console", async (report) => {
       report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
     }],
   ],
   async (report) => {
-    // Une fiche d'opposition ne se supprime par l'écran qu'après les 3 ans de conservation : elle part en nettoyage SQL
-    const people = [ids.person].filter(Boolean)
-    const purged = purgeCrmLeftovers(prefix, { people })
-    report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    // Avant la déconnexion et quoi qu'il arrive au client MCP : une clé restante donne accès au CRM de dev
+    try {
+      await agent.client?.close()
+    } finally {
+      sql(`delete from auth.apikey where name = '${names.key}'`)
+      // Une fiche d'opposition ne se supprime par l'écran qu'après les 3 ans de conservation : elle part en nettoyage SQL
+      const people = [ids.person].filter(Boolean)
+      const purged = purgeCrmLeftovers(prefix, { people })
+      const keys = one(`select count(*) from auth.apikey where name = '${names.key}'`)
+      report.check(
+        purged.left === 0 && keys === "0",
+        "aucune ligne du passage ne reste en base, clé comprise",
+        `${purged.removed} retirée(s) en fin de passage, clé restante : ${keys}`,
+      )
+      const failure = await closeAdmin(session)
+      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    }
   },
 )

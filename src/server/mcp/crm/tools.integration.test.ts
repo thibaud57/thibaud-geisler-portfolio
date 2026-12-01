@@ -508,6 +508,22 @@ describe("legal entity in crm_create and crm_update", () => {
     })
   })
 
+  it("writes the legal form of a European company", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    const result = await call("crm_update", {
+      entity: "company",
+      id: acme.id,
+      fields: { legalEntity: { ...LEGAL, name: "Acme SE", legalForm: "SE" } },
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(await prisma.legalEntity.findUniqueOrThrow({ where: { slug: "acme" } })).toMatchObject({
+      name: "Acme SE",
+      legalForm: "SE",
+    })
+  })
+
   it("creates a company with its legal entity", async () => {
     const result = await call(
       "crm_create",

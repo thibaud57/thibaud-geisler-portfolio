@@ -1,10 +1,12 @@
 // Parcours d'un agent sur le serveur MCP du CRM : refus sans clé, clé limitée au CRM créée par l'écran, entreprise et
-// lead créés et retrouvés par les outils, vus dans l'admin, entité légale et qualification écrites par les outils, candidat
-// de sourcing créé, écarté puis refusé à la recréation, refus sur le domaine portfolio, suppression de la clé.
+// lead créés et retrouvés par les outils, vus dans l'admin, entité légale et qualification écrites par les outils, entité
+// légale refusée sur une entreprise « Ma société », candidat de sourcing créé, écarté puis refusé à la recréation, refus
+// sur le domaine portfolio, suppression de la clé.
 // La valeur de la clé reste en mémoire du script.
 
 import {
-  apiKeyScreens, callTool, connectMcp, initializeStatus, isoDay, play, runPrefix, searchRows, sql, openAdmin, closeAdmin, sampleErrors,
+  apiKeyScreens, callTool, companyId, connectMcp, initializeStatus, isoDay, play, refusalDetail as detail, refusalOf, runPrefix,
+  searchRows, sql, openAdmin, closeAdmin, sampleErrors,
 } from "./_common.mjs"
 
 const session = await openAdmin()
@@ -21,6 +23,8 @@ const names = {
   legalName: `${prefix} Acme SAS`,
   candidateCompany: `${prefix} Globex`,
   candidateSource: `https://jobs.example.com/${prefix}`,
+  ownerName: `${prefix} Ma société`,
+  ownerSlug: `${prefix}-ma-societe`,
 }
 const legalAddress = { street: "1 rue de l'Exemple", postalCode: "75001", city: "Paris", country: "FR" }
 const candidate = {
@@ -37,10 +41,7 @@ const candidate = {
   },
 }
 const state = { key: "", client: null, companyId: "", leadId: "", candidateId: "" }
-
-// Message du refus d'un outil, null quand l'outil a écrit
-const refusalOf = (promise) => promise.then(() => null, (error) => String(error.message).replace(/\s+/g, " "))
-const detail = (refusal, length) => refusal?.slice(0, length) ?? "écriture acceptée"
+const prefillButtons = () => page.locator("form:visible").getByRole("button", { name: "Pré-remplir" })
 
 await play(
   "agents-crm",
@@ -123,6 +124,31 @@ await play(
         callTool(state.client, "crm_update", { entity: "company", id: state.companyId, fields: { legalEntity: { name: names.legalName } } }),
       )
       report.check(refusal !== null, "sonde : une entité légale sans adresse est refusée", detail(refusal, 80))
+      report.check((await prefillButtons().count()) === 1, "le formulaire d'une entreprise cliente offre « Pré-remplir »")
+    }],
+    ["société du propriétaire", async (report) => {
+      // Une entreprise du passage typée « Ma société » : la fiche de la société du propriétaire des données de dev n'est pas lue
+      await screens.createCompany({ name: names.ownerName, slug: names.ownerSlug, type: "Ma société" })
+      const ownerId = companyId(names.ownerSlug)
+      const refusal = await refusalOf(
+        callTool(state.client, "crm_update", {
+          entity: "company",
+          id: ownerId,
+          fields: { legalEntity: { name: `${names.ownerName} SAS`, address: legalAddress } },
+        }),
+      )
+      report.check(
+        refusal?.includes("The owner's own company (type MA_SOCIETE") ?? false,
+        "crm_update de l'entité légale d'une entreprise « Ma société » refusé",
+        detail(refusal, 100),
+      )
+      await screens.openForm(`/admin/entreprises/${ownerId}`)
+      const legalName = await page.locator("form:visible").locator('input[name="legalEntityName"]').inputValue()
+      report.check(
+        (await prefillButtons().count()) === 0 && legalName === "",
+        "son formulaire n'offre pas « Pré-remplir » et son entité légale reste vide",
+        legalName,
+      )
     }],
     ["qualification par les outils crm", async (report) => {
       await callTool(state.client, "crm_update", {

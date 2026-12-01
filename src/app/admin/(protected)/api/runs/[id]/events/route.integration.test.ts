@@ -252,6 +252,28 @@ describe("GET /admin/api/runs/[id]/events", () => {
     await expect(reader.read()).resolves.toMatchObject({ done: true })
   })
 
+  it("logs nothing when the browser leaves with an abort reason that is not an AbortError", async () => {
+    fake.script(RUN_ID, [runningEvent()], "hang")
+    const controller = new AbortController()
+
+    const response = await call(new Request(eventsUrl(RUN_ID), { signal: controller.signal }))
+    const reader = readerOf(response)
+    await reader.read()
+    await eventually(() => {
+      expect(fake.openStreams).toBe(1)
+    })
+
+    // Next pose sa propre raison sur le signal de la requête quand le navigateur ferme le flux
+    controller.abort(new Error("the browser closed the stream"))
+
+    await eventually(() => {
+      expect(fake.openStreams).toBe(0)
+    })
+    await expect(reader.read()).resolves.toMatchObject({ done: true })
+    expect(log.error).not.toHaveBeenCalled()
+    expect(log.warn).not.toHaveBeenCalled()
+  })
+
   it("closes the agent-os connection when the browser cancels the response body", async () => {
     fake.script(RUN_ID, [runningEvent()], "hang")
 

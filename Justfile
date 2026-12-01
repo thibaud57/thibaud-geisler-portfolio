@@ -39,14 +39,15 @@ dev-login FILE:
     pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
 
 # Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
-# Prérequis : l'agent-os local lancé et configuré, AGENT_OS_URL et AGENT_OS_SERVICE_TOKEN (son SERVICE_TOKEN) dans l'environnement local
+# Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée : l'api locale lirait le bot Telegram de production
 # Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
 [group('dev')]
 [script]
-agent-os-contract:
+agent-os-contract AGENT_OS_DIR="../agent-os":
     set -o pipefail
     trap 'rm -f src/server/agent-os/openapi.json.tmp' EXIT
-    curl -fsS -H "Authorization: Bearer $AGENT_OS_SERVICE_TOKEN" "$AGENT_OS_URL/openapi.json" \
+    echo "agent-os : $(git -C "{{ AGENT_OS_DIR }}" describe --tags --always --dirty)"
+    (cd "{{ AGENT_OS_DIR }}" && PYTHONIOENCODING=utf-8 uv run --frozen python -c "import json; from agent_os.api.app import create_app; from agent_os.settings import ApiSettings; print(json.dumps(create_app(ApiSettings.model_construct()).openapi(), ensure_ascii=False))") \
       | pnpm exec prettier --stdin-filepath src/server/agent-os/openapi.json \
       > src/server/agent-os/openapi.json.tmp
     mv src/server/agent-os/openapi.json.tmp src/server/agent-os/openapi.json
