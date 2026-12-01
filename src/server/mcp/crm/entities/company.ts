@@ -336,7 +336,7 @@ function companyWriteErrorMessage(
     case "legal_entity_slug_taken":
       return "A legal entity already uses the slug of this company. Choose another slug."
     case "owner_legal_entity_locked":
-      return "The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. Send the update again without legalEntity."
+      return "The owner's own company (type MA_SOCIETE, or whose legal entity is the site publisher) is protected: its legal entity and its MA_SOCIETE type are only edited in the admin. Send the update again without legalEntity, and keep MA_SOCIETE in types."
     case "not_found":
       return notFoundMessage("crm", "company")
     case "no_details":

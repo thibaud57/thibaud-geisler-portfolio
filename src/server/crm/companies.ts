@@ -235,6 +235,24 @@ export async function createCompany(
 
 type Tx = Prisma.TransactionClient
 
+interface OwnerLockFacts {
+  types: readonly CompanyType[]
+  legalEntity: { publisher: { id: string } | null } | null
+}
+
+// L'ancrage est le Publisher (qu'un agent ne peut pas poser) en plus du type : sans lui, retirer MA_SOCIETE puis écrire l'entité légale contournerait le verrou et réécrirait les mentions légales.
+function touchesOwnerLegalEntity(
+  current: OwnerLockFacts,
+  fields: Partial<CompanyInput>,
+  writesLegalEntity: boolean,
+): boolean {
+  if (writesLegalEntity) {
+    const isOwner = hasOwnerType(current.types) || current.legalEntity?.publisher != null
+    return isOwner || hasOwnerType(fields.types)
+  }
+  return hasOwnerType(current.types) && fields.types !== undefined && !hasOwnerType(fields.types)
+}
+
 async function writeFields(
   tx: Tx,
   id: CompanyId,
@@ -242,7 +260,7 @@ async function writeFields(
   options: typeof AGENT_WRITE | undefined,
 ): Promise<DomainResult<CompanySummary, CompanyFieldsError | OwnerLegalEntityError>> {
   const legal = toLegalEntityDraft(fields)
-  if (!legal) {
+  if (!legal && !options) {
     return ok(
       await tx.company.update({
         where: { id },
@@ -252,6 +270,7 @@ async function writeFields(
     )
   }
 
+  // Les types et l'éditeur courants se lisent dans la transaction de l'écriture, y compris pour un patch sans entité légale (retrait du type).
   const current = await tx.company.findUnique({
     where: { id },
     select: {
@@ -261,9 +280,18 @@ async function writeFields(
     },
   })
   if (!current) return fail({ code: "not_found" })
-  // Les types courants se lisent dans la transaction de l'écriture.
-  if (options && hasOwnerType([...current.types, ...(fields.types ?? [])])) {
+  if (options && touchesOwnerLegalEntity(current, fields, legal !== undefined)) {
     return fail({ code: "owner_legal_entity_locked" })
+  }
+
+  if (!legal) {
+    return ok(
+      await tx.company.update({
+        where: { id },
+        data: companyFields(fields),
+        select: SUMMARY_SELECT,
+      }),
+    )
   }
 
   return ok(

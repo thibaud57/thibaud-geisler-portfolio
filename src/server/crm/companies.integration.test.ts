@@ -537,6 +537,91 @@ describe("legal entity of the owner's company", () => {
 
     expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
   })
+
+  describe("the MA_SOCIETE type and the publisher anchor", () => {
+    const publisher = {
+      create: {
+        apeCode: "6201Z",
+        registrationType: "RCS",
+        publicEmail: "contact@example.com",
+      },
+    } as const
+
+    it("refuses an agent patch that removes MA_SOCIETE from the owner's company", async () => {
+      const owner = await seedCompany({ types: ["MA_SOCIETE", "CLIENT_FINAL"] })
+
+      const result = await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: { types: ["CLIENT_FINAL"] } },
+        AGENT_WRITE,
+      )
+
+      expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).types).toEqual(["MA_SOCIETE", "CLIENT_FINAL"])
+    })
+
+    it("keeps the publisher legal entity untouched across the types then legalEntity sequence", async () => {
+      const owner = await seedCompanyWithLegalEntity({ publisher })
+      await prisma.company.update({ where: { id: owner.id }, data: { types: ["MA_SOCIETE"] } })
+
+      await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: { types: ["CLIENT_FINAL"] } },
+        AGENT_WRITE,
+      )
+      const second = await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: legalEntityFields({ legalEntityName: "Hijacked SAS" }) },
+        AGENT_WRITE,
+      )
+
+      expect(second).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+    })
+
+    it("refuses an agent legal entity write on a legal entity with a publisher but no MA_SOCIETE type", async () => {
+      const company = await seedCompanyWithLegalEntity({ publisher })
+
+      const result = await updateCompany(
+        companyIdOf(company),
+        { kind: "fields", fields: legalEntityFields({ legalEntityName: "Hijacked SAS" }) },
+        AGENT_WRITE,
+      )
+
+      expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+    })
+
+    it("lets an agent change the types of a company that is not the owner's", async () => {
+      const company = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+      const result = await updateCompany(
+        companyIdOf(company),
+        { kind: "fields", fields: { types: ["PARTENAIRE"] } },
+        AGENT_WRITE,
+      )
+
+      expect(result.ok).toBe(true)
+    })
+
+    it("lets the admin change the types then the legal entity of the owner's company", async () => {
+      const owner = await seedCompanyWithLegalEntity({ publisher })
+      await prisma.company.update({ where: { id: owner.id }, data: { types: ["MA_SOCIETE"] } })
+
+      await updateCompany(companyIdOf(owner), {
+        kind: "fields",
+        fields: { types: ["CLIENT_FINAL"] },
+      })
+      await updateCompany(companyIdOf(owner), {
+        kind: "fields",
+        fields: legalEntityFields({ legalEntityName: "Renamed SAS" }),
+      })
+
+      const stored = await loadCompany()
+      expect(stored.types).toEqual(["CLIENT_FINAL"])
+      expect(stored.legalEntity?.name).toBe("Renamed SAS")
+    })
+  })
 })
 
 describe("updateCompany with a details section", () => {
