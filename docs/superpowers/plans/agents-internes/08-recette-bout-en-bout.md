@@ -148,19 +148,19 @@ Expected: vert
 ### Task 8: Checklist de bascule
 
 **Files:**
-- Modify: `docs/PRODUCTION.md`
+- Modify: `docs/superpowers/specs/agents-internes/08-recette-bout-en-bout-design.md` (§ Bascule)
 
-- [ ] **Step 1: Charger `Skill[production-doc]`** et écrire la sous-section « Checklist Bascule des agents internes » après « Checklist Post-MEP » : cases `[ ]` dans l'ordre d'exécution du spec `08` (variables d'accès à `agent-os` par renvoi à leur section, clé d'`agent-os` du seul domaine `crm`, release des `01` à `07` et des correctifs, PR du toolkit fusionnées, premier job et premier tour de l'assistant, passe en production, nettoyage, compte rendu, reprise du `09`)
+- [ ] **Step 1: Écrire le § Bascule du spec** : deux tables, avant et après la mise en production, dans l'ordre d'exécution (PR du toolkit fusionnées, passe locale, clé d'`agent-os` du seul domaine `crm`, variables d'accès à `agent-os` par renvoi à leur section, release ; puis version déployée, premier job et premier tour de l'assistant, passe en production, nettoyage, compte rendu, reprise du `09`)
 
 - [ ] **Step 2: Vérifier**
 
-Run: `grep -n "Bascule des agents internes" docs/PRODUCTION.md && grep -c "—" docs/PRODUCTION.md`
-Expected: la sous-section présente, aucun tiret cadratin ajouté
+Run: `grep -n "^## Bascule" docs/superpowers/specs/agents-internes/08-recette-bout-en-bout-design.md && grep -c "—" docs/superpowers/specs/agents-internes/08-recette-bout-en-bout-design.md`
+Expected: la section présente, aucun tiret cadratin
 
 ### Task 9: Passe en production
 
 **Files:**
-- Modify: `docs/reports/recette-agents-internes-<AAAA-MM-JJ>.md`, `docs/PRODUCTION.md` (cases cochées)
+- Modify: `docs/reports/recette-agents-internes-<AAAA-MM-JJ>.md`, `docs/superpowers/specs/agents-internes/08-recette-bout-en-bout-design.md` (§ Bascule cochée)
 
 - [ ] **Step 1: Point de reprise (propriétaire)** : version déployée égale à la release de la Task 7 (pied de l'admin ou tag GitHub), cases de la checklist jusqu'au premier tour de l'assistant cochées
 
@@ -189,6 +189,6 @@ Expected: aucune ligne, ou seulement des domaines réservés (`example.com`)
 - [ ] **Step 3: Commit**
 
 ```bash
-git add docs/reports docs/PRODUCTION.md
+git add docs/reports docs/superpowers/specs/agents-internes/08-recette-bout-en-bout-design.md
 git commit -m "docs(agents): record the end-to-end acceptance campaign of the internal agents"
 ```

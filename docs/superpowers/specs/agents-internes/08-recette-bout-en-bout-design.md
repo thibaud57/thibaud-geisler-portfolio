@@ -16,7 +16,7 @@ date: "2026-11-27"
 
 ## Scope
 
-Joue la campagne de la feature en deux passes : en local, tous les scénarios des sub-projects `01` à `07` et les garde-fous, cas forcés compris (quota, run expiré, job échoué, `agent-os` coupé, personne en opposition) ; en production, les parcours sans cas forcé, la réponse sur Telegram et la clé limitée au domaine `crm`. Étend la recette `/verify` des garde-fous des outils, écrit la checklist de bascule dans `docs/PRODUCTION.md` et le compte rendu de la campagne, corrige les anomalies trouvées. Exclut la reprise de Notion et le gel (`09`), le trombone et le repli de la dictée tant que leurs tâches conditionnelles ne sont pas livrées.
+Joue la campagne de la feature en deux passes : en local, tous les scénarios des sub-projects `01` à `07` et les garde-fous, cas forcés compris (quota, run expiré, job échoué, `agent-os` coupé, personne en opposition) ; en production, les parcours sans cas forcé, la réponse sur Telegram et la clé limitée au domaine `crm`. Étend la recette `/verify` des garde-fous des outils, tient la checklist de bascule (§ Bascule) et le compte rendu de la campagne, corrige les anomalies trouvées. Exclut la reprise de Notion et le gel (`09`), le trombone et le repli de la dictée tant que leurs tâches conditionnelles ne sont pas livrées.
 
 ### État livré
 
@@ -38,7 +38,6 @@ Hors de ce dépôt :
 - **À modifier** : `.claude/skills/verify/SKILL.md` (flux de la campagne, tables écrites, prérequis d'une passe avec `agent-os`)
 - **À modifier** : `.claude/skills/verify/scripts/opposition.mjs` (garde des outils sur une personne opposée)
 - **À modifier** : `.claude/skills/verify/scripts/agents-crm.mjs` (entité légale refusée sur la société du propriétaire)
-- **À modifier** : `docs/PRODUCTION.md` (checklist de bascule des agents internes)
 - **À créer** : `docs/reports/recette-agents-internes-<AAAA-MM-JJ>.md` (compte rendu de la campagne)
 - **À modifier** : fichiers des anomalies corrigées, consignés au compte rendu avec leur correctif
 
@@ -67,7 +66,7 @@ Hors de ce dépôt :
   - `SKILL.md` : flux « Campagne des agents internes » (prérequis : pile locale d'`agent-os`, production d'`agent-os` arrêtée) et tables écrites par les passages (`CrmJobRun`, `SourcingCandidate`, `AssistantConversation`, `AssistantTurn`)
 - **Anomalies** : chacune corrigée dans le module qui la porte, avec le test que la stratégie du projet y prévoit (TDD sur les mutations du CRM et de l'admin), puis le scénario rejoué ; une anomalie d'`agent-os` ou du toolkit se signale à son dépôt et reste ouverte au compte rendu
 - **Compte rendu** (`docs/reports/`, comme l'audit SEO) : environnement et date de chaque passe, résultat par scénario (passé, corrigé puis rejoué, non joué avec sa raison), anomalies et correctifs ; aucune donnée réelle, chemin local ni identifiant de compte (dépôt public)
-- **Checklist de bascule** (`Skill[production-doc]`, sous-section après Checklist Post-MEP, cases dans l'ordre d'exécution) : variables d'accès à `agent-os` du portfolio (renvoi à leur section), clé d'`agent-os` du seul domaine `crm`, release des `01` à `07` et des correctifs de la passe locale, fusion des PR du toolkit, premier job et premier tour de l'assistant en production, passe en production de la campagne, nettoyage des fiches d'essai, compte rendu, puis la reprise du `09`
+- **Checklist de bascule** (§ Bascule) : contrôles uniques de la release qui ouvre les agents internes, dans la spec et non dans `docs/PRODUCTION.md`, qui ne garde que ce qui reste vrai après la release (cf. skill production-doc § Règles > Contrôles uniques d'une release postérieure) ; deux listes dans l'ordre d'exécution, avant et après la mise en production
 
 ## Acceptance criteria
 
@@ -108,7 +107,7 @@ Hors de ce dépôt :
 
 ### Scénario 7 : bascule documentée
 **GIVEN** les deux passes terminées
-**WHEN** le propriétaire lit `docs/PRODUCTION.md` et le compte rendu
+**WHEN** le propriétaire lit le § Bascule et le compte rendu
 **THEN** la checklist de bascule est cochée jusqu'à la reprise du `09`, et le compte rendu ne porte aucune donnée réelle
 
 ## Edge cases
@@ -133,3 +132,29 @@ Hors de ce dépôt :
 **Rationale :**
 - La règle de `verify-all` exige un parcours rejouable sans relance jusqu'au vert, ce qu'une session Claude ne garantit pas
 - Les gestes du téléphone et la production restent manuels de toute façon
+
+## Bascule
+
+Contrôles uniques de la release qui ouvre les agents internes, dans l'ordre où ils se font. Les contrôles de chaque release restent dans `docs/PRODUCTION.md` § Checklist Release.
+
+### Avant la mise en production
+
+| Point | Origine | État |
+|---|---|---|
+| PR du toolkit des `02` et `03` fusionnées sur sa branche principale | `02`, `03` | ✅ 2026-11-30 |
+| Passe locale de la campagne et ses correctifs | `08` | ✅ 2026-12-01 : `docs/reports/recette-agents-internes-2026-12-01.md` |
+| Clé d'API d'`agent-os` créée depuis `/admin/cles-api` de production, domaine `crm` seul, posée dans son `APP_MCP_API_KEY` | `01`, `07` | ⬜ |
+| Variables d'accès à `agent-os` posées dans l'Environment du Compose du portfolio (`docs/PRODUCTION.md` § Variables Secrets) | `04` | ⬜ |
+| Release portant les `01` à `07` et les correctifs de la passe locale | `08` | ⬜ |
+
+### Après la mise en production
+
+| Point | Origine | État |
+|---|---|---|
+| Version déployée égale à cette release | `08` | ⬜ |
+| PR du toolkit qui associe la catégorie juridique `5800` à la forme `SE` fusionnée, après le déploiement de la forme dans l'app | `08` | ⬜ |
+| Premier job et premier tour de l'assistant | `05`, `07` | ⬜ |
+| Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ⬜ |
+| Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ⬜ |
+| Compte rendu clos | `08` | ⬜ |
+| Reprise finale et gel de Notion | `09` | ⬜ |
