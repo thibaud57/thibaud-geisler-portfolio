@@ -463,7 +463,7 @@ Aucune politique CORS : le site sert ses propres pages et ses Server Actions, et
 
 > Hors Dependabot : `compose.override.yaml`, l'image PostgreSQL du service container de `ci.yml`, `devEngines.runtime`, les images de runner, le script actionlint de `ci.yml`, la version de zizmor et le `minimum-version` du Justfile. Alertes npm muettes : le graphe ne lit que le premier document de `pnpm-lock.yaml` (dependabot-core#15904, [VERSIONS.md § pnpm](VERSIONS.md)), `pnpm audit` relaie.
 
-> ⚠️ **pnpm 11 refuse en install figée toute version publiée depuis moins de 24 h** (`minimumReleaseAge`), en CI comme dans le Dockerfile. Le cooldown de Dependabot (7 jours) en protège ses PRs de version, pas ses PRs de sécurité : une CI rouge le jour de la publication se relance le lendemain. Une montée manuelle trop récente laisse des `minimumReleaseAgeExclude` dans `pnpm-workspace.yaml`, à retirer avant de pousser (détail : [knowledges/pnpm.md](knowledges/pnpm.md)).
+> ⚠️ **pnpm refuse en install figée toute version plus jeune que le `minimumReleaseAge` de `pnpm-workspace.yaml`**, en CI comme dans le Dockerfile. Le cooldown de Dependabot, de même durée, en protège ses PRs de version, pas ses PRs de sécurité : une CI rouge se relance une fois le délai passé. Une montée manuelle trop récente laisse des `minimumReleaseAgeExclude` dans `pnpm-workspace.yaml`, à retirer avant de pousser (détail : [knowledges/pnpm.md](knowledges/pnpm.md)).
 
 ---
 
