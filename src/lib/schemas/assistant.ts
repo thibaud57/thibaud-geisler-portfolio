@@ -1,0 +1,51 @@
+import { z } from "zod"
+
+import { zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
+import { isAdminPath } from "@/lib/admin/routes"
+import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
+import { assistantConversationIdSchema } from "@/lib/ids"
+
+export const ASSISTANT_MESSAGE_EMPTY_MESSAGE = "Le message est vide"
+
+// Plafond propre au portfolio, agent-os n'en pose pas : il borne le message stocké, repris en titre de la
+// conversation, très au-delà d'une demande tapée ou collée
+const ASSISTANT_MESSAGE_MAX_LENGTH = 20_000
+const ASSISTANT_MESSAGE_TOO_LONG_MESSAGE = `Le message dépasse ${ASSISTANT_MESSAGE_MAX_LENGTH.toLocaleString("fr-FR")} caractères`
+const ASSISTANT_MESSAGE_NUL_MESSAGE = "Le message contient un caractère non pris en charge"
+
+export const assistantMessageSchema = z
+  .object({
+    conversationId: assistantConversationIdSchema.nullable(),
+    // Refus en `custom` : la fenêtre en affiche le message, un autre refus reste une demande invalide
+    text: z
+      .string()
+      .trim()
+      .refine((text) => text.length <= ASSISTANT_MESSAGE_MAX_LENGTH, {
+        error: ASSISTANT_MESSAGE_TOO_LONG_MESSAGE,
+      })
+      // agent-os refuse le caractère NUL (`MessageIn.message`) : l'envoi échouerait après coup
+      .refine((text) => !text.includes("\u0000"), { error: ASSISTANT_MESSAGE_NUL_MESSAGE }),
+    pathname: z.string().refine(isAdminPath),
+    // Fiches du CRM en uuid : un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte de l'agent.
+    // Un `?detail=` vide n'ouvre aucune fiche, il ne bloque pas l'envoi.
+    detailId: z
+      .literal("")
+      .transform(() => null)
+      .or(z.uuid().nullable()),
+    attachments: z
+      // 255 : plafond d'un nom de fichier sur les systèmes courants ; le nom est stocké et peut faire le titre
+      .array(z.object({ id: z.uuid(), name: z.string().min(1).max(255) }))
+      .max(ATTACHMENT_LIMITS.maxCount)
+      // agent-os attend des pièces distinctes, sa copie du contrat ne le dit pas (`uniqueItems` absent)
+      .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
+    idempotencyKey: zIdempotencyKeyIn,
+  })
+  // Une pièce seule fait un message : le texte n'est requis que sans elle
+  .superRefine(({ text, attachments }, ctx) => {
+    if (text === "" && attachments.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["text"], message: ASSISTANT_MESSAGE_EMPTY_MESSAGE })
+    }
+  })
+
+export type AssistantMessageInput = z.input<typeof assistantMessageSchema>
+export type AssistantMessage = z.output<typeof assistantMessageSchema>

@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 
 import { DetailDialog, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
+import { usePublishPageRecord } from "@/components/features/admin/detail/page-record"
 
 interface Options<T extends { id: string }> {
   rows: readonly T[]
@@ -31,6 +32,23 @@ export function useRowDetail<T extends { id: string }>({
 
   // Ligne disparue après une revalidation : l'id est lâché pour qu'une réapparition ne rouvre pas le détail.
   if (selectedId !== null && selected === null) setSelectedId(null)
+
+  // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; la fermeture la laisse
+  const pageRecord = usePublishPageRecord()
+  const publishedIdRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (selectedId === null) return
+    publishedIdRef.current = selectedId
+    pageRecord.publish(selectedId)
+  }, [selectedId, pageRecord])
+
+  // Fiche publiée dont la ligne disparaît (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus
+  useEffect(() => {
+    const publishedId = publishedIdRef.current
+    if (publishedId === null || rows.some((row) => row.id === publishedId)) return
+    publishedIdRef.current = null
+    pageRecord.clear(publishedId)
+  }, [rows, pageRecord])
 
   const open = useCallback((row: T) => {
     setSelectedId(row.id)

@@ -1,4 +1,9 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
+import {
+  createServer,
+  type IncomingHttpHeaders,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http"
 import { createServer as createTcpServer, type AddressInfo } from "node:net"
 
 import { afterAll, beforeAll, beforeEach, vi } from "vitest"
@@ -26,6 +31,7 @@ export interface RecordedRequest {
   readonly path: string
   readonly authorization: string | undefined
   readonly lastEventId: string | undefined
+  readonly headers: IncomingHttpHeaders
   readonly body: unknown
 }
 
@@ -116,6 +122,7 @@ export async function startFakeAgentOs(): Promise<FakeAgentOs> {
       path,
       authorization: req.headers.authorization,
       lastEventId,
+      headers: req.headers,
       body: await readBody(req),
     })
 

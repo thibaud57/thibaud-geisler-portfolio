@@ -32,7 +32,12 @@ export default defineConfig({
           name: "unit",
           environment: "jsdom",
           include: ["src/**/*.test.{ts,tsx}"],
-          exclude: ["src/**/*.integration.test.{ts,tsx}", "src/server/**", "src/app/api/**"],
+          exclude: [
+            "src/**/*.integration.test.{ts,tsx}",
+            "src/server/**",
+            "src/app/api/**",
+            "src/app/**/route.test.ts",
+          ],
           // next-intl ESM-only importe `next/navigation` sans extension `.js` (cf. vercel/next.js#77200) ;
           // inline force Vite (pas Node strict ESM) à résoudre. Solution officielle next-intl.dev/docs/environments/testing
           server: { deps: { inline: ["next-intl"] } },
@@ -44,7 +49,11 @@ export default defineConfig({
           // Le code serveur tourne avec le FormData, le File et le fetch de Node, comme en production.
           name: "server",
           environment: "node",
-          include: ["src/server/**/*.test.{ts,tsx}", "src/app/api/**/*.test.{ts,tsx}"],
+          include: [
+            "src/server/**/*.test.{ts,tsx}",
+            "src/app/api/**/*.test.{ts,tsx}",
+            "src/app/**/route.test.ts",
+          ],
           exclude: ["src/**/*.integration.test.{ts,tsx}"],
         },
       },

@@ -2,7 +2,7 @@
 title: "Hey API openapi-ts : génération de types et de schémas Zod"
 version: "0.99.0"
 description: "Référence technique pour @hey-api/openapi-ts 0.99 : configuration types + Zod seuls, fichiers produits, rafraîchissement du contrat agent-os et génération dans l'image Docker."
-date: "2026-11-29"
+date: "2026-12-01"
 keywords: ["openapi-ts", "hey-api", "openapi", "zod", "codegen", "agent-os", "eventsource-parser"]
 scope: ["docs"]
 technologies: ["TypeScript", "Zod", "pnpm", "Docker", "Next.js"]
@@ -70,21 +70,19 @@ const run: RunOut = zRunOut.parse(payload)
 
 ### Description
 
-Le contrat est versionné dans `src/server/agent-os/openapi.json`, copié depuis l'`agent-os` local lancé (prérequis : `AGENT_OS_URL` et `AGENT_OS_SERVICE_TOKEN` dans l'environnement local). La recette fait la copie, puis régénère.
+Le contrat est versionné dans `src/server/agent-os/openapi.json`. Sa copie se rafraîchit hors ligne depuis le dépôt `agent-os`, selon la procédure de [VERSIONS.md](../VERSIONS.md) (ligne agent-os), puis la génération se relance.
 
 ### Exemple
 
 ```bash
-just agent-os-contract   # curl authentifié, réindentation par Prettier, puis pnpm generate:agent-os
-pnpm generate:agent-os   # régénère sans refetch (ce que fait aussi le postinstall)
+pnpm generate:agent-os   # régénère depuis la copie versionnée (ce que fait aussi le postinstall)
 ```
 
 ### Points Importants
 
-- La copie passe par `prettier --stdin-filepath` : sans cela, `pnpm format:check` rejette le fichier (Prettier réécrit les tableaux courts sur une ligne)
-- Écriture dans un `.tmp` puis `mv` : un `curl` en échec ne tronque pas la copie versionnée
+- La copie passe par Prettier : sans cela, `pnpm format:check` rejette le fichier (Prettier réécrit les tableaux courts sur une ligne)
 - Un diff de `openapi.json` est la trace d'un changement de contrat côté `agent-os` : le relire avant de committer
-- Jamais d'édition à la main de la copie : elle vient d'un `agent-os` réel ou de rien
+- Jamais d'édition à la main de la copie : elle vient du dépôt `agent-os` ou de rien
 
 ---
 

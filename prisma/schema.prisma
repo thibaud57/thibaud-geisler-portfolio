@@ -658,6 +658,51 @@ model CrmJobRun {
   @@schema("freelance")
 }
 
+enum AssistantTurnOutcome {
+  DONE
+  FAILED
+  INTERRUPTED
+  EXPIRED
+
+  @@schema("freelance")
+}
+
+// Conversation de l'assistant interne : le fil vit dans agent-os, ici seulement de quoi le rouvrir et le lister (30 jours de conservation).
+model AssistantConversation {
+  id                  String          @id @default(uuid(7))
+  agentConversationId String          @unique
+  title               String
+  startPage           String
+  lastMessageAt       DateTime        @db.Timestamptz
+  turns               AssistantTurn[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([lastMessageAt])
+  @@schema("freelance")
+}
+
+// Un tour = un message envoyé et le run qui y répond ; `outcome` reste vide tant que le run n'est pas réglé.
+model AssistantTurn {
+  id              String                @id @default(uuid(7))
+  conversationId  String
+  conversation    AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  runId           String                @unique
+  message         String
+  page            String
+  newSession      Boolean
+  reply           String?
+  outcome         AssistantTurnOutcome?
+  failureReason   String?
+  quotaResetsAt   DateTime?             @db.Timestamptz
+  attachmentNames String[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([conversationId, createdAt])
+  @@schema("freelance")
+}
+
 enum CandidateFamily {
   OFFRE_MISSION
   SIGNAL_ENTREPRISE

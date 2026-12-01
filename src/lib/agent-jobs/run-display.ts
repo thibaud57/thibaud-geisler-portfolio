@@ -30,3 +30,7 @@ export const failureText = (reason: string | null, resetsAt: Date | null): strin
     ? `${text}, reprise possible le ${formatShortDateTime(resetsAt)}`
     : text
 }
+
+/** Ligne d'un run en échec, préfixée de son statut. */
+export const failedRunText = (reason: string | null, resetsAt: Date | null): string =>
+  `${RUN_STATUS_LABELS.failed} · ${failureText(reason, resetsAt)}`

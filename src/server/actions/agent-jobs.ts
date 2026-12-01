@@ -48,12 +48,12 @@ import { ok } from "@/server/result"
 
 import {
   classifyJobError,
+  INVALID_REQUEST_MESSAGE,
   type JobActionResult,
   type KeepFailure,
   type PageJobInput,
 } from "./agent-jobs.types"
 
-const INVALID_REQUEST_MESSAGE = "Demande invalide"
 const NO_JOB_RECORD_MESSAGE = "Ce run n'est lié à aucune fiche"
 const COMPANY_DELETED_MESSAGE = "Cette entreprise a été supprimée"
 const LEAD_DELETED_MESSAGE = "Ce lead a été supprimé"

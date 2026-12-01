@@ -8,7 +8,8 @@ import type { FakeEvent } from "./agent-os"
 export const RUN_ID = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b10"
 export const AT = "2026-11-29T10:00:00Z"
 
-export const runOut = (overrides: Partial<RunOut> = {}): RunOut => ({
+// Champs d'un run communs au type généré (`runOut`) et au type affiné par le client (`agentOsRun`)
+const RUN_DEFAULTS = {
   id: RUN_ID,
   status: "running",
   failure_reason: null,
@@ -29,31 +30,16 @@ export const runOut = (overrides: Partial<RunOut> = {}): RunOut => ({
   produced_specs: null,
   created_at: AT,
   updated_at: AT,
+} satisfies RunOut
+
+export const runOut = (overrides: Partial<RunOut> = {}): RunOut => ({
+  ...RUN_DEFAULTS,
   ...overrides,
 })
 
 // Le type affiné par le client (`failure_reason` ouvert), que renvoie `getRun` : `runOut` rend le type généré.
 export const agentOsRun = (overrides: Partial<AgentOsRun> = {}): AgentOsRun => ({
-  id: RUN_ID,
-  status: "running",
-  failure_reason: null,
-  pr_url: null,
-  worker: "assistant",
-  card_id: null,
-  parent_run_id: null,
-  request: { type: "enrich_company", company_id: "c-1" },
-  question: null,
-  approval: null,
-  abandoned_at: null,
-  quota_resets_at: null,
-  model: null,
-  cost: "0",
-  quota_delta: null,
-  summary: null,
-  entities: [],
-  produced_specs: null,
-  created_at: AT,
-  updated_at: AT,
+  ...RUN_DEFAULTS,
   ...overrides,
 })
 
@@ -79,7 +65,7 @@ export const toolEvent = (id: string, phase: "started" | "finished"): FakeEvent 
   },
 })
 
-export const statusEvent = (id: string, status: "running" | "done"): FakeEvent => ({
+export const statusEvent = (id: string, status: "running" | "done" | "failed"): FakeEvent => ({
   id,
   kind: "status",
   data: { kind: "status", status, failure_reason: null, at: AT },

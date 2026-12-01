@@ -16,6 +16,7 @@ import {
   sendRunMessage,
   startConversation,
   stopRun,
+  uploadAttachment,
 } from "./client"
 
 const config = vi.hoisted(() => ({ AGENT_OS_URL: "", AGENT_OS_SERVICE_TOKEN: "" }))
@@ -337,6 +338,56 @@ describe("conversations", () => {
     expect(fake.requests.at(-1)).toMatchObject({
       path: `/conversations/${CONVERSATION_ID}/messages`,
       body: { message: "Et ensuite ?", idempotency_key: "key-6" },
+    })
+  })
+})
+
+describe("uploadAttachment", () => {
+  const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
+  const CONTENT = "%PDF-1.4 fiche Acme"
+  const bodyOf = (text: string) => new Blob([text]).stream()
+
+  it("sends the raw body with the file name encoded in Content-Disposition", async () => {
+    fake.reply("POST", "/attachments", {
+      status: 201,
+      body: { id: ATTACHMENT_ID, kind: "pdf", size_bytes: CONTENT.length },
+    })
+
+    const result = await uploadAttachment(bodyOf(CONTENT), {
+      name: "fiche acme (été).pdf",
+      size: CONTENT.length,
+    })
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: ATTACHMENT_ID, kind: "pdf", size_bytes: CONTENT.length },
+    })
+    expect(fake.requests.at(-1)).toMatchObject({
+      authorization: `Bearer ${FAKE_TOKEN}`,
+      body: CONTENT,
+      headers: {
+        "content-type": "application/octet-stream",
+        "content-disposition":
+          "attachment; filename*=UTF-8''fiche%20acme%20%28%C3%A9t%C3%A9%29.pdf",
+        "content-length": String(CONTENT.length),
+      },
+    })
+  })
+
+  it("reads a too large refusal as its reason", async () => {
+    fake.reply("POST", "/attachments", {
+      status: 413,
+      body: { code: "attachment_too_large", request_id: null },
+    })
+
+    const result = await uploadAttachment(bodyOf(CONTENT), {
+      name: "fiche-acme.pdf",
+      size: CONTENT.length,
+    })
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 413, reason: "attachment_too_large", requestId: null },
     })
   })
 })

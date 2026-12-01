@@ -15,6 +15,7 @@ export const interviewIdSchema = nonEmptyId().brand<"InterviewId">()
 export const signalIdSchema = nonEmptyId().brand<"SignalId">()
 export const sourcingCandidateIdSchema = nonEmptyId().brand<"SourcingCandidateId">()
 export const weeklyReviewIdSchema = nonEmptyId().brand<"WeeklyReviewId">()
+export const assistantConversationIdSchema = nonEmptyId().brand<"AssistantConversationId">()
 export const tagIdSchema = nonEmptyId().brand<"TagId">()
 export const projectIdSchema = nonEmptyId().brand<"ProjectId">()
 
@@ -26,5 +27,6 @@ export type InterviewId = z.infer<typeof interviewIdSchema>
 export type SignalId = z.infer<typeof signalIdSchema>
 export type SourcingCandidateId = z.infer<typeof sourcingCandidateIdSchema>
 export type WeeklyReviewId = z.infer<typeof weeklyReviewIdSchema>
+export type AssistantConversationId = z.infer<typeof assistantConversationIdSchema>
 export type TagId = z.infer<typeof tagIdSchema>
 export type ProjectId = z.infer<typeof projectIdSchema>

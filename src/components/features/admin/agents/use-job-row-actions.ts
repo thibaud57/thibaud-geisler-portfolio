@@ -8,7 +8,7 @@ import { JOB_DEFAULT_ORIGINS, JOB_LABELS, type LastRun, withTarget } from "@/lib
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
-import { useJobThread } from "./JobThreadProvider"
+import { useJobThread } from "./AgentPanelProvider"
 import type { StopCloseReason } from "./StopRunDialog"
 import { useLaunchJob } from "./use-launch-job"
 

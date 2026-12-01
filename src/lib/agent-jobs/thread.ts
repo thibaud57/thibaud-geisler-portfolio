@@ -2,7 +2,7 @@ import type { RunStatus } from "@/generated/agent-os"
 import type { RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 
-import { failureText } from "./run-display"
+import { failedRunText } from "./run-display"
 import { toolLabel } from "./tool-labels"
 
 export interface ThreadEntry {
@@ -124,7 +124,7 @@ const statusItem = (
       return {
         kind: "status",
         status: "failed",
-        text: `Échec · ${failureText(event.failureReason, context.quotaResetsAt)} · son bouton en lance un nouveau`,
+        text: `${failedRunText(event.failureReason, context.quotaResetsAt)} · son bouton en lance un nouveau`,
       }
     case "interrupted":
       return {

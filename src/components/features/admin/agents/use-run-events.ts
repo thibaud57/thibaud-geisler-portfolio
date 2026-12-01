@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import * as z from "zod"
 
 import type { ThreadEntry } from "@/lib/agent-jobs/thread"
@@ -33,15 +33,20 @@ const without = (entries: readonly ThreadEntry[], runId: string): readonly Threa
  * Un `EventSource` par run, du plus ancien au plus récent : le suivant s'ouvre quand le précédent
  * envoie `end`. La reprise après une coupure est celle d'`EventSource` (`Last-Event-ID`).
  * `runIds` doit garder son identité d'un rendu à l'autre : un nouveau tableau rouvre la chaîne,
- * sans rejouer les runs dont l'`end` est déjà reçu.
+ * sans rejouer les runs dont l'`end` est déjà reçu. `retry` la rouvre de même, pour les mêmes runs.
  */
 export function useRunEvents(runIds: readonly string[]): {
   entries: readonly ThreadEntry[]
   failed: boolean
+  retry: () => void
 } {
   const [entries, setEntries] = useState<readonly ThreadEntry[]>([])
-  // Rattaché à la chaîne qui a échoué : une chaîne rechargée repart sans échec
-  const [failedChain, setFailedChain] = useState<readonly string[] | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  // Rattaché à la chaîne et à l'essai qui ont échoué : une chaîne rechargée ou rouverte repart sans échec
+  const [failure, setFailure] = useState<{
+    readonly chain: readonly string[]
+    readonly attempt: number
+  } | null>(null)
   const endedRuns = useRef(new Set<string>())
 
   useEffect(() => {
@@ -89,7 +94,7 @@ export function useRunEvents(runIds: readonly string[]): {
         // aucune autre erreur ne viendrait compléter le compte.
         if (stream.readyState === EventSource.CLOSED || silentErrors >= MAX_SILENT_ERRORS) {
           stream.close()
-          setFailedChain(runIds)
+          setFailure({ chain: runIds, attempt })
         }
       })
     }
@@ -102,7 +107,11 @@ export function useRunEvents(runIds: readonly string[]): {
       const interrupted = openRunId
       if (interrupted !== null) setEntries((previous) => without(previous, interrupted))
     }
-  }, [runIds])
+  }, [runIds, attempt])
 
-  return { entries, failed: failedChain === runIds }
+  const retry = useCallback(() => {
+    setAttempt((count) => count + 1)
+  }, [])
+
+  return { entries, failed: failure?.chain === runIds && failure.attempt === attempt, retry }
 }

@@ -17,6 +17,8 @@ export interface KeepFailure {
   readonly message: string
 }
 
+export const INVALID_REQUEST_MESSAGE = "Demande invalide"
+
 const UNREACHABLE_MESSAGE = "agent-os ne répond pas, réessayez plus tard"
 const CONFLICT_MESSAGE = "Le run a changé entre-temps, le fil se recharge"
 const RUN_MISSING_MESSAGE = "Ce run n'existe plus"

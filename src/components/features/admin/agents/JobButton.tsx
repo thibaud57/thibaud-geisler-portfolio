@@ -11,7 +11,7 @@ import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 import { JOB_ICONS } from "./job-icons"
-import { useJobThread } from "./JobThreadProvider"
+import { useJobThread } from "./AgentPanelProvider"
 import { RUN_STATUS_ICONS, RUN_STATUS_TONES } from "./run-status-display"
 import { useLaunchJob } from "./use-launch-job"
 

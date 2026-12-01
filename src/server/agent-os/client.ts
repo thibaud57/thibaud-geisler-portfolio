@@ -5,12 +5,14 @@ import { z } from "zod"
 import { env } from "@/env"
 import type {
   AnswerIn,
+  AttachmentOut,
   DecisionIn,
   MessageIn,
   RunCreate,
   StopOut,
 } from "@/generated/agent-os/types.gen"
 import {
+  zAttachmentOut,
   zConversationRunOut,
   zHealthDownOut,
   zHealthOut,
@@ -18,12 +20,15 @@ import {
   zRunPage,
   zStopOut,
 } from "@/generated/agent-os/zod.gen"
+import { contentDispositionOf } from "@/lib/assistant/attachments"
 import { logger } from "@/lib/logger"
 import { fail, ok } from "@/server/result"
 
 import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
 
 export const AGENT_OS_TIMEOUT_MS = 10_000
+// Le corps est relayé au rythme où le navigateur l'envoie : 32 Mio sur une connexion lente dépassent de loin 10 s
+const ATTACHMENT_UPLOAD_TIMEOUT_MS = 5 * 60_000
 
 // Signatures réseau d'undici : `fetch failed` (connexion, DNS ou redirection refusée, porte une `cause`) et `terminated`
 // (corps coupé). Tout autre `TypeError` est une erreur de programmation et remonte.
@@ -48,7 +53,9 @@ const reportNetworkFailure = (path: string, err: unknown): null => {
 export async function agentOsFetch(path: string, init: RequestInit): Promise<Response | null> {
   const headers = new Headers(init.headers)
   headers.set("Authorization", `Bearer ${env.AGENT_OS_SERVICE_TOKEN}`)
-  if (init.body !== undefined && init.body !== null) headers.set("Content-Type", "application/json")
+  if (init.body !== undefined && init.body !== null && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
   const url = new URL(`${env.AGENT_OS_URL.replace(/\/$/, "")}${path}`)
 
   try {
@@ -93,16 +100,11 @@ export const readBody = async (
   }
 }
 
-const call = async <T>(
-  method: "GET" | "POST",
+const readResponse = async <T>(
   path: string,
+  response: Response | null,
   accepted: Accepted<T>,
-  body?: unknown,
 ): Promise<AgentOsResult<T>> => {
-  const response = await agentOsFetch(path, {
-    method,
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
   if (response === null) return fail({ code: "unreachable" })
 
   const read = await readBody(path, response)
@@ -113,6 +115,19 @@ const call = async <T>(
 
   const parsed = schema.safeParse(read.json)
   return parsed.success ? ok(parsed.data) : fail(unexpected(response.status))
+}
+
+const call = async <T>(
+  method: "GET" | "POST",
+  path: string,
+  accepted: Accepted<T>,
+  body?: unknown,
+): Promise<AgentOsResult<T>> => {
+  const response = await agentOsFetch(path, {
+    method,
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+  return readResponse(path, response, accepted)
 }
 
 const runPath = (runId: string, action?: string) =>
@@ -130,6 +145,7 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
   200: zAgentOsRun.transform((run) => ({ run, created: false })),
   201: zAgentOsRun.transform((run) => ({ run, created: true })),
 }
+const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
   200: zHealthOut.transform(() => ({ up: true, stopped: [] })),
   503: zHealthDownOut.transform(({ stopped }) => ({ up: false, stopped })),
@@ -179,3 +195,23 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
   )
 
 export const getHealth = () => call("GET", "/health", HEALTH)
+
+/** Relaie le corps brut d'un fichier sans le lire en mémoire ; agent-os le borne et le type lui-même. */
+export async function uploadAttachment(
+  body: ReadableStream<Uint8Array>,
+  file: { name: string; size: number },
+): Promise<AgentOsResult<AttachmentOut>> {
+  // `duplex` est exigé par le fetch de Node pour un corps en flux, mais absent du `RequestInit` de la lib DOM
+  const init: RequestInit & { readonly duplex: "half" } = {
+    method: "POST",
+    body,
+    duplex: "half",
+    headers: {
+      "Content-Type": "application/octet-stream",
+      "Content-Disposition": contentDispositionOf(file.name),
+      "Content-Length": String(file.size),
+    },
+    signal: AbortSignal.timeout(ATTACHMENT_UPLOAD_TIMEOUT_MS),
+  }
+  return readResponse("/attachments", await agentOsFetch("/attachments", init), ATTACHMENT)
+}

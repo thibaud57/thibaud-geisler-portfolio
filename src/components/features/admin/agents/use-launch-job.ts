@@ -10,7 +10,7 @@ import {
 } from "@/lib/agent-jobs/jobs"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
-import { useJobThread } from "./JobThreadProvider"
+import { useJobThread } from "./AgentPanelProvider"
 
 interface JobLaunchRequest {
   job: CrmJob

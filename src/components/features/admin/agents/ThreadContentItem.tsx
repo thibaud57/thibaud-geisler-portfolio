@@ -6,7 +6,6 @@ import { FilePen, ShieldCheck } from "lucide-react"
 
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
 import type { AnswerIn, Decision } from "@/generated/agent-os/types.gen"
-import type { CrmJob } from "@/generated/prisma/client"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_COMPANIES_PATH, ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
@@ -18,8 +17,8 @@ import type {
   ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
+import type { IconComponent } from "@/lib/icons"
 
-import { JOB_ICONS } from "./job-icons"
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
 import { ThreadQuestionnaire } from "./ThreadQuestionnaire"
@@ -30,7 +29,18 @@ export interface ToastText {
   description: string
 }
 
-export const ANSWER_SENT: ToastText = { title: "Réponse envoyée", description: "Le job reprend." }
+/** Toasts qui nomment l'agent du fil : le job, ou l'assistant. */
+export interface ThreadToasts {
+  answered: ToastText
+  approved: ToastText
+  denied: ToastText
+}
+
+export const JOB_TOASTS: ThreadToasts = {
+  answered: { title: "Réponse envoyée", description: "Le job reprend." },
+  approved: { title: "Outil autorisé", description: "Le job reprend." },
+  denied: { title: "Outil refusé", description: "Le job continue sans lui." },
+}
 
 /** Réponses du propriétaire : chacune rend `true` quand l'action a réussi (le toast est déjà posé), `false` sinon. */
 export interface ThreadActions {
@@ -61,19 +71,11 @@ const PROPOSAL_REPLIES = {
 >
 
 const APPROVAL_REPLIES = {
-  accept: {
-    decision: "approve",
-    outcome: "Autorisé",
-    toast: { title: "Outil autorisé", description: "Le job reprend." },
-  },
-  refuse: {
-    decision: "deny",
-    outcome: "Refusé",
-    toast: { title: "Outil refusé", description: "Le job continue sans lui." },
-  },
+  accept: { decision: "approve", outcome: "Autorisé", toast: "approved" },
+  refuse: { decision: "deny", outcome: "Refusé", toast: "denied" },
 } as const satisfies Record<
   "accept" | "refuse",
-  { decision: Decision; outcome: ApprovalOutcome; toast: ToastText }
+  { decision: Decision; outcome: ApprovalOutcome; toast: keyof ThreadToasts }
 >
 
 function StepsTrace({ steps }: { steps: readonly Step[] }) {
@@ -138,14 +140,17 @@ interface CardProps<T extends ThreadItem> {
   item: T
   pending: boolean
   actions: ThreadActions
+  toasts: ThreadToasts
 }
 
 function ProposalCard({
   item,
-  job,
+  icon,
   pending,
   actions,
-}: CardProps<Extract<ThreadItem, { kind: "proposal" }>> & { job: CrmJob }) {
+}: Omit<CardProps<Extract<ThreadItem, { kind: "proposal" }>>, "toasts"> & {
+  icon: IconComponent
+}) {
   const { outcome, reply } = useChosenOutcome(item.outcome)
 
   const replyWith = (key: keyof typeof PROPOSAL_REPLIES) => {
@@ -157,7 +162,7 @@ function ProposalCard({
 
   return (
     <ThreadProposal
-      icon={JOB_ICONS[job]}
+      icon={icon}
       title={item.title}
       lines={item.lines}
       outcome={outcome}
@@ -171,12 +176,13 @@ function ApprovalCard({
   item,
   pending,
   actions,
+  toasts,
 }: CardProps<Extract<ThreadItem, { kind: "approval" }>>) {
   const { outcome, reply } = useChosenOutcome(item.outcome)
 
   const replyWith = (key: keyof typeof APPROVAL_REPLIES) => {
     const { decision, outcome: next, toast } = APPROVAL_REPLIES[key]
-    return reply(next, () => actions.decide(item.approvalId, decision, toast))
+    return reply(next, () => actions.decide(item.approvalId, decision, toasts[toast]))
   }
 
   return (
@@ -193,14 +199,15 @@ function ApprovalCard({
 
 interface Props {
   item: MessageItem
-  job: CrmJob
+  proposalIcon: IconComponent
   /** Vrai pour la dernière question ou le dernier accord, tant que le run l'attend. */
   pending: boolean
   actions: ThreadActions
+  toasts: ThreadToasts
 }
 
 /** Une pièce de la réponse de l'agent, dans le `MessageContent` de son tour. */
-export function ThreadContentItem({ item, job, pending, actions }: Props) {
+export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts }: Props) {
   switch (item.kind) {
     case "steps":
       return <StepsTrace steps={item.steps} />
@@ -209,15 +216,15 @@ export function ThreadContentItem({ item, job, pending, actions }: Props) {
     case "entity":
       return <EntityLine entity={item.entity} id={item.id} />
     case "proposal":
-      return <ProposalCard item={item} job={job} pending={pending} actions={actions} />
+      return <ProposalCard item={item} icon={proposalIcon} pending={pending} actions={actions} />
     case "approval":
-      return <ApprovalCard item={item} pending={pending} actions={actions} />
+      return <ApprovalCard item={item} pending={pending} actions={actions} toasts={toasts} />
     case "questionnaire":
       return (
         <ThreadQuestionnaire
           questions={item.questions}
           pending={pending}
-          onAnswer={(answers) => actions.answer(answers, ANSWER_SENT)}
+          onAnswer={(answers) => actions.answer(answers, toasts.answered)}
         />
       )
     default:
