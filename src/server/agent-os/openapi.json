@@ -55,18 +55,18 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "503": {
-            "description": "Dépôt de config indisponible",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
+            }
+          },
+          "503": {
+            "description": "Dépôt de config indisponible",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           }
         }
@@ -103,18 +103,18 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "503": {
-            "description": "Dépôt du toolkit indisponible",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
           "422": {
             "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
+            }
+          },
+          "503": {
+            "description": "Dépôt du toolkit indisponible",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           }
         }
@@ -324,6 +324,12 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
           "201": {
             "description": "Successful Response",
             "content": {
@@ -336,23 +342,17 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
-          "200": {
-            "description": "Idempotency key connue : run existant",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
-            }
-          },
-          "429": {
-            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
           "409": {
             "description": "Run déjà actif sur la carte (`card_busy`), branche occupée (`branch_busy`), dépôt non piloté (`repo_not_piloted`), PR déjà ouverte sur la branche (`pull_request_open`) ou branche de correction ou de docs déjà sur origin (`branch_exists`), ou pièce jointe d'une session du créateur indisponible (`attachment_unavailable`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
             }
           },
           "503": {
@@ -435,13 +435,13 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -465,7 +465,7 @@
             "required": false,
             "schema": {
               "anyOf": [
-                { "type": "integer", "maximum": 9223372036854775807, "minimum": 0 },
+                { "type": "integer", "maximum": 9223372036854776000, "minimum": 0 },
                 { "type": "null" }
               ],
               "title": "Last-Event-Id"
@@ -500,13 +500,13 @@
               "text/event-stream": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "text/event-stream": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -543,13 +543,13 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -581,13 +581,13 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu (`run_not_found`), ou pièce inconnue, d'un autre run ou sans fichier (`attachment_not_found`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -618,7 +618,6 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
@@ -630,7 +629,8 @@
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -667,23 +667,23 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "429": {
-            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
           "409": {
             "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas une question (not_a_question), ou question qui n'est plus en attente (not_waiting)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
             }
           }
         }
@@ -722,23 +722,23 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "429": {
-            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
           "409": {
             "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas un accord (not_an_approval), ou accord décidé qui n'est plus en attente (stale_approval)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
             }
           }
         }
@@ -771,23 +771,23 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "429": {
-            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
           "409": {
             "description": "Run qui ne se relance pas : hors `failed` et `interrupted`, abandonné, d'un autre worker que `dev` ou dont la carte a un run plus récent (`not_retryable`), carte occupée (`card_busy`) ou branche reprise entre-temps (`branch_busy`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
             }
           }
         }
@@ -815,6 +815,12 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Retouche rejouée par sa clé d'idempotence, ou run relancé avec le message",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
           "201": {
             "description": "Successful Response",
             "content": {
@@ -827,29 +833,23 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
-          "200": {
-            "description": "Retouche rejouée par sa clé d'idempotence, ou run relancé avec le message",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
-            }
-          },
           "404": {
             "description": "Run inconnu",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "429": {
-            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
           "409": {
             "description": "Run qui ne reçoit pas de message (`not_retouchable`), PR de la branche mergée ou fermée (`pull_request_closed`), dépôt non piloté (`repo_not_piloted`), branche occupée (`branch_busy`), carte occupée (`card_busy`) ou clé d'idempotence déjà prise par une autre demande (`idempotency_conflict`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
             }
           },
           "503": {
@@ -888,7 +888,6 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "404": {
             "description": "Run inconnu",
             "content": {
@@ -900,7 +899,8 @@
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
-          }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
         }
       }
     },
@@ -916,6 +916,14 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
           "201": {
             "description": "Successful Response",
             "content": {
@@ -930,21 +938,13 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
-          "200": {
-            "description": "Idempotency key connue : run existant",
-            "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
-              }
-            }
-          },
           "409": {
             "description": "Run déjà actif sur la conversation, clé d'un autre run, ou pièce jointe indisponible (`attachment_unavailable` : inconnue ou déjà liée à un run)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "429": {
             "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
             "content": {
@@ -976,6 +976,14 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
           "201": {
             "description": "Successful Response",
             "content": {
@@ -990,13 +998,10 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "422": { "description": "Requête mal formée, sans valeur reçue" },
-          "200": {
-            "description": "Idempotency key connue : run existant",
+          "404": {
+            "description": "Conversation inconnue",
             "content": {
-              "application/json": {
-                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
-              }
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
           "409": {
@@ -1005,16 +1010,11 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
           "429": {
             "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
-            }
-          },
-          "404": {
-            "description": "Conversation inconnue",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           }
         }
@@ -1064,20 +1064,14 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "409": {
-            "description": "Dépôt non piloté (`repo_not_piloted`)",
-            "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
-            }
-          },
           "404": {
             "description": "Pas de `docs/BRAINSTORM.md` sur `develop` (`brainstorm_not_found`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "503": {
-            "description": "GitHub injoignable",
+          "409": {
+            "description": "Dépôt non piloté (`repo_not_piloted`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -1088,6 +1082,12 @@
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
               }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           }
         }
@@ -1112,14 +1112,14 @@
               "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentOut" } }
             }
           },
-          "401": {
-            "description": "Token de service absent ou faux",
+          "400": {
+            "description": "Client déconnecté avant la fin du corps",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
           },
-          "400": {
-            "description": "Client déconnecté avant la fin du corps",
+          "401": {
+            "description": "Token de service absent ou faux",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -1132,6 +1132,63 @@
           },
           "415": {
             "description": "Type refusé (`attachment_type_refused`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/transcriptions": {
+      "post": {
+        "tags": ["transcriptions"],
+        "summary": "Transcribe Audio",
+        "description": "Corps brut d'un enregistrement WebM Opus du `MediaRecorder` de Chrome (2 Mio au plus, environ 120 s), transcrit en français ; un texte vide signale un silence. La réponse attend au plus 75 s, sans nouvel essai.",
+        "operationId": "transcribe_audio_transcriptions_post",
+        "requestBody": {
+          "content": { "audio/webm": { "schema": { "type": "string", "format": "binary" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TranscriptionOut" } }
+            }
+          },
+          "400": {
+            "description": "Client déconnecté avant la fin du corps",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "413": {
+            "description": "Corps trop gros (`transcription_too_large`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "415": {
+            "description": "Corps vide ou non reconnu (`transcription_format_refused`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "502": {
+            "description": "Échec du provider : timeout, erreur ou réponse illisible (`transcription_failed`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "Transcription non configurée, clé refusée ou crédit épuisé (`transcription_unavailable`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -1643,6 +1700,10 @@
           "attachment_unavailable",
           "image_limit_reached",
           "run_not_running",
+          "transcription_too_large",
+          "transcription_format_refused",
+          "transcription_unavailable",
+          "transcription_failed",
           "internal_error",
           "repo_not_piloted",
           "github_unavailable",
@@ -2593,6 +2654,12 @@
         "description": "Ni arguments ni résultat : ils portent des données de leads."
       },
       "ToolPhase": { "type": "string", "enum": ["started", "finished"], "title": "ToolPhase" },
+      "TranscriptionOut": {
+        "properties": { "text": { "type": "string", "title": "Text" } },
+        "type": "object",
+        "required": ["text"],
+        "title": "TranscriptionOut"
+      },
       "ValidationError": {
         "properties": {
           "loc": {

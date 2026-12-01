@@ -31,7 +31,7 @@ Ajoute l'assistant à l'admin : bouton d'en-tête, fenêtre flottante partagée 
 Hors de ce dépôt :
 - **Issues des questions et des accords** : les événements `answer` et `decision` d'`agent-os`, traduits par la dernière tâche du `05` ; le `07` reprend `reduceThread` dans l'état où le `05` le laisse, sans les attendre
 - **Trombone** : la feature « Pièces jointes des sessions » d'`agent-os` (spec `pieces-jointes-des-sessions/01`, draft) : route `POST /attachments` et `MessageIn.attachments`. La tâche du trombone vient après sa PR et le rafraîchissement de la copie du contrat.
-- **Repli de la dictée** : la feature « Transcription audio » d'`ai-kit` et la route d'`agent-os` qui rend le token éphémère, ni l'une ni l'autre écrites. La tâche du repli vient après elles, son contrat restant ouvert (§ Open questions).
+- **Repli de la dictée** : la route `POST /transcriptions` d'`agent-os` (spec `transcription-audio/01`, release v1.3.0), qui transcrit par `ai-kit` un WebM Opus de 2 Mio au plus. La tâche du repli vient après sa mise en production et le rafraîchissement de la copie du contrat.
 
 ## Références de design
 
@@ -61,7 +61,7 @@ Hors de ce dépôt :
 - **À créer** : `src/app/admin/(protected)/conversations/page.tsx`
 - **À créer** : `src/testing/assistant.ts` (fabriques de conversations et de tours)
 - **Trombone** : **à créer** `src/app/admin/(protected)/api/attachments/route.ts`, `route.test.ts`, `src/lib/assistant/attachments.ts`, `attachments.test.ts` ; **à modifier** `src/server/agent-os/openapi.json` (copie rafraîchie), `src/server/agent-os/client.ts` et son test (`uploadAttachment`)
-- **Repli de la dictée** : **à modifier** `src/components/features/admin/agents/use-dictation.ts`, autres fichiers à fixer avec son contrat
+- **Repli de la dictée** : **à créer** `src/app/admin/(protected)/api/transcriptions/route.ts`, `route.test.ts`, `src/components/features/admin/agents/use-recorded-dictation.ts`, `src/lib/assistant/transcription.ts`, `src/lib/assistant/fetch-failure.ts` (échec réseau d'un `fetch` du navigateur, partagé avec le trombone), `src/lib/schemas/content-length.ts` (partagé avec la route du trombone) ; **à modifier** `src/components/features/admin/agents/use-dictation.ts`, `ChatPrompt.tsx`, `src/components/features/admin/assistant/use-prompt-attachments.ts`, `src/app/admin/(protected)/api/attachments/route.ts`, `src/server/agent-os/openapi.json` (copie v1.3.0), `src/server/agent-os/client.ts` et son test (`transcribeAudio`), `docs/VERSIONS.md`, `docs/DESIGN.md` (micro pendant la transcription), `docs/registre-traitements.md` (Traitement 7), `next.config.ts` (`microphone=(self)` sous `/admin` : `microphone=()` bloquait aussi la dictée sur l'appareil), `docs/PRODUCTION.md` (événements, en-tête), `.claude/skills/verify/SKILL.md` (flux du repli)
 - **À modifier** : `docs/DESIGN.md` (`Attachment` rangé dans sa famille à son installation), `docs/PRODUCTION.md` (événements du journal, route d'envoi des pièces), `.claude/skills/verify/SKILL.md` (flux de l'assistant)
 
 ## Architecture approach
@@ -90,9 +90,9 @@ Hors de ce dépôt :
 - **Suppression** : `ConfirmDeleteDialog` (`docs/DESIGN.md` § Overlays, maquette `delete-conversation`), titre tronqué ; le tour actif s'arrête d'abord, puis la conversation part avec ses tours ; toast « Conversation supprimée » ; ouverte dans la fenêtre, celle-ci repart vide. `agent-os` n'ayant pas de route de suppression, sa session s'efface à sa propre purge, 30 jours après la dernière activité
 - **Expiration** (BRAINSTORM, Feature 4 ; Traitement 7) : une conversation dont le dernier message a 30 jours ou plus sort de la liste et ne se reprend plus ; elle est supprimée à la lecture suivante de la liste ou d'une conversation, comme les candidats échus du `01`. Un envoi sur une conversation échue est refusé (« Cette conversation a expiré »), la fenêtre repart vide
 - **Trombone** (tâche conditionnelle, contrat du spec `pieces-jointes-des-sessions/01` d'`agent-os`) : bouton « Joindre un fichier » de la saisie, fichiers en `Attachment` `sm` dans l'addon `block-start` (« Retirer <nom> ») ; contrôle avant envoi : PDF, PNG, JPEG, GIF, WebP, `.md`, `.txt`, `.csv`, 32 Mio au plus, 5 pièces au plus par message ; envoi par la route `POST /admin/api/attachments` sous session admin (corps brut relayé vers `POST /attachments`, nom en `Content-Disposition`), état `uploading` puis `done`, `error` avec la raison (413, 415, refus du contrôle) ; 409 `attachment_unavailable` à l'envoi du message (pièce d'un tour en échec, déjà liée) : « Une pièce jointe n'est plus disponible : joignez-la de nouveau », pièce retirée de la saisie, texte gardé ; `attachments` ajouté au message, noms gardés dans le tour. Une pièce envoyée puis retirée reste orpheline chez `agent-os`, qui la purge après un jour
-- **Repli de la dictée** (tâche conditionnelle) : quand la dictée sur l'appareil est indisponible, le micro devient actif sur le provider de streaming, le navigateur lui envoyant l'audio avec un token éphémère obtenu par le serveur ; contrat à fixer (§ Open questions)
+- **Repli de la dictée** (tâche conditionnelle, contrat de `POST /transcriptions` d'`agent-os`) : quand la sonde de la dictée sur l'appareil répond « indisponible », ou qu'une erreur fatale la coupe, le micro enregistre le message par `MediaRecorder` (`audio/webm;codecs=opus`, 64 kbit/s, arrêt automatique à 120 s) ; au second clic, l'enregistrement part à `POST /admin/api/transcriptions` sous session admin (corps brut relayé vers `agent-os`, 2 Mio au plus, attente de 90 s pour les 75 s d'`agent-os`, sans nouvel essai), le micro désactivé montre la roue du chargement, puis le texte s'écrit à la suite de la saisie comme la dictée locale ; texte vide (silence) : rien d'écrit. 503 `transcription_unavailable` : toast « Dictée indisponible pour le moment », repli coupé jusqu'au rechargement ; tout autre échec : toast « Transcription impossible, réessayez » ; micro refusé ou interdit par la page : toast « Micro inaccessible », pour la dictée sur l'appareil comme pour le repli. Une frappe ou un envoi abandonne la dictée en cours, enregistrement et requête compris. Chrome seul (décision du propriétaire)
 - **Journal** (`.claude/rules/pino/usage.md`) : `assistant:message_sent` (conversation, run, `newSession`), `assistant:turn_settled` (issue), `assistant:turn_stopped`, `assistant:conversation_deleted`, `assistant:conversations_expired` (compte), jamais le texte d'un message ni le nom d'une pièce
-- **Données personnelles**, faits à porter au registre (Traitement 7), à la politique de confidentialité et à l'AIPD par la session qui les tient : messages et réponses de l'assistant, porteurs de données de leads, et noms des pièces jointes enregistrés dans la base du portfolio, supprimés 30 jours après le dernier message ou par le propriétaire ; contenu des pièces remis à `agent-os` puis à Anthropic, destinataires déjà inscrits ; provider du repli de la dictée, nouveau destinataire de l'audio, à inscrire avec sa tâche
+- **Données personnelles**, faits à porter au registre (Traitement 7), à la politique de confidentialité et à l'AIPD par la session qui les tient : messages et réponses de l'assistant, porteurs de données de leads, et noms des pièces jointes enregistrés dans la base du portfolio, supprimés 30 jours après le dernier message ou par le propriétaire ; contenu des pièces remis à `agent-os` puis à Anthropic, destinataires déjà inscrits ; audio du repli de la dictée relayé en mémoire à `agent-os`, puis OpenRouter et Mistral (point d'accès ZDR), sans stockage, inscrit au registre avec sa tâche
 - **Rules** : `.claude/rules/prisma/data-modeling.md`, `.claude/rules/prisma/schema-migrations.md`, `.claude/rules/nextjs/server-actions.md`, `.claude/rules/nextjs/server-actions-security.md`, `.claude/rules/nextjs/data-fetching.md`, `.claude/rules/nextjs/server-client-components.md`, `.claude/rules/react/components.md`, `.claude/rules/react/hooks.md`, `.claude/rules/shadcn-ui/admin.md`, `.claude/rules/shadcn-ui/admin-textes.md`, `.claude/rules/shadcn-ui/components.md`, `.claude/rules/tailwind/conventions.md`, `.claude/rules/design/claude-design.md`, `.claude/rules/zod/schemas.md`, `.claude/rules/typescript/conventions.md`, `.claude/rules/pino/usage.md`, `.claude/rules/vitest/setup.md`, `.claude/rules/vitest/mocks-assertions.md`
 
 ## Acceptance criteria
@@ -158,6 +158,12 @@ Hors de ce dépôt :
 **THEN** la pièce passe en envoi puis terminée, le message part avec son identifiant et le tour garde son nom
 **AND** un fichier de 40 Mio ou un `.docx` est refusé avant l'envoi, la pièce en erreur avec sa raison
 
+### Scénario 12 : repli de la dictée (tâche du repli)
+**GIVEN** un Chrome sans dictée sur l'appareil et `POST /transcriptions` d'`agent-os` en production
+**WHEN** le propriétaire tape « Note : », clique le micro, dicte « relancer Acme lundi » puis reclique
+**THEN** le micro passe enfoncé, puis désactivé avec la roue du chargement, et la saisie devient « Note : relancer Acme lundi »
+**AND** une transcription non configurée affiche « Dictée indisponible pour le moment » et laisse le micro désactivé avec l'infobulle « Dictée indisponible »
+
 ## Tests à écrire
 
 ### Unit
@@ -193,6 +199,10 @@ Hors de ce dépôt :
   - suppression d'une conversation dont un tour est actif : `stopRun` puis suppression
 - `src/app/admin/(protected)/api/attachments/route.test.ts` (tâche du trombone) :
   - 401 sans session ; corps et nom relayés ; 413 et 415 d'`agent-os` rendus avec leur raison
+- `src/app/admin/(protected)/api/transcriptions/route.test.ts` (tâche du repli) :
+  - 401 sans session ; enregistrement relayé et texte rendu ; 503 d'`agent-os` rendu « indisponible » sans erreur au journal ; autres refus et `agent-os` injoignable rendus « échec », refus journalisé ; taille au-delà de 2 Mio, absente ou illisible refusée sans appel ; dictée annulée en 499 sans erreur
+- `src/server/agent-os/client.integration.test.ts` (tâche du repli) :
+  - `transcribeAudio` : corps brut en `audio/webm` avec sa longueur, texte rendu ; 503 lu comme `transcription_unavailable`
 
 ## Edge cases
 
@@ -219,7 +229,3 @@ Hors de ce dépôt :
 - ADR-013 d'`agent-os` : les messages vivent côté portfolio ; C en ferait `agent-os` la source
 - Spec `assistant-interne/01` d'`agent-os` : le message de l'assistant est la suite des événements `text`, rejoués après coupure, que le portfolio assemble
 - Une seule écriture par tour, le relais reste générique
-
-## Open questions
-
-- [ ] Repli de la dictée : provider (Soniox ou Deepgram), route d'`agent-os` qui rend le token éphémère créé par `ai-kit`, format et durée du token, critère de bascule, destinataire à inscrire au registre ; à fixer avec la feature « Transcription audio » d'`ai-kit` et la route d'`agent-os`, puis la tâche du repli s'adapte

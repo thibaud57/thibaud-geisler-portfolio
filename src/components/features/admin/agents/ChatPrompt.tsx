@@ -1,7 +1,7 @@
 "use client"
 
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
-import { ArrowUpIcon, MicIcon, OctagonX, PaperclipIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, Loader2Icon, MicIcon, OctagonX, PaperclipIcon, XIcon } from "lucide-react"
 
 import {
   Attachment,
@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils"
 
 import { AttachmentIcon } from "./AttachmentIcon"
 import { FocusableTooltip } from "./FocusableTooltip"
-import { useDictation } from "./use-dictation"
+import { useDictation, type DictationState } from "./use-dictation"
 
 export interface PromptAttachments {
   readonly items: readonly PromptAttachment[]
@@ -52,7 +52,13 @@ interface Props {
 const ROUND_BUTTON = "rounded-full"
 const SUBMIT_BUTTON = cn(ROUND_BUTTON, "ml-auto")
 
-const DICTATION_UNAVAILABLE = "Dictée sur l'appareil indisponible dans ce navigateur"
+const DICTATION_UNAVAILABLE = "Dictée indisponible"
+const DICTATION_LABELS = {
+  unavailable: "Dicter un message",
+  idle: "Dicter un message",
+  listening: "Arrêter la dictée",
+  transcribing: "Transcription en cours",
+} as const satisfies Record<DictationState, string>
 
 function PromptAttachmentItem({
   item,
@@ -109,13 +115,22 @@ export function ChatPrompt({
     if (dictationBase.current !== null) setText(withTranscript(dictationBase.current, transcript))
   })
   const listening = dictation.state === "listening"
+  const transcribing = dictation.state === "transcribing"
+  const dictationLabel = DICTATION_LABELS[dictation.state]
 
   const message = text.trim()
   const items = attachments?.items ?? []
   // Un dépôt en cours retient l'envoi : le message partirait sans la pièce
   const uploading = !textOnly && items.some((item) => item.state === "uploading")
   const hasContent = message !== "" || (!textOnly && items.some((item) => item.state === "done"))
-  const canSend = !disabled && !sending && !uploading && hasContent && onStop === undefined
+  // Une transcription en cours retient l'envoi : le message partirait sans la dictée
+  const canSend =
+    !disabled &&
+    !sending &&
+    !uploading &&
+    dictation.state !== "transcribing" &&
+    hasContent &&
+    onStop === undefined
 
   const toggleDictation = () => {
     if (!listening) dictationBase.current = text
@@ -124,7 +139,7 @@ export function ChatPrompt({
 
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     // Une frappe pendant la dictée reprend la main : la voix réécrirait sinon par-dessus
-    if (listening) dictation.toggle()
+    dictation.cancel()
     dictationBase.current = null
     setText(event.target.value)
   }
@@ -132,7 +147,7 @@ export function ChatPrompt({
   const send = async () => {
     if (!canSend) return
     dictationBase.current = null
-    if (listening) dictation.toggle()
+    dictation.cancel()
     setSending(true)
     try {
       if (await onSend(message)) setText("")
@@ -162,12 +177,13 @@ export function ChatPrompt({
         ROUND_BUTTON,
         "aria-pressed:bg-accent aria-pressed:text-primary aria-pressed:hover:bg-accent aria-pressed:hover:text-primary dark:aria-pressed:bg-accent dark:aria-pressed:hover:bg-accent",
       )}
-      aria-label={listening ? "Arrêter la dictée" : "Dicter un message"}
+      aria-label={dictationLabel}
       aria-pressed={listening}
-      disabled={disabled || dictation.state === "unavailable"}
+      aria-busy={transcribing}
+      disabled={disabled || transcribing || dictation.state === "unavailable"}
       onClick={toggleDictation}
     >
-      <MicIcon />
+      {transcribing ? <Loader2Icon className="animate-spin" /> : <MicIcon />}
     </InputGroupButton>
   )
 

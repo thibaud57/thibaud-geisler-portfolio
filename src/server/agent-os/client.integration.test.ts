@@ -16,6 +16,7 @@ import {
   sendRunMessage,
   startConversation,
   stopRun,
+  transcribeAudio,
   uploadAttachment,
 } from "./client"
 
@@ -26,6 +27,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 const CONVERSATION_ID = "5c1d9a40-7e2b-4a8f-b3d6-2f9e8c4a1d77"
 
 const fake = installFakeAgentOs(config)
+
+const bodyOf = (text: string) => new Blob([text]).stream()
 
 describe("createRun", () => {
   it("tells a replayed idempotency key from a new run", async () => {
@@ -345,7 +348,6 @@ describe("conversations", () => {
 describe("uploadAttachment", () => {
   const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
   const CONTENT = "%PDF-1.4 fiche Acme"
-  const bodyOf = (text: string) => new Blob([text]).stream()
 
   it("sends the raw body with the file name encoded in Content-Disposition", async () => {
     fake.reply("POST", "/attachments", {
@@ -388,6 +390,42 @@ describe("uploadAttachment", () => {
     expect(result).toEqual({
       ok: false,
       error: { code: "rejected", status: 413, reason: "attachment_too_large", requestId: null },
+    })
+  })
+})
+
+describe("transcribeAudio", () => {
+  const AUDIO = "webm-opus-dictee"
+
+  it("sends the raw recording as WebM and returns the text", async () => {
+    fake.reply("POST", "/transcriptions", { status: 200, body: { text: "Relancer Acme lundi" } })
+
+    const result = await transcribeAudio(bodyOf(AUDIO), AUDIO.length)
+
+    expect(result).toEqual({ ok: true, value: { text: "Relancer Acme lundi" } })
+    expect(fake.requests.at(-1)).toMatchObject({
+      authorization: `Bearer ${FAKE_TOKEN}`,
+      body: AUDIO,
+      headers: { "content-type": "audio/webm", "content-length": String(AUDIO.length) },
+    })
+  })
+
+  it("reads an unconfigured transcription as its reason", async () => {
+    fake.reply("POST", "/transcriptions", {
+      status: 503,
+      body: { code: "transcription_unavailable", request_id: "req-1" },
+    })
+
+    const result = await transcribeAudio(bodyOf(AUDIO), AUDIO.length)
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "rejected",
+        status: 503,
+        reason: "transcription_unavailable",
+        requestId: "req-1",
+      },
     })
   })
 })

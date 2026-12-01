@@ -10,6 +10,7 @@ import type {
   MessageIn,
   RunCreate,
   StopOut,
+  TranscriptionOut,
 } from "@/generated/agent-os/types.gen"
 import {
   zAttachmentOut,
@@ -19,8 +20,10 @@ import {
   zRunOut,
   zRunPage,
   zStopOut,
+  zTranscriptionOut,
 } from "@/generated/agent-os/zod.gen"
 import { contentDispositionOf } from "@/lib/assistant/attachments"
+import { TRANSCRIPTION_CONTENT_TYPE } from "@/lib/assistant/transcription"
 import { logger } from "@/lib/logger"
 import { fail, ok } from "@/server/result"
 
@@ -29,6 +32,8 @@ import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult
 export const AGENT_OS_TIMEOUT_MS = 10_000
 // Le corps est relayé au rythme où le navigateur l'envoie : 32 Mio sur une connexion lente dépassent de loin 10 s
 const ATTACHMENT_UPLOAD_TIMEOUT_MS = 5 * 60_000
+// agent-os attend jusqu'à 75 s la réponse du modèle : la marge couvre l'envoi des 2 Mio
+const TRANSCRIPTION_TIMEOUT_MS = 90_000
 
 // Signatures réseau d'undici : `fetch failed` (connexion, DNS ou redirection refusée, porte une `cause`) et `terminated`
 // (corps coupé). Tout autre `TypeError` est une erreur de programmation et remonte.
@@ -146,6 +151,7 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
   201: zAgentOsRun.transform((run) => ({ run, created: true })),
 }
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
+const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
   200: zHealthOut.transform(() => ({ up: true, stopped: [] })),
   503: zHealthDownOut.transform(({ stopped }) => ({ up: false, stopped })),
@@ -196,22 +202,50 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
 
 export const getHealth = () => call("GET", "/health", HEALTH)
 
-/** Relaie le corps brut d'un fichier sans le lire en mémoire ; agent-os le borne et le type lui-même. */
-export async function uploadAttachment(
+// Corps brut relayé en flux, sans passer en mémoire ; agent-os le borne et le type lui-même.
+async function relayBody<T>(
+  path: string,
   body: ReadableStream<Uint8Array>,
-  file: { name: string; size: number },
-): Promise<AgentOsResult<AttachmentOut>> {
+  headers: Record<string, string>,
+  timeoutMs: number,
+  accepted: Accepted<T>,
+): Promise<AgentOsResult<T>> {
   // `duplex` est exigé par le fetch de Node pour un corps en flux, mais absent du `RequestInit` de la lib DOM
   const init: RequestInit & { readonly duplex: "half" } = {
     method: "POST",
     body,
     duplex: "half",
-    headers: {
+    headers,
+    signal: AbortSignal.timeout(timeoutMs),
+  }
+  return readResponse(path, await agentOsFetch(path, init), accepted)
+}
+
+export const uploadAttachment = (
+  body: ReadableStream<Uint8Array>,
+  file: { name: string; size: number },
+): Promise<AgentOsResult<AttachmentOut>> =>
+  relayBody(
+    "/attachments",
+    body,
+    {
       "Content-Type": "application/octet-stream",
       "Content-Disposition": contentDispositionOf(file.name),
       "Content-Length": String(file.size),
     },
-    signal: AbortSignal.timeout(ATTACHMENT_UPLOAD_TIMEOUT_MS),
-  }
-  return readResponse("/attachments", await agentOsFetch("/attachments", init), ATTACHMENT)
-}
+    ATTACHMENT_UPLOAD_TIMEOUT_MS,
+    ATTACHMENT,
+  )
+
+/** Ne jamais rejouer : une transcription expirée a pu être facturée. */
+export const transcribeAudio = (
+  body: ReadableStream<Uint8Array>,
+  size: number,
+): Promise<AgentOsResult<TranscriptionOut>> =>
+  relayBody(
+    "/transcriptions",
+    body,
+    { "Content-Type": TRANSCRIPTION_CONTENT_TYPE, "Content-Length": String(size) },
+    TRANSCRIPTION_TIMEOUT_MS,
+    TRANSCRIPTION,
+  )

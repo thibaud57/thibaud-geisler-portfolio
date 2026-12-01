@@ -626,28 +626,23 @@ git add src/server/agent-os src/app/admin src/lib/assistant src/lib/schemas/assi
 git commit -m "feat(assistant): attach files to an assistant message"
 ```
 
-### Task 13: Repli de la dictée (après ai-kit et agent-os, contrat à adapter)
+### Task 13: Repli de la dictée (après `POST /transcriptions` d'agent-os v1.3.0 en production)
 
 **Files:**
-- Modify: `src/components/features/admin/agents/use-dictation.ts` ; autres fichiers à fixer avec le contrat
+- Create: `src/lib/assistant/transcription.ts`, `src/lib/assistant/fetch-failure.ts`, `src/lib/schemas/content-length.ts`, `src/app/admin/(protected)/api/transcriptions/route.ts`, `route.test.ts`, `src/components/features/admin/agents/use-recorded-dictation.ts`
+- Modify: `src/server/agent-os/openapi.json`, `src/server/agent-os/client.ts`, `client.integration.test.ts`, `src/components/features/admin/agents/use-dictation.ts`, `ChatPrompt.tsx`, `src/components/features/admin/assistant/use-prompt-attachments.ts`, `src/app/admin/(protected)/api/attachments/route.ts`, `docs/VERSIONS.md`, `docs/PRODUCTION.md`, `docs/DESIGN.md`, `docs/registre-traitements.md`, `.claude/skills/verify/SKILL.md`, `next.config.ts`
 
 **Interfaces:**
-- Consumes : contrat ouvert du spec (§ Open questions) : provider de streaming, route d'`agent-os` qui rend le token éphémère créé par `ai-kit`, format et durée du token, critère de bascule
-- Produces : `useDictation` garde sa signature ; l'état `unavailable` ne vaut plus que sans dictée sur l'appareil ni repli
+- Consumes : `POST /transcriptions` d'`agent-os` (corps brut `audio/webm`, 2 Mio au plus, 200 `TranscriptionOut { text }`, 503 `transcription_unavailable`, 502 `transcription_failed`, 413, 415, réponse jusqu'à 75 s)
+- Produces : `transcribeAudio(body, size)` ; `POST /admin/api/transcriptions` → `{ ok: true, text } | { ok: false, failure: "unavailable" | "failed" }` ; `useDictation` rend `{ state, toggle, cancel }`, `state` gagne `transcribing`
 
-> **Placeholder à adapter** : cette tâche se réécrit (fichiers, interfaces, tests, étapes) une fois la feature « Transcription audio » d'`ai-kit` et la route du token d'`agent-os` écrites, et l'Open question du spec tranchée. Ce qui suit n'est que sa trame.
-
-- [ ] **Step 1: Vérifier le prérequis** : la feature d'`ai-kit` et la route d'`agent-os` sont livrées, l'Open question du spec est tranchée. Sinon, la tâche s'arrête et le dit au propriétaire
-
-- [ ] **Step 2: Réécrire cette tâche et le spec** avec le contrat retenu (route serveur qui obtient le token, connexion du navigateur au provider, texte provisoire écrit dans le champ comme la dictée locale), puis la faire valider par le propriétaire
-
-- [ ] **Step 3: Implémenter et tester** selon la tâche réécrite
-
-- [ ] **Step 4: Porter au registre** le nouveau destinataire de l'audio, par la session qui tient le registre
-
+- [x] **Step 1: Vérifier le prérequis** : v1.3.0 d'`agent-os` en production (message de sa session, 2026-12-01)
+- [x] **Step 2: Rafraîchir la copie du contrat** hors ligne (`docs/VERSIONS.md`), puis `pnpm generate:agent-os`
+- [x] **Step 3: Écrire les tests de la route et du client**, puis la route, `transcribeAudio` et le repli `useRecordedDictation` branché derrière la sonde de la dictée sur l'appareil
+- [x] **Step 4: Porter au registre** le relais de l'audio vers OpenRouter puis Mistral (Traitement 7), les événements au journal (`docs/PRODUCTION.md`)
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/components/features/admin/agents
-git commit -m "feat(assistant): fall back to a streaming dictation provider"
+git add <fichiers de la tâche>
+git commit -m "feat(assistant): repli de la dictée par enregistrement transcrit par agent-os"
 ```

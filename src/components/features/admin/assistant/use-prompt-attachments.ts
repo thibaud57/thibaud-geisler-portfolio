@@ -8,19 +8,13 @@ import {
   contentDispositionOf,
   type PromptAttachment,
 } from "@/lib/assistant/attachments"
+import { isBrowserFetchFailure } from "@/lib/assistant/fetch-failure"
 
 const UPLOAD_PATH = "/admin/api/attachments"
 // Réseau coupé ou réponse illisible (session expirée, page d'erreur) : la route n'a pas pu dire pourquoi
 const UPLOAD_FAILED_REASON = "Envoi impossible, réessayez"
 
 type UploadOutcome = { readonly id: string } | { readonly reason: string }
-
-// Abandon (pièce retirée), réseau coupé ou corps illisible : le refus ne s'affiche que si la pièce est encore là.
-// Toute autre erreur est un défaut du code : elle remonte.
-const isUploadFailure = (err: unknown): boolean =>
-  (err instanceof DOMException && err.name === "AbortError") ||
-  err instanceof TypeError ||
-  err instanceof SyntaxError
 
 async function sendFile(file: File, signal: AbortSignal): Promise<UploadOutcome> {
   try {
@@ -34,7 +28,8 @@ async function sendFile(file: File, signal: AbortSignal): Promise<UploadOutcome>
     if (!parsed.success) return { reason: UPLOAD_FAILED_REASON }
     return parsed.data.ok ? { id: parsed.data.id } : { reason: parsed.data.reason }
   } catch (err) {
-    if (!isUploadFailure(err)) throw err
+    // Pièce retirée : le refus ne s'affiche que si la pièce est encore là
+    if (!isBrowserFetchFailure(err)) throw err
     return { reason: UPLOAD_FAILED_REASON }
   }
 }

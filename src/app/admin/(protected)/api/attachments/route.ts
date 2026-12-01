@@ -1,5 +1,3 @@
-import * as z from "zod"
-
 import {
   ATTACHMENT_LIMITS,
   ATTACHMENT_TOO_LARGE_REASON,
@@ -9,15 +7,13 @@ import {
 } from "@/lib/assistant/attachments"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
+import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { classifyJobError, INVALID_REQUEST_MESSAGE } from "@/server/actions/agent-jobs.types"
 import { uploadAttachment } from "@/server/agent-os/client"
 import type { AgentOsError } from "@/server/agent-os/errors"
 
 const log = logger.child({ route: "/admin/api/attachments" })
 
-// Contrôlé avant conversion : `z.coerce.number` lirait un en-tête absent comme 0, la borne de taille passerait et
-// agent-os recevrait une longueur fausse pour un corps non vide
-const contentLengthSchema = z.string().regex(/^\d+$/).transform(Number)
 const LENGTH_REQUIRED_REASON = "Taille du fichier absente ou illisible"
 
 const reply = (body: AttachmentUploadResponse, status: number): Response =>

@@ -1,6 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState } from "react"
+import { toast } from "sonner"
+
+import { MICROPHONE_UNAVAILABLE_TOAST } from "@/lib/assistant/transcription"
+
+import { useRecordedDictation } from "./use-recorded-dictation"
 
 // `SpeechRecognition.available`, `install` et `processLocally` sont expérimentaux : lib.dom ne
 // les déclare pas, seuls les événements y sont typés.
@@ -50,7 +55,17 @@ declare global {
   }
 }
 
-export type DictationState = "unavailable" | "idle" | "listening"
+export type DictationState = "unavailable" | "idle" | "listening" | "transcribing"
+
+export interface Dictation {
+  readonly state: DictationState
+  readonly toggle: () => void
+  /** Abandonne la dictée en cours sans écrire son texte. */
+  readonly cancel: () => void
+}
+
+// `probing` : la sonde de la dictée sur l'appareil n'a pas encore répondu
+type OnDeviceState = Exclude<DictationState, "transcribing"> | "probing"
 
 const LANG = "fr-FR"
 const QUERY: OnDeviceQuery = { langs: [LANG], processLocally: true }
@@ -84,11 +99,12 @@ interface Session {
   readonly listeners: AbortController
 }
 
-export function useDictation(onText: (text: string) => void): {
-  state: DictationState
+function useOnDeviceDictation(onText: (text: string) => void): {
+  state: OnDeviceState
   toggle: () => void
+  cancel: () => void
 } {
-  const [state, setState] = useState<DictationState>("unavailable")
+  const [state, setState] = useState<OnDeviceState>("probing")
   const onTextRef = useRef(onText)
   const speechRef = useRef<OnDeviceSpeech | undefined>(undefined)
   const availabilityRef = useRef<Exclude<Availability, "unavailable">>("available")
@@ -108,24 +124,33 @@ export function useDictation(onText: (text: string) => void): {
 
   useEffect(() => {
     const speech = resolveOnDeviceSpeech()
-    if (!speech) return undefined
     let ignore = false
-    // Une sonde qui échoue vaut « capacité indisponible » : le micro reste grisé, rien à signaler.
-    void speech
-      .available()
-      .catch((): Availability => "unavailable")
-      .then((availability) => {
-        if (ignore || availability === "unavailable") return
-        speechRef.current = speech
-        availabilityRef.current = availability
-        setState("idle")
-      })
+    // Une sonde qui échoue vaut « capacité indisponible » : le repli prend la main, rien à signaler.
+    const probe = speech
+      ? speech.available().catch((): Availability => "unavailable")
+      : Promise.resolve<Availability>("unavailable")
+    void probe.then((availability) => {
+      if (ignore) return
+      if (!speech || availability === "unavailable") {
+        setState("unavailable")
+        return
+      }
+      speechRef.current = speech
+      availabilityRef.current = availability
+      setState("idle")
+    })
     return () => {
       ignore = true
       speechRef.current = undefined
       closeSession()
     }
   }, [closeSession])
+
+  // Une erreur fatale a pu retirer la capacité pendant la session : le repli prend alors la main
+  const settle = () => {
+    closeSession()
+    setState(speechRef.current ? "idle" : "unavailable")
+  }
 
   const listen = (speech: OnDeviceSpeech) => {
     const recognition = speech.create()
@@ -150,17 +175,11 @@ export function useDictation(onText: (text: string) => void): {
         if (event.error === "language-not-supported" || event.error === "service-not-allowed") {
           speechRef.current = undefined
         }
+        if (event.error === "not-allowed") toast.error(MICROPHONE_UNAVAILABLE_TOAST)
       },
       options,
     )
-    recognition.addEventListener(
-      "end",
-      () => {
-        closeSession()
-        setState(speechRef.current ? "idle" : "unavailable")
-      },
-      options,
-    )
+    recognition.addEventListener("end", settle, options)
 
     recognition.start()
     sessionRef.current = { recognition, listeners }
@@ -202,5 +221,21 @@ export function useDictation(onText: (text: string) => void): {
     }
   }
 
-  return { state, toggle }
+  const cancel = () => {
+    if (sessionRef.current) settle()
+  }
+
+  return { state, toggle, cancel }
+}
+
+/**
+ * Dictée sur l'appareil quand le navigateur la garantit locale, sinon repli par enregistrement transcrit par
+ * agent-os. Le repli attend la fin de la sonde : un clic plus tôt enregistrerait alors que l'appareil sait dicter.
+ */
+export function useDictation(onText: (text: string) => void): Dictation {
+  const onDevice = useOnDeviceDictation(onText)
+  const recorded = useRecordedDictation(onText, onDevice.state === "unavailable")
+  // Pendant la sonde, le repli est inerte (`enabled` faux) : il tient lieu de micro indisponible
+  if (onDevice.state === "probing" || onDevice.state === "unavailable") return recorded
+  return { state: onDevice.state, toggle: onDevice.toggle, cancel: onDevice.cancel }
 }
