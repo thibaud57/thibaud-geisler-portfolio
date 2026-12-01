@@ -317,10 +317,6 @@ function checkRules(p: Prepared, issues: Issue[]): void {
     if (data.side === "ESN" && opportunityEsn.get(record.opportunityKey) === null) {
       fail(issues, "interviews", record.key, "mené par l'ESN d'une opportunité sans ESN")
     }
-    // Notion ne porte pas l'issue par entretien : la reprise ne doit jamais en inventer une.
-    if (data.outcome !== null) {
-      fail(issues, "interviews", record.key, "outcome renseigné : jamais inventé à la reprise")
-    }
   }
 
   for (const { record, data } of p.signals) {
@@ -371,8 +367,7 @@ export function prepare(file: ImportFile): { prepared: Prepared; issues: Issue[]
       file.prospectingActions,
       prospectingActionSchema,
       issues,
-      // Notion ne garde pas le texte d'une réponse
-      (r) => ({ personId: r.personKey, reply: "" }),
+      (r) => ({ personId: r.personKey }),
     ),
     opportunities: parseEach(
       "opportunities",
