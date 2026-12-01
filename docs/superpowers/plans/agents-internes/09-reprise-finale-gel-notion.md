@@ -39,7 +39,9 @@
 
 - [ ] **Step 1: Point de reprise (propriétaire)** : bases Entreprises, Leads & Opportunités, Actions Prospection, Reviews Hebdo, Contacts & Relations et Suivi Entretiens verrouillées dans Notion, automatisations coupées ; Entreprises n'accepte plus que la création d'un client ; date du gel notée dans `~/reprise-notion/releve.md`
 
-- [ ] **Step 2: Vérifier l'accès Notion de la session** : le MCP du plugin Notion répond (`notion-fetch` d'une base gelée) et `notion-query` est reconnecté ; sinon arrêt, le propriétaire le reconnecte (`/mcp`)
+- [ ] **Step 2: Vérifier l'accès Notion de la session** : `notion-fetch` d'une base gelée répond et `notion-query-data-sources` rend ses fiches, sinon arrêt, le propriétaire reconnecte le plugin (`/mcp`) ; les six bases portent la propriété « Dernière modification »
+
+- [ ] **Step 3: Relevé d'avant l'export** : compte et plus récente « Dernière modification » de chaque base (`notion-query-data-sources`, mode `sql`, une requête par base), notés dans `~/reprise-notion/releve.md` ; le quota de ce mode, partagé par tout l'espace de travail, ne couvre pas deux relevés de suite : les espacer d'une heure
 
 ### Task 2: Script remis au schéma du jour et simulation
 
@@ -108,7 +110,7 @@ Expected: mêmes comptes que le relevé de la production
 
 **Files:** aucun dans le dépôt (`~/reprise-notion/`)
 
-- [ ] **Step 1: Export (session)** : six bases gelées lues par le MCP comme au `20` (propriétés par requête, corps par `notion-fetch`), `reprise.json` au format de `ImportFile`, `releve.md` des points à trancher
+- [ ] **Step 1: Export (session)** : six bases gelées lues par le MCP : propriétés par `notion-query-data-sources` en mode `view` sur une vue enregistrée sans filtre (100 fiches par page, suite par `next_cursor`, hors quota) ; `createdTime` de chaque fiche par le mode `sql` (une requête par base, sous quota) ; corps par `notion-fetch` ; `reprise.json` au format de `ImportFile`, `releve.md` des points à trancher ; relevé de la Task 1 refait après l'export, un écart renvoyant à l'export
 
 - [ ] **Step 2: Point de reprise (propriétaire)** : noms des personnes opposées sans email ni LinkedIn lus dans le journal privé des demandes RGPD et donnés à la session, qui exclut leurs fiches (`excludedPersonKeys`, raison `journal`) ; aucune écriture de ces noms hors de `~/reprise-notion/`
 
@@ -119,7 +121,7 @@ Expected: aucune erreur de validation ; `Issue` et exclusions reportées au rele
 
 - [ ] **Step 4: Point de reprise (propriétaire)** : réponses au relevé ligne à ligne, reportées dans le JSON par la session ; simulation rejouée sans point ouvert
 
-- [ ] **Step 5: Écrire**
+- [ ] **Step 5: Écrire**, le relevé de la Task 1 relu une dernière fois et inchangé
 
 Run: `just reprise-notion ~/reprise-notion/reprise.json --write`
 Expected: écriture faite, logos des nouvelles entreprises récupérés ou listés en échec
