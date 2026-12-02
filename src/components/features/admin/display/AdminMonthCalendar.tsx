@@ -30,8 +30,9 @@ export function AdminMonthCalendar<TData>(props: Props<TData>) {
       // Fuseau fixé : le rendu serveur (UTC) et le navigateur placeraient sinon les puces sur des jours différents près de minuit.
       timeZone={TIME_ZONE}
       classNames={CALENDAR_CLASS_NAMES}
-      scrollMode="page"
-      className="overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
+      // Le mois tient dans l'écran ; une case pleine passe en « +N ».
+      scrollMode="contained"
+      className="h-[calc(100svh-(--spacing(49)))] min-h-120 overflow-hidden rounded-xl bg-card text-card-foreground ring-1 ring-foreground/10"
     >
       <EventCalendarNav showViewSwitcher={false} />
       <EventCalendarContent />

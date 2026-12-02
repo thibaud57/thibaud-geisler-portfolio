@@ -20,6 +20,7 @@ import {
 import { enumBadge } from "@/components/features/admin/display/badges"
 import { DeleteCompanyDialog } from "@/components/features/admin/companies/DeleteCompanyDialog"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
+import { companyBadges } from "@/components/features/admin/display/record-links"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { useSignalDetail } from "@/components/features/admin/signals/use-signal-detail"
 import {
@@ -140,7 +141,7 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
       header: COMPANY_FIELD_LABELS.endClients,
       width: COMPANY_COLUMN_WIDTHS.endClients,
       ...hideableColumn(visibleByDefault, "endClients"),
-      cell: (company) => <BadgeList labels={company.endClients} noun="clients" />,
+      cell: (company) => <BadgeList labels={companyBadges(company.endClients)} noun="clients" />,
     },
     {
       key: "legalEntity",
@@ -215,7 +216,6 @@ interface Props {
   companies: readonly AdminCompany[]
   lastRuns: Readonly<Record<string, LastRun>>
   view: CompanyView
-  initialDetailId?: string
 }
 
 const launchKeys = createIdempotencyKeys()
@@ -225,7 +225,7 @@ const companyName = (company: AdminCompany) => company.name
 const enrichCompany = (company: AdminCompany, idempotencyKey: string) =>
   launchCompanyJob(ENRICH_COMPANY_JOB, company.id, idempotencyKey)
 
-export function CompaniesTable({ companies, lastRuns, view, initialDetailId }: Props) {
+export function CompaniesTable({ companies, lastRuns, view }: Props) {
   const router = useRouter()
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
@@ -271,7 +271,6 @@ export function CompaniesTable({ companies, lastRuns, view, initialDetailId }: P
 
   const { open, dialog, closeThen } = useRowDetail({
     rows: companies,
-    initialDetailId,
     build: buildDetail,
     onClose: reset,
   })

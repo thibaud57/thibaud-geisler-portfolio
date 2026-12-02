@@ -69,6 +69,15 @@ export async function findAllProjectsForAdmin() {
   })
 }
 
+export async function findProjectAssetTargets() {
+  return prisma.project.findMany({
+    select: { id: true, titleFr: true, slug: true, type: true },
+    orderBy: { titleFr: "asc" },
+  })
+}
+
+export type ProjectAssetTarget = Awaited<ReturnType<typeof findProjectAssetTargets>>[number]
+
 export async function findProjectForAdmin(id: string) {
   return prisma.project.findUnique({
     where: { id },

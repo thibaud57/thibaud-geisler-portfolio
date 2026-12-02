@@ -10,10 +10,9 @@ import { findActionTimelinesForAdmin } from "@/server/queries/prospecting-action
 
 interface Props {
   view: LeadView
-  initialDetailId?: string
 }
 
-async function LeadsSection({ view, initialDetailId }: Props) {
+async function LeadsSection({ view }: Props) {
   // Un ajout n'est rattaché à son lead qu'une fois terminé : seule la lecture des derniers runs attend ce rattachement.
   const now = new Date()
   const settled = settleAddLeadRuns(now)
@@ -22,18 +21,10 @@ async function LeadsSection({ view, initialDetailId }: Props) {
     findActionTimelinesForAdmin(),
     settled.then(() => findLeadLastRuns(now)),
   ])
-  return (
-    <LeadsTable
-      leads={leads}
-      lastRuns={lastRuns}
-      view={view}
-      actions={actions}
-      initialDetailId={initialDetailId}
-    />
-  )
+  return <LeadsTable leads={leads} lastRuns={lastRuns} view={view} actions={actions} />
 }
 
-export function LeadsViewPage({ view, initialDetailId }: Props) {
+export function LeadsViewPage({ view }: Props) {
   const { title, subtitle } = LEAD_VIEW_PAGES[view]
 
   return (
@@ -43,7 +34,7 @@ export function LeadsViewPage({ view, initialDetailId }: Props) {
       actions={<AddLeadDialog />}
       skeletonWidths={leadSkeletonWidths(view)}
     >
-      <LeadsSection view={view} initialDetailId={initialDetailId} />
+      <LeadsSection view={view} />
     </AdminListPage>
   )
 }

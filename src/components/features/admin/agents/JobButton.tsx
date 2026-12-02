@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import type { CrmJob } from "@/generated/prisma/client"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
@@ -61,7 +62,7 @@ export function JobButton({ job, label, icon, size, lastRun, launch, target }: P
         onClick={() => void handleLaunch()}
       >
         {icon ?? <JobIcon aria-hidden data-icon="inline-start" />}
-        {label}
+        <CompactLabel>{label}</CompactLabel>
       </Button>
     )
   }
@@ -80,8 +81,8 @@ export function JobButton({ job, label, icon, size, lastRun, launch, target }: P
       }}
     >
       <StatusIcon className={RUN_STATUS_TONES[activeRun.status]} />
-      {label}
-      <span className="font-normal text-muted-foreground">· {statusLabel}</span>
+      <CompactLabel>{label}</CompactLabel>
+      <CompactLabel className="font-normal text-muted-foreground">· {statusLabel}</CompactLabel>
     </Button>
   )
 }

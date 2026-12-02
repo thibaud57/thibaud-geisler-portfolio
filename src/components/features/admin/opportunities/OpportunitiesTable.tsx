@@ -13,14 +13,19 @@ import {
   stackedLinesCell,
   truncatedCell,
 } from "@/components/features/admin/table/table-cells"
-import type { StackedLines } from "@/lib/admin/stacked-lines"
 import {
   contractBadge,
   enumBadge,
   workModeBadge,
   zoneBadge,
 } from "@/components/features/admin/display/badges"
-import { companyCell } from "@/components/features/admin/display/record-links"
+import {
+  companyCell,
+  inlineCompanyLink,
+  InlineRecordLink,
+} from "@/components/features/admin/display/record-links"
+import { StackedCell } from "@/components/features/admin/table/StackedCell"
+import { personDetailHref } from "@/lib/crm/person-links"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { DeleteOpportunityDialog } from "@/components/features/admin/opportunities/DeleteOpportunityDialog"
 import { ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
@@ -69,12 +74,27 @@ function rowActions(opportunity: AdminOpportunity) {
   )
 }
 
-// L'ESN passe sous l'apporteur qui l'a présentée ; sans apporteur, elle occupe seule la cellule.
-function referrerLines(opportunity: AdminOpportunity): StackedLines | null {
-  const esn = opportunity.intermediary?.name ?? null
-  if (opportunity.referrer)
-    return { primary: personDisplayName(opportunity.referrer), secondary: esn }
-  return esn === null ? null : { primary: esn, secondary: null }
+// L'ESN passe sous l'apporteur ; sans apporteur, elle occupe seule la cellule.
+function referrerParts({ referrer, intermediary }: AdminOpportunity) {
+  const esn = intermediary
+    ? { label: intermediary.name, link: inlineCompanyLink(intermediary) }
+    : null
+  if (!referrer) return esn ? { primary: esn, secondary: null } : null
+  const label = personDisplayName(referrer)
+  return {
+    primary: {
+      label,
+      link: <InlineRecordLink href={personDetailHref(referrer)}>{label}</InlineRecordLink>,
+    },
+    secondary: esn,
+  }
+}
+
+function referrerCell(opportunity: AdminOpportunity) {
+  const parts = referrerParts(opportunity)
+  return parts ? (
+    <StackedCell primary={parts.primary.link} secondary={parts.secondary?.link} />
+  ) : null
 }
 
 function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportunity>[] {
@@ -107,8 +127,8 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
       header: LABELS.referrerId,
       width: OPPORTUNITY_COLUMN_WIDTHS.referrer,
       ...hideableColumn(visibleByDefault, "referrer"),
-      sortValue: (opportunity) => referrerLines(opportunity)?.primary ?? "",
-      cell: (opportunity) => stackedLinesCell(referrerLines(opportunity)),
+      sortValue: (opportunity) => referrerParts(opportunity)?.primary.label ?? "",
+      cell: referrerCell,
     },
     {
       key: "client",
@@ -221,10 +241,9 @@ function buildFacets(
 interface Props {
   opportunities: readonly AdminOpportunity[]
   view: OpportunityView
-  initialDetailId?: string
 }
 
-export function OpportunitiesTable({ opportunities, view, initialDetailId }: Props) {
+export function OpportunitiesTable({ opportunities, view }: Props) {
   const router = useRouter()
 
   const build = useCallback(
@@ -234,7 +253,7 @@ export function OpportunitiesTable({ opportunities, view, initialDetailId }: Pro
       }),
     [router],
   )
-  const { open, dialog } = useRowDetail({ rows: opportunities, initialDetailId, build })
+  const { open, dialog } = useRowDetail({ rows: opportunities, build })
 
   const viewOpportunities = useMemo(
     () => opportunitiesForView(opportunities, view),

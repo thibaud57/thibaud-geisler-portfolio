@@ -45,6 +45,10 @@ export function SignalsCard({ signals, owner, canAdd }: Props) {
         onOpenChange={(open) => {
           if (!open) reset()
         }}
+        closeThen={(next) => {
+          reset()
+          window.setTimeout(next, 0)
+        }}
       />
       {formDialog}
     </>

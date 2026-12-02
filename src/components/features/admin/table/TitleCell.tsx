@@ -4,7 +4,7 @@ import { StackedCell } from "@/components/features/admin/table/StackedCell"
 
 interface Props {
   title: string
-  subtitle?: string | null
+  subtitle?: ReactNode
   mono?: boolean
   leading?: ReactNode
 }

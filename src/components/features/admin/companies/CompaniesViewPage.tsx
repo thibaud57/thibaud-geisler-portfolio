@@ -8,26 +8,18 @@ import { findCompanyLastRuns } from "@/server/queries/job-runs"
 
 interface Props {
   view: CompanyView
-  initialDetailId?: string
 }
 
-async function CompaniesSection({ view, initialDetailId }: Props) {
+async function CompaniesSection({ view }: Props) {
   const now = new Date()
   const [companies, lastRuns] = await Promise.all([
     findAllCompaniesForAdmin(),
     findCompanyLastRuns(now),
   ])
-  return (
-    <CompaniesTable
-      companies={companies}
-      lastRuns={lastRuns}
-      view={view}
-      initialDetailId={initialDetailId}
-    />
-  )
+  return <CompaniesTable companies={companies} lastRuns={lastRuns} view={view} />
 }
 
-export function CompaniesViewPage({ view, initialDetailId }: Props) {
+export function CompaniesViewPage({ view }: Props) {
   const { title, subtitle } = COMPANY_VIEW_PAGES[view]
 
   return (
@@ -37,7 +29,7 @@ export function CompaniesViewPage({ view, initialDetailId }: Props) {
       create={{ href: `${ADMIN_COMPANIES_PATH}/nouvelle`, label: "Nouvelle entreprise" }}
       skeletonWidths={companySkeletonWidths(view)}
     >
-      <CompaniesSection view={view} initialDetailId={initialDetailId} />
+      <CompaniesSection view={view} />
     </AdminListPage>
   )
 }

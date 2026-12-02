@@ -4,6 +4,7 @@ import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogo
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { DetailSection } from "@/components/features/admin/detail/DetailDialog"
 import type { Column } from "@/components/features/admin/table/DataTable"
+import { emailLine, phoneLine } from "@/components/features/admin/display/ContactLink"
 import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import {
   enumFacet,
@@ -13,6 +14,7 @@ import {
 import { zoneBadge } from "@/components/features/admin/display/badges"
 import {
   companyCell,
+  inlineCompanyLink,
   PersonRecordLink,
   RecordLink,
 } from "@/components/features/admin/display/record-links"
@@ -48,7 +50,7 @@ export function personColumns<T extends PersonRow>(
       cell: (person) => (
         <TitleCell
           title={personDisplayName(person)}
-          subtitle={person.company?.name}
+          subtitle={inlineCompanyLink(person.company)}
           leading={<CompanyLogoTile logoFilename={person.company?.logoFilename ?? null} />}
         />
       ),
@@ -72,7 +74,7 @@ export function personColumns<T extends PersonRow>(
       header: PERSON_FIELD_LABELS.email,
       width: widths.email,
       ...hideableColumn(visible, "email"),
-      cell: (person) => truncatedCell(person.email),
+      cell: (person) => emailLine(person.email),
     },
     phone: {
       key: "phone",
@@ -80,7 +82,7 @@ export function personColumns<T extends PersonRow>(
       width: widths.phone,
       className: "tabular-nums",
       ...hideableColumn(visible, "phone"),
-      cell: (person) => truncatedCell(person.phone),
+      cell: (person) => phoneLine(person.phone),
     },
     notes: {
       key: "notes",
@@ -115,8 +117,8 @@ export function personDetailSections(
     {
       title: PERSON_SECTION_TITLES.contact,
       rows: [
-        { label: PERSON_FIELD_LABELS.email, value: person.email },
-        { label: PERSON_FIELD_LABELS.phone, value: person.phone },
+        { label: PERSON_FIELD_LABELS.email, value: emailLine(person.email) },
+        { label: PERSON_FIELD_LABELS.phone, value: phoneLine(person.phone) },
         { label: PERSON_FIELD_LABELS.linkedinUrl, value: externalUrlLine(person.linkedinUrl) },
       ],
     },

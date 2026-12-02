@@ -113,11 +113,11 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
         icon: Send,
         href: "/admin/actions-prospection",
         subItems: [
+          { label: "Pipeline", href: "/admin/actions-prospection/pipeline" },
           { label: "À faire", href: "/admin/actions-prospection/a-faire" },
           { label: "Connexions", href: "/admin/actions-prospection/connexions" },
           { label: "Discussions", href: "/admin/actions-prospection/discussions" },
           { label: "Candidatures", href: "/admin/actions-prospection/candidatures" },
-          { label: "Pipeline", href: "/admin/actions-prospection/pipeline" },
           { label: "Calendrier", href: "/admin/actions-prospection/calendrier" },
           { label: "Journal", href: "/admin/actions-prospection" },
         ],

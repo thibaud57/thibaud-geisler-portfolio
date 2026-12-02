@@ -5,6 +5,7 @@ import { Calculator, Plus } from "lucide-react"
 import { toast } from "sonner"
 import { recordFromKeys } from "@/lib/record-from-keys"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { NotesField } from "@/components/features/admin/form/NotesField"
@@ -88,7 +89,7 @@ export function ReviewFormDialog({ review, open, onOpenChange, defaultFriday }: 
           ) : (
             <Button type="button">
               <Plus aria-hidden data-icon="inline-start" />
-              Clôturer la semaine
+              <CompactLabel>Clôturer la semaine</CompactLabel>
             </Button>
           )
         ) : undefined

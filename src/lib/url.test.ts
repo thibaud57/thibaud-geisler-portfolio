@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { safeExternalUrl } from "./url"
+import { mailtoHref, safeExternalUrl, telHref } from "./url"
 
 describe("safeExternalUrl", () => {
   it.each(["https://example.com/demo", "http://example.com"])("lets %s through", (url) => {
@@ -26,4 +26,40 @@ describe("safeExternalUrl", () => {
 
     expect(result).toBeNull()
   })
+})
+
+describe("telHref", () => {
+  it.each([
+    ["06 12 34 56 78", "tel:0612345678"],
+    ["+33 6.12.34.56.78", "tel:+33612345678"],
+    ["(0)1-23-45-67-89", "tel:0123456789"],
+    ["+33 (0)6 12 34 56 78", "tel:+33612345678"],
+  ])("dials %s as %s", (phone, expected) => {
+    const href = telHref(phone)
+
+    expect(href).toBe(expected)
+  })
+
+  it("refuses a value without any digit", () => {
+    const href = telHref("à demander")
+
+    expect(href).toBeNull()
+  })
+})
+
+describe("mailtoHref", () => {
+  it("links a plain address", () => {
+    const href = mailtoHref("jane.doe@example.com")
+
+    expect(href).toBe("mailto:jane.doe@example.com")
+  })
+
+  it.each(["jane@example.com?cc=x@example.com", "jane doe@example.com", "à demander"])(
+    "refuses %s",
+    (email) => {
+      const href = mailtoHref(email)
+
+      expect(href).toBeNull()
+    },
+  )
 })

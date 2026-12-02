@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react"
 import Link from "next/link"
+import type { LinkedBadge } from "@/components/features/admin/display/BadgeList"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Badge } from "@/components/ui/badge"
@@ -51,10 +52,58 @@ export function RecordLink({
   )
 }
 
+function companyHref(id: string) {
+  return detailHref(ADMIN_COMPANIES_PATH, id)
+}
+
+// Sans TruncateTooltip : la ligne de StackedCell tronque déjà. Sans prefetch : une page de liste en porte des dizaines.
+export function InlineRecordLink({
+  href,
+  children,
+}: {
+  href: ComponentProps<typeof Link>["href"] | null
+  children: string
+}) {
+  return href ? (
+    <Link href={href} prefetch={false} className="underline-offset-4 hover:underline">
+      {children}
+    </Link>
+  ) : (
+    children
+  )
+}
+
+export function inlineCompanyLink(company: Pick<CompanyRef, "id" | "name"> | null) {
+  return company ? (
+    <InlineRecordLink href={companyHref(company.id)}>{company.name}</InlineRecordLink>
+  ) : null
+}
+
+export function companyBadges(
+  companies: readonly Pick<CompanyRef, "id" | "name">[],
+): LinkedBadge[] {
+  return companies.map((company) => ({
+    key: company.id,
+    label: company.name,
+    href: companyHref(company.id),
+  }))
+}
+
+export function personBadges(
+  persons: readonly (Parameters<typeof personDetailHref>[0] &
+    Parameters<typeof personDisplayName>[0])[],
+): LinkedBadge[] {
+  return persons.map((person) => ({
+    key: person.id,
+    label: personDisplayName(person),
+    href: personDetailHref(person),
+  }))
+}
+
 export function CompanyLink({ company }: { company: CompanyRef }) {
   return (
     <RecordLink
-      href={detailHref(ADMIN_COMPANIES_PATH, company.id)}
+      href={companyHref(company.id)}
       leading={<CompanyLogoTile logoFilename={company.logoFilename} size="sm" />}
     >
       {company.name}

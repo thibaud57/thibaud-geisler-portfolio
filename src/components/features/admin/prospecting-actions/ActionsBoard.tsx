@@ -93,12 +93,12 @@ function BoardCard({
       <KanbanItemHandle>
         <Card size="sm">
           <CardContent className="flex flex-col gap-2.5">
-            <span className="text-sm font-medium">{action.title}</span>
-            <span className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-              <TruncateTooltip className="min-w-0">
-                {personDisplayName(action.person)}
-              </TruncateTooltip>
-              <time dateTime={action.occurredAt.toISOString()} className="shrink-0 tabular-nums">
+            <TruncateTooltip lines={2} className="text-sm font-medium">
+              {action.title}
+            </TruncateTooltip>
+            <span className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+              <TruncateTooltip>{personDisplayName(action.person)}</TruncateTooltip>
+              <time dateTime={action.occurredAt.toISOString()} className="tabular-nums">
                 {formatShortInstantDate(action.occurredAt)}
               </time>
             </span>

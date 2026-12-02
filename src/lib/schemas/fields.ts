@@ -7,8 +7,7 @@ export const NOTES_MAX_LENGTH = 200
 
 export const optionalTextField = z.string().trim().transform(emptyToNull)
 
-// Marqueurs courts, même règle et même message partout. Un formulaire envoie un retour à la ligne en
-// CRLF, que le `maxlength` du champ compte pour un caractère : ramené à LF avant de mesurer.
+// Le formulaire envoie un retour à la ligne en CRLF, que `maxlength` compte pour un : ramené à LF avant de mesurer.
 export const notesField = z
   .string()
   .transform((value) => value.replaceAll("\r\n", "\n"))

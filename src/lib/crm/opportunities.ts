@@ -92,7 +92,6 @@ export function formatDays(days: number | null): string | null {
   return days === null ? null : `${days} j`
 }
 
-// En liste, le rythme tient sur deux lignes : jours par semaine (la semaine va de soi), puis jours sur site.
 export function rhythmLines(
   daysPerWeek: number | null,
   onSiteDays: number | null,

@@ -10,28 +10,19 @@ import { findAllProspectingActionsForAdmin } from "@/server/queries/prospecting-
 
 interface SectionProps {
   view: ActionView
-  initialDetailId: string | undefined
   personOptions: Promise<PersonOption[]>
 }
 
-async function ActionsSection({ view, initialDetailId, personOptions }: SectionProps) {
+async function ActionsSection({ view, personOptions }: SectionProps) {
   const [actions, options] = await Promise.all([findAllProspectingActionsForAdmin(), personOptions])
-  return (
-    <ProspectingActionsTable
-      actions={actions}
-      view={view}
-      personOptions={options}
-      initialDetailId={initialDetailId}
-    />
-  )
+  return <ProspectingActionsTable actions={actions} view={view} personOptions={options} />
 }
 
 interface Props {
   view: ActionView
-  initialDetailId?: string
 }
 
-export function ActionsViewPage({ view, initialDetailId }: Props) {
+export function ActionsViewPage({ view }: Props) {
   const { title, subtitle } = ACTION_VIEW_PAGES[view]
   const personOptions = findPersonOptionsWithLeadRole()
 
@@ -47,7 +38,7 @@ export function ActionsViewPage({ view, initialDetailId }: Props) {
       }
       skeletonWidths={actionSkeletonWidths(view)}
     >
-      <ActionsSection view={view} initialDetailId={initialDetailId} personOptions={personOptions} />
+      <ActionsSection view={view} personOptions={personOptions} />
     </AdminListPage>
   )
 }

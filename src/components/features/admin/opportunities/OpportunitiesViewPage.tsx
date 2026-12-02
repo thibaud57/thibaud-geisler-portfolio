@@ -7,21 +7,14 @@ import { findAllOpportunitiesForAdmin } from "@/server/queries/opportunities"
 
 interface Props {
   view: OpportunityView
-  initialDetailId?: string
 }
 
-async function OpportunitiesSection({ view, initialDetailId }: Props) {
+async function OpportunitiesSection({ view }: Props) {
   const opportunities = await findAllOpportunitiesForAdmin()
-  return (
-    <OpportunitiesTable
-      opportunities={opportunities}
-      view={view}
-      initialDetailId={initialDetailId}
-    />
-  )
+  return <OpportunitiesTable opportunities={opportunities} view={view} />
 }
 
-export function OpportunitiesViewPage({ view, initialDetailId }: Props) {
+export function OpportunitiesViewPage({ view }: Props) {
   const { title, subtitle } = OPPORTUNITY_VIEW_PAGES[view]
 
   return (
@@ -31,7 +24,7 @@ export function OpportunitiesViewPage({ view, initialDetailId }: Props) {
       create={{ href: `${ADMIN_OPPORTUNITIES_PATH}/nouvelle`, label: "Nouvelle opportunité" }}
       skeletonWidths={opportunitySkeletonWidths(view)}
     >
-      <OpportunitiesSection view={view} initialDetailId={initialDetailId} />
+      <OpportunitiesSection view={view} />
     </AdminListPage>
   )
 }

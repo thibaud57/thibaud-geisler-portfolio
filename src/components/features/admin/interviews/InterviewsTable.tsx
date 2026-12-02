@@ -15,10 +15,15 @@ import {
   hideableColumn,
 } from "@/components/features/admin/table/table-cells"
 import { enumBadge, workModeBadge, zoneBadge } from "@/components/features/admin/display/badges"
-import { companyCell } from "@/components/features/admin/display/record-links"
+import {
+  companyCell,
+  InlineRecordLink,
+  personBadges,
+} from "@/components/features/admin/display/record-links"
+import { detailHref } from "@/lib/admin/detail-links"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
-import { ADMIN_INTERVIEWS_PATH } from "@/lib/admin/routes"
+import { ADMIN_INTERVIEWS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
 import {
   INTERVIEW_COLUMN_WIDTHS,
   INTERVIEW_VIEW_DEFAULT_VISIBLE_COLUMNS,
@@ -83,7 +88,11 @@ function buildDataColumns(
       cell: (interview) => (
         <TitleCell
           title={interviewTitleOf(interview, places)}
-          subtitle={interview.opportunity.title}
+          subtitle={
+            <InlineRecordLink href={detailHref(ADMIN_OPPORTUNITIES_PATH, interview.opportunity.id)}>
+              {interview.opportunity.title}
+            </InlineRecordLink>
+          }
         />
       ),
     },
@@ -181,7 +190,7 @@ function buildDataColumns(
       ...hideableColumn(visibleByDefault, "correspondents"),
       cell: (interview) =>
         interview.correspondents.length > 0 ? (
-          <BadgeList labels={correspondentNames(interview)} noun="correspondants" />
+          <BadgeList labels={personBadges(interview.correspondents)} noun="correspondants" />
         ) : null,
     },
   ]
@@ -233,10 +242,9 @@ const facets: readonly Facet<AdminInterview, InterviewFacetKey>[] = [
 interface Props {
   interviews: readonly AdminInterview[]
   view: InterviewView
-  initialDetailId?: string
 }
 
-export function InterviewsTable({ interviews, view, initialDetailId }: Props) {
+export function InterviewsTable({ interviews, view }: Props) {
   const router = useRouter()
   // Titres calculés sur tous les entretiens, jamais sur la seule vue : « Entretien 2 » le reste même si l'entretien 1 n'y figure pas.
   const places = useMemo(() => interviewPlaces(interviews), [interviews])
@@ -256,13 +264,11 @@ export function InterviewsTable({ interviews, view, initialDetailId }: Props) {
     (interview: AdminInterview, open: (row: AdminInterview) => void) => {
       const previousId = places.get(interview.id)?.previousId
       const previous = interviews.find((candidate) => candidate.id === previousId) ?? null
-      // Dans le Journal le lien garde la même route : la table reste montée, la sélection change donc ici. Depuis À venir, le href mène au Journal.
-      const onOpenPrevious =
-        previous && view === "journal"
-          ? () => {
-              open(previous)
-            }
-          : undefined
+      const onOpenPrevious = previous
+        ? () => {
+            open(previous)
+          }
+        : undefined
       return buildInterviewDetail(
         interview,
         places,
@@ -273,9 +279,9 @@ export function InterviewsTable({ interviews, view, initialDetailId }: Props) {
         onOpenPrevious,
       )
     },
-    [places, interviews, router, view],
+    [places, interviews, router],
   )
-  const { open, dialog } = useRowDetail({ rows: interviews, initialDetailId, build })
+  const { open, dialog } = useRowDetail({ rows: interviews, build })
 
   return (
     <>

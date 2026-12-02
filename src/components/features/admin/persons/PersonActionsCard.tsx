@@ -50,7 +50,11 @@ function SavedPersonActionsCard({
       company: person.company ? { name: person.company.name } : null,
     },
   ]
-  const { openDetail, dialogs } = useProspectingActionDetail({ actions, personOptions })
+  const { openDetail, dialogs } = useProspectingActionDetail({
+    actions,
+    personOptions,
+    inUrl: false,
+  })
 
   return (
     <>

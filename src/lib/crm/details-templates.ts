@@ -96,7 +96,6 @@ const INTERVIEW_FIRST_CONTACT_TEMPLATE = `# 📋 Contexte du contact
 # ➡️ Suite
 `
 
-// Les objectifs se cochent : la section démarre sur une case vide.
 const INTERVIEW_SECTIONS: readonly string[] = [
   "# 🎯 Objectifs\n\n- [ ] ",
   "# 💪 Préparation ciblée",

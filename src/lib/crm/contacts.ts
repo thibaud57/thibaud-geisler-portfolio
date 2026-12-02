@@ -11,6 +11,8 @@ import {
 } from "lucide-react"
 
 import type { ContactStatus, ContactType } from "@/generated/prisma/client"
+import type { RelatedHref } from "@/lib/admin/related-links"
+import { toLeadLink } from "@/lib/crm/leads"
 import type { IconComponent } from "@/lib/icons"
 
 export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
@@ -48,6 +50,16 @@ export const CONTACT_FIELD_LABELS = {
   status: "Statut",
   leadRole: "Fiche lead",
 } as const
+
+export function toContactLink(
+  contact: Omit<Parameters<typeof toLeadLink>[0], "metAt"> & { status: ContactStatus },
+  href: RelatedHref,
+) {
+  return toLeadLink(
+    { ...contact, metAt: null },
+    { href, statusLabel: CONTACT_STATUS_LABELS[contact.status] },
+  )
+}
 
 export const CONTACT_SECTION_TITLES = {
   relation: "Relation",

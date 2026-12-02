@@ -46,6 +46,10 @@ export type FolderWithSlug = (typeof FOLDERS_WITH_SLUG)[number]
 export type FolderWithoutSlug = (typeof FOLDERS_WITHOUT_SLUG)[number]
 export type AssetFolder = FolderWithSlug | FolderWithoutSlug
 
+export function projectAssetFolder(type: "CLIENT" | "PERSONAL"): FolderWithSlug {
+  return type === "CLIENT" ? "projets/client" : "projets/personal"
+}
+
 export function folderNeedsSlug(folder: AssetFolder): folder is FolderWithSlug {
   return isOneOf(FOLDERS_WITH_SLUG, folder)
 }

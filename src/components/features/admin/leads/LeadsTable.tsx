@@ -233,7 +233,6 @@ interface Props {
   lastRuns: Readonly<Record<string, LastRun>>
   view: LeadView
   actions: readonly ActionTimelineRow[]
-  initialDetailId?: string
 }
 
 const launchKeys = createIdempotencyKeys()
@@ -241,7 +240,7 @@ const launchKeys = createIdempotencyKeys()
 const launchLead = (lead: AdminLead, idempotencyKey: string) =>
   launchLeadJob(lead.id, idempotencyKey)
 
-export function LeadsTable({ leads, lastRuns, view, actions, initialDetailId }: Props) {
+export function LeadsTable({ leads, lastRuns, view, actions }: Props) {
   const router = useRouter()
   // Instant figé au montage : le filtre d'échéance et la fraîcheur des signaux restent stables pendant la consultation.
   const [now] = useState(() => new Date())
@@ -296,7 +295,6 @@ export function LeadsTable({ leads, lastRuns, view, actions, initialDetailId }: 
   // Toute la liste et non la vue : le lead ouvert par `?detail=` peut appartenir à une autre vue.
   const { open, dialog, closeThen } = useRowDetail({
     rows: leads,
-    initialDetailId,
     build: buildDetail,
     onClose: reset,
   })

@@ -3,6 +3,7 @@
 import { Search } from "lucide-react"
 
 import { Input } from "@/components/ui/input"
+import { useIsMobile } from "@/hooks/use-mobile"
 
 interface Props {
   value: string
@@ -11,15 +12,16 @@ interface Props {
 }
 
 export function SearchInput({ value, onChange, placeholder }: Props) {
+  const isMobile = useIsMobile()
   return (
-    <div className="relative max-w-[320px] min-w-[200px] flex-1">
+    <div className="relative max-w-[320px] min-w-0 flex-1 sm:min-w-[200px]">
       <Search
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
       />
       <Input
         type="search"
-        placeholder={placeholder}
+        placeholder={isMobile ? "Rechercher" : placeholder}
         aria-label={placeholder}
         value={value}
         onChange={(event) => {

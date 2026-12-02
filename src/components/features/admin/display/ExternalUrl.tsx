@@ -28,9 +28,7 @@ export function ExternalUrl({ url, children, className }: Props) {
   )
 }
 
-// Une adresse tient sur une ligne, relue au survol, en liste comme en vue détail. Fonction et non
-// composant : DataTable et la vue détail ne posent leur tiret que sur un null reçu, d'où la garde
-// avant le wrapper, qui envelopperait sinon un lien refusé.
+// Fonction et non composant : le tiret de l'appelant ne se pose que sur un null reçu.
 export function externalUrlLine(url: string | null) {
   if (!safeExternalUrl(url)) return null
   return (

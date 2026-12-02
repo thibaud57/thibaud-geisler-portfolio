@@ -7,11 +7,9 @@ interface Props {
   primary: ReactNode
   secondary?: ReactNode
   strong?: boolean
-  // Un slug se lit en mono, comme dans son champ.
   mono?: boolean
 }
 
-// Une donnée qui en précise une autre passe dessous plutôt que dans une colonne de plus (DESIGN.md § Références de fiche).
 export function StackedCell({ primary, secondary, strong = false, mono = false }: Props) {
   return (
     <div className="flex min-w-0 flex-col">

@@ -4,14 +4,19 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-// containerClassName : le conteneur est le seul à défiler, un second `overflow` autour casserait les cellules collantes.
+// Un second `overflow` autour du conteneur casserait les cellules collantes.
 function Table({
   className,
   containerClassName,
+  containerRef,
   ...props
-}: React.ComponentProps<"table"> & { containerClassName?: string }) {
+}: React.ComponentProps<"table"> & {
+  containerClassName?: string
+  containerRef?: React.Ref<HTMLDivElement>
+}) {
   return (
     <div
+      ref={containerRef}
       data-slot="table-container"
       className={cn("relative w-full overflow-x-auto", containerClassName)}
     >

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation"
 import { Plus, Search } from "lucide-react"
 import { z } from "zod"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
@@ -41,7 +42,7 @@ export function AddLeadDialog() {
       <DialogTrigger asChild>
         <Button>
           <Plus aria-hidden data-icon="inline-start" />
-          Nouveau lead
+          <CompactLabel>Nouveau lead</CompactLabel>
         </Button>
       </DialogTrigger>
       <DialogContent className={SCROLLING_DIALOG_CLASS}>

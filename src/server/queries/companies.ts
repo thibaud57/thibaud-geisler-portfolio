@@ -1,6 +1,11 @@
 import "server-only"
 
-import { countClientProjects, isWorkedCompany, joinedEndClientNames } from "@/lib/crm/companies"
+import {
+  countClientProjects,
+  isWorkedCompany,
+  joinedEndClients,
+  type EndClient,
+} from "@/lib/crm/companies"
 import { firstContactAtOf } from "@/lib/crm/company-first-contact"
 import {
   type CompanyRelationDisplayStatus,
@@ -46,6 +51,7 @@ const companyPersonSelect = {
   metAt: true,
   optedOutAt: true,
   lead: { select: { status: true, createdAt: true } },
+  contact: { select: { status: true, createdAt: true } },
   referredOpportunities: { select: { status: true } },
   interviews: { select: { status: true, scheduledAt: true } },
 } as const
@@ -124,21 +130,28 @@ type AdminCompanyRaw = Prisma.CompanyGetPayload<{
 
 type AdminCompanyLead = Omit<
   AdminCompanyRaw["persons"][number],
-  "lead" | "optedOutAt" | "prospectingActions" | "referredOpportunities" | "interviews"
+  "lead" | "contact" | "optedOutAt" | "prospectingActions" | "referredOpportunities" | "interviews"
 > & {
   status: LeadDisplayStatus | null
   createdAt: Date
 }
+
+type AdminCompanyContact = Pick<
+  AdminCompanyRaw["persons"][number],
+  "id" | "name" | "jobRole" | "email" | "linkedinUrl"
+> &
+  NonNullable<AdminCompanyRaw["persons"][number]["contact"]>
 
 export type AdminCompany = Omit<AdminCompanyRaw, "clientMetas" | "persons"> & {
   worked: boolean
   clientProjectCount: number
   isProspect: boolean
   leads: AdminCompanyLead[]
+  contacts: AdminCompanyContact[]
   firstContactAt: Date | null
   lastInteractionAt: Date | null
   displayRelationStatus: CompanyRelationDisplayStatus
-  endClients: string[]
+  endClients: EndClient[]
 }
 
 type InteractionOpportunity = InteractionSources["opportunities"][number] & {
@@ -254,15 +267,19 @@ function toAdminCompany(
           ]
         : [],
   )
+  const contacts = persons.flatMap(({ id, name, jobRole, email, linkedinUrl, contact }) =>
+    contact ? [{ id, name, jobRole, email, linkedinUrl, ...contact }] : [],
+  )
   return {
     ...company,
     worked,
     clientProjectCount,
     isProspect,
     leads,
+    contacts,
     firstContactAt: firstContactAtOf(persons, heldInterviews),
     ...interaction,
-    endClients: joinedEndClientNames(company),
+    endClients: joinedEndClients(company),
   }
 }
 

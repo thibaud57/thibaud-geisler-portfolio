@@ -3,25 +3,31 @@
 import { useActionState, useId, useState, type ChangeEvent, type DragEvent } from "react"
 import { Upload } from "lucide-react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { SelectField } from "@/components/features/admin/form/SelectField"
+import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
+import { FormField } from "@/components/ui/form-field"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { CONTENT_TYPE_MAP } from "@/lib/asset-content-types"
 import {
-  ASSET_FOLDERS,
-  type AssetFolder,
+  type AssetKeyInput,
   buildAssetKey,
-  folderNeedsSlug,
+  COMPANY_LOGO_FOLDER,
+  FOLDERS_WITHOUT_SLUG,
+  type FolderWithoutSlug,
   MAX_ASSET_BYTES,
+  projectAssetFolder,
 } from "@/lib/asset-keys"
-import { recordFromKeys } from "@/lib/record-from-keys"
 import { uploadAsset } from "@/server/actions/assets"
 import { initialAssetFormState } from "@/server/actions/assets.types"
 import type { AssetFormMessage } from "@/server/actions/assets.types"
+import type { ProjectAssetTarget } from "@/server/queries/projects"
 
 const MAX_SIZE_MB = MAX_ASSET_BYTES / (1024 * 1024)
 
@@ -58,52 +64,74 @@ const FILE_MESSAGE_LABELS: Record<Exclude<AssetFormMessage, "unknown_error">, st
   file_type_mismatch: "Le type du fichier ne correspond pas à son extension.",
 }
 
-interface Props {
-  existingKeys: readonly string[]
+type Target = "project" | "company" | "site"
+
+const TARGETS: readonly Target[] = ["project", "company", "site"]
+
+const TARGET_LABELS: Record<Target, string> = {
+  project: "Projet",
+  company: "Entreprise",
+  site: "Site",
 }
 
-export function AssetUploadDialog({ existingKeys }: Props) {
+const SITE_FOLDER_LABELS: Record<FolderWithoutSlug, string> = {
+  branding: "Identité du site (logos, portrait)",
+  "documents/cv": "CV",
+}
+
+interface Targets {
+  existingKeys: readonly string[]
+  projects: readonly ProjectAssetTarget[]
+  companies: readonly { id: string; name: string; slug: string }[]
+}
+
+export function AssetUploadDialog(targets: Targets) {
   return (
     <FormDialog
       trigger={
         <Button>
           <Upload aria-hidden data-icon="inline-start" />
-          Déposer un fichier
+          <CompactLabel>Déposer un fichier</CompactLabel>
         </Button>
       }
     >
-      {(onDone) => <UploadForm existingKeys={existingKeys} onDone={onDone} />}
+      {(onDone) => <UploadForm {...targets} onDone={onDone} />}
     </FormDialog>
   )
 }
 
-const FOLDER_LABELS: Record<AssetFolder, string> = recordFromKeys(
-  ASSET_FOLDERS,
-  (folder) => `${folder}/`,
-)
-
 function UploadForm({
   existingKeys,
+  projects,
+  companies,
   onDone,
-}: {
-  existingKeys: readonly string[]
-  onDone: () => void
-}) {
+}: Targets & { onDone: () => void }) {
   const formId = useId()
   const [state, formAction, pending] = useActionState(uploadAsset, initialAssetFormState)
 
-  const [folder, setFolder] = useState<AssetFolder | null>(null)
-  const [slug, setSlug] = useState("")
+  const [target, setTarget] = useState<Target>("project")
+  const [projectId, setProjectId] = useState<string | null>(null)
+  const [companyId, setCompanyId] = useState<string | null>(null)
+  const [siteFolder, setSiteFolder] = useState<FolderWithoutSlug | null>(null)
   const [filename, setFilename] = useState("")
   const [file, setFile] = useState<File | null>(null)
   const [overwriteAckKey, setOverwriteAckKey] = useState<string | null>(null)
 
-  const needsSlug = folder !== null && folderNeedsSlug(folder)
+  const project = projects.find((candidate) => candidate.id === projectId)
+  const company = companies.find((candidate) => candidate.id === companyId)
+  const normalizedFilename = filename.trim().toLowerCase()
 
-  function handleFolderChange(nextFolder: AssetFolder) {
-    setFolder(nextFolder)
-    if (!folderNeedsSlug(nextFolder)) setSlug("")
+  // Le dossier et le slug se déduisent de la fiche choisie : l'action reçoit les mêmes champs qu'avant.
+  function locationOf(name: string): AssetKeyInput | null {
+    if (target === "project")
+      return project
+        ? { folder: projectAssetFolder(project.type), slug: project.slug, filename: name }
+        : null
+    if (target === "company")
+      return company ? { folder: COMPANY_LOGO_FOLDER, slug: company.slug, filename: name } : null
+    return siteFolder ? { folder: siteFolder, filename: name } : null
   }
+  const location = locationOf(normalizedFilename)
 
   function selectFile(selected: File) {
     // Seul un nom repris d'un fichier précédent se remplace : un nom saisi à la main survit.
@@ -122,19 +150,10 @@ function UploadForm({
     if (selected) selectFile(selected)
   }
 
-  const normalizedFilename = filename.trim().toLowerCase()
-  const normalizedSlug = slug.trim().toLowerCase()
-  const predictedKey =
-    folder !== null && normalizedFilename !== "" && (!needsSlug || normalizedSlug !== "")
-      ? buildAssetKey(
-          needsSlug
-            ? { folder, slug: normalizedSlug, filename: normalizedFilename }
-            : { folder, filename: normalizedFilename },
-        )
-      : null
+  const predictedKey = location && normalizedFilename !== "" ? buildAssetKey(location) : null
   const isOverwrite = predictedKey !== null && existingKeys.includes(predictedKey)
   // Ajustement pendant le rendu (pas un useEffect) : une confirmation ne doit pas survivre à un
-  // changement de la clé visée (autre dossier, slug ou nom de fichier).
+  // changement de la clé visée (autre fiche ou nom de fichier).
   if (overwriteAckKey !== null && overwriteAckKey !== predictedKey) setOverwriteAckKey(null)
   const overwriteAcknowledged = predictedKey !== null && overwriteAckKey === predictedKey
 
@@ -143,6 +162,7 @@ function UploadForm({
     state.ok === false && state.message !== null && state.message !== "unknown_error"
       ? FILE_MESSAGE_LABELS[state.message]
       : undefined
+  const locationErrors = [...(state.errors.folder ?? []), ...(state.errors.slug ?? [])]
 
   useSaveFeedback(state, { saved: "Fichier déposé", onSaved: onDone })
 
@@ -153,20 +173,6 @@ function UploadForm({
     if (file) formData.set("file", file)
     return true
   })
-
-  const filenameField = (
-    <FieldInput
-      id={`${formId}-filename`}
-      name="filename"
-      label="Nom du fichier"
-      value={filename}
-      onChange={(event) => {
-        setFilename(event.target.value)
-      }}
-      placeholder="cover.webp"
-      errors={state.errors.filename}
-    />
-  )
 
   return (
     <FormDialogForm
@@ -181,40 +187,93 @@ function UploadForm({
         disabled: oversizedMessage !== null || (isOverwrite && !overwriteAcknowledged),
       }}
     >
+      <input type="hidden" name="folder" value={location?.folder ?? ""} />
+      <input
+        type="hidden"
+        name="slug"
+        value={location && "slug" in location ? location.slug : ""}
+      />
       <div className="sm:col-span-2">
-        <SelectField
-          id={`${formId}-folder`}
-          name="folder"
-          label="Dossier"
-          options={ASSET_FOLDERS}
-          labels={FOLDER_LABELS}
-          value={folder}
-          onValueChange={handleFolderChange}
-          placeholder="Choisir un emplacement"
-          errors={state.errors.folder}
-          help="Jamais saisi librement : l'arborescence du bucket est fixée."
-        />
+        <FormField id={`${formId}-target`} label="Pour">
+          <Tabs
+            value={target}
+            onValueChange={(value) => {
+              const next = TARGETS.find((candidate) => candidate === value)
+              if (next) setTarget(next)
+            }}
+          >
+            <TabsList id={`${formId}-target`}>
+              {TARGETS.map((key) => (
+                <TabsTrigger key={key} value={key}>
+                  {TARGET_LABELS[key]}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </FormField>
       </div>
 
-      {needsSlug ? (
-        <>
-          <FieldInput
-            id={`${formId}-slug`}
-            name="slug"
-            label="Slug"
-            value={slug}
-            onChange={(event) => {
-              setSlug(event.target.value)
-            }}
-            placeholder="projet-exemple"
-            errors={state.errors.slug}
-            help="Requis pour cet emplacement : slug du projet ou de l'entreprise concerné."
-          />
-          {filenameField}
-        </>
+      {target === "project" ? (
+        <SingleSelectCombobox
+          id={`${formId}-project`}
+          label="Projet"
+          options={projects.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.titleFr,
+            secondary: candidate.slug,
+          }))}
+          value={projectId}
+          onChange={setProjectId}
+          modal
+          placeholder="Choisir un projet"
+          searchPlaceholder="Rechercher un projet"
+          emptyMessage="Aucun projet"
+          errors={locationErrors}
+        />
+      ) : target === "company" ? (
+        <SingleSelectCombobox
+          id={`${formId}-company`}
+          label="Entreprise"
+          options={companies.map((candidate) => ({
+            value: candidate.id,
+            label: candidate.name,
+            secondary: candidate.slug,
+          }))}
+          value={companyId}
+          onChange={setCompanyId}
+          modal
+          placeholder="Choisir une entreprise"
+          searchPlaceholder="Rechercher une entreprise"
+          emptyMessage="Aucune entreprise"
+          errors={locationErrors}
+        />
       ) : (
-        <div className="sm:col-span-2">{filenameField}</div>
+        <SelectField
+          id={`${formId}-site`}
+          name="siteFolder"
+          label="Emplacement"
+          options={FOLDERS_WITHOUT_SLUG}
+          labels={SITE_FOLDER_LABELS}
+          value={siteFolder}
+          onValueChange={setSiteFolder}
+          placeholder="Choisir un emplacement"
+          errors={locationErrors}
+        />
       )}
+      <FieldInput
+        id={`${formId}-filename`}
+        name="filename"
+        label="Nom du fichier"
+        value={filename}
+        onChange={(event) => {
+          setFilename(event.target.value)
+        }}
+        placeholder="cover.webp"
+        errors={state.errors.filename}
+      />
+      {predictedKey ? (
+        <p className="font-mono text-xs text-muted-foreground sm:col-span-2">→ {predictedKey}</p>
+      ) : null}
 
       <div className="flex flex-col gap-2 sm:col-span-2">
         <label

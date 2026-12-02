@@ -79,23 +79,19 @@ export function headerBadge<V extends string>(
 interface Props {
   detail: DetailContent | null
   onOpenChange: (open: boolean) => void
+  // Fermeture avant « Modifier » ou une action, distincte d'un rejet de la modale.
+  closeThen: (next: () => void) => void
 }
 
-export function DetailDialog({ detail, onOpenChange }: Props) {
+export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwner }: Props) {
   // Le contenu doit rester affiché pendant l'animation de fermeture (le consommateur remet
   // `detail` à `null` dès le clic) : sans ce cache, la modale se viderait avant d'avoir disparu.
   const [shown, setShown] = useState<DetailContent | null>(null)
   if (detail && detail !== shown) setShown(detail)
 
   // `detail` est déjà `null` pendant l'animation de fermeture : un second clic ne relance rien.
-  function closeThen(next: (() => void) | undefined) {
-    if (detail === null) return
-    onOpenChange(false)
-    if (next) {
-      // Laisse le Dialog démarrer sa fermeture avant d'ouvrir la suite : Radix maintient
-      // pointer-events:none sur le body tant qu'il reste monté.
-      window.setTimeout(next, 0)
-    }
+  function closeThen(next: () => void) {
+    if (detail !== null) closeThenFromOwner(next)
   }
 
   if (!shown) return null
@@ -185,7 +181,7 @@ export function DetailDialog({ detail, onOpenChange }: Props) {
             <Button
               type="button"
               onClick={() => {
-                closeThen(shown.onEdit)
+                if (shown.onEdit) closeThen(shown.onEdit)
               }}
             >
               <Pencil aria-hidden data-icon="inline-start" />
