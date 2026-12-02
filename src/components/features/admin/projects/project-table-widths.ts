@@ -4,14 +4,14 @@ import { ACTIONS_COLUMN_WIDTH, ORDER_COLUMN_WIDTH, skeletonWidths } from "@/lib/
 import type { ProjectView } from "@/lib/project-views"
 
 export const PROJECT_COLUMN_WIDTHS = {
-  titre: 280,
+  titre: 304,
   nature: 80,
-  formats: 120,
+  formats: 208,
   entreprise: 144,
   contrat: 112,
   debut: 104,
   fin: 104,
-  duree: 104,
+  duree: 96,
   equipe: 72,
   liens: 120,
   statut: 72,

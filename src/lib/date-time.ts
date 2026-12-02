@@ -62,6 +62,18 @@ export function formatShortDateTime(date: Date | null): string | null {
   return date ? `${SHORT_DATE.format(date)} · ${SHORT_TIME.format(date)}` : null
 }
 
+// Minuit à Paris se lit comme une heure inconnue (saisie ou import sans heure) : rien plutôt qu'un « 00:00 » trompeur.
+export function formatShortTimeOrNull(date: Date): string | null {
+  const time = SHORT_TIME.format(date)
+  return time === "00:00" ? null : time
+}
+
+// Même règle sur une seule ligne : date, puis l'heure quand elle est connue.
+export function formatShortDateAndTime(date: Date): string {
+  const time = formatShortTimeOrNull(date)
+  return time === null ? SHORT_DATE.format(date) : `${SHORT_DATE.format(date)} · ${time}`
+}
+
 export const DAY_MS = 86_400_000
 
 // Une date sans heure (@db.Date) arrive à minuit UTC : son jour se lit avec les getters UTC, jamais dans le fuseau du runtime.

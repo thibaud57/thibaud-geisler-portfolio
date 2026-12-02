@@ -1,7 +1,6 @@
 import type { ComponentProps, ReactNode } from "react"
 import Link from "next/link"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Badge } from "@/components/ui/badge"
 import { detailHref } from "@/lib/admin/detail-links"
@@ -9,12 +8,6 @@ import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
 import { personDetailHref } from "@/lib/crm/person-links"
 import { OPTED_OUT_LABEL, personDisplayName } from "@/lib/crm/persons"
 import { cn } from "@/lib/utils"
-
-export function linkedinLink(person: { linkedinUrl: string | null }) {
-  return person.linkedinUrl ? (
-    <ExternalUrl url={person.linkedinUrl} className="wrap-anywhere" />
-  ) : null
-}
 
 interface CompanyRef {
   id: string

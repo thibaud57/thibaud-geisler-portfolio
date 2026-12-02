@@ -2,7 +2,7 @@ import { JobBadge } from "@/components/features/admin/agents/JobBadge"
 import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { labelBadge, zoneBadge } from "@/components/features/admin/display/badges"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import type { LastRun } from "@/lib/agent-jobs/jobs"
 import type { SourcingRow, SourcingViewCandidate } from "@/lib/agent-jobs/sourcing-view"
 import {
@@ -69,7 +69,7 @@ export function buildSourcingDetail(
       textSection(CANDIDATE_FIELD_LABELS.matchReason, candidate.matchReason),
       {
         title: CANDIDATE_FIELD_LABELS.sourceUrl,
-        rows: [{ value: <ExternalUrl url={candidate.sourceUrl} />, fullWidth: true }],
+        rows: [{ value: externalUrlLine(candidate.sourceUrl), fullWidth: true }],
       },
     ],
   }

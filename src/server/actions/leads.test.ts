@@ -115,9 +115,7 @@ describe("createLead", () => {
   it("rejects notes longer than 200 characters", async () => {
     const state = await createLead(initialLeadFormState, buildFormData({ notes: "a".repeat(201) }))
 
-    expect(state.errors.notes).toEqual([
-      "Les notes tiennent sur une ligne (200 caractères au plus)",
-    ])
+    expect(state.errors.notes).toEqual(["Les notes tiennent en 200 caractères au plus"])
     expect(createLeadRecord).not.toHaveBeenCalled()
   })
 

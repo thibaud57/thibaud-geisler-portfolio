@@ -7,7 +7,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { IconComponent } from "@/lib/icons"
 
 // Au-delà de MAX_VISIBLE, un « +N », partout en affichage (docs/DESIGN.md § Arbitrages). Une vue
-// détail, faite pour tout montrer, passe `max={Infinity}`.
+// détail, faite pour tout montrer, passe `max={Infinity}`. En liste, la colonne tient deux badges
+// par rangée : trois badges et le « +N » font deux rangées au plus.
 const MAX_VISIBLE = 3
 
 interface Props {
@@ -48,7 +49,7 @@ export function BadgeList({
               </button>
             </Badge>
           </TooltipTrigger>
-          <TooltipContent>{labels.join(" · ")}</TooltipContent>
+          <TooltipContent>{hidden.join(" · ")}</TooltipContent>
         </Tooltip>
       ) : null}
     </div>

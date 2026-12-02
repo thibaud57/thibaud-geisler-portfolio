@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { STANDALONE_LINK_CLASS } from "@/lib/typography"
 import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
@@ -24,5 +25,17 @@ export function ExternalUrl({ url, children, className }: Props) {
     >
       {children ?? href}
     </a>
+  )
+}
+
+// Une adresse tient sur une ligne, relue au survol, en liste comme en vue détail. Fonction et non
+// composant : DataTable et la vue détail ne posent leur tiret que sur un null reçu, d'où la garde
+// avant le wrapper, qui envelopperait sinon un lien refusé.
+export function externalUrlLine(url: string | null) {
+  if (!safeExternalUrl(url)) return null
+  return (
+    <TruncateTooltip className="block w-full">
+      <ExternalUrl url={url} />
+    </TruncateTooltip>
   )
 }

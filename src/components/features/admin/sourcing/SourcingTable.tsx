@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { Inbox } from "lucide-react"
 
-import { JobBadge } from "@/components/features/admin/agents/JobBadge"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { zoneBadge } from "@/components/features/admin/display/badges"
@@ -67,28 +66,12 @@ export function SourcingTable({ rows }: Props) {
         key: "name",
         header: CANDIDATE_FIELD_LABELS.name,
         width: SOURCING_COLUMN_WIDTHS.name,
+        identity: true,
         sortValue: ({ candidate }) => candidate.companyName,
         searchValue: ({ candidate }) => `${candidate.companyName} ${candidate.title}`,
         cell: ({ candidate }) => (
           <TitleCell title={candidate.companyName} subtitle={candidate.title} />
         ),
-      },
-      {
-        key: "run",
-        header: CANDIDATE_FIELD_LABELS.run,
-        width: SOURCING_COLUMN_WIDTHS.run,
-        hideable: true,
-        cell: (row) => {
-          const { run } = row
-          return run ? (
-            <JobBadge
-              run={run}
-              onOpen={() => {
-                openThread(row, run)
-              }}
-            />
-          ) : null
-        },
       },
       {
         key: "relevance",
@@ -139,7 +122,7 @@ export function SourcingTable({ rows }: Props) {
         cell: ({ candidate }) => formatShortInstantDate(candidate.createdAt),
       },
     ],
-    [selected, toggle, openThread],
+    [selected, toggle],
   )
 
   const buildDetail = useCallback(

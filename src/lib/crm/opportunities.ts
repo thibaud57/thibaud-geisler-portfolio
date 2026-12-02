@@ -2,6 +2,7 @@ import { Archive, CircleCheck, CirclePause, CircleX, Clock, Hand, Inbox, Send } 
 
 import type { OpportunityStatus } from "@/generated/prisma/client"
 import type { RelatedHref } from "@/lib/admin/related-links"
+import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { toLinkMarker } from "@/lib/crm/link-marker"
 import { formatMonthYear } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
@@ -43,7 +44,7 @@ export const OPPORTUNITY_FIELD_LABELS = {
   onSiteDays: "Jours sur site",
   zone: "Localité",
   startMonth: "Démarrage",
-  durationMonths: "Durée (mois)",
+  durationMonths: "Durée",
   notes: "Notes",
   details: "Détails",
 } as const
@@ -91,10 +92,15 @@ export function formatDays(days: number | null): string | null {
   return days === null ? null : `${days} j`
 }
 
-export function formatRhythm(daysPerWeek: number | null, onSiteDays: number | null): string | null {
+// En liste, le rythme tient sur deux lignes : jours par semaine (la semaine va de soi), puis jours sur site.
+export function rhythmLines(
+  daysPerWeek: number | null,
+  onSiteDays: number | null,
+): StackedLines | null {
+  const onSite = onSiteDays === null ? null : `${onSiteDays} j site`
   const days = formatDays(daysPerWeek)
-  if (days === null) return onSiteDays === null ? null : `${onSiteDays} j sur site`
-  return onSiteDays === null ? days : `${days} dont ${onSiteDays} sur site`
+  if (days === null) return onSite === null ? null : { primary: onSite, secondary: null }
+  return { primary: days, secondary: onSite }
 }
 
 export function toOpportunityLink(

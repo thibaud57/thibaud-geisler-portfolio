@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { formatRhythm, formatStartMonth, toMonthValue } from "./opportunities"
+import { formatStartMonth, rhythmLines, toMonthValue } from "./opportunities"
 
 describe("formatStartMonth", () => {
   it("shows the start month without shifting it to the previous month", () => {
@@ -14,15 +14,15 @@ describe("formatStartMonth", () => {
   })
 })
 
-describe("formatRhythm", () => {
+describe("rhythmLines", () => {
   it.each([
-    [4, 2, "4 j dont 2 sur site"],
-    [4, null, "4 j"],
-    [null, 2, "2 j sur site"],
+    [5, 2, { primary: "5 j", secondary: "2 j site" }],
+    [4, null, { primary: "4 j", secondary: null }],
+    [null, 2, { primary: "2 j site", secondary: null }],
     [null, null, null],
-  ] as const)("shows %s days with %s on site as %s", (daysPerWeek, onSiteDays, expected) => {
-    const rhythm = formatRhythm(daysPerWeek, onSiteDays)
+  ] as const)("splits %s days with %s on site", (daysPerWeek, onSiteDays, expected) => {
+    const lines = rhythmLines(daysPerWeek, onSiteDays)
 
-    expect(rhythm).toBe(expected)
+    expect(lines).toEqual(expected)
   })
 })

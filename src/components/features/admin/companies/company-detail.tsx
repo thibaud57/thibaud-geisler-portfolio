@@ -15,7 +15,7 @@ import {
 import { iconsByLabel } from "@/components/features/admin/table/table-cells"
 import { labelBadge } from "@/components/features/admin/display/badges"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { signalsSection } from "@/components/features/admin/signals/signal-detail"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -171,9 +171,7 @@ export function buildCompanyDetail(
         rows: [
           {
             label: COMPANY_FIELD_LABELS.websiteUrl,
-            value: company.websiteUrl ? (
-              <ExternalUrl url={company.websiteUrl} className="wrap-anywhere" />
-            ) : null,
+            value: externalUrlLine(company.websiteUrl),
           },
           {
             label: COMPANY_FIELD_LABELS.zones,

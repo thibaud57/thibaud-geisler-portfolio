@@ -23,5 +23,7 @@ export const ADMIN_MARKDOWN_CLASS = [
   "prose-p:my-1.5 prose-ul:my-1.5 prose-ol:my-1.5 prose-li:my-0.5",
   "prose-blockquote:my-2 prose-blockquote:border-l-2 prose-blockquote:pl-3 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-muted-foreground",
   "[&_ul[data-type=taskList]]:ps-0 [&_li[data-checked]]:ps-0 [&_li[data-checked]_p]:my-0",
+  // Même liste en lecture (remark-gfm) : la case seule, sans puce.
+  "[&_ul.contains-task-list]:list-none [&_ul.contains-task-list]:ps-0 [&_li.task-list-item]:ps-0 [&_li.task-list-item>input]:me-2",
   "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
 ].join(" ")

@@ -32,7 +32,6 @@ function buildColumns(counts: TagCountByKind): readonly Column<AdminTag>[] {
     {
       key: "name",
       header: TAG_FIELD_LABELS.nameFr,
-      wrapHeader: true,
       width: TAG_COLUMN_WIDTHS.name,
       sortValue: (tag) => tag.nameFr,
       searchValue: (tag) => `${tag.nameFr} ${tag.slug}`,

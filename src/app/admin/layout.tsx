@@ -14,7 +14,9 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr" className={fontVariables} suppressHydrationWarning>
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+      {/* Boutons `sm` à 14 px dans tout l'admin, portails compris (le body les accueille) : la
+          variante du registry (0.8rem) reste intacte pour le site public. DESIGN.md § Typographie. */}
+      <body className="min-h-dvh bg-background font-sans text-foreground antialiased [&_[data-slot=button][data-size=sm]]:text-sm">
         <ThemeScript />
         {children}
         <Toaster />

@@ -3,28 +3,23 @@
 import { useCallback, useMemo, useState } from "react"
 import { Building2 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { JobBadge } from "@/components/features/admin/agents/JobBadge"
 import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
-import {
-  useJobRowActions,
-  type ThreadRun,
-} from "@/components/features/admin/agents/use-job-row-actions"
+import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { Facet } from "@/lib/admin/facets"
 import type { DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import {
   actionsColumn,
   enumFacet,
   hideableColumn,
+  truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { enumBadge } from "@/components/features/admin/display/badges"
-import { truncatedCell } from "@/components/features/admin/table/table-cells"
-import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { DeleteCompanyDialog } from "@/components/features/admin/companies/DeleteCompanyDialog"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { useSignalDetail } from "@/components/features/admin/signals/use-signal-detail"
 import {
@@ -67,11 +62,7 @@ const VIEW_FILTER: Record<CompanyView, (company: AdminCompany) => boolean> = {
   prospects: (company) => company.isProspect,
 }
 
-function buildColumns(
-  view: CompanyView,
-  lastRuns: Readonly<Record<string, LastRun>>,
-  openThread: (company: AdminCompany, run: ThreadRun) => void,
-): readonly Column<AdminCompany>[] {
+function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
   const visibleByDefault = COMPANY_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   return [
     {
@@ -121,29 +112,11 @@ function buildColumns(
     },
     {
       key: "relationStatus",
-      wrapHeader: true,
       header: COMPANY_FIELD_LABELS.relationStatus,
       width: COMPANY_COLUMN_WIDTHS.relationStatus,
       ...hideableColumn(visibleByDefault, "relationStatus"),
       cell: (company) =>
         enumBadge(company.displayRelationStatus, RELATION_STATUS_LABELS, COMPANY_STATUS_ICONS),
-    },
-    {
-      key: "run",
-      header: COMPANY_FIELD_LABELS.run,
-      width: COMPANY_COLUMN_WIDTHS.run,
-      ...hideableColumn(visibleByDefault, "run"),
-      cell: (company) => {
-        const run = lastRuns[company.id]
-        return run ? (
-          <JobBadge
-            run={run}
-            onOpen={() => {
-              openThread(company, run)
-            }}
-          />
-        ) : null
-      },
     },
     {
       key: "worked",
@@ -155,7 +128,6 @@ function buildColumns(
     },
     {
       key: "firstContactAt",
-      wrapHeader: true,
       header: COMPANY_FIELD_LABELS.firstContactAt,
       width: COMPANY_COLUMN_WIDTHS.firstContactAt,
       className: "tabular-nums text-muted-foreground",
@@ -183,12 +155,7 @@ function buildColumns(
       header: COMPANY_FIELD_LABELS.websiteUrl,
       width: COMPANY_COLUMN_WIDTHS.websiteUrl,
       ...hideableColumn(visibleByDefault, "websiteUrl"),
-      cell: (company) =>
-        company.websiteUrl ? (
-          <TruncateTooltip className="block w-full">
-            <ExternalUrl url={company.websiteUrl} />
-          </TruncateTooltip>
-        ) : null,
+      cell: (company) => externalUrlLine(company.websiteUrl),
     },
     {
       key: "notes",
@@ -262,7 +229,7 @@ export function CompaniesTable({ companies, lastRuns, view, initialDetailId }: P
   const router = useRouter()
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
-  const { openThread, launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
+  const { launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
     job: ENRICH_COMPANY_JOB,
     nameOf: companyName,
     launch: enrichCompany,
@@ -273,10 +240,7 @@ export function CompaniesTable({ companies, lastRuns, view, initialDetailId }: P
 
   const viewCompanies = useMemo(() => companies.filter(VIEW_FILTER[view]), [companies, view])
 
-  const columns = useMemo<readonly Column<AdminCompany>[]>(
-    () => buildColumns(view, lastRuns, openThread),
-    [view, lastRuns, openThread],
-  )
+  const columns = useMemo<readonly Column<AdminCompany>[]>(() => buildColumns(view), [view])
 
   const buildDetail = useCallback(
     (

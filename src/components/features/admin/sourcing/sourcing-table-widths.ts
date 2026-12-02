@@ -2,12 +2,11 @@
 
 export const SOURCING_COLUMN_WIDTHS = {
   pick: 48,
-  name: 296,
-  run: 120,
-  relevance: 120,
-  family: 168,
-  freshness: 128,
-  zone: 128,
+  name: 304,
+  relevance: 104,
+  family: 136,
+  freshness: 80,
+  zone: 104,
   contact: 176,
   createdAt: 112,
 } as const

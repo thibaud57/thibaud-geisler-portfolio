@@ -29,7 +29,7 @@ import type {
   InterviewType,
 } from "@/generated/prisma/client"
 import { toLinkMarker } from "@/lib/crm/link-marker"
-import { formatShortDateTime } from "@/lib/date-time"
+import { formatShortDateAndTime } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 
 export const INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = {
@@ -191,7 +191,7 @@ export function toInterviewLink(
     href,
     label: interviewTitle(interview.type, places.get(interview.id)?.number ?? null),
     meta: metaPrefix ? `${metaPrefix} · ${status}` : status,
-    trailing: formatShortDateTime(interview.scheduledAt),
+    trailing: formatShortDateAndTime(interview.scheduledAt),
     at: interview.scheduledAt,
     marker: toLinkMarker(INTERVIEW_TYPE_ICONS[interview.type]),
   }

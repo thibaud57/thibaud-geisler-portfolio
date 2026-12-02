@@ -5,17 +5,16 @@ import type { OpportunityView } from "@/lib/crm/opportunity-views"
 
 export const OPPORTUNITY_COLUMN_WIDTHS = {
   title: 224,
-  status: 128,
-  referrer: 136,
-  intermediary: 176,
-  client: 144,
-  dailyRate: 80,
+  status: 112,
+  referrer: 152,
+  client: 184,
+  dailyRate: 72,
   contract: 112,
   workMode: 96,
-  rhythm: 128,
+  rhythm: 72,
   zone: 104,
   startMonth: 120,
-  duration: 88,
+  duration: 72,
   notes: 224,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
@@ -25,7 +24,6 @@ type OpportunityColumnKey = keyof typeof OPPORTUNITY_COLUMN_WIDTHS
 const ALL_OPPORTUNITY_COLUMNS: readonly OpportunityColumnKey[] = [
   "status",
   "referrer",
-  "intermediary",
   "client",
   "dailyRate",
   "contract",

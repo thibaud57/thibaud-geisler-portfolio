@@ -10,12 +10,12 @@ import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
 import { DeleteInterviewDialog } from "@/components/features/admin/interviews/DeleteInterviewDialog"
 import {
   actionsColumn,
+  dateTimeCell,
   enumFacet,
   hideableColumn,
 } from "@/components/features/admin/table/table-cells"
 import { enumBadge, workModeBadge, zoneBadge } from "@/components/features/admin/display/badges"
 import { companyCell } from "@/components/features/admin/display/record-links"
-import { truncatedCell } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { ADMIN_INTERVIEWS_PATH } from "@/lib/admin/routes"
@@ -23,7 +23,6 @@ import {
   INTERVIEW_COLUMN_WIDTHS,
   INTERVIEW_VIEW_DEFAULT_VISIBLE_COLUMNS,
 } from "@/components/features/admin/interviews/interview-table-widths"
-import { formatShortDateTime } from "@/lib/date-time"
 import {
   INTERVIEW_VIEW_LOCKED_FACETS,
   type InterviewFacetKey,
@@ -81,15 +80,12 @@ function buildDataColumns(
           leadingCompany(interview)?.name ?? "",
           ...correspondentNames(interview),
         ].join(" "),
-      cell: (interview) => <TitleCell title={interviewTitleOf(interview, places)} />,
-    },
-    {
-      key: "opportunity",
-      header: LABELS.opportunityId,
-      width: INTERVIEW_COLUMN_WIDTHS.opportunity,
-      ...hideableColumn(visibleByDefault, "opportunity"),
-      sortValue: (interview) => interview.opportunity.title,
-      cell: (interview) => truncatedCell(interview.opportunity.title),
+      cell: (interview) => (
+        <TitleCell
+          title={interviewTitleOf(interview, places)}
+          subtitle={interview.opportunity.title}
+        />
+      ),
     },
     {
       key: "side",
@@ -103,10 +99,10 @@ function buildDataColumns(
       key: "scheduledAt",
       header: LABELS.scheduledAt,
       width: INTERVIEW_COLUMN_WIDTHS.scheduledAt,
-      className: "tabular-nums text-muted-foreground",
+      className: "tabular-nums",
       ...hideableColumn(visibleByDefault, "scheduledAt"),
       sortValue: (interview) => interview.scheduledAt.getTime(),
-      cell: (interview) => formatShortDateTime(interview.scheduledAt),
+      cell: (interview) => dateTimeCell(interview.scheduledAt),
     },
     {
       key: "type",
@@ -146,7 +142,6 @@ function buildDataColumns(
     },
     {
       key: "workMode",
-      wrapHeader: true,
       header: OPPORTUNITY_FIELD_LABELS.workMode,
       width: INTERVIEW_COLUMN_WIDTHS.workMode,
       ...hideableColumn(visibleByDefault, "workMode"),
@@ -174,7 +169,6 @@ function buildDataColumns(
     },
     {
       key: "decision",
-      wrapHeader: true,
       header: LABELS.decision,
       width: INTERVIEW_COLUMN_WIDTHS.decision,
       ...hideableColumn(visibleByDefault, "decision"),

@@ -96,8 +96,9 @@ const INTERVIEW_FIRST_CONTACT_TEMPLATE = `# 📋 Contexte du contact
 # ➡️ Suite
 `
 
-const INTERVIEW_HEADINGS: readonly string[] = [
-  "# 🎯 Objectifs",
+// Les objectifs se cochent : la section démarre sur une case vide.
+const INTERVIEW_SECTIONS: readonly string[] = [
+  "# 🎯 Objectifs\n\n- [ ] ",
   "# 💪 Préparation ciblée",
   "# 🗒️ Déroulé",
   "# 🎯 Évaluation",
@@ -107,14 +108,14 @@ const INTERVIEW_HEADINGS: readonly string[] = [
   "# ➡️ Suite",
 ]
 
-function headingsTemplate(headings: readonly string[]): string {
-  return `${headings.join("\n\n")}\n`
+function sectionsTemplate(sections: readonly string[]): string {
+  return `${sections.join("\n\n")}\n`
 }
 
-const INTERVIEW_TEMPLATE = headingsTemplate(INTERVIEW_HEADINGS)
+const INTERVIEW_TEMPLATE = sectionsTemplate(INTERVIEW_SECTIONS)
 // L'exercice technique se prépare : il suit la préparation ciblée.
-const TECHNICAL_INTERVIEW_TEMPLATE = headingsTemplate(
-  INTERVIEW_HEADINGS.toSpliced(2, 0, "# 💻 Exercice technique"),
+const TECHNICAL_INTERVIEW_TEMPLATE = sectionsTemplate(
+  INTERVIEW_SECTIONS.toSpliced(2, 0, "# 💻 Exercice technique"),
 )
 
 const INTERVIEW_TEMPLATES: Record<InterviewType, string> = {

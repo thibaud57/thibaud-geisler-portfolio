@@ -3,12 +3,8 @@
 import { useCallback, useMemo, useState } from "react"
 import { UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { JobBadge } from "@/components/features/admin/agents/JobBadge"
 import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
-import {
-  useJobRowActions,
-  type ThreadRun,
-} from "@/components/features/admin/agents/use-job-row-actions"
+import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
 import {
@@ -89,12 +85,7 @@ function rowActions(lead: AdminLead, now: Date) {
   )
 }
 
-function buildDataColumns(
-  view: LeadView,
-  now: Date,
-  lastRuns: Readonly<Record<string, LastRun>>,
-  openThread: (lead: AdminLead, run: ThreadRun) => void,
-): readonly Column<AdminLead>[] {
+function buildDataColumns(view: LeadView, now: Date): readonly Column<AdminLead>[] {
   const visibleByDefault = LEAD_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault)
   return [
@@ -105,23 +96,6 @@ function buildDataColumns(
       width: LEAD_COLUMN_WIDTHS.status,
       ...hideableColumn(visibleByDefault, "status"),
       cell: (lead) => statusBadge(lead, now),
-    },
-    {
-      key: "run",
-      header: LEAD_FIELD_LABELS.run,
-      width: LEAD_COLUMN_WIDTHS.run,
-      ...hideableColumn(visibleByDefault, "run"),
-      cell: (lead) => {
-        const run = lastRuns[lead.id]
-        return run ? (
-          <JobBadge
-            run={run}
-            onOpen={() => {
-              openThread(lead, run)
-            }}
-          />
-        ) : null
-      },
     },
     {
       key: "interest",
@@ -156,7 +130,6 @@ function buildDataColumns(
     },
     {
       key: "metAt",
-      wrapHeader: true,
       header: PERSON_FIELD_LABELS.metAt,
       width: LEAD_COLUMN_WIDTHS.metAt,
       className: "tabular-nums text-muted-foreground",
@@ -197,7 +170,6 @@ function buildDataColumns(
     },
     {
       key: "retentionEnd",
-      wrapHeader: true,
       header: LEAD_FIELD_LABELS.retentionEnd,
       width: LEAD_COLUMN_WIDTHS.retentionEnd,
       className: "tabular-nums text-muted-foreground",
@@ -274,7 +246,7 @@ export function LeadsTable({ leads, lastRuns, view, actions, initialDetailId }: 
   // Instant figé au montage : le filtre d'échéance et la fraîcheur des signaux restent stables pendant la consultation.
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
-  const { openThread, launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
+  const { launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
     job: "QUALIFY_LEAD",
     nameOf: personDisplayName,
     launch: launchLead,
@@ -290,10 +262,10 @@ export function LeadsTable({ leads, lastRuns, view, actions, initialDetailId }: 
 
   const columns = useMemo<readonly Column<AdminLead>[]>(
     () => [
-      ...buildDataColumns(view, now, lastRuns, openThread),
+      ...buildDataColumns(view, now),
       actionsColumn((lead: AdminLead) => rowActions(lead, now)),
     ],
-    [view, now, lastRuns, openThread],
+    [view, now],
   )
 
   const buildDetail = useCallback(

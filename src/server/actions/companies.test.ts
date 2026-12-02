@@ -327,9 +327,7 @@ describe("createCompany", () => {
       buildFormData({ notes: "a".repeat(201) }),
     )
 
-    expect(state.errors.notes).toEqual([
-      "Les notes tiennent sur une ligne (200 caractères au plus)",
-    ])
+    expect(state.errors.notes).toEqual(["Les notes tiennent en 200 caractères au plus"])
     expect(createCompanyRecord).not.toHaveBeenCalled()
   })
 

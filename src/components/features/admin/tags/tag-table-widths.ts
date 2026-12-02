@@ -3,11 +3,11 @@
 import { ACTIONS_COLUMN_WIDTH, ORDER_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 
 export const TAG_COLUMN_WIDTHS = {
-  name: 120,
-  nameEn: 112,
+  name: 152,
+  nameEn: 136,
   kind: 120,
   icon: 232,
-  usage: 96,
+  usage: 88,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 
