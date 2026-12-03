@@ -1,9 +1,39 @@
+# Buildé par Dokploy, sans registre. Variables dans l'onglet Environment du Compose.
 services:
   nextjs:
-    image: ghcr.io/thibaud57/thibaud-geisler-portfolio:latest
-    pull_policy: always
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL}
+        NEXT_PUBLIC_CALENDLY_URL_FR: ${NEXT_PUBLIC_CALENDLY_URL_FR}
+        NEXT_PUBLIC_CALENDLY_URL_EN: ${NEXT_PUBLIC_CALENDLY_URL_EN}
+        NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN}
+      secrets: [sentry_auth_token]
+    image: thibaud-geisler-portfolio
     restart: unless-stopped
-    env_file: .env
+    # Pas d'env_file : le secret de build n'entre pas dans le container.
+    environment:
+      LOG_LEVEL: ${LOG_LEVEL}
+      DATABASE_URL: ${DATABASE_URL}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID}
+      R2_ASSETS_ACCESS_KEY_ID: ${R2_ASSETS_ACCESS_KEY_ID}
+      R2_ASSETS_SECRET_ACCESS_KEY: ${R2_ASSETS_SECRET_ACCESS_KEY}
+      R2_ASSETS_BUCKET: ${R2_ASSETS_BUCKET}
+      R2_ADMIN_ACCESS_KEY_ID: ${R2_ADMIN_ACCESS_KEY_ID}
+      R2_ADMIN_SECRET_ACCESS_KEY: ${R2_ADMIN_SECRET_ACCESS_KEY}
+      R2_ADMIN_BUCKET: ${R2_ADMIN_BUCKET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      SMTP_HOST: ${SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_FROM: ${SMTP_FROM}
+      MAIL_TO: ${MAIL_TO}
+      IP_HASH_SALT: ${IP_HASH_SALT}
     # Node en PID 1 ne récolte pas les processus orphelins.
     init: true
     # Sans plafond, l'OOM killer du VPS peut tuer un autre service que celui qui fuit.
@@ -26,3 +56,8 @@ services:
       options:
         max-size: "20m"
         max-file: "5"
+
+# Monté par BuildKit le temps de `next build`, jamais en build.args.
+secrets:
+  sentry_auth_token:
+    environment: SENTRY_AUTH_TOKEN

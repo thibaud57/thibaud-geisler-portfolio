@@ -8,7 +8,7 @@ paths:
 
 ## À faire
 - Runner épinglé **`ubuntu-24.04`**, pas `ubuntu-latest` : celui-ci bascule de lui-même vers chaque nouvelle LTS d'Ubuntu (vers 26.04 entre le 2026-10-19 et le 2026-11-19)
-- **Actions épinglées par SHA de commit**, version exacte en commentaire (`uses: actions/checkout@<sha> # vX.Y.Z`) : un tag `@vN` est mobile et détournable (`tj-actions/changed-files` en mars 2025, `aquasecurity/trivy-action`, utilisée par le projet, en mars 2026 : tags force-pushés vers du code malveillant). Dependabot (`github-actions`) met à jour le SHA et le commentaire ensemble, l'inventaire vit dans VERSIONS.md § GitHub Actions
+- **Actions épinglées par SHA de commit**, version exacte en commentaire (`uses: actions/checkout@<sha> # vX.Y.Z`) : un tag `@vN` est mobile et détournable (`tj-actions/changed-files` en mars 2025, `aquasecurity/trivy-action` en mars 2026 : tags force-pushés vers du code malveillant). Dependabot (`github-actions`) met à jour le SHA et le commentaire ensemble, l'inventaire vit dans VERSIONS.md § GitHub Actions
 - **`pnpm/setup`** installe pnpm, Node et les dépendances en un seul step, sans `setup-node` ni `pnpm install` à part : pnpm et Node se lisent dans `devEngines` de `package.json` (jamais d'input `runtime:` en dur : seconde source qui diverge ; le Node système du runner change à chaque image), avec **`cache: true`** et **`require-lockfile: true`**, qui garde l'échec sur lockfile absent
 - **`just`** par la composite locale **`./.github/actions/setup-just`**, qui épingle `extractions/setup-just` sur le `minimum-version` du `Justfile` : sans pin, l'action prend la dernière release, qui peut durcir la grammaire
 - **Concurrency** : groupe par ref sur PR, par run ailleurs (`github.event_name == 'pull_request' && github.ref || github.run_id`), `cancel-in-progress` sur PR seulement : les runs redondants d'une PR s'annulent, chaque commit de `main` garde son verdict
@@ -28,7 +28,7 @@ paths:
 
 ## Gotchas
 - **`hashFiles` ne développe pas les accolades** : `hashFiles('src/**/*.{ts,tsx}')` rend une chaîne vide, sans erreur. Passer un glob par argument (`hashFiles('src/**/*.ts', 'src/**/*.tsx')`)
-- **Épingler un tag annoté** (`trivy-action`, `codeql-action`) : `gh api repos/<o>/<r>/git/ref/tags/<tag>` renvoie le SHA de l'objet tag, à déréférencer par `git/tags/<sha>` pour obtenir celui du commit
+- **Épingler un tag annoté** : `gh api repos/<o>/<r>/git/ref/tags/<tag>` renvoie le SHA de l'objet tag, à déréférencer par `git/tags/<sha>` pour obtenir celui du commit
 - Le script d'installation d'`actionlint` (`ci.yml`) et la version de zizmor (`Justfile`) sont épinglés à la main, Dependabot ne les suit pas
 - Release, déploiement et tokens : voir `github-actions/release-deploy.md`
 

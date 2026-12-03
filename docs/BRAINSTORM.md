@@ -79,7 +79,7 @@ Le portfolio est un **hub** : chaque application développée a sa propre démo 
 
 * Hébergement : Dokploy (self-hosted)
 * Conteneurisation : Docker + Docker Compose. PostgreSQL provisionné comme Dokploy Database autonome, joint par le réseau interne
-* CI/CD : GitHub Actions, déploiement Dokploy en pull-only sur tag de release (pipeline détaillé dans [ARCHITECTURE.md](ARCHITECTURE.md))
+* CI/CD : GitHub Actions, déploiement Dokploy à la release : appel API au tag, build de l'image par Dokploy sur le VPS (pipeline détaillé dans [ARCHITECTURE.md](ARCHITECTURE.md))
 * Domaine & SMTP : IONOS
 
 ## Services Externes

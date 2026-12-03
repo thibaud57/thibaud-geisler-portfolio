@@ -12,8 +12,7 @@ RUN npm install -g pnpm@12
 
 # =============================================================================
 # Stage: deps — Install full (deps + devDeps) + génération client Prisma
-# Cache mount sur le store pnpm : profite aux builds locaux. Le runner GHA du job deploy repart
-# à froid, seul son cache de couches (`cache-from: type=gha`) évite de réinstaller.
+# Cache mount sur le store pnpm : conservé d'un build à l'autre.
 # =============================================================================
 FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -34,7 +33,7 @@ FROM base AS builder
 ENV SKIP_ENV_VALIDATION=true
 
 # NEXT_PUBLIC_* inlinées dans le bundle JS au build (sans ARG → undefined dans
-# sitemap/canonicals/OG). Propagées via le workflow GitHub Actions au build CI.
+# sitemap/canonicals/OG). Passées par `build.args` de compose.yaml.
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_CALENDLY_URL_FR
 ARG NEXT_PUBLIC_CALENDLY_URL_EN
@@ -85,7 +84,7 @@ ENV PORT=3000
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-# npm n'est jamais exécuté au runtime (la CMD lance node) : le retirer sort ses dépendances des alertes Trivy.
+# npm n'est jamais exécuté au runtime (la CMD lance node) : le retirer sort ses dépendances de l'image.
 RUN rm -r /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 # --- Artifacts Next.js standalone ------------------------------------------

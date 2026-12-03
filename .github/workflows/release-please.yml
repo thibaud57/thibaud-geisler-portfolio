@@ -4,12 +4,6 @@ on:
   push:
     branches:
       - main
-  # Rollback : redéploie un tag déjà publié (PRODUCTION.md § Rollback)
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag à redéployer (vX.Y.Z)
-        required: true
 
 # Jamais d'annulation : une release interrompue laisserait une PR ou un tag incomplet
 concurrency:
@@ -20,14 +14,9 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
-
 jobs:
   release-please:
     name: PR de release
-    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     outputs:
@@ -54,68 +43,16 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
+  # Dokploy builde main, donc le commit de la release, puis recrée le container
   deploy:
-    name: Build et déploiement
+    name: Déploiement
     needs: release-please
-    # Sur dispatch, release-please est sauté et le tag vient de l'input
-    if: >-
-      !cancelled() && github.repository == 'thibaud57/thibaud-geisler-portfolio' &&
-      (needs.release-please.outputs.release_created == 'true' ||
-      (github.event_name == 'workflow_dispatch' && startsWith(inputs.tag, 'v')))
+    if: needs.release-please.outputs.release_created == 'true' && github.repository == 'thibaud57/thibaud-geisler-portfolio'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    env:
-      TAG: ${{ inputs.tag || needs.release-please.outputs.tag_name }}
+    timeout-minutes: 5
+    permissions: {}
 
     steps:
-      # Ni pnpm ni Node sur le runner : le Dockerfile installe lui-même les dépendances.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ env.TAG }}
-          persist-credentials: false
-
-      - name: Log in to GHCR
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract image metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          # SHA du checkout : sur un dispatch de rollback, celui du workflow serait le HEAD de main
-          context: git
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=raw,value=latest
-            type=semver,pattern={{version}},value=${{ env.TAG }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
-            type=sha
-
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-
-      - name: Build & push image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          build-args: |
-            NEXT_PUBLIC_SITE_URL=${{ vars.NEXT_PUBLIC_SITE_URL }}
-            NEXT_PUBLIC_CALENDLY_URL_FR=${{ vars.NEXT_PUBLIC_CALENDLY_URL_FR }}
-            NEXT_PUBLIC_CALENDLY_URL_EN=${{ vars.NEXT_PUBLIC_CALENDLY_URL_EN }}
-            NEXT_PUBLIC_SENTRY_DSN=${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
-          secrets: |
-            sentry_auth_token=${{ secrets.SENTRY_AUTH_TOKEN }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
       # Secrets passés par `env:` : interpolés dans `run:`, ils seraient injectés dans le script
       # avant son exécution par le shell.
       - name: Trigger Dokploy compose redeploy
@@ -136,7 +73,7 @@ jobs:
           exit 1
 
   # La release Sentry naît au build (withSentryConfig, source maps) sans git dans l'image : ce job
-  # lui rattache ses commits et le déploiement production, une fois l'image redéployée
+  # lui rattache ses commits et le déploiement production, une fois le redeploy demandé
   sentry-release:
     name: Release Sentry
     needs: [release-please, deploy]
