@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useTransition, type MouseEvent } from "react"
-import { useRouter } from "next/navigation"
 import { TriangleAlert } from "lucide-react"
 import { toast } from "sonner"
 
@@ -19,6 +18,7 @@ import {
 import type { StopOutcomeName } from "@/generated/agent-os/types.gen"
 import { assertNever } from "@/lib/assert-never"
 import { stopJobRun } from "@/server/actions/agent-jobs"
+import { useActiveRuns } from "@/components/features/admin/agents/ActiveRunsProvider"
 
 interface StopRunTarget {
   runId: string
@@ -61,7 +61,7 @@ interface ContentProps {
 }
 
 function StopRunAlert({ shown, open, onClose }: ContentProps) {
-  const router = useRouter()
+  const { refresh: refreshRuns } = useActiveRuns()
   const [pending, startTransition] = useTransition()
 
   // AlertDialogAction ferme la modale par défaut : elle ne se ferme qu'une fois l'arrêt demandé
@@ -76,7 +76,7 @@ function StopRunAlert({ shown, open, onClose }: ContentProps) {
 
       toastStopOutcome(result.value.outcome, shown.name)
       onClose("stopped")
-      router.refresh()
+      refreshRuns({ force: true })
     })
   }
 

@@ -5,6 +5,7 @@ import { Building2 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
 import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { Facet } from "@/lib/admin/facets"
@@ -63,7 +64,10 @@ const VIEW_FILTER: Record<CompanyView, (company: AdminCompany) => boolean> = {
   prospects: (company) => company.isProspect,
 }
 
-function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
+function buildColumns(
+  view: CompanyView,
+  lastRuns: Readonly<Record<string, LastRun>>,
+): readonly Column<AdminCompany>[] {
   const visibleByDefault = COMPANY_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   return [
     {
@@ -78,6 +82,7 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
           subtitle={company.slug}
           mono
           leading={<CompanyLogoTile logoFilename={company.logoFilename} />}
+          status={<RunGlyph run={lastRuns[company.id] ?? null} />}
         />
       ),
     },
@@ -240,7 +245,10 @@ export function CompaniesTable({ companies, lastRuns, view }: Props) {
 
   const viewCompanies = useMemo(() => companies.filter(VIEW_FILTER[view]), [companies, view])
 
-  const columns = useMemo<readonly Column<AdminCompany>[]>(() => buildColumns(view), [view])
+  const columns = useMemo<readonly Column<AdminCompany>[]>(
+    () => buildColumns(view, lastRuns),
+    [view, lastRuns],
+  )
 
   const buildDetail = useCallback(
     (

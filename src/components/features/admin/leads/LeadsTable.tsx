@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
 import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
@@ -85,9 +86,15 @@ function rowActions(lead: AdminLead, now: Date) {
   )
 }
 
-function buildDataColumns(view: LeadView, now: Date): readonly Column<AdminLead>[] {
+function buildDataColumns(
+  view: LeadView,
+  now: Date,
+  lastRuns: Readonly<Record<string, LastRun>>,
+): readonly Column<AdminLead>[] {
   const visibleByDefault = LEAD_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
-  const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault)
+  const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault, (lead) => (
+    <RunGlyph run={lastRuns[lead.id] ?? null} />
+  ))
   return [
     person.name,
     {
@@ -261,10 +268,10 @@ export function LeadsTable({ leads, lastRuns, view, actions }: Props) {
 
   const columns = useMemo<readonly Column<AdminLead>[]>(
     () => [
-      ...buildDataColumns(view, now),
+      ...buildDataColumns(view, now, lastRuns),
       actionsColumn((lead: AdminLead) => rowActions(lead, now)),
     ],
-    [view, now],
+    [view, now, lastRuns],
   )
 
   const buildDetail = useCallback(

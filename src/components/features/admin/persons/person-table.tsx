@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
@@ -39,6 +39,8 @@ type PersonColumnKey = "name" | "zone" | "linkedinUrl" | "email" | "phone" | "no
 export function personColumns<T extends PersonRow>(
   widths: Record<PersonColumnKey, number>,
   visible: readonly string[],
+  // Les leads posent le glyphe de leur run ; les contacts n'ont pas de jobs.
+  status?: (person: T) => ReactNode,
 ): Record<PersonColumnKey, Column<T>> {
   return {
     name: {
@@ -52,6 +54,7 @@ export function personColumns<T extends PersonRow>(
           title={personDisplayName(person)}
           subtitle={inlineCompanyLink(person.company)}
           leading={<CompanyLogoTile logoFilename={person.company?.logoFilename ?? null} />}
+          status={status?.(person)}
         />
       ),
     },

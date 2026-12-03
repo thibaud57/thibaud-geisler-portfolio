@@ -22,7 +22,7 @@ export function CompanyLogoTile({ logoFilename, size = "md", className }: Props)
   const { box, imgSizes } = SIZES[size]
   const hasImage = showImage && logoFilename !== null
   return (
-    // contain sur fond neutre, comme tout aperçu de fichier (docs/DESIGN.md § Arbitrages) : un
+    // contain sur fond neutre, comme tout aperçu de fichier (docs/DESIGN.md § Mapping Composants) : un
     // logo horizontal recadré en carré n'en garde que deux lettres. Le dégradé ne signale qu'un
     // logo manquant.
     <span

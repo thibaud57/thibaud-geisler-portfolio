@@ -4,23 +4,19 @@ import { HomeBoard } from "@/components/features/admin/home/HomeBoard"
 import { AdminPageShell } from "@/components/layout/admin/AdminPageShell"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { StackedSkeleton } from "@/components/ui/stacked-skeleton"
-import { formatLongDate, TIME_ZONE } from "@/lib/date-time"
+import { formatLongDate, formatYear } from "@/lib/date-time"
 import { getCurrentUser } from "@/lib/get-current-user"
+import { capitalize } from "@/lib/text"
 import { findAllInterviewsForAdmin } from "@/server/queries/interviews"
 import { findPersonOptionsWithLeadRole } from "@/server/queries/persons"
-import {
-  findAllProspectingActionsForAdmin,
-  findTodayActionsForAdmin,
-} from "@/server/queries/prospecting-actions"
-
-const YEAR = new Intl.DateTimeFormat("fr-FR", { year: "numeric", timeZone: TIME_ZONE })
+import { findAllProspectingActionsForAdmin } from "@/server/queries/prospecting-actions"
 
 // Emplacement réservé : la feature Missions n'est pas livrée.
 function MissionsPlaceholder({ now }: { now: Date }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-sans text-lg font-semibold tracking-tight">
-        Suivi mission - {YEAR.format(now)}
+        Suivi mission - {formatYear(now)}
       </h2>
       <EmptyNote>Arrive avec la gestion des missions.</EmptyNote>
     </section>
@@ -28,8 +24,7 @@ function MissionsPlaceholder({ now }: { now: Date }) {
 }
 
 async function HomeSection({ now }: { now: Date }) {
-  const [todayActions, actions, interviews, personOptions] = await Promise.all([
-    findTodayActionsForAdmin(now),
+  const [actions, interviews, personOptions] = await Promise.all([
     findAllProspectingActionsForAdmin(),
     findAllInterviewsForAdmin(),
     findPersonOptionsWithLeadRole(),
@@ -37,7 +32,6 @@ async function HomeSection({ now }: { now: Date }) {
   return (
     <HomeBoard
       now={now}
-      todayActions={todayActions}
       actions={actions}
       interviews={interviews}
       personOptions={personOptions}
@@ -56,9 +50,7 @@ export default async function AdminHomePage() {
 
   return (
     <AdminPageShell
-      title={
-        firstName ? `Bonjour ${firstName.charAt(0).toUpperCase()}${firstName.slice(1)}` : "Bonjour"
-      }
+      title={firstName ? `Bonjour ${capitalize(firstName)}` : "Bonjour"}
       subtitle={formatLongDate(now)}
       className="gap-6"
     >

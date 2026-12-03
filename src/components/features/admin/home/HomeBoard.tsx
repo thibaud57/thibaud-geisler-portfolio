@@ -16,9 +16,9 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { detailHref } from "@/lib/admin/detail-links"
-import { ADMIN_INTERVIEWS_PATH } from "@/lib/admin/routes"
+import { ADMIN_INTERVIEWS_PATH, ADMIN_PROSPECTING_ACTIONS_PATH } from "@/lib/admin/routes"
 import { ACTION_CALENDAR_I18N, actionEvents } from "@/lib/crm/action-calendar"
-import { dueLabel, interviewEvents, overdueDays } from "@/lib/crm/home"
+import { dueLabel, interviewEvents, overdueDays, todayActionsOf } from "@/lib/crm/home"
 import { personDisplayName } from "@/lib/crm/persons"
 import { cn } from "@/lib/utils"
 import type { AdminInterview } from "@/server/queries/interviews"
@@ -33,36 +33,24 @@ const READ_ONLY = { drag: false, resize: false, selectSlot: false } as const
 
 interface Props {
   now: Date
-  todayActions: readonly AdminProspectingAction[]
   actions: readonly AdminProspectingAction[]
   interviews: readonly AdminInterview[]
   personOptions: readonly PersonOption[]
   missions: ReactNode
 }
 
-export function HomeBoard({
-  now,
-  todayActions,
-  actions,
-  interviews,
-  personOptions,
-  missions,
-}: Props) {
+export function HomeBoard({ now, actions, interviews, personOptions, missions }: Props) {
   const router = useRouter()
   // Une seule vue détail pour la card et le calendrier : deux instances ouvriraient la même fiche deux fois.
   const { openDetail, dialogs } = useProspectingActionDetail({ actions, personOptions })
+  const todayActions = useMemo(() => todayActionsOf(actions, now), [actions, now])
 
   const events = useMemo<HomeEvent[]>(
     () => [
       ...actionEvents(actions).flatMap((event) =>
-        event.data
-          ? [{ ...event, draggable: false, data: { kind: "action" as const, action: event.data } }]
-          : [],
+        event.data ? [{ ...event, data: { kind: "action" as const, action: event.data } }] : [],
       ),
-      ...interviewEvents(interviews).map((event) => ({
-        ...event,
-        data: { kind: "interview" as const, id: event.id },
-      })),
+      ...interviewEvents(interviews),
     ],
     [actions, interviews],
   )
@@ -76,7 +64,7 @@ export function HomeBoard({
             <CardTitle>Actions du jour</CardTitle>
             <Badge variant="secondary">{todayActions.length}</Badge>
             <Button variant="ghost" size="sm" className="ml-auto" asChild>
-              <Link href="/admin/actions-prospection/a-faire">Voir tout</Link>
+              <Link href={`${ADMIN_PROSPECTING_ACTIONS_PATH}/a-faire`}>Voir tout</Link>
             </Button>
           </div>
           <CardDescription>

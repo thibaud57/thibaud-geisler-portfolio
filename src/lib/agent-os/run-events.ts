@@ -142,3 +142,6 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
 const ACTIVE_RUN_STATUSES: ReadonlySet<RunStatus> = new Set(["queued", "running", "waiting"])
 
 export const isActiveRunStatus = (status: RunStatus): boolean => ACTIVE_RUN_STATUSES.has(status)
+
+export const isFailedRunStatus = (status: RunStatus): boolean =>
+  status === "failed" || status === "interrupted"

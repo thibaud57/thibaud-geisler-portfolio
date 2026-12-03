@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo } from "react"
 import { Inbox } from "lucide-react"
 
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { zoneBadge } from "@/components/features/admin/display/badges"
@@ -69,8 +70,12 @@ export function SourcingTable({ rows }: Props) {
         identity: true,
         sortValue: ({ candidate }) => candidate.companyName,
         searchValue: ({ candidate }) => `${candidate.companyName} ${candidate.title}`,
-        cell: ({ candidate }) => (
-          <TitleCell title={candidate.companyName} subtitle={candidate.title} />
+        cell: ({ candidate, run }) => (
+          <TitleCell
+            title={candidate.companyName}
+            subtitle={candidate.title}
+            status={<RunGlyph run={run} />}
+          />
         ),
       },
       {
