@@ -81,7 +81,7 @@ jobs:
           EOF
 
       # Versions de pnpm et de Node lues dans devEngines de package.json ; installe aussi les dependances
-      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
           # L'install de l'action remplace celui du workflow : ce flag garde l'echec sur lockfile absent.
@@ -90,7 +90,7 @@ jobs:
       - uses: ./.github/actions/setup-just
 
       # uvx pour zizmor (just lint) ; aucun fichier Python à hacher pour une clé de cache
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
           enable-cache: false
 
