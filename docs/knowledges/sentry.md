@@ -2,7 +2,7 @@
 title: "Sentry : Monitoring d'erreurs applicatives"
 version: "11.12.0"
 description: "Référence technique pour @sentry/nextjs : instrumentation App Router, source maps, CSP, PII et cohabitation avec Pino."
-date: "2026-11-17"
+date: "2026-12-03"
 keywords: ["sentry", "monitoring", "erreurs", "observabilite", "nextjs", "rgpd"]
 scope: ["docs"]
 technologies: ["Next.js", "React", "Pino", "Docker", "GitHub Actions"]
@@ -134,7 +134,7 @@ RUN --mount=type=secret,id=sentry_auth_token \
 
 ### Points Importants
 
-- `SENTRY_AUTH_TOKEN` est un secret de **build** : il ne doit pas se retrouver dans les variables d'environnement Dokploy du conteneur, seulement dans le workflow GitHub Actions
+- `SENTRY_AUTH_TOKEN` est un secret de **build** : il vit dans l'Environment du Compose Dokploy, lu au build par `secrets:` de `compose.yaml`, et dans les secrets GitHub pour le job `sentry-release`. Il ne doit jamais figurer dans `environment:` du service, donc jamais dans le conteneur
 - Le passage par un secret BuildKit plutôt qu'un `ARG` évite qu'il persiste dans une couche de l'image. Ce pattern est une pratique Docker générique, Sentry ne documente pas le cas multi-stage
 - La doc officielle se limite à « Make sure to also add it to your CI »
 - Le projet buildant en Turbopack (l'opt-out `--webpack` a été retiré le 3 septembre 2026), l'upload se fait **après** la compilation, par le hook Next `runAfterProductionCompile` (Next >= 15.4.1). L'option `useRunAfterProductionCompileHook`, de premier niveau dans `withSentryConfig`, vaut `true` par défaut sous Turbopack : rien à poser. Le `_experimental.useRunAfterProductionCompileHook` d'avant le SDK 11 était ignoré, retiré de `next.config.ts` le 9 octobre 2026

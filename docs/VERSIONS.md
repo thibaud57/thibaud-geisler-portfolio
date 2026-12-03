@@ -299,7 +299,7 @@ Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux
 
 **Issues connues & gotchas** :
 - **Turbopack build + Prisma 7 WASM** : l'opt-out `next build --webpack`, posé pour une erreur de résolution du module WASM `query_compiler_fast_bg.postgresql.mjs`, a été retiré du Dockerfile le 3 septembre 2026 (erreur non reproductible). Revérifié le 9 octobre 2026 sur Next 16.4.0 : image buildée en Turbopack, migrations appliquées au démarrage contre PostgreSQL 18, `/api/health` et `/fr` en 200 ; aucune issue upstream ouverte retrouvée côté `prisma/orm` ou `vercel/next.js`. À revérifier par un build d'image à chaque montée de Next ou de Prisma, le workaround tient en un flag
-- **CI/CD avec build séparé du déploiement** (issue #29025) : hash mismatch possible si `prisma generate` est rejoué au déploiement sur une base Node différente de celle du build. Workaround : `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`. **Le projet n'est pas concerné** : build et client Prisma sortent de la même base `node:26.13.0-alpine`, `.dockerignore` exclut `node_modules` et `src/generated`, Dokploy est en pull-only. À revérifier si `.dockerignore` change ou si le déploiement cesse d'être en pull-only. Pipeline : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement
+- **CI/CD avec build séparé du déploiement** (issue #29025) : hash mismatch possible si `prisma generate` est rejoué au déploiement sur une base Node différente de celle du build. Workaround : `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`. **Le projet n'est pas concerné** : build et client Prisma sortent de la même base `node:26.13.0-alpine`, `.dockerignore` exclut `node_modules` et `src/generated`, Dokploy déploie l'image qu'il vient de builder. À revérifier si `.dockerignore` change ou si le build est de nouveau séparé du déploiement. Pipeline : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement
 - **Server Components + `'use cache'`** : le build ne lit jamais la base (ADR-022), chaque lecture Prisma du site public est différée à la requête sous `<Suspense>` ; `ci.yml` le prouve en buildant avec une `DATABASE_URL` injoignable. Règle et gotcha `connection()` : `.claude/rules/nextjs/data-fetching.md`
 - `postinstall: "prisma generate"` obligatoire, sans quoi le client n'existe pas après un install propre
 
@@ -324,12 +324,6 @@ Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux
 | `extractions/setup-just` (composite `.github/actions/setup-just`) | 4.0.0 (5 avril 2026) |
 | `googleapis/release-please-action` | 5.0.0 (22 avril 2026) |
 | `actions/create-github-app-token` | 3.3.0 (12 octobre 2026) |
-| `docker/build-push-action` | 7.4.0 (15 septembre 2026) |
-| `docker/login-action` | 4.8.0 (5 novembre 2026) |
-| `docker/metadata-action` | 6.2.0 (2 juillet 2026) |
-| `docker/setup-buildx-action` | 4.4.1 (16 septembre 2026) |
-| `aquasecurity/trivy-action` | 0.36.0 (22 avril 2026) |
-| `github/codeql-action` (`upload-sarif`) | 4.39.3 (4 novembre 2026) |
 
 **Breaking Changes qui touchent le projet** :
 - **Runner** : `ubuntu-latest` repointé sur `ubuntu-24.04` le 17 janvier 2025, puis sur `ubuntu-26.04` du **19 octobre au 19 novembre 2026** : **épingler explicitement la version**
