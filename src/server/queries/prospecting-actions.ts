@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { Prisma } from "@/generated/prisma/client"
+import { zonedDayStartOf } from "@/lib/date-time"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { companyRefSelect } from "@/server/queries/company-ref"
@@ -21,6 +22,15 @@ export async function findAllProspectingActionsForAdmin(): Promise<AdminProspect
   return prisma.prospectingAction.findMany({
     include: adminProspectingActionInclude,
     orderBy: { occurredAt: "desc" },
+  })
+}
+
+// À faire jusqu'à la fin du jour à Paris, la plus ancienne (la plus en retard) d'abord.
+export async function findTodayActionsForAdmin(now: Date): Promise<AdminProspectingAction[]> {
+  return prisma.prospectingAction.findMany({
+    where: { status: "A_FAIRE", occurredAt: { lt: zonedDayStartOf(now, 1) } },
+    include: adminProspectingActionInclude,
+    orderBy: { occurredAt: "asc" },
   })
 }
 

@@ -202,8 +202,3 @@ export function isAdminNavItemActive(pathname: string, href: string) {
   if (href === "/admin") return pathname === href
   return pathname === href || pathname.startsWith(`${href}/`)
 }
-
-export const ADMIN_NAV_QUICK_LINKS: readonly (AdminNavItem & { href: Route })[] =
-  ADMIN_NAV_GROUPS.filter((group) => group.label)
-    .flatMap((group) => group.items)
-    .filter((item): item is AdminNavItem & { href: Route } => Boolean(item.href))

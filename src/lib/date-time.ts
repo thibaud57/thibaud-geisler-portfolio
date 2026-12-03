@@ -101,6 +101,19 @@ const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
   timeZone: TIME_ZONE,
 })
 
+const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: TIME_ZONE,
+})
+
+export function formatLongDate(date: Date): string {
+  const label = LONG_DATE.format(date)
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
 export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
