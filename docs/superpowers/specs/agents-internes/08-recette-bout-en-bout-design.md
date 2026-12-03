@@ -157,4 +157,4 @@ Contrôles uniques de la release qui ouvre les agents internes, dans l'ordre où
 | Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ⬜ |
 | Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ⬜ |
 | Compte rendu clos | `08` | ⬜ |
-| Reprise finale et gel de Notion | `09` | ⬜ |
+| Reprise finale et gel de Notion | `09` | ✅ 2026-12-03 : chargée sur la production 2.11.1 avant la release, empreintes des tables de contenu égales à la base de dev contrôlée |

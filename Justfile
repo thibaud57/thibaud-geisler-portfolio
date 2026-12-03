@@ -239,12 +239,6 @@ db-restore FILE:
 db-studio:
     pnpm prisma studio
 
-# Reprise du CRM Notion dans la DB de dev : simulation par défaut, --write pour remplacer le contenu CRM
-[group('db')]
-reprise-notion FILE *FLAGS:
-    # Pas de condition react-server (dev-login) : @/lib/crm/weekly-reviews importe lucide-react, qui y lève. Le tsconfig du script résout server-only vers le mock vide du projet
-    pnpm exec tsx --tsconfig scripts/reprise-notion/tsconfig.tsx.json scripts/reprise-notion/index.ts "{{ FILE }}" {{ FLAGS }}
-
 # ── Setup ─────────────────────────────────────────────────────────────────────
 
 # Installe les dépendances (pnpm)
