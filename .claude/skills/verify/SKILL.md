@@ -35,12 +35,13 @@ Les scénarios de `verify-all` pilotent l'app lancée de l'extérieur : tous par
 ## Lancer
 
 ```bash
-just db                                                # Postgres et migrations de portfolio_dev
-just dev > <dossier temporaire>/verify-dev.log 2>&1    # en background
+just db     # Postgres et migrations de portfolio_dev
+just dev    # serveur en fond, rend la main quand le port répond et annonce son log
+just logs   # dernières lignes du log (`-f` pour suivre)
 ```
 
-- **Prérequis** : `.env` complet et jamais lu, conteneur Postgres `healthy` (`docker ps`). Pour l'espace admin, le compte admin s'est déjà connecté une fois par Google. Pour les scénarios, Chrome installé sur le poste. Données de la base de dev que les scénarios lisent sans les créer : `visiteur-projets` un projet client et un projet personnel publiés, `referencement` et `agents-portfolio` un projet publié, `visiteur-cv` le CV dans le bucket de dev
-- **Prêt quand** : `http://localhost:3000/fr` répond 200. La première page compile à la demande, compter une minute. Lire le début du log avant d'attendre : le serveur y annonce son port
+- **Prérequis** : `.env` complet et jamais lu, conteneur Postgres `healthy` (`docker ps`). Pour l'espace admin, le compte admin s'est déjà connecté une fois par Google. Pour les scénarios : Chrome installé sur le poste, ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os) ; ils lisent la base par `DATABASE_URL`, exportée par `just`. Données de la base de dev que les scénarios lisent sans les créer : `visiteur-projets` un projet client et un projet personnel publiés, `referencement` et `agents-portfolio` un projet publié, `visiteur-cv` le CV dans le bucket de dev
+- **Prêt quand** : `just dev` a rendu la main, puis `http://localhost:3000/fr` répond 200. La première page compile à la demande, compter une minute. `just dev` échoue, log à l'appui, si le port est tenu par un autre process ou si le serveur s'arrête au démarrage
 - **Arrêt** : `just stop`
 - **Isolation** : navigateur vierge, log dans un dossier temporaire, entités de test sous un préfixe propre au passage
 
@@ -65,14 +66,14 @@ curl -s http://localhost:3000/api/assets/<clé> -o /dev/null -w "%{http_code}\n"
 
 ```bash
 just dev-login <dossier temporaire>/admin.jar
-cp <dossier temporaire>/admin.jar .playwright-mcp/admin.txt
+cp <dossier temporaire>/admin.jar <dossier de sortie du MCP>/admin.txt
 ```
 
-`just dev-login` crée une vraie session pour le compte admin, sans passer par Google. Le MCP ne lit en `file:` que le dossier `.playwright-mcp/` de la racine de la session. Il recopie dans sa sortie le code qu'on lui passe : le cookie se lit donc depuis le disque, jamais en clair dans le code.
+`just dev-login` crée une vraie session pour le compte admin, sans passer par Google. Le MCP ne lit en `file:` que son dossier de sortie : `PLAYWRIGHT_MCP_OUTPUT_DIR` quand il est posé (`/tmp/playwright-output` dans le worker d'agent-os), sinon `.playwright-mcp/` à la racine de la session. Il recopie dans sa sortie le code qu'on lui passe : le cookie se lit donc depuis le disque, jamais en clair dans le code.
 
 ```js
 async (page) => {
-  await page.goto("file:///<racine de la session>/.playwright-mcp/admin.txt")
+  await page.goto("file:///<dossier de sortie du MCP>/admin.txt")
   const jar = await page.evaluate(() => document.body.innerText)
   const cookies = jar.split("\n").map((l) => l.replace(/^#HttpOnly_/, "")).filter((l) => l && !l.startsWith("#"))
     .map((l) => l.split("\t")).filter((p) => p.length >= 7)
@@ -83,7 +84,7 @@ async (page) => {
 }
 ```
 
-- Supprimer `.playwright-mcp/admin.txt` dès les cookies posés
+- Supprimer `admin.txt` du dossier de sortie dès les cookies posés
 - En fin de passage : `clearCookies()` dans le navigateur, déconnexion, puis suppression du jar, qui vaut une session admin
 
 ```bash
@@ -111,8 +112,8 @@ await fetch("http://localhost:3000/admin/<écran>", { method: "POST", body, redi
 ### Base et logs
 
 ```bash
-docker exec -i thibaud-geisler-portfolio-postgres-1 psql -U portfolio -d portfolio_dev -A <<< '<SQL>'
-grep -c 'event.*"<événement>"' <dossier temporaire>/verify-dev.log
+docker exec -i thibaud-geisler-portfolio-postgres-1 psql -U portfolio -d portfolio_dev -A <<< '<SQL>'   # poste ; les scénarios passent par `pg`
+grep -c 'event.*"<événement>"' <log annoncé par just dev>
 ```
 
 - Les tables du CRM vivent dans le schéma `freelance`, l'authentification dans `auth`, le reste dans `public`
@@ -166,7 +167,7 @@ docker rm -f verif-app verif-pg && docker network rm verif-net && docker rmi por
 - La base de dev porte les données réelles du propriétaire. Toute entité de test est fictive (domaine `example.com`), préfixée par passage et supprimée dans l'ordre des contraintes : projet, puis entreprise et tags, puis assets. Une entité existante modifiée pour un test se restaure et se compare champ par champ. Jamais `just db-reset`
 - `just db` applique les migrations en attente, migrations de données comprises
 - La connexion par Google demande un vrai compte et un vrai navigateur : geste du propriétaire, la recette en contrôle le log et les tables `auth`
-- `just stop` tue ce qui écoute sur le port 3000, quel qu'en soit le propriétaire
+- `just stop` tue sous Windows ce qui écoute sur le port 3000, quel qu'en soit le propriétaire ; sous Linux, seulement le serveur que `just dev` a lancé
 - L'onglet de réservation du formulaire de contact charge Calendly et ses cookies tiers une fois activé
 - Chercher la valeur d'un secret dans le build exigerait de lire `.env` : geste du propriétaire
 - L'agent-os local ne sert jamais d'amont au relais : son api lit le bot Telegram de production dès le démarrage (409, messages en attente consommés et répondus). Le relais se pilote contre un faux agent-os. Seules exceptions, les flux « Jobs du CRM », « Assistant » et « Campagne des agents internes », sous la procédure d'arrêt et de reprise ci-dessous
@@ -213,10 +214,9 @@ Zones sous `src/`, sauf mention.
 
 Environnement et serveur :
 
-- `/fr` répond 404 avec un titre étranger au site : le port 3000 est tenu par un autre programme. Vérifier son propriétaire (`netstat -ano`, `tasklist //FI "PID eq <pid>"`), lancer `PORT=3001 just dev` et arrêter par le PID du listener 3001. Les scénarios de `verify-all` visent `localhost:3000` en dur : sur 3001 ils ne se jouent pas, libérer 3000 d'abord
-- La boucle d'attente sur 3000 ne voit jamais de 200 : le port était pris un instant et `pnpm dev` a basculé seul sur 3001. Le log le dit dès sa première ligne
+- `just dev` échoue sur « port 3000 tenu par un autre process » : vérifier son propriétaire (`netstat -ano`, `tasklist //FI "PID eq <pid>"`), ou lancer `PORT=3001 just dev`, qu'arrête `PORT=3001 just stop`. Les scénarios de `verify-all` visent `localhost:3000` en dur : sur 3001 ils ne se jouent pas, libérer 3000 d'abord
 - Sur un autre port que 3000, la déconnexion par `curl` répond 403 `INVALID_ORIGIN` : supprimer en SQL la ligne `auth.session` créée par `dev-login`
-- Toutes les pages répondent 500 avec `SyntaxError: Unexpected non-whitespace character after JSON` : `just build` a tourné pendant `just dev` et corrompu le cache `.next`. Arrêter le serveur par son PID, puis relancer
+- Toutes les pages répondent 500 avec `SyntaxError: Unexpected non-whitespace character after JSON` : `just build` a tourné pendant `just dev` et corrompu le cache `.next`. Relancer `just dev`
 - Une écriture sur une colonne neuve renvoie `unknown_error` sans rien écrire : le serveur, lancé avant la migration, garde l'ancien client Prisma. Le relancer
 - `just build` échoue en `TS2307` après la suppression d'une route temporaire pendant que le serveur tournait : supprimer `.next/dev/types/validator.ts` et `.next/dev/types/routes.d.ts`, qui se régénèrent
 - Tous les assets répondent 404 : le bucket R2 de dev est vide ou désynchronisé, ce n'est pas un défaut de code
@@ -240,7 +240,7 @@ Lire ce que l'app renvoie :
 
 Piloter le navigateur :
 
-- `browser_navigate` refuse une URL `file:` : lire le jar par le `page.goto` de `browser_run_code_unsafe`. Une capture n'est acceptée que sous `.playwright-mcp/`
+- `browser_navigate` refuse une URL `file:` : lire le jar par le `page.goto` de `browser_run_code_unsafe`. Une capture n'est acceptée que sous le dossier de sortie du MCP
 - « Browser is already in use » au premier appel : un Chrome d'une session précédente tient le profil du MCP. Fermer cette session, ou piloter depuis un script `.mjs` d'un dossier temporaire, sur un profil temporaire : `createRequire("<cache npx>/_npx/<hash>/node_modules/@playwright/mcp/package.json")("playwright-core")` puis `chromium.launch({ channel: "chrome", headless: true })`. Si la révision du navigateur manque, passer `executablePath` vers le `chrome-headless-shell` déjà installé
 - Les pages déjà visitées restent cachées dans le DOM : cibler `form:visible`, `table:visible tbody tr`, `article:visible`, `[role="dialog"][data-state="open"]` en dernier. Repartir d'un `goto` donne un DOM propre
 - Une erreur d'hydratation `data-aria-hidden` sort quand un clic part dès que la table existe ou que le menu mobile du site s'ouvre : attendre 1,5 s après le chargement

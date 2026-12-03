@@ -12,7 +12,6 @@ import { chromium } from "playwright-core"
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 // L'origine est fixée par `BETTER_AUTH_URL` : sur un autre port, la déconnexion répond 403
 export const BASE = "http://localhost:3000"
-const POSTGRES = "thibaud-geisler-portfolio-postgres-1"
 
 export class Report {
   failures = 0
@@ -54,7 +53,8 @@ export async function play(name, steps, cleanup) {
 }
 
 export async function openBrowser() {
-  return chromium.launch({ channel: "chrome", headless: true })
+  // Chromium fourni par l'image quand PLAYWRIGHT_BROWSERS_PATH est posé (worker d'agent-os), Chrome du poste sinon
+  return chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_BROWSERS_PATH ? {} : { channel: "chrome" }) })
 }
 
 // Erreurs de console émises par l'app elle-même, les domaines tiers en émettent toujours
@@ -137,14 +137,27 @@ export const overflows = (page) => page.evaluate(() => document.documentElement.
 // Un jour décalé de `days` par rapport à maintenant (négatif : dans le passé)
 export const dayFromNow = (days) => new Date(Date.now() + days * DAY_MS)
 
-// SQL sur la base de dev, envoyé sur stdin : le shell développerait `$$` dans un argument
+// `pg` dans un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql. Valeurs en texte
+// brut, rendues comme `psql -A -t` (colonnes séparées par « | », une ligne par rangée).
+const SQL_RUNNER = `
+const { Client } = require("pg")
+const statement = require("fs").readFileSync(0, "utf8")
+const client = new Client({ connectionString: process.env.DATABASE_URL, types: { getTypeParser: () => (value) => value } })
+client.connect()
+  // rowMode array : deux colonnes de même nom (?column?) se fondraient dans un objet
+  .then(() => client.query({ text: statement, rowMode: "array" }))
+  .then((results) => {
+    const rows = [results].flat().flatMap((result) => result.rows ?? [])
+    process.stdout.write(rows.map((row) => row.map((value) => value ?? "").join("|")).join("\\n"))
+  })
+  .catch((error) => { process.stderr.write(error.message); process.exitCode = 1 })
+  .finally(() => client.end())
+`
+
+// SQL sur la base de dev (DATABASE_URL, exportée par just), envoyé sur stdin
 export function sql(statement) {
-  const result = spawnSync(
-    "docker",
-    ["exec", "-i", POSTGRES, "psql", "-U", "portfolio", "-d", "portfolio_dev", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
-    { input: statement, encoding: "utf8" },
-  )
-  if (result.status !== 0) throw new Error(`psql : ${result.stderr.trim()}`)
+  const result = spawnSync(process.execPath, ["-e", SQL_RUNNER], { cwd: ROOT, input: statement, encoding: "utf8" })
+  if (result.status !== 0) throw new Error(`sql : ${result.stderr.trim()}`)
   return result.stdout.trim()
 }
 
