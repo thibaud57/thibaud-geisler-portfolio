@@ -33,6 +33,7 @@ jobs:
     outputs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
     steps:
       # Token d'App et non GITHUB_TOKEN : la CI de la PR de release tourne sans approbation
       # (PRODUCTION.md § Pipelines)
@@ -133,3 +134,27 @@ jobs:
             sleep $((i*5))
           done
           exit 1
+
+  # La release Sentry naît au build (withSentryConfig, source maps) sans git dans l'image : ce job
+  # lui rattache ses commits et le déploiement production, une fois l'image redéployée
+  sentry-release:
+    name: Release Sentry
+    needs: [release-please, deploy]
+    if: needs.release-please.outputs.release_created == 'true' && needs.deploy.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: getsentry/action-release@e6703d0b00208e0b3687ba660d18ab5af7892821 # v3.7.2
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: tg-ws
+          SENTRY_PROJECT: thibaud-geisler-portfolio
+        with:
+          # Même nom que la release posée au build par next.config.ts
+          release: thibaud-geisler-portfolio@${{ needs.release-please.outputs.version }}
+          environment: production
