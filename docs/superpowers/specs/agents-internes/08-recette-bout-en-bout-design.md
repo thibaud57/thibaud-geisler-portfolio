@@ -143,8 +143,8 @@ Contrôles uniques de la release qui ouvre les agents internes, dans l'ordre où
 |---|---|---|
 | PR du toolkit des `02` et `03` fusionnées sur sa branche principale | `02`, `03` | ✅ 2026-11-30 |
 | Passe locale de la campagne et ses correctifs | `08` | ✅ 2026-12-01 : `docs/reports/recette-agents-internes-2026-12-01.md` |
-| Clé d'API d'`agent-os` créée depuis `/admin/cles-api` de production, domaine `crm` seul, posée dans son `APP_MCP_API_KEY` | `01`, `07` | ⬜ |
-| Variables d'accès à `agent-os` posées dans l'Environment du Compose du portfolio (`docs/PRODUCTION.md` § Variables Secrets) | `04` | ⬜ |
+| Clé d'API d'`agent-os` créée depuis `/admin/cles-api` de production, domaine `crm` seul, posée dans son `APP_MCP_API_KEY` | `01`, `07` | ✅ 2026-12-03, déclaré par le propriétaire, contrôlé à la passe en production |
+| Variables d'accès à `agent-os` posées dans l'Environment du Compose du portfolio (`docs/PRODUCTION.md` § Variables Secrets) | `04` | ✅ 2026-12-03, enregistrées sans redéploiement, prises en compte à la release |
 | Release portant les `01` à `07` et les correctifs de la passe locale | `08` | ⬜ |
 
 ### Après la mise en production
