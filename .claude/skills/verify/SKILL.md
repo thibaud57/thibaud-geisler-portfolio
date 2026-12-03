@@ -142,7 +142,7 @@ docker network create verif-net
 docker run -d --name verif-pg --network verif-net -e POSTGRES_USER=verif -e POSTGRES_PASSWORD=verif -e POSTGRES_DB=portfolio postgres:18-alpine
 docker run -d --name verif-app --network verif-net -p 3100:3000 \
   -e DATABASE_URL="postgresql://verif:verif@verif-pg:5432/portfolio" \
-  -e SKIP_ENV_VALIDATION=true -e SENTRY_ENVIRONMENT=verification portfolio-verif
+  -e SKIP_ENV_VALIDATION=true -e SENTRY_ENVIRONMENT=development portfolio-verif
 docker rm -f verif-app verif-pg && docker network rm verif-net && docker rmi portfolio-verif   # en fin de passage
 ```
 
@@ -158,7 +158,7 @@ docker rm -f verif-app verif-pg && docker network rm verif-net && docker rmi por
 ## Effets et limites
 
 - Le formulaire de contact envoie un vrai e-mail : ne le soumettre que si le diff le touche, une seule fois. En mode complet sans ce diff, l'ouvrir sans l'envoyer et le dire dans le rapport
-- Une erreur provoquée part au Sentry réel, image de production comprise (`SENTRY_ENVIRONMENT=verification` isole ses événements). Résoudre les issues créées en fin de passage par `sentry issue resolve <SHORT-ID>`, après avoir vérifié leur `firstSeen`
+- Une erreur provoquée part au Sentry réel, image de production comprise (`SENTRY_ENVIRONMENT=development` les tient hors de `production`). Résoudre les issues créées en fin de passage par `sentry issue resolve <SHORT-ID>`, après avoir vérifié leur `firstSeen`
 - Un dépôt d'asset écrit dans le bucket R2 de dev : le supprimer par l'écran Assets avant de rendre la main
 - La récupération du logo d'une entreprise appelle le site saisi et écrit le logo dans le bucket R2 de dev : n'y mettre qu'une page de test, puis remettre `"logoFilename"` à null en SQL avant de supprimer l'asset, refusé sinon comme encore utilisé
 - Créer, enregistrer ou supprimer un projet ou un tag fait renuméroter toute sa liste par l'app : le rang et la date de modification des vrais projets, et des vrais tags de la même catégorie, sont réécrits à chaque fois. Créer au rang proposé par le formulaire garde les rangs identiques, un autre rang ou un glisser les décale. `publication` et `agents-portfolio` passent par là

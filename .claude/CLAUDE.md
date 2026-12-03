@@ -39,7 +39,7 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 
 ### Workflow Git
 
-Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto sur tag (GHA → GHCR → Dokploy pull) | `hotfix/<slug>` → `main`, PR titrée `fix:`
+Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto sur release (GHA → API Dokploy → build sur le VPS) | `hotfix/<slug>` → `main`, PR titrée `fix:`
 Commits, types et nommage des branches : convention Git commune (CLAUDE.md user § Git & intégration), opérations dans le skill `git-ops`
 PR de travail : toujours `gh pr create --base develop` (default branch GitHub = `main`, ne jamais la changer, release-please et Dokploy en dépendent)
 PR vers `main` : titre obligatoirement Conventional bumping (`feat:` / `fix:` / `feat!:`) sinon release-please skip → pas de tag → pas de deploy. Détails : [PRODUCTION.md § Convention Commits](../docs/PRODUCTION.md#convention-commits)

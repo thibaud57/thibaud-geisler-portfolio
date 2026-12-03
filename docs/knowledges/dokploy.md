@@ -2,7 +2,7 @@
 title: "Dokploy : Self-hosted PaaS"
 version: "0.30"
 description: "Référence technique pour Dokploy : déploiement par API, Traefik, environments et CLI."
-date: "2026-12-01"
+date: "2026-12-03"
 keywords: ["dokploy", "paas", "self-hosted", "traefik", "deployment"]
 scope: ["docs"]
 technologies: ["Docker", "Docker Compose", "Traefik", "GitHub"]
@@ -10,7 +10,7 @@ technologies: ["Docker", "Docker Compose", "Traefik", "GitHub"]
 
 # Description
 
-`Dokploy` est le PaaS self-hosted utilisé pour déployer le portfolio sur le VPS IONOS. Il installe automatiquement Docker Swarm, Traefik (v3) et une interface web. Gère le déploiement par webhook GitHub ou par API, les environments par projet, les rollbacks registry-based (v0.26+), les certificats Let's Encrypt, et l'orchestration Docker Compose. Pour le portfolio : un projet `Portfolio` avec un Compose `Portfolio-app` (Next.js, image tirée de GHCR) et une Database `portfolio-db` (PostgreSQL).
+`Dokploy` est le PaaS self-hosted utilisé pour déployer le portfolio sur le VPS IONOS. Il installe automatiquement Docker Swarm, Traefik (v3) et une interface web. Gère le déploiement par webhook GitHub ou par API, les environments par projet, les rollbacks registry-based (v0.26+), les certificats Let's Encrypt, et l'orchestration Docker Compose. Pour le portfolio : un projet `Portfolio` avec un Compose `Portfolio-app` (Next.js, image buildée sur le VPS depuis le dépôt) et une Database `portfolio-db` (PostgreSQL).
 
 ---
 
@@ -48,7 +48,7 @@ docker service update --publish-rm "published=3000,target=3000,mode=host" dokplo
 
 ### Description
 
-Dokploy sait déployer seul sur un événement GitHub (Autodeploy, Trigger Type « push » ou « tag ») ou sur appel de son API. Le portfolio utilise uniquement l'API : le job `deploy` de `release-please.yml` construit l'image, la pousse sur GHCR, puis appelle `compose.redeploy`. L'Autodeploy du Compose est coupé (relevé du 2026-09-25 : `autoDeploy = false`, `triggerType = tag`, Provider GitHub, branche `main`), sans quoi le push du tag lancerait un déploiement de l'image `latest` précédente avant que la nouvelle soit construite.
+Dokploy sait déployer seul sur un événement GitHub (Autodeploy, Trigger Type « push » ou « tag ») ou sur appel de son API. Le portfolio utilise uniquement l'API : le job `deploy` de `release-please.yml` appelle `compose.redeploy` à la création de la release, et Dokploy builde alors `main`. L'Autodeploy du Compose est coupé (relevé du 2026-09-25 : `autoDeploy = false`, `triggerType = tag`, Provider GitHub, branche `main`), sans quoi chaque merge sur `main` ou le push du tag lancerait un build sur le VPS, hors du déclencheur voulu.
 
 ### Exemple
 
@@ -64,6 +64,7 @@ curl -X POST https://<dokploy-domain>/api/compose.redeploy \
 
 - Un Compose se déclenche par `compose.redeploy` + `composeId`, une Application par `application.deploy` + `applicationId` : confondre les deux renvoie une erreur
 - À chaque déploiement, Dokploy clone la branche configurée et lit son `compose.yaml` (copie dans `/etc/dokploy/compose/<appName>/code/`) : un changement de `compose.yaml` part donc avec le prochain déploiement, quel qu'en soit le déclencheur
+- Un Compose à `build:` est construit sur le VPS à chaque déploiement, sans registre ni image conservée : `build.args` et `secrets:` y lisent les variables de l'onglet Environment du Compose, et `Redeploy` rebuild le HEAD de la branche
 - Les réglages du Compose se lisent sans exposer de secret dans la base de Dokploy : `select name, "autoDeploy", "triggerType", branch from compose;` sur le container `dokploy-postgres` (utilisateur et base `dokploy`)
 
 ---
@@ -224,6 +225,7 @@ Depuis v0.26, Dokploy supporte les rollbacks en stockant chaque image déployée
 - Rollback vers n'importe quel déploiement historique (pas seulement le précédent)
 - Images stockées hors serveur (résilience)
 - Les 10 derniers records sont conservés par défaut
+- Le portfolio n'a ni registre ni Rollback activé : le retour arrière est un roll-forward ([PRODUCTION.md § Rollback](../PRODUCTION.md#rollback))
 
 ---
 
@@ -313,8 +315,8 @@ dokploy compose redeploy --composeId <id>
 
 - Installer via le script officiel : `curl -sSL https://dokploy.com/install.sh | sh`
 - Retirer l'exposition publique du port 3000 après config
-- Laisser l'Autodeploy coupé quand un workflow construit l'image et appelle l'API : les deux déclencheurs se concurrenceraient
-- Configurer un registry pour les rollbacks (Docker Hub ou GHCR)
+- Laisser l'Autodeploy coupé quand un workflow appelle l'API : les deux déclencheurs se concurrenceraient
+- Configurer un registry pour les rollbacks si un retour arrière sans rebuild devient nécessaire (Docker Hub ou GHCR) : le portfolio s'en passe
 - Utiliser les variables au niveau project/environment pour la hiérarchie
 - Préférer l'UI Domains aux labels Traefik manuels
 

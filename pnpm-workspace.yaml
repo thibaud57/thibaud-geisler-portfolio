@@ -11,3 +11,7 @@ allowBuilds:
 # Retirer quand @tailwindcss/typography relève cette dépendance à >=6.1.5 (pnpm audit reste à zéro sans l'override).
 overrides:
   "@tailwindcss/typography>postcss-selector-parser": 6.1.5
+
+# En minutes, 7 jours : même durée que le cooldown de Dependabot, une version piégée se retire
+# du registre le plus souvent dans la semaine
+minimumReleaseAge: 10080
