@@ -41,7 +41,9 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`
 - **À créer** : `src/components/features/admin/agents/RunGlyph.tsx`
 - **À modifier** : `src/server/queries/job-runs.ts` (`findActiveJobRuns`)
-- **À modifier** : `src/server/actions/agent-jobs.ts` (Server Action de lecture `readActiveJobRuns`)
+- **À créer** : `src/app/admin/(protected)/api/runs/active/route.ts` (lecture des runs en cours), `src/app/admin/(protected)/api/runs/active/route.test.ts`
+- **À créer** : `src/lib/schemas/active-runs.ts` (chemin et schéma de la réponse, relue par le navigateur)
+- **À créer** : `src/server/queries/job-runs.integration.test.ts`
 - **À modifier** : `src/lib/agent-os/run-events.ts` (`isFailedRunStatus`, à côté d'`isActiveRunStatus`)
 - **À modifier** : `src/server/crm/keep-candidates.ts` (même helper)
 - **À modifier** : `src/app/admin/(protected)/layout.tsx` (`ActiveRunsProvider` sous `AgentPanelProvider`)
@@ -58,8 +60,8 @@ Aucune : ce sub-project est autoporté.
 
 ## Architecture approach
 
-- **Lecture** : le statut d'un run ne vit que chez agent-os. `findActiveJobRuns(now)` lit les `CrmJobRun` postérieurs à `runRetentionCutoff(now)` avec le nom de leur fiche, puis un `getRun` par run comme `readTargets` ; le libellé d'un `ADD_LEAD` sans `personId` vient de `candidateRunTarget`. Un échec est « non relancé » quand aucun run plus récent du même job ne vise la même fiche.
-- **Server Action** : `readActiveJobRuns()` sur le modèle de `readJobRunChain`, `getCurrentUser()` en première ligne (`.claude/rules/nextjs/auth.md`).
+- **Lecture** : le statut d'un run ne vit que chez agent-os. `findActiveJobRuns(now)` lit les `CrmJobRun` postérieurs à `runRetentionCutoff(now)` avec le nom de leur fiche, puis un `getRun` par run sans état final gardé en base (`CrmJobRun.finalStatus`) ; le libellé d'un `ADD_LEAD` sans `personId` vient de `candidateRunTarget`. Un échec est « non relancé » quand aucun run plus récent du même job ne vise la même fiche.
+- **Route** : `GET /admin/api/runs/active`, `getCurrentUser()` en première ligne (`.claude/rules/nextjs/auth.md`, `.claude/rules/nextjs/api-routes.md`), `200` avec les runs ou `503` quand agent-os n'a pas pu être lu. Une route et non une Server Action : le navigateur exécute ses actions une à la fois, une lecture lente retiendrait chaque enregistrement.
 - **État client** : `ActiveRunsProvider`, contexte distinct posé au-dessus d'`AgentPanelProvider` : le fil et ses dialogues appellent son `refresh`. Lecture au montage, puis à intervalle tant que l'onglet est visible (`document.visibilityState`), et aussitôt après un lancement, une suite, un arrêt ou un changement de statut dans le fil. Quand la signature `runId:statut` change, `router.refresh()` réaligne les listes, comme `JobThread`. Aucune lecture agent-os ne bloque le rendu du shell.
 - **Statuts** : actifs = `isActiveRunStatus` (`queued`, `running`, `waiting`) ; `waiting` = attend une réponse ; échecs = `failed` et `interrupted`. Glyphes et tons de `run-status-display.ts`.
 - **Pastille** : `ActiveRunsButton` ghost à gauche de l'Assistant, toujours rendue, compteur (`Badge`) seulement au-dessus de zéro, teinte `info` quand un run attend une réponse, nom accessible portant le nombre.
@@ -106,6 +108,13 @@ Aucune : ce sub-project est autoporté.
   - comptage : seuls les actifs comptent, `done`, `failed` et `interrupted` exclus
   - échecs non relancés : un échec suivi d'un run plus récent du même job sur la même fiche disparaît
   - règle du glyphe : actif ou échec donne un glyphe, terminé n'en donne pas
+- `src/app/admin/(protected)/api/runs/active/route.test.ts` :
+  - refus sans session avant toute lecture, corps relu par le schéma du navigateur, `503` quand agent-os n'a pas pu être lu
+
+### Integration
+- `src/server/queries/job-runs.integration.test.ts` :
+  - run actif nommé par sa fiche, run terminé ou purgé écarté, état final gardé puis plus relu
+  - échec global quand agent-os est injoignable, ajout sans fiche nommé par sa requête, rétention
 
 ## Edge cases
 

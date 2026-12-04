@@ -17,6 +17,7 @@ const SCENARIOS = [
   "referencement",
   "admin-acces",
   "admin-mobile",
+  "accueil",
   "publication",
   "prospection",
   "calendrier",

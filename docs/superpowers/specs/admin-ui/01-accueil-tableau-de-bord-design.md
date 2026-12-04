@@ -39,7 +39,6 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/components/features/admin/display/EmptyNote.tsx` (cadre pointillé d'un bloc vide ou réservé)
 - **À créer** : `src/lib/crm/home.ts` (actions du jour, libellé d'échéance, événements d'entretien)
 - **À créer** : `src/lib/crm/home.test.ts`
-- **À modifier** : `src/server/queries/prospecting-actions.ts` (lecture des actions à faire jusqu'à la fin du jour)
 - **À modifier** : `src/components/features/admin/display/AdminMonthCalendar.tsx` (hauteur fournie par l'appelant)
 - **À modifier** : `src/lib/date-time.ts` (date du jour en toutes lettres)
 - **À modifier** : `src/config/admin-nav-items.ts` (`ADMIN_NAV_QUICK_LINKS` retiré, sans appelant)
@@ -47,7 +46,7 @@ Aucune : ce sub-project est autoporté.
 ## Architecture approach
 
 - **Page** : `getCurrentUser()` en tête (`.claude/rules/nextjs/auth.md`), `AdminPageShell` titré « Bonjour <prénom> », sous-titre la date du jour à Paris. Chaque bloc qui lit la base vit sous son `<Suspense>` avec un squelette, lectures admin sans `'use cache'` (`.claude/rules/nextjs/data-fetching.md`).
-- **Actions du jour** : une query `findTodayActionsForAdmin(now)` lit les actions `A_FAIRE` datées jusqu'à la fin du jour à Paris, triées de la plus ancienne à la plus récente. La card réutilise `useProspectingActionDetail` pour ouvrir la vue détail (`?detail=` dans l'adresse) ; « Voir tout » mène à la vue « À faire ». Échéance : « Aujourd'hui » ou « En retard de N j », calculée par une fonction pure.
+- **Actions du jour** : `todayActionsOf(actions, now)`, fonction pure, garde parmi les actions de `findAllProspectingActionsForAdmin` (déjà lues pour le calendrier) les `A_FAIRE` datées jusqu'à la fin du jour à Paris, de la plus ancienne à la plus récente. La card réutilise `useProspectingActionDetail` pour ouvrir la vue détail (`?detail=` dans l'adresse) ; « Voir tout » mène à la vue « À faire ». Échéance : « Aujourd'hui » ou « En retard de N j », calculée par une fonction pure.
 - **Suivi mission** : cadre réservé (`EmptyState`) titré comme la maquette, texte « Arrive avec la gestion des missions ».
 - **Calendrier** : `AdminMonthCalendar` en lecture (clic sur une action : sa vue détail ; sur un entretien : sa vue détail dans la liste des entretiens). Événements : `actionEvents` et un adaptateur pur des entretiens planifiés, à la place des envois de CRA de la maquette tant que la feature Missions n'est pas livrée (décision du propriétaire). La hauteur devient une prop : pleine page sur les écrans calendrier, bornée sur l'accueil.
 - **Textes** : `.claude/rules/shadcn-ui/admin-textes.md` (« opportunité », apostrophe droite).
