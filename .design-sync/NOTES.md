@@ -131,6 +131,26 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Statut Refusé, micro de la saisie et page Conversations (synchronisés le 2026-11-27)** : la
+  maquette applique les deux arbitrages de `docs/DESIGN.md`, qui en sortent : statut d'action Refusé
+  entre Converti et Ignoré (colonne du pipeline, option, facette, pastille `destructive`, glyphe
+  `circle-slash` ajouté à `assets/icons/lucide/`), page Conversations sans colonne ni filtre Origine.
+  `chatPrompt` gagne un bouton micro à droite du trombone : enfoncé pendant la dictée (fond `--accent`,
+  glyphe `--primary`), le texte s'écrit dans le champ au fil de la voix. Design system aligné le même
+  jour : micro dans les exemples de saisie, marqueur de reprise sans Telegram, glyphe `circle-slash`.
+- **Fil d'un job et arrêt depuis la fiche (synchronisés le 2026-11-27)** : le fil montre les états du
+  run (en file, échec avec raison et heure de reprise, interrompu), l'accord d'outil en carte, une
+  suite demandée sur un run terminé (saisie sans trombone) et un bouton d'arrêt dans l'en-tête ; la
+  vue détail entreprise gagne la ligne Run et « Arrêter le run » pendant un run. Design system
+  inchangé.
+- **Ajout de lead suivi dans la vue Sourcing (synchronisé le 2026-11-27)** : un candidat gardé reste
+  dans la vue, sans case et avec le badge de son run, tant que son ajout tourne ; en échec ou
+  interrompu il reprend sa case et « Garder » relance l'ajout. « Rechercher et créer » ne crée plus
+  le lead d'avance et ouvre le fil. Pied du détail d'un lead : « Arrêter le run » pendant un run.
+  « Pré-remplir » absent de la société du propriétaire. Design system inchangé.
+- **Page Conversations (synchronisée le 2026-11-27)** : le titre d'une conversation est son premier
+  message, la sous-ligne le début de la dernière réponse ; la suppression passe par
+  `ConfirmDeleteDialog`. Design system inchangé.
 - **Écrans des jobs de la Feature 4 (synchronisés le 2026-11-15)** : la maquette dessine les
   arbitrages A1 à A6 de `docs/BRAINSTORM.md` : fil d'un job dans la fenêtre de l'assistant, ouvert
   par le badge de la colonne Run (leads, entreprises) ou par le bouton du job, qui porte l'état

@@ -16,6 +16,10 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog"
 
+// Plafond et défilement interne : un contenu long dépasse la hauteur de l'écran et le pied doit rester
+// atteignable. `svh`, que la barre d'URL mobile ne fausse pas.
+export const SCROLLING_DIALOG_CLASS = "flex max-h-[85svh] flex-col sm:max-w-160"
+
 interface DialogProps {
   trigger?: ReactNode
   open?: boolean
@@ -43,7 +47,7 @@ export function FormDialog({ trigger, open: controlledOpen, onOpenChange, childr
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       {controlled || !trigger ? null : <DialogTrigger asChild>{trigger}</DialogTrigger>}
-      <DialogContent className="flex max-h-[85svh] flex-col sm:max-w-160">
+      <DialogContent className={SCROLLING_DIALOG_CLASS}>
         <Fragment key={instanceKey}>
           {children(() => {
             setOpen(false)

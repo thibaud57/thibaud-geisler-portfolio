@@ -31,5 +31,10 @@ services:
       postgres:
         condition: service_healthy
 
+networks:
+  # Hors Dokploy, le réseau n'existe pas : compose le crée pour que `just docker-up` fonctionne.
+  dokploy-network:
+    external: false
+
 volumes:
   portfolio_pgdata:

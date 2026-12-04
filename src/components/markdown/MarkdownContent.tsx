@@ -16,15 +16,11 @@ interface Props {
   variant?: "public" | "admin"
 }
 
-export function MarkdownContent({
-  markdown,
-  className,
-  components,
-  links = "text",
-  variant = "public",
-}: Props) {
-  const linkClassName = links === "standalone" ? STANDALONE_LINK_CLASS : LINK_CLASS
-  const defaultComponents: Components = {
+// Partagés avec StreamingMarkdown : un seul endroit pour le rendu des liens et les plugins.
+export const MARKDOWN_REMARK_PLUGINS = [remarkGfm]
+
+export function markdownLinkComponents(linkClassName: string): Components {
+  return {
     a: ({ href, children }) => {
       const isExternal = typeof href === "string" && href.startsWith("http")
       return (
@@ -39,6 +35,18 @@ export function MarkdownContent({
       )
     },
   }
+}
+
+export function MarkdownContent({
+  markdown,
+  className,
+  components,
+  links = "text",
+  variant = "public",
+}: Props) {
+  const defaultComponents = markdownLinkComponents(
+    links === "standalone" ? STANDALONE_LINK_CLASS : LINK_CLASS,
+  )
 
   return (
     <div
@@ -55,7 +63,7 @@ export function MarkdownContent({
       )}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={MARKDOWN_REMARK_PLUGINS}
         components={{ ...defaultComponents, ...components }}
       >
         {markdown}

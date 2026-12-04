@@ -2,18 +2,30 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
+import { EMPTY_QUALIFICATION } from "@/lib/crm/lead-qualification"
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
 import { constraintViolation } from "@/testing/matchers"
 import {
+  holdWrite,
   idOf,
   loadPerson,
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedOptedOutLead,
   seedPerson,
+  storedLead,
+  storedLeadVersion,
 } from "@/testing/prisma"
 
-import { createLead, updateLead, type LeadWriteData } from "./leads"
+import { createLead, findLeadJobFacts, updateLead, type LeadWriteData } from "./leads"
+
+const FULL = { budgetPoints: 3, needPoints: 2, authorityPoints: 1, fitPoints: 2 } as const
+
+function createdPersonId(created: Awaited<ReturnType<typeof createLead>>) {
+  if (!created.ok) throw new Error(`createLead failed: ${created.error.code}`)
+  return personIdSchema.parse(created.value.personId)
+}
 
 function leadData(overrides: Partial<LeadWriteData> = {}): LeadWriteData {
   return {
@@ -31,6 +43,7 @@ function leadData(overrides: Partial<LeadWriteData> = {}): LeadWriteData {
     status: "NOUVEAU",
     interest: null,
     channel: null,
+    ...EMPTY_QUALIFICATION,
     ...overrides,
   }
 }
@@ -46,7 +59,7 @@ afterEach(() => {
 describe("createLead", () => {
   it("creates a lead with its person", async () => {
     const result = await createLead(
-      leadData({ email: "jane.doe@example.com", status: "DISCUSSION", score: 7 }),
+      leadData({ email: "jane.doe@example.com", status: "DISCUSSION" }),
     )
 
     expect(result.ok).toBe(true)
@@ -55,15 +68,22 @@ describe("createLead", () => {
     expect(person).toMatchObject({
       name: "Jane Doe",
       email: "jane.doe@example.com",
-      lead: { origin: "OUTBOUND", status: "DISCUSSION", score: 7 },
+      lead: { origin: "OUTBOUND", status: "DISCUSSION" },
     })
   })
 
-  it("leaves the score empty when none is given", async () => {
+  it("leaves the score empty when no point is given", async () => {
     await createLead(leadData())
 
     const lead = await prisma.lead.findFirstOrThrow()
     expect(lead.score).toBeNull()
+  })
+
+  it("computes the score from the points given at creation", async () => {
+    const result = await createLead(leadData({ origin: "INBOUND", ...FULL }))
+
+    expect(result.ok).toBe(true)
+    expect(await prisma.lead.findFirstOrThrow()).toMatchObject({ ...FULL, score: 8 })
   })
 
   it("returns person_conflict exists with the existing name and roles", async () => {
@@ -129,6 +149,55 @@ describe("createLead", () => {
   })
 })
 
+describe("updateLead with an expected version", () => {
+  it("refuses an update after an agent wrote the interest without a version", async () => {
+    const person = await seedPerson()
+    const before = await storedLeadVersion(person.id)
+    await updateLead(idOf(person), { interest: "HOT" })
+
+    const result = await updateLead(idOf(person), { status: "PERDU" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedLead(person.id)).toMatchObject({ interest: "HOT", status: "NOUVEAU" })
+  })
+
+  it("refuses an update after a write of the person alone", async () => {
+    const person = await seedPerson()
+    const before = await storedLeadVersion(person.id)
+    await prisma.person.update({ where: { id: person.id }, data: { phone: "0199000000" } })
+
+    const result = await updateLead(idOf(person), { status: "PERDU" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedLead(person.id)).toMatchObject({ status: "NOUVEAU" })
+  })
+
+  it("waits for a write in progress on the person, then refuses its outdated version", async () => {
+    const person = await seedPerson()
+    const before = await storedLeadVersion(person.id)
+    const agentWrite = await holdWrite((tx) =>
+      tx.person.update({ where: { id: person.id }, data: { phone: "0199000000" } }),
+    )
+
+    const result = await agentWrite.resolveAfterCommit(
+      updateLead(idOf(person), { status: "PERDU" }, before),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedLead(person.id)).toMatchObject({ status: "NOUVEAU" })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const person = await seedPerson()
+    const current = await storedLeadVersion(person.id)
+
+    const result = await updateLead(idOf(person), { status: "PERDU" }, current)
+
+    expect(result).toEqual({ ok: true, value: { personId: person.id } })
+    expect(await storedLead(person.id)).toMatchObject({ status: "PERDU" })
+  })
+})
+
 describe("updateLead", () => {
   it("updates the person and the lead together", async () => {
     const person = await seedPerson({ email: "john.roe@example.com" })
@@ -136,14 +205,79 @@ describe("updateLead", () => {
     const result = await updateLead(idOf(person), {
       name: "Jane Doe",
       status: "PERDU",
-      score: 3,
     })
 
     expect(result).toEqual({ ok: true, value: { personId: person.id } })
     expect(await loadPerson(person.id)).toMatchObject({
       name: "Jane Doe",
       email: "john.roe@example.com",
-      lead: { status: "PERDU", score: 3 },
+      lead: { status: "PERDU" },
+    })
+  })
+
+  it("recomputes the score when a point changes and keeps the other points", async () => {
+    const created = await createLead(leadData(FULL))
+    const personId = createdPersonId(created)
+
+    await updateLead(personId, { fitPoints: 0 })
+
+    expect(await storedLead(personId)).toMatchObject({ ...FULL, fitPoints: 0, score: 6 })
+  })
+
+  it("keeps a carried-over score when another field changes, even with four empty points sent", async () => {
+    const person = await seedPerson()
+    await prisma.lead.update({ where: { personId: person.id }, data: { score: 7 } })
+
+    await updateLead(idOf(person), {
+      status: "DISCUSSION",
+      ...EMPTY_QUALIFICATION,
+    })
+
+    expect(await storedLead(person.id)).toMatchObject({ status: "DISCUSSION", score: 7 })
+  })
+
+  it("replaces a carried-over score once a point is set", async () => {
+    const person = await seedPerson()
+    await prisma.lead.update({ where: { personId: person.id }, data: { score: 7 } })
+
+    await updateLead(idOf(person), { needPoints: 3 })
+
+    expect(await storedLead(person.id)).toMatchObject({ needPoints: 3, score: 3 })
+  })
+
+  it("clears the score when every point is cleared", async () => {
+    const created = await createLead(leadData(FULL))
+    const personId = createdPersonId(created)
+
+    await updateLead(personId, EMPTY_QUALIFICATION)
+
+    expect(await storedLead(personId)).toMatchObject({ budgetPoints: null, score: null })
+  })
+
+  it("clears points and score when the origin changes", async () => {
+    const created = await createLead(leadData({ origin: "INBOUND", ...FULL }))
+    const personId = createdPersonId(created)
+
+    await updateLead(personId, { origin: "OUTBOUND" })
+
+    expect(await storedLead(personId)).toMatchObject({
+      origin: "OUTBOUND",
+      ...EMPTY_QUALIFICATION,
+      score: null,
+    })
+  })
+
+  it("keeps the points the write gives when the origin changes", async () => {
+    const created = await createLead(leadData({ origin: "INBOUND", ...FULL }))
+    const personId = createdPersonId(created)
+
+    await updateLead(personId, { origin: "OUTBOUND", needPoints: 1 })
+
+    expect(await storedLead(personId)).toMatchObject({
+      origin: "OUTBOUND",
+      budgetPoints: null,
+      needPoints: 1,
+      score: 1,
     })
   })
 
@@ -261,5 +395,39 @@ describe("updateLead", () => {
     })
 
     expect(result).toEqual({ ok: false, error: { code: "no_details" } })
+  })
+})
+
+describe("qualification points in the database", () => {
+  it("refuses a point above its pillar maximum", async () => {
+    const person = await seedPerson()
+
+    const write = prisma.lead.update({
+      where: { personId: person.id },
+      data: { authorityPoints: 3 },
+    })
+
+    await expect(write).rejects.toThrow()
+    expect(
+      (await prisma.lead.findUniqueOrThrow({ where: { personId: person.id } })).authorityPoints,
+    ).toBeNull()
+  })
+})
+
+describe("findLeadJobFacts", () => {
+  it.each([
+    ["tells that a lead who opted out is one", () => seedOptedOutLead(), { optedOut: true }],
+    ["tells that a lead who did not opt out is not one", () => seedPerson(), { optedOut: false }],
+    [
+      "returns null for a person who is not a lead",
+      () => seedPerson({}, { lead: false, contact: true }),
+      null,
+    ],
+  ])("%s", async (_label, seed, expected) => {
+    const person = await seed()
+
+    const facts = await findLeadJobFacts(idOf(person))
+
+    expect(facts).toEqual(expected)
   })
 })

@@ -14,6 +14,8 @@ export const ADMIN_PAGE_PADDING = "px-4 py-6 md:px-6 lg:py-8"
 // Miroir du padding horizontal d'ADMIN_PAGE_PADDING, à garder synchrone.
 export const ADMIN_PAGE_BLEED = "-mx-4 px-4 md:-mx-6 md:px-6"
 
+export const ADMIN_HEADER_ACTIONS_CLASS = "inline-flex flex-wrap items-center justify-end gap-2"
+
 // font-sans et font-semibold sont nécessaires : @layer base pose font-display et font-bold sur h1,
 // qu'une utilitaire de taille seule n'écrase pas
 export function AdminPageShell({ title, subtitle, actions, className, children }: Props) {

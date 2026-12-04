@@ -1,3 +1,7 @@
+import { Building2 } from "lucide-react"
+
+import { JobBadge } from "@/components/features/admin/agents/JobBadge"
+import { runDetailAction } from "@/components/features/admin/agents/use-job-row-actions"
 import {
   headerBadge,
   type DetailContent,
@@ -45,6 +49,7 @@ import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { type SignalItem } from "@/lib/crm/signals"
 import { ZONE_LABELS } from "@/lib/crm/zones"
 import type { AdminCompany } from "@/server/queries/companies"
+import type { LastRun } from "@/lib/agent-jobs/jobs"
 
 export function typeLabels(company: AdminCompany): readonly string[] {
   return company.types.map((type) => COMPANY_TYPE_LABELS[type])
@@ -139,11 +144,19 @@ function legalEntitySection(company: AdminCompany): DetailSection {
   }
 }
 
+interface CompanyRunActions {
+  lastRun: LastRun | null
+  onEnrich: () => void
+  onStop: () => void
+  onOpenThread: () => void
+}
+
 export function buildCompanyDetail(
   company: AdminCompany,
   onEdit: () => void,
   now: Date,
   onOpenSignal: (signal: SignalItem) => void,
+  run: CompanyRunActions,
 ): DetailContent {
   return {
     image: { assetKey: company.logoFilename },
@@ -165,6 +178,10 @@ export function buildCompanyDetail(
           {
             label: COMPANY_FIELD_LABELS.zones,
             value: <BadgeList labels={zoneLabels(company)} noun="localités" max={Infinity} />,
+          },
+          {
+            label: COMPANY_FIELD_LABELS.run,
+            value: run.lastRun ? <JobBadge run={run.lastRun} onOpen={run.onOpenThread} /> : null,
           },
         ],
       },
@@ -235,5 +252,13 @@ export function buildCompanyDetail(
       ...signalsSection(company.signals, now, onOpenSignal),
     ],
     onEdit,
+    actions: [
+      runDetailAction(run, {
+        key: "enrich",
+        label: "Enrichir",
+        icon: Building2,
+        onClick: run.onEnrich,
+      }),
+    ],
   }
 }

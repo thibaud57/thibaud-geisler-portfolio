@@ -139,6 +139,10 @@ NEXT_PUBLIC_CALENDLY_URL_EN=        # URL Calendly EN (ex: https://calendly.com/
 # Sentry (monitoring d'erreurs et tracing, DSN exposé au navigateur)
 # ⚠️ Inlinée dans le bundle JS au build → passée par `build.args` de `compose.yaml`, valeur lue dans l'Environment du Compose
 NEXT_PUBLIC_SENTRY_DSN=             # DSN du projet Sentry (Project Settings → SDK Setup → Client Keys). Fiche : knowledges/sentry.md
+
+# agent-os (API interne, jamais exposée, ADR-019)
+AGENT_OS_URL=                       # URL complète (schéma et port, validée par `z.url()`) du service `api` d'agent-os : `http://<service>:<port>`, nom de service et port d'agent-os sur `dokploy-network`, à définir au déploiement. Requis, comme toute variable de `src/env.ts`
+                                    # Dev local : l'agent-os local, valeur dans `.env.example`
 ```
 
 > **Dev local uniquement (`POSTGRES_*`)** : `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` sont consommés par `compose.override.yaml` pour initialiser le Postgres local et ne sont pas utilisés en prod (Dokploy gère sa propre Database avec ses credentials). Voir `.env.example` pour les valeurs par défaut dev.
@@ -181,6 +185,9 @@ GOOGLE_CLIENT_ID=                  # Identifiant du client OAuth (Google Cloud C
 GOOGLE_CLIENT_SECRET=              # Secret du client OAuth
 BETTER_AUTH_SECRET=                # Secret de signature des sessions et jetons. Générer : openssl rand -base64 32
 ADMIN_EMAIL=                       # Seule adresse de compte Google autorisée à créer un compte, comparée dans le hook databaseHooks.user.create.before
+
+# agent-os (client HTTP interne, src/server/agent-os/)
+AGENT_OS_SERVICE_TOKEN=            # Le `SERVICE_TOKEN` d'agent-os, 32+ caractères, porté en Bearer sur chaque appel. Même valeur des deux côtés
 
 # Secret de build, lu par `compose.yaml` (`secrets:`) et jamais par le container
 SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale, upload des source maps. Fiche : knowledges/sentry.md
@@ -227,6 +234,8 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 > ⚠️ **Le déploiement coupe brièvement le service, en `404`** : un Compose recrée le container, il n'y a pas de rolling update, et Traefik ne route que vers un container `healthy` ([knowledges/dokploy.md](knowledges/dokploy.md#traefik-et-lets-encrypt)). Le temps du `prisma migrate deploy` puis du démarrage Next, le domaine répond `404` : c'est une protection, pas une panne (moins de 10 s mesurées au redeploy du 2026-09-21, sans migration). Une migration lourde (`ALTER TABLE` sur table volumineuse) allonge d'autant la fenêtre : dans ce cas, l'appliquer manuellement avant le déploiement.
 
 > ℹ️ **Healthcheck** : `compose.yaml` interroge `/api/health` toutes les 30 s, et toutes les 5 s (défaut Docker) pendant le `start_period` de 60 s qui couvre les migrations. Il conditionne le routage Traefik et rend l'état du container observable : `docker ps` le montre `unhealthy`, et c'est ce que sonde le monitoring externe (§ Observabilité).
+
+> ℹ️ **Réseau** : le service `nextjs` de `compose.yaml` rejoint `dokploy-network` (externe, créé par Dokploy) en plus du réseau par défaut du Compose, pour joindre l'`api` d'`agent-os` par son nom de service ([ADR-019](adrs/019-communication-inter-services.md)). L'API d'`agent-os` n'est jamais exposée par Traefik. `compose.override.yaml` déclare le réseau non externe pour le dev local.
 
 > ⚠️ **`/api/health` est un contrôle de vie, pas de disponibilité** : la route retourne `{ status: 'ok' }` sans interroger la base, exécutée à chaque requête par `await connection()` (sans lui, `cacheComponents` la prérendait au build et le healthcheck lisait un fichier figé). Postgres injoignable pendant que le process Node tient, et le container reste `healthy`, la sonde externe ne voit rien. Une panne BDD se détecte donc dans les logs (§ Incident Response), jamais par le healthcheck. L'y ajouter un `SELECT 1` reviendrait à faire redémarrer l'app à chaque hoquet réseau de la base : c'est un arbitrage, pas un oubli.
 
@@ -316,6 +325,7 @@ Items effectués une fois, après le premier déploiement validé : ils exigeaie
 | Dépendances npm | Mensuelle | PRs Dependabot sur `develop` (cf. § Dépendances) → CI verte → merge | Dev |
 | Next.js, Prisma (major) | Sur release majeure | PR dédiée, jamais groupée : suivre le guide de migration → build de l'image → smoke test prod | Dev |
 | Image Docker Node | Au fil des PRs Dependabot | Le `FROM` du `Dockerfile` est surveillé par l'écosystème `docker` de Dependabot → pris en compte au prochain build de release par Dokploy. `devEngines.runtime` n'est pas monté par Dependabot (dependabot-core#13722) : monter les deux ensemble à la main | Dev |
+| Contrat OpenAPI d'`agent-os` | À chaque PR de contrat d'`agent-os` | Rafraîchir la copie hors ligne selon [VERSIONS.md](VERSIONS.md) (ligne agent-os), relire le diff de `src/server/agent-os/openapi.json`, puis PR dans ce dépôt. Les types sont régénérés au `postinstall` et dans l'image | Dev |
 | Image Docker Postgres | Trimestrielle | **Production** : image de la Database Dokploy, déclarée dans Dokploy et non dans le dépôt, donc hors de portée de Dependabot : changer `dockerImage` sur la Database → redeploy. **Dev local et CI** : `postgres:18-alpine`, déclarée dans `compose.override.yaml` et `ci.yml`, versionnée dans le dépôt (cf. [VERSIONS.md § PostgreSQL](VERSIONS.md)) | Dev |
 
 > ✅ **Toujours vérifier le build et les tests avant de merger une mise à jour de dépendances**
@@ -362,6 +372,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | Dokploy : Environment du Compose | Via `env` (`src/lib/auth.ts`), construction des redirect URIs OAuth ; `BETTER_AUTH_SECRET` côté serveur uniquement (signature des sessions et jetons) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Dokploy : Environment du Compose | Via `env`, provider Google OAuth ; `GOOGLE_CLIENT_SECRET` côté serveur uniquement |
 | `ADMIN_EMAIL` | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (hook de whitelist `databaseHooks.user.create.before`) |
+| `AGENT_OS_SERVICE_TOKEN` | Dokploy : Environment du Compose (et celui d'`agent-os`, sous le nom `SERVICE_TOKEN`) | Via `env`, côté serveur uniquement (Bearer du client `src/server/agent-os/`) |
 
 > **Lecture des secrets dans le code** : toujours via `env` (`src/env.ts`, `@t3-oss/env-nextjs`), jamais `process.env` : la validation Zod est ce qui garantit le typage et une erreur explicite dès le démarrage quand une variable manque. Deux exceptions : `prisma.config.ts`, exécuté par la CLI Prisma hors du runtime Next, qui lit `process.env.DATABASE_URL`, et `src/instrumentation-client.ts`, chargé par le navigateur sur toutes les pages publiques, où `@/env` embarquerait Zod. Détail de la convention : [.claude/rules/zod/validation.md](../.claude/rules/zod/validation.md).
 
@@ -380,6 +391,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | `BETTER_AUTH_SECRET` | En cas de compromission | Régénérer (`openssl rand -base64 32`) → Dokploy → Redeploy. Invalide toutes les sessions actives, la prochaine connexion les recrée |
 | `GOOGLE_CLIENT_SECRET` | En cas de compromission | Google Cloud Console → Credentials → régénérer le secret du client OAuth → recopier dans Dokploy → Redeploy |
 | `ADMIN_EMAIL` | En cas de changement du compte administrateur | Mettre à jour dans Dokploy → Redeploy. Le hook de whitelist n'autorise plus le précédent compte qu'à la prochaine tentative de création |
+| `AGENT_OS_SERVICE_TOKEN` | En cas de compromission | Générer la nouvelle valeur, la poser des deux côtés (Environment du Compose `Portfolio-app` et `SERVICE_TOKEN` d'`agent-os`), puis redéployer les deux : l'appariement n'est vérifié qu'à l'appel, un seul côté changé fait refuser les appels |
 | Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Le domaine `portfolio` ne se coche que sur la clé du poste, jamais sur celle des jobs d'`agent-os` |
 
 ## Demandes RGPD
@@ -388,11 +400,14 @@ Procédure pour une demande reçue sur une personne du Traitement 7, prospection
 
 | Droit | Procédure |
 |-------|-----------|
-| **Accès** (réponse sous 1 mois, exigence CNIL) | Aucun écran dédié : réunir à la main tout ce qui concerne la personne (fiche, actions de prospection, opportunités, entretiens, signaux) |
+| **Accès** (réponse sous 1 mois, exigence CNIL) | Aucun écran dédié : réunir à la main tout ce qui concerne la personne (fiche, actions de prospection, opportunités, entretiens, signaux, conversations de l'assistant qui la citent, nom et poste de contact d'un candidat du sourcing) |
 | **Rectification** | Corriger la fiche depuis l'espace admin |
 | **Opposition** (art. 21) | Bouton « Ne plus contacter » sur la fiche du lead, à tout moment et sans justification. La fiche est réduite à ce qui identifie la personne et figée, ses signaux sont supprimés, son rôle Contact retiré ; la date d'opposition est posée une seule fois (`Person.optedOutAt`). Une fiche opposée ne se modifie plus et ne se supprime qu'au terme de ses 3 ans. Comportement exact : specs `domaine-freelance-crm` 01, 08 et 13 |
 | **Effacement** des échanges (art. 17.1.c) | Après l'opposition, bouton « Effacer les échanges » sur la ligne de la fiche dans Leads > Tous : retire les actions de prospection et la place de correspondant d'entretien, date posée une seule fois (`Person.exchangesErasedAt`) |
 | **Fin de conservation** | Leads > Tous, filtre « Échéance : Dépassée » : 3 ans après la création ou la dernière réponse d'un lead actif (à relancer, puis à supprimer sans réponse positive), 3 ans après `optedOutAt` pour une fiche opposée (bouton Supprimer). Aucune purge automatique : le filtre se consulte à la main. Un contact sans rôle Lead n'a pas d'échéance, il se supprime à sa demande |
+| **Sessions d'`agent-os`** | Texte des sessions qui cite la personne (runs, transcripts, questions relayées) : purgé au plus tard 30 jours après la dernière activité de sa conversation ou de sa chaîne de runs, sans suppression ciblée (registre, Traitement 7, Conservation). Messages Telegram qui la citent : à supprimer à la main dans le chat du propriétaire |
+| **Conversations de l'assistant** | Messages et réponses (`AssistantConversation`, `AssistantTurn`) qui citent la personne : supprimés à la première lecture de la liste ou d'une conversation qui suit l'échéance `CONVERSATION_RETENTION_DAYS` (`src/lib/assistant/conversations.ts`, durée au registre, Traitement 7, Conservation), sans tâche planifiée. Effacement plus tôt : supprimer la conversation depuis l'assistant |
+| **Candidats du sourcing** | Nom et poste du contact (`SourcingCandidate`) : effacés au tri du candidat, gardé ou écarté. Le candidat lui-même, trié ou non, est supprimé à la première création ou au premier tri de candidat qui suit l'échéance `CANDIDATE_RETENTION_MONTHS` (`src/lib/crm/sourcing-candidates.ts`), sans tâche planifiée ni suppression ciblée |
 | **Journal des demandes** | Date de la demande, nature, réponse, date de l'effacement le cas échéant. Tenu hors de ce dépôt, dans une note privée, parce qu'il contient des noms |
 
 ## Security Headers
@@ -405,7 +420,7 @@ Configurés dans `next.config.ts` (`poweredByHeader: false` activé, retire `X-P
 | `X-Content-Type-Options` | `nosniff` | Empêche le MIME sniffing |
 | `X-XSS-Protection` | `0` | Désactivé, CSP prend le relais (le filtre natif peut introduire des failles) |
 | `Referrer-Policy` | `strict-origin-when-cross-origin` | Limite la fuite d'URL vers les sites externes |
-| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | Désactive les APIs navigateur inutilisées |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()`, `microphone=(self)` sous `/admin` | Désactive les APIs navigateur inutilisées, sauf le micro de la dictée de l'admin |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Force HTTPS sur 1 an |
 | `Content-Security-Policy` | Politique complète ci-dessous | Whitelist des origines autorisées, protection XSS |
 
@@ -418,9 +433,9 @@ font-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'sel
 
 > ℹ️ **Ce que la politique concède, et à qui** : `frame-src` n'ouvre que Calendly, dont le widget est embarqué sur `/contact` et n'est chargé qu'après consentement. `connect-src` ouvre Calendly et l'ingestion Sentry (organisation `<org>`, région européenne `de.sentry.io`). `'unsafe-inline'` sur `script-src` et `style-src` est la contrepartie du rendu Next sans nonce. `img-src https:` reste large pour les images distantes. En dev seulement, `script-src` gagne `'unsafe-eval'` (HMR). Toute origine tierce ajoutée plus tard (Umami) doit être déclarée explicitement, sans quoi elle est bloquée en silence côté navigateur.
 
-> ⚠️ **En production, Traefik réécrit `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`** (middleware `security-headers@file` du point d'entrée, relevé du 2026-09-21). `next.config.ts` porte les mêmes valeurs, en fallback. `Permissions-Policy` sort dans l'ordre de Traefik : `geolocation=(), microphone=(), camera=()`.
+> ⚠️ **En production, Traefik réécrit `Strict-Transport-Security`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy` et `Permissions-Policy`** (middleware `security-headers@file` du point d'entrée, relevé du 2026-09-21). `next.config.ts` porte les mêmes valeurs, en fallback, sauf `Permissions-Policy` : il pose `microphone=()` sur le site et `microphone=(self)` sous `/admin` seulement (tableau ci-dessus), là où Traefik sort `geolocation=(), microphone=(self), camera=()` sur toutes les pages, dans cet ordre. Repassé à `microphone=()` par Traefik, il couperait la dictée de l'admin.
 
-> ✅ **Vérifier après chaque modification de `next.config.ts` ou du middleware Traefik** : `curl -I https://thibaud-geisler.com/fr` et comparer aux valeurs de ce tableau
+> ✅ **Vérifier après chaque modification de `next.config.ts` ou du middleware Traefik** : `curl -I https://thibaud-geisler.com/fr` et comparer aux valeurs de ce tableau, sauf `Permissions-Policy` : en production, elle se compare à la valeur de Traefik ci-dessus
 > ❌ **Ne pas désactiver HSTS ou CSP en production**, même temporairement
 
 ## CORS
@@ -444,6 +459,8 @@ Aucune politique CORS : le site sert ses propres pages et ses Server Actions, et
 ## Taille des requêtes
 
 `serverActions.bodySizeLimit` (`next.config.ts`) est relevée à **10 Mo** pour l'upload d'assets depuis l'espace admin, contre 1 Mo par défaut. Elle porte sur le corps HTTP brut, overhead multipart compris, et diffère de `MAX_ASSET_BYTES` (**8 Mo**, `src/lib/asset-keys.ts`), le chiffre qu'annonce l'interface et que vérifient client et serveur : sans les 2 Mo de marge, un fichier proche de 8 Mo subirait le rejet générique du framework au lieu du message de `MAX_ASSET_BYTES`. Limite élevée sans risque ici : l'action n'est joignable que par le compte `ADMIN_EMAIL`.
+
+Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST /admin/api/attachments` relaie le corps brut en flux vers `POST /attachments` d'`agent-os`, sans le lire en mémoire. Plafond **32 Mio** (`ATTACHMENT_LIMITS`, `src/lib/assistant/attachments.ts`), contrôlé par la saisie, refusé d'emblée par la route sur un `Content-Length` supérieur, borné aussi par `agent-os`. La route sort du matcher de `src/proxy.ts` : Next met en tampon le corps de toute requête qui traverse le proxy et le tronque à 10 Mo (`proxyClientMaxBodySize`). Elle vérifie donc la session elle-même (`getCurrentUser()` en tête).
 
 ## Domaine & Redirection
 
@@ -522,9 +539,9 @@ JSON structuré via Pino (`src/lib/logger.ts`), une ligne par événement sur st
 
 > **Champs communs à toute ligne** : `level` en label texte (jamais le code numérique Pino), `time` en ISO 8601 UTC, `service` constant, puis les bindings du child logger créé par Server Action ou par requête MCP (`action: "mcp"`) : `action`, `requestId` (corrèle toutes les lignes d'une même soumission ou requête) et `ip_hash` (8 premiers hex du SHA-256 salé de l'IP, cf. `IP_HASH_SALT`). `event` nomme l'événement métier, préfixé par domaine.
 
-> **Champs propres à l'event** (exemples, `grep "event":"<nom>"` pour la liste réelle) : `email:sent` → `has_company`, `message_length`, `duration_ms` (durée de l'appel SMTP) ; `rate_limit:exceeded` → `retryAfterSeconds`, et `limit` (`ip` ou `key`) sur la route MCP ; `email:failed` → `err` ; `calendly:url_missing` → `locale` ; `mcp:request` → `domain`, `keyId`, `era` (`legacy` ou `modern`, révision MCP du client) ; `mcp:rejected` → `reason` (`origin`, `unknown_domain`, `no_key`, `invalid_key`, `forbidden`).
+> **Champs propres à l'event** (exemples, `grep "event":"<nom>"` pour la liste réelle) : `email:sent` → `has_company`, `message_length`, `duration_ms` (durée de l'appel SMTP) ; `rate_limit:exceeded` → `retryAfterSeconds`, et `limit` (`ip` ou `key`) sur la route MCP ; `email:failed` → `err` ; `calendly:url_missing` → `locale` ; `mcp:request` → `domain`, `keyId`, `era` (`legacy` ou `modern`, révision MCP du client) ; `mcp:rejected` → `reason` (`origin`, `unknown_domain`, `no_key`, `invalid_key`, `forbidden`) ; `agent_job:*` → `job` (valeur de l'enum `CrmJob`, `prisma/schema.prisma`) et `runId` (id du run d'`agent-os`) sur `launched` (plus `target` : `company`, `person`, `candidate` ou `page`, jamais un id), `answered` (`job` à `null` quand le run n'a pas d'enregistrement `CrmJobRun`), `decided` (plus `decision` : `approve` ou `deny`, `job` à `null` de même), `stopped` (plus `outcome` : `interrupted`, `abort_requested` ou `already_finished`, `job` à `null` de même) et `followed_up` (`runId` : celui de la suite créée) ; `job` et `reason` (`run_active`, refus de la fiche ciblée ou code d'erreur d'`agent-os`) sur `launch_failed`, sans `runId` ; `job` et `reason` (mêmes valeurs que `launch_failed`) sur `follow_up_refused`, sans `runId` ; `reason` seul (code d'erreur du tri) sur `candidate_triage_failed` ; `launched` et `failed` (ajouts de lead lancés, refusés) sur `candidates_kept` ; `dropped` (candidats écartés) sur `candidates_dropped` ; `target` (`company`, `person` ou `page`, la lecture en cause), `failed` et `total` (cibles dont le dernier run est illisible, cibles lues) sur `last_runs_unavailable`, sans `job` ni `runId` ; `assistant:message_sent` → `conversationId`, `runId` et `newSession` (`true` quand `agent-os` a ouvert une nouvelle session : l'assistant repart sans le contexte de la conversation) ; `assistant:turn_settled` → `runId` et `outcome` (valeur de l'enum `AssistantTurnOutcome`, `prisma/schema.prisma`) ; `assistant:turn_stopped` → `runId` et `outcome` (`interrupted`, `abort_requested` ou `already_finished`), émis aussi par la suppression d'une conversation dont un tour est actif ; `assistant:replay_interrupted` → `runId` et `err` (erreur réseau qui a coupé la relecture) ; `assistant:conversation_deleted` → `conversationId` ; `assistant:conversation_delete_failed` → `conversationId`, `runId` et `cause` (code d'erreur de l'arrêt) quand le tour actif ne peut pas être arrêté, `err` sur une erreur de suppression inconnue ; `assistant:conversations_expired` → `count` ; `agent_os:attachment_upload_failed` → `code` (code d'erreur du client `agent-os`) et `status` (statut HTTP d'`agent-os`, absent sans réponse), jamais le nom du fichier ; `agent_os:transcription_unavailable` → `requestId` (id de la requête chez `agent-os`) ; `agent_os:transcription_failed` → `code`, `status` et `reason` (code d'erreur d'`agent-os`, absent hors refus), jamais l'audio ni le texte ; `agent_os:relay_interrupted` → `cause` (nom de l'erreur réseau) ; `agent_os:relay_failed` → `err` ; `agent_os:relay_unavailable` → `code` et `status`, comme `attachment_upload_failed` ; `agent_os:unreachable` → `cause` (nom de l'erreur) et `path` (chemin appelé, sans query) ; `agent_os:event_skipped` → `reason` (`missing_id`, `invalid_json`, `unknown_kind` ou `invalid_event`), `eventId` et `kind`, jamais le `data` de l'événement.
 
-> **Les events émis hors Server Action** (ex. `calendly:url_missing`, au rendu de la page contact quand `NEXT_PUBLIC_CALENDLY_URL_<LOCALE>` manque) ne portent ni `action`, ni `requestId`, ni `ip_hash` : inutile de chercher à les corréler à une soumission. Les events de la route MCP portent leurs propres bindings (`action: "mcp"`).
+> **Les events émis hors Server Action** (ex. `calendly:url_missing`, au rendu de la page contact quand `NEXT_PUBLIC_CALENDLY_URL_<LOCALE>` manque) ne portent ni `action`, ni `requestId`, ni `ip_hash` : inutile de chercher à les corréler à une soumission. C'est le cas de `agent_job:last_runs_unavailable`, émis par la lecture des derniers runs (listes des entreprises et des leads, bouton d'un job de page), ainsi que de `agent_os:attachment_upload_failed`, `agent_os:transcription_unavailable`, `agent_os:transcription_failed`, `agent_os:relay_interrupted`, `agent_os:relay_failed` et `agent_os:relay_unavailable`, qui portent le binding `route`, de `assistant:turn_settled`, `assistant:replay_interrupted` et `assistant:conversations_expired`, écrits par le logger du module (règlement d'un tour, purge à la lecture des conversations) même quand une Server Action les déclenche, et de `agent_os:unreachable` et `agent_os:event_skipped`, écrits par le logger racine, sans aucun binding. Les events de la route MCP portent leurs propres bindings (`action: "mcp"`).
 
 Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message` recopié par le sérialiseur. Le seul autre event à porter un `msg` est `calendly:url_missing`, dont le message est passé explicitement à l'appel.
 
@@ -541,9 +558,9 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 | Level | Usage |
 |-------|-------|
 | `debug` | Développement local uniquement (défaut en dev, jamais en production) |
-| `info` | Événements normaux : `email:sent`, `honeypot:caught` (soumission piégée, réponse volontairement `ok`), `calendly:event_scheduled`, `mcp:request` |
-| `warn` | Dégradé non bloquant : `rate_limit:exceeded`, `mcp:rejected` (requête MCP refusée avant le SDK), `calendly:url_missing` (variable d'environnement manquante, la page rend un placeholder) |
-| `error` | Échec bloquant : `email:failed` (SMTP injoignable ou refus), `request:unhandled_error` (exception non gérée d'un rendu serveur, captée par `onRequestError` dans `src/instrumentation.ts`), `mcp:handler_error` (erreur levée dans le handler MCP) |
+| `info` | Événements normaux : `email:sent`, `honeypot:caught` (soumission piégée, réponse volontairement `ok`), `calendly:event_scheduled`, `mcp:request`, `agent_job:launched`, `agent_job:answered`, `agent_job:decided`, `agent_job:stopped`, `agent_job:followed_up` (actions du fil d'un job, chacune après l'accord d'`agent-os`), `agent_job:candidates_kept` (un event par action « Garder la sélection », avec le compte des ajouts de lead lancés et refusés), `agent_job:candidates_dropped` (un event par action « Écarter »), `assistant:message_sent`, `assistant:turn_stopped`, `assistant:conversation_deleted` (actions de l'assistant de l'admin), `assistant:turn_settled` (réponse d'un tour écrite en base, une seule fois par run), `assistant:conversations_expired` (conversations supprimées 30 jours après leur dernier message, à la lecture de la liste ou d'une conversation) |
+| `warn` | Dégradé non bloquant : `rate_limit:exceeded`, `mcp:rejected` (requête MCP refusée avant le SDK), `calendly:url_missing` (variable d'environnement manquante, la page rend un placeholder), `agent_job:launch_failed` (lancement refusé : run déjà actif, fiche disparue ou en opposition, quota, `agent-os` injoignable), `agent_job:follow_up_refused` (suite d'un run refusée, mêmes causes que `launch_failed`), `agent_job:candidate_triage_failed` (ajout de lead lancé pour un candidat gardé mais tri vers « gardé » en échec : le candidat reste à trier), `agent_job:last_runs_unavailable` (état de run absent pour les cibles dont `agent-os` ne répond pas : colonne Run des listes, bouton d'un job de page ; un seul event par lecture), `assistant:replay_interrupted` (relecture du flux d'un run coupée par le réseau : le tour reste non réglé, la lecture suivante le réglera), `agent_os:transcription_unavailable` (transcription non configurée chez `agent-os` : `LLM_OPENROUTER_TRANSCRIPTION_MODEL` absent de son environnement Dokploy, clé OpenRouter refusée ou crédit épuisé ; le repli de la dictée reste coupé jusqu'au rechargement de la page), `agent_os:relay_interrupted` (flux d'un run coupé par le réseau pendant le relais vers le navigateur, qui reprend par `Last-Event-ID`), `agent_os:unreachable` (appel d'`agent-os` en échec réseau ou délai dépassé), `agent_os:event_skipped` (événement d'un flux d'`agent-os` ignoré parce qu'illisible ou de nature inconnue) |
+| `error` | Échec bloquant : `email:failed` (SMTP injoignable ou refus), `request:unhandled_error` (exception non gérée d'un rendu serveur, captée par `onRequestError` dans `src/instrumentation.ts`), `mcp:handler_error` (erreur levée dans le handler MCP), `assistant:conversation_delete_failed` (suppression d'une conversation en échec), `agent_os:attachment_upload_failed` (dépôt d'une pièce jointe refusé par `agent-os` pour une autre raison que la taille ou le format, ou réponse hors contrat ; une pièce retirée en cours d'envoi ne l'émet pas), `agent_os:transcription_failed` (transcription d'une dictée refusée ou en échec chez `agent-os`, réponse hors contrat ; une dictée annulée ne l'émet pas), `agent_os:relay_failed` (erreur inattendue pendant le relais du flux d'un run vers le navigateur, flux coupé en erreur), `agent_os:relay_unavailable` (ouverture du flux refusée ou impossible chez `agent-os`, réponse `502` ; ni un abandon du navigateur ni un run inconnu `404` ne l'émettent) |
 
 ## Rétention
 
@@ -570,6 +587,8 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 
 - ❌ **Ne jamais logger de secrets** : `SMTP_PASS`, `DATABASE_URL`, `IP_HASH_SALT`, `SENTRY_AUTH_TOKEN`, `R2_ASSETS_SECRET_ACCESS_KEY`, `R2_ADMIN_SECRET_ACCESS_KEY`, `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_SECRET`
 - ❌ **Ne jamais logger le contenu des messages de contact** ni l'identité de l'émetteur (nom, email, société), ni `ADMIN_EMAIL` (seul élément identifiant la cible d'une tentative d'accès) : données personnelles, RGPD
+- ❌ **Ne jamais logger le texte d'une réponse ni d'une demande de suite à un job** : les events `agent_job:*` ne portent que le job, la nature de la cible, l'id du run, des comptes et un code, jamais le nom ni la société d'un lead, d'un candidat ou d'une entreprise. Ce texte peut citer une personne (registre, Traitement 7)
+- ❌ **Ne jamais logger le texte d'un message ni d'une réponse de l'assistant, ni le nom d'une pièce jointe** : les events `assistant:*` ne portent que des ids (conversation, run), une issue et des comptes. Une conversation peut citer un lead (registre, Traitement 7)
 - ❌ **Ne jamais logger une clé d'API ni le bearer d'une requête MCP** : seulement `keyId`. Une clé fuitée ouvre ses domaines jusqu'à sa révocation
 - ❌ **Ne jamais logger une IP en clair** : toujours le hash salé tronqué (`hashIp`). Un hash d'IP non salé se casse par force brute, l'espace IPv4 étant fini
 
@@ -714,6 +733,19 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 - [x] `will-change` et import `motion` inutiles retirés (`v1.6.4`) ; Zod sorti du bundle public (`v2.0.1`), JS inutilisé de `/fr` 102 → 42 Kio ([baselines/cwv-2026-09-25.md](baselines/cwv-2026-09-25.md))
 - [x] Baseline Core Web Vitals reprise sur les pages clés × 2 locales ([baselines/](baselines/)). L'élément LCP est le `H1`, donc un texte. L'INP n'est pas mesurable ici : il demande du terrain, et CrUX reste vide
 - [ ] **LCP mobile de l'accueil** : cible 2,5 s, mesure en § Benchmarks. Cause : le thread principal (hydratation `react-dom` 700 ms, `motion` 359 ms), non le réseau (TTFB 40 ms contre 2 310 ms de délai d'affichage du `H1`). Les 216 cellules de `BackgroundRippleEffect` ne pèsent que 55 ms : écartées. Détail et pistes : [baselines/cwv-2026-09-05.md](baselines/cwv-2026-09-05.md)
+
+> ⚠️ **`compress-br` exclut `text/event-stream`** : le relais SSE de `/admin/api/runs/[id]/events` traverse l'apex, et un flux compressé arrive par paquets. Réglage du `dynamic/middlewares.yml` de Traefik sur le VPS (contexte du middleware : [knowledges/dokploy.md](knowledges/dokploy.md#compression-brotli-via-traefik)) :
+>
+> ```yaml
+> http:
+>   middlewares:
+>     compress-br:
+>       compress:
+>         excludedContentTypes:
+>           - text/event-stream
+> ```
+>
+> Vérifier après toute modification du middleware : `curl -N` sur le relais avec le cookie de session admin et l'identifiant d'un run existant, les événements arrivent au fil de l'eau et la réponse ne porte pas de `Content-Encoding`.
 
 > Cache `'use cache'` en mémoire : une écriture faite hors de l'app (chargement SQL compris) n'invalide rien, un Redeploy le vide. Tags et invalidation : [ARCHITECTURE.md § Cache](ARCHITECTURE.md#cache).
 

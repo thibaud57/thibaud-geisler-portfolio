@@ -370,7 +370,7 @@
   },
   "PrivacyPolicy": {
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : 27 novembre 2026",
+    "lastUpdated": "Dernière mise à jour : 3 décembre 2026",
     "recipients": {
       "title": "3. Destinataires et sous-traitants",
       "intro": "Les données personnelles peuvent être transmises aux destinataires suivants pour les finalités décrites :",
@@ -421,7 +421,8 @@
       "SARL_LU": "S.à r.l. (Luxembourg)",
       "SARL_S_LU": "S.à r.l.-S (Luxembourg)",
       "SA_LU": "SA (Luxembourg)",
-      "INCORPORATED_US": "Incorporated (US)"
+      "INCORPORATED_US": "Incorporated (US)",
+      "SE": "SE (société européenne)"
     },
     "ape": {
       "6201Z": "Programmation informatique"

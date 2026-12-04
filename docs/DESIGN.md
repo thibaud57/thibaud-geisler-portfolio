@@ -1,7 +1,7 @@
 ---
 title: "DESIGN - Thibaud Geisler Portfolio"
 description: "Design system : typographie, couleurs, librairies UI, mapping composants et conventions de style."
-date: "2026-11-15"
+date: "2026-11-30"
 keywords: ["design", "ui", "design-system", "typography", "colors", "animations", "layout", "dark-mode", "icons", "components", "spacing", "admin", "dataviz"]
 scope: ["docs", "frontend"]
 technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity UI", "ReUI", "Tiptap", "Motion", "next-intl"]
@@ -65,6 +65,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Titre de modale | 1.125rem (18px) | 600 (SemiBold) | `text-lg font-semibold`, porté par `AlertDialogTitle` et par `DialogTitle`, qui y ajoute `leading-none` |
 | Titre de card et de panneau | 1rem (16px) | 500 (Medium) | `text-base font-medium`, valeur du registry (`CardTitle`, `SheetTitle`) : cards des formulaires admin, raccourcis de l'accueil admin |
 | Markdown admin | 1.125rem (18px) à 0.875rem (14px) | 600 (SemiBold) pour les titres | `ADMIN_MARKDOWN_CLASS` : `#` en `text-lg`, `##` en `text-base`, `###` en `text-sm`, texte en `text-sm`. Même échelle dans l'éditeur Détails et en lecture dans la vue détail |
+
+> `leading-sm` (token `--leading-sm`, 1.25rem soit 20px) nomme l'interligne de `text-sm`, que les composants du registry remplacent par `leading-snug`, `leading-normal` ou `leading-relaxed` : les composants de chat (`bubble`, `item`, `questionnaire`, `trace`) le posent pour que tout le fil se lise sur la même ligne de base.
 
 > Les styles de base H1, H2 et H3 sont appliqués globalement via `@layer base` dans `globals.css` (mobile-first, palier `sm:` pour le desktop). Pas besoin de répéter ces classes sur chaque balise, sauf override ponctuel.
 
@@ -158,7 +160,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | `shadow-xs` | `0 1px 2px 0 rgb(0 0 0 / 0.05)` | Défaut Tailwind. Champs de l'éditeur markdown ; `radix-nova` cerne les autres d'un anneau |
 | `shadow-sm` | `0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)` | Repos des cards en grille, onglet actif, barres flottantes de l'éditeur |
 | `shadow-md` | `0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1)` | Pastilles au hover, popovers, listes et menus (valeur `radix-nova`) |
-| `shadow-lg` | `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` | Panneau latéral (`Sheet`), sous-menus |
+| `shadow-lg` | `0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)` | Panneau latéral (`Sheet`), sous-menus, fenêtre flottante |
 | `shadow-xl` | `0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1)` | Cards au hover, vitrine et accueil admin |
 
 > Valeurs par défaut Tailwind CSS v4 (utilitaires renommés depuis v3 : `shadow-sm` → `shadow-xs`, `shadow` → `shadow-sm`). Les composants shadcn/ui utilisent des **bordures** (`--border`) par défaut ; seules leurs surfaces flottantes (popovers, listes, menus, panneaux latéraux) y ajoutent une ombre. Ailleurs, les ombres sont réservées aux composants custom ou aux effets de hover. En dark mode, privilégier les bordures et les différences de fond (`--card` vs `--background`) pour la hiérarchie visuelle.
@@ -252,7 +254,7 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 
 | Catégorie | Composant | Librairie | Notes |
 |-----------|-----------|-----------|-------|
-| Champs | Input, Textarea, Label | shadcn/ui | Formulaire contact et formulaires admin |
+| Champs | Input, Textarea, Label | shadcn/ui | Formulaire contact et formulaires admin. Texte saisi en `text-base` sous `md` et `text-sm` au-delà, pour `Input`, `Textarea` et la réponse libre du `Questionnaire` : iOS zoome au focus d'un champ de moins de 16px |
 | Champ de formulaire | Label + contrôle, composé par `FormField` | composant maison | Libellé, contrôle, erreur sous le champ en `text-sm text-destructive`, puis aide persistante (§ Scale Typographique) citée par l'`aria-describedby` du contrôle (id `<champ>-help`). L'aide n'énonce jamais une évidence ni une unité, celle-ci passant dans le libellé (« Durée (mois) »). Formulaires admin et contact |
 | Champ texte (admin) | `FormField` + Input ou Textarea, composés par `FieldInput`, `NumberField` et `TextareaField` | composant maison | Tout champ texte d'un formulaire admin, en page comme en modale : câble seul `aria-invalid` et `aria-describedby` (erreur, aide). Un `Select` d'énumération passe par `SelectField`, qui pose en première option la sentinelle « Non renseigné » dès que `noneLabel` est donné |
 | Valeur en lecture seule | Input `readOnly`, composé par `ReadOnlyField` | composant maison | Champ grisé (`bg-muted text-muted-foreground`) plutôt qu'un texte, seul un champ étant labelable. Valeurs reprises d'un lead dans le mode « Depuis un lead » d'un contact : `MirroredField` les substitue à la saisie, qui reste montée et masquée |
@@ -319,6 +321,7 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 | Vue détail (admin) | Dialog, composé par `DetailDialog` | shadcn/ui | L'écran ne fournit que des données : image (`AssetTileLink`), titre, sous-titre, badges `outline` `meta` à droite du titre, blocs titrés (`TitledBlock`) séparés d'un `Separator`. Deux colonnes, pleine largeur pour un texte long ou une liste de fiches rattachées ; libellé au registre Libellé de champ (§ Scale Typographique). Pied « Fermer » et « Modifier » ; une action de run s'y pose selon § Conventions de Code > Règles, Pied d'action, confirmée par une `AlertDialog` propre (`ConfirmDeleteDialog` reste celui de la suppression). Un bloc sans donnée reste affiché, ses valeurs absentes rendues par `EmptyValue` |
 | Consentement cookies | ConsentBanner, ConsentDialog | `c15t` (`c15t/next`) | Bandeau au premier passage ; modale de préférences rouverte par « Gérer mes cookies » au footer (`OpenCookiePreferencesLink`), par la politique de confidentialité et par le widget Calendly bloqué (`OpenCookiePreferencesButton`). Tokens du design system rendus par `ConsentTheme` (layout serveur), parties ajustées par les slots de `src/components/cookies/consent-theme.ts`. Rendu aligné sur c15t 2 : filet `border` au-dessus du pied de la modale, boutons du pied qui rétrécissent au lieu de déborder, liens non soulignés (exception volontaire à la règle des liens : le texte du bandeau est court et le lien y est déjà en `text-primary`). Titre du bandeau et de la modale en `h2`, boutons d'accordéon dans la police du site, Geist |
 | Panneau contextuel | Popover | shadcn/ui | Ancré sur son déclencheur. Seul, `align="end"` sous une barre d'outils (filtres d'une liste), ou en composition (Combobox, sélecteur de date). Son pied suit celui d'une modale (§ Conventions de Code > Règles, Pied d'action) |
+| Fenêtre flottante | `FloatingPanel` | composant maison | Non modale, déplacée par son en-tête, redimensionnée par ses coins bas. Ouverte à 380 × 520 sous l'en-tête, à droite (top 64, right 16), minimum 320 × 360, jamais au-dessus de `minTop` 56 (hauteur de l'en-tête admin), bornée au viewport y compris quand le navigateur rétrécit. `z-20` : sous les menus, popovers et modales (`z-50`). Échap la ferme, sauf si une modale ou un menu l'a déjà consommé. Ombre `shadow-lg` (surface flottante, § Ombres / Élévation) |
 
 ### Contenu et texte
 
@@ -355,6 +358,20 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 | Dépôt de fichier | Dialog + Select + Input, composés par `AssetUploadDialog` dans `FormDialog` | shadcn/ui | `Select` pour le dossier de destination, nom du fichier, puis zone de dépôt par glisser-déposer ou sélecteur natif. Bouton d'enregistrement en `Upload` |
 | Fichier d'un formulaire | `AssetField` sur `AssetFrame` | composant maison | Logo d'une entreprise, couverture d'un projet : aperçu entier dans le cadre d'`AssetPreview`, sur fond neutre, nom du fichier dessous, puis la rangée de boutons : les façons de poser le fichier (choisir, récupérer depuis le site), puis « Retirer » en icône `X` à droite |
 
+### Conversation (assistant et jobs)
+
+> Mêmes composants pour l'assistant interne, le créateur de specs, le fil d'un job et le chatbot public ([ADR-027](adrs/027-composants-chat.md)). Libellés en props : français en dur dans l'admin, next-intl sur le site public. Fichiers du registry `radix-nova` réglés à l'échelle admin : interligne `leading-sm` (§ Scale Typographique) sauf `Attachment`, aucun `cursor-pointer` ni `cursor-default` livré (§ Conventions de Code > Règles). `InputGroup` (`ui/input-group.tsx`) est retouché en local : le groupe ne se grise que sur un champ désactivé, pas dès qu'un bouton interne l'est (envoi sans texte, micro indisponible) ; à reporter après toute réinstallation du composant (`shadcn add --overwrite`).
+
+| Catégorie | Composant | Librairie | Notes |
+|-----------|-----------|-----------|-------|
+| Fil de conversation | Message, Bubble, MessageScroller, Marker | shadcn/ui (`message`, `bubble`, `message-scroller` sur `@shadcn/react`, `marker`) | Tour de la personne : `align="end"` et `Bubble` `muted`. Réponse de l'agent : sans bulle, texte markdown, `Trace` et `Item` posés dans `MessageContent`. `MessageScrollerContent` porte le padding, pas le viewport. `Marker` pour ce qui n'est pas un tour : page d'origine, séparateur, état qui clôt un run. `BubbleReactions` retiré, absent de la fiche |
+| Saisie de message | Prompt Input (pattern AI Elements), sur Input Group (§ Formulaires) | shadcn/ui | Champ sous le fil : joindre et dicter en `outline` rond à gauche, envoyer en `default` à droite ; le micro reste enfoncé pendant la dictée (fond `--accent`, glyphe `--primary`), y compris au survol. Pendant la transcription du repli (dictée enregistrée puis transcrite par `agent-os`), le micro désactivé montre la roue du chargement (`Loader2Icon` animé, comme le toast `loading`) ; un micro indisponible porte l'infobulle « Dictée indisponible », un micro refusé le toast « Micro inaccessible ». Pendant qu'une question attend, ce qui s'y tape répond à la question en cours |
+| Pièce jointe d'un message | Attachment (`AttachmentMedia`, `AttachmentTitle`, `AttachmentDescription`, `AttachmentAction`) | shadcn/ui (`attachment`) | `sm` dans l'addon `block-start` de la saisie : glyphe `file-text` (`image` pour une image), nom, format et taille, puis « Retirer <nom> » (✕ 14px, `ghost` `icon-xs`). États `uploading` (titre qui brille), `done`, `error` (cadre `--destructive`, raison en description). Dans un tour envoyé, glyphe et nom seuls, sous la bulle. Interligne `leading-tight` du registry : ses deux lignes de 12px |
+| Questions de l'agent | Questionnaire | shadcn/ui (`questionnaire` sur `@shadcn/react`) | Questions posées une à une par l'agent : choix simple ou multiple, réponse libre, étapes. Stepper du créateur de specs. Échelle admin plutôt que les valeurs tactiles du registry : question au registre Libellé de champ, 8px avant ses choix ; choix, réponse libre, boutons et rangée d'actions à 32px, comme les contrôles `radix-nova`. Libellés des boutons passés en français en enfants (le registry les écrit en anglais) |
+| Étapes d'une session | Trace (`TraceLine`, `TraceIcon`, `TraceTitle`, `TraceDescription`) | shadcn/ui (`trace`, avec `collapsible`) | Appels d'outils, liste des tâches et agents lancés en parallèle, une ligne atténuée par étape ; `running` fait briller le titre, `error` le passe en `--destructive`, `pending` l'atténue. Détail repliable par `TraceCollapsible` |
+| Proposition d'écriture | Item (`ItemHeader`) + Button `icon-sm` + Tooltip | shadcn/ui (`item`) | `ItemSeparator` retiré, absent de la fiche. Titre qui dit l'action, Refuser (✕, `outline`) puis Accepter (✓, `default`) à sa droite, détails dessous en pleine largeur. Tranchée, le glyphe de l'issue remplace les boutons : `circle-check` en `--success`, `circle-x` en `--destructive`, `repeat` en `--muted-foreground` et carte à 50 % d'opacité pour une remplacée. Un accord d'outil prend la même carte, Refuser puis Autoriser |
+| Réponse en streaming | Bulle markdown | composant maison (`react-markdown`, `remend`) | Markdown réparé à chaque morceau reçu, même rendu que `MarkdownContent`, hors images ; règles de sécurité dans l'ADR-027 |
+
 ### Effets visuels
 
 | Catégorie | Composant | Librairie | Notes |
@@ -380,15 +397,9 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 |-----------|-----------|-----------|-------|
 | Réglage appliqué à l'instant | Switch | shadcn/ui | Une bascule qui s'engage sans passer par « Enregistrer ». Un choix soumis par un formulaire reste un `RadioGroup` (§ Formulaires) |
 | Graphiques | Chart | shadcn/ui (Recharts) | Audience, indicateurs CRM, chiffre d'affaires. Couleurs de série : `--chart-*` et § Palette de Couleurs > Règles |
-| Fil de conversation | Message, Bubble, MessageScroller, Marker | shadcn/ui | Assistant interne, créateur de specs et chatbot public, mêmes composants ([ADR-027](adrs/027-composants-chat.md)). Libellés en props : français en dur dans l'admin, next-intl sur le site public. Interligne de 20px (`leading-sm`) partout dans le fil, réglé dans le thème des composants de chat |
-| Saisie de message | Prompt Input (pattern AI Elements), sur Input Group (§ Formulaires) | shadcn/ui | Champ sous le fil ; pendant qu'une question attend, ce qui s'y tape répond à la question en cours |
-| Questions de l'agent | Questionnaire | shadcn/ui | Questions posées une à une par l'agent : choix simple ou multiple, réponse libre, étapes. Stepper du créateur de specs. Question au registre Libellé de champ, 8px avant ses choix ; choix et réponse libre à 32px, comme les contrôles `radix-nova` |
-| Étapes d'une session | Trace, Tool (pattern AI Elements) | shadcn/ui | Appels d'outils, liste des tâches et agents lancés en parallèle |
-| Proposition d'écriture | Item (`ItemHeader`) + Button `icon-sm` + Tooltip | shadcn/ui | Titre qui dit l'action, Refuser (✕, `outline`) puis Accepter (✓, `default`) à sa droite, détails dessous en pleine largeur. Tranchée, le glyphe de l'issue remplace les boutons : `circle-check` en `--success`, `circle-x` en `--destructive`, `repeat` en `--muted-foreground` et carte à 50 % d'opacité pour une remplacée |
-| Réponse en streaming | Bulle markdown | composant maison (`react-markdown`, `remend`) | Markdown réparé à chaque morceau reçu, même rendu que `MarkdownContent` ; règles de sécurité dans l'ADR-027 |
-| Fenêtre de l'assistant | Fenêtre flottante | composant maison | Déplaçable et redimensionnable, pour ne jamais masquer la page en cours. Ouverte par un bouton à icône de l'en-tête, sur tous les écrans ; l'historique des conversations s'ouvre par l'entrée « Conversations » du menu de l'avatar. Le fil d'un job s'y ouvre aussi |
+| Fenêtre de l'assistant | Fenêtre flottante | composant maison | Déplaçable et redimensionnable, pour ne jamais masquer la page en cours. Ouverte par un bouton à icône de l'en-tête, sur tous les écrans ; l'historique des conversations s'ouvre par l'entrée « Conversations » du menu de l'avatar. Le fil d'un job s'y ouvre aussi : badge d'état et, pendant un run, bouton `ghost` à icône `octagon-x` « Arrêter le run » dans l'en-tête ; un état qui retient ou clôt le run (en file, échec, interrompu) s'écrit en `Marker`, glyphe coloré comme dans son badge |
 | Bouton de job | Button `outline` | shadcn/ui | À la taille des autres actions de son en-tête (`sm` dans une card). Pendant un run, le glyphe coloré de l'état (§ Icônes) remplace son icône, l'état suit le libellé en `--muted-foreground` et le clic ouvre le fil. Jamais de badge d'état à côté d'un bouton |
-| Run d'un job en liste | Badge d'état de run dans un bouton nu | shadcn/ui | Colonne « Run » d'une liste et ligne « Run » d'une vue détail : le badge ouvre le fil du job. Fond `--accent` sur le badge au survol, anneau `--ring` au focus clavier |
+| Run d'un job en liste | Badge d'état de run dans un bouton nu | shadcn/ui | Colonne « Run » d'une liste et ligne « Run » d'une vue détail : le badge ouvre le fil du job. Fond `--accent` sur le badge au survol (le bouton nu n'a pas de fond propre), anneau `--ring` au focus clavier |
 | Sélection de lignes | Checkbox dans une colonne de 48px | shadcn/ui | Vue Sourcing des leads : une case par ligne, sans en-tête. Les actions de la sélection vivent dans l'en-tête de l'écran, désactivées sans sélection |
 | Indicateur circulaire | ProgressCircle | composant maison (conventions Tremor) | Anneau à valeur unique (budget consommé, taux de remplissage), métrique à côté. SVG maison, pas une dépendance |
 
@@ -574,9 +585,16 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 
 ### Arbitrages
 
-| Sujet | Règle retenue | Ce que montre la source | Décidé le |
-|-------|---------------|-------------------------|-----------|
-| Statut d'action Refusé | Statut à part entière partout où les statuts d'action s'énumèrent : colonne du kanban entre Converti et Ignoré, option, facette, pastille du calendrier. Glyphe `circle-slash`, token `--destructive` (glyphe de colonne et pastille) | Maquette : cinq statuts, ni colonne Refusé (`actBoardColumns`) ni couleur de calendrier (`actEvents`) | 2026-11-18 |
+Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la maquette sort de cette liste : sa règle vit dans sa section.
+
+- **Reprise d'un quota épuisé dans le fil d'un job** : date et heure (`formatShortDateTime`), « reprise possible le <date et heure> », là où la maquette (`jobThreadPanel`, `STATUS_LINE`) n'écrit que l'heure : un quota hebdomadaire reprend un autre jour. Décidé le 2026-11-30
+- **Proposition d'écriture corrigée par une réponse tapée dans la saisie** : la carte passe Remplacée dès l'envoi de la réponse, sans attendre la nouvelle proposition, là où la maquette (`chatProposal`, `PROPOSAL_OUTCOMES`) la passe Remplacée au retour de l'agent. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Case de sélection d'un candidat dont l'ajout tourne (vue Sourcing)** : la cellule reste vide, sans `EmptyValue`, là où la maquette (`CAND_COLUMNS`, colonne `pick`) rend `null`, que la table affiche en tiret : le tiret dit une valeur absente, ici c'est un état (la ligne n'est plus sélectionnable). Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Libellé de l'entreprise d'un candidat ou d'un lead à ajouter** : « Entreprise » pour le champ de « Nouveau lead », son message d'erreur et la recherche de la vue Sourcing, là où la maquette (`dlgAddLead`, recherche de la vue `atrier`) écrit « Société » : un seul mot pour cette donnée dans l'admin. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-11-30
+- **Bloc Source de la vue détail d'un candidat** : l'URL de l'offre en pleine largeur, comme la maquette (`candDetail`), en écart à la règle « jamais un lien en pleine largeur » de la vue détail : une URL d'offre longue s'y tronquerait. Décidé le 2026-11-30
+- **Bouton Assistant de la barre supérieure admin** : `icon-lg` (36px), sans infobulle, comme la bascule de thème et le menu du compte, là où la maquette (`toggleAssistant`) l'écrit en `icon-sm` : même rôle, même rendu dans la barre. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-12-01
+- **État vide de l'écran Conversations** : « Ouvrez l'assistant depuis l'en-tête. », au vouvoiement comme le reste de l'admin, là où la maquette (`conversationsShell`) tutoie. Valable tant que la maquette n'est pas réalignée. Décidé le 2026-12-01
+- **Confirmations d'une réponse ou d'un outil dans le fil de l'assistant** : « L'assistant reprend. » et « L'assistant continue sans lui. », là où la maquette (`chatAsk`, `chatProposal`) partage la formulation du fil d'un job (« Le job reprend. »). Valable tant que la maquette n'est pas réalignée. Décidé le 2026-12-01
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

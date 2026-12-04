@@ -7,8 +7,9 @@ import { DetailsCard } from "@/components/features/admin/form/DetailsCard"
 import { FormCard } from "@/components/features/admin/form/FormCard"
 import { FormPage } from "@/components/features/admin/form/FormPage"
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
-import { NumberField } from "@/components/features/admin/form/NumberField"
 import { OptionalDateField } from "@/components/features/admin/form/OptionalDateField"
+import { ReadOnlyField } from "@/components/features/admin/form/ReadOnlyField"
+import { QualificationCard } from "@/components/features/admin/leads/QualificationCard"
 import { OptOutPersonDialog } from "@/components/features/admin/persons/OptOutPersonDialog"
 import { PersonFields } from "@/components/features/admin/persons/PersonFields"
 import { SelectField } from "@/components/features/admin/form/SelectField"
@@ -16,8 +17,19 @@ import type { LeadOrigin } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
+import { STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { contactDetailHrefOf } from "@/lib/crm/person-links"
 import { detailsAfterOriginChange } from "@/lib/crm/details-templates"
+import {
+  DEFAULT_GRID_ORIGIN,
+  EMPTY_QUALIFICATION,
+  formatLeadScore,
+  pointsOf,
+  qualificationScore,
+  resolveQualification,
+  type QualificationField,
+  type QualificationPoints,
+} from "@/lib/crm/lead-qualification"
 import {
   LEAD_CHANNEL_ICONS,
   LEAD_CHANNEL_LABELS,
@@ -34,27 +46,24 @@ import { PERSON_FIELD_LABELS, PERSON_SECTION_TITLES, personDisplayName } from "@
 import { LEAD_CHANNELS, LEAD_INTERESTS, LEAD_ORIGINS, LEAD_STATUSES } from "@/lib/schemas/lead"
 import { NONE_LABEL } from "@/lib/schemas/none-value"
 import { createLead, updateLead } from "@/server/actions/leads"
-import { initialLeadFormState } from "@/server/actions/leads.types"
+import { initialLeadFormState, type LeadFormState } from "@/server/actions/leads.types"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminLead } from "@/server/queries/leads"
 
 interface Props {
   lead: AdminLead | null
+  // `leadVersion`, lue à l'ouverture
+  version: string | null
   companyOptions: readonly CompanyOption[]
   relatedCards?: React.ReactNode
+  qualificationAction?: React.ReactNode
 }
 
-export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
+export function LeadForm({ lead, version, ...rest }: Props) {
   const router = useRouter()
-  const formId = useId()
   const action = lead ? updateLead.bind(null, lead.id) : createLead
   const [state, formAction, pending] = useActionState(action, initialLeadFormState)
   const handleSubmit = useFormActionSubmit(formAction)
-
-  const [origin, setOrigin] = useState<LeadOrigin | null>(lead?.origin ?? null)
-  const [details, setDetails] = useState(lead?.details ?? "")
-  const [editorKey, setEditorKey] = useState(0)
-  const [metAt, setMetAt] = useState<Date | undefined>(lead?.metAt ?? undefined)
 
   useSaveFeedback(state, {
     saved: lead ? "Lead mis à jour" : "Lead créé",
@@ -62,11 +71,59 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
       router.push(ADMIN_LEADS_PATH)
     },
     messages: {
+      lead_stale: STALE_RECORD_TOAST,
       lead_opted_out_locked:
         "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
     },
     gone: { code: "lead_not_found", toast: "Ce lead a été supprimé" },
   })
+
+  // Clé sur la version : le router.refresh() du fil recharge les champs sur les valeurs écrites par l'agent. L'état de l'action et son retour (toast, redirection) vivent au-dessus de cette clé : un enregistrement change la version, sans quoi le remontage perdrait son propre retour.
+  return (
+    <LeadFormBody
+      key={version ?? "new"}
+      lead={lead}
+      version={version}
+      state={state}
+      pending={pending}
+      onSubmit={handleSubmit}
+      {...rest}
+    />
+  )
+}
+
+interface BodyProps extends Props {
+  state: LeadFormState
+  pending: boolean
+  onSubmit: React.ComponentProps<typeof FormPage>["onSubmit"]
+}
+
+function LeadFormBody({
+  lead,
+  version,
+  companyOptions,
+  relatedCards,
+  qualificationAction,
+  state,
+  pending,
+  onSubmit,
+}: BodyProps) {
+  const router = useRouter()
+  const formId = useId()
+
+  const [origin, setOrigin] = useState<LeadOrigin | null>(lead?.origin ?? null)
+  const [details, setDetails] = useState(lead?.details ?? "")
+  const [editorKey, setEditorKey] = useState(0)
+  const [metAt, setMetAt] = useState<Date | undefined>(lead?.metAt ?? undefined)
+  const savedPoints = lead ? pointsOf(lead) : EMPTY_QUALIFICATION
+  const [points, setPoints] = useState<QualificationPoints>(savedPoints)
+  // Même résolution que le domaine : le score affiché est celui que l'enregistrement va écrire.
+  const score = lead
+    ? resolveQualification(
+        { origin: lead.origin, points: savedPoints, score: lead.score },
+        { origin: origin ?? lead.origin, points },
+      ).score
+    : qualificationScore(points)
 
   function handleOriginChange(nextOrigin: LeadOrigin) {
     if (!lead) {
@@ -76,7 +133,19 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
         setEditorKey((key) => key + 1)
       }
     }
+    // Les paliers n'ont plus le même sens quand la grille affichée change (sans origine, la carte montre la grille par défaut). Revenir à l'origine enregistrée restitue les points enregistrés.
+    setPoints(
+      nextOrigin === (origin ?? DEFAULT_GRID_ORIGIN)
+        ? points
+        : nextOrigin === lead?.origin
+          ? savedPoints
+          : EMPTY_QUALIFICATION,
+    )
     setOrigin(nextOrigin)
+  }
+
+  function handlePointsChange(field: QualificationField, value: number | null) {
+    setPoints((current) => ({ ...current, [field]: value }))
   }
 
   return (
@@ -84,7 +153,7 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
       title={lead ? personDisplayName(lead) : "Nouveau lead"}
       cancelHref={ADMIN_LEADS_PATH}
       pending={pending}
-      onSubmit={handleSubmit}
+      onSubmit={onSubmit}
       actions={
         lead ? (
           <OptOutPersonDialog
@@ -99,6 +168,8 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
       }
       main={
         <>
+          {version !== null && <input type="hidden" name="version" value={version} />}
+
           <PersonFields
             formId={formId}
             companyOptions={companyOptions}
@@ -183,17 +254,21 @@ export function LeadForm({ lead, companyOptions, relatedCards }: Props) {
               errors={state.errors.metAt}
             />
 
-            <NumberField
+            <ReadOnlyField
               id={`${formId}-score`}
-              name="score"
               label={LEAD_FIELD_LABELS.score}
-              min={0}
-              max={10}
-              step={1}
-              defaultValue={lead?.score?.toString() ?? ""}
-              errors={state.errors.score}
+              value={formatLeadScore(score) ?? "Non calculé"}
             />
           </FormCard>
+
+          <QualificationCard
+            formId={formId}
+            origin={origin}
+            points={points}
+            onPointsChange={handlePointsChange}
+            errors={state.errors}
+            action={qualificationAction}
+          />
 
           <NotesCard
             formId={formId}

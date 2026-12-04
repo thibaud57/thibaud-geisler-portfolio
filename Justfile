@@ -10,33 +10,120 @@ set shell := ["bash", "-cu"]
 set script-interpreter := ["bash", "-eu"]
 
 PORT := env("PORT", "3000")
+DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
 
 # ── Dev ───────────────────────────────────────────────────────────────────────
 
-# Démarre le serveur Next.js (PORT, 3000 par défaut)
+# Démarre le serveur Next.js en fond (PORT, 3000 par défaut) : rend la main quand il répond
 [group('dev')]
-dev:
-    pnpm dev
+dev: stop
+    just _start dev {{ PORT }} . pnpm dev
 
 # Arrête le serveur Next.js
 [group('dev')]
-[windows]
-stop:
-    # `//` : depuis Git Bash, MSYS convertirait `/PID` en chemin Windows
-    -netstat -ano | awk '/:{{ PORT }} .*LISTENING/ {print $NF}' | sort -u | xargs -r -I{} taskkill //PID {} //T //F
-
-# Arrête le serveur Next.js
-[group('dev')]
-[unix]
-stop:
-    -pkill -f "next dev"
+stop: (_stop "dev" PORT)
 
 # Crée une session admin de dev sans Google et écrit son cookie au format curl dans FILE
 [group('dev')]
 dev-login FILE:
     # react-server : auth.ts importe server-only, qui lève hors d'un Server Component et se résout en module vide sous cette condition
     pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
+
+# Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée : l'api locale lirait le bot Telegram de production
+# Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
+
+# Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
+[group('dev')]
+[script]
+agent-os-contract AGENT_OS_DIR="../agent-os":
+    set -o pipefail
+    trap 'rm -f src/server/agent-os/openapi.json.tmp' EXIT
+    echo "agent-os : $(git -C "{{ AGENT_OS_DIR }}" describe --tags --always --dirty)"
+    (cd "{{ AGENT_OS_DIR }}" && PYTHONIOENCODING=utf-8 uv run --frozen python -c "import json; from agent_os.api.app import create_app; from agent_os.settings import ApiSettings; print(json.dumps(create_app(ApiSettings.model_construct()).openapi(), ensure_ascii=False))") \
+      | pnpm exec prettier --stdin-filepath src/server/agent-os/openapi.json \
+      > src/server/agent-os/openapi.json.tmp
+    mv src/server/agent-os/openapi.json.tmp src/server/agent-os/openapi.json
+    pnpm generate:agent-os
+
+# Dernières lignes du log du serveur (`-f` pour suivre)
+[group('dev')]
+[positional-arguments]
+logs *ARGS:
+    tail -n 200 "$@" "{{ DEV_DIR }}"/*.log
+
+# Lance une commande détachée et rend la main quand son port répond (`-` : process sans port, prêt s'il tient 3 s)
+[positional-arguments]
+[private]
+[script]
+_start name port dir +command:
+    name=$1 port=$2
+    log="{{ DEV_DIR }}/$name.log"
+    launcher="{{ DEV_DIR }}/$name.sh"
+    listening() { (exec 3<>"/dev/tcp/localhost/$port") 2>/dev/null; }
+    if [ "$port" != - ]; then
+        for _ in 1 2 3 4 5; do listening || break; sleep 1; done
+        if listening; then echo "port $port tenu par un autre process" >&2; exit 1; fi
+    fi
+    mkdir -p "{{ DEV_DIR }}"
+    { printf 'cd %q\nexec > %q 2>&1 < /dev/null\nexec' "$PWD/$3" "$log"; printf ' %q' "${@:4}"; echo; } > "$launcher"
+    # Pid et date de démarrage, que `_stop` compare pour ne jamais tuer un pid réattribué
+    if [ "{{ os_family() }}" = windows ]; then
+        # Start-Process : lancé par bash, le process garderait ouverte la sortie de `just` et bloquerait l'appelant qui la lit
+        identity=$(powershell -NoProfile -Command "\$p = Start-Process -WindowStyle Hidden -PassThru -FilePath '$(cygpath -w "$BASH")' -ArgumentList '\"$(cygpath -m "$launcher")\"'; \"\$(\$p.Id) \$(\$p.StartTime.Ticks)\"")
+        identity=${identity%$'\r'}
+        pid=${identity% *}
+        alive() { tasklist //FI "PID eq $pid" //NH | grep -q "$pid"; }
+        log=$(cygpath -m "$log")
+    else
+        setsid bash "$launcher" > /dev/null 2>&1 < /dev/null &
+        pid=$!
+        identity="$pid $(sed 's/.*) //' "/proc/$pid/stat" | cut -d' ' -f20)"
+        alive() { kill -0 "$pid" 2>/dev/null; }
+    fi
+    echo "$identity" > "{{ DEV_DIR }}/$name.pid"
+    for _ in $(seq 1 120); do
+        if [ "$port" = - ]; then sleep 3; fi
+        if ! alive; then echo "$name arrêté au démarrage :" >&2; tail -n 20 "$log" >&2; exit 1; fi
+        if [ "$port" = - ]; then echo "$name démarré, log : $log"; exit 0; fi
+        if listening; then echo "$name prêt sur le port $port, log : $log"; exit 0; fi
+        sleep 1
+    done
+    echo "$name muet après 120 s :" >&2
+    tail -n 20 "$log" >&2
+    just _stop "$name" "$port"
+    exit 1
+
+# Arrête le serveur qui tient le port, ou le process sans port lancé par `_start`
+[private]
+[script]
+[windows]
+_stop name port:
+    # `//` : depuis Git Bash, MSYS convertirait `/PID` en chemin Windows
+    if [ "{{ port }}" != - ]; then
+        netstat -ano | awk '/:{{ port }} .*LISTENING/ {print $NF}' | sort -u | xargs -r -I{} taskkill //PID {} //T //F || true
+        exit 0
+    fi
+    file="{{ DEV_DIR }}/{{ name }}.pid"
+    [ -f "$file" ] || exit 0
+    read -r pid started < "$file"
+    rm -f "$file"
+    powershell -NoProfile -Command "\$p = Get-Process -Id $pid -ErrorAction SilentlyContinue; if (\$p -and \$p.StartTime.Ticks -eq $started) { taskkill /PID $pid /T /F | Out-Null }; exit 0"
+
+# Arrête le groupe de process lancé par `_start`, jamais celui d'un autre projet
+[linux]
+[private]
+[script]
+_stop name port:
+    file="{{ DEV_DIR }}/{{ name }}.pid"
+    [ -f "$file" ] || exit 0
+    read -r pid started < "$file"
+    rm -f "$file"
+    [ -r "/proc/$pid/stat" ] || exit 0
+    [ "$(sed 's/.*) //' "/proc/$pid/stat" | cut -d' ' -f20)" = "$started" ] || exit 0
+    kill -- "-$pid" 2>/dev/null || exit 0
+    for _ in $(seq 1 50); do kill -0 -- "-$pid" 2>/dev/null || exit 0; sleep 0.2; done
+    kill -9 -- "-$pid"
 
 # ── Quality ───────────────────────────────────────────────────────────────────
 

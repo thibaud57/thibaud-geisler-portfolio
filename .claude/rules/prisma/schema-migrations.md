@@ -13,7 +13,8 @@ paths:
 - Versionner les migrations dans `prisma/migrations/`, générées par `prisma migrate dev --name <description>`
 - Lancer `pnpm prisma generate` après chaque modification du schéma, ou laisser `postinstall` le faire : `migrate dev` ne le lance plus en v7
 - Aucun seed : `migrations.seed` est absent de `prisma.config.ts`, le contenu vient de l'espace admin et une base locale se remplit par `just db-restore` ([ADR-022](../../../docs/adrs/022-rendu-public-sans-donnee-au-build.md))
-- Créer un index sur une table peuplée par **`CREATE INDEX CONCURRENTLY`** (migration SQL raw) : sans lui, le lock exclusif bloque les écritures
+- Créer un index sur une table peuplée par **`CREATE INDEX CONCURRENTLY`** (migration SQL raw) : sans lui, le lock exclusif bloque les écritures. La migration ne contient que cette instruction : il ne tourne pas dans une transaction, que Prisma ouvre dès qu'un script en compte plusieurs
+- Ne pas employer une valeur d'enum dans la migration qui l'ajoute par **`ALTER TYPE … ADD VALUE`** (insertion, `DEFAULT`) : PostgreSQL le refuse dans la transaction qui l'ajoute. Ce qui l'emploie va dans la migration suivante
 - Écrire et modifier **à la main** les modèles Better Auth du schéma `auth` (`User`, `Session`, `Account`, `Verification`), d'après la documentation du schéma Better Auth
 
 ## À éviter

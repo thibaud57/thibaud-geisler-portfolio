@@ -1,8 +1,9 @@
 import "server-only"
 
-import type { LegalForm, Prisma } from "@/generated/prisma/client"
-import { companyFields } from "@/lib/crm/companies"
+import type { CompanyType, LegalForm, Prisma } from "@/generated/prisma/client"
+import { companyFields, isOwnerCompany } from "@/lib/crm/companies"
 import { DEFAULT_CURRENCY, isFrenchCountry } from "@/lib/crm/legal-entities"
+import { companyVersion, type StaleError } from "@/lib/crm/record-version"
 import type { CompanyId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
@@ -39,6 +40,29 @@ export type CompanyCreateError =
 export type CompanyFieldsError = CompanyCreateError | { code: "not_found" }
 
 export type CompanyWriteError = CompanyFieldsError | DetailsSectionError
+
+// Option que seul l'outil MCP passe : le formulaire admin écrit l'entité légale de la société du propriétaire, qui est celle de l'éditeur du site.
+export const AGENT_WRITE = { ownerLegalEntity: "locked" } as const
+
+export interface OwnerLegalEntityError {
+  code: "owner_legal_entity_locked"
+}
+
+const hasOwnerType = (types: readonly CompanyType[] | undefined): boolean =>
+  types !== undefined && isOwnerCompany(types)
+
+export interface CompanyJobFacts {
+  /** La société du propriétaire : ses outils refusent l'entité légale, le job « Entité légale » aussi. */
+  ownCompany: boolean
+}
+
+export async function findCompanyJobFacts(
+  id: CompanyId,
+  db: Prisma.TransactionClient = prisma,
+): Promise<CompanyJobFacts | null> {
+  const company = await db.company.findUnique({ where: { id }, select: { types: true } })
+  return company === null ? null : { ownCompany: hasOwnerType(company.types) }
+}
 
 const SUMMARY_SELECT = { id: true, slug: true, name: true } as const
 
@@ -183,9 +207,21 @@ function uniqueViolation(err: unknown): CompanyCreateError | null {
   return { code: "slug_taken" }
 }
 
+export function createCompany(
+  data: CompanyWriteData,
+): Promise<DomainResult<CompanySummary, CompanyCreateError>>
+export function createCompany(
+  data: CompanyWriteData,
+  options: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyCreateError | OwnerLegalEntityError>>
 export async function createCompany(
   data: CompanyWriteData,
-): Promise<DomainResult<CompanySummary, CompanyCreateError>> {
+  options?: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyCreateError | OwnerLegalEntityError>> {
+  if (options && hasOwnerType(data.types) && toLegalEntityDraft(data)) {
+    return fail({ code: "owner_legal_entity_locked" })
+  }
+
   try {
     return ok(await prisma.company.create({ data: toCreateData(data), select: SUMMARY_SELECT }))
   } catch (err) {
@@ -197,30 +233,51 @@ export async function createCompany(
 
 type Tx = Prisma.TransactionClient
 
+interface OwnerLockFacts {
+  types: readonly CompanyType[]
+  legalEntity: { publisher: { id: string } | null } | null
+}
+
+// L'ancrage est le Publisher (qu'un agent ne peut pas poser) en plus du type : sans lui, retirer MA_SOCIETE puis écrire l'entité légale contournerait le verrou et réécrirait les mentions légales.
+function touchesOwnerLegalEntity(
+  current: OwnerLockFacts,
+  fields: Partial<CompanyInput>,
+  writesLegalEntity: boolean,
+): boolean {
+  if (writesLegalEntity) {
+    const isOwner = hasOwnerType(current.types) || current.legalEntity?.publisher != null
+    return isOwner || hasOwnerType(fields.types)
+  }
+  return hasOwnerType(current.types) && fields.types !== undefined && !hasOwnerType(fields.types)
+}
+
 async function writeFields(
   tx: Tx,
   id: CompanyId,
   fields: Partial<CompanyInput>,
-): Promise<DomainResult<CompanySummary, CompanyFieldsError>> {
-  const legal = toLegalEntityDraft(fields)
-  if (!legal) {
-    return ok(
-      await tx.company.update({
-        where: { id },
-        data: companyFields(fields),
-        select: SUMMARY_SELECT,
-      }),
-    )
-  }
+  options: typeof AGENT_WRITE | undefined,
+): Promise<DomainResult<CompanySummary, CompanyFieldsError | OwnerLegalEntityError>> {
+  const updateFieldsOnly = () =>
+    tx.company.update({ where: { id }, data: companyFields(fields), select: SUMMARY_SELECT })
 
+  const legal = toLegalEntityDraft(fields)
+  if (!legal && !options) return ok(await updateFieldsOnly())
+
+  // Les types et l'éditeur courants se lisent dans la transaction de l'écriture, y compris pour un patch sans entité légale (retrait du type).
   const current = await tx.company.findUnique({
     where: { id },
     select: {
       slug: true,
+      types: true,
       legalEntity: { select: { addressId: true, publisher: { select: { id: true } } } },
     },
   })
   if (!current) return fail({ code: "not_found" })
+  if (options && touchesOwnerLegalEntity(current, fields, legal !== undefined)) {
+    return fail({ code: "owner_legal_entity_locked" })
+  }
+
+  if (!legal) return ok(await updateFieldsOnly())
 
   return ok(
     await tx.company.update({
@@ -250,6 +307,27 @@ async function resolveDetails(
   return resolveDetailsSection(company.details, section)
 }
 
+// Sérialise les écritures d'une entreprise : la version relue ne change plus avant l'écriture qui la suit.
+const lockCompany = (tx: Tx, id: CompanyId): Promise<unknown> =>
+  tx.$queryRaw`SELECT id FROM "freelance"."Company" WHERE id = ${id} FOR UPDATE`
+
+// Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
+async function checkVersion(
+  tx: Tx,
+  id: CompanyId,
+  expected: string,
+): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
+  const current = await tx.company.findUnique({
+    where: { id },
+    select: {
+      updatedAt: true,
+      legalEntity: { select: { updatedAt: true, address: { select: { updatedAt: true } } } },
+    },
+  })
+  if (!current) return fail({ code: "not_found" })
+  return companyVersion(current) === expected ? ok(true) : fail({ code: "stale" })
+}
+
 export function updateCompany(
   id: CompanyId,
   patch: FieldsPatch,
@@ -258,17 +336,36 @@ export function updateCompany(
   id: CompanyId,
   patch: CompanyPatch,
 ): Promise<DomainResult<CompanySummary, CompanyWriteError>>
+export function updateCompany(
+  id: CompanyId,
+  patch: CompanyPatch,
+  options: typeof AGENT_WRITE,
+): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError>>
+export function updateCompany(
+  id: CompanyId,
+  patch: FieldsPatch,
+  expectedVersion: string,
+): Promise<DomainResult<CompanySummary, CompanyFieldsError | StaleError>>
 export async function updateCompany(
   id: CompanyId,
   patch: CompanyPatch,
-): Promise<DomainResult<CompanySummary, CompanyWriteError>> {
+  optionsOrVersion?: typeof AGENT_WRITE | string,
+): Promise<DomainResult<CompanySummary, CompanyWriteError | OwnerLegalEntityError | StaleError>> {
+  const [options, expectedVersion] =
+    typeof optionsOrVersion === "string" ? [undefined, optionsOrVersion] : [optionsOrVersion]
+
   try {
     return await prisma.$transaction(async (tx) => {
-      if (patch.kind === "fields") return writeFields(tx, id, patch.fields)
+      await lockCompany(tx, id)
+      if (expectedVersion !== undefined) {
+        const version = await checkVersion(tx, id, expectedVersion)
+        if (!version.ok) return version
+      }
+      if (patch.kind === "fields") return writeFields(tx, id, patch.fields, options)
 
       const details = await resolveDetails(tx, id, patch.detailsSection)
       if (!details.ok) return details
-      return writeFields(tx, id, { ...patch.fields, details: details.value })
+      return writeFields(tx, id, { ...patch.fields, details: details.value }, options)
     })
   } catch (err) {
     const taken = uniqueViolation(err)

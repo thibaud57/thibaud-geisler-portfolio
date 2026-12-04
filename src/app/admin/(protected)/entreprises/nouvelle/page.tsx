@@ -24,6 +24,7 @@ async function NewCompanySection() {
     >
       <CompanyForm
         company={null}
+        version={null}
         logoAssets={logoAssets}
         relatedCards={
           <>

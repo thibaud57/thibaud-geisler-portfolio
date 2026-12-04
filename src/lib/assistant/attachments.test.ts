@@ -1,0 +1,69 @@
+import { checkAttachment, checkAttachments } from "./attachments"
+
+describe("checkAttachment", () => {
+  it.each([
+    [{ name: "fiche-acme.pdf", size: 32 * 1024 * 1024 }, 0, { ok: true }],
+    [
+      { name: "fiche-acme.pdf", size: 32 * 1024 * 1024 + 1 },
+      0,
+      { ok: false, reason: "Fichier de plus de 32 Mio" },
+    ],
+    [
+      { name: "notes-acme.docx", size: 1024 },
+      0,
+      { ok: false, reason: "Format non pris en charge" },
+    ],
+    [
+      { name: "capture-acme.png", size: 1024 },
+      5,
+      { ok: false, reason: "5 pièces au plus par message" },
+    ],
+  ])("checks %o with %i files already attached", (file, alreadyAttached, expected) => {
+    const result = checkAttachment(file, alreadyAttached)
+
+    expect(result).toEqual(expected)
+  })
+
+  it.each([
+    "fiche-acme.pdf",
+    "capture-acme.PNG",
+    "photo-acme.jpg",
+    "photo-acme.jpeg",
+    "anim-acme.gif",
+    "visuel-acme.webp",
+    "notes-acme.md",
+    "notes-acme.txt",
+    "leads-acme.csv",
+  ])("accepts %s", (name) => {
+    const result = checkAttachment({ name, size: 1024 }, 0)
+
+    expect(result).toEqual({ ok: true })
+  })
+
+  it.each(["notes-acme.docx", "script-acme.exe", "archive-acme.pdf.zip", "sans-extension", ".pdf"])(
+    "refuses %s",
+    (name) => {
+      const result = checkAttachment({ name, size: 1024 }, 0)
+
+      expect(result).toEqual({ ok: false, reason: "Format non pris en charge" })
+    },
+  )
+})
+
+describe("checkAttachments", () => {
+  it("leaves the place of a file refused in the same batch to the next one", () => {
+    const files = [
+      { name: "notes-acme.docx", size: 1024 },
+      { name: "fiche-acme.pdf", size: 1024 },
+      { name: "capture-acme.png", size: 1024 },
+    ]
+
+    const checks = checkAttachments(files, 4)
+
+    expect(checks.map(({ check }) => check)).toEqual([
+      { ok: false, reason: "Format non pris en charge" },
+      { ok: true },
+      { ok: false, reason: "5 pièces au plus par message" },
+    ])
+  })
+})

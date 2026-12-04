@@ -24,6 +24,10 @@ export const LEGAL_FORM_GROUPS: readonly {
     forms: ["SARL_LU", "SARL_S_LU", "SA_LU"],
   },
   {
+    country: "Union européenne",
+    forms: ["SE"],
+  },
+  {
     country: "États-Unis",
     forms: ["INCORPORATED_US"],
   },
@@ -46,6 +50,7 @@ export const LEGAL_FORM_LABELS: Record<LegalForm, string> = {
   SARL_S_LU: "S.à r.l.-S",
   SA_LU: "SA",
   INCORPORATED_US: "Incorporated",
+  SE: "SE",
 }
 
 export const REGISTERED_OFFICE_COUNTRIES = ["FR", "LU", "BE", "CH", "DE", "NL", "GB", "US"] as const

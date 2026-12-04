@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { PERSON_NOT_FOUND_TOAST } from "@/lib/admin/toasts"
 import type { FieldErrors, FormFailure, FormSuccess, FormValues } from "@/lib/form-state"
-import { createActionLogger, isRowGone } from "@/lib/server-utils"
+import { createActionLogger, isRowGone, type ActionContext } from "@/lib/server-utils"
 import type { DomainResult } from "@/server/result"
 
 export interface ActionEvents {
@@ -196,7 +196,7 @@ interface DeleteEntityConfig<TState> {
   successLogFields: Record<string, unknown>
   errorLogFields?: Record<string, unknown>
   // Exécuté sous instrumentation avant `destroy` : peut court-circuiter avec un état dédié sans passer par `mapError`.
-  precondition?: () => Promise<TState | null>
+  precondition?: (ctx: Pick<ActionContext, "log">) => Promise<TState | null>
   exists: () => Promise<boolean>
   destroy: () => Promise<unknown>
   invalidateCaches: () => void
@@ -208,7 +208,7 @@ interface DeleteEntityConfig<TState> {
 export function deleteEntity<TState>(config: DeleteEntityConfig<TState>): Promise<TState> {
   return createActionLogger(config.actionName, async ({ log }) => {
     if (config.precondition) {
-      const shortCircuit = await config.precondition()
+      const shortCircuit = await config.precondition({ log })
       if (shortCircuit) return shortCircuit
     }
 

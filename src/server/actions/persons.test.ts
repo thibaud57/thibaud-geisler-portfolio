@@ -14,6 +14,7 @@ vi.mock("@/lib/prisma", () => {
     },
     prospectingAction: { deleteMany: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
     signal: { deleteMany: vi.fn() },
+    lead: { update: vi.fn() },
     contact: { deleteMany: vi.fn() },
     $queryRaw: vi.fn(),
     $transaction: vi.fn(),
@@ -92,6 +93,15 @@ describe("optOutPerson", () => {
     await optOutPerson("p1")
 
     expect(prisma.signal.deleteMany).toHaveBeenCalledWith({ where: { personId: "p1" } })
+  })
+
+  it("clears the qualification points and keeps the score when a person opts out", async () => {
+    await optOutPerson("p1")
+
+    expect(prisma.lead.update).toHaveBeenCalledWith({
+      where: { personId: "p1" },
+      data: { budgetPoints: null, needPoints: null, authorityPoints: null, fitPoints: null },
+    })
   })
 
   it("removes the contact role when a person opts out", async () => {

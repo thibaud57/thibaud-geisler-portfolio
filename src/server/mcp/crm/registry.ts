@@ -9,6 +9,7 @@ import { leadEntity } from "./entities/lead"
 import { opportunityEntity } from "./entities/opportunity"
 import { prospectingActionEntity } from "./entities/prospecting-action"
 import { signalEntity } from "./entities/signal"
+import { sourcingCandidateEntity } from "./entities/sourcing-candidate"
 import { weeklyReviewEntity } from "./entities/weekly-review"
 
 export const CRM_ENTITY_BY_NAME = entityTable({
@@ -20,6 +21,7 @@ export const CRM_ENTITY_BY_NAME = entityTable({
   "prospecting-action": prospectingActionEntity,
   signal: signalEntity,
   "weekly-review": weeklyReviewEntity,
+  "sourcing-candidate": sourcingCandidateEntity,
 })
 
 export type CrmEntity = keyof typeof CRM_ENTITY_BY_NAME

@@ -69,7 +69,7 @@ export const personFieldShape = {
 export const PERSON_DOCS: ToolDocs = {
   search: "the company and roles for a lead or contact (found by name, email or LinkedIn URL)",
   fetch:
-    "For a lead or contact: their record, company and roles, and for a lead their referred opportunities, interviews, signals and prospecting action count.",
+    "For a lead or contact: their record, company and roles, and for a lead their displayStatus (DEAL when a referred opportunity is accepted, RDV_PLANIFIE when an interview or a call is planned, else the stored status), referred opportunities, interviews, signals with their freshness and prospecting action count.",
 }
 
 // Les champs d'une personne à la création, sauf `details` dont le gabarit dépend du rôle : seul le nom est requis.

@@ -35,7 +35,10 @@ import { fail, ok } from "@/server/result"
 import { createLead, deleteLead, updateLead } from "./leads"
 import { initialLeadFormState } from "./leads.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   name: "Jane Doe",
   jobRole: NONE_VALUE,
   zone: NONE_VALUE,
@@ -50,7 +53,10 @@ const BASE_FIELDS = {
   status: "NOUVEAU",
   interest: NONE_VALUE,
   channel: NONE_VALUE,
-  score: "",
+  budgetPoints: NONE_VALUE,
+  needPoints: NONE_VALUE,
+  authorityPoints: NONE_VALUE,
+  fitPoints: NONE_VALUE,
 }
 
 function buildFormData(overrides: Record<string, string> = {}): FormData {
@@ -91,10 +97,18 @@ it.each([
 })
 
 describe("createLead", () => {
-  it("rejects a score outside 0 to 10", async () => {
-    const state = await createLead(initialLeadFormState, buildFormData({ score: "11" }))
+  it("passes the chosen points to the domain and an unset pillar as null", async () => {
+    await createLead(initialLeadFormState, buildFormData({ budgetPoints: "3", needPoints: "0" }))
 
-    expect(state.errors.score).toEqual(["Le score est un entier de 0 à 10"])
+    expect(createLeadRecord).toHaveBeenCalledWith(
+      objectMatch({ budgetPoints: 3, needPoints: 0, authorityPoints: null, fitPoints: null }),
+    )
+  })
+
+  it("rejects a point above its pillar maximum", async () => {
+    const state = await createLead(initialLeadFormState, buildFormData({ authorityPoints: "3" }))
+
+    expect(state.errors.authorityPoints).toEqual(["Palier inconnu"])
     expect(createLeadRecord).not.toHaveBeenCalled()
   })
 
@@ -217,7 +231,14 @@ describe("updateLead", () => {
     expect(updateLeadRecord).toHaveBeenCalledWith(
       personIdSchema.parse("p1"),
       objectMatch({ email: "jane.doe@example.com", name: "Jane Doe" }),
+      VERSION,
     )
+  })
+
+  it("does not pass a score sent by the form", async () => {
+    await updateLead("p1", initialLeadFormState, buildFormData({ score: "9" }))
+
+    expect(vi.mocked(updateLeadRecord).mock.calls[0]?.[1]).not.toHaveProperty("score")
   })
 
   it("reports the lock when the person opposed since the page loaded", async () => {
@@ -227,6 +248,32 @@ describe("updateLead", () => {
 
     expect(state.message).toBe("lead_opted_out_locked")
   })
+
+  it("answers lead_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateLeadRecord).mockResolvedValue(fail({ code: "stale" }))
+
+    const state = await updateLead("p1", initialLeadFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers lead_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateLead("p1", initialLeadFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+      expect(updateLeadRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("reports a lead deleted since the page loaded and realigns the lists", async () => {
     vi.mocked(updateLeadRecord).mockResolvedValue(fail({ code: "not_found" }))

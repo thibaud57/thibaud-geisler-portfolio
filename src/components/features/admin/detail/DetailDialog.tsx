@@ -18,6 +18,7 @@ import { AssetTileLink } from "@/components/features/admin/detail/AssetTileLink"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
+import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
 import { Separator } from "@/components/ui/separator"
 import type { IconComponent } from "@/lib/icons"
 import { cn } from "@/lib/utils"
@@ -41,6 +42,17 @@ export interface DetailBadge {
   icon?: IconComponent | null
 }
 
+// Action d'un run lancé depuis la fiche, entre « Fermer » et « Modifier ».
+export interface DetailAction {
+  key: string
+  label: string
+  icon: IconComponent
+  // `destructive` pour ce qui arrête ou abandonne un run.
+  variant: "outline" | "destructive"
+  // Appelé après la fermeture, comme `onEdit` : une confirmation peut alors s'ouvrir.
+  onClick: () => void
+}
+
 // L'en-tête ne reçoit que des données : chaque vue détail le rend à l'identique, sans JSX propre à un écran.
 export interface DetailContent {
   // Image d'identité (logo d'entreprise, couverture de projet) : une tuile neutre quand le fichier manque.
@@ -53,6 +65,7 @@ export interface DetailContent {
   sections: readonly DetailSection[]
   // Appelé après la fermeture : le composant ignore s'il s'agit d'une navigation ou de l'ouverture d'une autre modale.
   onEdit?: () => void
+  actions?: readonly DetailAction[]
 }
 
 export function headerBadge<V extends string>(
@@ -74,13 +87,14 @@ export function DetailDialog({ detail, onOpenChange }: Props) {
   const [shown, setShown] = useState<DetailContent | null>(null)
   if (detail && detail !== shown) setShown(detail)
 
-  function handleEdit() {
+  // `detail` est déjà `null` pendant l'animation de fermeture : un second clic ne relance rien.
+  function closeThen(next: (() => void) | undefined) {
+    if (detail === null) return
     onOpenChange(false)
-    const onEdit = shown?.onEdit
-    if (onEdit) {
+    if (next) {
       // Laisse le Dialog démarrer sa fermeture avant d'ouvrir la suite : Radix maintient
       // pointer-events:none sur le body tant qu'il reste monté.
-      window.setTimeout(onEdit, 0)
+      window.setTimeout(next, 0)
     }
   }
 
@@ -88,12 +102,10 @@ export function DetailDialog({ detail, onOpenChange }: Props) {
 
   return (
     <Dialog open={detail !== null} onOpenChange={onOpenChange}>
-      {/* Plafond et défilement interne : un détail complet dépasse la hauteur de l'écran, et le
-          pied doit rester atteignable. `svh`, que la barre d'URL mobile ne fausse pas. */}
       {/* Radix saute les liens et focaliserait le premier déclencheur d'infobulle d'une valeur :
           l'infobulle s'ouvrirait seule et le premier Échap la fermerait au lieu de la modale. */}
       <DialogContent
-        className="flex max-h-[85svh] flex-col sm:max-w-160"
+        className={SCROLLING_DIALOG_CLASS}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
@@ -156,8 +168,26 @@ export function DetailDialog({ detail, onOpenChange }: Props) {
               Fermer
             </Button>
           </DialogClose>
+          {shown.actions?.map((action) => (
+            <Button
+              key={action.key}
+              type="button"
+              variant={action.variant}
+              onClick={() => {
+                closeThen(action.onClick)
+              }}
+            >
+              <action.icon aria-hidden data-icon="inline-start" />
+              {action.label}
+            </Button>
+          ))}
           {shown.onEdit ? (
-            <Button type="button" onClick={handleEdit}>
+            <Button
+              type="button"
+              onClick={() => {
+                closeThen(shown.onEdit)
+              }}
+            >
               <Pencil aria-hidden data-icon="inline-start" />
               Modifier
             </Button>

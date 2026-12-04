@@ -51,6 +51,10 @@ export const COMPANY_TYPE_LABELS: Record<CompanyType, string> = {
   MA_SOCIETE: "Ma société",
 }
 
+// La société du propriétaire : son entité légale est celle de l'éditeur du site, fermée aux agents.
+export const isOwnerCompany = (types: readonly CompanyType[]): boolean =>
+  types.includes("MA_SOCIETE")
+
 export const COMPANY_TYPE_ICONS: Record<CompanyType, IconComponent | null> = {
   CLIENT_FINAL: Building2,
   ESN_RECRUTEMENT: Network,
@@ -97,6 +101,7 @@ export const COMPANY_FIELD_LABELS = {
   lastInteractionAt: "Dernière interaction",
   endClients: "Clients finaux",
   zones: "Localités",
+  run: "Run",
   notes: "Notes",
   details: "Détails",
 } as const

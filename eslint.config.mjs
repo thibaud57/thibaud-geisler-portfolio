@@ -47,6 +47,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Historique local VSCode (deja gitignore, jamais du code source)
     ".history/**",
+    // Code généré (client Prisma, types et schémas Zod d'agent-os), gitignoré : non maintenu à la main
+    "src/generated/**",
     // Outillage Claude Code, sans code applicatif ; ses worktrees d'agents copient tout le depot
     ".claude/**",
     // Copies locales des artifacts de la maquette et du design system (gitignore), jamais du code du projet
