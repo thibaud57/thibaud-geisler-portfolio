@@ -14,7 +14,8 @@ export const metadata: Metadata = {
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="fr" className={fontVariables} suppressHydrationWarning>
-      <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
+      {/* Sur le body pour couvrir les portails ; le registry garde 0.8rem pour le site public. */}
+      <body className="min-h-dvh bg-background font-sans text-foreground antialiased [&_[data-slot=button][data-size=sm]]:text-sm">
         <ThemeScript />
         {children}
         <Toaster />

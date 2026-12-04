@@ -101,7 +101,8 @@ système, puis refait entièrement.
   que `_ds_src/_ds_bundle.js` s'évalue sans React et que rien ne s'affiche. Servir le dossier en
   HTTP, intercepter la requête du `.dc.html` et y injecter les deux scripts UMD de React 18.3.1 en
   tête de `<head>` ; cela ne vaut que pour la capture, le fichier envoyé reste intact. Les entrées
-  du menu se cliquent par leur texte dans `[data-slot="sidebar"]`.
+  du menu se cliquent par leur texte dans `[data-slot="sidebar"]`. Environ une capture sur dix
+  échoue encore au chargement (`React is not defined`) : course de l'injection, relancer la capture.
 - **Trois pièges de la capture** (constatés le 2026-11-11) : Échap ne ferme pas les modales de la
   maquette, cliquer « Fermer » ; une carte du board se cible par `[data-slot="card"][data-size="sm"]`,
   la colonne étant aussi une `Card` qui contient le texte ; à 320 px, le clic sur Kanban dans le
@@ -122,15 +123,51 @@ système, puis refait entièrement.
 Décisions prises que la maquette ne montre pas, et écrans qu'elle n'a pas. À reporter quand le
 propriétaire le demande ; chaque ligne part une fois faite.
 
-- **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ; Accueil
-  (`isHome`), à revoir avec la feature Missions (Feature 5) ; chatbot public (Feature 11), sur les
-  composants de chat du système.
+- **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ; suivi des
+  missions de l'accueil (`isHome`), réservé par un `EmptyNote`, avec la feature Missions
+  (Feature 5) ; chatbot public (Feature 11), sur les composants de chat du système.
 - **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn, Dev) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
 
 ## Journal
 
+- **Refonte UI de l'admin (synchronisée le 2026-12-03)** : système et maquette réalignés sur la
+  branche `feat/admin-ui` et sur `docs/DESIGN.md` réécrit le même jour.
+  - **Système** (version 31) : `DataTable` à en-tête et colonne d'identité collants, actions de
+    ligne à 64 px, largeurs minimales au prorata, poignée sur `#` ; libellé compact au téléphone
+    (`CompactLabel`) ; `BadgeList` à badges liés, `TruncateTooltip` sur deux lignes, `EventCalendar`
+    `fit`, carte `Kanban` du pipeline ; six miroirs ajoutés (`StackedCell`, `ContactLink`,
+    `EmptyNote`, `RunGlyph`, `ActiveRunsButton`, `ActiveRunsPanel`) et le glyphe `activity`.
+  - **Maquette** (version 18) : les huit anciens arbitrages appliqués, listes (colonne Run retirée,
+    glyphe de run, cellules sur deux lignes, largeurs des `*-table-widths.ts`), liens entre fiches,
+    e-mail et téléphone cliquables, boutons compacts au téléphone, calendriers à la hauteur de la
+    page, Pipeline en vue d'arrivée, dépôt d'asset en onglets, accueil en tableau de bord, runs en
+    cours ; `_ds_src/` recompilé (253 exports, les 80 composants employés présents) ; écarts 4 à 6
+    ajoutés à `ecarts-design-system.md`.
+  - **Contrôle** : 117 miroirs compilés, 161 cartes et 19 écrans capturés avant et après à 1440 et
+    390 px, sans erreur console ni régression.
+
+- **Statut Refusé, micro de la saisie et page Conversations (synchronisés le 2026-11-27)** : la
+  maquette applique les deux arbitrages de `docs/DESIGN.md`, qui en sortent : statut d'action Refusé
+  entre Converti et Ignoré (colonne du pipeline, option, facette, pastille `destructive`, glyphe
+  `circle-slash` ajouté à `assets/icons/lucide/`), page Conversations sans colonne ni filtre Origine.
+  `chatPrompt` gagne un bouton micro à droite du trombone : enfoncé pendant la dictée (fond `--accent`,
+  glyphe `--primary`), le texte s'écrit dans le champ au fil de la voix. Design system aligné le même
+  jour : micro dans les exemples de saisie, marqueur de reprise sans Telegram, glyphe `circle-slash`.
+- **Fil d'un job et arrêt depuis la fiche (synchronisés le 2026-11-27)** : le fil montre les états du
+  run (en file, échec avec raison et heure de reprise, interrompu), l'accord d'outil en carte, une
+  suite demandée sur un run terminé (saisie sans trombone) et un bouton d'arrêt dans l'en-tête ; la
+  vue détail entreprise gagne la ligne Run et « Arrêter le run » pendant un run. Design system
+  inchangé.
+- **Ajout de lead suivi dans la vue Sourcing (synchronisé le 2026-11-27)** : un candidat gardé reste
+  dans la vue, sans case et avec le badge de son run, tant que son ajout tourne ; en échec ou
+  interrompu il reprend sa case et « Garder » relance l'ajout. « Rechercher et créer » ne crée plus
+  le lead d'avance et ouvre le fil. Pied du détail d'un lead : « Arrêter le run » pendant un run.
+  « Pré-remplir » absent de la société du propriétaire. Design system inchangé.
+- **Page Conversations (synchronisée le 2026-11-27)** : le titre d'une conversation est son premier
+  message, la sous-ligne le début de la dernière réponse ; la suppression passe par
+  `ConfirmDeleteDialog`. Design system inchangé.
 - **Écrans des jobs de la Feature 4 (synchronisés le 2026-11-15)** : la maquette dessine les
   arbitrages A1 à A6 de `docs/BRAINSTORM.md` : fil d'un job dans la fenêtre de l'assistant, ouvert
   par le badge de la colonne Run (leads, entreprises) ou par le bouton du job, qui porte l'état

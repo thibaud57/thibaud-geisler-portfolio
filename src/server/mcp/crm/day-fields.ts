@@ -1,6 +1,8 @@
 import { z } from "zod"
 
+import type { SignalType } from "@/generated/prisma/client"
 import { toMonthValue } from "@/lib/crm/opportunities"
+import { signalFreshness } from "@/lib/crm/signals"
 import { zonedIsoInstant } from "@/lib/date-time"
 import { instantOf } from "@/lib/schemas/prospecting-action"
 import { withDays, zonedDay } from "@/server/mcp/day-fields"
@@ -22,5 +24,10 @@ export const withMonth = <T extends { startMonth: Date | null }>(row: T) => ({
   startMonth: row.startMonth && toMonthValue(row.startMonth),
 })
 
-export const withSignalDay = <T extends { occurredOn: Date }>(signal: T) =>
-  withDays(signal, ["occurredOn"])
+// La fraîcheur se calcule à la lecture, avec le `now` de l'appel : jamais stockée.
+export const withSignalFacts =
+  (now: Date) =>
+  <T extends { type: SignalType; occurredOn: Date }>(signal: T) => ({
+    ...withDays(signal, ["occurredOn"]),
+    freshness: signalFreshness(signal, now),
+  })

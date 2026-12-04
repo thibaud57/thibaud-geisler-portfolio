@@ -3,18 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/server/company-logo/fetch-company-logo", () => ({ retrieveCompanyLogo: vi.fn() }))
 
 import { COMPANY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
+import { companyVersion } from "@/lib/crm/record-version"
 import { companyIdSchema } from "@/lib/ids"
 import {
   companyIdOf,
+  holdWrite,
   prisma,
   resetDatabase,
   seedCompany,
   seedCompanyWithLegalEntity,
+  storedCompanyWithLegalEntity,
 } from "@/testing/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { retrieveCompanyLogo } from "@/server/company-logo/fetch-company-logo"
 
-import { createCompany, refreshCompanyLogo, updateCompany } from "./companies"
+import {
+  AGENT_WRITE,
+  createCompany,
+  findCompanyJobFacts,
+  refreshCompanyLogo,
+  updateCompany,
+} from "./companies"
 
 const LOGO_KEY = "freelance/crm/entreprises/acme/logo-0123456789ab.png"
 const PREVIOUS_LOGO_KEY = "freelance/crm/entreprises/acme/logo-previous.png"
@@ -169,6 +178,82 @@ describe("createCompany", () => {
     await createCompany(companyInput())
 
     expect((await loadCompany()).relationStatus).toBe("ACTIVE")
+  })
+})
+
+describe("updateCompany with an expected version", () => {
+  it("refuses an update after an agent wrote the legal entity", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    await updateCompany(companyIdOf(company), {
+      kind: "fields",
+      fields: legalEntityFields({ legalEntityCity: "Lyon" }),
+    })
+
+    const result = await updateCompany(
+      companyIdOf(company),
+      { kind: "fields", fields: legalEntityFields({ legalEntityCity: "Metz" }) },
+      before,
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect((await storedCompanyWithLegalEntity(company.id)).legalEntity?.address?.city).toBe("Lyon")
+  })
+
+  it("waits for a write in progress on the company, then refuses its outdated version", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const agentWrite = await holdWrite((tx) =>
+      tx.company.update({ where: { id: company.id }, data: { name: "Acme Corp" } }),
+    )
+
+    const result = await agentWrite.resolveAfterCommit(
+      updateCompany(companyIdOf(company), { kind: "fields", fields: { name: "Acme SAS" } }, before),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect((await storedCompanyWithLegalEntity(company.id)).name).toBe("Acme Corp")
+  })
+
+  it("refuses an update after an agent wrote the headquarters alone", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    await prisma.address.updateMany({ data: { city: "Lyon" } })
+
+    const result = await updateCompany(
+      companyIdOf(company),
+      { kind: "fields", fields: { name: "Acme Corp" } },
+      before,
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect((await storedCompanyWithLegalEntity(company.id)).name).toBe("Acme")
+  })
+
+  it("writes when the version is the current one", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const current = companyVersion(await storedCompanyWithLegalEntity(company.id))
+
+    const result = await updateCompany(
+      companyIdOf(company),
+      { kind: "fields", fields: { name: "Acme Corp" } },
+      current,
+    )
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: company.id, slug: "acme", name: "Acme Corp" },
+    })
+  })
+
+  it("answers not_found for a company that no longer exists", async () => {
+    const result = await updateCompany(
+      UNKNOWN_ID,
+      { kind: "fields", fields: { name: "Acme Corp" } },
+      "2026-01-01T00:00:00.000Z",
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })
 
@@ -398,6 +483,163 @@ describe("updateCompany with fields", () => {
   })
 })
 
+describe("legal entity of the owner's company", () => {
+  it("refuses it to an agent write on update, without writing", async () => {
+    const owner = await seedCompany({ types: ["MA_SOCIETE"] })
+
+    const result = await updateCompany(
+      companyIdOf(owner),
+      { kind: "fields", fields: legalEntityFields() },
+      AGENT_WRITE,
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+    expect(await prisma.legalEntity.count()).toBe(0)
+  })
+
+  it("refuses it when the same call adds the MA_SOCIETE type", async () => {
+    const company = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+    const result = await updateCompany(
+      companyIdOf(company),
+      { kind: "fields", fields: { types: ["MA_SOCIETE"], ...legalEntityFields() } },
+      AGENT_WRITE,
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+    expect(await prisma.legalEntity.count()).toBe(0)
+    expect((await loadCompany()).types).toEqual(["CLIENT_FINAL"])
+  })
+
+  it("refuses it to an agent write on creation", async () => {
+    const result = await createCompany(
+      companyInput({ types: ["MA_SOCIETE"], ...legalEntityFields() }),
+      AGENT_WRITE,
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+    expect(await prisma.company.count()).toBe(0)
+  })
+
+  it("lets an agent write the other fields of the owner's company", async () => {
+    const owner = await seedCompany({ types: ["MA_SOCIETE"] })
+
+    const result = await updateCompany(
+      companyIdOf(owner),
+      { kind: "fields", fields: { name: "Renamed" } },
+      AGENT_WRITE,
+    )
+
+    expect(result).toMatchObject({ ok: true, value: { name: "Renamed" } })
+  })
+
+  it("lets an agent write the legal entity of another company", async () => {
+    const company = await seedCompany()
+
+    const result = await updateCompany(
+      companyIdOf(company),
+      { kind: "fields", fields: legalEntityFields() },
+      AGENT_WRITE,
+    )
+
+    expect(result.ok).toBe(true)
+    expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+  })
+
+  it("still writes it from the admin, without the option", async () => {
+    const owner = await seedCompany({ types: ["MA_SOCIETE"] })
+
+    await updateCompany(companyIdOf(owner), { kind: "fields", fields: legalEntityFields() })
+
+    expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+  })
+
+  describe("the MA_SOCIETE type and the publisher anchor", () => {
+    const publisher = {
+      create: {
+        apeCode: "6201Z",
+        registrationType: "RCS",
+        publicEmail: "contact@example.com",
+      },
+    } as const
+
+    it("refuses an agent patch that removes MA_SOCIETE from the owner's company", async () => {
+      const owner = await seedCompany({ types: ["MA_SOCIETE", "CLIENT_FINAL"] })
+
+      const result = await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: { types: ["CLIENT_FINAL"] } },
+        AGENT_WRITE,
+      )
+
+      expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).types).toEqual(["MA_SOCIETE", "CLIENT_FINAL"])
+    })
+
+    it("keeps the publisher legal entity untouched across the types then legalEntity sequence", async () => {
+      const owner = await seedCompanyWithLegalEntity({ publisher })
+      await prisma.company.update({ where: { id: owner.id }, data: { types: ["MA_SOCIETE"] } })
+
+      await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: { types: ["CLIENT_FINAL"] } },
+        AGENT_WRITE,
+      )
+      const second = await updateCompany(
+        companyIdOf(owner),
+        { kind: "fields", fields: legalEntityFields({ legalEntityName: "Hijacked SAS" }) },
+        AGENT_WRITE,
+      )
+
+      expect(second).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+    })
+
+    it("refuses an agent legal entity write on a legal entity with a publisher but no MA_SOCIETE type", async () => {
+      const company = await seedCompanyWithLegalEntity({ publisher })
+
+      const result = await updateCompany(
+        companyIdOf(company),
+        { kind: "fields", fields: legalEntityFields({ legalEntityName: "Hijacked SAS" }) },
+        AGENT_WRITE,
+      )
+
+      expect(result).toEqual({ ok: false, error: { code: "owner_legal_entity_locked" } })
+      expect((await loadCompany()).legalEntity?.name).toBe("Acme SAS")
+    })
+
+    it("lets an agent change the types of a company that is not the owner's", async () => {
+      const company = await seedCompany({ types: ["CLIENT_FINAL"] })
+
+      const result = await updateCompany(
+        companyIdOf(company),
+        { kind: "fields", fields: { types: ["PARTENAIRE"] } },
+        AGENT_WRITE,
+      )
+
+      expect(result.ok).toBe(true)
+    })
+
+    it("lets the admin change the types then the legal entity of the owner's company", async () => {
+      const owner = await seedCompanyWithLegalEntity({ publisher })
+      await prisma.company.update({ where: { id: owner.id }, data: { types: ["MA_SOCIETE"] } })
+
+      await updateCompany(companyIdOf(owner), {
+        kind: "fields",
+        fields: { types: ["CLIENT_FINAL"] },
+      })
+      await updateCompany(companyIdOf(owner), {
+        kind: "fields",
+        fields: legalEntityFields({ legalEntityName: "Renamed SAS" }),
+      })
+
+      const stored = await loadCompany()
+      expect(stored.types).toEqual(["CLIENT_FINAL"])
+      expect(stored.legalEntity?.name).toBe("Renamed SAS")
+    })
+  })
+})
+
 describe("updateCompany with a details section", () => {
   const sectionPatch = {
     kind: "section",
@@ -529,5 +771,24 @@ describe("refreshCompanyLogo", () => {
     const refresh = refreshCompanyLogo(companyIdOf(company))
 
     await expect(refresh).rejects.toThrow("storage down")
+  })
+})
+
+describe("findCompanyJobFacts", () => {
+  it.each([
+    ["the owner's company", ["MA_SOCIETE"] as const, true],
+    ["another company", ["CLIENT_FINAL"] as const, false],
+  ])("tells whether %s is the owner's", async (_label, types, ownCompany) => {
+    const company = await seedCompany({ types: [...types] })
+
+    const facts = await findCompanyJobFacts(companyIdOf(company))
+
+    expect(facts).toEqual({ ownCompany })
+  })
+
+  it("returns null for a company that does not exist", async () => {
+    const facts = await findCompanyJobFacts(companyIdSchema.parse("missing"))
+
+    expect(facts).toBeNull()
   })
 })

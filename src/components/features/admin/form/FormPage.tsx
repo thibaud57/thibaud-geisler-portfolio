@@ -5,7 +5,7 @@ import { type ReactNode, type SubmitEvent, useRef } from "react"
 import { Save } from "lucide-react"
 import Link from "next/link"
 
-import { ADMIN_PAGE_BLEED } from "@/components/layout/admin/AdminPageShell"
+import { ADMIN_PAGE_BLEED, PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { useIsStuck } from "@/hooks/use-is-stuck"
 import { cn } from "@/lib/utils"
@@ -54,7 +54,7 @@ export function FormPage<T extends string>({
         <h1 className="min-w-0 truncate font-sans text-2xl font-semibold tracking-tight">
           {title}
         </h1>
-        <div className="flex flex-wrap gap-2 lg:shrink-0">
+        <div className={cn("flex flex-wrap gap-2 lg:shrink-0", PHONE_COMPACT_BUTTONS)}>
           {actions}
           <Button type="button" variant="ghost" asChild>
             <Link href={cancelHref}>Annuler</Link>

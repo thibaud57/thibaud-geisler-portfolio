@@ -1,3 +1,7 @@
+import { Gauge } from "lucide-react"
+
+import { JobBadge } from "@/components/features/admin/agents/JobBadge"
+import { runDetailAction } from "@/components/features/admin/agents/use-job-row-actions"
 import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import {
   linksSection,
@@ -5,7 +9,8 @@ import {
   textSection,
 } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge } from "@/components/features/admin/display/badges"
-import { linkedinLink } from "@/components/features/admin/display/record-links"
+import { emailLine } from "@/components/features/admin/display/ContactLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { personActionsSection } from "@/components/features/admin/persons/person-actions-section"
 import { personDetailSections } from "@/components/features/admin/persons/person-table"
 import { signalsSection } from "@/components/features/admin/signals/signal-detail"
@@ -20,6 +25,7 @@ import {
   LEAD_DISPLAY_STATUS_LABELS,
   leadDisplayStatus,
 } from "@/lib/crm/lead-display-status"
+import { formatLeadScore, pointsOf, qualificationRows } from "@/lib/crm/lead-qualification"
 import {
   LEAD_CHANNEL_ICONS,
   LEAD_CHANNEL_LABELS,
@@ -38,6 +44,7 @@ import {
 } from "@/lib/crm/persons"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
 import { type SignalItem } from "@/lib/crm/signals"
+import type { LastRun } from "@/lib/agent-jobs/jobs"
 import type { AdminLead } from "@/server/queries/leads"
 import type { ActionTimelineRow } from "@/server/queries/prospecting-actions"
 
@@ -78,12 +85,20 @@ function interviewsSection(lead: AdminLead) {
   )
 }
 
+interface LeadRunActions {
+  lastRun: LastRun | null
+  onQualify: () => void
+  onStop: () => void
+  onOpenThread: () => void
+}
+
 export function buildLeadDetail(
   lead: AdminLead,
   history: readonly ActionTimelineRow[],
   onEdit: () => void,
   now: Date,
   onOpenSignal: (signal: SignalItem) => void,
+  run: LeadRunActions,
 ): DetailContent {
   if (lead.optedOutAt) {
     return {
@@ -93,8 +108,8 @@ export function buildLeadDetail(
         {
           title: PERSON_SECTION_TITLES.optOut,
           rows: [
-            { label: PERSON_FIELD_LABELS.email, value: lead.email },
-            { label: PERSON_FIELD_LABELS.linkedinUrl, value: linkedinLink(lead) },
+            { label: PERSON_FIELD_LABELS.email, value: emailLine(lead.email) },
+            { label: PERSON_FIELD_LABELS.linkedinUrl, value: externalUrlLine(lead.linkedinUrl) },
             {
               label: PERSON_FIELD_LABELS.optedOutAt,
               value: formatShortInstantDate(lead.optedOutAt),
@@ -127,10 +142,6 @@ export function buildLeadDetail(
         title: LEAD_SECTION_TITLES.pipeline,
         rows: [
           { label: LEAD_FIELD_LABELS.interest, value: interestBadge(lead) },
-          {
-            label: LEAD_FIELD_LABELS.score,
-            value: lead.score === null ? null : `${lead.score} / 10`,
-          },
           { label: LEAD_FIELD_LABELS.origin, value: originBadge(lead) },
           { label: LEAD_FIELD_LABELS.channel, value: channelBadge(lead) },
           {
@@ -143,6 +154,17 @@ export function buildLeadDetail(
           },
         ],
       },
+      {
+        title: LEAD_SECTION_TITLES.qualification,
+        rows: [
+          { label: LEAD_FIELD_LABELS.score, value: formatLeadScore(lead.score) },
+          {
+            label: LEAD_FIELD_LABELS.run,
+            value: run.lastRun ? <JobBadge run={run.lastRun} onOpen={run.onOpenThread} /> : null,
+          },
+          ...qualificationRows(lead.origin, pointsOf(lead)),
+        ],
+      },
       textSection(PERSON_SECTION_TITLES.notes, lead.notes),
       markdownSection(PERSON_SECTION_TITLES.details, lead.details),
       personActionsSection(history),
@@ -151,5 +173,13 @@ export function buildLeadDetail(
       ...signalsSection(lead.signals, now, onOpenSignal),
     ],
     onEdit,
+    actions: [
+      runDetailAction(run, {
+        key: "qualify",
+        label: "Qualifier",
+        icon: Gauge,
+        onClick: run.onQualify,
+      }),
+    ],
   }
 }

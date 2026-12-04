@@ -4,19 +4,19 @@ import { ACTIONS_COLUMN_WIDTH, columnsWithout, skeletonWidths } from "@/lib/admi
 import type { CompanyView } from "@/lib/crm/company-views"
 
 export const COMPANY_COLUMN_WIDTHS = {
-  name: 192,
+  name: 200,
   types: 160,
-  sectors: 192,
-  zones: 104,
-  size: 128,
+  sectors: 288,
+  zones: 192,
+  size: 136,
   relationStatus: 112,
   worked: 80,
   firstContactAt: 104,
-  endClients: 120,
-  legalEntity: 152,
+  endClients: 72,
+  legalEntity: 144,
   websiteUrl: 168,
   notes: 224,
-  projects: 96,
+  projects: 88,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 

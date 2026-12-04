@@ -8,14 +8,14 @@ export const LEAD_COLUMN_WIDTHS = {
   ...PERSON_COLUMN_WIDTHS,
   status: 112,
   interest: 88,
-  score: 88,
+  score: 80,
   origin: 112,
   channel: 120,
-  metAt: 112,
-  jobRole: 120,
+  metAt: 104,
+  jobRole: 96,
   actionsCount: 96,
   interviewsCount: 112,
-  retentionEnd: 112,
+  retentionEnd: 120,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 

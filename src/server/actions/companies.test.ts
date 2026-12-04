@@ -41,7 +41,10 @@ import { fail, ok } from "@/server/result"
 import { createCompany, deleteCompany, updateCompany } from "./companies"
 import { initialCompanyFormState } from "./companies.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const baseFields = () => ({
+  version: VERSION,
   slug: "acme",
   name: "Acme",
   size: NONE_VALUE,
@@ -324,9 +327,7 @@ describe("createCompany", () => {
       buildFormData({ notes: "a".repeat(201) }),
     )
 
-    expect(state.errors.notes).toEqual([
-      "Les notes tiennent sur une ligne (200 caractères au plus)",
-    ])
+    expect(state.errors.notes).toEqual(["Les notes tiennent en 200 caractères au plus"])
     expect(createCompanyRecord).not.toHaveBeenCalled()
   })
 
@@ -341,10 +342,11 @@ describe("updateCompany", () => {
   it("forwards the parsed fields to the domain, targeting the company by its id", async () => {
     await updateCompany("c1", initialCompanyFormState, buildFormData())
 
-    expect(updateCompanyRecord).toHaveBeenCalledWith("c1", {
-      kind: "fields",
-      fields: objectMatch({ slug: "acme", name: "Acme" }),
-    })
+    expect(updateCompanyRecord).toHaveBeenCalledWith(
+      "c1",
+      { kind: "fields", fields: objectMatch({ slug: "acme", name: "Acme" }) },
+      VERSION,
+    )
   })
 
   it("answers company_not_found and purges the caches, without calling the domain, for an invalid id", async () => {
@@ -393,10 +395,11 @@ describe("updateCompany", () => {
   it("forwards an empty zones list when the form submits none", async () => {
     await updateCompany("c1", initialCompanyFormState, buildFormData())
 
-    expect(updateCompanyRecord).toHaveBeenCalledWith("c1", {
-      kind: "fields",
-      fields: objectMatch({ zones: [] }),
-    })
+    expect(updateCompanyRecord).toHaveBeenCalledWith(
+      "c1",
+      { kind: "fields", fields: objectMatch({ zones: [] }) },
+      VERSION,
+    )
   })
 
   it("forwards an emptied capital as null", async () => {
@@ -408,10 +411,11 @@ describe("updateCompany", () => {
       ),
     )
 
-    expect(updateCompanyRecord).toHaveBeenCalledWith("c1", {
-      kind: "fields",
-      fields: objectMatch({ legalEntityCapitalAmount: null }),
-    })
+    expect(updateCompanyRecord).toHaveBeenCalledWith(
+      "c1",
+      { kind: "fields", fields: objectMatch({ legalEntityCapitalAmount: null }) },
+      VERSION,
+    )
   })
 
   it("forwards the VAT liability date and regime", async () => {
@@ -427,14 +431,45 @@ describe("updateCompany", () => {
       ),
     )
 
-    expect(updateCompanyRecord).toHaveBeenCalledWith("c1", {
-      kind: "fields",
-      fields: objectMatch({
-        legalEntityVatLiableSince: new Date("2026-01-01"),
-        legalEntityVatRegime: "REEL_SIMPLIFIE",
-      }),
-    })
+    expect(updateCompanyRecord).toHaveBeenCalledWith(
+      "c1",
+      {
+        kind: "fields",
+        fields: objectMatch({
+          legalEntityVatLiableSince: new Date("2026-01-01"),
+          legalEntityVatRegime: "REEL_SIMPLIFIE",
+        }),
+      },
+      VERSION,
+    )
   })
+
+  it("answers company_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateCompanyRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateCompany("c1", initialCompanyFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "company_stale" })
+    expect(state.values?.name).toBe("Acme")
+    expect(updateTag).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers company_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateCompany("c1", initialCompanyFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "company_stale" })
+      expect(updateCompanyRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("assigns a slug uniqueness violation to the slug field", async () => {
     vi.mocked(updateCompanyRecord).mockResolvedValueOnce(fail({ code: "slug_taken" }))

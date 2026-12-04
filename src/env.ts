@@ -24,6 +24,8 @@ export const env = createEnv({
     GOOGLE_CLIENT_ID: z.string().min(1),
     GOOGLE_CLIENT_SECRET: z.string().min(1),
     ADMIN_EMAIL: z.email(),
+    AGENT_OS_URL: z.url(),
+    AGENT_OS_SERVICE_TOKEN: z.string().min(32),
   },
   client: {
     NEXT_PUBLIC_SITE_URL: z.url(),
@@ -54,6 +56,8 @@ export const env = createEnv({
     GOOGLE_CLIENT_ID: process.env["GOOGLE_CLIENT_ID"],
     GOOGLE_CLIENT_SECRET: process.env["GOOGLE_CLIENT_SECRET"],
     ADMIN_EMAIL: process.env["ADMIN_EMAIL"],
+    AGENT_OS_URL: process.env["AGENT_OS_URL"],
+    AGENT_OS_SERVICE_TOKEN: process.env["AGENT_OS_SERVICE_TOKEN"],
     NEXT_PUBLIC_SITE_URL: process.env["NEXT_PUBLIC_SITE_URL"],
     NEXT_PUBLIC_CALENDLY_URL_FR: process.env["NEXT_PUBLIC_CALENDLY_URL_FR"],
     NEXT_PUBLIC_CALENDLY_URL_EN: process.env["NEXT_PUBLIC_CALENDLY_URL_EN"],

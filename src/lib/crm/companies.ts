@@ -51,6 +51,10 @@ export const COMPANY_TYPE_LABELS: Record<CompanyType, string> = {
   MA_SOCIETE: "Ma société",
 }
 
+// La société du propriétaire : son entité légale est celle de l'éditeur du site, fermée aux agents.
+export const isOwnerCompany = (types: readonly CompanyType[]): boolean =>
+  types.includes("MA_SOCIETE")
+
 export const COMPANY_TYPE_ICONS: Record<CompanyType, IconComponent | null> = {
   CLIENT_FINAL: Building2,
   ESN_RECRUTEMENT: Network,
@@ -79,6 +83,7 @@ export const COMPANY_SECTION_TITLES = {
   notes: "Notes",
   legalEntity: "Entité légale",
   leads: "Leads",
+  contacts: "Contacts",
   opportunities: "Opportunités",
 } as const
 
@@ -97,24 +102,33 @@ export const COMPANY_FIELD_LABELS = {
   lastInteractionAt: "Dernière interaction",
   endClients: "Clients finaux",
   zones: "Localités",
+  run: "Run",
   notes: "Notes",
   details: "Détails",
 } as const
 
+export interface EndClient {
+  id: string
+  name: string
+}
+
 // Rien n'est écrit : le client final se lit sur les opportunités gagnées, jamais saisi sur l'ESN.
-export function joinedEndClientNames(company: {
+export function joinedEndClients(company: {
   opportunitiesAsIntermediary: readonly {
     status: OpportunityStatus
-    client: { id: string; name: string } | null
+    client: EndClient | null
   }[]
-}): string[] {
-  const names = new Map<string, string>()
+}): EndClient[] {
+  const clients = new Map<string, EndClient>()
   for (const opportunity of company.opportunitiesAsIntermediary) {
     if (opportunity.status === "ACCEPTEE" && opportunity.client) {
-      names.set(opportunity.client.id, opportunity.client.name)
+      clients.set(opportunity.client.id, {
+        id: opportunity.client.id,
+        name: opportunity.client.name,
+      })
     }
   }
-  return [...names.values()].sort((a, b) => a.localeCompare(b, "fr"))
+  return [...clients.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"))
 }
 
 export function hasAcceptedOpportunity(company: {

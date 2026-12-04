@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from "react"
 import { KeyRound, Plus } from "lucide-react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { ApiKeyCreatedView } from "@/components/features/admin/api-keys/ApiKeyCreatedView"
 import {
   API_KEY_EXPIRY_LABELS,
@@ -34,7 +35,7 @@ export function ApiKeyFormDialog() {
       trigger={
         <Button>
           <Plus aria-hidden data-icon="inline-start" />
-          Nouvelle clé
+          <CompactLabel>Nouvelle clé</CompactLabel>
         </Button>
       }
     >

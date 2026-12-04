@@ -65,6 +65,7 @@ Détails (validation Zod, lecture R2, headers cache) : [`.claude/rules/nextjs/as
 | [docs/DESIGN.md](docs/DESIGN.md) | Design system, typographie, couleurs |
 | [docs/PRODUCTION.md](docs/PRODUCTION.md) | Release, déploiement, monitoring |
 | [docs/registre-traitements.md](docs/registre-traitements.md) | Registre RGPD des traitements (art. 30) |
+| [docs/aipd-prospection.md](docs/aipd-prospection.md) | Analyse d'impact (AIPD) du profilage par agents en prospection |
 | [docs/adrs/](docs/adrs/) | Décisions d'architecture actées |
 | [docs/knowledges/](docs/knowledges/) | Fiches techniques par librairie |
 | [docs/baselines/](docs/baselines/) | Relevés Core Web Vitals datés |

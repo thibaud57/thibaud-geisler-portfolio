@@ -21,7 +21,7 @@ export const notes = (clearMessage = "Pass null to clear the notes.", pronoun = 
     .min(1, clearMessage)
     .max(NOTES_MAX_LENGTH)
     .nullable()
-    .describe(`One-line markers, at most ${NOTES_MAX_LENGTH} characters. null clears ${pronoun}.`)
+    .describe(`Short markers, at most ${NOTES_MAX_LENGTH} characters. null clears ${pronoun}.`)
 
 export const details = z
   .string()

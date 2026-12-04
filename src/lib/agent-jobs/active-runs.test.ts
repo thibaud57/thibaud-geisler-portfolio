@@ -1,0 +1,178 @@
+import { describe, expect, it } from "vitest"
+
+import type { RunStatus } from "@/generated/agent-os"
+import type { CrmJob } from "@/generated/prisma/client"
+
+import {
+  activeRunCount,
+  glyphStatus,
+  latestPerJobTarget,
+  panelRuns,
+  relaunchOf,
+  type ActiveJobRun,
+  type RunTargetRef,
+} from "./active-runs"
+
+const companyA = (): RunTargetRef => ({ kind: "company", id: "c-acme" })
+const companyB = (): RunTargetRef => ({ kind: "company", id: "c-globex" })
+
+function run(
+  runId: string,
+  status: RunStatus,
+  createdAt: string,
+  overrides: Partial<ActiveJobRun> = {},
+): ActiveJobRun {
+  return {
+    runId,
+    job: "ENRICH_COMPANY",
+    status,
+    createdAt: new Date(createdAt),
+    target: companyA(),
+    targetLabel: "Acme",
+    ...overrides,
+  }
+}
+
+function row(runId: string, job: CrmJob, target: RunTargetRef, createdAt: string) {
+  return { runId, job, target, createdAt: new Date(createdAt) }
+}
+
+describe("latestPerJobTarget", () => {
+  it("keeps the most recent run of each job on each target", () => {
+    const rows = [
+      row("r-old", "ENRICH_COMPANY", companyA(), "2026-12-01T09:00:00Z"),
+      row("r-new", "ENRICH_COMPANY", companyA(), "2026-12-02T09:00:00Z"),
+      row("r-legal", "PREFILL_LEGAL_ENTITY", companyA(), "2026-12-01T10:00:00Z"),
+      row("r-other", "ENRICH_COMPANY", companyB(), "2026-11-30T09:00:00Z"),
+      row("r-page-old", "DAILY_REVIEW", { kind: "page" }, "2026-12-01T08:00:00Z"),
+      row("r-page-new", "DAILY_REVIEW", { kind: "page" }, "2026-12-02T08:00:00Z"),
+    ]
+
+    const latest = latestPerJobTarget(rows)
+
+    expect(latest.map((entry) => entry.runId).sort()).toEqual([
+      "r-legal",
+      "r-new",
+      "r-other",
+      "r-page-new",
+    ])
+  })
+})
+
+describe("panelRuns", () => {
+  it("puts the run waiting for an answer first, then running, then queued, most recent first", () => {
+    const runs = [
+      run("queued", "queued", "2026-12-02T10:00:00Z"),
+      run("running-old", "running", "2026-12-02T08:00:00Z"),
+      run("running-new", "running", "2026-12-02T09:00:00Z"),
+      run("waiting", "waiting", "2026-12-02T07:00:00Z"),
+    ]
+
+    const { active } = panelRuns(runs)
+
+    expect(active.map((entry) => entry.runId)).toEqual([
+      "waiting",
+      "running-new",
+      "running-old",
+      "queued",
+    ])
+  })
+
+  it("lists failed and interrupted runs apart, most recent first, and drops finished ones", () => {
+    const runs = [
+      run("done", "done", "2026-12-02T10:00:00Z"),
+      run("failed", "failed", "2026-12-02T08:00:00Z"),
+      run("interrupted", "interrupted", "2026-12-02T09:00:00Z"),
+      run("running", "running", "2026-12-02T07:00:00Z"),
+    ]
+
+    const { active, failed } = panelRuns(runs)
+
+    expect(active.map((entry) => entry.runId)).toEqual(["running"])
+    expect(failed.map((entry) => entry.runId)).toEqual(["interrupted", "failed"])
+  })
+
+  it("leaves out failures that cannot be relaunched", () => {
+    const runs = [
+      run("enrich", "failed", "2026-12-02T08:00:00Z"),
+      run("addition", "failed", "2026-12-02T09:00:00Z", {
+        job: "ADD_LEAD",
+        target: { kind: "addition", runId: "addition" },
+      }),
+      run("weekly", "failed", "2026-12-02T10:00:00Z", {
+        job: "WEEKLY_REVIEW",
+        target: { kind: "page" },
+      }),
+    ]
+
+    const { failed } = panelRuns(runs)
+
+    expect(failed.map((entry) => entry.runId)).toEqual(["enrich"])
+  })
+})
+
+describe("activeRunCount", () => {
+  it("counts only queued, running and waiting runs", () => {
+    const runs = [
+      run("a", "queued", "2026-12-02T10:00:00Z"),
+      run("b", "running", "2026-12-02T10:00:00Z"),
+      run("c", "waiting", "2026-12-02T10:00:00Z"),
+      run("d", "done", "2026-12-02T10:00:00Z"),
+      run("e", "failed", "2026-12-02T10:00:00Z"),
+      run("f", "interrupted", "2026-12-02T10:00:00Z"),
+    ]
+
+    const count = activeRunCount(runs)
+
+    expect(count).toBe(3)
+  })
+})
+
+describe("latestPerJobTarget with unattached additions", () => {
+  it("keeps every lead addition that has no record yet", () => {
+    const rows = [
+      row("add-1", "ADD_LEAD", { kind: "addition", runId: "add-1" }, "2026-12-02T09:00:00Z"),
+      row("add-2", "ADD_LEAD", { kind: "addition", runId: "add-2" }, "2026-12-02T10:00:00Z"),
+    ]
+
+    const latest = latestPerJobTarget(rows)
+
+    expect(latest).toHaveLength(2)
+  })
+})
+
+describe("relaunchOf", () => {
+  it.each([
+    ["ENRICH_COMPANY", companyA(), { kind: "company", job: "ENRICH_COMPANY", companyId: "c-acme" }],
+    [
+      "PREFILL_LEGAL_ENTITY",
+      companyA(),
+      { kind: "company", job: "PREFILL_LEGAL_ENTITY", companyId: "c-acme" },
+    ],
+    ["QUALIFY_LEAD", { kind: "person", id: "p-jane" }, { kind: "lead", personId: "p-jane" }],
+    ["DAILY_REVIEW", { kind: "page" }, { kind: "page", job: "DAILY_REVIEW" }],
+    ["SOURCE_LEADS", { kind: "page" }, { kind: "page", job: "SOURCE_LEADS" }],
+    ["WEEKLY_REVIEW", { kind: "page" }, null],
+    ["ADD_LEAD", { kind: "addition", runId: "add-1" }, null],
+  ] as const)("relaunches %s on %o as %o", (job, target, expected) => {
+    const relaunch = relaunchOf({ job, target })
+
+    expect(relaunch).toEqual(expected)
+  })
+})
+
+describe("glyphStatus", () => {
+  it.each([
+    ["queued", "queued"],
+    ["running", "running"],
+    ["waiting", "waiting"],
+    ["failed", "failed"],
+    ["interrupted", "interrupted"],
+    ["done", null],
+    [null, null],
+  ] as const)("shows %s as %s", (status, expected) => {
+    const glyph = glyphStatus(status)
+
+    expect(glyph).toBe(expected)
+  })
+})

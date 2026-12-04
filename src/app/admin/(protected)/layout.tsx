@@ -1,6 +1,9 @@
 import { cookies } from "next/headers"
 import { Suspense, type CSSProperties, type ReactNode } from "react"
 
+import { ActiveRunsProvider } from "@/components/features/admin/agents/ActiveRunsProvider"
+import { AgentPanelProvider } from "@/components/features/admin/agents/AgentPanelProvider"
+import { PageRecordProvider } from "@/components/features/admin/detail/page-record"
 import { AdminHeader } from "@/components/layout/admin/AdminHeader"
 import { AdminSidebar } from "@/components/layout/admin/AdminSidebar"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -21,10 +24,16 @@ async function Shell({ children }: { children: ReactNode }) {
         style={{ "--sidebar-width": "13rem" } as CSSProperties}
       >
         <AdminSidebar />
-        <SidebarInset>
-          <AdminHeader account={account} />
-          {children}
-        </SidebarInset>
+        <PageRecordProvider>
+          <ActiveRunsProvider>
+            <AgentPanelProvider>
+              <SidebarInset>
+                <AdminHeader account={account} />
+                {children}
+              </SidebarInset>
+            </AgentPanelProvider>
+          </ActiveRunsProvider>
+        </PageRecordProvider>
       </SidebarProvider>
     </TooltipProvider>
   )

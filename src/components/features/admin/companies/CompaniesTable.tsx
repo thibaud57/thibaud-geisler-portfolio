@@ -3,22 +3,25 @@
 import { useCallback, useMemo, useState } from "react"
 import { Building2 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
+import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { Facet } from "@/lib/admin/facets"
-import { type DetailContent } from "@/components/features/admin/detail/DetailDialog"
+import type { DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import {
   actionsColumn,
   enumFacet,
   hideableColumn,
+  truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { enumBadge } from "@/components/features/admin/display/badges"
-import { truncatedCell } from "@/components/features/admin/table/table-cells"
-import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { DeleteCompanyDialog } from "@/components/features/admin/companies/DeleteCompanyDialog"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { companyBadges } from "@/components/features/admin/display/record-links"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { useSignalDetail } from "@/components/features/admin/signals/use-signal-detail"
 import {
@@ -35,12 +38,15 @@ import {
 import { COMPANY_RELATION_DISPLAY_STATUSES } from "@/lib/crm/company-relation-status"
 import type { CompanyView } from "@/lib/crm/company-views"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
+import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
+import { ENRICH_COMPANY_JOB, type LastRun } from "@/lib/agent-jobs/jobs"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { signalFacet } from "@/lib/crm/signals"
 import { ZONE_LABELS, ZONES } from "@/lib/crm/zones"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import type { AdminCompany } from "@/server/queries/companies"
+import { launchCompanyJob } from "@/server/actions/agent-jobs"
 import {
   TYPE_ICONS_BY_LABEL,
   buildCompanyDetail,
@@ -58,7 +64,10 @@ const VIEW_FILTER: Record<CompanyView, (company: AdminCompany) => boolean> = {
   prospects: (company) => company.isProspect,
 }
 
-function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
+function buildColumns(
+  view: CompanyView,
+  lastRuns: Readonly<Record<string, LastRun>>,
+): readonly Column<AdminCompany>[] {
   const visibleByDefault = COMPANY_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   return [
     {
@@ -73,6 +82,7 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
           subtitle={company.slug}
           mono
           leading={<CompanyLogoTile logoFilename={company.logoFilename} />}
+          status={<RunGlyph run={lastRuns[company.id] ?? null} />}
         />
       ),
     },
@@ -108,7 +118,6 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
     },
     {
       key: "relationStatus",
-      wrapHeader: true,
       header: COMPANY_FIELD_LABELS.relationStatus,
       width: COMPANY_COLUMN_WIDTHS.relationStatus,
       ...hideableColumn(visibleByDefault, "relationStatus"),
@@ -125,7 +134,6 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
     },
     {
       key: "firstContactAt",
-      wrapHeader: true,
       header: COMPANY_FIELD_LABELS.firstContactAt,
       width: COMPANY_COLUMN_WIDTHS.firstContactAt,
       className: "tabular-nums text-muted-foreground",
@@ -138,7 +146,7 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
       header: COMPANY_FIELD_LABELS.endClients,
       width: COMPANY_COLUMN_WIDTHS.endClients,
       ...hideableColumn(visibleByDefault, "endClients"),
-      cell: (company) => <BadgeList labels={company.endClients} noun="clients" />,
+      cell: (company) => <BadgeList labels={companyBadges(company.endClients)} noun="clients" />,
     },
     {
       key: "legalEntity",
@@ -153,12 +161,7 @@ function buildColumns(view: CompanyView): readonly Column<AdminCompany>[] {
       header: COMPANY_FIELD_LABELS.websiteUrl,
       width: COMPANY_COLUMN_WIDTHS.websiteUrl,
       ...hideableColumn(visibleByDefault, "websiteUrl"),
-      cell: (company) =>
-        company.websiteUrl ? (
-          <TruncateTooltip className="block w-full">
-            <ExternalUrl url={company.websiteUrl} />
-          </TruncateTooltip>
-        ) : null,
+      cell: (company) => externalUrlLine(company.websiteUrl),
     },
     {
       key: "notes",
@@ -216,37 +219,66 @@ const facets: readonly Facet<AdminCompany>[] = [
 
 interface Props {
   companies: readonly AdminCompany[]
+  lastRuns: Readonly<Record<string, LastRun>>
   view: CompanyView
-  initialDetailId?: string
 }
 
-export function CompaniesTable({ companies, view, initialDetailId }: Props) {
+const launchKeys = createIdempotencyKeys()
+
+const companyName = (company: AdminCompany) => company.name
+
+const enrichCompany = (company: AdminCompany, idempotencyKey: string) =>
+  launchCompanyJob(ENRICH_COMPANY_JOB, company.id, idempotencyKey)
+
+export function CompaniesTable({ companies, lastRuns, view }: Props) {
   const router = useRouter()
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
+  const { launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
+    job: ENRICH_COMPANY_JOB,
+    nameOf: companyName,
+    launch: enrichCompany,
+    launchKeys,
+  })
 
   const viewFacets = useMemo(() => [...facets, signalFacet<AdminCompany>(now)], [now])
 
   const viewCompanies = useMemo(() => companies.filter(VIEW_FILTER[view]), [companies, view])
-  const columns = useMemo<readonly Column<AdminCompany>[]>(() => buildColumns(view), [view])
 
-  const buildDetail = useCallback(
-    (company: AdminCompany): DetailContent =>
-      detailFor({ kind: "company", id: company.id, name: company.name }) ??
-      buildCompanyDetail(
-        company,
-        () => {
-          router.push(`${ADMIN_COMPANIES_PATH}/${company.id}`)
-        },
-        now,
-        openSignal,
-      ),
-    [detailFor, now, router, openSignal],
+  const columns = useMemo<readonly Column<AdminCompany>[]>(
+    () => buildColumns(view, lastRuns),
+    [view, lastRuns],
   )
 
-  const { open, dialog } = useRowDetail({
+  const buildDetail = useCallback(
+    (
+      company: AdminCompany,
+      _open: (row: AdminCompany) => void,
+      closeThen: (next: () => void) => void,
+    ): DetailContent => {
+      return (
+        detailFor({ kind: "company", id: company.id, name: company.name }) ??
+        buildCompanyDetail(
+          company,
+          () => {
+            router.push(`${ADMIN_COMPANIES_PATH}/${company.id}`)
+          },
+          now,
+          openSignal,
+          {
+            ...detailRun(company, lastRuns[company.id] ?? null, closeThen),
+            onEnrich: () => {
+              void launchJob(company)
+            },
+          },
+        )
+      )
+    },
+    [detailFor, now, router, openSignal, lastRuns, launchJob, detailRun],
+  )
+
+  const { open, dialog, closeThen } = useRowDetail({
     rows: companies,
-    initialDetailId,
     build: buildDetail,
     onClose: reset,
   })
@@ -273,6 +305,16 @@ export function CompaniesTable({ companies, view, initialDetailId }: Props) {
       />
       {dialog}
       {formDialog}
+      <StopRunDialog
+        target={stopTarget}
+        onClose={(reason) => {
+          handleStopClose(reason, (company) => {
+            closeThen(() => {
+              open(company)
+            })
+          })
+        }}
+      />
     </>
   )
 }

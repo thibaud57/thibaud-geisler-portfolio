@@ -1,21 +1,24 @@
 import { onTestFinished, vi } from "vitest"
 
 import type { Prisma } from "@/generated/prisma/client"
+import { leadVersion } from "@/lib/crm/record-version"
 import {
   companyIdSchema,
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
+  sourcingCandidateIdSchema,
   tagIdSchema,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
 
 export async function resetDatabase(): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."SourcingCandidate", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "freelance"."CrmJobRun", "freelance"."AssistantConversation", "freelance"."AssistantTurn", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
   )
 }
 
@@ -110,6 +113,35 @@ export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedC
   const row = await prisma.opportunity.create({ data: { title: "Plateforme data", ...data } })
   return opportunityIdSchema.parse(row.id)
 }
+
+export function seedSourcingCandidate(
+  overrides: Partial<Prisma.SourcingCandidateCreateInput> = {},
+) {
+  return prisma.sourcingCandidate.create({
+    data: {
+      companyName: "Acme",
+      title: "Mission freelance : agents IA",
+      family: "OFFRE_MISSION",
+      signalType: "OFFRE_POSTE",
+      occurredOn: new Date("2026-10-27"),
+      relevance: "HAUTE",
+      contactName: "Jane Doe",
+      contactJobTitle: "CTO",
+      matchReason: "Offre directe",
+      sourceUrl: "https://jobs.example.com/offres/123",
+      ...overrides,
+    },
+  })
+}
+
+// `sourceUrl` est unique : un test qui seede plusieurs candidats ne peut pas garder celle par défaut.
+export const seedUniqueSourcingCandidate = (
+  overrides: Partial<Prisma.SourcingCandidateCreateInput> = {},
+) =>
+  seedSourcingCandidate({
+    sourceUrl: `https://jobs.example.com/offres/${crypto.randomUUID()}`,
+    ...overrides,
+  })
 
 export const OPTED_OUT_AT = new Date("2026-10-01T00:00:00Z")
 
@@ -212,15 +244,87 @@ export const projectIdOf = (project: { id: string }) => projectIdSchema.parse(pr
 
 export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(company.id)
 
+export const candidateIdOf = (candidate: { id: string }) =>
+  sourcingCandidateIdSchema.parse(candidate.id)
+
+export const PAGE_TARGET = { kind: "page" } as const satisfies JobRunTarget
+
+export async function seedCompanyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
+  const company = await seedCompany(overrides)
+  return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget
+}
+
+export async function seedPersonTarget() {
+  return { kind: "person", personId: idOf(await seedPerson()) } as const satisfies JobRunTarget
+}
+
+export async function seedCandidateTarget(
+  overrides: Parameters<typeof seedSourcingCandidate>[0] = {},
+) {
+  const candidate = await seedSourcingCandidate(overrides)
+  return {
+    kind: "candidate",
+    candidateId: candidateIdOf(candidate),
+  } as const satisfies JobRunTarget
+}
+
 export const storedAction = (id: string) =>
   prisma.prospectingAction.findUniqueOrThrow({ where: { id } })
 
 export const storedSignal = (id: string) => prisma.signal.findUniqueOrThrow({ where: { id } })
 
+export const storedCandidate = (id: string) =>
+  prisma.sourcingCandidate.findUniqueOrThrow({ where: { id } })
+
+export const storedCompanyWithLegalEntity = (id: string) =>
+  prisma.company.findUniqueOrThrow({
+    where: { id },
+    include: { legalEntity: { include: { address: true } } },
+  })
+
+export const storedLead = (personId: string) =>
+  prisma.lead.findUniqueOrThrow({ where: { personId } })
+
 export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThrow({ where: { id } })
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })
+
+// La version de fiche que le formulaire lirait pour ce lead, relue en base.
+export async function storedLeadVersion(personId: string): Promise<string> {
+  const lead = await prisma.lead.findUniqueOrThrow({
+    where: { personId },
+    include: { person: true },
+  })
+  return leadVersion({ personUpdatedAt: lead.person.updatedAt, leadUpdatedAt: lead.updatedAt })
+}
+
+// Le temps qu'une écriture concurrente atteigne le verrou de ligne tenu par la transaction ouverte.
+const LOCK_REACH_MS = 200
+
+/**
+ * Tient une écriture ouverte dans sa transaction : verrou de ligne pris, rien de committé. `resolveAfterCommit`
+ * laisse l'écriture concurrente `pending` atteindre ce verrou, committe, puis rend son résultat.
+ */
+export async function holdWrite(write: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+  const written = Promise.withResolvers<undefined>()
+  const hold = Promise.withResolvers<undefined>()
+  const committed = prisma.$transaction(async (tx) => {
+    await write(tx)
+    written.resolve(undefined)
+    await hold.promise
+  })
+  await written.promise
+
+  return {
+    async resolveAfterCommit<T>(pending: Promise<T>): Promise<T> {
+      await new Promise((resolve) => setTimeout(resolve, LOCK_REACH_MS))
+      hold.resolve(undefined)
+      await committed
+      return pending
+    },
+  }
+}
 
 // Remplace, dans une vraie transaction, un appel que les gardes rendent inatteignable sans course. Le spy est rendu à la fin du test même sans usage.
 export function stubNextTransactionCall(

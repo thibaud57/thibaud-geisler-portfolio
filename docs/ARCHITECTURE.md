@@ -1,7 +1,7 @@
 ---
 title: "ARCHITECTURE : Thibaud Geisler Portfolio"
 description: "Documentation de l'architecture du portfolio personnel thibaud-geisler.com : vitrine professionnelle, hub de démos et outils internes freelance."
-date: "2026-11-10"
+date: "2026-12-03"
 keywords: ["architecture", "adr", "nextjs", "portfolio", "admin", "services"]
 scope: ["docs", "architecture"]
 technologies: ["Next.js", "TypeScript", "Tailwind CSS", "next-intl", "PostgreSQL", "Prisma", "Better Auth", "Cloudflare R2", "sharp", "c15t", "Docker", "Dokploy", "Python", "OpenRouter", "Sentry"]
@@ -61,7 +61,7 @@ pnpm
 |-----|--------|------|---------|
 | Portfolio App | `/` | Ce dépôt : site public, espace admin, tous les fronts, auth, CRUD | TypeScript |
 
-**Dépôts voisins** (post-MVP, hors de celui-ci, cf. [ADR-015](adrs/015-decoupage-services.md)) : `ai-kit` (socle IA partagé), `agent-os` (exécution de Claude Code sur l'abonnement, lancée par le propriétaire : jobs, assistant interne, cycle de dev, cf. [ADR-026](adrs/026-execution-claude-code-abonnement.md)), `portfolio-chatbot` (RAG public), `rag-documents` (documents personnels, base isolée). `ai-kit` est un **package Python** installé par les trois autres, pas un service. Les trois services sont joints en HTTP sur le réseau Docker interne, jamais exposés ([ADR-019](adrs/019-communication-inter-services.md)).
+**Dépôts voisins** (hors de celui-ci, cf. [ADR-015](adrs/015-decoupage-services.md)) : `ai-kit` (socle IA partagé), `agent-os` (exécution de Claude Code sur l'abonnement, lancée par le propriétaire : jobs, assistant interne, cycle de dev, cf. [ADR-026](adrs/026-execution-claude-code-abonnement.md)), `portfolio-chatbot` (RAG public, post-MVP), `rag-documents` (documents personnels, base isolée, post-MVP). `ai-kit` est un **package Python** installé par les trois autres, pas un service. Les trois services sont joints en HTTP sur le réseau Docker interne, jamais exposés ([ADR-019](adrs/019-communication-inter-services.md)).
 
 ## Composants Principaux (Haut Niveau)
 
@@ -75,7 +75,7 @@ pnpm
 
 ## Diagrammes d'Architecture
 
-Trait plein : lien servi par ce dépôt. Trait pointillé : lien vers un service voisin, prévu post-MVP.
+Trait plein : lien en service. Trait pointillé : lien prévu post-MVP.
 
 ### Runtime
 
@@ -92,9 +92,9 @@ graph LR
         end
         PG["PostgreSQL<br/>(Dokploy Database)"]
         Umami["Umami<br/>(analytics self-hosted,<br/>post-MVP, ADR-007)"]
+        AgentOS["agent-os<br/>(Python, réseau interne,<br/>ADR-019/026)"]
         subgraph Interne["Réseau interne (post-MVP, ADR-015/019)"]
             Chatbot["portfolio-chatbot<br/>(Python)"]
-            AgentOS["agent-os<br/>(Python)"]
             RagDocs["rag-documents<br/>(Python)"]
         end
         PGPriv["PostgreSQL isolée<br/>(documents privés, ADR-018)"]
@@ -112,12 +112,12 @@ graph LR
     Browser -.->|script analytics| Umami
     Browser -->|erreurs client, ingestion directe, sans tracing| Sentry
     Poste -->|MCP, clé d'API, ADR-025| Dokploy
-    AgentOS -.->|MCP interne, clé d'API, ADR-025| Next
+    AgentOS -->|MCP interne, clé d'API, ADR-025| Next
     Next -->|Prisma| PG
     Next --> Assets
     Assets -->|S3| R2
     Next -.->|HTTP interne| Chatbot
-    Next -.->|HTTP interne| AgentOS
+    Next -->|HTTP interne| AgentOS
     Next -.->|HTTP interne| RagDocs
     Next -->|nodemailer| SMTP
     Next -->|erreurs + spans serveur| Sentry
@@ -131,18 +131,15 @@ graph LR
 ```mermaid
 graph LR
     Tag["Tag vX.Y.Z<br/>(release-please)"]
-    GHA["GitHub Actions<br/>(build + push)"]
-    GHCR["GHCR<br/>(image registry)"]
+    GHA["GitHub Actions<br/>(appel API)"]
     Dokploy["Dokploy<br/>(VPS IONOS)"]
     Next["Next.js App<br/>(container)"]
     PG["PostgreSQL<br/>(Dokploy Database)"]
     R2["Cloudflare R2<br/>(portfolio-backups)"]
 
     Tag --> GHA
-    GHA -->|push image| GHCR
     GHA -->|trigger redeploy API| Dokploy
-    Dokploy -->|docker compose pull| GHCR
-    Dokploy -->|run container| Next
+    Dokploy -->|build image + run container| Next
     PG -->|dump| Dokploy
     Dokploy -->|sauvegarde quotidienne, minuit| R2
 ```
@@ -186,6 +183,7 @@ Cf. [ADR-003](adrs/003-case-studies-pages-dedicees.md) pour le choix pages dédi
 | **Ordre d'affichage 1..n** | Toute entité ordonnable de l'espace admin garde une suite continue qui commence à 1, réécrite en entier dans une transaction à chaque mutation. Calcul pur dans `src/lib/reorder.ts` |
 | **`saveEntity` / `deleteEntity`** | Mutations de l'espace admin factorisées dans `src/server/actions/_support/shared.ts` : validation Zod, persistance, puis invalidation des caches après le succès seulement (une invalidation avant un échec purgerait le cache sans raison) |
 | **`revalidatePersonLists`** | Toute écriture sur une personne (`src/server/crm/person-guards.ts`) revalide les listes qui l'affichent |
+| **Concurrence du domaine CRM** | Trois mécanismes dans `src/server/crm/`, car un agent et l'admin écrivent la même fiche. **Verrou de ligne** (`FOR UPDATE`) pris en tête de la modification d'une entreprise (`lockCompany`) et de l'écriture d'une personne (`lockPerson`, repris par `leads.ts` avant la relecture de version). **Version de fiche** (`src/lib/crm/record-version.ts`) relue dans la transaction : un formulaire ouvert avant l'écriture d'un agent est refusé (`stale`). **Verrou de lancement par cible** (`lockLaunches`, `pg_advisory_xact_lock`) : un seul run actif par fiche ou par job de page |
 | **RAG** (Retrieval-Augmented Generation) | Post-MVP : chatbot IA enrichi par pgvector (recherche sémantique dans PostgreSQL) |
 
 ---
@@ -200,7 +198,7 @@ Next.js (App Router), TypeScript strict
 
 ### Styling & UI
 
-- **Web** : Option C actée, shadcn/ui hybride + Magic UI / Aceternity UI pour effets visuels (cf. [ADR-009](adrs/009-ui-system.md)). Le registry ReUI complète l'espace admin avec le kanban et l'agenda mensuel, copiés sous `src/components/reui/`. Les conversations (assistant interne, créateur de specs, chatbot public) reprendront les composants de chat du registry shadcn, alimentés par un flux lu dans ce dépôt (cf. [ADR-027](adrs/027-composants-chat.md))
+- **Web** : Option C actée, shadcn/ui hybride + Magic UI / Aceternity UI pour effets visuels (cf. [ADR-009](adrs/009-ui-system.md)). Le registry ReUI complète l'espace admin avec le kanban et l'agenda mensuel, copiés sous `src/components/reui/`. Les conversations de l'assistant interne et les fils des jobs utilisent les composants de chat du registry shadcn (`src/components/ui/message.tsx`, `message-scroller.tsx`), alimentés par un flux lu dans ce dépôt. Le créateur de specs et le chatbot public les reprendront (cf. [ADR-027](adrs/027-composants-chat.md))
 - **Dark/Light mode** : CSS variables + store maison `src/lib/theme.ts` (singleton `useSyncExternalStore`, sans provider : survit à React 19 Activity, cf. rule `theming/theme-store.md`)
 - **i18n** : FR/EN, cf. [ADR-010](adrs/010-i18n.md)
 
@@ -225,7 +223,8 @@ src/
 │   │                             # du dépôt ; login/ hors garde, (protected)/ gardé, une route par entité
 │   ├── api/                      # Route handlers (hors [locale]) : assets, auth, health, mcp/[domain] (serveur MCP
 │   │                             # des agents) ; ceux de l'admin vivent
-│   │                             # sous admin/(protected)/api/ (assets gardés, test Sentry)
+│   │                             # sous admin/(protected)/api/ (assets gardés, test Sentry, relais vers agent-os :
+│   │                             # runs/[id]/events, attachments, transcriptions)
 │   ├── sitemap.ts, robots.ts, llms.txt/          # SEO
 │   ├── global-error.tsx, global-not-found.tsx    # Hors root layout, pages dégradées (d'où experimental.globalNotFound)
 │   └── providers.tsx             # Providers client (c15t Consent Manager, Toaster sonner)
@@ -260,12 +259,15 @@ src/
 │   ├── actions/, queries/        # Server Actions et lectures Prisma, un module par domaine (entité ou service) ;
 │   │                             # état initial et types du client dans <module>.types.ts, helpers partagés
 │   │                             # non exposés dans actions/_support/
+│   ├── agent-os/                 # Client HTTP typé d'agent-os (runs, pièces jointes, transcription), lecture de son flux SSE
 │   ├── assets/                   # Service d'un asset : validation de la clé, lecture R2, réponse
+│   ├── assistant/                # Conversations et tours de l'assistant interne : écriture, règlement d'un tour depuis le flux du run
 │   ├── company-logo/             # Récupération du logo d'une entreprise depuis son site (fetch gardé)
 │   ├── crm/                      # Logique de domaine du CRM, sans FormData : une fonction par écriture,
 │   │                             # erreur attendue rendue en DomainResult (result.ts), invalidation des caches par la
 │   │                             # primitive que l'adaptateur lui passe. Appelée par les Server Actions et par les
-│   │                             # outils MCP, la règle métier n'existe qu'ici
+│   │                             # outils MCP, la règle métier n'existe qu'ici. Porte aussi le modèle de concurrence
+│   │                             # du domaine (§ Patterns Utilisés)
 │   ├── portfolio/                # Logique de domaine des tags (tags.ts : création, modification, renumérotation par
 │   │                             # catégorie) et des projets (projects.ts : création, modification, ordre, client, tags),
 │   │                             # même motif que crm/ : DomainResult, invalidation par la primitive de l'adaptateur
@@ -277,7 +279,8 @@ src/
 │       ├── crm/                  # Domaine crm : configuration (domain.ts), registre des entités (registry.ts), une
 │       │                         # définition par entité (entities/), outil du logo
 │       └── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
-├── generated/                    # Sortie du générateur Prisma 7 (`src/generated/prisma`), gitignored
+├── generated/                    # Sorties de générateurs, gitignored : client Prisma 7 (`prisma/`), types et schémas Zod
+│                                 # du contrat OpenAPI d'agent-os (`agent-os/`, openapi-ts), tous deux par `postinstall`
 ├── testing/                      # Helpers de test partagés (base de test, mocks Prisma, client MCP, matchers)
 ├── types/                        # Sélections Prisma des projets, partagées par les pages publiques
 ├── env.ts                        # Validation runtime env vars (@t3-oss/env-nextjs + Zod, server vs client)
@@ -304,7 +307,7 @@ Next.js (App Router, Server Actions + API Routes). Caching opt-in granulaire (co
 
 ### Structure du Code
 
-Monolithe modulaire : logique serveur dans `src/server/` (actions et queries séparés). Pas de DDD ni Clean Architecture : le domaine métier reste surtout du CRUD (portfolio : projets et entités liées ; CRM freelance : entreprises, personnes aux rôles lead et contact, actions de prospection, opportunités, entretiens, signaux, revues hebdo), avec quelques règles portées par `lib/crm/` (statuts déduits, RGPD), l'équipe est solo et les règles métier ne changent pas indépendamment de l'infrastructure. La séparation par rôle, `actions/` (mutations) et `queries/` (lectures), plus deux services (`assets/`, `company-logo/`), fournit le découplage utile sans overhead, et c'est elle que ciblent les rules.
+Monolithe modulaire : logique serveur dans `src/server/` (actions et queries séparés). Pas de DDD ni Clean Architecture : le domaine métier reste surtout du CRUD (portfolio : projets et entités liées ; CRM freelance : entreprises, personnes aux rôles lead et contact, actions de prospection, opportunités, entretiens, signaux, revues hebdo, candidats du sourcing), avec quelques règles portées par `lib/crm/` (statuts déduits, RGPD), l'équipe est solo et les règles métier ne changent pas indépendamment de l'infrastructure. La séparation par rôle, `actions/` (mutations) et `queries/` (lectures), plus les services (`assets/`, `company-logo/`, `agent-os/`, `assistant/`), fournit le découplage utile sans overhead, et c'est elle que ciblent les rules.
 
 Conventions de rangement : un composant en PascalCase, un module d'aide et un hook en kebab-case (`use-<nom>.ts`) ; un fichier qui n'a qu'un importeur vit dans le dossier de celui-ci ; tests colocalisés à plat (`*.test.ts`, `*.integration.test.ts`). Les specs de `docs/superpowers/` citent les chemins en vigueur à leur date.
 
@@ -314,7 +317,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 - **Server Actions** : `submitContact` (formulaire contact), `trackCalendlyEvent` (télémétrie post-booking), actions CRUD de l'espace admin (`src/server/actions/`)
 - **Clés d'API** : page `/admin/cles-api`, ouverte depuis le menu de compte. `createApiKey` passe par `auth.api.createApiKey` du plugin `@better-auth/api-key` et renvoie la valeur une seule fois, `deleteApiKey` et la query `findApiKeysForAdmin` passent par Prisma (le hash n'est jamais lu). Cf. [ADR-025](adrs/025-acces-agents-app.md)
-- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (mêmes objets pour le bucket back-office, derrière la garde de session), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
+- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (mêmes objets pour le bucket back-office, derrière la garde de session), `/admin/api/runs/[id]/events` (relais SSE d'un run d'`agent-os`), `/admin/api/runs/active` (runs actifs et échecs non relancés, lus à intervalle par l'espace admin : une route et non une Server Action, que le navigateur exécute une à la fois), `/admin/api/attachments` (relais en flux du corps brut d'une pièce jointe vers `agent-os`, seule route admin hors du matcher de `src/proxy.ts`, qui s'authentifie elle-même par `getCurrentUser()` : le proxy mettrait le corps en tampon et le tronquerait), `/admin/api/transcriptions` (relais de la dictée vers `agent-os`), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
 
 ### Sécurité Backend
 
@@ -326,6 +329,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 - **nodemailer** : envoi SMTP via IONOS (formulaire contact)
 - **Fetch sortant vers une URL saisie par l'admin** : le logo d'une entreprise se lit à l'adresse du champ site web, soit son site, soit la capture Wayback Machine que l'admin y a collée quand le site a disparu, puis aux icônes que cette page déclare ([ADR-023](adrs/023-source-logos-entreprise.md)). Le fetch passe par `src/server/company-logo/safe-fetch.ts` et `address-guard.ts` : adresses privées, loopback et métadonnées du VPS refusées, redirections et taille de réponse bornées, délai plafonné
+- **`agent-os`** : client HTTP dans `src/server/agent-os/`, sur le réseau Docker interne et jamais exposé ([ADR-019](adrs/019-communication-inter-services.md)). Copie versionnée du contrat OpenAPI, types et schémas Zod générés à partir d'elle, relais SSE de l'espace admin traduit vers le format de flux du portfolio ([ADR-027](adrs/027-composants-chat.md))
 - **API LLM** (post-MVP) : mode d'accès tranché par [ADR-016](adrs/016-acces-llm.md), choix du modèle par [ADR-012](adrs/012-api-llm-chatbot-rag.md). Aucun appel direct depuis ce dépôt : les services IA voisins portent ces appels
 
 ## 🗄️ Données (Base de Données)
@@ -334,14 +338,14 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 PostgreSQL géré comme service Dokploy Database autonome (absent du compose applicatif, présent dans `compose.override.yaml` pour le développement local). En production, `DATABASE_URL` pointe vers le DNS interne Dokploy de la Database. Volume persistant géré par Dokploy. Extension pgvector prévue post-MVP. Cf. [ADR-004](adrs/004-postgresql-des-le-mvp.md).
 
-La base se découpe en schemas par domaine : `public` porte les modèles de la vitrine, `freelance` porte le domaine CRM (`Company`, `Person` et ses rôles `Lead` et `Contact`, `Opportunity`, `Interview`, `Signal`, `WeeklyReview`, `ProspectingAction`), `auth` porte les cinq tables Better Auth, dont `apikey` pour les clés des agents. Les schemas `dev` et `rag_public` compléteront ce découpage, avec une **seconde base isolée** pour les documents personnels, dotée de ses propres credentials. Un seul propriétaire par schema. Cf. [ADR-018](adrs/018-cloisonnement-donnees.md).
+La base se découpe en schemas par domaine : `public` porte les modèles de la vitrine, `freelance` porte le domaine CRM (`Company`, `Person` et ses rôles `Lead` et `Contact`, `Opportunity`, `Interview`, `Signal`, `WeeklyReview`, `ProspectingAction`, `SourcingCandidate`, `CrmJobRun`, `AssistantConversation`, `AssistantTurn`), `auth` porte les cinq tables Better Auth, dont `apikey` pour les clés des agents. Les schemas `dev` et `rag_public` compléteront ce découpage, avec une **seconde base isolée** pour les documents personnels, dotée de ses propres credentials. Un seul propriétaire par schema. Cf. [ADR-018](adrs/018-cloisonnement-donnees.md).
 
 ### Approche Modélisation
 
 Relationnelle classique. Modèles présents dans `prisma/schema.prisma` au MVP :
 
 - **Domaine projets** : `Project`, `ClientMeta`, `Tag`, `ProjectTag`
-- **Domaine CRM** (schema `freelance`) : `Company` (lue par la vitrine via `ClientMeta`), `Person` dont `Lead` et `Contact` sont deux rôles (une personne porte l'un, l'autre ou les deux), `Opportunity`, `Interview` (correspondants rattachés à des `Person` par la table implicite `_InterviewCorrespondents`), `Signal`, `WeeklyReview`, `ProspectingAction`
+- **Domaine CRM** (schema `freelance`) : `Company` (lue par la vitrine via `ClientMeta`), `Person` dont `Lead` et `Contact` sont deux rôles (une personne porte l'un, l'autre ou les deux), `Opportunity`, `Interview` (correspondants rattachés à des `Person` par la table implicite `_InterviewCorrespondents`), `Signal`, `WeeklyReview`, `ProspectingAction`, `SourcingCandidate` (ouverture trouvée par un agent, en attente de tri : elle n'entre au CRM que si elle est gardée, conservée 18 mois, sans lien vers `Person`), `CrmJobRun` (référence d'un run lancé dans `agent-os`, rattachée à une fiche ou à un candidat : le run actif se lit chez `agent-os`, son état final `finalStatus` (`JobRunFinalStatus`) est gardé ici à la première lecture du run terminé. Les listes ne relisent que les runs sans état final. Un run terminé ne redevient pas actif : `agent-os` ne relance que les runs de son worker `dev`, jamais ceux d'un job du CRM), `AssistantConversation` (conversation de l'assistant interne : le fil vit dans `agent-os`, ici de quoi la rouvrir et la lister, avec une conservation bornée), `AssistantTurn` (un message et le run qui y répond, avec sa réponse et son issue une fois le run réglé)
 - **Domaine légal / mentions / RGPD** : `Address`, `LegalEntity`, `Publisher`, `DataProcessing`
 - **Domaine authentification** (schema `auth`) : `User`, `Session`, `Account`, `Verification`, `Apikey` (clés des agents, [ADR-025](adrs/025-acces-agents-app.md)), mappés par `@@map` aux tables minuscules `user`, `session`, `account`, `verification`, `apikey` de la convention Better Auth (cf. [ADR-018](adrs/018-cloisonnement-donnees.md))
 
@@ -395,7 +399,7 @@ Le logo d'une entreprise est traité côté serveur avant son stockage dans R2 (
 
 ### Message Queue / Event Streaming
 
-Aucun bus de messages ni broker d'événements. Les files de jobs post-MVP vivent dans `agent-os`, hors de ce dépôt ([ADR-019](adrs/019-communication-inter-services.md)), les appels inter-services sont synchrones en HTTP interne. Exception, le flux des sessions Claude Code d'`agent-os` (état des runs, texte de l'assistant interne et du créateur de specs) remonte en Server-Sent Events sur le même réseau interne, puis ce dépôt le relaie au navigateur ([ADR-026](adrs/026-execution-claude-code-abonnement.md)). Les réponses du chatbot public arrivent elles aussi au fil de l'eau : ce dépôt traduit les deux flux vers un même format d'événements ([ADR-027](adrs/027-composants-chat.md)).
+Aucun bus de messages ni broker d'événements. Les files de jobs vivent dans `agent-os`, hors de ce dépôt ([ADR-019](adrs/019-communication-inter-services.md)), les appels inter-services sont synchrones en HTTP interne. Exception, le flux des sessions Claude Code d'`agent-os` (état des runs, texte de l'assistant interne, puis du créateur de specs) remonte en Server-Sent Events sur le même réseau interne, puis ce dépôt le relaie au navigateur ([ADR-026](adrs/026-execution-claude-code-abonnement.md)). Les réponses du chatbot public arriveront elles aussi au fil de l'eau : ce dépôt traduira les deux flux vers un même format d'événements ([ADR-027](adrs/027-composants-chat.md)).
 
 ---
 
@@ -487,7 +491,7 @@ sequenceDiagram
 
 ### Hébergement
 
-VPS IONOS, Dokploy self-hosted, en mode **pull-only** : GitHub Actions construit l'image et la publie sur GHCR, Dokploy la tire et lance le `compose.yaml`, sans jamais builder. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+VPS IONOS, Dokploy self-hosted : Dokploy builde l'image sur le VPS depuis le dépôt (branche `main`, donc le commit de la release) et lance le `compose.yaml`, sans registre. Le build ne lit aucune base ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), ce qui le rend possible. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Conteneurisation
 
@@ -495,7 +499,7 @@ Docker + Docker Compose côté application (service `nextjs` uniquement). Postgr
 
 ### CI/CD
 
-GitHub Actions porte quatre workflows : CI (lint, typecheck, tests, build, audit non bloquant), release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que le tag déclenche le déploiement), déploiement sur tag `v*` (build Docker sans base, push GHCR, redeploy Dokploy) et scan Trivy hebdomadaire de l'image publiée. Le déploiement est piloté par les tags release-please, jamais par un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit non bloquant) et release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que la CI de la PR tourne ; à la release, appel de l'API Dokploy qui builde et déploie, puis release Sentry). Le déploiement est piloté par les releases release-please, jamais par un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Environnements
 
@@ -660,14 +664,13 @@ Plancher du socle qualité (80 % lignes et branches, fusion unit + server + inte
 **Dans ce dépôt** (l'espace admin et le domaine CRM sont décrits en § Autorisation et § Base de Données Principale)
 
 - **Domaines freelance et finances** : suivi de mission, comptabilité, finances et publications LinkedIn, chacun en feature distincte de `BRAINSTORM.md`. Données, écrans et règles déterministes (qualification, cotisations, TVA, indicateurs) en TypeScript ici ([ADR-020](adrs/020-portfolio-bff.md))
-- **Outils pour les agents** : la route `/api/mcp/<domaine>`, son authentification par clé et la création des clés depuis l'espace admin (§ Protection API, § API). Domaines servis : `crm` (les huit entités du CRM, `src/server/mcp/crm/registry.ts`) et `portfolio` (les tags et les projets, `src/server/mcp/portfolio/registry.ts`), les autres restent à venir. Chaque outil appelle la logique métier commune aux Server Actions, sans accès direct à la base. Clients : Claude Code sur le poste et les sessions d'`agent-os` ([ADR-025](adrs/025-acces-agents-app.md))
-- **Interfaces de pilotage** : commande de la rédaction assistée, kanban du cycle de développement et son créateur de specs, assistant interne, recherche documentaire. L'écran est ici, l'exécution ailleurs : l'admin lance les sessions d'`agent-os` et affiche leur état, leurs attentes et leur fin arrivent sur le téléphone par Telegram ([ADR-026](adrs/026-execution-claude-code-abonnement.md)) ; l'assistant interne et le créateur de specs échangent aussi dans l'écran ([ADR-027](adrs/027-composants-chat.md))
+- **Interfaces de pilotage** : commande de la rédaction assistée, kanban du cycle de développement et son créateur de specs, recherche documentaire. L'écran est ici, l'exécution ailleurs : l'admin lance les sessions d'`agent-os` et affiche leur état, leurs attentes et leur fin arrivent sur le téléphone par Telegram ([ADR-026](adrs/026-execution-claude-code-abonnement.md)) ; le créateur de specs échange aussi dans l'écran ([ADR-027](adrs/027-composants-chat.md))
 - **Restitution de l'audience** : script de suivi Umami ([ADR-007](adrs/007-analytics-umami.md)), puis écrans de synthèse lisant son API, à spécifier
 
 **Dans les dépôts voisins**
 
 - **Chatbot RAG public** : front ici, RAG et appel au modèle dans `portfolio-chatbot`. Principal poste facturé au token ([ADR-016](adrs/016-acces-llm.md))
-- **Agents internes, rédaction assistée et cycle de développement** : exécutés par `agent-os`, qui pilote Claude Code par l'Agent SDK sur l'abonnement, uniquement sur action du propriétaire ([ADR-026](adrs/026-execution-claude-code-abonnement.md))
+- **Rédaction assistée et cycle de développement** : exécutés par `agent-os`, qui pilote Claude Code par l'Agent SDK sur l'abonnement, uniquement sur action du propriétaire ([ADR-026](adrs/026-execution-claude-code-abonnement.md))
 - **Documents personnels** : `rag-documents`, base isolée, jamais exposée ([ADR-018](adrs/018-cloisonnement-donnees.md))
 
 **Hors application**

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 
 import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopover"
@@ -40,6 +40,7 @@ interface Props {
   formId: string
   errors: Errors
   legalEntity: (LegalEntity & { address: Address | null; publisher: Publisher | null }) | null
+  action?: ReactNode
 }
 
 // Une valeur déjà enregistrée hors liste reste sélectionnable : elle est ajoutée en fin.
@@ -47,7 +48,7 @@ function withStored(options: readonly string[], stored: string | null | undefine
   return stored && !isOneOf(options, stored) ? [...options, stored] : [...options]
 }
 
-export function LegalEntityCard({ formId, errors, legalEntity }: Props) {
+export function LegalEntityCard({ formId, errors, legalEntity, action }: Props) {
   const [statusKey, setStatusKey] = useState<LegalForm | null>(legalEntity?.legalForm ?? null)
   const [statusOpen, setStatusOpen] = useState(false)
   const [country, setCountry] = useState<string | null>(legalEntity?.address?.country ?? null)
@@ -75,7 +76,7 @@ export function LegalEntityCard({ formId, errors, legalEntity }: Props) {
   const field = (name: string) => `${formId}-${name}`
 
   return (
-    <FormCard title={COMPANY_SECTION_TITLES.legalEntity}>
+    <FormCard title={COMPANY_SECTION_TITLES.legalEntity} action={action}>
       <div className="grid gap-4 sm:grid-cols-2">
         <FieldInput
           id={field("legalEntityName")}

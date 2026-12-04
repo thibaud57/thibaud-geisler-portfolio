@@ -137,7 +137,6 @@ function buildColumns(view: ProjectView, now: Date): readonly Column<AdminProjec
     },
     {
       key: "contrat",
-      wrapHeader: true,
       header: PROJECT_FIELD_LABELS.contractStatus,
       width: PROJECT_COLUMN_WIDTHS.contrat,
       className: "whitespace-nowrap",
@@ -177,7 +176,6 @@ function buildColumns(view: ProjectView, now: Date): readonly Column<AdminProjec
     },
     {
       key: "equipe",
-      wrapHeader: true,
       header: PROJECT_FIELD_LABELS.teamSize,
       width: PROJECT_COLUMN_WIDTHS.equipe,
       align: "right",

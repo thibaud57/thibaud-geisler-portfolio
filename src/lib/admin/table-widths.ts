@@ -4,8 +4,8 @@
 
 export const ORDER_COLUMN_WIDTH = 40
 
-// Une seule largeur pour toutes les listes : l'en-tête « Actions » (74 px) dépasse ses deux boutons (64 px).
-export const ACTIONS_COLUMN_WIDTH = 80
+// Deux boutons de 20 px et les paddings de la dernière cellule (8 et 16 px).
+export const ACTIONS_COLUMN_WIDTH = 64
 
 export function columnsWithout<K extends string>(
   all: readonly K[],

@@ -24,12 +24,15 @@ const cspDirectives = [
 
 const cspHeaderValue = cspDirectives.map(([directive, value]) => `${directive} ${value}`).join("; ")
 
+const permissionsPolicy = (microphone: "()" | "(self)") =>
+  `camera=(), microphone=${microphone}, geolocation=()`
+
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-XSS-Protection", value: "0" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  { key: "Permissions-Policy", value: permissionsPolicy("()") },
   // Fallback : en production Traefik (`security-headers@file`) réécrit cette en-tête,
   // la valeur est alignée sur la sienne pour qu'un `curl -I` donne le même résultat partout.
   { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
@@ -88,7 +91,15 @@ const nextConfig: NextConfig = {
   },
   // Retour synchrone accepte par le type Next : `async` sans `await` serait du bruit
   headers() {
-    return [{ source: "/(.*)", headers: securityHeaders }]
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      // La dictée de l'admin ouvre le micro, sur la page même : `microphone=()` la bloquerait sans même demander
+      // l'autorisation. Déclarée après, cette valeur remplace celle du site pour les pages de l'admin.
+      {
+        source: "/admin/:path*",
+        headers: [{ key: "Permissions-Policy", value: permissionsPolicy("(self)") }],
+      },
+    ]
   },
 }
 

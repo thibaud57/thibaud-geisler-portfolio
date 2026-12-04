@@ -19,9 +19,9 @@ const FETCH_DESCRIPTION = `Fetch one CRM record by id, with its links. ${docsOf(
 
 const QUERY_DESCRIPTION = `List CRM records of one entity, filtered, sorted and paginated. Use it to browse (e.g. all active companies); use crm_search to find one record by name. Returns { rows, total }: summary rows (id, name, slug or company, status, types, zones, updated date; ${docsOf(CRM_ENTITIES, ({ queryRow }) => queryRow).join("; ")}) and the total count before pagination. Persons who opted out are never listed. Page with offset. ${docsOf(CRM_ENTITIES, ({ querySort }) => querySort).join(" ")} ${INSTANTS}`
 
-const CREATE_DESCRIPTION = `Create a CRM record. Call crm_search first to check it does not exist yet. ${docsOf(CRM_ENTITIES, ({ create }) => create).join(" ")} A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity cannot be written here, nor the score of a lead. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.`
+const CREATE_DESCRIPTION = `Create a CRM record. Call crm_search first to check it does not exist yet. ${docsOf(CRM_ENTITIES, ({ create }) => create).join(" ")} A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.`
 
-const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action and a weekly review take fields only and refuse detailsSection. The legal entity cannot be written here, nor the score of a lead, and the record of a person who opted out is locked. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
+const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
 
 const fetchCompanyLogoInputSchema = z.strictObject({
   id: companyIdSchema.describe("Id of the company. Get it from crm_search first."),
@@ -75,7 +75,8 @@ export const crmDomain: McpDomainConfig<CrmEntity> = {
       `No ${entity} has the id "${id}". Call crm_search to find the right id, then call crm_fetch again.`,
     readFailure:
       "The CRM could not be read because of an internal error. Call the tool again once; if it fails again, stop and report the error.",
-    queryOrderDescription: "Sort direction. Defaults to asc, desc for a weekly review.",
+    queryOrderDescription:
+      "Sort direction. Defaults to asc, desc for a weekly review and a sourcing candidate.",
     search: { title: "Search CRM records by name", description: SEARCH_DESCRIPTION },
     fetch: { title: "Fetch a CRM record", description: FETCH_DESCRIPTION },
     query: { title: "List CRM records with filters", description: QUERY_DESCRIPTION },

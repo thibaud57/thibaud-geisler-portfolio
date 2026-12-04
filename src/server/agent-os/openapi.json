@@ -1,0 +1,2763 @@
+{
+  "openapi": "3.1.0",
+  "info": { "title": "agent-os", "version": "0.1.0" },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Health",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/HealthOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "Une task de fond de l'api est terminée (écouteur, Telegram, relais)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/HealthDownOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/internal/archives/config": {
+      "get": {
+        "summary": "Read Config Archive",
+        "operationId": "read_config_archive_internal_archives_config_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string" }, { "type": "null" }],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Successful Response", "content": { "application/gzip": {} } },
+          "304": { "description": "Archive inchangée" },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "Dépôt de config indisponible",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/archives/toolkit": {
+      "get": {
+        "summary": "Read Toolkit Archive",
+        "operationId": "read_toolkit_archive_internal_archives_toolkit_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "if-none-match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string" }, { "type": "null" }],
+              "title": "If-None-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Successful Response", "content": { "application/gzip": {} } },
+          "304": { "description": "Archive inchangée" },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "Réservé aux workers contenu et assistant",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "Dépôt du toolkit indisponible",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/attachments/{attachment_id}": {
+      "get": {
+        "summary": "Read Attachment",
+        "operationId": "read_attachment_internal_attachments__attachment_id__get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Attachment Id" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Successful Response" },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "Pièce liée au run d'un autre worker",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "Pièce inconnue, orpheline ou sans fichier",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/runs/{run_id}/images": {
+      "post": {
+        "summary": "Upload Run Image",
+        "operationId": "upload_run_image_internal_runs__run_id__images_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentOut" } }
+            }
+          },
+          "400": {
+            "description": "Client déconnecté avant la fin du corps",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "Run d'un autre worker ou sans images",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "Run inconnu (`run_not_found`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Run arrêté (`run_not_running`) ou plafond (`image_limit_reached`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "413": {
+            "description": "Corps trop gros",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "415": {
+            "description": "Pas une image PNG, JPEG, GIF ou WebP",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+          }
+        }
+      }
+    },
+    "/internal/alerts": {
+      "post": {
+        "summary": "Relay Alert",
+        "operationId": "relay_alert_internal_alerts_post",
+        "responses": {
+          "204": { "description": "Successful Response" },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Alerte inconnue ou mal formée",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "502": {
+            "description": "Telegram a refusé ou n'a pas répondu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/internal/github/token": {
+      "post": {
+        "summary": "Mint Github Token",
+        "operationId": "mint_github_token_internal_github_token_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/GithubTokenOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de worker absent ou inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "403": {
+            "description": "Réservé au worker dev",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Aucun dépôt piloté",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/runs": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Create Run",
+        "description": "Lance un run de dev ou un job du toolkit.\n\nUn job (`add_lead`, `source_leads`, etc.) n'a ni dépôt ni carte : il passe la clé d'idempotence et la garde de quota, sans contrôle GitHub, puis part dans la queue `contenu`. Une session du créateur (`specs`, `document`, `quick_spec`) part de `develop` sur une branche `docs/`, sans carte. Un `card_id` avec un job ou une session du créateur est refusé (422).",
+        "operationId": "create_run_runs_post",
+        "security": [{ "HTTPBearer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/RunCreate" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "409": {
+            "description": "Run déjà actif sur la carte (`card_busy`), branche occupée (`branch_busy`), dépôt non piloté (`repo_not_piloted`), PR déjà ouverte sur la branche (`pull_request_open`) ou branche de correction ou de docs déjà sur origin (`branch_exists`), ou pièce jointe d'une session du créateur indisponible (`attachment_unavailable`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": ["runs"],
+        "summary": "Read Runs",
+        "operationId": "read_runs_runs_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunPage" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" }
+        }
+      }
+    },
+    "/runs/{run_id}": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Read Run",
+        "operationId": "read_run_runs__run_id__get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/events": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Read Run Events",
+        "description": "Fermé sans `status` final (arrêt, panne), le stream se reprend par `Last-Event-ID`.",
+        "operationId": "read_run_events_runs__run_id__events_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          },
+          {
+            "name": "last-event-id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                { "type": "integer", "maximum": 9223372036854775807, "minimum": 0 },
+                { "type": "null" }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "string",
+                      "contentMediaType": "application/json",
+                      "contentSchema": { "$ref": "#/components/schemas/RunEventOut" }
+                    },
+                    "event": { "type": "string" },
+                    "id": { "type": "string" },
+                    "retry": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "text/event-stream": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "text/event-stream": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/findings": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Read Run Findings",
+        "operationId": "read_run_findings_runs__run_id__findings_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/FindingOut" },
+                  "title": "Response Read Run Findings Runs  Run Id  Findings Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/attachments/{attachment_id}": {
+      "get": {
+        "tags": ["runs"],
+        "summary": "Read Run Attachment",
+        "operationId": "read_run_attachment_runs__run_id__attachments__attachment_id__get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "attachment_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Attachment Id" }
+          },
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Octets de la pièce, au type de son fichier" },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu (`run_not_found`), ou pièce inconnue, d'un autre run ou sans fichier (`attachment_not_found`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/stop": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Stop",
+        "operationId": "stop_runs__run_id__stop_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/StopOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "L'état du run a changé sous deux tentatives d'arrêt (`state_changed`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/answer": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Answer",
+        "operationId": "answer_runs__run_id__answer_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/AnswerIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "409": {
+            "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas une question (not_a_question), ou question qui n'est plus en attente (not_waiting)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/decision": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Decide",
+        "operationId": "decide_runs__run_id__decision_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/DecisionIn" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "409": {
+            "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas un accord (not_an_approval), ou accord décidé qui n'est plus en attente (stale_approval)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/retry": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Retry",
+        "operationId": "retry_runs__run_id__retry_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "409": {
+            "description": "Run qui ne se relance pas : hors `failed` et `interrupted`, abandonné, d'un autre worker que `dev` ou dont la carte a un run plus récent (`not_retryable`), carte occupée (`card_busy`) ou branche reprise entre-temps (`branch_busy`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/messages": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Send",
+        "description": "Envoie un message du propriétaire à un run terminé.\n\nSur un run `done` dont la session peut reprendre (job, ticket, clôture, correction, session du créateur), le message crée une retouche : un nouveau run lié (`parent_run_id`) qui reprend la session, sur la même branche pour un run de dev, jusqu'à l'étape de fin de son type ; la même clé d'idempotence rend la même retouche. Sur un run de dev `failed` ou `interrupted`, il relance le même run avec ce message à la place du prompt de relance. L'audit, l'assistant et un job échoué ou interrompu ne reprennent jamais par message (409 `not_retouchable`).",
+        "operationId": "send_runs__run_id__messages_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/FollowUpIn" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "200": {
+            "description": "Retouche rejouée par sa clé d'idempotence, ou run relancé avec le message",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "409": {
+            "description": "Run qui ne reçoit pas de message (`not_retouchable`), PR de la branche mergée ou fermée (`pull_request_closed`), dépôt non piloté (`repo_not_piloted`), branche occupée (`branch_busy`), carte occupée (`card_busy`) ou clé d'idempotence déjà prise par une autre demande (`idempotency_conflict`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/runs/{run_id}/abandon": {
+      "post": {
+        "tags": ["runs"],
+        "summary": "Abandon",
+        "operationId": "abandon_runs__run_id__abandon_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Run Id" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RunOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "404": {
+            "description": "Run inconnu",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Run qui ne s'abandonne pas : hors `failed` et `interrupted`, déjà abandonné ou d'un autre worker que `dev` (`not_abandonable`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/conversations": {
+      "post": {
+        "tags": ["conversations"],
+        "summary": "Open Conversation",
+        "operationId": "open_conversation_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MessageIn" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
+          "409": {
+            "description": "Run déjà actif sur la conversation, clé d'un autre run, ou pièce jointe indisponible (`attachment_unavailable` : inconnue ou déjà liée à un run)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/conversations/{conversation_id}/messages": {
+      "post": {
+        "tags": ["conversations"],
+        "summary": "Post Message",
+        "operationId": "post_message_conversations__conversation_id__messages_post",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "conversation_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid", "title": "Conversation Id" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/MessageIn" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": { "description": "Requête mal formée, sans valeur reçue" },
+          "200": {
+            "description": "Idempotency key connue : run existant",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ConversationRunOut" }
+              }
+            }
+          },
+          "409": {
+            "description": "Run déjà actif sur la conversation, clé d'un autre run, ou pièce jointe indisponible (`attachment_unavailable` : inconnue ou déjà liée à un run)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "429": {
+            "description": "Garde de quota (`quota_guard`), sans fenêtre en mode conservateur",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/QuotaRefusedOut" } }
+            }
+          },
+          "404": {
+            "description": "Conversation inconnue",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        }
+      }
+    },
+    "/repos/{owner}/{name}/features": {
+      "get": {
+        "tags": ["repos"],
+        "summary": "Read Features",
+        "description": "Features MVP et Post-MVP du `docs/BRAINSTORM.md` de `develop`, lues à chaque appel. La numérotation repart à 1 dans chaque section.",
+        "operationId": "read_features_repos__owner___name__features_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "title": "Name" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/FeatureOut" },
+                  "title": "Response Read Features Repos  Owner   Name  Features Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Dépôt non piloté (`repo_not_piloted`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "404": {
+            "description": "Pas de `docs/BRAINSTORM.md` sur `develop` (`brainstorm_not_found`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/attachments": {
+      "post": {
+        "tags": ["attachments"],
+        "summary": "Upload Attachment",
+        "description": "Corps brut du fichier (PDF, PNG, JPEG, GIF, WebP, `.md`, `.txt`, `.csv`, 32 Mio au plus), nom d'origine en `Content-Disposition: attachment; filename*=UTF-8''...`. La pièce reste orpheline jusqu'à son citation par un message ou un lancement.",
+        "operationId": "upload_attachment_attachments_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": { "schema": { "type": "string", "format": "binary" } }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/AttachmentOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "400": {
+            "description": "Client déconnecté avant la fin du corps",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "413": {
+            "description": "Corps trop gros (`attachment_too_large`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "415": {
+            "description": "Type refusé (`attachment_type_refused`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
+    "/transcriptions": {
+      "post": {
+        "tags": ["transcriptions"],
+        "summary": "Transcribe Audio",
+        "description": "Corps brut d'un enregistrement WebM Opus du `MediaRecorder` de Chrome (2 Mio au plus, environ 120 s), transcrit en français ; un texte vide signale un silence. La réponse attend au plus 75 s, sans nouvel essai.",
+        "operationId": "transcribe_audio_transcriptions_post",
+        "requestBody": {
+          "content": { "audio/webm": { "schema": { "type": "string", "format": "binary" } } },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/TranscriptionOut" } }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "400": {
+            "description": "Client déconnecté avant la fin du corps",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "413": {
+            "description": "Corps trop gros (`transcription_too_large`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "415": {
+            "description": "Corps vide ou non reconnu (`transcription_format_refused`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "502": {
+            "description": "Échec du provider : timeout, erreur ou réponse illisible (`transcription_failed`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "Transcription non configurée, clé refusée ou crédit épuisé (`transcription_unavailable`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddLeadJob-Input": {
+        "properties": {
+          "type": { "type": "string", "const": "add_lead", "title": "Type", "default": "add_lead" },
+          "company": { "type": "string", "title": "Company" },
+          "name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Name" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["company"],
+        "title": "AddLeadJob"
+      },
+      "AddLeadJob-Output": {
+        "properties": {
+          "type": { "type": "string", "const": "add_lead", "title": "Type", "default": "add_lead" },
+          "company": { "type": "string", "title": "Company" },
+          "name": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Name" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["company"],
+        "title": "AddLeadJob"
+      },
+      "AnswerEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "answer", "title": "Kind" },
+          "answers": {
+            "additionalProperties": { "$ref": "#/components/schemas/AnswerItemOut" },
+            "type": "object",
+            "title": "Answers"
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "answers", "at"],
+        "title": "AnswerEventOut",
+        "description": "Clé : texte exact de la question posée."
+      },
+      "AnswerIn": {
+        "properties": {
+          "answers": {
+            "additionalProperties": { "$ref": "#/components/schemas/AnswerItemIn" },
+            "type": "object",
+            "title": "Answers"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["answers"],
+        "title": "AnswerIn",
+        "description": "Clé : texte exact de la question posée, comme le `Answers` d'ai-kit."
+      },
+      "AnswerItemIn": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/ChoiceAnswerIn" },
+          { "$ref": "#/components/schemas/TextAnswerIn" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "choice": "#/components/schemas/ChoiceAnswerIn",
+            "text": "#/components/schemas/TextAnswerIn"
+          }
+        }
+      },
+      "AnswerItemOut": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/ChoiceAnswerOut" },
+          { "$ref": "#/components/schemas/TextAnswerOut" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "choice": "#/components/schemas/ChoiceAnswerOut",
+            "text": "#/components/schemas/TextAnswerOut"
+          }
+        }
+      },
+      "ApprovalEventOut": {
+        "properties": {
+          "approval_id": { "type": "string", "title": "Approval Id" },
+          "tool_name": { "type": "string", "title": "Tool Name" },
+          "arguments": { "type": "string", "title": "Arguments" },
+          "decision_reason": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Decision Reason"
+          },
+          "blocked_path": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Blocked Path"
+          },
+          "kind": { "type": "string", "const": "approval", "title": "Kind" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": [
+          "approval_id",
+          "tool_name",
+          "arguments",
+          "decision_reason",
+          "blocked_path",
+          "kind",
+          "at"
+        ],
+        "title": "ApprovalEventOut"
+      },
+      "ApprovalIdIn": { "type": "string", "pattern": "^[0-9a-f]{16}$" },
+      "AssistantRun": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "assistant",
+            "title": "Type",
+            "default": "assistant"
+          },
+          "conversation_id": { "type": "string", "format": "uuid", "title": "Conversation Id" },
+          "message": { "type": "string", "title": "Message" },
+          "attachments": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          },
+          "new_session": { "type": "boolean", "title": "New Session", "default": false }
+        },
+        "type": "object",
+        "required": ["conversation_id", "message"],
+        "title": "AssistantRun"
+      },
+      "AttachmentKind": {
+        "type": "string",
+        "enum": ["pdf", "png", "jpeg", "gif", "webp", "markdown", "text", "csv"],
+        "title": "AttachmentKind"
+      },
+      "AttachmentOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "kind": { "$ref": "#/components/schemas/AttachmentKind" },
+          "size_bytes": { "type": "integer", "title": "Size Bytes" }
+        },
+        "type": "object",
+        "required": ["id", "kind", "size_bytes"],
+        "title": "AttachmentOut"
+      },
+      "AuditRun-Input": {
+        "properties": {
+          "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
+          "repo": { "type": "string", "title": "Repo" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo"],
+        "title": "AuditRun"
+      },
+      "AuditRun-Output": {
+        "properties": {
+          "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
+          "repo": { "type": "string", "title": "Repo" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo"],
+        "title": "AuditRun"
+      },
+      "ChoiceAnswerIn": {
+        "properties": {
+          "kind": { "type": "string", "const": "choice", "title": "Kind" },
+          "labels": {
+            "items": { "$ref": "#/components/schemas/NoNulText" },
+            "type": "array",
+            "title": "Labels"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "labels"],
+        "title": "ChoiceAnswerIn"
+      },
+      "ChoiceAnswerOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "choice", "title": "Kind" },
+          "labels": { "items": { "type": "string" }, "type": "array", "title": "Labels" }
+        },
+        "type": "object",
+        "required": ["kind", "labels"],
+        "title": "ChoiceAnswerOut"
+      },
+      "ConversationRunOut": {
+        "properties": {
+          "conversation_id": { "type": "string", "format": "uuid", "title": "Conversation Id" },
+          "run": { "$ref": "#/components/schemas/RunOut" },
+          "new_session": { "type": "boolean", "title": "New Session" }
+        },
+        "type": "object",
+        "required": ["conversation_id", "run", "new_session"],
+        "title": "ConversationRunOut"
+      },
+      "CorrectionRef-Input": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/SentryIssue-Input" },
+          { "$ref": "#/components/schemas/GithubIssue-Input" },
+          { "$ref": "#/components/schemas/DependabotPr-Input" }
+        ]
+      },
+      "CorrectionRef-Output": {
+        "anyOf": [
+          { "$ref": "#/components/schemas/SentryIssue-Output" },
+          { "$ref": "#/components/schemas/GithubIssue-Output" },
+          { "$ref": "#/components/schemas/DependabotPr-Output" }
+        ]
+      },
+      "CorrectionRun-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "correction",
+            "title": "Type",
+            "default": "correction"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "slug": { "type": "string", "title": "Slug" },
+          "refs": {
+            "items": { "$ref": "#/components/schemas/CorrectionRef-Input" },
+            "type": "array",
+            "title": "Refs"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "slug", "refs"],
+        "title": "CorrectionRun"
+      },
+      "CorrectionRun-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "correction",
+            "title": "Type",
+            "default": "correction"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "slug": { "type": "string", "title": "Slug" },
+          "refs": {
+            "items": { "$ref": "#/components/schemas/CorrectionRef-Output" },
+            "type": "array",
+            "title": "Refs"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "slug", "refs"],
+        "title": "CorrectionRun"
+      },
+      "DailyReviewJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "daily_review",
+            "title": "Type",
+            "default": "daily_review"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DailyReviewJob"
+      },
+      "DailyReviewJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "daily_review",
+            "title": "Type",
+            "default": "daily_review"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "title": "DailyReviewJob"
+      },
+      "Decision": { "type": "string", "enum": ["approve", "deny"], "title": "Decision" },
+      "DecisionEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "decision", "title": "Kind" },
+          "approval_id": { "type": "string", "title": "Approval Id" },
+          "decision": { "$ref": "#/components/schemas/Decision" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "approval_id", "decision", "at"],
+        "title": "DecisionEventOut",
+        "description": "Sans `tool_call_id` : l'`approval_id` désigne l'accord tranché, comme `ApprovalEventOut`."
+      },
+      "DecisionIn": {
+        "properties": {
+          "approval_id": { "$ref": "#/components/schemas/ApprovalIdIn" },
+          "decision": { "$ref": "#/components/schemas/Decision" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["approval_id", "decision"],
+        "title": "DecisionIn",
+        "description": "`approval_id` fige l'accord décidé : une décision tardive ne vaut jamais pour le suivant."
+      },
+      "DependabotPr-Input": {
+        "properties": {
+          "kind": { "type": "string", "const": "dependabot_pr", "title": "Kind" },
+          "number": { "type": "integer", "title": "Number" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "number"],
+        "title": "DependabotPr"
+      },
+      "DependabotPr-Output": {
+        "properties": {
+          "kind": { "type": "string", "const": "dependabot_pr", "title": "Kind" },
+          "number": { "type": "integer", "title": "Number" }
+        },
+        "type": "object",
+        "required": ["kind", "number"],
+        "title": "DependabotPr"
+      },
+      "DocumentKind": {
+        "type": "string",
+        "enum": ["brainstorm", "architecture", "design", "production", "versions"],
+        "title": "DocumentKind",
+        "description": "Document de projet que le créateur de specs écrit par son skill `<valeur>-doc`."
+      },
+      "DocumentRun-Input": {
+        "properties": {
+          "type": { "type": "string", "const": "document", "title": "Type", "default": "document" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "document": { "$ref": "#/components/schemas/DocumentKind" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "instructions": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Instructions"
+          },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "feature", "document"],
+        "title": "DocumentRun"
+      },
+      "DocumentRun-Output": {
+        "properties": {
+          "type": { "type": "string", "const": "document", "title": "Type", "default": "document" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "document": { "$ref": "#/components/schemas/DocumentKind" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "instructions": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Instructions"
+          },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "feature", "document"],
+        "title": "DocumentRun"
+      },
+      "EnrichCompanyJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "enrich_company",
+            "title": "Type",
+            "default": "enrich_company"
+          },
+          "company_id": { "type": "string", "title": "Company Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["company_id"],
+        "title": "EnrichCompanyJob"
+      },
+      "EnrichCompanyJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "enrich_company",
+            "title": "Type",
+            "default": "enrich_company"
+          },
+          "company_id": { "type": "string", "title": "Company Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["company_id"],
+        "title": "EnrichCompanyJob"
+      },
+      "EntityAction": { "type": "string", "enum": ["created", "updated"], "title": "EntityAction" },
+      "EntityEventOut": {
+        "properties": {
+          "entity": { "type": "string", "title": "Entity" },
+          "id": { "type": "string", "title": "Id" },
+          "action": { "$ref": "#/components/schemas/EntityAction" },
+          "kind": { "type": "string", "const": "entity", "title": "Kind" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["entity", "id", "action", "kind", "at"],
+        "title": "EntityEventOut"
+      },
+      "EntityOut": {
+        "properties": {
+          "entity": { "type": "string", "title": "Entity" },
+          "id": { "type": "string", "title": "Id" },
+          "action": { "$ref": "#/components/schemas/EntityAction" }
+        },
+        "type": "object",
+        "required": ["entity", "id", "action"],
+        "title": "EntityOut",
+        "description": "Entité écrite dans l'app par un job : type et identifiant, aucun libellé."
+      },
+      "ErrorCode": {
+        "type": "string",
+        "enum": [
+          "card_busy",
+          "branch_busy",
+          "pull_request_open",
+          "pull_request_closed",
+          "branch_exists",
+          "conversation_busy",
+          "conversation_not_found",
+          "idempotency_conflict",
+          "run_not_found",
+          "brainstorm_not_found",
+          "attachment_not_found",
+          "not_waiting",
+          "not_an_approval",
+          "not_a_question",
+          "stale_approval",
+          "not_retryable",
+          "not_retouchable",
+          "not_abandonable",
+          "state_changed",
+          "attachment_too_large",
+          "attachment_type_refused",
+          "attachment_unavailable",
+          "image_limit_reached",
+          "run_not_running",
+          "transcription_too_large",
+          "transcription_format_refused",
+          "transcription_unavailable",
+          "transcription_failed",
+          "internal_error",
+          "repo_not_piloted",
+          "github_unavailable",
+          "config_repo_unavailable",
+          "quota_guard",
+          "unauthorized",
+          "forbidden",
+          "not_found",
+          "method_not_allowed",
+          "unprocessable_content",
+          "bad_gateway",
+          "http_error"
+        ]
+      },
+      "ErrorOut": {
+        "properties": {
+          "code": { "$ref": "#/components/schemas/ErrorCode" },
+          "request_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": ["code", "request_id"],
+        "title": "ErrorOut"
+      },
+      "FailureReason": {
+        "type": "string",
+        "enum": [
+          "session_error",
+          "authentication_lost",
+          "settings_refused",
+          "no_outcome",
+          "worker_lost",
+          "internal_error",
+          "github_unavailable",
+          "repo_not_piloted",
+          "workspace_error",
+          "push_failed",
+          "spec_unreadable",
+          "pr_failed",
+          "finalize_incomplete",
+          "correction_incomplete",
+          "implementation_incomplete",
+          "specs_incomplete",
+          "document_incomplete",
+          "quick_spec_incomplete",
+          "scanner_failed",
+          "findings_unreadable",
+          "quota_exhausted",
+          "screened",
+          "screening_unavailable",
+          "transcript_lost"
+        ],
+        "title": "FailureReason"
+      },
+      "FeatureOut": {
+        "properties": {
+          "section": { "$ref": "#/components/schemas/FeatureSection" },
+          "number": { "type": "integer", "title": "Number" },
+          "title": { "type": "string", "title": "Title" },
+          "slug": { "type": "string", "title": "Slug" }
+        },
+        "type": "object",
+        "required": ["section", "number", "title", "slug"],
+        "title": "FeatureOut",
+        "description": "`title` est ce que l'admin renvoie dans `feature` ; la section lève l'ambiguïté du numéro."
+      },
+      "FeatureSection": {
+        "type": "string",
+        "enum": ["mvp", "post_mvp"],
+        "title": "FeatureSection"
+      },
+      "FinalizeRun-Input": {
+        "properties": {
+          "type": { "type": "string", "const": "finalize", "title": "Type", "default": "finalize" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "feature_slug"],
+        "title": "FinalizeRun"
+      },
+      "FinalizeRun-Output": {
+        "properties": {
+          "type": { "type": "string", "const": "finalize", "title": "Type", "default": "finalize" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "feature_slug"],
+        "title": "FinalizeRun"
+      },
+      "FindingCategory": {
+        "type": "string",
+        "enum": ["security", "dependency", "quality", "tests", "docs", "feature"],
+        "title": "FindingCategory"
+      },
+      "FindingEventOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "severity": { "$ref": "#/components/schemas/FindingSeverity" },
+          "category": { "$ref": "#/components/schemas/FindingCategory" },
+          "title": { "type": "string", "title": "Title" },
+          "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
+          "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "kind": { "type": "string", "const": "finding", "title": "Kind" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["id", "severity", "category", "title", "path", "line", "kind", "at"],
+        "title": "FindingEventOut"
+      },
+      "FindingOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "severity": { "$ref": "#/components/schemas/FindingSeverity" },
+          "category": { "$ref": "#/components/schemas/FindingCategory" },
+          "title": { "type": "string", "title": "Title" },
+          "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
+          "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "detail": { "type": "string", "title": "Detail" },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" }
+        },
+        "type": "object",
+        "required": ["id", "severity", "category", "title", "path", "line", "detail", "created_at"],
+        "title": "FindingOut"
+      },
+      "FindingSeverity": {
+        "type": "string",
+        "enum": ["critical", "high", "medium", "low"],
+        "title": "FindingSeverity"
+      },
+      "FollowUpIn": {
+        "properties": {
+          "message": { "$ref": "#/components/schemas/FollowUpMessageIn" },
+          "idempotency_key": { "$ref": "#/components/schemas/IdempotencyKeyIn" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["message", "idempotency_key"],
+        "title": "FollowUpIn",
+        "description": "Message du propriétaire à un run terminé : retouche ou relance, selon son état."
+      },
+      "FollowUpMessageIn": { "type": "string" },
+      "GithubIssue-Input": {
+        "properties": {
+          "kind": { "type": "string", "const": "github_issue", "title": "Kind" },
+          "number": { "type": "integer", "title": "Number" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "number"],
+        "title": "GithubIssue"
+      },
+      "GithubIssue-Output": {
+        "properties": {
+          "kind": { "type": "string", "const": "github_issue", "title": "Kind" },
+          "number": { "type": "integer", "title": "Number" }
+        },
+        "type": "object",
+        "required": ["kind", "number"],
+        "title": "GithubIssue"
+      },
+      "GithubTokenOut": {
+        "properties": {
+          "token": { "type": "string", "format": "password", "title": "Token", "writeOnly": true },
+          "expires_at": { "type": "string", "format": "date-time", "title": "Expires At" },
+          "repositories": {
+            "items": { "type": "string" },
+            "type": "array",
+            "title": "Repositories"
+          },
+          "git_name": { "type": "string", "title": "Git Name" },
+          "git_email": { "type": "string", "title": "Git Email" }
+        },
+        "type": "object",
+        "required": ["token", "expires_at", "repositories", "git_name", "git_email"],
+        "title": "GithubTokenOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": { "$ref": "#/components/schemas/ValidationError" },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthDownOut": {
+        "properties": {
+          "status": { "type": "string", "const": "down", "title": "Status" },
+          "stopped": { "items": { "type": "string" }, "type": "array", "title": "Stopped" }
+        },
+        "type": "object",
+        "required": ["status", "stopped"],
+        "title": "HealthDownOut"
+      },
+      "HealthOut": {
+        "properties": { "status": { "type": "string", "const": "ok", "title": "Status" } },
+        "type": "object",
+        "required": ["status"],
+        "title": "HealthOut"
+      },
+      "IdempotencyKeyIn": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$" },
+      "ImageEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "image", "title": "Kind" },
+          "at": { "type": "string", "format": "date-time", "title": "At" },
+          "attachment_id": { "type": "string", "format": "uuid", "title": "Attachment Id" },
+          "caption": { "type": "string", "title": "Caption" },
+          "media_type": { "type": "string", "title": "Media Type" }
+        },
+        "type": "object",
+        "required": ["kind", "at", "attachment_id", "caption", "media_type"],
+        "title": "ImageEventOut",
+        "description": "La référence de la pièce, jamais son contenu."
+      },
+      "ImplementationRun-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "implementation",
+            "title": "Type",
+            "default": "implementation"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "subproject": { "type": "string", "title": "Subproject" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "feature_slug", "subproject"],
+        "title": "ImplementationRun"
+      },
+      "ImplementationRun-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "implementation",
+            "title": "Type",
+            "default": "implementation"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "subproject": { "type": "string", "title": "Subproject" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "feature_slug", "subproject"],
+        "title": "ImplementationRun"
+      },
+      "LaunchableRunRequestBody": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/ImplementationRun-Input" },
+          { "$ref": "#/components/schemas/SpecsRun-Input" },
+          { "$ref": "#/components/schemas/DocumentRun-Input" },
+          { "$ref": "#/components/schemas/QuickSpecRun-Input" },
+          { "$ref": "#/components/schemas/FinalizeRun-Input" },
+          { "$ref": "#/components/schemas/AuditRun-Input" },
+          { "$ref": "#/components/schemas/CorrectionRun-Input" },
+          { "$ref": "#/components/schemas/SourceLeadsJob-Input" },
+          { "$ref": "#/components/schemas/AddLeadJob-Input" },
+          { "$ref": "#/components/schemas/EnrichCompanyJob-Input" },
+          { "$ref": "#/components/schemas/QualifyLeadJob-Input" },
+          { "$ref": "#/components/schemas/PrefillLegalEntityJob-Input" },
+          { "$ref": "#/components/schemas/DailyReviewJob-Input" },
+          { "$ref": "#/components/schemas/WeeklyReviewJob-Input" }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "add_lead": "#/components/schemas/AddLeadJob-Input",
+            "audit": "#/components/schemas/AuditRun-Input",
+            "correction": "#/components/schemas/CorrectionRun-Input",
+            "daily_review": "#/components/schemas/DailyReviewJob-Input",
+            "document": "#/components/schemas/DocumentRun-Input",
+            "enrich_company": "#/components/schemas/EnrichCompanyJob-Input",
+            "finalize": "#/components/schemas/FinalizeRun-Input",
+            "implementation": "#/components/schemas/ImplementationRun-Input",
+            "prefill_legal_entity": "#/components/schemas/PrefillLegalEntityJob-Input",
+            "qualify_lead": "#/components/schemas/QualifyLeadJob-Input",
+            "quick_spec": "#/components/schemas/QuickSpecRun-Input",
+            "source_leads": "#/components/schemas/SourceLeadsJob-Input",
+            "specs": "#/components/schemas/SpecsRun-Input",
+            "weekly_review": "#/components/schemas/WeeklyReviewJob-Input"
+          }
+        }
+      },
+      "MessageIn": {
+        "properties": {
+          "attachments": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Attachments",
+            "default": []
+          },
+          "message": { "type": "string", "pattern": "^[^\\x00]*$", "title": "Message" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          },
+          "idempotency_key": { "$ref": "#/components/schemas/IdempotencyKeyIn" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["message", "idempotency_key"],
+        "title": "MessageIn",
+        "description": "Aucune borne de longueur : le message d'un tour est libre (spec de la conversation)."
+      },
+      "Model": {
+        "type": "string",
+        "enum": ["fable", "opus", "sonnet", "haiku"],
+        "title": "Model",
+        "description": "Alias de famille résolu par le CLI ; `[1m]`, `opusplan` et `best` restent dehors."
+      },
+      "NoNulText": { "type": "string", "pattern": "^[^\\x00]*$" },
+      "PrefillLegalEntityJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "prefill_legal_entity",
+            "title": "Type",
+            "default": "prefill_legal_entity"
+          },
+          "company_id": { "type": "string", "title": "Company Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["company_id"],
+        "title": "PrefillLegalEntityJob"
+      },
+      "PrefillLegalEntityJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "prefill_legal_entity",
+            "title": "Type",
+            "default": "prefill_legal_entity"
+          },
+          "company_id": { "type": "string", "title": "Company Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["company_id"],
+        "title": "PrefillLegalEntityJob"
+      },
+      "ProducedSpecOut": {
+        "properties": {
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "subproject": { "type": "string", "title": "Subproject" },
+          "slug": { "type": "string", "title": "Slug" },
+          "title": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Title" },
+          "goal": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Goal" },
+          "depends_on": { "items": { "type": "string" }, "type": "array", "title": "Depends On" },
+          "spec_path": { "type": "string", "title": "Spec Path" },
+          "plan_path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Plan Path" }
+        },
+        "type": "object",
+        "required": [
+          "feature_slug",
+          "subproject",
+          "slug",
+          "title",
+          "goal",
+          "depends_on",
+          "spec_path",
+          "plan_path"
+        ],
+        "title": "ProducedSpecOut",
+        "description": "Sub-project produit : `subproject` se passe tel quel à un `ImplementationRun`."
+      },
+      "QualifyLeadJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "qualify_lead",
+            "title": "Type",
+            "default": "qualify_lead"
+          },
+          "lead_id": { "type": "string", "title": "Lead Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["lead_id"],
+        "title": "QualifyLeadJob"
+      },
+      "QualifyLeadJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "qualify_lead",
+            "title": "Type",
+            "default": "qualify_lead"
+          },
+          "lead_id": { "type": "string", "title": "Lead Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["lead_id"],
+        "title": "QualifyLeadJob"
+      },
+      "QuestionEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "question", "title": "Kind" },
+          "questions": {
+            "items": { "$ref": "#/components/schemas/QuestionItemOut" },
+            "type": "array",
+            "title": "Questions"
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "questions", "at"],
+        "title": "QuestionEventOut"
+      },
+      "QuestionItemOut": {
+        "properties": {
+          "question": { "type": "string", "title": "Question" },
+          "header": { "type": "string", "title": "Header" },
+          "options": {
+            "items": { "$ref": "#/components/schemas/QuestionOptionOut" },
+            "type": "array",
+            "title": "Options"
+          },
+          "multi_select": { "type": "boolean", "title": "Multi Select" }
+        },
+        "type": "object",
+        "required": ["question", "header", "options", "multi_select"],
+        "title": "QuestionItemOut"
+      },
+      "QuestionOptionOut": {
+        "properties": {
+          "label": { "type": "string", "title": "Label" },
+          "description": { "type": "string", "title": "Description" }
+        },
+        "type": "object",
+        "required": ["label", "description"],
+        "title": "QuestionOptionOut"
+      },
+      "QuickSpecRun-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "quick_spec",
+            "title": "Type",
+            "default": "quick_spec"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "slug": { "type": "string", "title": "Slug" },
+          "instructions": { "type": "string", "title": "Instructions" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "feature", "slug", "instructions"],
+        "title": "QuickSpecRun"
+      },
+      "QuickSpecRun-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "quick_spec",
+            "title": "Type",
+            "default": "quick_spec"
+          },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "slug": { "type": "string", "title": "Slug" },
+          "instructions": { "type": "string", "title": "Instructions" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "feature", "slug", "instructions"],
+        "title": "QuickSpecRun"
+      },
+      "QuotaDeltaOut": {
+        "properties": {
+          "before": {
+            "items": { "$ref": "#/components/schemas/QuotaPointOut" },
+            "type": "array",
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              { "items": { "$ref": "#/components/schemas/QuotaPointOut" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "title": "After"
+          }
+        },
+        "type": "object",
+        "required": ["before", "after"],
+        "title": "QuotaDeltaOut",
+        "description": "Relevés de départ et d'arrivée ; `after` est nul tant que le run n'a pas d'issue."
+      },
+      "QuotaPointOut": {
+        "properties": {
+          "window": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Window" },
+          "utilization": {
+            "anyOf": [{ "type": "number" }, { "type": "null" }],
+            "title": "Utilization"
+          },
+          "resets_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Resets At"
+          },
+          "observed_at": { "type": "string", "format": "date-time", "title": "Observed At" }
+        },
+        "type": "object",
+        "required": ["window", "utilization", "resets_at", "observed_at"],
+        "title": "QuotaPointOut",
+        "description": "Valeurs de quota seules : aucun contenu du run."
+      },
+      "QuotaRefusedOut": {
+        "properties": {
+          "code": { "type": "string", "const": "quota_guard", "title": "Code" },
+          "window": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Window" },
+          "resets_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Resets At"
+          },
+          "request_id": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": ["code", "window", "resets_at", "request_id"],
+        "title": "QuotaRefusedOut",
+        "description": "Sans `window` ni `resets_at`, la garde est en mode conservateur."
+      },
+      "RunCreate": {
+        "properties": {
+          "request": { "$ref": "#/components/schemas/LaunchableRunRequestBody" },
+          "card_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Card Id"
+          },
+          "idempotency_key": { "$ref": "#/components/schemas/IdempotencyKeyIn" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["request", "idempotency_key"],
+        "title": "RunCreate"
+      },
+      "RunEventOut": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/StatusEventOut" },
+          { "$ref": "#/components/schemas/TextEventOut" },
+          { "$ref": "#/components/schemas/QuestionEventOut" },
+          { "$ref": "#/components/schemas/ApprovalEventOut" },
+          { "$ref": "#/components/schemas/AnswerEventOut" },
+          { "$ref": "#/components/schemas/DecisionEventOut" },
+          { "$ref": "#/components/schemas/FindingEventOut" },
+          { "$ref": "#/components/schemas/ToolEventOut" },
+          { "$ref": "#/components/schemas/EntityEventOut" },
+          { "$ref": "#/components/schemas/ImageEventOut" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "answer": "#/components/schemas/AnswerEventOut",
+            "approval": "#/components/schemas/ApprovalEventOut",
+            "decision": "#/components/schemas/DecisionEventOut",
+            "entity": "#/components/schemas/EntityEventOut",
+            "finding": "#/components/schemas/FindingEventOut",
+            "image": "#/components/schemas/ImageEventOut",
+            "question": "#/components/schemas/QuestionEventOut",
+            "status": "#/components/schemas/StatusEventOut",
+            "text": "#/components/schemas/TextEventOut",
+            "tool": "#/components/schemas/ToolEventOut"
+          }
+        }
+      },
+      "RunOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "status": { "$ref": "#/components/schemas/RunStatus" },
+          "failure_reason": {
+            "anyOf": [{ "$ref": "#/components/schemas/FailureReason" }, { "type": "null" }]
+          },
+          "pr_url": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Pr Url" },
+          "worker": { "$ref": "#/components/schemas/Worker" },
+          "card_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Card Id"
+          },
+          "parent_run_id": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Parent Run Id"
+          },
+          "request": { "$ref": "#/components/schemas/RunRequestBody" },
+          "question": {
+            "anyOf": [{ "$ref": "#/components/schemas/WaitingQuestionOut" }, { "type": "null" }]
+          },
+          "approval": {
+            "anyOf": [{ "$ref": "#/components/schemas/WaitingApprovalOut" }, { "type": "null" }]
+          },
+          "abandoned_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Abandoned At"
+          },
+          "quota_resets_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Quota Resets At"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "cost": { "type": "string", "title": "Cost" },
+          "quota_delta": {
+            "anyOf": [{ "$ref": "#/components/schemas/QuotaDeltaOut" }, { "type": "null" }]
+          },
+          "summary": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Summary" },
+          "entities": {
+            "items": { "$ref": "#/components/schemas/EntityOut" },
+            "type": "array",
+            "title": "Entities"
+          },
+          "produced_specs": {
+            "anyOf": [
+              { "items": { "$ref": "#/components/schemas/ProducedSpecOut" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "title": "Produced Specs"
+          },
+          "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
+          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "failure_reason",
+          "pr_url",
+          "worker",
+          "card_id",
+          "parent_run_id",
+          "request",
+          "question",
+          "approval",
+          "abandoned_at",
+          "quota_resets_at",
+          "model",
+          "cost",
+          "quota_delta",
+          "summary",
+          "entities",
+          "produced_specs",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "RunOut",
+        "description": "Ni `job_id`, `idempotency_key` ni `session_id` : internes à agent-os."
+      },
+      "RunPage": {
+        "properties": {
+          "items": {
+            "items": { "$ref": "#/components/schemas/RunOut" },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_before": {
+            "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }],
+            "title": "Next Before"
+          }
+        },
+        "type": "object",
+        "required": ["items", "next_before"],
+        "title": "RunPage"
+      },
+      "RunRequestBody": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/ImplementationRun-Output" },
+          { "$ref": "#/components/schemas/SpecsRun-Output" },
+          { "$ref": "#/components/schemas/DocumentRun-Output" },
+          { "$ref": "#/components/schemas/QuickSpecRun-Output" },
+          { "$ref": "#/components/schemas/FinalizeRun-Output" },
+          { "$ref": "#/components/schemas/AuditRun-Output" },
+          { "$ref": "#/components/schemas/CorrectionRun-Output" },
+          { "$ref": "#/components/schemas/SourceLeadsJob-Output" },
+          { "$ref": "#/components/schemas/AddLeadJob-Output" },
+          { "$ref": "#/components/schemas/EnrichCompanyJob-Output" },
+          { "$ref": "#/components/schemas/QualifyLeadJob-Output" },
+          { "$ref": "#/components/schemas/PrefillLegalEntityJob-Output" },
+          { "$ref": "#/components/schemas/DailyReviewJob-Output" },
+          { "$ref": "#/components/schemas/WeeklyReviewJob-Output" },
+          { "$ref": "#/components/schemas/AssistantRun" }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "add_lead": "#/components/schemas/AddLeadJob-Output",
+            "assistant": "#/components/schemas/AssistantRun",
+            "audit": "#/components/schemas/AuditRun-Output",
+            "correction": "#/components/schemas/CorrectionRun-Output",
+            "daily_review": "#/components/schemas/DailyReviewJob-Output",
+            "document": "#/components/schemas/DocumentRun-Output",
+            "enrich_company": "#/components/schemas/EnrichCompanyJob-Output",
+            "finalize": "#/components/schemas/FinalizeRun-Output",
+            "implementation": "#/components/schemas/ImplementationRun-Output",
+            "prefill_legal_entity": "#/components/schemas/PrefillLegalEntityJob-Output",
+            "qualify_lead": "#/components/schemas/QualifyLeadJob-Output",
+            "quick_spec": "#/components/schemas/QuickSpecRun-Output",
+            "source_leads": "#/components/schemas/SourceLeadsJob-Output",
+            "specs": "#/components/schemas/SpecsRun-Output",
+            "weekly_review": "#/components/schemas/WeeklyReviewJob-Output"
+          }
+        }
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": ["queued", "running", "waiting", "done", "failed", "interrupted"],
+        "title": "RunStatus"
+      },
+      "SentryIssue-Input": {
+        "properties": {
+          "kind": { "type": "string", "const": "sentry_issue", "title": "Kind" },
+          "short_id": { "type": "string", "title": "Short Id" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "short_id"],
+        "title": "SentryIssue"
+      },
+      "SentryIssue-Output": {
+        "properties": {
+          "kind": { "type": "string", "const": "sentry_issue", "title": "Kind" },
+          "short_id": { "type": "string", "title": "Short Id" }
+        },
+        "type": "object",
+        "required": ["kind", "short_id"],
+        "title": "SentryIssue"
+      },
+      "SourceLeadsJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "source_leads",
+            "title": "Type",
+            "default": "source_leads"
+          },
+          "focus": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Focus" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SourceLeadsJob"
+      },
+      "SourceLeadsJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "source_leads",
+            "title": "Type",
+            "default": "source_leads"
+          },
+          "focus": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Focus" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "title": "SourceLeadsJob"
+      },
+      "SpecsRun-Input": {
+        "properties": {
+          "type": { "type": "string", "const": "specs", "title": "Type", "default": "specs" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "instructions": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Instructions"
+          },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["repo", "feature"],
+        "title": "SpecsRun"
+      },
+      "SpecsRun-Output": {
+        "properties": {
+          "type": { "type": "string", "const": "specs", "title": "Type", "default": "specs" },
+          "repo": { "type": "string", "title": "Repo" },
+          "feature": { "type": "string", "title": "Feature" },
+          "new_feature": { "type": "boolean", "title": "New Feature", "default": false },
+          "instructions": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Instructions"
+          },
+          "sources": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["repo", "feature"],
+        "title": "SpecsRun"
+      },
+      "StatusEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "status", "title": "Kind" },
+          "status": { "$ref": "#/components/schemas/RunStatus" },
+          "failure_reason": {
+            "anyOf": [{ "$ref": "#/components/schemas/FailureReason" }, { "type": "null" }]
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "status", "failure_reason", "at"],
+        "title": "StatusEventOut"
+      },
+      "StopOut": {
+        "properties": {
+          "outcome": { "$ref": "#/components/schemas/StopOutcomeName" },
+          "status": { "anyOf": [{ "$ref": "#/components/schemas/RunStatus" }, { "type": "null" }] }
+        },
+        "type": "object",
+        "required": ["outcome", "status"],
+        "title": "StopOut",
+        "description": "`status` : l'état final d'un run déjà terminé, aucun pour les autres issues."
+      },
+      "StopOutcomeName": {
+        "type": "string",
+        "enum": ["interrupted", "abort_requested", "already_finished"]
+      },
+      "TextAnswerIn": {
+        "properties": {
+          "kind": { "type": "string", "const": "text", "title": "Kind" },
+          "text": { "$ref": "#/components/schemas/NoNulText" }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["kind", "text"],
+        "title": "TextAnswerIn"
+      },
+      "TextAnswerOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "text", "title": "Kind" },
+          "text": { "type": "string", "title": "Text" }
+        },
+        "type": "object",
+        "required": ["kind", "text"],
+        "title": "TextAnswerOut"
+      },
+      "TextEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "text", "title": "Kind" },
+          "text": { "type": "string", "title": "Text" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "text", "at"],
+        "title": "TextEventOut"
+      },
+      "ThinkingLevel": {
+        "type": "string",
+        "enum": ["low", "medium", "high", "xhigh", "max"],
+        "title": "ThinkingLevel",
+        "description": "Niveaux d'effort d'ai-kit ; `minimal` est écarté, ai-kit le ramène à `low`."
+      },
+      "ToolEventOut": {
+        "properties": {
+          "tool_call_id": { "type": "string", "title": "Tool Call Id" },
+          "name": { "type": "string", "title": "Name" },
+          "phase": { "$ref": "#/components/schemas/ToolPhase" },
+          "is_error": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Is Error" },
+          "kind": { "type": "string", "const": "tool", "title": "Kind" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["tool_call_id", "name", "phase", "is_error", "kind", "at"],
+        "title": "ToolEventOut",
+        "description": "Ni arguments ni résultat : ils portent des données de leads."
+      },
+      "ToolPhase": { "type": "string", "enum": ["started", "finished"], "title": "ToolPhase" },
+      "TranscriptionOut": {
+        "properties": { "text": { "type": "string", "title": "Text" } },
+        "type": "object",
+        "required": ["text"],
+        "title": "TranscriptionOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": { "anyOf": [{ "type": "string" }, { "type": "integer" }] },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": { "type": "string", "title": "Message" },
+          "type": { "type": "string", "title": "Error Type" },
+          "input": { "title": "Input" },
+          "ctx": { "type": "object", "title": "Context" }
+        },
+        "type": "object",
+        "required": ["loc", "msg", "type"],
+        "title": "ValidationError"
+      },
+      "WaitingApprovalOut": {
+        "properties": {
+          "approval_id": { "type": "string", "title": "Approval Id" },
+          "tool_name": { "type": "string", "title": "Tool Name" },
+          "arguments": { "type": "string", "title": "Arguments" },
+          "decision_reason": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Decision Reason"
+          },
+          "blocked_path": {
+            "anyOf": [{ "type": "string" }, { "type": "null" }],
+            "title": "Blocked Path"
+          },
+          "asked_at": { "type": "string", "format": "date-time", "title": "Asked At" }
+        },
+        "type": "object",
+        "required": [
+          "approval_id",
+          "tool_name",
+          "arguments",
+          "decision_reason",
+          "blocked_path",
+          "asked_at"
+        ],
+        "title": "WaitingApprovalOut"
+      },
+      "WaitingQuestionOut": {
+        "properties": {
+          "questions": {
+            "items": { "$ref": "#/components/schemas/QuestionItemOut" },
+            "type": "array",
+            "title": "Questions"
+          },
+          "asked_at": { "type": "string", "format": "date-time", "title": "Asked At" }
+        },
+        "type": "object",
+        "required": ["questions", "asked_at"],
+        "title": "WaitingQuestionOut"
+      },
+      "WeeklyReviewJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "weekly_review",
+            "title": "Type",
+            "default": "weekly_review"
+          },
+          "friday": {
+            "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+            "title": "Friday"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WeeklyReviewJob"
+      },
+      "WeeklyReviewJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "weekly_review",
+            "title": "Type",
+            "default": "weekly_review"
+          },
+          "friday": {
+            "anyOf": [{ "type": "string", "format": "date" }, { "type": "null" }],
+            "title": "Friday"
+          },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "title": "WeeklyReviewJob"
+      },
+      "Worker": { "type": "string", "enum": ["dev", "contenu", "assistant"], "title": "Worker" }
+    },
+    "securitySchemes": { "HTTPBearer": { "type": "http", "scheme": "bearer" } }
+  }
+}

@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
+import Link from "next/link"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
@@ -6,12 +7,17 @@ import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { IconComponent } from "@/lib/icons"
 
-// Au-delà de MAX_VISIBLE, un « +N », partout en affichage (docs/DESIGN.md § Arbitrages). Une vue
-// détail, faite pour tout montrer, passe `max={Infinity}`.
+// Trois badges et le « +N » tiennent sur deux rangées ; une vue détail passe `max={Infinity}`.
 const MAX_VISIBLE = 3
 
+export interface LinkedBadge {
+  key: string
+  label: string
+  href: ComponentProps<typeof Link>["href"] | null
+}
+
 interface Props {
-  labels: readonly string[]
+  labels: readonly (string | LinkedBadge)[]
   // Complète l'aria-label du « +N » : « Voir les secteurs supplémentaires : … ».
   noun: string
   max?: number
@@ -28,14 +34,25 @@ export function BadgeList({
   icons,
 }: Props) {
   if (labels.length === 0) return empty
-  const shown = labels.slice(0, max)
-  const hidden = labels.slice(max)
+  const items = labels.map((item) =>
+    typeof item === "string" ? { key: item, label: item, href: null } : item,
+  )
+  const shown = items.slice(0, max)
+  const hidden = items.slice(max).map((item) => item.label)
 
   return (
     <div className="flex flex-wrap gap-1">
-      {shown.map((label) => (
-        <EnumBadge key={label} label={label} icon={icons?.[label] ?? null} />
-      ))}
+      {shown.map(({ key, label, href }) =>
+        href ? (
+          <Badge key={key} variant="secondary" asChild>
+            <Link href={href} prefetch={false}>
+              {label}
+            </Link>
+          </Badge>
+        ) : (
+          <EnumBadge key={key} label={label} icon={icons?.[label] ?? null} />
+        ),
+      )}
       {hidden.length > 0 ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -48,7 +65,7 @@ export function BadgeList({
               </button>
             </Badge>
           </TooltipTrigger>
-          <TooltipContent>{labels.join(" · ")}</TooltipContent>
+          <TooltipContent>{hidden.join(" · ")}</TooltipContent>
         </Tooltip>
       ) : null}
     </div>

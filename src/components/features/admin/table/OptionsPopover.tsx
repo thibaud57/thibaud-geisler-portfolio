@@ -3,6 +3,7 @@
 import { Fragment } from "react"
 import type { LucideIcon } from "lucide-react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -60,7 +61,7 @@ export function OptionsPopover({
             plus que le gap qui la précède. */}
         <Button type="button" variant="outline" size="sm" className={cn(count > 0 && "pr-1.5")}>
           <Icon aria-hidden data-icon="inline-start" />
-          {label}
+          <CompactLabel>{label}</CompactLabel>
           {count > 0 ? (
             <Badge variant="default" className={COUNTER_BADGE_CLASS}>
               {count}

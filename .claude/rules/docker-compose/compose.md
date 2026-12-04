@@ -14,11 +14,14 @@ paths:
 - **Healthcheck obligatoire sur le service app** : Traefik ne route que vers un container `healthy`. Sonder par `node -e "fetch(...)"`, l'image alpine n'embarque pas `curl`. Inutile de poser `start_interval`, Docker l'applique déjà à 5 s pendant le `start_period`
 - **`init: true` et `mem_limit` sur le service app** : Node en PID 1 ne récolte pas les processus orphelins ; sans plafond, l'OOM killer du VPS peut tuer un autre service
 - **Borner les logs** du service app : `logging.driver: json-file` avec `max-size` et `max-file`, Dokploy ne fait aucune rotation
-- **Séparer prod et dev** : `compose.yaml` prod-ready (image tirée de GHCR, aucun port interne exposé, aucun réglage de dev). Tout le service `postgres` de dev (image, volume, healthcheck, port pour un client SQL) vit dans `compose.override.yaml`, chargé automatiquement en local et ignoré par Dokploy
+- **Séparer prod et dev** : `compose.yaml` prod-ready (image buildée par Dokploy depuis le dépôt, nommée en local et jamais poussée, aucun port interne exposé, aucun réglage de dev). Tout le service `postgres` de dev (image, volume, healthcheck, port pour un client SQL) vit dans `compose.override.yaml`, chargé automatiquement en local et ignoré par Dokploy
 - **Profile `validation`** sur le service app dans `compose.override.yaml` : le port 3000 reste libre pour le dev natif, le container ne se lance qu'avec `--profile validation`
+- **Lister les variables du service app** sous `environment:` (`NOM: ${NOM}`, valeurs saisies dans l'onglet Environment du Compose Dokploy) : une variable absente de la liste n'atteint jamais le container. Toute variable lue par `src/env.ts` s'y ajoute
+- **`build:` dans `compose.yaml`** : `context: .`, les `NEXT_PUBLIC_*` en `build.args` (valeurs publiques gravées dans le bundle). Le secret de build (`SENTRY_AUTH_TOKEN`) se déclare au niveau racine par `secrets: <id>: environment: <VARIABLE>` et se monte par `build.secrets`, jamais en `build.args` ni dans `environment:`
 
 ## À éviter
-- Ajouter un **`build:`** à `compose.yaml` : l'image se construit en CI et Dokploy la tire en pull-only (`pull_policy: always`)
+- **`env_file: .env`** sur le service app : l'Environment Dokploy entrerait en entier dans le container, secret de build compris
+- `pull_policy` ou une image de registre (GHCR) dans `compose.yaml` : l'image se builde sur le VPS, rien n'est poussé ni tiré
 - `docker compose down --volumes` sans backup : suppression irréversible des données Postgres
 - `docker volume prune -a` et `docker system prune -a --volumes` : `-a` inclut les volumes nommés inutilisés, donc le volume Postgres de dev dès que son conteneur est arrêté
 
@@ -30,17 +33,27 @@ paths:
 
 ## Exemples
 ```yaml
-# ✅ compose.yaml : image tirée, healthcheck, logs bornés
+# ✅ compose.yaml : build par Dokploy, variables listées, secret de build monté, logs bornés
 services:
   app:
-    image: ghcr.io/<org>/<app>:latest
-    pull_policy: always
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_<NOM>: ${NEXT_PUBLIC_<NOM>}
+      secrets: [build_token]
+    image: <app>
+    environment:
+      DATABASE_URL: ${DATABASE_URL}     # ❌ env_file: .env
     restart: unless-stopped
     init: true
     mem_limit: 1g
     logging:
       driver: json-file
       options: { max-size: "20m", max-file: "5" }
+
+secrets:
+  build_token:
+    environment: BUILD_TOKEN
 
 # ✅ compose.override.yaml : base de dev, montée sur le chemin Postgres 18
 services:

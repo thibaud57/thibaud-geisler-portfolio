@@ -7,15 +7,14 @@ import { findAllInterviewsForAdmin } from "@/server/queries/interviews"
 
 interface Props {
   view: InterviewView
-  initialDetailId?: string
 }
 
-async function InterviewsSection({ view, initialDetailId }: Props) {
+async function InterviewsSection({ view }: Props) {
   const interviews = await findAllInterviewsForAdmin()
-  return <InterviewsTable interviews={interviews} view={view} initialDetailId={initialDetailId} />
+  return <InterviewsTable interviews={interviews} view={view} />
 }
 
-export function InterviewsViewPage({ view, initialDetailId }: Props) {
+export function InterviewsViewPage({ view }: Props) {
   const { title, subtitle } = INTERVIEW_VIEW_PAGES[view]
 
   return (
@@ -25,7 +24,7 @@ export function InterviewsViewPage({ view, initialDetailId }: Props) {
       create={{ href: `${ADMIN_INTERVIEWS_PATH}/nouveau`, label: "Nouvel entretien" }}
       skeletonWidths={interviewSkeletonWidths(view)}
     >
-      <InterviewsSection view={view} initialDetailId={initialDetailId} />
+      <InterviewsSection view={view} />
     </AdminListPage>
   )
 }

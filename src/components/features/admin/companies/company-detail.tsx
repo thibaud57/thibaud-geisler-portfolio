@@ -1,3 +1,7 @@
+import { Building2 } from "lucide-react"
+
+import { JobBadge } from "@/components/features/admin/agents/JobBadge"
+import { runDetailAction } from "@/components/features/admin/agents/use-job-row-actions"
 import {
   headerBadge,
   type DetailContent,
@@ -11,7 +15,9 @@ import {
 import { iconsByLabel } from "@/components/features/admin/table/table-cells"
 import { labelBadge } from "@/components/features/admin/display/badges"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { companyBadges } from "@/components/features/admin/display/record-links"
+import { phoneLine } from "@/components/features/admin/display/ContactLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { signalsSection } from "@/components/features/admin/signals/signal-detail"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -34,7 +40,8 @@ import {
   registrationLabel,
   VAT_REGIME_LABELS,
 } from "@/lib/crm/legal-entities"
-import { ADMIN_LEADS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
+import { ADMIN_CONTACTS_PATH, ADMIN_LEADS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
+import { toContactLink } from "@/lib/crm/contacts"
 import { LEAD_DISPLAY_STATUS_LABELS } from "@/lib/crm/lead-display-status"
 import { toLeadLink } from "@/lib/crm/leads"
 import { formatSiret } from "@/lib/legal/format-siret"
@@ -45,6 +52,7 @@ import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { type SignalItem } from "@/lib/crm/signals"
 import { ZONE_LABELS } from "@/lib/crm/zones"
 import type { AdminCompany } from "@/server/queries/companies"
+import type { LastRun } from "@/lib/agent-jobs/jobs"
 
 export function typeLabels(company: AdminCompany): readonly string[] {
   return company.types.map((type) => COMPANY_TYPE_LABELS[type])
@@ -112,7 +120,7 @@ function legalEntitySection(company: AdminCompany): DetailSection {
         label: LEGAL_ENTITY_FIELD_LABELS.registration,
         value: entity ? registrationLabel(entity) : null,
       },
-      { label: LEGAL_ENTITY_FIELD_LABELS.phone, value: entity?.phone },
+      { label: LEGAL_ENTITY_FIELD_LABELS.phone, value: phoneLine(entity?.phone ?? null) },
       {
         label: LEGAL_ENTITY_FIELD_LABELS.capitalAmount,
         value:
@@ -139,11 +147,19 @@ function legalEntitySection(company: AdminCompany): DetailSection {
   }
 }
 
+interface CompanyRunActions {
+  lastRun: LastRun | null
+  onEnrich: () => void
+  onStop: () => void
+  onOpenThread: () => void
+}
+
 export function buildCompanyDetail(
   company: AdminCompany,
   onEdit: () => void,
   now: Date,
   onOpenSignal: (signal: SignalItem) => void,
+  run: CompanyRunActions,
 ): DetailContent {
   return {
     image: { assetKey: company.logoFilename },
@@ -158,13 +174,15 @@ export function buildCompanyDetail(
         rows: [
           {
             label: COMPANY_FIELD_LABELS.websiteUrl,
-            value: company.websiteUrl ? (
-              <ExternalUrl url={company.websiteUrl} className="wrap-anywhere" />
-            ) : null,
+            value: externalUrlLine(company.websiteUrl),
           },
           {
             label: COMPANY_FIELD_LABELS.zones,
             value: <BadgeList labels={zoneLabels(company)} noun="localités" max={Infinity} />,
+          },
+          {
+            label: COMPANY_FIELD_LABELS.run,
+            value: run.lastRun ? <JobBadge run={run.lastRun} onOpen={run.onOpenThread} /> : null,
           },
         ],
       },
@@ -205,7 +223,11 @@ export function buildCompanyDetail(
             label: COMPANY_FIELD_LABELS.endClients,
             value:
               company.endClients.length > 0 ? (
-                <BadgeList labels={company.endClients} noun="clients" max={Infinity} />
+                <BadgeList
+                  labels={companyBadges(company.endClients)}
+                  noun="clients"
+                  max={Infinity}
+                />
               ) : null,
           },
         ],
@@ -223,6 +245,12 @@ export function buildCompanyDetail(
         ),
       ),
       linksSection(
+        COMPANY_SECTION_TITLES.contacts,
+        company.contacts.map((contact) =>
+          toContactLink(contact, detailHref(ADMIN_CONTACTS_PATH, contact.id)),
+        ),
+      ),
+      linksSection(
         COMPANY_SECTION_TITLES.opportunities,
         companyOpportunities(company).map(({ opportunity, role }) =>
           toOpportunityLink(opportunity, {
@@ -235,5 +263,13 @@ export function buildCompanyDetail(
       ...signalsSection(company.signals, now, onOpenSignal),
     ],
     onEdit,
+    actions: [
+      runDetailAction(run, {
+        key: "enrich",
+        label: "Enrichir",
+        icon: Building2,
+        onClick: run.onEnrich,
+      }),
+    ],
   }
 }

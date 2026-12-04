@@ -20,7 +20,7 @@ paths:
 - Next 15 a cessé de cacher les `GET` par défaut, mais `cacheComponents` prérend tout `GET` sans lecture runtime : `/api/health` sortait `○` (Static) au rapport de build de Next 16.4 avant son `await connection()`
 - `cookies()` / `headers()` de `next/headers` sont async dans les route handlers (hard error Next 16 si sync)
 - Pas de CORS (`docs/ARCHITECTURE.md` § Protection API) : si un client tiers apparaît, centraliser les en-têtes et ne jamais combiner `Access-Control-Allow-Origin: *` avec `Allow-Credentials: true`
-- Le relais SSE post-MVP vers le navigateur (ADR-026, ADR-027) écoute `request.signal` pour libérer le flux et n'`await` pas la boucle dans `start()`
+- Le relais SSE vers le navigateur (ADR-026, ADR-027) passe `request.signal` à la lecture amont, combiné à un `AbortController` que `cancel()` du `ReadableStream` coupe aussi, pour libérer le flux, et n'`await` pas la boucle dans `start()`
 
 ## Exemples
 ```typescript

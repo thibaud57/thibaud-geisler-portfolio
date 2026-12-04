@@ -1,14 +1,28 @@
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import type { ReactNode } from "react"
 import type { Column } from "@/components/features/admin/table/DataTable"
+import { StackedCell } from "@/components/features/admin/table/StackedCell"
 import type { Facet } from "@/lib/admin/facets"
+import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
+import { formatShortInstantDate, formatShortTimeOrNull } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 
-// Fonction et non composant : DataTable ne pose EmptyValue que sur un null reçu, pas sur un élément qui rend null.
+// Fonctions et non composants : DataTable ne pose EmptyValue que sur un null reçu, pas sur un élément qui rend null.
 export function truncatedCell(value: string | null | undefined) {
   if (!value) return null
   return <TruncateTooltip className="block w-full">{value}</TruncateTooltip>
+}
+
+export function stackedLinesCell(lines: StackedLines | null) {
+  return lines ? <StackedCell primary={lines.primary} secondary={lines.secondary} /> : null
+}
+
+export function dateTimeCell(date: Date) {
+  return stackedLinesCell({
+    primary: formatShortInstantDate(date),
+    secondary: formatShortTimeOrNull(date),
+  })
 }
 
 export function hideableColumn<K extends string>(
@@ -24,6 +38,7 @@ export function actionsColumn<T>(cell: (row: T) => ReactNode): Column<T> {
     header: "Actions",
     width: ACTIONS_COLUMN_WIDTH,
     align: "right",
+    rowActions: true,
     cell: (row) => <span className="inline-flex">{cell(row)}</span>,
   }
 }

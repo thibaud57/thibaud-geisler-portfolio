@@ -5,19 +5,18 @@ import type { InterviewView } from "@/lib/crm/interview-views"
 
 export const INTERVIEW_COLUMN_WIDTHS = {
   title: 216,
-  opportunity: 200,
-  side: 144,
-  scheduledAt: 152,
+  side: 184,
+  scheduledAt: 104,
   type: 144,
-  format: 80,
-  status: 72,
+  format: 112,
+  status: 96,
   outcome: 112,
   zone: 104,
   workMode: 96,
-  dailyRate: 80,
-  score: 88,
+  dailyRate: 72,
+  score: 80,
   decision: 152,
-  correspondents: 152,
+  correspondents: 264,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 
@@ -30,7 +29,6 @@ export const INTERVIEW_VIEW_DEFAULT_VISIBLE_COLUMNS: Record<
   readonly InterviewColumnKey[]
 > = {
   "a-venir": [
-    "opportunity",
     "side",
     "scheduledAt",
     "type",
@@ -41,7 +39,6 @@ export const INTERVIEW_VIEW_DEFAULT_VISIBLE_COLUMNS: Record<
     "correspondents",
   ],
   journal: [
-    "opportunity",
     "side",
     "scheduledAt",
     "type",

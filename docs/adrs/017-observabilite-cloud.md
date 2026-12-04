@@ -94,7 +94,7 @@ L'instrumentation vit dans `ai-kit`, via une fonction `setup_telemetry()` que ch
 
 - Les prompts et réponses transitent par un tiers. À proscrire pour `rag-documents` : ce service ne doit pas exporter le contenu de ses documents, seulement des métadonnées de performance. Le contenu suit un réglage par application, éteint par défaut et laissé éteint pour `rag-documents` (ADR-005 d'`ai-kit`)
 - La rétention des niveaux gratuits est courte, ce qui interdit les analyses rétrospectives lointaines
-- Deux fournisseurs cloud de plus dans le registre des traitements
+- Un fournisseur de traces devient destinataire au registre des traitements dès qu'une application en allume le contenu
 
 ---
 

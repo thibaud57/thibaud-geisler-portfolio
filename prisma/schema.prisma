@@ -440,6 +440,7 @@ model Company {
   opportunitiesAsClient       Opportunity[] @relation("OpportunityClient")
 
   signals Signal[]
+  jobRuns CrmJobRun[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -474,6 +475,7 @@ model Person {
   referredOpportunities Opportunity[]       @relation("OpportunityReferrer")
   interviews            Interview[]         @relation("InterviewCorrespondents")
   signals               Signal[]
+  jobRuns               CrmJobRun[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -484,13 +486,18 @@ model Person {
 
 // Le rôle « prospect » d'une personne : ce qui décrit le pipeline, rien de ce qui la décrit elle.
 model Lead {
-  personId String        @id
-  person   Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
-  origin   LeadOrigin
-  status   LeadStatus    @default(NOUVEAU)
-  interest LeadInterest?
-  channel  LeadChannel?
-  score    Int?
+  personId        String        @id
+  person          Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  origin          LeadOrigin
+  status          LeadStatus    @default(NOUVEAU)
+  interest        LeadInterest?
+  channel         LeadChannel?
+  score           Int?
+  // Points par pilier de la grille de qualification, bornés par un CHECK de la migration. Null : non renseigné, distinct du palier 0.
+  budgetPoints    Int?
+  needPoints      Int?
+  authorityPoints Int?
+  fitPoints       Int?
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -621,6 +628,141 @@ model Signal {
   @@schema("freelance")
 }
 
+enum CrmJob {
+  SOURCE_LEADS
+  ADD_LEAD
+  ENRICH_COMPANY
+  QUALIFY_LEAD
+  PREFILL_LEGAL_ENTITY
+  DAILY_REVIEW
+  WEEKLY_REVIEW
+
+  @@schema("freelance")
+}
+
+// Un run terminé ne redevient pas actif : agent-os ne relance (`retry`) que les runs de son worker `dev`, jamais ceux d'un job du CRM.
+enum JobRunFinalStatus {
+  DONE
+  FAILED
+  INTERRUPTED
+
+  @@schema("freelance")
+}
+
+// Référence d'un run lancé dans agent-os : le run lui-même y vit, ici ce qui le rattache à une fiche et son état final.
+// Ni entreprise, ni personne, ni candidat : un job de page (sourcing, revues, ajout avant la création du lead).
+model CrmJobRun {
+  id          String             @id @default(uuid(7))
+  runId       String             @unique
+  job         CrmJob
+  companyId   String?
+  company     Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId    String?
+  person      Person?            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  // Run lancé sur une ouverture du sourcing.
+  candidateId String?
+  candidate   SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // Posé à la première lecture du run terminé : `null` tant qu'il est actif ou jamais relu, seul cas où agent-os est interrogé.
+  finalStatus JobRunFinalStatus?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([job, companyId, createdAt])
+  @@index([candidateId, createdAt])
+  @@schema("freelance")
+}
+
+enum AssistantTurnOutcome {
+  DONE
+  FAILED
+  INTERRUPTED
+  EXPIRED
+
+  @@schema("freelance")
+}
+
+// Conversation de l'assistant interne : le fil vit dans agent-os, ici seulement de quoi le rouvrir et le lister (30 jours de conservation).
+model AssistantConversation {
+  id                  String          @id @default(uuid(7))
+  agentConversationId String          @unique
+  title               String
+  startPage           String
+  lastMessageAt       DateTime        @db.Timestamptz
+  turns               AssistantTurn[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([lastMessageAt])
+  @@schema("freelance")
+}
+
+// Un tour = un message envoyé et le run qui y répond ; `outcome` reste vide tant que le run n'est pas réglé.
+model AssistantTurn {
+  id              String                @id @default(uuid(7))
+  conversationId  String
+  conversation    AssistantConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  runId           String                @unique
+  message         String
+  page            String
+  newSession      Boolean
+  reply           String?
+  outcome         AssistantTurnOutcome?
+  failureReason   String?
+  quotaResetsAt   DateTime?             @db.Timestamptz
+  attachmentNames String[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([conversationId, createdAt])
+  @@schema("freelance")
+}
+
+enum CandidateFamily {
+  OFFRE_MISSION
+  SIGNAL_ENTREPRISE
+
+  @@schema("freelance")
+}
+
+enum CandidateRelevance {
+  HAUTE
+  MOYENNE
+  FAIBLE
+
+  @@schema("freelance")
+}
+
+enum CandidateStatus {
+  A_TRIER
+  GARDE
+  ECARTE
+
+  @@schema("freelance")
+}
+
+// Une ouverture trouvée par un agent, en attente de tri : elle n'entre au CRM que si elle est gardée.
+model SourcingCandidate {
+  id              String             @id @default(uuid(7))
+  companyName     String
+  title           String
+  family          CandidateFamily
+  signalType      SignalType
+  occurredOn      DateTime           @db.Date
+  relevance       CandidateRelevance
+  zone            Zone?
+  contactName     String?
+  contactJobTitle String?
+  matchReason     String
+  sourceUrl       String             @unique
+  status          CandidateStatus    @default(A_TRIER)
+  jobRuns         CrmJobRun[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("freelance")
+}
+
 model ProspectingAction {
   id          String        @id @default(uuid(7))
   title       String
@@ -687,9 +829,9 @@ model Address {
   @@schema("public")
 }
 
-// Formes juridiques des deux marchés visés, France puis Luxembourg, plus l'Incorporated américaine
-// que portent déjà des sous-traitants des pages légales. Un nouveau pays = une migration, accepté :
-// la liste est fermée et courte, l'enum garantit la valeur en base et dans le code.
+// Formes juridiques de la France et du Luxembourg, de la société européenne (SE) et de l'Incorporated américaine
+// (sous-traitants des pages légales). Un nouveau pays = une migration, accepté : liste fermée et courte,
+// l'enum garantit la valeur en base et dans le code.
 enum LegalForm {
   ENTREPRENEUR_INDIVIDUEL
   EURL
@@ -704,6 +846,7 @@ enum LegalForm {
   SARL_S_LU
   SA_LU
   INCORPORATED_US
+  SE
 
   @@schema("public")
 }

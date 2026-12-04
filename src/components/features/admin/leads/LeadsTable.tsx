@@ -3,6 +3,9 @@
 import { useCallback, useMemo, useState } from "react"
 import { UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
+import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
+import { useJobRowActions } from "@/components/features/admin/agents/use-job-row-actions"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
 import {
@@ -17,7 +20,10 @@ import { personColumns, personFacets } from "@/components/features/admin/persons
 import { useSignalDetail } from "@/components/features/admin/signals/use-signal-detail"
 import { Badge } from "@/components/ui/badge"
 import type { Facet } from "@/lib/admin/facets"
+import type { DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
+import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
+import type { LastRun } from "@/lib/agent-jobs/jobs"
 import { groupByPersonRecentFirst } from "@/lib/crm/action-views"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import {
@@ -50,6 +56,7 @@ import { isOptOutOver, isRetentionOver, retentionEndOf } from "@/lib/crm/person-
 import { LEAD_INTERESTS, LEAD_ORIGINS } from "@/lib/schemas/lead"
 import type { AdminLead } from "@/server/queries/leads"
 import type { ActionTimelineRow } from "@/server/queries/prospecting-actions"
+import { launchLeadJob } from "@/server/actions/agent-jobs"
 import {
   buildLeadDetail,
   channelBadge,
@@ -79,9 +86,15 @@ function rowActions(lead: AdminLead, now: Date) {
   )
 }
 
-function buildDataColumns(view: LeadView, now: Date): readonly Column<AdminLead>[] {
+function buildDataColumns(
+  view: LeadView,
+  now: Date,
+  lastRuns: Readonly<Record<string, LastRun>>,
+): readonly Column<AdminLead>[] {
   const visibleByDefault = LEAD_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
-  const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault)
+  const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault, (lead) => (
+    <RunGlyph run={lastRuns[lead.id] ?? null} />
+  ))
   return [
     person.name,
     {
@@ -124,7 +137,6 @@ function buildDataColumns(view: LeadView, now: Date): readonly Column<AdminLead>
     },
     {
       key: "metAt",
-      wrapHeader: true,
       header: PERSON_FIELD_LABELS.metAt,
       width: LEAD_COLUMN_WIDTHS.metAt,
       className: "tabular-nums text-muted-foreground",
@@ -165,7 +177,6 @@ function buildDataColumns(view: LeadView, now: Date): readonly Column<AdminLead>
     },
     {
       key: "retentionEnd",
-      wrapHeader: true,
       header: LEAD_FIELD_LABELS.retentionEnd,
       width: LEAD_COLUMN_WIDTHS.retentionEnd,
       className: "tabular-nums text-muted-foreground",
@@ -226,16 +237,27 @@ const baseFacets: readonly Facet<AdminLead, LeadFacetKey>[] = [
 
 interface Props {
   leads: readonly AdminLead[]
+  lastRuns: Readonly<Record<string, LastRun>>
   view: LeadView
   actions: readonly ActionTimelineRow[]
-  initialDetailId?: string
 }
 
-export function LeadsTable({ leads, view, actions, initialDetailId }: Props) {
+const launchKeys = createIdempotencyKeys()
+
+const launchLead = (lead: AdminLead, idempotencyKey: string) =>
+  launchLeadJob(lead.id, idempotencyKey)
+
+export function LeadsTable({ leads, lastRuns, view, actions }: Props) {
   const router = useRouter()
   // Instant figé au montage : le filtre d'échéance et la fraîcheur des signaux restent stables pendant la consultation.
   const [now] = useState(() => new Date())
   const { openSignal, detailFor, reset, formDialog } = useSignalDetail(now)
+  const { launchJob, detailRun, stopTarget, handleStopClose } = useJobRowActions({
+    job: "QUALIFY_LEAD",
+    nameOf: personDisplayName,
+    launch: launchLead,
+    launchKeys,
+  })
 
   const viewLeads = useMemo(() => leadsForView(leads, view, now), [leads, view, now])
   const facets = useMemo(() => {
@@ -246,14 +268,18 @@ export function LeadsTable({ leads, view, actions, initialDetailId }: Props) {
 
   const columns = useMemo<readonly Column<AdminLead>[]>(
     () => [
-      ...buildDataColumns(view, now),
+      ...buildDataColumns(view, now, lastRuns),
       actionsColumn((lead: AdminLead) => rowActions(lead, now)),
     ],
-    [view, now],
+    [view, now, lastRuns],
   )
 
   const buildDetail = useCallback(
-    (lead: AdminLead) =>
+    (
+      lead: AdminLead,
+      _open: (row: AdminLead) => void,
+      closeThen: (next: () => void) => void,
+    ): DetailContent =>
       detailFor({ kind: "lead", id: lead.id, name: personDisplayName(lead) }) ??
       buildLeadDetail(
         lead,
@@ -263,14 +289,19 @@ export function LeadsTable({ leads, view, actions, initialDetailId }: Props) {
         },
         now,
         openSignal,
+        {
+          ...detailRun(lead, lastRuns[lead.id] ?? null, closeThen),
+          onQualify: () => {
+            void launchJob(lead)
+          },
+        },
       ),
-    [detailFor, historyByPerson, router, now, openSignal],
+    [detailFor, historyByPerson, router, now, openSignal, lastRuns, launchJob, detailRun],
   )
 
   // Toute la liste et non la vue : le lead ouvert par `?detail=` peut appartenir à une autre vue.
-  const { open, dialog } = useRowDetail({
+  const { open, dialog, closeThen } = useRowDetail({
     rows: leads,
-    initialDetailId,
     build: buildDetail,
     onClose: reset,
   })
@@ -298,6 +329,16 @@ export function LeadsTable({ leads, view, actions, initialDetailId }: Props) {
       />
       {dialog}
       {formDialog}
+      <StopRunDialog
+        target={stopTarget}
+        onClose={(reason) => {
+          handleStopClose(reason, (lead) => {
+            closeThen(() => {
+              open(lead)
+            })
+          })
+        }}
+      />
     </>
   )
 }

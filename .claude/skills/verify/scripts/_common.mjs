@@ -12,7 +12,6 @@ import { chromium } from "playwright-core"
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
 // L'origine est fixée par `BETTER_AUTH_URL` : sur un autre port, la déconnexion répond 403
 export const BASE = "http://localhost:3000"
-const POSTGRES = "thibaud-geisler-portfolio-postgres-1"
 
 export class Report {
   failures = 0
@@ -54,7 +53,8 @@ export async function play(name, steps, cleanup) {
 }
 
 export async function openBrowser() {
-  return chromium.launch({ channel: "chrome", headless: true })
+  // Chromium fourni par l'image quand PLAYWRIGHT_BROWSERS_PATH est posé (worker d'agent-os), Chrome du poste sinon
+  return chromium.launch({ headless: true, ...(process.env.PLAYWRIGHT_BROWSERS_PATH ? {} : { channel: "chrome" }) })
 }
 
 // Erreurs de console émises par l'app elle-même, les domaines tiers en émettent toujours
@@ -137,14 +137,27 @@ export const overflows = (page) => page.evaluate(() => document.documentElement.
 // Un jour décalé de `days` par rapport à maintenant (négatif : dans le passé)
 export const dayFromNow = (days) => new Date(Date.now() + days * DAY_MS)
 
-// SQL sur la base de dev, envoyé sur stdin : le shell développerait `$$` dans un argument
+// `pg` dans un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql. Valeurs en texte
+// brut, rendues comme `psql -A -t` (colonnes séparées par « | », une ligne par rangée).
+const SQL_RUNNER = `
+const { Client } = require("pg")
+const statement = require("fs").readFileSync(0, "utf8")
+const client = new Client({ connectionString: process.env.DATABASE_URL, types: { getTypeParser: () => (value) => value } })
+client.connect()
+  // rowMode array : deux colonnes de même nom (?column?) se fondraient dans un objet
+  .then(() => client.query({ text: statement, rowMode: "array" }))
+  .then((results) => {
+    const rows = [results].flat().flatMap((result) => result.rows ?? [])
+    process.stdout.write(rows.map((row) => row.map((value) => value ?? "").join("|")).join("\\n"))
+  })
+  .catch((error) => { process.stderr.write(error.message); process.exitCode = 1 })
+  .finally(() => client.end())
+`
+
+// SQL sur la base de dev (DATABASE_URL, exportée par just), envoyé sur stdin
 export function sql(statement) {
-  const result = spawnSync(
-    "docker",
-    ["exec", "-i", POSTGRES, "psql", "-U", "portfolio", "-d", "portfolio_dev", "-A", "-t", "-v", "ON_ERROR_STOP=1"],
-    { input: statement, encoding: "utf8" },
-  )
-  if (result.status !== 0) throw new Error(`psql : ${result.stderr.trim()}`)
+  const result = spawnSync(process.execPath, ["-e", SQL_RUNNER], { cwd: ROOT, input: statement, encoding: "utf8" })
+  if (result.status !== 0) throw new Error(`sql : ${result.stderr.trim()}`)
   return result.stdout.trim()
 }
 
@@ -357,11 +370,12 @@ export function adminScreens(page) {
     return x >= cell.x && x <= cell.x + cell.width && y >= cell.y && y <= cell.y + cell.height
   }
 
-  async function createCompany({ name, slug }) {
+  // `type` : libellé de la case du type d'entreprise dans le formulaire
+  async function createCompany({ name, slug, type = "Client final" }) {
     await openForm("/admin/entreprises/nouvelle")
     await page.getByRole("textbox", { name: "Nom", exact: true }).fill(name)
     await page.getByRole("textbox", { name: "Slug", exact: true }).fill(slug)
-    await page.getByRole("checkbox", { name: "Client final" }).check()
+    await page.getByRole("checkbox", { name: type, exact: true }).check()
     await save(page)
     await page.waitForURL(`${BASE}/admin/entreprises`)
   }
@@ -483,14 +497,27 @@ export async function connectMcp(domain, key) {
   return client
 }
 
+class ToolRefusal extends Error {}
+
 // Appel d'un outil : le JSON rendu, ou une exception si l'outil refuse
 export async function callTool(client, name, args) {
   const result = await client.callTool({ name, arguments: args })
   const [block] = result.content
   const text = block?.type === "text" ? block.text : ""
-  if (result.isError) throw new Error(`${name} refusé : ${text}`)
+  if (result.isError) throw new ToolRefusal(`${name} refusé : ${text}`)
   return JSON.parse(text)
 }
+
+// Message du refus d'un outil, null quand l'outil a écrit. Une panne (transport, protocole) remonte : elle ne vaut pas un refus
+export const refusalOf = (promise) =>
+  promise.then(
+    () => null,
+    (error) => {
+      if (!(error instanceof ToolRefusal)) throw error
+      return error.message.replace(/\s+/g, " ")
+    },
+  )
+export const refusalDetail = (refusal, length) => refusal?.slice(0, length) ?? "écriture acceptée"
 
 // Écran des clés d'API : la valeur d'une clé n'apparaît qu'à sa création, elle reste en mémoire du script
 export function apiKeyScreens(page) {

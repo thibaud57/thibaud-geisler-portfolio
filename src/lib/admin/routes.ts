@@ -1,6 +1,7 @@
 export const ADMIN_ROOT = "/admin"
 export const ADMIN_LOGIN_PATH = "/admin/login"
 export const ADMIN_LEADS_PATH = "/admin/leads"
+export const ADMIN_SOURCING_PATH = "/admin/leads/sourcing"
 export const ADMIN_CONTACTS_PATH = "/admin/contacts"
 export const ADMIN_PROSPECTING_ACTIONS_PATH = "/admin/actions-prospection"
 export const ADMIN_COMPANIES_PATH = "/admin/entreprises"
@@ -11,6 +12,7 @@ export const ADMIN_WEEKLY_REVIEWS_PATH = "/admin/revues-hebdo"
 export const ADMIN_ASSETS_PATH = "/admin/assets"
 export const ADMIN_TAGS_PATH = "/admin/tags"
 export const ADMIN_API_KEYS_PATH = "/admin/cles-api"
+export const ADMIN_CONVERSATIONS_PATH = "/admin/conversations"
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_ROOT || pathname.startsWith(`${ADMIN_ROOT}/`)

@@ -4,6 +4,7 @@ import { useState } from "react"
 import { Image as ImageIcon } from "lucide-react"
 
 import { AssetPreview } from "@/components/features/admin/assets/AssetPreview"
+import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
 import { SearchInput } from "@/components/features/admin/table/SearchInput"
 import { Button } from "@/components/ui/button"
@@ -74,7 +75,7 @@ export function AssetPicker({ value, onChange, assets, title, description, trigg
           {triggerLabel}
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[85svh] flex-col sm:max-w-160">
+      <DialogContent className={SCROLLING_DIALOG_CLASS}>
         <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>

@@ -10,6 +10,8 @@ import {
   actionsColumn,
   enumFacet,
   hideableColumn,
+  stackedLinesCell,
+  truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import {
   contractBadge,
@@ -17,8 +19,13 @@ import {
   workModeBadge,
   zoneBadge,
 } from "@/components/features/admin/display/badges"
-import { companyCell } from "@/components/features/admin/display/record-links"
-import { truncatedCell } from "@/components/features/admin/table/table-cells"
+import {
+  companyCell,
+  inlineCompanyLink,
+  InlineRecordLink,
+} from "@/components/features/admin/display/record-links"
+import { StackedCell } from "@/components/features/admin/table/StackedCell"
+import { personDetailHref } from "@/lib/crm/person-links"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { DeleteOpportunityDialog } from "@/components/features/admin/opportunities/DeleteOpportunityDialog"
 import { ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
@@ -29,11 +36,11 @@ import {
 import {
   formatDailyRate,
   formatDuration,
-  formatRhythm,
   formatStartMonth,
   OPPORTUNITY_FIELD_LABELS as LABELS,
   OPPORTUNITY_STATUS_ICONS,
   OPPORTUNITY_STATUS_LABELS,
+  rhythmLines,
 } from "@/lib/crm/opportunities"
 import {
   ONGOING,
@@ -67,6 +74,29 @@ function rowActions(opportunity: AdminOpportunity) {
   )
 }
 
+// L'ESN passe sous l'apporteur ; sans apporteur, elle occupe seule la cellule.
+function referrerParts({ referrer, intermediary }: AdminOpportunity) {
+  const esn = intermediary
+    ? { label: intermediary.name, link: inlineCompanyLink(intermediary) }
+    : null
+  if (!referrer) return esn ? { primary: esn, secondary: null } : null
+  const label = personDisplayName(referrer)
+  return {
+    primary: {
+      label,
+      link: <InlineRecordLink href={personDetailHref(referrer)}>{label}</InlineRecordLink>,
+    },
+    secondary: esn,
+  }
+}
+
+function referrerCell(opportunity: AdminOpportunity) {
+  const parts = referrerParts(opportunity)
+  return parts ? (
+    <StackedCell primary={parts.primary.link} secondary={parts.secondary?.link} />
+  ) : null
+}
+
 function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportunity>[] {
   const visibleByDefault = OPPORTUNITY_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   return [
@@ -97,18 +127,8 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
       header: LABELS.referrerId,
       width: OPPORTUNITY_COLUMN_WIDTHS.referrer,
       ...hideableColumn(visibleByDefault, "referrer"),
-      sortValue: (opportunity) =>
-        opportunity.referrer ? personDisplayName(opportunity.referrer) : "",
-      cell: (opportunity) =>
-        truncatedCell(opportunity.referrer ? personDisplayName(opportunity.referrer) : null),
-    },
-    {
-      key: "intermediary",
-      header: LABELS.intermediaryId,
-      width: OPPORTUNITY_COLUMN_WIDTHS.intermediary,
-      ...hideableColumn(visibleByDefault, "intermediary"),
-      sortValue: (opportunity) => opportunity.intermediary?.name ?? "",
-      cell: (opportunity) => companyCell({ company: opportunity.intermediary }),
+      sortValue: (opportunity) => referrerParts(opportunity)?.primary.label ?? "",
+      cell: referrerCell,
     },
     {
       key: "client",
@@ -137,7 +157,6 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
     },
     {
       key: "workMode",
-      wrapHeader: true,
       header: LABELS.workMode,
       width: OPPORTUNITY_COLUMN_WIDTHS.workMode,
       ...hideableColumn(visibleByDefault, "workMode"),
@@ -149,7 +168,8 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
       width: OPPORTUNITY_COLUMN_WIDTHS.rhythm,
       className: "text-muted-foreground",
       ...hideableColumn(visibleByDefault, "rhythm"),
-      cell: (opportunity) => formatRhythm(opportunity.daysPerWeek, opportunity.onSiteDays),
+      cell: (opportunity) =>
+        stackedLinesCell(rhythmLines(opportunity.daysPerWeek, opportunity.onSiteDays)),
     },
     {
       key: "zone",
@@ -169,7 +189,6 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
     },
     {
       key: "duration",
-      wrapHeader: true,
       header: LABELS.durationMonths,
       width: OPPORTUNITY_COLUMN_WIDTHS.duration,
       className: "tabular-nums text-muted-foreground",
@@ -222,10 +241,9 @@ function buildFacets(
 interface Props {
   opportunities: readonly AdminOpportunity[]
   view: OpportunityView
-  initialDetailId?: string
 }
 
-export function OpportunitiesTable({ opportunities, view, initialDetailId }: Props) {
+export function OpportunitiesTable({ opportunities, view }: Props) {
   const router = useRouter()
 
   const build = useCallback(
@@ -235,7 +253,7 @@ export function OpportunitiesTable({ opportunities, view, initialDetailId }: Pro
       }),
     [router],
   )
-  const { open, dialog } = useRowDetail({ rows: opportunities, initialDetailId, build })
+  const { open, dialog } = useRowDetail({ rows: opportunities, build })
 
   const viewOpportunities = useMemo(
     () => opportunitiesForView(opportunities, view),

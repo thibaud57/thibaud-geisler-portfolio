@@ -4,8 +4,20 @@ import {
   CONTACT_DETAILS_TEMPLATE,
   detailsAfterContactPromotion,
   detailsAfterOriginChange,
+  interviewDetailsTemplate,
   leadDetailsTemplate,
 } from "./details-templates"
+
+describe("interviewDetailsTemplate", () => {
+  it.each(["RECRUTEUR_RH", "MANAGER_EQUIPE", "NEGOCIATION", "TECHNIQUE"] as const)(
+    "opens the goals of a %s interview with an empty checkbox",
+    (type) => {
+      const template = interviewDetailsTemplate(type)
+
+      expect(template).toMatch(/^# 🎯 Objectifs\n\n- \[ \] \n\n# 💪 Préparation ciblée/u)
+    },
+  )
+})
 
 describe("detailsAfterOriginChange", () => {
   it("fills the template of the new origin when details are empty", () => {

@@ -1,32 +1,36 @@
 ---
 name: dev-server
-description: Démarre ou arrête l'application Next.js en local. Appelle `just dev` pour lancer le serveur en arrière-plan sur le port 3000, ou `just stop` pour libérer le port. À invoquer quand l'utilisateur demande de démarrer, tuer, relancer, ou voir l'app en local.
-allowed-tools: Bash(just dev), Bash(just stop)
+description: "Démarre, arrête ou relit le log de l'application Next.js en local : `just dev` lance le serveur en fond et rend la main quand le port 3000 répond, `just stop` l'arrête, `just logs` affiche son log. À invoquer quand l'utilisateur demande de démarrer, tuer, relancer, ou voir l'app en local."
+allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs)
 ---
 
 # dev-server - Démarrage et arrêt du serveur Next.js
 
-Ta mission est de démarrer ou arrêter le serveur Next.js local selon l'intention de l'utilisateur.
+Ta mission est de démarrer, arrêter ou relancer le serveur Next.js local selon l'intention de l'utilisateur.
 
 ## Input
 
-L'utilisateur précise : **démarrer** (dev) ou **arrêter** (stop). Si ambigu, demander.
+L'utilisateur précise : **démarrer** (dev), **arrêter** (stop) ou **voir le log** (logs). Si ambigu, demander.
 
 ## Workflow
 
-### Démarrer
+### Démarrer ou relancer
 
-1. Lancer `just dev` en arrière-plan (`run_in_background: true`)
-2. Attendre que le serveur soit prêt (chercher `Ready` dans stdout)
-3. Afficher l'URL `http://localhost:3000` + rappel commande d'arrêt `just stop`
+1. Lancer `just dev` au premier plan : il arrête d'abord le serveur déjà lancé, démarre le nouveau en fond et rend la main quand le port répond, avec le chemin du log
+2. En échec (port tenu par un autre process, serveur arrêté au démarrage, muet après 120 s), lire les lignes de log qu'il affiche et les rapporter
+3. Afficher l'URL `http://localhost:3000` et rappeler `just stop`
 
 ### Arrêter
 
-1. Lancer `just stop` (Windows: PowerShell kill par port, Unix: `pkill -f "next dev"`)
-2. Confirmer la libération du port 3000
+1. Lancer `just stop`
+2. Confirmer que `http://localhost:3000` ne répond plus
+
+### Voir le log
+
+1. Lancer `just logs` (200 dernières lignes, rend la main), jamais `just logs -f` qui suit sans fin
 
 ## Règles
 
-- `just dev` toujours en background, jamais bloquant
-- Une seule instance à la fois. Si port déjà occupé, suggérer `just stop` avant de relancer
-- Ne jamais tuer d'autre process que `next dev` (la recette `stop` est scopée au port 3000 / process name)
+- **Jamais `run_in_background`** : `just dev` rend la main seul une fois le serveur prêt
+- **Une seule instance** : `just dev` relance celle en cours ; un port tenu par un autre programme se signale, sans le tuer
+- **Portée de `just stop`** : sous Windows, ce qui écoute sur le port 3000 ; sous Linux, seulement le serveur lancé par `just dev`

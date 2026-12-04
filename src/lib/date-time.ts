@@ -1,4 +1,5 @@
 import { TZDate } from "@date-fns/tz"
+import { capitalize } from "@/lib/text"
 
 export function timeOf(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
@@ -62,6 +63,17 @@ export function formatShortDateTime(date: Date | null): string | null {
   return date ? `${SHORT_DATE.format(date)} · ${SHORT_TIME.format(date)}` : null
 }
 
+// Minuit à Paris vaut heure inconnue (saisie ou import sans heure).
+export function formatShortTimeOrNull(date: Date): string | null {
+  const time = SHORT_TIME.format(date)
+  return time === "00:00" ? null : time
+}
+
+export function formatShortDateAndTime(date: Date): string {
+  const time = formatShortTimeOrNull(date)
+  return time === null ? SHORT_DATE.format(date) : `${SHORT_DATE.format(date)} · ${time}`
+}
+
 export const DAY_MS = 86_400_000
 
 // Une date sans heure (@db.Date) arrive à minuit UTC : son jour se lit avec les getters UTC, jamais dans le fuseau du runtime.
@@ -89,6 +101,24 @@ const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
   year: "numeric",
   timeZone: TIME_ZONE,
 })
+
+const LONG_DATE = new Intl.DateTimeFormat("fr-FR", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: TIME_ZONE,
+})
+
+export function formatLongDate(date: Date): string {
+  return capitalize(LONG_DATE.format(date))
+}
+
+const YEAR = new Intl.DateTimeFormat("fr-FR", { year: "numeric", timeZone: TIME_ZONE })
+
+export function formatYear(date: Date): string {
+  return YEAR.format(date)
+}
 
 export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
