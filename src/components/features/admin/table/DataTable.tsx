@@ -57,8 +57,9 @@ const ROW_CELL_BG =
   "[--cell-bg:var(--card)] hover:[--cell-bg:color-mix(in_oklab,var(--muted)_50%,var(--card))] has-aria-expanded:[--cell-bg:color-mix(in_oklab,var(--muted)_50%,var(--card))] data-drag-over:bg-muted data-drag-over:[--cell-bg:var(--muted)]"
 // Dès `sm` : au téléphone, elles mangeraient la largeur qui défile.
 const STICKY_BODY_CELL = "bg-(--cell-bg) sm:sticky sm:z-10"
-// Un seul conteneur sur les deux axes, sinon les cellules collées décrochent.
-const SCROLL_AREA = "max-h-[calc(100svh-(--spacing(64)))] overflow-auto"
+// Un seul conteneur sur les deux axes, sinon les cellules collées décrochent. `isolate` garde leurs z-index dans le
+// tableau : sans lui, l'en-tête collé (z-30) passe devant la fenêtre flottante (z-20) et masque ses boutons.
+const SCROLL_AREA = "isolate max-h-[calc(100svh-(--spacing(64)))] overflow-auto"
 const STICKY_START = "sm:left-(--sticky-left)"
 const STICKY_END = "sm:right-0"
 // Ombre : la bordure d'une cellule collée ne suit pas en `border-collapse`.
