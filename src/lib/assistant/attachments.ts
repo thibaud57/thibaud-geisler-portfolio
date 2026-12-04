@@ -17,7 +17,6 @@ const ATTACHMENT_COUNT_REASON = `${ATTACHMENT_LIMITS.maxCount} pièces au plus p
 export const ATTACHMENT_UNAVAILABLE_MESSAGE =
   "Une pièce jointe n'est plus disponible : joignez-la de nouveau"
 
-/** Valeur de l'attribut `accept` du champ fichier. */
 export const ATTACHMENT_ACCEPT = ATTACHMENT_EXTENSIONS.map((extension) => `.${extension}`).join(",")
 
 const ACCEPTED_EXTENSIONS: ReadonlySet<string> = new Set(ATTACHMENT_EXTENSIONS)

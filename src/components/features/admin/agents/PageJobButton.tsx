@@ -21,7 +21,6 @@ interface Props {
 const inputFor = (job: PageJobInput["job"]): PageJobInput =>
   job === "WEEKLY_REVIEW" ? { job, friday: toIsoDate(defaultClosingFriday(new Date())) } : { job }
 
-/** Bouton d'un job lancé depuis une page, sans cible (sourcing, revue du jour, revue de la semaine). */
 export function PageJobButton({ job, label, icon, lastRun }: Props) {
   return (
     <JobButton

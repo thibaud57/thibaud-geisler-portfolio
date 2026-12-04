@@ -52,7 +52,7 @@ import type { AdminLead } from "@/server/queries/leads"
 
 interface Props {
   lead: AdminLead | null
-  // Version lue à l'ouverture (`leadVersion`), null à la création.
+  // `leadVersion`, lue à l'ouverture
   version: string | null
   companyOptions: readonly CompanyOption[]
   relatedCards?: React.ReactNode

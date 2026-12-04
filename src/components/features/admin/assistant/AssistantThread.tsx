@@ -204,7 +204,6 @@ function Turn({ turn, previousPage, first, live }: TurnProps) {
   )
 }
 
-/** Fenêtre de l'assistant : la conversation retenue (tours réglés, tour actif en direct) et sa saisie. */
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const pathname = usePathname()

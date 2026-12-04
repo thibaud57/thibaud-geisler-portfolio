@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-// Contrat de `POST /transcriptions` d'agent-os v1.3.0 : WebM Opus du `MediaRecorder` de Chrome, 2 Mio au plus
+// Contrat de `POST /transcriptions` (`src/server/agent-os/openapi.json`) : WebM Opus du `MediaRecorder` de Chrome, 2 Mio au plus
 export const TRANSCRIPTION_LIMITS = { maxBytes: 2 * 1024 * 1024, maxSeconds: 120 } as const
 
 export const TRANSCRIPTION_CONTENT_TYPE = "audio/webm"

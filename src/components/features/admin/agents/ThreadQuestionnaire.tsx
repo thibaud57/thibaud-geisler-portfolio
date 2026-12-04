@@ -36,7 +36,7 @@ const answerOf = (question: RunQuestion, values: readonly string[]): Answers[str
     ? { kind: "choice", labels: [...values] }
     : { kind: "text", text: values.join(", ") }
 
-/** Question à choix de l'agent : répond par ses choix ou son texte libre, la clé d'une réponse est le texte de la question. */
+/** La clé d'une réponse est le texte de la question. */
 export function ThreadQuestionnaire({ questions, pending, onAnswer }: Props) {
   const [answered, setAnswered] = useState<ReadonlyMap<string, string> | null>(null)
   const [busy, startTransition] = useTransition()

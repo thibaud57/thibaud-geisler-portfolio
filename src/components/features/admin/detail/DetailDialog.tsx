@@ -42,7 +42,7 @@ export interface DetailBadge {
   icon?: IconComponent | null
 }
 
-// Action d'un run lancé depuis la fiche (« Enrichir », « Arrêter le run »), entre « Fermer » et « Modifier ».
+// Action d'un run lancé depuis la fiche, entre « Fermer » et « Modifier ».
 export interface DetailAction {
   key: string
   label: string

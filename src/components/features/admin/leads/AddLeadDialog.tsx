@@ -31,7 +31,6 @@ const DESCRIPTION =
 
 type FieldErrors = Partial<Record<"name" | "company", string[]>>
 
-/** Bouton d'en-tête « Nouveau lead » et sa modale : créer à vide, ou lancer le job qui cherche et propose le lead. */
 export function AddLeadDialog() {
   const [open, setOpen] = useState(false)
   // Une clé par demande, gardée jusqu'à son succès : la modale se démonte à la fermeture, pas la mémoire des essais.

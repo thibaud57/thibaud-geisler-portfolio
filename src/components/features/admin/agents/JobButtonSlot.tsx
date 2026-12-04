@@ -43,7 +43,6 @@ type FicheButtonProps = Omit<ComponentProps<typeof JobButton>, "lastRun"> & {
   runTarget: Exclude<JobRunTarget, { kind: "page" }>
 }
 
-/** Bouton d'un job de fiche : il se rend dès que le dernier run de la cible est lu, sans retenir la page. */
 export function JobButtonSlot({ runTarget, ...button }: FicheButtonProps) {
   return (
     <Slot
@@ -60,7 +59,6 @@ export function JobButtonSlot({ runTarget, ...button }: FicheButtonProps) {
 
 type PageButtonProps = Omit<ComponentProps<typeof PageJobButton>, "lastRun">
 
-/** Bouton d'un job de page : même emplacement asynchrone, sans cible. */
 export function PageJobButtonSlot(button: PageButtonProps) {
   return (
     <Slot job={button.job} runTarget={{ kind: "page" }} label={button.label} icon={button.icon}>

@@ -9,7 +9,6 @@ interface Props {
   onOpen: () => void
 }
 
-/** Run d'un job en liste ou en vue détail : le badge d'état, dans un bouton nu, ouvre le fil du job. */
 export function JobBadge({ run, onOpen }: Props) {
   return (
     <button

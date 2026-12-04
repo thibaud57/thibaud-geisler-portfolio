@@ -21,7 +21,7 @@ interface JobLaunchRequest {
   run: (idempotencyKey: string) => Promise<JobActionResult<{ runId: string }>>
 }
 
-/** Lance un job puis rend compte : toast d'erreur, ou toast de lancement et ouverture du fil. Rend `true` si le run est lancé. */
+/** Rend `true` si le run est lancé. */
 export function useLaunchJob(launchKeys: IdempotencyKeys) {
   const { open } = useJobThread()
   // Garde-fou du double clic : l'appelant ne peut pas toujours désactiver son bouton (la vue détail se ferme avant l'appel).

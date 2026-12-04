@@ -69,7 +69,7 @@ export async function optOutPerson(id: string): Promise<OptOutPersonState> {
           where: { id },
           data: { ...OPTED_OUT_CLEARED, optedOutAt },
         })
-        // Les points de qualification décrivent la personne et partent avec elle ; le score reste, trace de la qualification passée. Le rôle Lead existe : la garde plus haut refuse sinon.
+        // Les points de qualification partent avec la personne ; le score reste, trace de la qualification passée. Le rôle Lead existe : la garde plus haut refuse sinon.
         await tx.lead.update({ where: { personId: id }, data: EMPTY_QUALIFICATION })
         // Les signaux ne servaient qu'à cibler la prospection : l'opposition leur ôte toute finalité, à la différence de l'historique des échanges, gardé comme preuve.
         await tx.signal.deleteMany({ where: { personId: id } })

@@ -12,7 +12,7 @@ interface Props {
   size?: "sm"
 }
 
-/** Repli d'un bouton de job le temps de lire son dernier run : même libellé et même icône, désactivé. */
+/** Repli le temps de lire le dernier run : même libellé et même icône, désactivé. */
 export function DisabledJobButton({ job, label, icon, size }: Props) {
   const JobIcon = JOB_ICONS[job]
 

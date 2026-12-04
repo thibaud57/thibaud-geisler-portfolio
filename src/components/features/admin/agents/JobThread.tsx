@@ -40,7 +40,6 @@ interface Props {
   onClose: () => void
 }
 
-/** Fil d'un job : la chaîne de ses runs rejouée puis suivie en direct, avec de quoi répondre au job quand il attend. */
 export function JobThread({ runId, from, target, job, onClose }: Props) {
   const router = useRouter()
   const [stopOpen, setStopOpen] = useState(false)
@@ -92,7 +91,6 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
       { title: "Suite demandée", description: "Un nouveau run reprend la session du job." },
       reload,
     )
-    // Le fil suit le nouveau run, sous son marqueur « Suite demandée »
     if (result.ok) follow(result.value.runId)
     return sent
   }

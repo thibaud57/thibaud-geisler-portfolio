@@ -76,12 +76,11 @@ export async function agentOsFetch(path: string, init: RequestInit): Promise<Res
   }
 }
 
-// Une réponse par statut accepté : le schéma qui la lit rend aussi la valeur du domaine.
 type Accepted<T> = Readonly<Partial<Record<number, z.ZodType<T>>>>
 
 /**
  * `failure_reason` reste une string : agent-os élargit ses raisons par PR, l'énumération générée ferait refuser
- * un run (ou un statut du flux) `failed` porteur d'une raison nouvelle. Une seule politique pour tout le client.
+ * un run (ou un statut du flux) `failed` porteur d'une raison nouvelle.
  */
 export const zOpenFailureReason = z.string().nullable()
 

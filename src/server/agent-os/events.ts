@@ -27,8 +27,8 @@ import {
 import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
 
 /**
- * Les genres d'événement du contrat. `image` (pièces jointes) en est absent : le portfolio ne le lit pas encore,
- * il est sauté comme tout genre inconnu. `failure_reason` suit la politique tolérante du client.
+ * Les genres d'événement du contrat. `image` (pièces jointes) en est absent : le portfolio ne le lit pas,
+ * il est sauté comme tout genre inconnu.
  */
 export const agentOsEventSchema = z.discriminatedUnion("kind", [
   zStatusEventOut.extend({ failure_reason: zOpenFailureReason }),
@@ -127,9 +127,9 @@ async function* readEvents(
 }
 
 /**
- * Ouvre le flux d'un run, repris après `lastEventId`. Le statut non 200 est rendu avant tout flux.
- * L'itérable se termine sans erreur à la fermeture du flux par agent-os ou à l'abandon du `signal` ;
- * une coupure réseau en plein flux le fait lever un `TypeError`, à traiter par l'appelant. Il doit être itéré, sinon la connexion reste ouverte jusqu'au `signal`.
+ * Ouvre le flux d'un run, repris après `lastEventId`. Un statut non 200 est rendu avant tout flux.
+ * L'itérable se termine sans erreur à la fermeture par agent-os ou à l'abandon du `signal` ;
+ * une coupure réseau en plein flux le fait lever un `TypeError`. Il doit être itéré, sinon la connexion reste ouverte jusqu'au `signal`.
  */
 export async function openRunEvents(
   runId: string,

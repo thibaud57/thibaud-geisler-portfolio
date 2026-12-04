@@ -42,7 +42,7 @@ const SECTOR_OPTIONS = COMPANY_SECTORS.map((value) => ({
 
 interface Props {
   company: AdminCompanyDetail | null
-  // Version lue à l'ouverture (`companyVersion`), null à la création.
+  // `companyVersion`, lue à l'ouverture
   version: string | null
   logoAssets: readonly AssetEntry[]
   relatedCards?: React.ReactNode

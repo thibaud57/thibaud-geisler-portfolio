@@ -659,7 +659,7 @@ model CrmJobRun {
   company     Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
   personId    String?
   person      Person?            @relation(fields: [personId], references: [id], onDelete: Cascade)
-  // Un run lancé sur une ouverture du sourcing : le candidat disparaît avec ses runs.
+  // Run lancé sur une ouverture du sourcing.
   candidateId String?
   candidate   SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
   // Posé à la première lecture du run terminé : `null` tant qu'il est actif ou jamais relu, seul cas où agent-os est interrogé.
@@ -829,9 +829,9 @@ model Address {
   @@schema("public")
 }
 
-// Formes juridiques des deux marchés visés, France puis Luxembourg, la société européenne commune aux deux,
-// plus l'Incorporated américaine que portent déjà des sous-traitants des pages légales. Un nouveau pays = une
-// migration, accepté : la liste est fermée et courte, l'enum garantit la valeur en base et dans le code.
+// Formes juridiques de la France et du Luxembourg, de la société européenne (SE) et de l'Incorporated américaine
+// (sous-traitants des pages légales). Un nouveau pays = une migration, accepté : liste fermée et courte,
+// l'enum garantit la valeur en base et dans le code.
 enum LegalForm {
   ENTREPRENEUR_INDIVIDUEL
   EURL

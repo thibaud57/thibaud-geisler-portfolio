@@ -52,7 +52,6 @@ interface Props {
   reply: ThreadProposalReply | null
 }
 
-/** Proposition d'écriture ou accord d'outil : la carte que le propriétaire accepte ou refuse. */
 export function ThreadProposal({ icon: Icon, title, lines, outcome, verbs, reply }: Props) {
   const [busy, startTransition] = useTransition()
 

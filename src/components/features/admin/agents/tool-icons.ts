@@ -17,5 +17,5 @@ const TOOL_ICONS: ReadonlyMap<string, IconComponent> = new Map(
   } as const satisfies Record<string, IconComponent>),
 )
 
-/** Glyphes de la maquette (`traceLine`) ; un outil inconnu prend la clé à molette. */
+/** Glyphes de la maquette (`traceLine`). */
 export const toolIcon = (name: string): IconComponent => TOOL_ICONS.get(name) ?? Wrench

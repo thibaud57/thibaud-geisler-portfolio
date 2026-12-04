@@ -6,7 +6,7 @@ import { usePublishPageRecord } from "@/components/features/admin/detail/page-re
 interface Options<T extends { id: string }> {
   rows: readonly T[]
   initialDetailId?: string
-  // À mémoïser par l'appelant : le contenu n'est reconstruit que si `build` change. `open` permet de naviguer d'une fiche à une autre sans quitter la modale, `closeThen` de la fermer puis d'ouvrir autre chose au tour suivant (le fil d'un job, qui flotte sous les modales).
+  // À mémoïser par l'appelant : le contenu n'est reconstruit que si `build` change. `closeThen` ferme la modale puis ouvre autre chose au tour suivant (le fil d'un job, qui flotte sous les modales).
   build: (
     row: T,
     open: (row: T) => void,

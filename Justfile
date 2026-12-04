@@ -30,9 +30,10 @@ dev-login FILE:
     # react-server : auth.ts importe server-only, qui lève hors d'un Server Component et se résout en module vide sous cette condition
     pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
 
-# Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
 # Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée : l'api locale lirait le bot Telegram de production
 # Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
+
+# Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
 [group('dev')]
 [script]
 agent-os-contract AGENT_OS_DIR="../agent-os":

@@ -170,7 +170,6 @@ export async function keepSourcingCandidates(
 ): Promise<readonly KeepOutcome[]> {
   const inputs = await Promise.all(ids.map((id) => prepareKeep(id, now)))
 
-  // Séquentiel : l'ordre reçu est celui des lancements, et le quota arrête les suivants.
   const outcomes: KeepOutcome[] = []
   let exhausted: AgentOsError | null = null
   for (const input of inputs) {

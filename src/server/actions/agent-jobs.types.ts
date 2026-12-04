@@ -32,7 +32,6 @@ interface JobError {
 
 const refused = (message: string): JobError => ({ message, conflict: false })
 
-/** Le message à afficher et si le run a changé (`CONFLICT_MESSAGE`), lus d'un même refus d'agent-os. */
 export function classifyJobError(error: AgentOsError): JobError {
   switch (error.code) {
     case "quota":

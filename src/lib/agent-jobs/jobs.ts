@@ -71,7 +71,6 @@ export const JOB_DEFAULT_ORIGINS: Readonly<Record<CrmJob, string>> = {
 // Le job que lance le bouton de la fiche entreprise ; la liste et le fil lisent le job du run (`run.job`).
 export const ENRICH_COMPANY_JOB = "ENRICH_COMPANY" as const satisfies CrmJob
 
-// Les parties vides (cible absente ou vide) sont omises.
 export const joinParts = (...parts: readonly (string | null)[]): string =>
   parts.filter((part) => part !== null && part !== "").join(" · ")
 
@@ -80,7 +79,6 @@ export const withTarget = (label: string, target: string | null): string => join
 
 const LAUNCHED_DESCRIPTION = "Telegram te prévient s'il attend une réponse et quand il se termine."
 
-/** Description du toast de lancement : la cible suivie du rappel de la notification Telegram. */
 export const launchedToastDescription = (target: string | null): string =>
   joinParts(target, LAUNCHED_DESCRIPTION)
 

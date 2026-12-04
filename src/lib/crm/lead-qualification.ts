@@ -19,7 +19,7 @@ export const QUALIFICATION_MAX: Readonly<Record<QualificationField, 2 | 3>> = {
   fitPoints: 2,
 }
 
-// Sans origine choisie, la maquette montre la grille Outbound.
+// Grille affichée tant qu'aucune origine n'est choisie.
 export const DEFAULT_GRID_ORIGIN = "OUTBOUND" satisfies LeadOrigin
 
 export const EMPTY_QUALIFICATION: QualificationPoints = {
@@ -35,7 +35,7 @@ export interface QualificationPillar {
   readonly tiers: readonly string[]
 }
 
-// Textes de `QUALIF` (maquette), sans montant : les seuils chiffrés restent dans les guides des skills.
+// Sans montant : les seuils chiffrés restent dans les guides des skills.
 export const LEAD_QUALIFICATION_GRID: Readonly<
   Record<LeadOrigin, Readonly<Record<QualificationField, QualificationPillar>>>
 > = {

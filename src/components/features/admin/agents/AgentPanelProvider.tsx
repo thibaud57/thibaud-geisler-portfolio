@@ -9,8 +9,8 @@ import type { AssistantConversationId } from "@/lib/ids"
 
 import { JobThread } from "./JobThread"
 
-// Chargée au premier clic : le fil de l'assistant ne pèse pas sur chaque page de l'espace admin. Sa propre frontière
-// `Suspense` (sans rendu serveur) évite que l'attente du module remonte au squelette du layout
+// Chargée au premier clic. Sa propre frontière `Suspense` (sans rendu serveur) évite que l'attente du module
+// remonte au squelette du layout
 const AssistantPanel = dynamic(
   () =>
     import("@/components/features/admin/assistant/AssistantThread").then((m) => m.AssistantPanel),
@@ -106,7 +106,7 @@ export function AgentPanelProvider({ children }: { children: ReactNode }) {
     () => ({
       isOpen,
       conversation,
-      // Le bouton d'en-tête rend à l'assistant une fenêtre qui montre le fil d'un job (maquette `toggleAssistant`)
+      // Maquette `toggleAssistant` : depuis le fil d'un job, rend la fenêtre à l'assistant
       toggle: () => {
         setPanel((current) => (current.kind === "assistant" ? CLOSED : ASSISTANT))
       },

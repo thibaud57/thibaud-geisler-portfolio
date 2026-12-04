@@ -92,7 +92,6 @@ function PromptAttachmentItem({
   )
 }
 
-// La dictée s'écrit à la suite du texte déjà saisi, séparé par une espace au besoin
 const withTranscript = (base: string, transcript: string): string => {
   const separator = base === "" || /\s$/.test(base) ? "" : " "
   return transcript.trim() === "" ? base : `${base}${separator}${transcript.trimStart()}`
@@ -232,7 +231,6 @@ export function ChatPrompt({
           </>
         )}
         {dictation.state === "unavailable" ? (
-          // Un bouton désactivé ne reçoit aucun événement : le wrapper focusable porte l'infobulle
           <FocusableTooltip label={DICTATION_UNAVAILABLE}>{dictationButton}</FocusableTooltip>
         ) : (
           dictationButton

@@ -26,7 +26,6 @@ interface JobChain {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   thread: Thread
-  /** Le flux ne répond plus. */
   streamFailed: boolean
   /** Statut du run : celui du fil dès son premier événement, celui lu avec la chaîne avant. */
   status: RunStatus | null

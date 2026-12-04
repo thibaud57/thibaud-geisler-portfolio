@@ -29,7 +29,7 @@ interface Props {
   target: string | null
 }
 
-/** Bouton d'un job : au repos il le lance, pendant son run il montre l'état et ouvre le fil (docs/DESIGN.md § Mapping Composants). */
+/** Au repos il lance le job, pendant son run il montre l'état et ouvre le fil (docs/DESIGN.md § Mapping Composants). */
 export function JobButton({ job, label, icon, size, lastRun, launch, target }: Props) {
   const { open } = useJobThread()
   // Une clé par demande, gardée jusqu'à son succès : un délai dépassé rejoue le même run au prochain clic.

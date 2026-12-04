@@ -37,15 +37,12 @@ export interface RecordedRequest {
 
 export interface FakeAgentOs {
   readonly url: string
-  /**
-   * Programme la réponse d'une route (file FIFO par méthode + chemin) : chaque appel en ajoute une, servie dans l'ordre,
-   * la dernière programmée est rejouée tant que rien n'est ajouté. `reset()` vide les files.
-   */
+  /** File FIFO par méthode + chemin : la dernière réponse programmée est rejouée tant que rien n'est ajouté. */
   reply(method: "GET" | "POST", path: string, response: FakeResponse): void
-  /** Scripte le flux d'un run : les événements d'id > `Last-Event-ID` (les commentaires toujours), puis fermeture ou maintien. */
+  /** Rejoue les événements d'id > `Last-Event-ID` (les commentaires toujours), puis ferme ou maintient le flux. */
   script(runId: string, events: readonly FakeEvent[], end: "close" | "hang"): void
   readonly requests: readonly RecordedRequest[]
-  /** Vide réponses, scripts et requêtes enregistrées (en place) : à appeler en `beforeEach` quand le faux est partagé par un fichier. */
+  /** Vide en place (le tableau `requests` gardé par les tests reste valide) : à appeler en `beforeEach` quand le faux est partagé. */
   reset(): void
   /** Connexions de flux encore ouvertes, pour observer qu'un client a coupé. */
   readonly openStreams: number
@@ -87,7 +84,6 @@ export async function startFakeAgentOs(): Promise<FakeAgentOs> {
   const take = (key: string): FakeResponse | undefined => {
     const queue = replies.get(key)
     if (queue === undefined) return undefined
-    // La dernière réponse reste en file pour les appels suivants
     return queue.length > 1 ? queue.shift() : queue[0]
   }
 
@@ -205,10 +201,7 @@ interface AgentOsConfig {
   AGENT_OS_SERVICE_TOKEN: string
 }
 
-/**
- * Un faux agent-os par fichier : démarré en `beforeAll`, fermé en `afterAll`, remis à zéro et branché sur `config`
- * (le `vi.hoisted` que le `vi.mock("@/env")` du fichier lit) en `beforeEach`. Le faux rendu délègue au serveur démarré.
- */
+/** Un faux agent-os par fichier, branché en `beforeEach` sur `config` (le `vi.hoisted` que le `vi.mock("@/env")` du fichier lit). */
 export function installFakeAgentOs(config: AgentOsConfig): FakeAgentOs {
   let started: FakeAgentOs | undefined
   const current = (): FakeAgentOs => {

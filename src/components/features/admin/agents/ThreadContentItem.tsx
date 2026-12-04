@@ -129,7 +129,7 @@ function EntityLine({ entity, id }: { entity: string; id: string }) {
 function useChosenOutcome<O extends ProposalOutcome | ApprovalOutcome>(streamed: O | null) {
   const [chosen, setChosen] = useState<O | null>(null)
 
-  // `send` rend `true` quand la réponse est partie : seule celle-là prend la place de l'issue
+  // Seule une réponse partie prend la place de l'issue
   const reply = (outcome: O, send: () => Promise<boolean>) => async () => {
     if (await send()) setChosen(outcome)
   }

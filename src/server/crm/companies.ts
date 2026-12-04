@@ -307,8 +307,7 @@ async function resolveDetails(
   return resolveDetailsSection(company.details, section)
 }
 
-// Sérialise les écritures d'une entreprise : la version relue ne change plus avant l'écriture qui la suit, et une
-// écriture concurrente attend le commit de celle qui tient le verrou.
+// Sérialise les écritures d'une entreprise : la version relue ne change plus avant l'écriture qui la suit.
 const lockCompany = (tx: Tx, id: CompanyId): Promise<unknown> =>
   tx.$queryRaw`SELECT id FROM "freelance"."Company" WHERE id = ${id} FOR UPDATE`
 

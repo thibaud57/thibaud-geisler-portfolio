@@ -26,7 +26,7 @@ export function freshnessBadge({ freshness }: SourcingViewCandidate) {
   return labelBadge(freshness ? SIGNAL_FRESHNESS_LABELS[freshness] : null)
 }
 
-/** Vue détail en lecture seule : un candidat se trie (garder, écarter), il ne s'édite pas. */
+/** Lecture seule : un candidat se trie, il ne s'édite pas. */
 export function buildSourcingDetail(
   { candidate, run }: SourcingRow,
   onOpenThread: (run: LastRun) => void,

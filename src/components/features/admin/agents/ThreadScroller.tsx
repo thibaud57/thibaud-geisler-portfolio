@@ -11,7 +11,7 @@ import {
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller"
 
-/** Zone défilante d'un fil, la même pour un job et pour l'assistant : ses enfants sont des `MessageScrollerItem`. */
+/** Commun au fil d'un job et à l'assistant : ses enfants sont des `MessageScrollerItem`. */
 export function ThreadScroller({ children }: { children: ReactNode }) {
   return (
     // `autoScroll` : sans lui le primitif ne suit jamais le bas.

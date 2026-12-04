@@ -45,7 +45,7 @@ export function useOpenJobThread<Row>(nameOf: (row: Row) => string, from?: strin
   )
 }
 
-/** Actions de run d'une ligne de liste et de sa vue détail : lancer son job, ouvrir son fil, arrêter son run actif. */
+/** Actions de run d'une ligne de liste et de sa vue détail. */
 export function useJobRowActions<Row extends { id: string }>({
   job,
   nameOf,

@@ -96,8 +96,7 @@ const RESIZE_HANDLES = [
 ] as const satisfies readonly { key: string; className: string; transform: Transform }[]
 
 /**
- * Fenêtre non modale qui flotte au-dessus de la page, déplacée par son en-tête et redimensionnée
- * par ses coins bas. Sous l'en-tête, les menus, les popovers et les modales (z-20 contre z-50).
+ * Fenêtre non modale, sous l'en-tête, les menus, les popovers et les modales (z-20 contre z-50).
  * Montée à l'ouverture seulement : sa position initiale lit la fenêtre du navigateur, et elle se
  * re-borne quand celle-ci rétrécit.
  */
