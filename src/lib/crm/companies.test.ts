@@ -5,10 +5,10 @@ import {
   countClientProjects,
   hasAcceptedOpportunity,
   isWorkedCompany,
-  joinedEndClientNames,
+  joinedEndClients,
 } from "./companies"
 
-describe("joinedEndClientNames", () => {
+describe("joinedEndClients", () => {
   it("names each accepted opportunity's end client once, sorted", () => {
     const company = {
       opportunitiesAsIntermediary: [
@@ -20,9 +20,12 @@ describe("joinedEndClientNames", () => {
       ],
     }
 
-    const names = joinedEndClientNames(company)
+    const clients = joinedEndClients(company)
 
-    expect(names).toEqual(["Acme SAS", "Globex"])
+    expect(clients).toEqual([
+      { id: "c-acme", name: "Acme SAS" },
+      { id: "c-globex", name: "Globex" },
+    ])
   })
 })
 

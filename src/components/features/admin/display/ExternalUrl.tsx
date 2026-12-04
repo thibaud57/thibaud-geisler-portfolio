@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { STANDALONE_LINK_CLASS } from "@/lib/typography"
 import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
@@ -24,5 +25,15 @@ export function ExternalUrl({ url, children, className }: Props) {
     >
       {children ?? href}
     </a>
+  )
+}
+
+// Fonction et non composant : le tiret de l'appelant ne se pose que sur un null reçu.
+export function externalUrlLine(url: string | null) {
+  if (!safeExternalUrl(url)) return null
+  return (
+    <TruncateTooltip className="block w-full">
+      <ExternalUrl url={url} />
+    </TruncateTooltip>
   )
 }

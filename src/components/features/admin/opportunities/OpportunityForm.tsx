@@ -275,7 +275,7 @@ export function OpportunityForm({
             <NumberField
               id={`${formId}-durationMonths`}
               name="durationMonths"
-              label={LABELS.durationMonths}
+              label={`${LABELS.durationMonths} (mois)`}
               min={1}
               max={60}
               defaultValue={opportunity?.durationMonths?.toString() ?? ""}

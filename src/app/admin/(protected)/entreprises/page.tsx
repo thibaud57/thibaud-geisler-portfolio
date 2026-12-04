@@ -1,12 +1,8 @@
 import { CompaniesViewPage } from "@/components/features/admin/companies/CompaniesViewPage"
-import { firstParam } from "@/lib/admin/search-params"
 import { getCurrentUser } from "@/lib/get-current-user"
 
-export default async function AdminEntreprisesPage({
-  searchParams,
-}: PageProps<"/admin/entreprises">) {
+export default async function AdminEntreprisesPage() {
   await getCurrentUser()
-  const { detail } = await searchParams
 
-  return <CompaniesViewPage view="all" initialDetailId={firstParam(detail)} />
+  return <CompaniesViewPage view="all" />
 }

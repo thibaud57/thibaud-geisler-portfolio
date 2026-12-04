@@ -91,17 +91,15 @@ interface Props {
   actions: readonly AdminProspectingAction[]
   view: ActionView
   personOptions: readonly PersonOption[]
-  initialDetailId?: string
 }
 
-export function ProspectingActionsTable({ actions, view, personOptions, initialDetailId }: Props) {
+export function ProspectingActionsTable({ actions, view, personOptions }: Props) {
   // Instant figé au montage : le filtre Période reste stable pendant la consultation.
   const [now] = useState(() => new Date())
 
   const { openDetail, dialogs } = useProspectingActionDetail({
     actions,
     personOptions,
-    initialDetailId,
   })
   const viewActions = useMemo(() => actionsForView(actions, view), [actions, view])
 

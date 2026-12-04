@@ -8,7 +8,7 @@ export const ACTION_COLUMN_WIDTHS = {
   channel: 160,
   status: 104,
   occurredAt: 104,
-  person: 184,
+  person: 200,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 

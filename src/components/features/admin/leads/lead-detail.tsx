@@ -9,7 +9,8 @@ import {
   textSection,
 } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge } from "@/components/features/admin/display/badges"
-import { linkedinLink } from "@/components/features/admin/display/record-links"
+import { emailLine } from "@/components/features/admin/display/ContactLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { personActionsSection } from "@/components/features/admin/persons/person-actions-section"
 import { personDetailSections } from "@/components/features/admin/persons/person-table"
 import { signalsSection } from "@/components/features/admin/signals/signal-detail"
@@ -107,8 +108,8 @@ export function buildLeadDetail(
         {
           title: PERSON_SECTION_TITLES.optOut,
           rows: [
-            { label: PERSON_FIELD_LABELS.email, value: lead.email },
-            { label: PERSON_FIELD_LABELS.linkedinUrl, value: linkedinLink(lead) },
+            { label: PERSON_FIELD_LABELS.email, value: emailLine(lead.email) },
+            { label: PERSON_FIELD_LABELS.linkedinUrl, value: externalUrlLine(lead.linkedinUrl) },
             {
               label: PERSON_FIELD_LABELS.optedOutAt,
               value: formatShortInstantDate(lead.optedOutAt),

@@ -11,6 +11,7 @@ import {
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 import { useJobThread } from "./AgentPanelProvider"
+import { useActiveRuns } from "./ActiveRunsProvider"
 
 interface JobLaunchRequest {
   job: CrmJob
@@ -24,6 +25,7 @@ interface JobLaunchRequest {
 /** Rend `true` si le run est lancé. */
 export function useLaunchJob(launchKeys: IdempotencyKeys) {
   const { open } = useJobThread()
+  const { refresh: refreshRuns } = useActiveRuns()
   // Garde-fou du double clic : l'appelant ne peut pas toujours désactiver son bouton (la vue détail se ferme avant l'appel).
   const launching = useRef(false)
 
@@ -41,11 +43,12 @@ export function useLaunchJob(launchKeys: IdempotencyKeys) {
 
         toast.success(JOB_LAUNCHED_TOASTS[job], { description: launchedToastDescription(target) })
         open({ runId: result.value.runId, from: JOB_DEFAULT_ORIGINS[job], target, job })
+        refreshRuns()
         return true
       } finally {
         launching.current = false
       }
     },
-    [launchKeys, open],
+    [launchKeys, open, refreshRuns],
   )
 }

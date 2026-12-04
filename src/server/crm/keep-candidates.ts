@@ -3,7 +3,7 @@ import "server-only"
 import { createHash } from "node:crypto"
 
 import type { SourcingCandidate } from "@/generated/prisma/client"
-import { isActiveRunStatus } from "@/lib/agent-os/run-events"
+import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { relaunchArgs } from "@/lib/agent-jobs/sourcing-view"
 import { assertNever } from "@/lib/assert-never"
 import type { SourcingCandidateId } from "@/lib/ids"
@@ -74,7 +74,7 @@ async function additionFromLastRun(
 
   const { status, request } = last.value
   if (isActiveRunStatus(status)) return fail({ code: "addition_running" })
-  if (status !== "failed" && status !== "interrupted") return fail({ code: "already_kept" })
+  if (!isFailedRunStatus(status)) return fail({ code: "already_kept" })
 
   const args = relaunchArgs(request)
   return args === null ? fallback() : parsedAddition(args)

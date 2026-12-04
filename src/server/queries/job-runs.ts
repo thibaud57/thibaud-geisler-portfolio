@@ -2,11 +2,20 @@ import "server-only"
 
 import type { RunStatus } from "@/generated/agent-os/types.gen"
 import {
+  glyphStatus,
+  latestPerJobTarget,
+  type ActiveJobRun,
+  type RunTargetRef,
+} from "@/lib/agent-jobs/active-runs"
+import {
   finalStatusOf,
+  joinParts,
   runRetentionCutoff,
   RUN_STATUS_OF_FINAL,
   type LastRun,
 } from "@/lib/agent-jobs/jobs"
+import { personDisplayName } from "@/lib/crm/persons"
+import { prisma } from "@/lib/prisma"
 import type { CrmJob, JobRunFinalStatus } from "@/generated/prisma/client"
 import { logger } from "@/lib/logger"
 import { getRun, type AgentOsRun } from "@/server/agent-os/client"
@@ -20,14 +29,13 @@ import {
   type TargetRunRef,
 } from "@/server/crm/job-runs"
 import { candidateRunTarget, type CandidateRunState } from "@/lib/agent-jobs/sourcing-view"
+import { fail, ok, type DomainResult } from "@/server/result"
 
 interface TargetRead {
   readonly targetId: string
   readonly ref: JobRunRef
   readonly result: AgentOsResult<AgentOsRun>
 }
-
-const FINISHED_RUN_STATUS = "done" as const satisfies RunStatus
 
 // Un ajout rattaché à son lead (`settleAddLeadRuns`) ou gardé terminé n'est pas relu. Un ajout en échec ou
 // arrêté l'est encore : la ligne du candidat à reprendre nomme la cible de son fil, lue dans la requête du run.
@@ -65,8 +73,8 @@ const readTargets = (
 
 // Un run purgé est un état attendu : seul un échec d'une autre nature est signalé, une fois par lecture.
 const warnUnavailable = (
-  target: JobRunTarget["kind"],
-  results: readonly AgentOsResult<AgentOsRun>[],
+  target: JobRunTarget["kind"] | "active-runs",
+  results: readonly AgentOsResult<unknown>[],
 ): void => {
   const failed = results.filter((result) => !result.ok && !isRunNotFound(result.error)).length
   if (failed > 0) {
@@ -130,6 +138,106 @@ const candidateStateOf = (read: TargetRead): CandidateRunState | null =>
       ? null
       : { kind: "unknown" }
 
+const runTargetOf = (row: {
+  runId: string
+  companyId: string | null
+  personId: string | null
+  candidateId: string | null
+  job: CrmJob
+}): RunTargetRef =>
+  row.companyId !== null
+    ? { kind: "company", id: row.companyId }
+    : row.personId !== null
+      ? { kind: "person", id: row.personId }
+      : row.candidateId !== null
+        ? { kind: "candidate", id: row.candidateId }
+        : row.job === "ADD_LEAD"
+          ? { kind: "addition", runId: row.runId }
+          : { kind: "page" }
+
+interface RunTargetNames {
+  company: { name: string } | null
+  person: Parameters<typeof personDisplayName>[0] | null
+  candidate: { companyName: string; contactName: string | null } | null
+}
+
+// `requestTarget` : la cible lue dans la requête du run, seul nom d'un ajout sans fiche ni candidat.
+function targetLabelOf(row: RunTargetNames, requestTarget: string | null): string | null {
+  if (row.company) return row.company.name
+  if (row.person) return personDisplayName(row.person)
+  if (row.candidate) return joinParts(row.candidate.contactName, row.candidate.companyName)
+  return requestTarget
+}
+
+/**
+ * Runs actifs et échecs non relancés de la rétention : le dernier run de chaque job sur chaque fiche.
+ * `agent_os_unavailable` dès qu'un run n'a pas pu être lu : un compte partiel serait un compte faux.
+ */
+export async function findActiveJobRuns(
+  now: Date,
+): Promise<DomainResult<readonly ActiveJobRun[], { code: "agent_os_unavailable" }>> {
+  const rows = await prisma.crmJobRun.findMany({
+    where: { createdAt: { gte: runRetentionCutoff(now) } },
+    select: {
+      runId: true,
+      job: true,
+      createdAt: true,
+      finalStatus: true,
+      companyId: true,
+      personId: true,
+      candidateId: true,
+      company: { select: { name: true } },
+      person: { select: { name: true, email: true, linkedinUrl: true } },
+      candidate: { select: { companyName: true, contactName: true } },
+    },
+  })
+  const latest = latestPerJobTarget(rows.map((row) => ({ ...row, target: runTargetOf(row) })))
+  type Row = (typeof latest)[number]
+
+  const activeRunOf = (
+    row: Row,
+    status: RunStatus,
+    requestTarget: string | null,
+  ): ActiveJobRun[] => {
+    if (glyphStatus(status) === null) return []
+    const targetLabel = targetLabelOf(row, requestTarget)
+    return [
+      {
+        runId: row.runId,
+        job: row.job,
+        status,
+        createdAt: row.createdAt,
+        target: row.target,
+        targetLabel: targetLabel === "" ? null : targetLabel,
+      },
+    ]
+  }
+
+  const reads = await Promise.all(
+    latest
+      .filter((row) => row.finalStatus === null)
+      .map(async (row) => ({ row, result: await readRun(row.runId) })),
+  )
+  warnUnavailable(
+    "active-runs",
+    reads.map((read) => read.result),
+  )
+  if (reads.some(({ result }) => !result.ok && !isRunNotFound(result.error))) {
+    return fail({ code: "agent_os_unavailable" })
+  }
+
+  return ok([
+    ...latest.flatMap((row) =>
+      row.finalStatus === null ? [] : activeRunOf(row, RUN_STATUS_OF_FINAL[row.finalStatus], null),
+    ),
+    ...reads.flatMap(({ row, result }) =>
+      result.ok
+        ? activeRunOf(row, result.value.status, candidateRunTarget(result.value.request))
+        : [],
+    ),
+  ])
+}
+
 /** Dernier run de chaque candidat, parmi ceux de moins de la rétention des runs (au-delà, agent-os les a purgés). */
 export async function findCandidateRuns(
   now: Date,
@@ -141,11 +249,7 @@ export async function findCandidateRuns(
   return Object.fromEntries([
     ...finished.map(([targetId, ref]): readonly [string, CandidateRunState] => [
       targetId,
-      {
-        kind: "run",
-        run: { runId: ref.runId, status: FINISHED_RUN_STATUS, job: ref.job },
-        target: null,
-      },
+      { kind: "run", run: settledRunOf(ref, "DONE"), target: null },
     ]),
     ...reads.flatMap((read) => {
       const state = candidateStateOf(read)

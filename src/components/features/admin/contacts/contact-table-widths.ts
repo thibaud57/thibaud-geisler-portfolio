@@ -5,7 +5,7 @@ import { PERSON_COLUMN_WIDTHS } from "@/components/features/admin/persons/person
 
 export const CONTACT_COLUMN_WIDTHS = {
   ...PERSON_COLUMN_WIDTHS,
-  types: 128,
+  types: 216,
   status: 88,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const

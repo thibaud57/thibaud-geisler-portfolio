@@ -1,6 +1,7 @@
 import { Suspense } from "react"
 import { Plus } from "lucide-react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { ProspectingActionFormDialog } from "@/components/features/admin/prospecting-actions/ProspectingActionFormDialog"
 import { Button } from "@/components/ui/button"
 import type { PersonOption } from "@/server/queries/persons"
@@ -21,7 +22,7 @@ export function NewActionHeaderButton({ personOptions }: Props) {
       fallback={
         <Button disabled>
           <Plus aria-hidden data-icon="inline-start" />
-          Nouvelle action
+          <CompactLabel>Nouvelle action</CompactLabel>
         </Button>
       }
     >

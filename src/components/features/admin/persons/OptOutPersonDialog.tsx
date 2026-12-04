@@ -16,6 +16,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -75,7 +76,7 @@ export function OptOutPersonDialog({ person, hasContactRole, onDone }: Props) {
       <AlertDialogTrigger asChild>
         <Button type="button" variant="ghost" className="text-destructive">
           <UserX aria-hidden data-icon="inline-start" />
-          {OPTED_OUT_LABEL}
+          <CompactLabel>{OPTED_OUT_LABEL}</CompactLabel>
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>

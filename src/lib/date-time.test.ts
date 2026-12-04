@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   calendarDaysBetween,
   dateColumnIsoDay,
+  formatShortDateAndTime,
+  formatShortTimeOrNull,
   isoDayToDate,
   isSameZonedDay,
   isWithinCalendarDays,
@@ -14,6 +16,34 @@ import {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+})
+
+describe("formatShortTimeOrNull", () => {
+  it.each([
+    ["a morning time in winter", "2026-01-10T09:30:00.000Z", "10:30"],
+    ["a morning time in summer", "2026-07-10T08:00:00.000Z", "10:00"],
+    ["Paris midnight in winter, an unknown time", "2026-01-09T23:00:00.000Z", null],
+    ["Paris midnight in summer, an unknown time", "2026-07-09T22:00:00.000Z", null],
+  ])("reads %s", (_label, instant, expected) => {
+    const date = new Date(instant)
+
+    const time = formatShortTimeOrNull(date)
+
+    expect(time).toBe(expected)
+  })
+})
+
+describe("formatShortDateAndTime", () => {
+  it.each([
+    ["a known time", "2026-01-10T09:30:00.000Z", "10/01/2026 · 10:30"],
+    ["Paris midnight, an unknown time", "2026-01-09T23:00:00.000Z", "10/01/2026"],
+  ])("writes %s", (_label, instant, expected) => {
+    const date = new Date(instant)
+
+    const text = formatShortDateAndTime(date)
+
+    expect(text).toBe(expected)
+  })
 })
 
 describe("zonedDayStart", () => {

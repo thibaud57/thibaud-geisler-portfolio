@@ -15,7 +15,9 @@ import {
 import { iconsByLabel } from "@/components/features/admin/table/table-cells"
 import { labelBadge } from "@/components/features/admin/display/badges"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { companyBadges } from "@/components/features/admin/display/record-links"
+import { phoneLine } from "@/components/features/admin/display/ContactLink"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { signalsSection } from "@/components/features/admin/signals/signal-detail"
 import { Badge } from "@/components/ui/badge"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -38,7 +40,8 @@ import {
   registrationLabel,
   VAT_REGIME_LABELS,
 } from "@/lib/crm/legal-entities"
-import { ADMIN_LEADS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
+import { ADMIN_CONTACTS_PATH, ADMIN_LEADS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
+import { toContactLink } from "@/lib/crm/contacts"
 import { LEAD_DISPLAY_STATUS_LABELS } from "@/lib/crm/lead-display-status"
 import { toLeadLink } from "@/lib/crm/leads"
 import { formatSiret } from "@/lib/legal/format-siret"
@@ -117,7 +120,7 @@ function legalEntitySection(company: AdminCompany): DetailSection {
         label: LEGAL_ENTITY_FIELD_LABELS.registration,
         value: entity ? registrationLabel(entity) : null,
       },
-      { label: LEGAL_ENTITY_FIELD_LABELS.phone, value: entity?.phone },
+      { label: LEGAL_ENTITY_FIELD_LABELS.phone, value: phoneLine(entity?.phone ?? null) },
       {
         label: LEGAL_ENTITY_FIELD_LABELS.capitalAmount,
         value:
@@ -171,9 +174,7 @@ export function buildCompanyDetail(
         rows: [
           {
             label: COMPANY_FIELD_LABELS.websiteUrl,
-            value: company.websiteUrl ? (
-              <ExternalUrl url={company.websiteUrl} className="wrap-anywhere" />
-            ) : null,
+            value: externalUrlLine(company.websiteUrl),
           },
           {
             label: COMPANY_FIELD_LABELS.zones,
@@ -222,7 +223,11 @@ export function buildCompanyDetail(
             label: COMPANY_FIELD_LABELS.endClients,
             value:
               company.endClients.length > 0 ? (
-                <BadgeList labels={company.endClients} noun="clients" max={Infinity} />
+                <BadgeList
+                  labels={companyBadges(company.endClients)}
+                  noun="clients"
+                  max={Infinity}
+                />
               ) : null,
           },
         ],
@@ -237,6 +242,12 @@ export function buildCompanyDetail(
             href: detailHref(ADMIN_LEADS_PATH, lead.id),
             statusLabel: lead.status ? LEAD_DISPLAY_STATUS_LABELS[lead.status] : undefined,
           }),
+        ),
+      ),
+      linksSection(
+        COMPANY_SECTION_TITLES.contacts,
+        company.contacts.map((contact) =>
+          toContactLink(contact, detailHref(ADMIN_CONTACTS_PATH, contact.id)),
         ),
       ),
       linksSection(

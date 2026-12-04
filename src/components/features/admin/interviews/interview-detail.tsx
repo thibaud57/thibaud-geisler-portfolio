@@ -12,7 +12,7 @@ import {
 } from "@/components/features/admin/display/badges"
 import { companyCell, PersonLink } from "@/components/features/admin/display/record-links"
 import { ADMIN_INTERVIEWS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
-import { formatShortDateTime } from "@/lib/date-time"
+import { formatShortDateAndTime } from "@/lib/date-time"
 import { detailHref } from "@/lib/admin/detail-links"
 import {
   INTERVIEW_DECISION_ICONS,
@@ -96,7 +96,7 @@ export function buildInterviewDetail(
 
   return {
     title: interviewTitleOf(interview, places),
-    subtitle: formatShortDateTime(interview.scheduledAt),
+    subtitle: formatShortDateAndTime(interview.scheduledAt),
     badges: [headerBadge(interview.status, INTERVIEW_STATUS_LABELS, INTERVIEW_STATUS_ICONS)],
     sections: [
       {

@@ -3,6 +3,7 @@
 import { useActionState, useId, useState } from "react"
 import { Plus } from "lucide-react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopover"
 import { describedBy } from "@/components/features/admin/form/field-aria"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
@@ -42,7 +43,7 @@ export function TagFormDialog({ tag, counts, open, onOpenChange }: Props) {
         ) : (
           <Button>
             <Plus aria-hidden data-icon="inline-start" />
-            Nouveau tag
+            <CompactLabel>Nouveau tag</CompactLabel>
           </Button>
         )
       }

@@ -19,31 +19,29 @@ export function DataTableSkeleton({ columnWidths, rows = 8 }: Props) {
       <Skeleton className="h-8 w-full max-w-[320px]" />
 
       <Card className="gap-0 py-0">
-        <div className="overflow-x-auto">
-          <Table className="table-fixed">
-            <TableBody>
-              {Array.from({ length: rows }, (_, rowIndex) => (
-                <TableRow key={rowIndex}>
-                  {columnWidths.map((width, cellIndex) => (
-                    <TableCell
-                      key={cellIndex}
-                      // table-fixed ne lit que la première ligne pour dimensionner les colonnes :
-                      // poser la largeur uniquement ici évite une largeur dupliquée sur chaque ligne.
-                      style={rowIndex === 0 ? { width } : undefined}
-                    >
-                      <Skeleton
-                        className={cn(
-                          "h-3.5",
-                          BAR_WIDTH_PATTERN[cellIndex % BAR_WIDTH_PATTERN.length],
-                        )}
-                      />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table className="table-fixed">
+          <TableBody>
+            {Array.from({ length: rows }, (_, rowIndex) => (
+              <TableRow key={rowIndex}>
+                {columnWidths.map((width, cellIndex) => (
+                  <TableCell
+                    key={cellIndex}
+                    // table-fixed ne lit que la première ligne pour dimensionner les colonnes :
+                    // poser la largeur uniquement ici évite une largeur dupliquée sur chaque ligne.
+                    style={rowIndex === 0 ? { width } : undefined}
+                  >
+                    <Skeleton
+                      className={cn(
+                        "h-3.5",
+                        BAR_WIDTH_PATTERN[cellIndex % BAR_WIDTH_PATTERN.length],
+                      )}
+                    />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       </Card>
 
       <div className="flex items-center justify-between gap-3">

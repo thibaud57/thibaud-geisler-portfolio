@@ -12,7 +12,7 @@ import { useJobThread } from "./AgentPanelProvider"
 import type { StopCloseReason } from "./StopRunDialog"
 import { useLaunchJob } from "./use-launch-job"
 
-export type ThreadRun = Pick<LastRun, "runId" | "job">
+type ThreadRun = Pick<LastRun, "runId" | "job">
 
 interface StopTarget<Row> {
   row: Row
@@ -29,7 +29,7 @@ interface Options<Row> {
 }
 
 /** Ouvre le fil d'un run au nom d'une ligne : l'origine est celle par défaut de son job, sauf `from` (la vue Sourcing). */
-export function useOpenJobThread<Row>(nameOf: (row: Row) => string, from?: string) {
+export function useOpenJobThread<Row>(nameOf: (row: Row) => string | null, from?: string) {
   const { open: openJobThread } = useJobThread()
 
   return useCallback(
@@ -45,7 +45,7 @@ export function useOpenJobThread<Row>(nameOf: (row: Row) => string, from?: strin
   )
 }
 
-/** Actions de run d'une ligne de liste et de sa vue détail. */
+/** Actions de run de la vue détail d'une ligne. */
 export function useJobRowActions<Row extends { id: string }>({
   job,
   nameOf,
@@ -102,7 +102,7 @@ export function useJobRowActions<Row extends { id: string }>({
     if (reason === "dismissed" && stop) reopen(stop.row)
   }
 
-  return { openThread, launchJob, detailRun, stopTarget, handleStopClose }
+  return { launchJob, detailRun, stopTarget, handleStopClose }
 }
 
 /** Action du pied de la vue détail : un run actif ne se relance pas, la fiche propose de l'arrêter, sinon de lancer. */

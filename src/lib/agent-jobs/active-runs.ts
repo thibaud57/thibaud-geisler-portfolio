@@ -1,0 +1,116 @@
+import type { RunStatus } from "@/generated/agent-os"
+import type { CrmJob } from "@/generated/prisma/client"
+import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
+import { assertNever } from "@/lib/assert-never"
+
+export type RunTargetRef =
+  | { kind: "company"; id: string }
+  | { kind: "person"; id: string }
+  | { kind: "candidate"; id: string }
+  | { kind: "page" }
+  // Un ajout de lead sans fiche ni candidat : chacun est sa propre cible.
+  | { kind: "addition"; runId: string }
+
+export interface ActiveJobRun {
+  runId: string
+  job: CrmJob
+  status: RunStatus
+  createdAt: Date
+  target: RunTargetRef
+  targetLabel: string | null
+}
+
+function panelRank(status: RunStatus): number {
+  switch (status) {
+    case "waiting":
+      return 0
+    case "running":
+      return 1
+    case "queued":
+      return 2
+    case "done":
+    case "failed":
+    case "interrupted":
+      return 3
+    default:
+      return assertNever(status)
+  }
+}
+
+function keyOf(job: CrmJob, target: RunTargetRef): string {
+  switch (target.kind) {
+    case "page":
+      return `${job}:page`
+    case "addition":
+      return `${job}:addition:${target.runId}`
+    case "company":
+    case "person":
+    case "candidate":
+      return `${job}:${target.kind}:${target.id}`
+    default:
+      return assertNever(target)
+  }
+}
+
+export type Relaunch =
+  | { kind: "company"; job: "ENRICH_COMPANY" | "PREFILL_LEGAL_ENTITY"; companyId: string }
+  | { kind: "lead"; personId: string }
+  | { kind: "page"; job: "DAILY_REVIEW" | "SOURCE_LEADS" }
+
+// Relancer rejoue le lancement de la fiche : la revue de la semaine (vendredi visé) et l'ajout de lead (saisie)
+// n'ont pas leur demande en base.
+export function relaunchOf({ job, target }: Pick<ActiveJobRun, "job" | "target">): Relaunch | null {
+  switch (job) {
+    case "ENRICH_COMPANY":
+    case "PREFILL_LEGAL_ENTITY":
+      return target.kind === "company" ? { kind: "company", job, companyId: target.id } : null
+    case "QUALIFY_LEAD":
+      return target.kind === "person" ? { kind: "lead", personId: target.id } : null
+    case "DAILY_REVIEW":
+    case "SOURCE_LEADS":
+      return target.kind === "page" ? { kind: "page", job } : null
+    case "WEEKLY_REVIEW":
+    case "ADD_LEAD":
+      return null
+    default:
+      return assertNever(job)
+  }
+}
+
+const mostRecentFirst = (a: { createdAt: Date }, b: { createdAt: Date }): number =>
+  b.createdAt.getTime() - a.createdAt.getTime()
+
+// Un run plus récent du même job sur la même fiche remplace le précédent : un échec relancé disparaît, et le
+// verrou de lancement garantit qu'un run actif est toujours le dernier de sa fiche.
+export function latestPerJobTarget<
+  T extends { job: CrmJob; target: RunTargetRef; createdAt: Date },
+>(rows: readonly T[]): T[] {
+  const latest = new Map<string, T>()
+  for (const entry of [...rows].sort(mostRecentFirst)) {
+    const key = keyOf(entry.job, entry.target)
+    if (!latest.has(key)) latest.set(key, entry)
+  }
+  return [...latest.values()]
+}
+
+export function panelRuns(runs: readonly ActiveJobRun[]): {
+  active: ActiveJobRun[]
+  failed: ActiveJobRun[]
+} {
+  const active = runs
+    .filter((entry) => isActiveRunStatus(entry.status))
+    .sort((a, b) => panelRank(a.status) - panelRank(b.status) || mostRecentFirst(a, b))
+  // Un échec sans relance possible resterait toute la rétention sans action : son glyphe le montre sur la fiche.
+  const failed = runs
+    .filter((entry) => isFailedRunStatus(entry.status) && relaunchOf(entry) !== null)
+    .sort(mostRecentFirst)
+  return { active, failed }
+}
+
+export function activeRunCount(runs: readonly ActiveJobRun[]): number {
+  return runs.filter((entry) => isActiveRunStatus(entry.status)).length
+}
+
+export function glyphStatus(status: RunStatus | null): RunStatus | null {
+  return status !== null && (isActiveRunStatus(status) || isFailedRunStatus(status)) ? status : null
+}

@@ -1,28 +1,31 @@
 import type { ReactNode } from "react"
 
-import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
-import { cn } from "@/lib/utils"
+import { StackedCell } from "@/components/features/admin/table/StackedCell"
 
 interface Props {
   title: string
-  subtitle?: string | null
-  // Un slug se lit en mono, comme dans son champ ; une entreprise reste du texte.
+  subtitle?: ReactNode
   mono?: boolean
   leading?: ReactNode
+  // Glyphe d'état en ligne avec le nom (run d'un job), sans changer la hauteur de la ligne.
+  status?: ReactNode
 }
 
-export function TitleCell({ title, subtitle, mono = false, leading }: Props) {
+export function TitleCell({ title, subtitle, mono = false, leading, status }: Props) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       {leading}
-      <div className="flex min-w-0 flex-col">
-        <TruncateTooltip className="font-medium">{title}</TruncateTooltip>
-        {subtitle ? (
-          <TruncateTooltip className={cn("text-xs", mono && "font-mono", "text-muted-foreground")}>
-            {subtitle}
-          </TruncateTooltip>
-        ) : null}
-      </div>
+      <StackedCell
+        primary={
+          <>
+            {status}
+            {title}
+          </>
+        }
+        secondary={subtitle}
+        strong
+        mono={mono}
+      />
     </div>
   )
 }

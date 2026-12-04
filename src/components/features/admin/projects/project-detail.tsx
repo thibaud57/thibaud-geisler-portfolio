@@ -4,7 +4,7 @@ import { iconsByLabel } from "@/components/features/admin/table/table-cells"
 import { enumBadge, workModeBadge } from "@/components/features/admin/display/badges"
 import { companyCell } from "@/components/features/admin/display/record-links"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl"
 import { formatShortDate } from "@/lib/date-time"
 import {
   formatProjectDuration,
@@ -94,15 +94,11 @@ export function buildProjectDetail(
         rows: [
           {
             label: PROJECT_FIELD_LABELS.githubUrl,
-            value: project.githubUrl ? (
-              <ExternalUrl url={project.githubUrl} className="wrap-anywhere" />
-            ) : null,
+            value: externalUrlLine(project.githubUrl),
           },
           {
             label: PROJECT_FIELD_LABELS.demoUrl,
-            value: project.demoUrl ? (
-              <ExternalUrl url={project.demoUrl} className="wrap-anywhere" />
-            ) : null,
+            value: externalUrlLine(project.demoUrl),
           },
         ],
       },

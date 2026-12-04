@@ -83,6 +83,7 @@ export const COMPANY_SECTION_TITLES = {
   notes: "Notes",
   legalEntity: "Entité légale",
   leads: "Leads",
+  contacts: "Contacts",
   opportunities: "Opportunités",
 } as const
 
@@ -106,20 +107,28 @@ export const COMPANY_FIELD_LABELS = {
   details: "Détails",
 } as const
 
+export interface EndClient {
+  id: string
+  name: string
+}
+
 // Rien n'est écrit : le client final se lit sur les opportunités gagnées, jamais saisi sur l'ESN.
-export function joinedEndClientNames(company: {
+export function joinedEndClients(company: {
   opportunitiesAsIntermediary: readonly {
     status: OpportunityStatus
-    client: { id: string; name: string } | null
+    client: EndClient | null
   }[]
-}): string[] {
-  const names = new Map<string, string>()
+}): EndClient[] {
+  const clients = new Map<string, EndClient>()
   for (const opportunity of company.opportunitiesAsIntermediary) {
     if (opportunity.status === "ACCEPTEE" && opportunity.client) {
-      names.set(opportunity.client.id, opportunity.client.name)
+      clients.set(opportunity.client.id, {
+        id: opportunity.client.id,
+        name: opportunity.client.name,
+      })
     }
   }
-  return [...names.values()].sort((a, b) => a.localeCompare(b, "fr"))
+  return [...clients.values()].sort((a, b) => a.name.localeCompare(b.name, "fr"))
 }
 
 export function hasAcceptedOpportunity(company: {

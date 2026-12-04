@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { useRouter } from "next/navigation"
 import { OctagonX } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -26,6 +25,7 @@ import { StreamLostMarker, ThreadErrorMarker } from "./ThreadErrorMarker"
 import { reportResult, ThreadItems } from "./ThreadItems"
 import { ThreadScroller } from "./ThreadScroller"
 import { useJobChain } from "./use-job-chain"
+import { useActiveRuns } from "@/components/features/admin/agents/ActiveRunsProvider"
 
 // Une suite dont le délai est dépassé a pu créer son run chez agent-os : renvoyer le même texte au même run
 // rejoue la même clé (agent-os rend le run, le serveur l'enregistre) au lieu d'en créer un second.
@@ -41,7 +41,7 @@ interface Props {
 }
 
 export function JobThread({ runId, from, target, job, onClose }: Props) {
-  const router = useRouter()
+  const { refresh: refreshRuns } = useActiveRuns()
   const [stopOpen, setStopOpen] = useState(false)
   const refreshedStatus = useRef<RunStatus | null>(null)
   const {
@@ -66,8 +66,8 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
     }
     if (thread.status === refreshedStatus.current) return
     refreshedStatus.current = thread.status
-    router.refresh()
-  }, [thread.status, replayed, router])
+    refreshRuns({ force: true })
+  }, [thread.status, replayed, refreshRuns])
 
   const name = withTarget(JOB_LABELS[job], target)
   const stopTarget = useMemo(

@@ -104,7 +104,7 @@ export const LEAD_FIELD_LABELS = {
   company: "Entreprise",
   run: "Run",
   lastContactAt: "Dernier contact de sa part",
-  retentionEnd: "À conserver jusqu'au",
+  retentionEnd: "Conservation",
   contactRole: "Fiche contact",
 } as const
 

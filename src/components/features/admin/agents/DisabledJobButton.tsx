@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import type { CrmJob } from "@/generated/prisma/client"
 
@@ -19,7 +20,7 @@ export function DisabledJobButton({ job, label, icon, size }: Props) {
   return (
     <Button type="button" variant="outline" size={size} disabled>
       {icon ?? <JobIcon aria-hidden data-icon="inline-start" />}
-      {label}
+      <CompactLabel>{label}</CompactLabel>
     </Button>
   )
 }

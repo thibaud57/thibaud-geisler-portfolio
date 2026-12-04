@@ -869,7 +869,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "description": "Whole Details text in markdown. Omit it to get the standard section template (À propos, Chiffres clés, ...). null creates the company without Details.",
@@ -1184,7 +1184,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "companyId": {
                   "default": null,
@@ -1495,7 +1495,7 @@
                           "type": "null"
                         }
                       ],
-                      "description": "One-line markers, at most 200 characters. null clears them."
+                      "description": "Short markers, at most 200 characters. null clears them."
                     },
                     "companyId": {
                       "default": null,
@@ -1775,7 +1775,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "description": "Whole Details text in markdown. Omit it to get the standard section template (Contexte, Profil recherché, ...). null creates the opportunity without Details.",
@@ -1926,7 +1926,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "description": "Whole Details text in markdown. Omit it to get the standard section template of the interview type. null creates the interview without Details.",
@@ -2255,7 +2255,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears it."
+                  "description": "Short markers, at most 200 characters. null clears it."
                 }
               },
               "required": [
@@ -2557,7 +2557,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "anyOf": [
@@ -2860,7 +2860,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "anyOf": [
@@ -3109,7 +3109,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "anyOf": [
@@ -3366,7 +3366,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "anyOf": [
@@ -3507,7 +3507,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears them."
+                  "description": "Short markers, at most 200 characters. null clears them."
                 },
                 "details": {
                   "anyOf": [
@@ -3799,7 +3799,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One-line markers, at most 200 characters. null clears it."
+                  "description": "Short markers, at most 200 characters. null clears it."
                 }
               },
               "additionalProperties": false

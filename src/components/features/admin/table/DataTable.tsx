@@ -7,6 +7,7 @@ import {
   useState,
   useTransition,
   type ComponentProps,
+  type CSSProperties,
   type DragEvent,
   type ReactNode,
 } from "react"
@@ -31,6 +32,8 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
+import { PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
+import { useClientWidth } from "@/hooks/use-client-width"
 import type { Facet } from "@/lib/admin/facets"
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/admin/pagination"
 import type { ReorderResult } from "@/lib/admin/reorder-state"
@@ -48,6 +51,20 @@ type GroupKey<K extends string> = K | typeof UNGROUPED_KEY
 // points de code de `<`/`>` mettrait les mots accentués après Z ("Épreuve" après "Zèbre").
 const FR_COLLATOR = new Intl.Collator("fr")
 
+// Fond opaque des cellules collées, survol compris (celui du registry est transparent). Classes écrites
+// en entier : Tailwind ne lit pas une classe composée.
+const ROW_CELL_BG =
+  "[--cell-bg:var(--card)] hover:[--cell-bg:color-mix(in_oklab,var(--muted)_50%,var(--card))] has-aria-expanded:[--cell-bg:color-mix(in_oklab,var(--muted)_50%,var(--card))] data-drag-over:bg-muted data-drag-over:[--cell-bg:var(--muted)]"
+// Dès `sm` : au téléphone, elles mangeraient la largeur qui défile.
+const STICKY_BODY_CELL = "bg-(--cell-bg) sm:sticky sm:z-10"
+// Un seul conteneur sur les deux axes, sinon les cellules collées décrochent.
+const SCROLL_AREA = "max-h-[calc(100svh-(--spacing(64)))] overflow-auto"
+const STICKY_START = "sm:left-(--sticky-left)"
+const STICKY_END = "sm:right-0"
+// Ombre : la bordure d'une cellule collée ne suit pas en `border-collapse`.
+const STICKY_HEAD_CELL = "sticky top-0 z-20 bg-card shadow-[inset_0_-1px_0_var(--border)]"
+const STICKY_HEAD_END = "sm:right-0 sm:z-30"
+
 // Un clic dans la colonne Actions (ou tout autre contrôle interactif de la ligne) ne doit pas
 // ouvrir le détail de la ligne : ses propres boutons/liens gèrent déjà leur clic.
 function isInteractiveClickTarget(target: EventTarget | null): boolean {
@@ -59,11 +76,11 @@ function isInteractiveClickTarget(target: EventTarget | null): boolean {
 export interface Column<T> {
   key: string
   header: string
-  // Pixels, posés en style inline sur le <th> : sous table-fixed, seule la première ligne dimensionne
-  // les colonnes, donc pas de largeur dupliquée sur les <td>. Un nombre plutôt qu'une classe Tailwind
-  // arbitraire rend les largeurs sommables et bannit le pourcentage, qui s'écrase à 0 dès que les
-  // colonnes voisines saturent le tableau.
+  // Pixels sur le <th> (table-fixed : seule la première ligne dimensionne), jamais un pourcentage, qui
+  // s'écrase à 0 quand les voisines saturent. Minimum quand la table tient : le surplus va au prorata.
   width: number
+  // Première colonne par défaut ; collée à gauche avec celles qui la précèdent.
+  identity?: boolean
   align?: "right"
   className?: string
   cell: (row: T) => ReactNode
@@ -71,8 +88,7 @@ export interface Column<T> {
   searchValue?: (row: T) => string
   hideable?: boolean
   defaultVisible?: boolean
-  // En-tête sur plusieurs lignes : un libellé long au-dessus d'une valeur courte (compteur) laisserait sinon la colonne large pour rien.
-  wrapHeader?: boolean
+  rowActions?: boolean
 }
 
 export interface GroupBy<T, K extends string = string> {
@@ -150,6 +166,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
   // Ref et non state : un clic parasite après un drop (Firefox notamment) ne doit pas déclencher
   // onRowClick sans provoquer de re-render à chaque glisser-déposer.
   const justDraggedRef = useRef(false)
+  const dragFromHandleRef = useRef(false)
 
   const hideableColumns = useMemo(() => columns.filter((column) => column.hideable), [columns])
   const defaultHiddenColumnKeys = useMemo(
@@ -169,6 +186,36 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     [columns, hiddenColumnKeys],
   )
   const isDefaultColumnState = sameIdSet([...hiddenColumnKeys], defaultHiddenColumnKeys)
+  const orderWidth = hasOrderColumn ? ORDER_COLUMN_WIDTH : 0
+  const tableMinWidth = visibleColumns.reduce((total, column) => total + column.width, orderWidth)
+  const identityIndex = Math.max(
+    0,
+    visibleColumns.findIndex((column) => column.identity),
+  )
+  const isPinnedStart = (index: number) => index <= identityIndex
+
+  const [scrollAreaRef, scrollAreaWidth] = useClientWidth()
+  const fixedWidth = visibleColumns
+    .filter((column) => column.rowActions)
+    .reduce((total, column) => total + column.width, orderWidth)
+  const scale =
+    scrollAreaWidth > tableMinWidth && tableMinWidth > fixedWidth
+      ? (scrollAreaWidth - fixedWidth) / (tableMinWidth - fixedWidth)
+      : 1
+  const widthOf = (column: Column<T>) =>
+    column.rowActions ? column.width : Math.floor(column.width * scale)
+
+  function stickyStyle(index: number): CSSProperties | undefined {
+    if (!isPinnedStart(index)) return undefined
+    const left = visibleColumns
+      .slice(0, index)
+      .reduce((total, column) => total + widthOf(column), orderWidth)
+    return { "--sticky-left": `${left}px` } as CSSProperties
+  }
+
+  function columnStyle(column: Column<T>, index: number): CSSProperties {
+    return { width: widthOf(column), ...stickyStyle(index) }
+  }
 
   const facets = useMemo(
     () =>
@@ -371,8 +418,11 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     })
   }
 
-  function renderHeaderCell(column: Column<T>, isFirst: boolean, isLast: boolean) {
+  function renderHeaderCell(column: Column<T>, index: number) {
     const alignRight = column.align === "right"
+    const isFirst = index === 0
+    const isLast = index === visibleColumns.length - 1
+    const label = <span className="line-clamp-2">{column.header}</span>
     return (
       <TableHead
         key={column.key}
@@ -385,30 +435,34 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
                 : "descending"
               : "none"
         }
-        style={{ width: column.width }}
+        style={columnStyle(column, index)}
         className={cn(
+          "whitespace-normal",
+          STICKY_HEAD_CELL,
           alignRight && "text-right",
           // Sans colonne # (hasOrderColumn faux), la première colonne visible porte elle-même le 16px de bord de Card.
           isFirst && !hasOrderColumn && "pl-4",
+          isPinnedStart(index) && ["sm:z-30", STICKY_START],
           isLast && "pr-4",
-          column.wrapHeader && "whitespace-normal",
+          column.rowActions && STICKY_HEAD_END,
         )}
       >
-        {column.sortValue ? (
+        {column.rowActions ? (
+          <span className="sr-only">{column.header}</span>
+        ) : column.sortValue ? (
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className={cn(
-              alignRight ? "-mr-2.5" : "-ml-2.5",
-              column.wrapHeader && "h-auto py-1 whitespace-normal",
-              column.wrapHeader && (alignRight ? "text-right" : "text-left"),
+              "h-auto min-h-7 py-1 whitespace-normal",
+              alignRight ? "-mr-2.5 text-right" : "-ml-2.5 text-left",
             )}
             onClick={() => {
               handleSort(column.key)
             }}
           >
-            {column.header}
+            {label}
             {sort?.key === column.key ? (
               sort.direction === "asc" ? (
                 <ArrowUp aria-hidden data-icon="inline-end" />
@@ -424,7 +478,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
             )}
           </Button>
         ) : (
-          column.header
+          label
         )}
       </TableHead>
     )
@@ -436,12 +490,21 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     draggable: boolean,
   ): Pick<
     ComponentProps<typeof TableRow>,
-    "draggable" | "onDragStart" | "onDragOver" | "onDragEnd" | "onDrop"
+    "draggable" | "onPointerDown" | "onDragStart" | "onDragOver" | "onDragEnd" | "onDrop"
   > {
     if (!draggable) return {}
     return {
       draggable: true,
-      onDragStart: () => {
+      // Seule la cellule « # » démarre un glisser : le reste de la ligne garde son clic.
+      onPointerDown: (event) => {
+        dragFromHandleRef.current =
+          event.target instanceof Element && event.target.closest("[data-drag-handle]") !== null
+      },
+      onDragStart: (event) => {
+        if (!dragFromHandleRef.current) {
+          event.preventDefault()
+          return
+        }
         setDraggedId(rowId)
         setDraggedGroupKey(effectiveGroupKey(row))
         justDraggedRef.current = true
@@ -495,15 +558,23 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
         key={rowId}
         {...buildDragRowProps(row, rowId, draggable)}
         {...buildClickRowProps(row)}
+        data-drag-over={isValidDropTarget && dragOverId === rowId ? "" : undefined}
         className={cn(
-          draggable ? "cursor-grab" : onRowClick && "cursor-pointer",
+          ROW_CELL_BG,
+          onRowClick && "cursor-pointer",
           // Contour de focus en retrait : la table défile dans un conteneur qui rognerait un contour extérieur.
           onRowClick && "focus-visible:outline-2 focus-visible:-outline-offset-2",
-          isValidDropTarget && dragOverId === rowId && "bg-muted",
         )}
       >
         {orderValue ? (
-          <TableCell className="pr-1 pl-4 font-mono text-muted-foreground">
+          <TableCell
+            data-drag-handle={draggable ? "" : undefined}
+            className={cn(
+              "pr-1 pl-4 font-mono text-muted-foreground sm:left-0",
+              STICKY_BODY_CELL,
+              draggable && "cursor-grab",
+            )}
+          >
             {/* positionById recontiguïse 1..N sur les lignes reçues, correct seulement si elles couvrent
                 tout l'ordre : sur un sous-ensemble filtré (vue Client/Perso), la valeur d'ordre réelle
                 doit s'afficher telle quelle. */}
@@ -515,10 +586,13 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
         {visibleColumns.map((column, index) => (
           <TableCell
             key={column.key}
+            style={stickyStyle(index)}
             className={cn(
               column.align === "right" && "text-right",
               index === 0 && !hasOrderColumn && "pl-4",
+              isPinnedStart(index) && [STICKY_BODY_CELL, STICKY_START],
               index === visibleColumns.length - 1 && "pr-4",
+              column.rowActions && [STICKY_BODY_CELL, STICKY_END],
               column.className,
             )}
           >
@@ -543,7 +617,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("flex items-center gap-2 sm:flex-wrap", PHONE_COMPACT_BUTTONS)}>
         <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} />
 
         {hideableColumns.length > 0 ? (
@@ -584,72 +658,74 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
       </div>
 
       <div>
-        <Card className="gap-0 py-0">
-          <div className="overflow-x-auto">
-            <Table className="table-fixed">
-              <TableHeader>
+        <Card className="gap-0 overflow-hidden py-0">
+          <Table
+            className="table-fixed"
+            // Sans ligne, l'état vide reste centré dans la partie visible.
+            style={facetFilteredRows.length > 0 ? { minWidth: tableMinWidth } : undefined}
+            containerClassName={SCROLL_AREA}
+            containerRef={scrollAreaRef}
+          >
+            <TableHeader>
+              <TableRow>
+                {hasOrderColumn ? (
+                  <TableHead
+                    style={{ width: ORDER_COLUMN_WIDTH }}
+                    className={cn("pr-1 pl-4 font-mono sm:left-0 sm:z-30", STICKY_HEAD_CELL)}
+                  >
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="-ml-2.5 font-mono"
+                      title="Revenir à l'ordre d'affichage"
+                      onClick={() => {
+                        setSort(null)
+                        setPage(1)
+                      }}
+                    >
+                      #
+                    </Button>
+                  </TableHead>
+                ) : null}
+                {visibleColumns.map((column, index) => renderHeaderCell(column, index))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {facetFilteredRows.length === 0 ? (
                 <TableRow>
-                  {hasOrderColumn ? (
-                    <TableHead
-                      style={{ width: ORDER_COLUMN_WIDTH }}
-                      className="pr-1 pl-4 font-mono"
-                    >
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="-ml-2.5 font-mono"
-                        title="Revenir à l'ordre d'affichage"
-                        onClick={() => {
-                          setSort(null)
-                          setPage(1)
-                        }}
-                      >
-                        #
-                      </Button>
-                    </TableHead>
-                  ) : null}
-                  {visibleColumns.map((column, index) =>
-                    renderHeaderCell(column, index === 0, index === visibleColumns.length - 1),
-                  )}
+                  <TableCell
+                    colSpan={visibleColumns.length + colSpanOffset}
+                    className="p-0 whitespace-normal"
+                  >
+                    <EmptyState
+                      {...effectiveEmptyFiltered}
+                      onReset={resetSearchAndFacets}
+                      bordered={false}
+                    />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {facetFilteredRows.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={visibleColumns.length + colSpanOffset}
-                      className="p-0 whitespace-normal"
-                    >
-                      <EmptyState
-                        {...effectiveEmptyFiltered}
-                        onReset={resetSearchAndFacets}
-                        bordered={false}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  renderItems.map((item) =>
-                    item.type === "group" ? (
-                      <TableRow key={`group-${item.key}`}>
-                        <TableCell
-                          colSpan={visibleColumns.length + colSpanOffset}
-                          className="bg-muted/50 px-4 py-2"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className={LABEL_CLASS}>{groupBy?.label(item.key)}</span>
-                            <span className={LABEL_CLASS}>- {item.count}</span>
-                          </span>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      renderDataRow(item.row)
-                    ),
-                  )
-                )}
-              </TableBody>
-            </Table>
-          </div>
+              ) : (
+                renderItems.map((item) =>
+                  item.type === "group" ? (
+                    <TableRow key={`group-${item.key}`}>
+                      <TableCell
+                        colSpan={visibleColumns.length + colSpanOffset}
+                        className="bg-muted/50 px-4 py-2"
+                      >
+                        <span className="inline-flex items-center gap-1.5 sm:sticky sm:left-4">
+                          <span className={LABEL_CLASS}>{groupBy?.label(item.key)}</span>
+                          <span className={LABEL_CLASS}>- {item.count}</span>
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    renderDataRow(item.row)
+                  ),
+                )
+              )}
+            </TableBody>
+          </Table>
         </Card>
       </div>
 

@@ -12,12 +12,16 @@ import {
   loadAssetReferences,
   matchAssetUsage,
 } from "@/server/queries/assets"
+import { findCompanyNames } from "@/server/queries/companies"
+import { findProjectAssetTargets } from "@/server/queries/projects"
 
 async function AssetsSection({ initialSearch }: { initialSearch: string }) {
-  const [assets, adminAssets, references] = await Promise.all([
+  const [assets, adminAssets, references, projects, companies] = await Promise.all([
     listAssets(),
     listAdminAssets(),
     loadAssetReferences(),
+    findProjectAssetTargets(),
+    findCompanyNames(),
   ])
   const allAssets = [...assets, ...adminAssets]
   const usage = matchAssetUsage(
@@ -29,7 +33,13 @@ async function AssetsSection({ initialSearch }: { initialSearch: string }) {
     <AdminPageShell
       title="Assets"
       subtitle="Objets stockés dans R2, utilisés par le site et l'espace admin. Un asset rattaché ne se supprime pas."
-      actions={<AssetUploadDialog existingKeys={allAssets.map((asset) => asset.key)} />}
+      actions={
+        <AssetUploadDialog
+          existingKeys={allAssets.map((asset) => asset.key)}
+          projects={projects}
+          companies={companies}
+        />
+      }
     >
       <AssetsBrowser assets={allAssets} usage={usage} initialSearch={initialSearch} />
     </AdminPageShell>

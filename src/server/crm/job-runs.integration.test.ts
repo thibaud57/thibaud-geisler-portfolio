@@ -10,6 +10,7 @@ import { ok } from "@/server/result"
 import { agentOsRun, unreachable } from "@/testing/agent-os-fixtures"
 import {
   idOf,
+  PAGE_TARGET,
   prisma,
   resetDatabase,
   seedCandidateTarget,
@@ -28,7 +29,6 @@ import {
   recordFinalStatus,
   recordJobRun,
   settleAddLeadRuns,
-  type JobRunTarget,
 } from "./job-runs"
 
 const NOW = new Date("2026-11-30T12:00:00Z")
@@ -347,7 +347,7 @@ describe("jobRunOf", () => {
     ["a company", () => seedCompanyTarget()],
     ["a person", () => seedPersonTarget()],
     ["a candidate", () => seedCandidateTarget()],
-    ["no record", () => Promise.resolve({ kind: "page" } as const satisfies JobRunTarget)],
+    ["no record", () => Promise.resolve(PAGE_TARGET)],
   ])("returns the job and the target of a run tied to %s", async (_label, makeTarget) => {
     const target = await makeTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })

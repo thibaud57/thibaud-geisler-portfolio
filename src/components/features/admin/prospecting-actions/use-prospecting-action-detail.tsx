@@ -14,7 +14,7 @@ interface FormTarget {
 interface Options {
   actions: readonly AdminProspectingAction[]
   personOptions: readonly PersonOption[]
-  initialDetailId?: string
+  inUrl?: boolean
 }
 
 interface ProspectingActionDetail {
@@ -26,7 +26,7 @@ interface ProspectingActionDetail {
 export function useProspectingActionDetail({
   actions,
   personOptions,
-  initialDetailId,
+  inUrl,
 }: Options): ProspectingActionDetail {
   // Survit à la désélection : « Modifier » ferme la vue détail avant d'ouvrir le formulaire.
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
@@ -39,7 +39,7 @@ export function useProspectingActionDetail({
     [],
   )
 
-  const { open, dialog } = useRowDetail({ rows: actions, initialDetailId, build })
+  const { open, dialog } = useRowDetail({ rows: actions, build, inUrl })
 
   const dialogs = (
     <>

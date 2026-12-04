@@ -99,10 +99,9 @@ const facets: readonly Facet<AdminContact>[] = [
 
 interface Props {
   contacts: readonly AdminContact[]
-  initialDetailId?: string
 }
 
-export function ContactsTable({ contacts, initialDetailId }: Props) {
+export function ContactsTable({ contacts }: Props) {
   const router = useRouter()
 
   const buildDetail = useCallback(
@@ -113,7 +112,7 @@ export function ContactsTable({ contacts, initialDetailId }: Props) {
     [router],
   )
 
-  const { open, dialog } = useRowDetail({ rows: contacts, initialDetailId, build: buildDetail })
+  const { open, dialog } = useRowDetail({ rows: contacts, build: buildDetail })
 
   return (
     <>

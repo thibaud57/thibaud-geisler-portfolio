@@ -18,6 +18,7 @@ import {
 } from "@/testing/agent-os-fixtures"
 import {
   idOf,
+  PAGE_TARGET,
   prisma,
   resetDatabase,
   seedCandidateTarget,
@@ -28,9 +29,7 @@ import {
 } from "@/testing/prisma"
 
 import { followUpRefusalOf, launchJob } from "./agent-jobs"
-import { latestRunIdOf, latestRunOfTarget, recordJobRun, type JobRunTarget } from "./job-runs"
-
-const PAGE = { kind: "page" } as const satisfies JobRunTarget
+import { latestRunIdOf, latestRunOfTarget, recordJobRun } from "./job-runs"
 
 const countRuns = () => prisma.crmJobRun.count()
 
@@ -291,11 +290,11 @@ describe("launchJob on a page job", () => {
 
     expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "page" } })
     expect(createRun).toHaveBeenCalledWith(request, "key-1")
-    expect(await latestRunIdOf(job, PAGE)).toBe(RUN_1)
+    expect(await latestRunIdOf(job, PAGE_TARGET)).toBe(RUN_1)
   })
 
   it("refuses a sourcing while the last sourcing is active", async () => {
-    await recordJobRun({ runId: "run-1", job: "SOURCE_LEADS", target: PAGE })
+    await recordJobRun({ runId: "run-1", job: "SOURCE_LEADS", target: PAGE_TARGET })
     vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
 
     const launched = await launchJob({ job: "SOURCE_LEADS" }, "key-1")
@@ -305,7 +304,7 @@ describe("launchJob on a page job", () => {
   })
 
   it("launches a sourcing while another page job is active", async () => {
-    await recordJobRun({ runId: "run-1", job: "DAILY_REVIEW", target: PAGE })
+    await recordJobRun({ runId: "run-1", job: "DAILY_REVIEW", target: PAGE_TARGET })
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
 
     const launched = await launchJob({ job: "SOURCE_LEADS" }, "key-1")
@@ -319,7 +318,7 @@ describe("launchJob on a page job", () => {
 
     await launchJob({ job: "DAILY_REVIEW" }, "key-1")
 
-    expect(await latestRunIdOf("DAILY_REVIEW", PAGE)).toBe(RUN_1)
+    expect(await latestRunIdOf("DAILY_REVIEW", PAGE_TARGET)).toBe(RUN_1)
   })
 
   it("creates one run when two launches race for the same page job", async () => {
@@ -350,7 +349,7 @@ describe("launchJob for an addition", () => {
       { type: "add_lead", company: "Acme", name: "Jane Doe" },
       "key-1",
     )
-    expect(await latestRunIdOf("ADD_LEAD", PAGE)).toBe(RUN_1)
+    expect(await latestRunIdOf("ADD_LEAD", PAGE_TARGET)).toBe(RUN_1)
   })
 
   it("omits the name when there is none", async () => {
@@ -362,7 +361,7 @@ describe("launchJob for an addition", () => {
   })
 
   it("launches while an earlier addition is still active", async () => {
-    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: PAGE })
+    await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target: PAGE_TARGET })
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
 
     const launched = await launchJob({ job: "ADD_LEAD", company: "Acme", name: null }, "key-1")
@@ -485,10 +484,10 @@ describe("followUpRefusalOf", () => {
   })
 
   it("does not guard the follow-up of an addition tied to no record", async () => {
-    await recordJobRun({ runId: RUN_1, job: "ADD_LEAD", target: PAGE })
+    await recordJobRun({ runId: RUN_1, job: "ADD_LEAD", target: PAGE_TARGET })
     vi.mocked(getRun).mockResolvedValue(running(RUN_1))
 
-    const refusal = await followUpRefusalOf({ job: "ADD_LEAD", target: PAGE })
+    const refusal = await followUpRefusalOf({ job: "ADD_LEAD", target: PAGE_TARGET })
 
     expect(refusal).toBeNull()
     expect(getRun).not.toHaveBeenCalled()
