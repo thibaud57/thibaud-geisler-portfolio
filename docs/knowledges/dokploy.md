@@ -2,7 +2,7 @@
 title: "Dokploy : Self-hosted PaaS"
 version: "0.30"
 description: "Référence technique pour Dokploy : déploiement par API, Traefik, environments et CLI."
-date: "2026-12-03"
+date: "2026-12-04"
 keywords: ["dokploy", "paas", "self-hosted", "traefik", "deployment"]
 scope: ["docs"]
 technologies: ["Docker", "Docker Compose", "Traefik", "GitHub"]
@@ -54,7 +54,7 @@ Dokploy sait déployer seul sur un événement GitHub (Autodeploy, Trigger Type 
 
 ```bash
 # Appel fait par le job `deploy` de release-please.yml
-curl -X POST https://<dokploy-domain>/api/compose.redeploy \
+curl -X POST https://<dokploy-domain>/api/compose.deploy \
   -H "x-api-key: ${DOKPLOY_TOKEN}" \
   -H "Content-Type: application/json" \
   -d '{"composeId": "${DOKPLOY_COMPOSE_ID}"}'
@@ -62,9 +62,10 @@ curl -X POST https://<dokploy-domain>/api/compose.redeploy \
 
 ### Points Importants
 
-- Un Compose se déclenche par `compose.redeploy` + `composeId`, une Application par `application.deploy` + `applicationId` : confondre les deux renvoie une erreur
+- Un Compose se déclenche par `compose.deploy` + `composeId`, une Application par `application.deploy` + `applicationId` : confondre les deux renvoie une erreur
+- ⚠️ `compose.redeploy` est le « Rebuild » du dashboard : il reconstruit le code déjà cloné, `compose.yaml` compris, sans relire la branche. Seul `compose.deploy` (« Deploy ») reclone (constaté le 2026-12-04 : un redeploy après un merge a remis l'image du déploiement précédent, en 11 s)
 - À chaque déploiement, Dokploy clone la branche configurée et lit son `compose.yaml` (copie dans `/etc/dokploy/compose/<appName>/code/`) : un changement de `compose.yaml` part donc avec le prochain déploiement, quel qu'en soit le déclencheur
-- Un Compose à `build:` est construit sur le VPS à chaque déploiement, sans registre ni image conservée : `build.args` et `secrets:` y lisent les variables de l'onglet Environment du Compose, et `Redeploy` rebuild le HEAD de la branche
+- Un Compose à `build:` est construit sur le VPS à chaque déploiement, sans registre ni image conservée : `build.args` et `secrets:` y lisent les variables de l'onglet Environment du Compose, et `Deploy` rebuild le HEAD de la branche. Une variable de build absente de l'onglet Environment arrive vide au build, sans erreur de Compose au-delà d'un avertissement « variable is not set » dans le log du déploiement
 - Les réglages du Compose se lisent sans exposer de secret dans la base de Dokploy : `select name, "autoDeploy", "triggerType", branch from compose;` sur le container `dokploy-postgres` (utilisateur et base `dokploy`)
 
 ---
@@ -298,13 +299,13 @@ dokploy project all --json
 dokploy compose one --composeId <id> --json
 
 # Déploiement
-dokploy compose redeploy --composeId <id>
+dokploy compose deploy --composeId <id>
 ```
 
 ### Points Importants
 
 - Authentification via API token (généré dans le profil Dokploy)
-- ⚠️ CLI en retard sur le serveur (relevé du 2026-10-29, confirmé le 2026-09-25) : `project all` et `application deploy` répondent, mais les lectures par identifiant (`application one`, `compose one`, `deployment all`) échouent en `Request failed with status code 400`. Passer par le dashboard, ou par la base de Dokploy pour une lecture (§ Déclenchement du déploiement)
+- ⚠️ CLI en retard sur le serveur (relevé du 2026-10-29, confirmé le 2026-09-25) : `project all` et `application deploy` répondent, mais les lectures par identifiant (`application one`, `compose one`, `deployment all`) échouent en `Request failed with status code 400` (toujours vrai le 2026-12-04 avec la CLI 0.30.7, `deployment read-logs` compris ; `compose deploy`, `compose cancel-deployment` et `deployment all-centralized` répondent). Passer par le dashboard, ou par la base de Dokploy pour une lecture (§ Déclenchement du déploiement)
 - Aucune commande `env` dans cette version : les variables se gèrent dans l'onglet Environment
 
 ---

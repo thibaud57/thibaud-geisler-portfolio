@@ -138,7 +138,7 @@ graph LR
     R2["Cloudflare R2<br/>(portfolio-backups)"]
 
     Tag --> GHA
-    GHA -->|trigger redeploy API| Dokploy
+    GHA -->|trigger deploy API| Dokploy
     Dokploy -->|build image + run container| Next
     PG -->|dump| Dokploy
     Dokploy -->|sauvegarde quotidienne, minuit| R2
