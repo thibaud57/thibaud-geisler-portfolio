@@ -102,7 +102,7 @@ Dans l'ordre où ils s'exécutent, la création de la release déclenchant le d�
 | Env | URL | Branch | Auto-deploy |
 |-----|-----|--------|-------------|
 | development | `http://localhost:3000` (`just dev`) | - | Non |
-| production | `https://thibaud-geisler.com` | `main` (tag `v*` créé par release-please) | Oui (GHA → API Dokploy redeploy → build sur le VPS) |
+| production | `https://thibaud-geisler.com` | `main` (tag `v*` créé par release-please) | Oui (GHA → API Dokploy deploy → build sur le VPS) |
 
 ### Accès Dashboard Dokploy
 
@@ -217,7 +217,7 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 | Push sur `main`, PR vers `main` ou `develop` | lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, tests, build (avec cache `.next/cache`, clé sur le lockfile et les sources), `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule, `ci` agrégé (workflow `ci.yml`) | - |
 | Merge sur `main` | release-please ouvre/maj la PR de release (CHANGELOG + bump) | - |
 | Merge de la PR release-please | release-please crée le tag `vX.Y.Z` et la release (GitHub App de release) | - |
-| Même run, une fois la release créée | trigger Dokploy redeploy (job `deploy` de `release-please.yml`), puis release Sentry (job `sentry-release`) | Production |
+| Même run, une fois la release créée | trigger Dokploy deploy (job `deploy` de `release-please.yml`), puis release Sentry (job `sentry-release`) | Production |
 
 > Dokploy builde l'image sur le VPS depuis `main`, sans registre : GitHub Actions ne construit ni ne publie rien. Le déploiement est strictement piloté par les releases release-please, jamais par un merge direct sur `main` : l'Autodeploy du Compose reste coupé, l'appel API du job `deploy` est le seul déclencheur.
 
@@ -225,7 +225,7 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 ## Étapes de Déploiement (Automatiques)
 
-**Côté GHA (job `deploy` de `release-please.yml`)** : release créée → curl POST `api/compose.redeploy` Dokploy avec retry 3×. Aucune image n'est buildée ni publiée par GitHub.
+**Côté GHA (job `deploy` de `release-please.yml`)** : release créée → curl POST `api/compose.deploy` Dokploy avec retry 3×. Aucune image n'est buildée ni publiée par GitHub.
 
 **Côté Dokploy** : clone de `main`, dont HEAD est le commit de la release tant qu'aucun autre merge n'atterrit sur `main` avant le clone → build de l'image `thibaud-geisler-portfolio` sur le VPS d'après `compose.yaml` (`build:`, `NEXT_PUBLIC_*` en `build.args` et `SENTRY_AUTH_TOKEN` en secret de build, lus dans l'Environment du Compose) → recreate du container → CMD `prisma migrate deploy && exec node server.js`. Le `exec` fait de Node le destinataire du `SIGTERM` de l'arrêt du container : il s'arrête en moins d'une seconde au lieu d'être tué au bout de 10 s. Le build ne touche aucune base : le site public ne cuit pas de contenu au prerender ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)).
 
@@ -251,7 +251,9 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 3. Vérifier le statut dans Dokploy → Compose `Portfolio-app` → onglet Deployments, puis smoke test
 4. Corriger la cause à la racine sur `<type>/<slug>`, puis release normale. Jamais de suppression du tag fautif, jamais de commit direct sur `main`
 
-> ℹ️ **« Redeploy » dans Dokploy** rebuild le HEAD de `main` : geste de reprise quand le `curl` du job `deploy` a échoué, ou après un build tombé pour une cause externe (registre npm injoignable). Sans effet sur la version déployée si `main` n'a pas bougé.
+> ℹ️ **« Deploy » dans Dokploy** (`dokploy compose deploy --composeId <id>`) reclone `main` puis builde : geste de reprise quand le `curl` du job `deploy` a échoué, ou après un build tombé pour une cause externe (registre npm injoignable, variable de build absente).
+
+> ⚠️ **« Rebuild » (`compose.redeploy` de l'API) ne reclone pas** : il reconstruit le code du déploiement précédent, `compose.yaml` compris. Il ne sert qu'à relancer le container sur la même version, jamais à livrer un merge (constaté le 2026-12-04).
 
 > ⚠️ **Attention BDD** : le rollback du code ne défait pas les migrations Prisma déjà appliquées. Si la migration contenait un changement destructeur (`DROP COLUMN`, etc.), restaurer la BDD depuis le dernier backup (voir § Backup & Recovery) avant ou après le rollback.
 
@@ -366,7 +368,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | Credentials SMTP | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (transporter Nodemailer) |
 | `DATABASE_URL` | Dokploy : Environment du Compose | Via `env` (client Prisma) |
 | `IP_HASH_SALT` | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (hachage des IP dans les logs) |
-| `DOKPLOY_URL` / `DOKPLOY_TOKEN` / `DOKPLOY_COMPOSE_ID` | GitHub : Repository Secrets | Job `deploy` de `release-please.yml` (curl trigger redeploy via API Dokploy) |
+| `DOKPLOY_URL` / `DOKPLOY_TOKEN` / `DOKPLOY_COMPOSE_ID` | GitHub : Repository Secrets | Job `deploy` de `release-please.yml` (curl trigger deploy via API Dokploy) |
 | `SENTRY_AUTH_TOKEN` | Dokploy : Environment du Compose (build) et GitHub : Repository Secrets (job) | Secret de **build** : lu par `compose.yaml` (`secrets:`), monté via BuildKit (`--mount=type=secret`) dans `Dockerfile` pour l'upload des source maps. Lu aussi par le job `sentry-release` de `release-please.yml` (commits et déploiement `production` rattachés à la release, après la demande de redéploiement). Absent de `environment:` : le container n'en a pas besoin |
 | `RELEASE_APP_CLIENT_ID` (Variable) + `RELEASE_APP_PRIVATE_KEY` (Secret) | GitHub : Repository Variables et Secrets | Workflow `release-please.yml` via `actions/create-github-app-token`, appelée par SHA. L'App `thibaud57-release` porte Contents / Issues / Pull requests en read-write et Metadata en read, bornées aux dépôts où elle est installée (le portfolio en fait partie). Token d'installation frappé à chaque run, restreint par les inputs `permission-*` aux trois droits de release-please. Indispensable pour que la CI de la PR de release tourne sans approbation |
 | `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | Dokploy : Environment du Compose | Via `env` (`src/lib/auth.ts`), construction des redirect URIs OAuth ; `BETTER_AUTH_SECRET` côté serveur uniquement (signature des sessions et jetons) |

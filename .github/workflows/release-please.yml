@@ -55,7 +55,7 @@ jobs:
     steps:
       # Secrets passés par `env:` : interpolés dans `run:`, ils seraient injectés dans le script
       # avant son exécution par le shell.
-      - name: Trigger Dokploy compose redeploy
+      - name: Trigger Dokploy compose deploy
         env:
           DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
           DOKPLOY_TOKEN: ${{ secrets.DOKPLOY_TOKEN }}
@@ -63,7 +63,7 @@ jobs:
         run: |
           for i in 1 2 3; do
             curl -fsSL --max-time 30 -X POST \
-              "$DOKPLOY_URL/api/compose.redeploy" \
+              "$DOKPLOY_URL/api/compose.deploy" \
               -H "x-api-key: $DOKPLOY_TOKEN" \
               -H "Content-Type: application/json" \
               -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}" && exit 0
@@ -73,7 +73,7 @@ jobs:
           exit 1
 
   # La release Sentry naît au build (withSentryConfig, source maps) sans git dans l'image : ce job
-  # lui rattache ses commits et le déploiement production, une fois le redeploy demandé
+  # lui rattache ses commits et le déploiement production, une fois le déploiement demandé
   sentry-release:
     name: Release Sentry
     needs: [release-please, deploy]

@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.0...v2.12.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **admin:** fenêtre flottante devant les tableaux et déploiement par compose.deploy ([#304](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/304)) ([b7c6316](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/b7c6316f1c9bcad9722a50bd04fcd2ddc04cbcdf))
+
 ## [2.12.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.11.1...v2.12.0) (2026-12-04)
 
 
