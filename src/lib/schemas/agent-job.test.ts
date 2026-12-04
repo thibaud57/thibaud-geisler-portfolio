@@ -20,14 +20,11 @@ describe("followUpMessageSchema", () => {
     expect(result.data).toBe("Ligne 1\nLigne 2")
   })
 
-  it("accepts a message of the maximum length", () => {
-    const result = followUpMessageSchema.safeParse("a".repeat(FOLLOW_UP_MAX_LENGTH))
-
-    expect(result.success).toBe(true)
-  })
-
-  it("counts code points, not UTF-16 units", () => {
-    const result = followUpMessageSchema.safeParse("😀".repeat(FOLLOW_UP_MAX_LENGTH))
+  it.each([
+    ["accepts a message of the maximum length", "a".repeat(FOLLOW_UP_MAX_LENGTH)],
+    ["counts code points, not UTF-16 units", "😀".repeat(FOLLOW_UP_MAX_LENGTH)],
+  ])("%s", (_label, message) => {
+    const result = followUpMessageSchema.safeParse(message)
 
     expect(result.success).toBe(true)
   })
@@ -76,20 +73,12 @@ describe("candidateIdsSchema", () => {
 })
 
 describe("addLeadSchema", () => {
-  it("turns a blank name into no name and trims the company", () => {
-    const result = addLeadSchema.parse({ name: "  ", company: " Acme " })
-
-    expect(result).toEqual({ name: null, company: "Acme" })
-  })
-
-  it("turns an absent name into no name", () => {
-    const result = addLeadSchema.parse({ company: "Acme" })
-
-    expect(result).toEqual({ name: null, company: "Acme" })
-  })
-
-  it("reads its own output again, where the name is null", () => {
-    const result = addLeadSchema.parse({ name: null, company: "Acme" })
+  it.each([
+    ["turns a blank name into no name and trims the company", { name: "  ", company: " Acme " }],
+    ["turns an absent name into no name", { company: "Acme" }],
+    ["reads its own output again, where the name is null", { name: null, company: "Acme" }],
+  ])("%s", (_label, input) => {
+    const result = addLeadSchema.parse(input)
 
     expect(result).toEqual({ name: null, company: "Acme" })
   })

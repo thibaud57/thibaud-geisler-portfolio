@@ -18,6 +18,7 @@ import { AssetTileLink } from "@/components/features/admin/detail/AssetTileLink"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
+import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
 import { Separator } from "@/components/ui/separator"
 import type { IconComponent } from "@/lib/icons"
 import { cn } from "@/lib/utils"
@@ -101,12 +102,10 @@ export function DetailDialog({ detail, onOpenChange }: Props) {
 
   return (
     <Dialog open={detail !== null} onOpenChange={onOpenChange}>
-      {/* Plafond et défilement interne : un détail complet dépasse la hauteur de l'écran, et le
-          pied doit rester atteignable. `svh`, que la barre d'URL mobile ne fausse pas. */}
       {/* Radix saute les liens et focaliserait le premier déclencheur d'infobulle d'une valeur :
           l'infobulle s'ouvrirait seule et le premier Échap la fermerait au lieu de la modale. */}
       <DialogContent
-        className="flex max-h-[85svh] flex-col sm:max-w-160"
+        className={SCROLLING_DIALOG_CLASS}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()

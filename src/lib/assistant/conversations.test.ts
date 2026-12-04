@@ -37,26 +37,26 @@ const question: RunEvent = {
 }
 
 describe("assembleReply", () => {
-  it("joins split text blocks as they come and separates text around a tool call", () => {
-    const events = [
-      text("Je cherche Ac"),
-      text("me."),
-      tool("started"),
-      tool("finished"),
-      text("Lead créé."),
-    ]
-
+  it.each([
+    [
+      "joins split text blocks as they come and separates text around a tool call",
+      [text("Je cherche Ac"), text("me."), tool("started"), tool("finished"), text("Lead créé.")],
+      "Je cherche Acme.\n\nLead créé.",
+    ],
+    [
+      "returns an empty string when no text came",
+      [status("running"), tool("started"), tool("finished")],
+      "",
+    ],
+    [
+      "ignores the events before the first text",
+      [status("running"), tool("started"), text("Bonjour.")],
+      "Bonjour.",
+    ],
+  ])("%s", (_label, events, expected) => {
     const reply = assembleReply(events)
 
-    expect(reply).toBe("Je cherche Acme.\n\nLead créé.")
-  })
-
-  it("returns an empty string when no text came", () => {
-    const events = [status("running"), tool("started"), tool("finished")]
-
-    const reply = assembleReply(events)
-
-    expect(reply).toBe("")
+    expect(reply).toBe(expected)
   })
 
   it.each([
@@ -68,14 +68,6 @@ describe("assembleReply", () => {
     const reply = assembleReply(events)
 
     expect(reply).toBe("Avant.\n\nAprès.")
-  })
-
-  it("ignores the events before the first text", () => {
-    const events = [status("running"), tool("started"), text("Bonjour.")]
-
-    const reply = assembleReply(events)
-
-    expect(reply).toBe("Bonjour.")
   })
 })
 
@@ -109,21 +101,21 @@ describe("conversationMessageCount", () => {
 })
 
 describe("replyExcerpt", () => {
-  it("strips emphasis, headings and link targets and folds blanks", () => {
-    const markdown =
-      "Quatre candidats. Je les garde en **leads outbound** et [la liste](https://example.com).\n\n## Suite"
-
+  it.each([
+    [
+      "strips emphasis, headings and link targets and folds blanks",
+      "Quatre candidats. Je les garde en **leads outbound** et [la liste](https://example.com).\n\n## Suite",
+      "Quatre candidats. Je les garde en leads outbound et la liste. Suite",
+    ],
+    [
+      "strips inline code marks and list markers",
+      "- Créer `Acme`\n* Relancer\n1. Clôturer",
+      "Créer Acme Relancer Clôturer",
+    ],
+  ])("%s", (_label, markdown, expected) => {
     const excerpt = replyExcerpt(markdown)
 
-    expect(excerpt).toBe("Quatre candidats. Je les garde en leads outbound et la liste. Suite")
-  })
-
-  it("strips inline code marks and list markers", () => {
-    const markdown = "- Créer `Acme`\n* Relancer\n1. Clôturer"
-
-    const excerpt = replyExcerpt(markdown)
-
-    expect(excerpt).toBe("Créer Acme Relancer Clôturer")
+    expect(excerpt).toBe(expected)
   })
 })
 
@@ -141,20 +133,17 @@ describe("turnSettlementOf", () => {
     },
   )
 
-  it("settles a done run as DONE", () => {
-    const result = turnSettlementOf({ status: "done", failure_reason: null, quota_resets_at: null })
-
-    expect(result).toEqual({ outcome: "DONE", failureReason: null, quotaResetsAt: null })
-  })
-
-  it("settles an interrupted run as INTERRUPTED", () => {
+  it.each([
+    ["done", "DONE"],
+    ["interrupted", "INTERRUPTED"],
+  ] as const)("settles a %s run as %s", (runStatus, outcome) => {
     const result = turnSettlementOf({
-      status: "interrupted",
+      status: runStatus,
       failure_reason: null,
       quota_resets_at: null,
     })
 
-    expect(result).toEqual({ outcome: "INTERRUPTED", failureReason: null, quotaResetsAt: null })
+    expect(result).toEqual({ outcome, failureReason: null, quotaResetsAt: null })
   })
 
   it("keeps the failure reason and the quota reset date of a failed run", () => {

@@ -17,7 +17,7 @@ const AssistantPanel = dynamic(
   { ssr: false },
 )
 
-export interface OpenJobThread {
+interface OpenJobThread {
   readonly runId: string
   readonly from: string
   readonly target: string | null
@@ -30,9 +30,9 @@ interface JobThreadContextValue {
 }
 
 /** `started` : née dans la fenêtre, à son premier envoi ; `resumed` : rouverte depuis la liste des conversations. */
-export type ConversationOrigin = "started" | "resumed"
+type ConversationOrigin = "started" | "resumed"
 
-export interface OpenConversation {
+interface OpenConversation {
   readonly id: AssistantConversationId
   readonly origin: ConversationOrigin
 }

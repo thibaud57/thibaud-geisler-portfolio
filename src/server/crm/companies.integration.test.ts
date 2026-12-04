@@ -7,6 +7,7 @@ import { companyVersion } from "@/lib/crm/record-version"
 import { companyIdSchema } from "@/lib/ids"
 import {
   companyIdOf,
+  holdWrite,
   prisma,
   resetDatabase,
   seedCompany,
@@ -197,6 +198,21 @@ describe("updateCompany with an expected version", () => {
 
     expect(result).toEqual({ ok: false, error: { code: "stale" } })
     expect((await storedCompanyWithLegalEntity(company.id)).legalEntity?.address?.city).toBe("Lyon")
+  })
+
+  it("waits for a write in progress on the company, then refuses its outdated version", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const agentWrite = await holdWrite((tx) =>
+      tx.company.update({ where: { id: company.id }, data: { name: "Acme Corp" } }),
+    )
+
+    const result = await agentWrite.resolveAfterCommit(
+      updateCompany(companyIdOf(company), { kind: "fields", fields: { name: "Acme SAS" } }, before),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect((await storedCompanyWithLegalEntity(company.id)).name).toBe("Acme Corp")
   })
 
   it("refuses an update after an agent wrote the headquarters alone", async () => {

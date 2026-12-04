@@ -6,6 +6,12 @@ import { fail } from "@/server/result"
 import type { FakeEvent } from "./agent-os"
 
 export const RUN_ID = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b10"
+export const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
+export const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
+export const RUN_3 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b13"
+export const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
+export const ATTACHMENT_CONTENT = "%PDF-1.4 fiche Acme"
+export const AUDIO_CONTENT = "webm-opus-dictee"
 export const AT = "2026-11-29T10:00:00Z"
 
 // Champs d'un run communs au type généré (`runOut`) et au type affiné par le client (`agentOsRun`)

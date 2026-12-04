@@ -144,7 +144,7 @@ function legalEntitySection(company: AdminCompany): DetailSection {
   }
 }
 
-export interface CompanyRunActions {
+interface CompanyRunActions {
   lastRun: LastRun | null
   onEnrich: () => void
   onStop: () => void

@@ -8,12 +8,14 @@ vi.mock("@/server/agent-os/client", () => ({ uploadAttachment: vi.fn() }))
 import { getCurrentUser } from "@/lib/get-current-user"
 import { uploadAttachment } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { rejected, unreachable } from "@/testing/agent-os-fixtures"
+import {
+  ATTACHMENT_CONTENT as CONTENT,
+  ATTACHMENT_ID,
+  rejected,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
 
 import { POST } from "./route"
-
-const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
-const CONTENT = "%PDF-1.4 fiche Acme"
 
 const DISPOSITION = "attachment; filename*=UTF-8''fiche%20acme%20%C3%A9t%C3%A9.pdf"
 

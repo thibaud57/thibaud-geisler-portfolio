@@ -15,11 +15,9 @@ import type { KeepFailure } from "@/server/actions/agent-jobs.types"
 const DROP_LABEL = "Écarter"
 const KEEP_LABEL = "Garder la sélection"
 
-// Un candidat disparu entre-temps n'a plus d'entreprise à nommer.
-const MISSING_CANDIDATE_LABEL = "Candidat introuvable"
-
+// Un candidat disparu entre-temps n'a plus d'entreprise à nommer : son message le dit seul.
 const failureLine = ({ companyName, message }: KeepFailure) =>
-  `${companyName === "" ? MISSING_CANDIDATE_LABEL : companyName} : ${message}`
+  companyName === null ? message : `${companyName} : ${message}`
 
 const plural = (count: number) => (count > 1 ? "s" : "")
 
@@ -41,7 +39,7 @@ interface Props {
 
 export function SourcingActions({ sourceButton }: Props) {
   const router = useRouter()
-  const { selected, retain, clear } = useSourcingSelection()
+  const { selected, retain } = useSourcingSelection()
   const [pending, setPending] = useState(false)
 
   const noSelection = selected.length === 0
@@ -74,7 +72,7 @@ export function SourcingActions({ sourceButton }: Props) {
       }
       const { dropped } = result.value
       toast.success(`${dropped} candidat${plural(dropped)} écarté${plural(dropped)}`)
-      clear()
+      retain([])
       router.refresh()
     } finally {
       setPending(false)

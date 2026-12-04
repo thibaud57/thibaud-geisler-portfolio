@@ -12,6 +12,9 @@ import {
 import { agentOsRun } from "./agent-os-fixtures"
 
 export const AGENT_CONVERSATION_ID = "5d0c4c1e-8a37-4b0e-9f0a-2c6b7e1d3a44"
+export const UNKNOWN_CONVERSATION_ID = assistantConversationIdSchema.parse(
+  "0192f2c0-0000-7000-8000-000000000000",
+)
 
 const FIRST_TURN_AT = new Date("2026-11-30T10:00:00Z")
 const MINUTE_MS = 60_000

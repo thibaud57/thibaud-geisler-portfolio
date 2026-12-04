@@ -6,6 +6,7 @@ import { EMPTY_QUALIFICATION } from "@/lib/crm/lead-qualification"
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
 import { constraintViolation } from "@/testing/matchers"
 import {
+  holdWrite,
   idOf,
   loadPerson,
   prisma,
@@ -158,6 +159,32 @@ describe("updateLead with an expected version", () => {
 
     expect(result).toEqual({ ok: false, error: { code: "stale" } })
     expect(await storedLead(person.id)).toMatchObject({ interest: "HOT", status: "NOUVEAU" })
+  })
+
+  it("refuses an update after a write of the person alone", async () => {
+    const person = await seedPerson()
+    const before = await storedLeadVersion(person.id)
+    await prisma.person.update({ where: { id: person.id }, data: { phone: "0199000000" } })
+
+    const result = await updateLead(idOf(person), { status: "PERDU" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedLead(person.id)).toMatchObject({ status: "NOUVEAU" })
+  })
+
+  it("waits for a write in progress on the person, then refuses its outdated version", async () => {
+    const person = await seedPerson()
+    const before = await storedLeadVersion(person.id)
+    const agentWrite = await holdWrite((tx) =>
+      tx.person.update({ where: { id: person.id }, data: { phone: "0199000000" } }),
+    )
+
+    const result = await agentWrite.resolveAfterCommit(
+      updateLead(idOf(person), { status: "PERDU" }, before),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedLead(person.id)).toMatchObject({ status: "NOUVEAU" })
   })
 
   it("writes when the version is the current one", async () => {
@@ -388,27 +415,19 @@ describe("qualification points in the database", () => {
 })
 
 describe("findLeadJobFacts", () => {
-  it("tells that a lead who opted out is one", async () => {
-    const lead = await seedOptedOutLead()
+  it.each([
+    ["tells that a lead who opted out is one", () => seedOptedOutLead(), { optedOut: true }],
+    ["tells that a lead who did not opt out is not one", () => seedPerson(), { optedOut: false }],
+    [
+      "returns null for a person who is not a lead",
+      () => seedPerson({}, { lead: false, contact: true }),
+      null,
+    ],
+  ])("%s", async (_label, seed, expected) => {
+    const person = await seed()
 
-    const facts = await findLeadJobFacts(idOf(lead))
+    const facts = await findLeadJobFacts(idOf(person))
 
-    expect(facts).toEqual({ optedOut: true })
-  })
-
-  it("tells that a lead who did not opt out is not one", async () => {
-    const lead = await seedPerson()
-
-    const facts = await findLeadJobFacts(idOf(lead))
-
-    expect(facts).toEqual({ optedOut: false })
-  })
-
-  it("returns null for a person who is not a lead", async () => {
-    const contact = await seedPerson({}, { lead: false, contact: true })
-
-    const facts = await findLeadJobFacts(idOf(contact))
-
-    expect(facts).toBeNull()
+    expect(facts).toEqual(expected)
   })
 })

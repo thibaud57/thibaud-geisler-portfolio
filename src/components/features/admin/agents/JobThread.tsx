@@ -2,17 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowDownIcon, OctagonX } from "lucide-react"
+import { OctagonX } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "@/components/ui/message-scroller"
+import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
@@ -31,6 +24,7 @@ import { StopRunDialog } from "./StopRunDialog"
 import { JOB_TOASTS } from "./ThreadContentItem"
 import { StreamLostMarker, ThreadErrorMarker } from "./ThreadErrorMarker"
 import { reportResult, ThreadItems } from "./ThreadItems"
+import { ThreadScroller } from "./ThreadScroller"
 import { useJobChain } from "./use-job-chain"
 
 // Une suite dont le délai est dépassé a pu créer son run chez agent-os : renvoyer le même texte au même run
@@ -166,40 +160,30 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
         footer={footer}
         onClose={onClose}
       >
-        {/* `autoScroll` : sans lui le primitif ne suit jamais le bas. Le marqueur « Lancé depuis » existe dès le
-            montage, la position d'ouverture (« end ») s'applique donc sur ce seul item, avant le rejeu du fil. */}
-        <MessageScrollerProvider autoScroll>
-          <MessageScroller>
-            <MessageScrollerViewport>
-              <MessageScrollerContent className="gap-4 p-3">
-                <MessageScrollerItem>
-                  <PageMarker>{launchedFromText(from, target)}</PageMarker>
-                </MessageScrollerItem>
-                <ThreadItems
-                  items={thread.items}
-                  pending={thread.pending}
-                  runId={latestRunId}
-                  proposalIcon={JobIcon}
-                  onConflict={reload}
-                />
-                {unreadable === null ? null : (
-                  <MessageScrollerItem>
-                    <ThreadErrorMarker>{unreadable}</ThreadErrorMarker>
-                  </MessageScrollerItem>
-                )}
-                {streamFailed ? (
-                  <MessageScrollerItem>
-                    <StreamLostMarker />
-                  </MessageScrollerItem>
-                ) : null}
-              </MessageScrollerContent>
-            </MessageScrollerViewport>
-            <MessageScrollerButton>
-              <ArrowDownIcon />
-              <span className="sr-only">Aller à la fin</span>
-            </MessageScrollerButton>
-          </MessageScroller>
-        </MessageScrollerProvider>
+        <ThreadScroller>
+          {/* Ce marqueur existe dès le montage : la position d'ouverture (« end ») s'applique sur ce seul item,
+              avant le rejeu du fil. */}
+          <MessageScrollerItem>
+            <PageMarker>{launchedFromText(from, target)}</PageMarker>
+          </MessageScrollerItem>
+          <ThreadItems
+            items={thread.items}
+            pending={thread.pending}
+            runId={latestRunId}
+            proposalIcon={JobIcon}
+            onConflict={reload}
+          />
+          {unreadable === null ? null : (
+            <MessageScrollerItem>
+              <ThreadErrorMarker>{unreadable}</ThreadErrorMarker>
+            </MessageScrollerItem>
+          )}
+          {streamFailed ? (
+            <MessageScrollerItem>
+              <StreamLostMarker />
+            </MessageScrollerItem>
+          ) : null}
+        </ThreadScroller>
       </FloatingPanel>
       <StopRunDialog
         target={stopTarget}

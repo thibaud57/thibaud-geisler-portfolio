@@ -1,7 +1,7 @@
 import "server-only"
 
 import type { CompanyType, LegalForm, Prisma } from "@/generated/prisma/client"
-import { companyFields } from "@/lib/crm/companies"
+import { companyFields, isOwnerCompany } from "@/lib/crm/companies"
 import { DEFAULT_CURRENCY, isFrenchCountry } from "@/lib/crm/legal-entities"
 import { companyVersion, type StaleError } from "@/lib/crm/record-version"
 import type { CompanyId } from "@/lib/ids"
@@ -48,10 +48,8 @@ export interface OwnerLegalEntityError {
   code: "owner_legal_entity_locked"
 }
 
-const OWNER_TYPE = "MA_SOCIETE" satisfies CompanyType
-
 const hasOwnerType = (types: readonly CompanyType[] | undefined): boolean =>
-  types?.includes(OWNER_TYPE) ?? false
+  types !== undefined && isOwnerCompany(types)
 
 export interface CompanyJobFacts {
   /** La société du propriétaire : ses outils refusent l'entité légale, le job « Entité légale » aussi. */
@@ -259,16 +257,11 @@ async function writeFields(
   fields: Partial<CompanyInput>,
   options: typeof AGENT_WRITE | undefined,
 ): Promise<DomainResult<CompanySummary, CompanyFieldsError | OwnerLegalEntityError>> {
+  const updateFieldsOnly = () =>
+    tx.company.update({ where: { id }, data: companyFields(fields), select: SUMMARY_SELECT })
+
   const legal = toLegalEntityDraft(fields)
-  if (!legal && !options) {
-    return ok(
-      await tx.company.update({
-        where: { id },
-        data: companyFields(fields),
-        select: SUMMARY_SELECT,
-      }),
-    )
-  }
+  if (!legal && !options) return ok(await updateFieldsOnly())
 
   // Les types et l'éditeur courants se lisent dans la transaction de l'écriture, y compris pour un patch sans entité légale (retrait du type).
   const current = await tx.company.findUnique({
@@ -284,15 +277,7 @@ async function writeFields(
     return fail({ code: "owner_legal_entity_locked" })
   }
 
-  if (!legal) {
-    return ok(
-      await tx.company.update({
-        where: { id },
-        data: companyFields(fields),
-        select: SUMMARY_SELECT,
-      }),
-    )
-  }
+  if (!legal) return ok(await updateFieldsOnly())
 
   return ok(
     await tx.company.update({
@@ -321,6 +306,11 @@ async function resolveDetails(
 
   return resolveDetailsSection(company.details, section)
 }
+
+// Sérialise les écritures d'une entreprise : la version relue ne change plus avant l'écriture qui la suit, et une
+// écriture concurrente attend le commit de celle qui tient le verrou.
+const lockCompany = (tx: Tx, id: CompanyId): Promise<unknown> =>
+  tx.$queryRaw`SELECT id FROM "freelance"."Company" WHERE id = ${id} FOR UPDATE`
 
 // Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
 async function checkVersion(
@@ -367,6 +357,7 @@ export async function updateCompany(
 
   try {
     return await prisma.$transaction(async (tx) => {
+      await lockCompany(tx, id)
       if (expectedVersion !== undefined) {
         const version = await checkVersion(tx, id, expectedVersion)
         if (!version.ok) return version

@@ -9,19 +9,18 @@ vi.mock("@/server/agent-os/client", async (original) => ({
 import type { CandidateStatus } from "@/generated/prisma/client"
 import { createRun, getRun, type AgentOsRun } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { agentOsRun, quota, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
+import { agentOsRun, quota, RUN_1, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
 import {
   candidateIdOf,
   prisma,
   resetDatabase,
-  seedSourcingCandidate,
+  seedUniqueSourcingCandidate,
   storedCandidate,
 } from "@/testing/prisma"
 
 import { recordJobRun } from "./job-runs"
 import { keepSourcingCandidates, type KeepOutcome } from "./keep-candidates"
 
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
 const CLICK_KEY = "click-1"
 const NOW = new Date("2026-11-30T10:00:00Z")
 
@@ -29,13 +28,9 @@ const created = (id: string) => ok({ run: agentOsRun({ id }), created: true })
 
 async function seedCandidate(
   status: CandidateStatus,
-  overrides: Parameters<typeof seedSourcingCandidate>[0] = {},
+  overrides: Parameters<typeof seedUniqueSourcingCandidate>[0] = {},
 ) {
-  const candidate = await seedSourcingCandidate({
-    status,
-    sourceUrl: `https://jobs.example.com/offres/${crypto.randomUUID()}`,
-    ...overrides,
-  })
+  const candidate = await seedUniqueSourcingCandidate({ status, ...overrides })
   return candidateIdOf(candidate)
 }
 
@@ -315,7 +310,7 @@ describe("keepSourcingCandidates on a candidate it cannot keep", () => {
     const outcomes = await keepSourcingCandidates([gone, discarded], CLICK_KEY, NOW)
 
     expect(outcomes).toEqual([
-      { kind: "refused", id: gone, companyName: "", refusal: { code: "candidate_gone" } },
+      { kind: "refused", id: gone, companyName: null, refusal: { code: "candidate_gone" } },
       { kind: "refused", id: discarded, companyName: "Acme", refusal: { code: "already_dropped" } },
     ])
     expect(createRun).not.toHaveBeenCalled()

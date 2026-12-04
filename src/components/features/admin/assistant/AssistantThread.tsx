@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react"
 import { usePathname, useRouter } from "next/navigation"
-import { ArrowDownIcon, Plus, Sparkles } from "lucide-react"
+import { Plus, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { useAssistant } from "@/components/features/admin/agents/AgentPanelProvider"
@@ -10,14 +10,12 @@ import { AttachmentIcon } from "@/components/features/admin/agents/AttachmentIco
 import { ChatPrompt } from "@/components/features/admin/agents/ChatPrompt"
 import { FloatingPanel } from "@/components/features/admin/agents/FloatingPanel"
 import { PageMarker } from "@/components/features/admin/agents/PageMarker"
-import {
-  RUN_STATUS_ICONS,
-  RUN_STATUS_TONES,
-} from "@/components/features/admin/agents/run-status-display"
 import { StreamingMarkdown } from "@/components/features/admin/agents/StreamingMarkdown"
 import type { ThreadToasts } from "@/components/features/admin/agents/ThreadContentItem"
 import { RetryMarker, STREAM_LOST_TEXT } from "@/components/features/admin/agents/ThreadErrorMarker"
 import { reportResult, ThreadItems } from "@/components/features/admin/agents/ThreadItems"
+import { SeparatorMarker, StatusMarker } from "@/components/features/admin/agents/ThreadMarker"
+import { ThreadScroller } from "@/components/features/admin/agents/ThreadScroller"
 import { useRunEvents } from "@/components/features/admin/agents/use-run-events"
 import { usePageRecordId } from "@/components/features/admin/detail/page-record"
 import {
@@ -29,16 +27,9 @@ import {
 } from "@/components/ui/attachment"
 import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
-import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker"
+import { Marker, MarkerContent } from "@/components/ui/marker"
 import { Message, MessageContent } from "@/components/ui/message"
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from "@/components/ui/message-scroller"
+import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
 import { ADMIN_CONVERSATIONS_PATH } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
@@ -111,14 +102,6 @@ function TurnPageMarker({ title }: { title: string }) {
   return <PageMarker>Page : {title}</PageMarker>
 }
 
-function SeparatorMarker({ children }: { children: string }) {
-  return (
-    <Marker variant="separator">
-      <MarkerContent>{children}</MarkerContent>
-    </Marker>
-  )
-}
-
 function outcomeMarker(turn: StoredTurn): ReactNode {
   switch (turn.outcome) {
     case "DONE":
@@ -126,17 +109,12 @@ function outcomeMarker(turn: StoredTurn): ReactNode {
       return null
     case "INTERRUPTED":
       return <SeparatorMarker>Tour arrêté</SeparatorMarker>
-    case "FAILED": {
-      const Icon = RUN_STATUS_ICONS.failed
+    case "FAILED":
       return (
-        <Marker>
-          <MarkerIcon className={RUN_STATUS_TONES.failed}>
-            <Icon />
-          </MarkerIcon>
-          <MarkerContent>{failedRunText(turn.failureReason, turn.quotaResetsAt)}</MarkerContent>
-        </Marker>
+        <StatusMarker status="failed">
+          {failedRunText(turn.failureReason, turn.quotaResetsAt)}
+        </StatusMarker>
       )
-    }
     case "EXPIRED":
       return (
         <Marker>
@@ -453,44 +431,34 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       footer={prompt}
       onClose={onClose}
     >
-      <MessageScrollerProvider autoScroll>
-        <MessageScroller>
-          <MessageScrollerViewport>
-            <MessageScrollerContent className="gap-4 p-3">
-              {header === null ? null : <MessageScrollerItem>{header}</MessageScrollerItem>}
-              {shown?.turns.map((turn, index, turns) => (
-                <Turn
-                  key={turn.runId}
-                  turn={turn}
-                  previousPage={turns[index - 1]?.page ?? shown.startPage}
-                  first={index === 0}
-                  live={
-                    turn.runId === activeRunId ? (
-                      <ThreadItems
-                        items={liveItems}
-                        pending={thread.pending}
-                        runId={turn.runId}
-                        proposalIcon={Sparkles}
-                        onConflict={reload}
-                        toasts={ASSISTANT_TOASTS}
-                      />
-                    ) : null
-                  }
+      <ThreadScroller>
+        {header === null ? null : <MessageScrollerItem>{header}</MessageScrollerItem>}
+        {shown?.turns.map((turn, index, turns) => (
+          <Turn
+            key={turn.runId}
+            turn={turn}
+            previousPage={turns[index - 1]?.page ?? shown.startPage}
+            first={index === 0}
+            live={
+              turn.runId === activeRunId ? (
+                <ThreadItems
+                  items={liveItems}
+                  pending={thread.pending}
+                  runId={turn.runId}
+                  proposalIcon={Sparkles}
+                  onConflict={reload}
+                  toasts={ASSISTANT_TOASTS}
                 />
-              ))}
-              {failure === null ? null : (
-                <MessageScrollerItem>
-                  <RetryMarker onRetry={retry}>{failure}</RetryMarker>
-                </MessageScrollerItem>
-              )}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton>
-            <ArrowDownIcon />
-            <span className="sr-only">Aller à la fin</span>
-          </MessageScrollerButton>
-        </MessageScroller>
-      </MessageScrollerProvider>
+              ) : null
+            }
+          />
+        ))}
+        {failure === null ? null : (
+          <MessageScrollerItem>
+            <RetryMarker onRetry={retry}>{failure}</RetryMarker>
+          </MessageScrollerItem>
+        )}
+      </ThreadScroller>
     </FloatingPanel>
   )
 }

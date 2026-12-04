@@ -103,21 +103,13 @@ describe("settleRunTurn", () => {
     expect(await turnOf(RUN_ID)).toMatchObject({ reply: "Déjà là", outcome: "DONE" })
   })
 
-  it("settles nothing when the stream closes without a final status", async () => {
+  it.each([
+    ["the stream closes without a final status", "close"],
+    ["the replay stops before the stream ends, so a later read retries", "hang"],
+  ] as const)("settles nothing when %s", async (_label, end) => {
     await seedConversation({ turns: [{ runId: RUN_ID }] })
     replyRun({ status: "done" })
-    fake.script(RUN_ID, [textEvent("1", "Début de la répon")], "close")
-
-    const result = await settleRunTurn(RUN_ID)
-
-    expect(result).toEqual({ ok: false, error: { code: "unreachable" } })
-    expect(await turnOf(RUN_ID)).toMatchObject({ reply: null, outcome: null })
-  })
-
-  it("settles nothing when the replay stops before the stream ends, so a later read retries", async () => {
-    await seedConversation({ turns: [{ runId: RUN_ID }] })
-    replyRun({ status: "done" })
-    fake.script(RUN_ID, [textEvent("1", "Début de la répon")], "hang")
+    fake.script(RUN_ID, [textEvent("1", "Début de la répon")], end)
 
     const result = await settleRunTurn(RUN_ID)
 

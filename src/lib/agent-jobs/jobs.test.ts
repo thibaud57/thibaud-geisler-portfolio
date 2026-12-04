@@ -11,30 +11,25 @@ import {
 const PERSON_ID = personIdSchema.parse("p-1")
 
 describe("withTarget", () => {
-  it("appends the target to the label", () => {
-    const result = withTarget("Enrichissement", "Acme")
-
-    expect(result).toBe("Enrichissement · Acme")
-  })
-
-  it.each([[""], [null]])("keeps the label alone for the target %j", (target) => {
+  it.each([
+    ["appends the target to the label", "Acme", "Enrichissement · Acme"],
+    ["keeps the label alone for an empty target", "", "Enrichissement"],
+    ["keeps the label alone for a null target", null, "Enrichissement"],
+  ])("%s", (_label, target, expected) => {
     const result = withTarget("Enrichissement", target)
 
-    expect(result).toBe("Enrichissement")
+    expect(result).toBe(expected)
   })
 })
 
 describe("launchedToastDescription", () => {
-  it("puts the target before the Telegram reminder", () => {
-    const description = launchedToastDescription("Acme")
+  it.each([
+    ["puts the target before the Telegram reminder", "Acme", /^Acme · Telegram /],
+    ["is the Telegram reminder alone without a target", null, /^Telegram /],
+  ])("%s", (_label, target, expected) => {
+    const description = launchedToastDescription(target)
 
-    expect(description).toMatch(/^Acme · Telegram /)
-  })
-
-  it("is the Telegram reminder alone without a target", () => {
-    const description = launchedToastDescription(null)
-
-    expect(description).toMatch(/^Telegram /)
+    expect(description).toMatch(expected)
   })
 })
 
@@ -47,16 +42,18 @@ describe("runRetentionCutoff", () => {
 })
 
 describe("launchedFromText", () => {
-  it("leaves out an empty target", () => {
-    const text = launchedFromText("Actions", null)
+  it.each([
+    ["leaves out an empty target", "Actions", null, "Lancé depuis Actions"],
+    [
+      "appends the target to the origin",
+      "Leads · Sourcing",
+      "Jane Doe · Acme",
+      "Lancé depuis Leads · Sourcing · Jane Doe · Acme",
+    ],
+  ])("%s", (_label, origin, target, expected) => {
+    const text = launchedFromText(origin, target)
 
-    expect(text).toBe("Lancé depuis Actions")
-  })
-
-  it("appends the target to the origin", () => {
-    const text = launchedFromText("Leads · Sourcing", "Jane Doe · Acme")
-
-    expect(text).toBe("Lancé depuis Leads · Sourcing · Jane Doe · Acme")
+    expect(text).toBe(expected)
   })
 })
 
@@ -70,14 +67,11 @@ describe("createdLeadId", () => {
     expect(id).toBe(PERSON_ID)
   })
 
-  it("returns null for a lead only updated", () => {
-    const id = createdLeadId([{ entity: "lead", id: PERSON_ID, action: "updated" }])
-
-    expect(id).toBeNull()
-  })
-
-  it("returns null for a malformed lead identifier", () => {
-    const id = createdLeadId([{ entity: "lead", id: "", action: "created" }])
+  it.each([
+    ["a lead only updated", { entity: "lead", id: PERSON_ID, action: "updated" }],
+    ["a malformed lead identifier", { entity: "lead", id: "", action: "created" }],
+  ] as const)("returns null for %s", (_label, entity) => {
+    const id = createdLeadId([entity])
 
     expect(id).toBeNull()
   })

@@ -11,6 +11,7 @@ import {
   tagIdSchema,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
 
 export async function resetDatabase(): Promise<void> {
@@ -133,6 +134,15 @@ export function seedSourcingCandidate(
   })
 }
 
+// `sourceUrl` est unique : un test qui seede plusieurs candidats ne peut pas garder celle par défaut.
+export const seedUniqueSourcingCandidate = (
+  overrides: Partial<Prisma.SourcingCandidateCreateInput> = {},
+) =>
+  seedSourcingCandidate({
+    sourceUrl: `https://jobs.example.com/offres/${crypto.randomUUID()}`,
+    ...overrides,
+  })
+
 export const OPTED_OUT_AT = new Date("2026-10-01T00:00:00Z")
 
 // Un lead opposé n'a plus de nom : seuls ses identifiants permettent de le retrouver.
@@ -237,6 +247,25 @@ export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(co
 export const candidateIdOf = (candidate: { id: string }) =>
   sourcingCandidateIdSchema.parse(candidate.id)
 
+export async function seedCompanyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
+  const company = await seedCompany(overrides)
+  return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget
+}
+
+export async function seedPersonTarget() {
+  return { kind: "person", personId: idOf(await seedPerson()) } as const satisfies JobRunTarget
+}
+
+export async function seedCandidateTarget(
+  overrides: Parameters<typeof seedSourcingCandidate>[0] = {},
+) {
+  const candidate = await seedSourcingCandidate(overrides)
+  return {
+    kind: "candidate",
+    candidateId: candidateIdOf(candidate),
+  } as const satisfies JobRunTarget
+}
+
 export const storedAction = (id: string) =>
   prisma.prospectingAction.findUniqueOrThrow({ where: { id } })
 
@@ -266,6 +295,33 @@ export async function storedLeadVersion(personId: string): Promise<string> {
     include: { person: true },
   })
   return leadVersion({ personUpdatedAt: lead.person.updatedAt, leadUpdatedAt: lead.updatedAt })
+}
+
+// Le temps qu'une écriture concurrente atteigne le verrou de ligne tenu par la transaction ouverte.
+const LOCK_REACH_MS = 200
+
+/**
+ * Tient une écriture ouverte dans sa transaction : verrou de ligne pris, rien de committé. `resolveAfterCommit`
+ * laisse l'écriture concurrente `pending` atteindre ce verrou, committe, puis rend son résultat.
+ */
+export async function holdWrite(write: (tx: Prisma.TransactionClient) => Promise<unknown>) {
+  const written = Promise.withResolvers<undefined>()
+  const hold = Promise.withResolvers<undefined>()
+  const committed = prisma.$transaction(async (tx) => {
+    await write(tx)
+    written.resolve(undefined)
+    await hold.promise
+  })
+  await written.promise
+
+  return {
+    async resolveAfterCommit<T>(pending: Promise<T>): Promise<T> {
+      await new Promise((resolve) => setTimeout(resolve, LOCK_REACH_MS))
+      hold.resolve(undefined)
+      await committed
+      return pending
+    },
+  }
 }
 
 // Remplace, dans une vraie transaction, un appel que les gardes rendent inatteignable sans course. Le spy est rendu à la fin du test même sans usage.

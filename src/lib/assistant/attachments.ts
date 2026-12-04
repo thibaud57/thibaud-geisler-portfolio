@@ -116,7 +116,7 @@ export const attachmentUploadResponseSchema = z.discriminatedUnion("ok", [
 
 export type AttachmentUploadResponse = z.infer<typeof attachmentUploadResponseSchema>
 
-interface PromptAttachmentBase {
+export interface PromptAttachmentBase {
   readonly key: string
   readonly name: string
   readonly size: number

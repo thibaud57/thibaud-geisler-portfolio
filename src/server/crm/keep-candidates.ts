@@ -33,7 +33,13 @@ export type KeepRefusal =
 export type KeepOutcome =
   /** `triage` : l'échec du tri qui suit un lancement réussi, que ce lancement n'annule pas. */
   | { kind: "launched"; id: SourcingCandidateId; triage: CandidateTriageError | null }
-  | { kind: "refused"; id: SourcingCandidateId; companyName: string; refusal: KeepRefusal }
+  /** `companyName` vaut `null` pour un candidat disparu : il n'a plus d'entreprise à nommer. */
+  | {
+      kind: "refused"
+      id: SourcingCandidateId
+      companyName: string | null
+      refusal: KeepRefusal
+    }
 
 type Addition = DomainResult<AddLeadInput, KeepRefusal>
 
@@ -121,7 +127,7 @@ async function keepOne(
     return {
       kind: "refused",
       id: input.id,
-      companyName: "",
+      companyName: null,
       refusal: { code: "candidate_gone" },
     }
   }

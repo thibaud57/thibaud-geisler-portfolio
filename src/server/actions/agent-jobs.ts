@@ -36,7 +36,13 @@ import {
 import { createActionLogger, type ActionContext } from "@/lib/server-utils"
 import { answerRun, decideRun, sendRunMessage, stopRun } from "@/server/agent-os/client"
 import type { AgentOsError } from "@/server/agent-os/errors"
-import { launchJob, readRunChain, type JobLaunch, type LaunchError } from "@/server/crm/agent-jobs"
+import {
+  followUpRefusalOf,
+  launchJob,
+  readRunChain,
+  type JobLaunch,
+  type LaunchError,
+} from "@/server/crm/agent-jobs"
 import { jobRunOf, recordJobRun, type JobRunTarget } from "@/server/crm/job-runs"
 import {
   keepSourcingCandidates,
@@ -126,12 +132,13 @@ const launchErrorMessage = (error: LaunchError): string => {
 const launchRefusal = (error: LaunchError): JobActionResult<never> =>
   error.code === "agent_os" ? failure(error.error) : refusal(launchErrorMessage(error))
 
-const logLaunchFailed = (log: ActionContext["log"], job: CrmJob, error: LaunchError): void => {
-  log.warn({
-    event: "agent_job:launch_failed",
-    job,
-    reason: error.code === "agent_os" ? error.error.code : error.code,
-  })
+const logLaunchRefused = (
+  log: ActionContext["log"],
+  event: "agent_job:launch_failed" | "agent_job:follow_up_refused",
+  job: CrmJob,
+  error: LaunchError,
+): void => {
+  log.warn({ event, job, reason: error.code === "agent_os" ? error.error.code : error.code })
 }
 
 async function launch(
@@ -142,7 +149,7 @@ async function launch(
   const { job } = launching
   const launched = await launchJob(launching, idempotencyKey)
   if (!launched.ok) {
-    logLaunchFailed(log, job, launched.error)
+    logLaunchRefused(log, "agent_job:launch_failed", job, launched.error)
     return launchRefusal(launched.error)
   }
 
@@ -261,7 +268,7 @@ const logKeepOutcome = (log: ActionContext["log"], outcome: KeepOutcome): void =
       log.warn({ event: "agent_job:candidate_triage_failed", reason: outcome.triage.code })
     }
   } else if (outcome.refusal.code === "launch_failed") {
-    logLaunchFailed(log, "ADD_LEAD", outcome.refusal.error)
+    logLaunchRefused(log, "agent_job:launch_failed", "ADD_LEAD", outcome.refusal.error)
   }
 }
 
@@ -394,6 +401,12 @@ export async function followUpJobRun(
     const { runId, idempotencyKey } = input.data
     const origin = await jobRunOf(runId)
     if (origin === null) return refusal(NO_JOB_RECORD_MESSAGE)
+
+    const refused = await followUpRefusalOf(origin)
+    if (refused !== null) {
+      logLaunchRefused(log, "agent_job:follow_up_refused", origin.job, refused)
+      return launchRefusal(refused)
+    }
 
     const sent = await sendRunMessage(runId, message.data, idempotencyKey)
     if (!sent.ok) return failure(sent.error)

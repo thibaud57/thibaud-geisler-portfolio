@@ -1,11 +1,11 @@
 import "server-only"
 
-import type { AssistantTurnOutcome, Prisma } from "@/generated/prisma/client"
+import type { AssistantTurnOutcome } from "@/generated/prisma/client"
 import { conversationMessageCount, replyExcerpt } from "@/lib/assistant/conversations"
 import { assistantConversationIdSchema, type AssistantConversationId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
-import { purgeExpiredConversations } from "@/server/assistant/conversations"
+import { purgeExpiredConversations, TURN_ORDER } from "@/server/assistant/conversations"
 
 export interface ConversationRow {
   readonly id: AssistantConversationId
@@ -39,11 +39,6 @@ async function purgeExpired(now: Date): Promise<void> {
   const count = await purgeExpiredConversations(now)
   if (count > 0) logger.info({ event: "assistant:conversations_expired", count })
 }
-
-const TURN_ORDER = [
-  { createdAt: "asc" },
-  { id: "asc" },
-] satisfies Prisma.AssistantTurnOrderByWithRelationInput[]
 
 // Sans `use cache`, comme les autres lectures admin : la liste relit la base juste après ses propres mutations.
 export async function findConversations(now: Date): Promise<readonly ConversationRow[]> {

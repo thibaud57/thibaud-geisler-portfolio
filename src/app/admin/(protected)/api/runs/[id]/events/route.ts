@@ -10,6 +10,7 @@ import {
 import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
 import { getRun, isNetworkFailure } from "@/server/agent-os/client"
+import { agentOsErrorLogFields } from "@/server/agent-os/errors"
 import { openRunEvents, type RunStreamEvent } from "@/server/agent-os/events"
 
 const log = logger.child({ route: "/admin/api/runs/[id]/events" })
@@ -140,12 +141,7 @@ export async function GET(
     if (error.code === "rejected" && error.status === 404)
       return new Response(null, { status: 404 })
 
-    // Jamais le corps d'agent-os ni le jeton : le code et le statut suffisent à diagnostiquer
-    log.error({
-      event: "agent_os:relay_unavailable",
-      code: error.code,
-      ...("status" in error ? { status: error.status } : {}),
-    })
+    log.error({ event: "agent_os:relay_unavailable", ...agentOsErrorLogFields(error) })
     return new Response(null, { status: 502 })
   }
 

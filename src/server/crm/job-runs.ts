@@ -1,6 +1,6 @@
 import "server-only"
 
-import type { CrmJob, Prisma } from "@/generated/prisma/client"
+import type { CrmJob, JobRunFinalStatus, Prisma } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import {
   companyIdSchema,
@@ -10,7 +10,7 @@ import {
   type PersonId,
   type SourcingCandidateId,
 } from "@/lib/ids"
-import { createdLeadId, runRetentionCutoff } from "@/lib/agent-jobs/jobs"
+import { createdLeadId, finalStatusOf, runRetentionCutoff } from "@/lib/agent-jobs/jobs"
 import { prisma } from "@/lib/prisma"
 import { rowExists } from "@/lib/server-utils"
 import { getRun } from "@/server/agent-os/client"
@@ -95,17 +95,38 @@ export async function recordJobRun(
   })
 }
 
+/** `finalStatus` vaut `null` tant que le run n'a pas été lu terminé : seul ce cas demande une lecture chez agent-os. */
+export interface StoredRun {
+  readonly runId: string
+  readonly finalStatus: JobRunFinalStatus | null
+}
+
+export function latestRunOf(
+  job: CrmJob,
+  target: JobRunTarget,
+  db: Prisma.TransactionClient = prisma,
+): Promise<StoredRun | null> {
+  return db.crmJobRun.findFirst({
+    where: { job, ...matchOf(target) },
+    orderBy: [...MOST_RECENT_FIRST],
+    select: { runId: true, finalStatus: true },
+  })
+}
+
 export async function latestRunIdOf(
   job: CrmJob,
   target: JobRunTarget,
   db: Prisma.TransactionClient = prisma,
 ): Promise<string | null> {
-  const row = await db.crmJobRun.findFirst({
-    where: { job, ...matchOf(target) },
-    orderBy: [...MOST_RECENT_FIRST],
-    select: { runId: true },
-  })
-  return row?.runId ?? null
+  return (await latestRunOf(job, target, db))?.runId ?? null
+}
+
+// `finalStatus: null` : le premier état final lu fait foi, un run terminé ne change plus.
+export async function recordFinalStatus(
+  runId: string,
+  finalStatus: JobRunFinalStatus,
+): Promise<void> {
+  await prisma.crmJobRun.updateMany({ where: { runId, finalStatus: null }, data: { finalStatus } })
 }
 
 // Tous jobs confondus : le fil d'une cible montre son dernier run quel que soit le job.
@@ -123,6 +144,7 @@ export async function latestRunOfTarget(
 /** Le dernier run d'une cible, et le lead auquel il est rattaché (un ajout terminé), `null` sinon. */
 export interface TargetRunRef extends JobRunRef {
   readonly personId: string | null
+  readonly finalStatus: JobRunFinalStatus | null
 }
 
 export async function latestRunsByTarget(
@@ -137,14 +159,31 @@ export async function latestRunsByTarget(
     },
     orderBy: [...MOST_RECENT_FIRST],
     distinct: [column],
-    select: { runId: true, job: true, companyId: true, personId: true, candidateId: true },
+    select: {
+      runId: true,
+      job: true,
+      companyId: true,
+      personId: true,
+      candidateId: true,
+      finalStatus: true,
+    },
   })
   return new Map(
     rows.flatMap((row) => {
       const targetId = row[column]
       return targetId === null
         ? []
-        : [[targetId, { runId: row.runId, job: row.job, personId: row.personId }] as const]
+        : [
+            [
+              targetId,
+              {
+                runId: row.runId,
+                job: row.job,
+                personId: row.personId,
+                finalStatus: row.finalStatus,
+              },
+            ] as const,
+          ]
     }),
   )
 }
@@ -166,22 +205,30 @@ export async function attachPersonToRun(runId: string, personId: PersonId): Prom
 
 /**
  * Rattache à son lead chaque ajout terminé qui n'a pas encore de personne : le run d'un ajout naît sans cible,
- * le lead n'existe qu'à la fin. Actif, en échec, purgé ou agent-os injoignable : le run reste tel quel, une
- * prochaine lecture le retente.
+ * le lead n'existe qu'à la fin. Actif, purgé ou agent-os injoignable : le run reste tel quel, une prochaine
+ * lecture le retente. Lu terminé, il garde son état final et n'est plus relu.
  */
 export async function settleAddLeadRuns(now: Date): Promise<void> {
   const pending = await prisma.crmJobRun.findMany({
-    where: { job: "ADD_LEAD", personId: null, createdAt: { gte: runRetentionCutoff(now) } },
+    where: {
+      job: "ADD_LEAD",
+      personId: null,
+      finalStatus: null,
+      createdAt: { gte: runRetentionCutoff(now) },
+    },
     select: { runId: true },
   })
   const reads = await Promise.all(
     pending.map(async ({ runId }) => ({ runId, result: await getRun(runId) })),
   )
   for (const { runId, result } of reads) {
-    if (!result.ok || result.value.status !== "done") continue
-    const personId = createdLeadId(result.value.entities)
+    const finalStatus = result.ok ? finalStatusOf(result.value.status) : null
+    if (!result.ok || finalStatus === null) continue
+    const personId = finalStatus === "DONE" ? createdLeadId(result.value.entities) : null
     if (personId !== null && (await rowExists(prisma.person, { id: personId }))) {
       await attachPersonToRun(runId, personId)
     }
+    // Après le rattachement : un arrêt entre les deux laisse l'ajout à relire, jamais terminé sans son lead.
+    await recordFinalStatus(runId, finalStatus)
   }
 }

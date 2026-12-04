@@ -9,12 +9,13 @@ import type { AnswerIn, Decision } from "@/generated/agent-os/types.gen"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_COMPANIES_PATH, ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
-import type {
-  ApprovalOutcome,
-  MessageItem,
-  ProposalOutcome,
-  Step,
-  ThreadItem,
+import {
+  CHOICE_OUTCOMES,
+  type ApprovalOutcome,
+  type MessageItem,
+  type ProposalOutcome,
+  type Step,
+  type ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 import type { IconComponent } from "@/lib/icons"
@@ -54,7 +55,7 @@ const APPROVAL_VERBS: ThreadProposalVerbs = { refuse: "Refuser", accept: "Autori
 const PROPOSAL_REPLIES = {
   accept: {
     choice: "Accepter",
-    outcome: "Acceptée",
+    outcome: CHOICE_OUTCOMES.Accepter,
     toast: (title: string): ToastText => ({
       title: "Proposition acceptée",
       description: title.replace(/ \?$/, ""),
@@ -62,7 +63,7 @@ const PROPOSAL_REPLIES = {
   },
   refuse: {
     choice: "Refuser",
-    outcome: "Refusée",
+    outcome: CHOICE_OUTCOMES.Refuser,
     toast: (): ToastText => ({ title: "Proposition refusée", description: "Rien n'est écrit." }),
   },
 } as const satisfies Record<

@@ -10,7 +10,7 @@ import { logger } from "@/lib/logger"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { classifyJobError, INVALID_REQUEST_MESSAGE } from "@/server/actions/agent-jobs.types"
 import { uploadAttachment } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
+import { agentOsErrorLogFields, type AgentOsError } from "@/server/agent-os/errors"
 
 const log = logger.child({ route: "/admin/api/attachments" })
 
@@ -27,13 +27,9 @@ function refusalOf(error: AgentOsError): Response {
   if (error.code === "rejected" && error.reason === "attachment_type_refused") {
     return reply({ ok: false, reason: ATTACHMENT_TYPE_REFUSED_REASON }, 415)
   }
-  // Ni le nom du fichier ni le corps d'agent-os : le code et le statut suffisent à diagnostiquer
+  // Le nom du fichier ne se logue pas non plus
   if (error.code !== "unreachable") {
-    log.error({
-      event: "agent_os:attachment_upload_failed",
-      code: error.code,
-      ...("status" in error ? { status: error.status } : {}),
-    })
+    log.error({ event: "agent_os:attachment_upload_failed", ...agentOsErrorLogFields(error) })
   }
   return reply({ ok: false, reason: classifyJobError(error).message }, 502)
 }

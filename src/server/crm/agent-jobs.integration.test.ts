@@ -7,34 +7,30 @@ vi.mock("@/server/agent-os/client", async (original) => ({
 }))
 
 import { createRun, getRun, type AgentOsRun } from "@/server/agent-os/client"
-import { sourcingCandidateIdSchema } from "@/lib/ids"
 import { ok } from "@/server/result"
-import { agentOsRun, quota, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
 import {
-  companyIdOf,
+  agentOsRun,
+  quota,
+  RUN_1,
+  RUN_2,
+  runNotFound,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
+import {
   idOf,
   prisma,
   resetDatabase,
-  seedCompany,
+  seedCandidateTarget,
+  seedCompanyTarget,
   seedOptedOutLead,
   seedPerson,
-  seedSourcingCandidate,
+  seedPersonTarget,
 } from "@/testing/prisma"
 
-import { launchJob } from "./agent-jobs"
+import { followUpRefusalOf, launchJob } from "./agent-jobs"
 import { latestRunIdOf, latestRunOfTarget, recordJobRun, type JobRunTarget } from "./job-runs"
 
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
-const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
 const PAGE = { kind: "page" } as const satisfies JobRunTarget
-
-async function companyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
-  const company = await seedCompany(overrides)
-  return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget
-}
-
-const leadTarget = async () =>
-  ({ kind: "person", personId: idOf(await seedPerson()) }) as const satisfies JobRunTarget
 
 const countRuns = () => prisma.crmJobRun.count()
 
@@ -43,13 +39,28 @@ const created = (id: string, replayed = false) =>
 
 const running = (runId: string) => ok(agentOsRun({ id: runId, status: "running" }))
 
+// La latence d'agent-os laisse le second lancement lire « aucun run actif » si rien ne le retient.
+function useSlowAgentOs() {
+  const runs = new Map<string, AgentOsRun>()
+  vi.mocked(createRun).mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
+    runs.set(run.id, run)
+    return ok({ run, created: true })
+  })
+  vi.mocked(getRun).mockImplementation((runId) => {
+    const run = runs.get(runId)
+    return Promise.resolve(run === undefined ? runNotFound() : ok(run))
+  })
+}
+
 beforeEach(async () => {
   await resetDatabase()
 })
 
 describe("launchJob on a company", () => {
   it("refuses a launch while the latest run of the company is active", async () => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(ok(agentOsRun({ id: "run-1", status: "waiting" })))
 
@@ -63,7 +74,7 @@ describe("launchJob on a company", () => {
   })
 
   it("refuses the legal entity while another job runs on the same company", async () => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
 
@@ -77,7 +88,7 @@ describe("launchJob on a company", () => {
   })
 
   it("refuses a company deleted in the meantime, without calling agent-os", async () => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     await prisma.company.delete({ where: { id: target.companyId } })
 
     const launched = await launchJob(
@@ -91,7 +102,7 @@ describe("launchJob on a company", () => {
   })
 
   it("refuses the legal entity of the owner company but enriches it", async () => {
-    const target = await companyTarget({ types: ["MA_SOCIETE"] })
+    const target = await seedCompanyTarget({ types: ["MA_SOCIETE"] })
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
 
     const prefill = await launchJob(
@@ -109,7 +120,7 @@ describe("launchJob on a company", () => {
     ["agent-os refuses for quota", quota],
     ["agent-os is unreachable", unreachable],
   ])("records nothing when %s", async (_label, refusal) => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     vi.mocked(createRun).mockResolvedValueOnce(refusal())
 
     const launched = await launchJob(
@@ -128,7 +139,7 @@ describe("launchJob on a company", () => {
       (companyId: string) => ({ type: "prefill_legal_entity", company_id: companyId }),
     ],
   ] as const)("creates the %s run and records it for the company", async (job, request) => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
 
     const launched = await launchJob({ job, companyId: target.companyId }, "key-1")
@@ -139,7 +150,7 @@ describe("launchJob on a company", () => {
   })
 
   it("records a run that agent-os replayed, in case the first launch failed before writing", async () => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1, true))
 
     const launched = await launchJob(
@@ -157,7 +168,7 @@ describe("launchJob on a company", () => {
     ["interrupted", ok(agentOsRun({ id: "run-1", status: "interrupted" }))],
     ["purged", runNotFound()],
   ])("launches when the previous run is %s", async (_label, previous) => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(previous)
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_2))
@@ -171,7 +182,7 @@ describe("launchJob on a company", () => {
   })
 
   it("refuses a launch it cannot check against the previous run", async () => {
-    const target = await companyTarget()
+    const target = await seedCompanyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
     vi.mocked(getRun).mockResolvedValueOnce(unreachable())
 
@@ -185,19 +196,8 @@ describe("launchJob on a company", () => {
   })
 
   it("creates one run when two launches with different keys race for the same company", async () => {
-    const target = await companyTarget()
-    const runs = new Map<string, AgentOsRun>()
-    vi.mocked(createRun).mockImplementation(async () => {
-      // La latence d'agent-os laisse le second lancement lire « aucun run actif » si rien ne le retient.
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
-      runs.set(run.id, run)
-      return ok({ run, created: true })
-    })
-    vi.mocked(getRun).mockImplementation((runId) => {
-      const run = runs.get(runId)
-      return Promise.resolve(run === undefined ? runNotFound() : ok(run))
-    })
+    const target = await seedCompanyTarget()
+    useSlowAgentOs()
 
     const launches = await Promise.all([
       launchJob({ job: "ENRICH_COMPANY", companyId: target.companyId }, "key-tab-1"),
@@ -213,8 +213,8 @@ describe("launchJob on a company", () => {
   })
 
   it("launches two different companies at the same time", async () => {
-    const acme = await companyTarget()
-    const globex = await companyTarget({ slug: "globex", name: "Globex" })
+    const acme = await seedCompanyTarget()
+    const globex = await seedCompanyTarget({ slug: "globex", name: "Globex" })
     vi.mocked(createRun).mockImplementation(async (_request, idempotencyKey) => {
       await new Promise((resolve) => setTimeout(resolve, 50))
       return created(`run-${idempotencyKey}`)
@@ -232,7 +232,7 @@ describe("launchJob on a company", () => {
 
 describe("launchJob on a lead", () => {
   it("creates the qualification run and records it for the person", async () => {
-    const target = await leadTarget()
+    const target = await seedPersonTarget()
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
 
     const launched = await launchJob({ job: "QUALIFY_LEAD", personId: target.personId }, "key-1")
@@ -264,7 +264,7 @@ describe("launchJob on a lead", () => {
   })
 
   it("refuses a launch while an addition runs on the same lead", async () => {
-    const target = await leadTarget()
+    const target = await seedPersonTarget()
     await recordJobRun({ runId: "run-1", job: "ADD_LEAD", target })
     vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
 
@@ -323,17 +323,7 @@ describe("launchJob on a page job", () => {
   })
 
   it("creates one run when two launches race for the same page job", async () => {
-    const runs = new Map<string, AgentOsRun>()
-    vi.mocked(createRun).mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
-      runs.set(run.id, run)
-      return ok({ run, created: true })
-    })
-    vi.mocked(getRun).mockImplementation((runId) => {
-      const run = runs.get(runId)
-      return Promise.resolve(run === undefined ? runNotFound() : ok(run))
-    })
+    useSlowAgentOs()
 
     const launches = await Promise.all([
       launchJob({ job: "DAILY_REVIEW" }, "key-tab-1"),
@@ -391,8 +381,7 @@ describe("launchJob for an addition", () => {
   })
 
   it("records the run for the sourcing candidate it adds", async () => {
-    const candidate = await seedSourcingCandidate()
-    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    const { candidateId } = await seedCandidateTarget()
     vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
 
     await launchJob({ job: "ADD_LEAD", company: "Acme", name: null, candidateId }, "key-1")
@@ -404,8 +393,7 @@ describe("launchJob for an addition", () => {
   })
 
   it("replaying the same click records no duplicate run", async () => {
-    const candidate = await seedSourcingCandidate()
-    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    const { candidateId } = await seedCandidateTarget()
     vi.mocked(createRun)
       .mockResolvedValueOnce(created(RUN_1))
       .mockResolvedValueOnce(created(RUN_1, true))
@@ -418,8 +406,7 @@ describe("launchJob for an addition", () => {
   })
 
   it("refuses an addition while the latest run of the candidate is active", async () => {
-    const candidate = await seedSourcingCandidate()
-    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
+    const { candidateId } = await seedCandidateTarget()
     await recordJobRun({
       runId: "run-1",
       job: "ADD_LEAD",
@@ -437,19 +424,8 @@ describe("launchJob for an addition", () => {
   })
 
   it("creates one run when two additions race for the same candidate", async () => {
-    const candidate = await seedSourcingCandidate()
-    const candidateId = sourcingCandidateIdSchema.parse(candidate.id)
-    const runs = new Map<string, AgentOsRun>()
-    vi.mocked(createRun).mockImplementation(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 100))
-      const run = agentOsRun({ id: `run-${String(runs.size + 1)}`, status: "running" })
-      runs.set(run.id, run)
-      return ok({ run, created: true })
-    })
-    vi.mocked(getRun).mockImplementation((runId) => {
-      const run = runs.get(runId)
-      return Promise.resolve(run === undefined ? runNotFound() : ok(run))
-    })
+    const { candidateId } = await seedCandidateTarget()
+    useSlowAgentOs()
     const launch = { job: "ADD_LEAD", company: "Acme", name: null, candidateId } as const
 
     const launches = await Promise.all([
@@ -462,5 +438,59 @@ describe("launchJob for an addition", () => {
       "run_active",
     ])
     expect(await countRuns()).toBe(1)
+  })
+})
+
+describe("followUpRefusalOf", () => {
+  it("allows the follow-up of the finished run of a company", async () => {
+    const target = await seedCompanyTarget()
+    await recordJobRun({ runId: RUN_1, job: "ENRICH_COMPANY", target })
+    vi.mocked(getRun).mockResolvedValueOnce(ok(agentOsRun({ id: RUN_1, status: "done" })))
+
+    const refusal = await followUpRefusalOf({ job: "ENRICH_COMPANY", target })
+
+    expect(refusal).toBeNull()
+  })
+
+  it("refuses a follow-up while a run of the record is active, whatever its job", async () => {
+    const target = await seedCompanyTarget()
+    await recordJobRun({ runId: RUN_1, job: "ENRICH_COMPANY", target })
+    await recordJobRun({ runId: RUN_2, job: "PREFILL_LEGAL_ENTITY", target })
+    vi.mocked(getRun).mockResolvedValueOnce(running(RUN_2))
+
+    const refusal = await followUpRefusalOf({ job: "ENRICH_COMPANY", target })
+
+    expect(refusal).toEqual({ code: "run_active", job: "PREFILL_LEGAL_ENTITY" })
+    expect(getRun).toHaveBeenCalledWith(RUN_2)
+  })
+
+  it("refuses the follow-up of a qualification once the lead opted out, without calling agent-os", async () => {
+    const lead = await seedOptedOutLead()
+
+    const refusal = await followUpRefusalOf({
+      job: "QUALIFY_LEAD",
+      target: { kind: "person", personId: idOf(lead) },
+    })
+
+    expect(refusal).toEqual({ code: "opted_out" })
+    expect(getRun).not.toHaveBeenCalled()
+  })
+
+  it("refuses the follow-up of a prefill on the owner company", async () => {
+    const target = await seedCompanyTarget({ types: ["MA_SOCIETE"] })
+
+    const refusal = await followUpRefusalOf({ job: "PREFILL_LEGAL_ENTITY", target })
+
+    expect(refusal).toEqual({ code: "own_company" })
+  })
+
+  it("does not guard the follow-up of an addition tied to no record", async () => {
+    await recordJobRun({ runId: RUN_1, job: "ADD_LEAD", target: PAGE })
+    vi.mocked(getRun).mockResolvedValue(running(RUN_1))
+
+    const refusal = await followUpRefusalOf({ job: "ADD_LEAD", target: PAGE })
+
+    expect(refusal).toBeNull()
+    expect(getRun).not.toHaveBeenCalled()
   })
 })

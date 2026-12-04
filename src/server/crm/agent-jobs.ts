@@ -8,7 +8,7 @@ import type { CompanyId, PersonId, SourcingCandidateId } from "@/lib/ids"
 import type { CompanyJob } from "@/lib/schemas/agent-job"
 import { prisma } from "@/lib/prisma"
 import { AGENT_OS_TIMEOUT_MS, createRun, getRun } from "@/server/agent-os/client"
-import { isRunNotFound, type AgentOsError, type AgentOsResult } from "@/server/agent-os/errors"
+import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { getRunIfKept } from "@/server/agent-os/read-run"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -145,7 +145,7 @@ async function refusalOf(
 
 // Une fiche garde son dernier run tous jobs confondus, un job de page le sien.
 const previousRunOf = async (
-  { job, target }: LaunchPlan,
+  { job, target }: Pick<LaunchPlan, "job" | "target">,
   db: Prisma.TransactionClient,
 ): Promise<JobRunRef | null> => {
   if (target.kind !== "page") return latestRunOfTarget(target, db)
@@ -162,6 +162,37 @@ async function activeRunOf(previous: JobRunRef | null): Promise<AgentOsResult<Jo
   const state = await getRunIfKept(previous.runId)
   if (!state.ok) return state
   return ok(state.value !== null && isActiveRunStatus(state.value.status) ? previous : null)
+}
+
+export interface FollowUpOrigin {
+  readonly job: CrmJob
+  readonly target: JobRunTarget
+}
+
+// Les jobs dont le lancement lit la fiche : leur suite relit les mêmes faits.
+const relaunchOf = ({ job, target }: FollowUpOrigin): JobLaunch | null => {
+  if (target.kind === "company" && (job === "ENRICH_COMPANY" || job === "PREFILL_LEGAL_ENTITY")) {
+    return { job, companyId: target.companyId }
+  }
+  if (target.kind === "person" && job === "QUALIFY_LEAD") return { job, personId: target.personId }
+  return null
+}
+
+/**
+ * Ce qui interdit de demander une suite à un run : la fiche a pu changer depuis son lancement (opposition,
+ * suppression) et sa cible porter un autre run actif. Sans le verrou du lancement : une suite ne se demande
+ * que depuis le fil d'un run terminé.
+ */
+export async function followUpRefusalOf(origin: FollowUpOrigin): Promise<LaunchError | null> {
+  const relaunch = relaunchOf(origin)
+  const refusal = relaunch === null ? null : await refusalOf(relaunch, prisma)
+  if (refusal !== null) return refusal
+  // Un ajout sans fiche n'a aucune garde, comme à son lancement.
+  if (origin.job === "ADD_LEAD" && origin.target.kind === "page") return null
+
+  const active = await activeRunOf(await previousRunOf(origin, prisma))
+  if (!active.ok) return { code: "agent_os", error: active.error }
+  return active.value === null ? null : { code: "run_active", job: active.value.job }
 }
 
 export interface LaunchedJob {
@@ -218,8 +249,9 @@ export function launchJob(
 const olderRunIds = async (parentId: string | null): Promise<AgentOsResult<readonly string[]>> => {
   if (parentId === null) return ok([])
 
-  const parent = await getRun(parentId)
-  if (!parent.ok) return isRunNotFound(parent.error) ? ok([]) : parent
+  const parent = await getRunIfKept(parentId)
+  if (!parent.ok) return parent
+  if (parent.value === null) return ok([])
 
   const older = await olderRunIds(parent.value.parent_run_id)
   return older.ok ? ok([...older.value, parent.value.id]) : older

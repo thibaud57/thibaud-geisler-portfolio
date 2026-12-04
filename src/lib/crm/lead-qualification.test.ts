@@ -43,22 +43,18 @@ describe("pointsOf", () => {
 })
 
 describe("qualificationScore", () => {
-  it("sums the filled points and ignores an empty pillar", () => {
-    const score = qualificationScore(points({ budgetPoints: 2, needPoints: 3 }))
+  it.each([
+    [
+      "sums the filled points and ignores an empty pillar",
+      points({ budgetPoints: 2, needPoints: 3 }),
+      5,
+    ],
+    ["counts a tier of zero as a filled point", points({ fitPoints: 0 }), 0],
+    ["has no score without any point", points(), null],
+  ])("%s", (_label, filled, expected) => {
+    const score = qualificationScore(filled)
 
-    expect(score).toBe(5)
-  })
-
-  it("counts a tier of zero as a filled point", () => {
-    const score = qualificationScore(points({ fitPoints: 0 }))
-
-    expect(score).toBe(0)
-  })
-
-  it("has no score without any point", () => {
-    const score = qualificationScore(points())
-
-    expect(score).toBeNull()
+    expect(score).toBe(expected)
   })
 })
 

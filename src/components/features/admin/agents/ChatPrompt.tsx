@@ -30,7 +30,7 @@ import { AttachmentIcon } from "./AttachmentIcon"
 import { FocusableTooltip } from "./FocusableTooltip"
 import { useDictation, type DictationState } from "./use-dictation"
 
-export interface PromptAttachments {
+interface PromptAttachments {
   readonly items: readonly PromptAttachment[]
   readonly onAttach: (files: readonly File[]) => void
   readonly onRemove: (key: string) => void

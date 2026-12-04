@@ -13,7 +13,7 @@ export type PageJobInput = z.infer<typeof pageJobSchema>
 
 export interface KeepFailure {
   readonly candidateId: string
-  readonly companyName: string
+  readonly companyName: string | null
   readonly message: string
 }
 

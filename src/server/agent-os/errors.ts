@@ -51,6 +51,12 @@ const validationSchema = z.object({
   ),
 })
 
+/** Ce qu'un log garde d'un échec d'agent-os : ni son corps ni le jeton, le code et le statut suffisent à diagnostiquer. */
+export const agentOsErrorLogFields = (error: AgentOsError) => ({
+  code: error.code,
+  ...("status" in error ? { status: error.status } : {}),
+})
+
 export const unexpected = (status: number): AgentOsError => ({
   code: "unexpected_response",
   status,

@@ -13,6 +13,10 @@ const ASSISTANT_MESSAGE_MAX_LENGTH = 20_000
 const ASSISTANT_MESSAGE_TOO_LONG_MESSAGE = `Le message dépasse ${ASSISTANT_MESSAGE_MAX_LENGTH.toLocaleString("fr-FR")} caractères`
 const ASSISTANT_MESSAGE_NUL_MESSAGE = "Le message contient un caractère non pris en charge"
 
+// Le chemin entre tel quel dans la ligne de contexte de l'agent : borné, sans espace ni caractère de contrôle.
+const PAGE_PATHNAME_MAX_LENGTH = 200
+const PAGE_PATHNAME_PATTERN = /^[\w\-./~%]+$/
+
 export const assistantMessageSchema = z
   .object({
     conversationId: assistantConversationIdSchema.nullable(),
@@ -25,7 +29,11 @@ export const assistantMessageSchema = z
       })
       // agent-os refuse le caractère NUL (`MessageIn.message`) : l'envoi échouerait après coup
       .refine((text) => !text.includes("\u0000"), { error: ASSISTANT_MESSAGE_NUL_MESSAGE }),
-    pathname: z.string().refine(isAdminPath),
+    pathname: z
+      .string()
+      .max(PAGE_PATHNAME_MAX_LENGTH)
+      .regex(PAGE_PATHNAME_PATTERN)
+      .refine(isAdminPath),
     // Fiches du CRM en uuid : un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte de l'agent.
     // Un `?detail=` vide n'ouvre aucune fiche, il ne bloque pas l'envoi.
     detailId: z

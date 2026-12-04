@@ -14,7 +14,7 @@ import {
 } from "@/lib/admin/routes"
 import { COMPANY_PAGE_SKELETON } from "@/components/features/admin/companies/company-table-widths"
 import { COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
-import { COMPANY_SECTION_TITLES, companyOpportunities } from "@/lib/crm/companies"
+import { COMPANY_SECTION_TITLES, companyOpportunities, isOwnerCompany } from "@/lib/crm/companies"
 import { companyVersion } from "@/lib/crm/record-version"
 import { toLeadLink } from "@/lib/crm/leads"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
@@ -42,7 +42,7 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
         logoAssets={logoAssets}
         // La société du propriétaire n'a pas de pré-remplissage : les outils refusent d'écrire son entité légale.
         legalEntityAction={
-          company.types.includes("MA_SOCIETE") ? null : (
+          isOwnerCompany(company.types) ? null : (
             <JobButtonSlot
               job="PREFILL_LEGAL_ENTITY"
               runTarget={{ kind: "company", companyId: id }}

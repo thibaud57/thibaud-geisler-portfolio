@@ -13,6 +13,7 @@ vi.mock("@/server/agent-os/client", () => ({
   sendRunMessage: vi.fn(),
 }))
 vi.mock("@/server/crm/agent-jobs", () => ({
+  followUpRefusalOf: vi.fn(),
   launchJob: vi.fn(),
   readRunChain: vi.fn(),
 }))
@@ -48,7 +49,12 @@ import {
   FOLLOW_UP_TOO_LONG_MESSAGE,
 } from "@/lib/schemas/agent-job"
 import { answerRun, decideRun, sendRunMessage, stopRun } from "@/server/agent-os/client"
-import { launchJob, readRunChain, type LaunchError } from "@/server/crm/agent-jobs"
+import {
+  followUpRefusalOf,
+  launchJob,
+  readRunChain,
+  type LaunchError,
+} from "@/server/crm/agent-jobs"
 import { jobRunOf, recordJobRun } from "@/server/crm/job-runs"
 import { revalidateCandidateLists, triageSourcingCandidate } from "@/server/crm/sourcing-candidates"
 import {
@@ -63,6 +69,8 @@ import {
   QUOTA_RESETS_AT,
   quota,
   rejected,
+  RUN_1,
+  RUN_2,
   runNotFound,
   unreachable,
 } from "@/testing/agent-os-fixtures"
@@ -84,8 +92,6 @@ import type { PageJobInput } from "./agent-jobs.types"
 
 const COMPANY_ID = "company-1"
 const PERSON_ID = "person-1"
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
-const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
 const C1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c01"
 const C2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c02"
 const C3 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c03"
@@ -121,6 +127,7 @@ const triaged = (id: string) => ok({ id: sourcingCandidateIdSchema.parse(id) })
 beforeEach(() => {
   vi.mocked(triageSourcingCandidate).mockResolvedValue(triaged(C1))
   vi.mocked(jobRunOf).mockResolvedValue(enrichJobRun())
+  vi.mocked(followUpRefusalOf).mockResolvedValue(null)
   vi.mocked(launchJob).mockResolvedValue(ok(launchedRun()))
 })
 
@@ -471,6 +478,28 @@ describe("followUpJobRun", () => {
       expect(revalidatePath).toHaveBeenCalledWith(path, "layout")
     },
   )
+
+  it.each([
+    [
+      "a lead who opted out",
+      { code: "opted_out" },
+      "Ce lead est en opposition : aucun job ne le traite",
+    ],
+    [
+      "a record with a run already active",
+      { code: "run_active", job: "ENRICH_COMPANY" },
+      LAUNCH_MESSAGES.run_active,
+    ],
+  ] as const)("refuses the follow-up on %s without sending it", async (_label, error, message) => {
+    vi.mocked(followUpRefusalOf).mockResolvedValueOnce(error)
+
+    const result = await followUpJobRun(RUN_1, "Ajoute le secteur", "key-1")
+
+    expect(result).toEqual({ ok: false, message })
+    expect(followUpRefusalOf).toHaveBeenCalledWith(enrichJobRun())
+    expect(sendRunMessage).not.toHaveBeenCalled()
+    expect(recordJobRun).not.toHaveBeenCalled()
+  })
 
   it("revalidates nothing for the follow-up of a page job", async () => {
     vi.mocked(jobRunOf).mockResolvedValueOnce({ job: "DAILY_REVIEW", target: { kind: "page" } })

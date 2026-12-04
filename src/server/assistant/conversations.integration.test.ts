@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { assistantConversationIdSchema } from "@/lib/ids"
-import { AGENT_CONVERSATION_ID, newTurn, seedConversation, turnOf } from "@/testing/assistant"
+import {
+  AGENT_CONVERSATION_ID,
+  newTurn,
+  seedConversation,
+  turnOf,
+  UNKNOWN_CONVERSATION_ID,
+} from "@/testing/assistant"
 import { prisma, resetDatabase } from "@/testing/prisma"
 
 import {
@@ -189,9 +194,7 @@ describe("conversationOf", () => {
   })
 
   it("returns null for an unknown conversation", async () => {
-    const unknown = assistantConversationIdSchema.parse("0192f2c0-0000-7000-8000-000000000000")
-
-    const ref = await conversationOf(unknown)
+    const ref = await conversationOf(UNKNOWN_CONVERSATION_ID)
 
     expect(ref).toBeNull()
   })

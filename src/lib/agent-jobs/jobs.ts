@@ -1,5 +1,5 @@
 import type { RunOut, RunStatus } from "@/generated/agent-os"
-import type { CrmJob } from "@/generated/prisma/client"
+import type { CrmJob, JobRunFinalStatus } from "@/generated/prisma/client"
 import { DAY_MS } from "@/lib/date-time"
 import { type PersonId, personIdSchema } from "@/lib/ids"
 
@@ -7,6 +7,25 @@ export interface LastRun {
   runId: string
   status: RunStatus
   job: CrmJob
+}
+
+const FINAL_STATUS_OF: Readonly<Record<RunStatus, JobRunFinalStatus | null>> = {
+  queued: null,
+  running: null,
+  waiting: null,
+  done: "DONE",
+  failed: "FAILED",
+  interrupted: "INTERRUPTED",
+}
+
+/** L'état final à garder en base pour ce statut, `null` tant que le run est actif. */
+export const finalStatusOf = (status: RunStatus): JobRunFinalStatus | null =>
+  FINAL_STATUS_OF[status]
+
+export const RUN_STATUS_OF_FINAL: Readonly<Record<JobRunFinalStatus, RunStatus>> = {
+  DONE: "done",
+  FAILED: "failed",
+  INTERRUPTED: "interrupted",
 }
 
 // Au-delà, agent-os a purgé le run : l'app le tient pour purgé sans le relire.

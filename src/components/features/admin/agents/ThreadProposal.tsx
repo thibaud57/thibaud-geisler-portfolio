@@ -27,7 +27,7 @@ export interface ThreadProposalVerbs {
   accept: string
 }
 
-export interface ThreadProposalReply {
+interface ThreadProposalReply {
   accept: () => Promise<void>
   refuse: () => Promise<void>
 }

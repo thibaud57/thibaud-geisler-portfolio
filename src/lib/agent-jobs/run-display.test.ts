@@ -44,14 +44,11 @@ describe("failureText", () => {
     expect(text).toBe(expected)
   })
 
-  it("falls back to a generic text for an unknown reason", () => {
-    const text = failureText("new_reason", null)
-
-    expect(text).toBe("erreur de la session")
-  })
-
-  it("falls back to a generic text without a reason", () => {
-    const text = failureText(null, null)
+  it.each([
+    ["an unknown reason", "new_reason"],
+    ["no reason", null],
+  ])("falls back to a generic text for %s", (_label, reason) => {
+    const text = failureText(reason, null)
 
     expect(text).toBe("erreur de la session")
   })

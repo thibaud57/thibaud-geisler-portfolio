@@ -554,6 +554,7 @@ describe("legal entity in crm_create and crm_update", () => {
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("MA_SOCIETE")
+    expect(textOf(result)).toContain("only edited in the admin")
     expect(await prisma.legalEntity.count()).toBe(0)
   })
 
@@ -3414,6 +3415,35 @@ describe("sourcing candidates", () => {
     expect(await prisma.sourcingCandidate.count()).toBe(1)
   })
 
+  it("refuses a source that only differs by its surrounding spaces", async () => {
+    await seedSourcingCandidate()
+
+    const result = await call(
+      "crm_create",
+      createCandidateArgs({ sourceUrl: "  https://jobs.example.com/offres/123  " }),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(await prisma.sourcingCandidate.count()).toBe(1)
+  })
+
+  it.each([
+    { family: "SIGNAL_ENTREPRISE" },
+    { relevance: "FAIBLE" },
+    { zone: "PARIS" },
+    { signalType: "LEVEE" },
+  ] as const)("lists only the candidates that match the filter %j", async (filter) => {
+    await seedSourcingCandidate()
+    const match = await seedSourcingCandidate({
+      ...filter,
+      sourceUrl: "https://news.example.com/match",
+    })
+
+    const listed = await call("crm_query", { entity: "sourcing-candidate", filters: filter })
+
+    expect(jsonOf(listed)).toMatchObject({ total: 1, rows: [{ id: match.id }] })
+  })
+
   it("triages a candidate once and clears its contact", async () => {
     const candidate = await seedSourcingCandidate()
     const triage = { entity: "sourcing-candidate", id: candidate.id, fields: { status: "ECARTE" } }
@@ -3430,14 +3460,18 @@ describe("sourcing candidates", () => {
     expect(second.isError).toBe(true)
   })
 
-  it("refuses a candidate whose signal is already outdated", async () => {
-    const result = await call(
-      "crm_create",
-      createCandidateArgs({ occurredOn: dateColumnIsoDay(monthsAgo(7)) }),
-    )
+  it.each([
+    [
+      "a candidate whose signal is already outdated",
+      { occurredOn: dateColumnIsoDay(monthsAgo(7)) },
+      "PERIME",
+    ],
+    ["a lead signal type", { signalType: "POST" }, "OFFRE_POSTE"],
+  ] as const)("refuses %s", async (_label, override, term) => {
+    const result = await call("crm_create", createCandidateArgs(override))
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("PERIME")
+    expect(textOf(result)).toContain(term)
     expect(await prisma.sourcingCandidate.count()).toBe(0)
   })
 
@@ -3510,14 +3544,6 @@ describe("sourcing candidates", () => {
     const listed = await call("crm_query", { entity: "sourcing-candidate" })
 
     expect(jsonOf(listed)).toMatchObject({ total: 0, rows: [] })
-  })
-
-  it("refuses a lead signal type", async () => {
-    const result = await call("crm_create", createCandidateArgs({ signalType: "POST" }))
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("OFFRE_POSTE")
-    expect(await prisma.sourcingCandidate.count()).toBe(0)
   })
 })
 

@@ -7,7 +7,6 @@ interface SourcingSelectionValue {
   toggle: (id: string) => void
   /** Ne garde que les identifiants donnés : une ligne disparue de la vue ne reste pas sélectionnée. */
   retain: (ids: readonly string[]) => void
-  clear: () => void
 }
 
 const SourcingSelectionContext = createContext<SourcingSelectionValue | null>(null)
@@ -39,9 +38,6 @@ export function SourcingSelectionProvider({ children }: { children: ReactNode })
           // Même référence quand rien ne change : pas de rendu inutile.
           return kept.length === current.length ? current : kept
         })
-      },
-      clear: () => {
-        setSelected([])
       },
     }),
     [],

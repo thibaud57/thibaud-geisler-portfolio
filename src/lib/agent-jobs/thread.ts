@@ -217,7 +217,7 @@ const applyText = (acc: Accumulator, text: string): Accumulator => {
 
 type AnswerOut = Extract<RunEvent, { type: "answer" }>["answers"][string]
 
-const CHOICE_OUTCOMES = {
+export const CHOICE_OUTCOMES = {
   Accepter: "Acceptée",
   Refuser: "Refusée",
 } as const satisfies Record<(typeof PROPOSAL_OPTIONS)[number], ProposalOutcome>

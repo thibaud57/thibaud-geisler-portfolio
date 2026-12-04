@@ -2,6 +2,8 @@ import type { SourcingCandidate } from "@/generated/prisma/client"
 import type { LastRun } from "@/lib/agent-jobs/jobs"
 import type { SourcingViewCandidate } from "@/lib/agent-jobs/sourcing-view"
 
+import { RUN_ID } from "./agent-os-fixtures"
+
 export function sourcingViewCandidate(
   overrides: Partial<SourcingViewCandidate> = {},
 ): SourcingViewCandidate {
@@ -25,7 +27,7 @@ export function sourcingViewCandidate(
 
 export function lastRun(overrides: Partial<LastRun> = {}): LastRun {
   return {
-    runId: "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b10",
+    runId: RUN_ID,
     status: "running",
     job: "ADD_LEAD",
     ...overrides,

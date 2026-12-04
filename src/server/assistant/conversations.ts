@@ -6,6 +6,11 @@ import { assistantConversationIdSchema, type AssistantConversationId } from "@/l
 import { prisma } from "@/lib/prisma"
 import { isPrismaError, isRowGone, rowExists, violatedConstraint } from "@/lib/server-utils"
 
+export const TURN_ORDER = [
+  { createdAt: "asc" },
+  { id: "asc" },
+] satisfies Prisma.AssistantTurnOrderByWithRelationInput[]
+
 export interface NewTurn {
   readonly runId: string
   readonly message: string
@@ -120,7 +125,7 @@ export async function conversationOf(id: AssistantConversationId): Promise<Conve
       turns: {
         where: { outcome: null },
         select: { runId: true },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: TURN_ORDER,
       },
     },
   })

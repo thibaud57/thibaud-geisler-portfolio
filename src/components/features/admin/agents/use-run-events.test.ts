@@ -1,9 +1,9 @@
 import { act, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { useRunEvents } from "./use-run-events"
+import { RUN_1 } from "@/testing/agent-os-fixtures"
 
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
+import { useRunEvents } from "./use-run-events"
 
 // Le navigateur pilote `readyState` : une source fermée par un statut HTTP refusé ne reprend jamais.
 class FakeEventSource {

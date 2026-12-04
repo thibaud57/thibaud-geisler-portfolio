@@ -7,6 +7,7 @@ import {
   checkAttachments,
   contentDispositionOf,
   type PromptAttachment,
+  type PromptAttachmentBase,
 } from "@/lib/assistant/attachments"
 import { isBrowserFetchFailure } from "@/lib/assistant/fetch-failure"
 
@@ -47,16 +48,10 @@ const settledItems = (
       : { ...item, state: "error", reason: outcome.reason }
   })
 
-interface SelectedFile {
-  readonly key: string
-  readonly name: string
-  readonly size: number
-}
-
 // Une pièce en erreur ne compte pas : elle ne part pas avec le message
 const attachedItems = (
   items: readonly PromptAttachment[],
-  selected: readonly SelectedFile[],
+  selected: readonly PromptAttachmentBase[],
 ): readonly PromptAttachment[] => {
   const kept = items.filter((item) => item.state !== "error").length
   const added = checkAttachments(selected, kept).map(

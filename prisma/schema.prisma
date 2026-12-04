@@ -640,7 +640,16 @@ enum CrmJob {
   @@schema("freelance")
 }
 
-// Référence d'un run lancé dans agent-os : le run lui-même y vit, ici seulement ce qui le rattache à une fiche.
+// Un run terminé ne redevient pas actif : agent-os ne relance (`retry`) que les runs de son worker `dev`, jamais ceux d'un job du CRM.
+enum JobRunFinalStatus {
+  DONE
+  FAILED
+  INTERRUPTED
+
+  @@schema("freelance")
+}
+
+// Référence d'un run lancé dans agent-os : le run lui-même y vit, ici ce qui le rattache à une fiche et son état final.
 // Ni entreprise, ni personne, ni candidat : un job de page (sourcing, revues, ajout avant la création du lead).
 model CrmJobRun {
   id          String             @id @default(uuid(7))
@@ -653,6 +662,8 @@ model CrmJobRun {
   // Un run lancé sur une ouverture du sourcing : le candidat disparaît avec ses runs.
   candidateId String?
   candidate   SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // Posé à la première lecture du run terminé : `null` tant qu'il est actif ou jamais relu, seul cas où agent-os est interrogé.
+  finalStatus JobRunFinalStatus?
 
   createdAt DateTime @default(now()) @db.Timestamptz
 

@@ -5,11 +5,9 @@ vi.mock("@/server/actions/agent-jobs", () => ({ readJobRunChain: vi.fn() }))
 vi.mock("./use-run-events", () => ({ useRunEvents: () => ({ entries: [], failed: false }) }))
 
 import { readJobRunChain } from "@/server/actions/agent-jobs"
+import { RUN_1, RUN_2 } from "@/testing/agent-os-fixtures"
 
 import { useJobChain } from "./use-job-chain"
-
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
-const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
 
 const chainOf = (runIds: readonly string[]) => ({
   ok: true as const,

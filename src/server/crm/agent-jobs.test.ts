@@ -9,13 +9,16 @@ vi.mock("@/server/agent-os/client", () => ({
 
 import { getRun } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { agentOsRun, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
+import {
+  agentOsRun,
+  RUN_1,
+  RUN_2,
+  RUN_3,
+  runNotFound,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
 
 import { readRunChain } from "./agent-jobs"
-
-const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
-const RUN_2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b12"
-const RUN_3 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b13"
 
 describe("readRunChain", () => {
   it("lists the runs of a chain of follow-ups from the oldest to the latest", async () => {

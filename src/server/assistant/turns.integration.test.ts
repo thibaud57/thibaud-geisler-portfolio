@@ -9,18 +9,25 @@ vi.mock("@/server/agent-os/client", async (original) => ({
 vi.mock("./settle", () => ({ settleRunTurn: vi.fn() }))
 
 import { DAY_MS } from "@/lib/date-time"
-import { assistantConversationIdSchema } from "@/lib/ids"
 import type { AssistantMessage } from "@/lib/schemas/assistant"
 import { sendConversationMessage, startConversation, stopRun } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { agentOsRun, rejected, runNotFound, unreachable } from "@/testing/agent-os-fixtures"
+import {
+  agentOsRun,
+  ATTACHMENT_ID as ATTACHMENT_1,
+  rejected,
+  runNotFound,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
 import {
   AGENT_CONVERSATION_ID,
   conversationRunOut,
   seedConversation,
   turnOf,
+  UNKNOWN_CONVERSATION_ID as UNKNOWN_ID,
   type SeedTurn,
 } from "@/testing/assistant"
+import { DETAIL_ID } from "@/testing/assistant-fixtures"
 import { objectMatch } from "@/testing/matchers"
 import { prisma, resetDatabase } from "@/testing/prisma"
 
@@ -28,10 +35,7 @@ import { deleteConversation } from "./conversations"
 import { settleRunTurn } from "./settle"
 import { readConversation, sendMessage, stopActiveTurn, stopTurnBeforeDelete } from "./turns"
 
-const DETAIL_ID = "0192f2c0-0000-7000-8000-0000000000d1"
-const ATTACHMENT_1 = "0193a8f0-0000-7000-8000-0000000000a1"
 const ATTACHMENT_2 = "0193a8f0-0000-7000-8000-0000000000a2"
-const UNKNOWN_ID = assistantConversationIdSchema.parse("0192f2c0-0000-7000-8000-000000000000")
 
 const firstMessage = (overrides: Partial<AssistantMessage> = {}): AssistantMessage => ({
   conversationId: null,

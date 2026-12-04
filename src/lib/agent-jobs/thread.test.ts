@@ -87,12 +87,32 @@ describe("reduceThread", () => {
     expect(thread.pending).toEqual({ kind: "question", question: PROPOSAL_TEXT })
   })
 
-  it("groups a finished tool call into a done step labelled and timed", () => {
-    const entries = [
-      tool("run-1", "call-1", "started", "2026-11-30T10:00:00.000Z"),
-      tool("run-1", "call-1", "finished", "2026-11-30T10:00:02.000Z", false),
-    ]
-
+  it.each([
+    [
+      "groups a finished tool call into a done step labelled and timed",
+      [
+        tool("run-1", "call-1", "started", "2026-11-30T10:00:00.000Z"),
+        tool("run-1", "call-1", "finished", "2026-11-30T10:00:02.000Z", false),
+      ],
+      "done",
+      2000,
+    ],
+    [
+      "keeps a started tool call running without duration",
+      [tool("run-1", "call-1", "started", AT)],
+      "running",
+      null,
+    ],
+    [
+      "marks a tool call finished with an error as an error step",
+      [
+        tool("run-1", "call-1", "started", "2026-11-30T10:00:00.000Z"),
+        tool("run-1", "call-1", "finished", "2026-11-30T10:00:01.000Z", true),
+      ],
+      "error",
+      1000,
+    ],
+  ])("%s", (_label, entries, state, durationMs) => {
     const thread = reduceThread(entries, NO_QUOTA)
 
     expect(thread.items).toEqual([
@@ -103,53 +123,8 @@ describe("reduceThread", () => {
             callId: "call-1",
             toolName: "mcp__crm__crm_search",
             label: "Recherche dans le CRM",
-            state: "done",
-            durationMs: 2000,
-          },
-        ],
-      },
-    ])
-  })
-
-  it("keeps a started tool call running without duration", () => {
-    const entries = [tool("run-1", "call-1", "started", AT)]
-
-    const thread = reduceThread(entries, NO_QUOTA)
-
-    expect(thread.items).toEqual([
-      {
-        kind: "steps",
-        steps: [
-          {
-            callId: "call-1",
-            toolName: "mcp__crm__crm_search",
-            label: "Recherche dans le CRM",
-            state: "running",
-            durationMs: null,
-          },
-        ],
-      },
-    ])
-  })
-
-  it("marks a tool call finished with an error as an error step", () => {
-    const entries = [
-      tool("run-1", "call-1", "started", "2026-11-30T10:00:00.000Z"),
-      tool("run-1", "call-1", "finished", "2026-11-30T10:00:01.000Z", true),
-    ]
-
-    const thread = reduceThread(entries, NO_QUOTA)
-
-    expect(thread.items).toEqual([
-      {
-        kind: "steps",
-        steps: [
-          {
-            callId: "call-1",
-            toolName: "mcp__crm__crm_search",
-            label: "Recherche dans le CRM",
-            state: "error",
-            durationMs: 1000,
+            state,
+            durationMs,
           },
         ],
       },

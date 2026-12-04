@@ -51,32 +51,16 @@ const rowOf = (
   candidate: SourcingViewCandidate,
   state: CandidateRunState | undefined,
 ): SourcingRow | null => {
-  if (candidate.status === "A_TRIER") {
-    return {
-      id: candidate.id,
-      candidate,
-      run: state?.kind === "run" ? state.run : null,
-      runTarget: runTargetOf(candidate, state),
-      selectable: true,
-    }
-  }
-  if (state === undefined) return null
-  if (state.kind === "unknown") {
-    return {
-      id: candidate.id,
-      candidate,
-      run: null,
-      runTarget: candidate.companyName,
-      selectable: false,
-    }
-  }
-  if (state.run.status === "done") return null
+  const toTriage = candidate.status === "A_TRIER"
+  const run = state?.kind === "run" ? state.run : null
+  if (!toTriage && (state === undefined || run?.status === "done")) return null
+
   return {
     id: candidate.id,
     candidate,
-    run: state.run,
+    run,
     runTarget: runTargetOf(candidate, state),
-    selectable: !isActiveRunStatus(state.run.status),
+    selectable: toTriage || (run !== null && !isActiveRunStatus(run.status)),
   }
 }
 

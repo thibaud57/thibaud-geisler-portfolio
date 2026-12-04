@@ -7,6 +7,7 @@ import { z } from "zod"
 
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
+import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -44,7 +45,7 @@ export function AddLeadDialog() {
           Nouveau lead
         </Button>
       </DialogTrigger>
-      <DialogContent className="flex max-h-[85svh] flex-col sm:max-w-160">
+      <DialogContent className={SCROLLING_DIALOG_CLASS}>
         <AddLeadForm
           launchKeys={launchKeys}
           onLaunched={() => {

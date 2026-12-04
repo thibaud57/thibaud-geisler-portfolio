@@ -32,7 +32,14 @@ import {
   type AssistantConversationView,
 } from "@/server/assistant/turns"
 import { fail, ok } from "@/server/result"
-import { QUOTA_RESETS_AT, quota, rejected, unreachable } from "@/testing/agent-os-fixtures"
+import {
+  ATTACHMENT_ID as ATTACHMENT_1,
+  QUOTA_RESETS_AT,
+  quota,
+  rejected,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
+import { DETAIL_ID } from "@/testing/assistant-fixtures"
 
 import {
   deleteAssistantConversation,
@@ -44,8 +51,6 @@ import {
 
 const CONVERSATION_ID = assistantConversationIdSchema.parse("0192f2c0-0000-7000-8000-000000000001")
 const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b21"
-const DETAIL_ID = "0192f2c0-0000-7000-8000-0000000000d1"
-const ATTACHMENT_1 = "0193a8f0-0000-7000-8000-0000000000a1"
 const UNREACHABLE_MESSAGE = "agent-os ne répond pas, réessayez plus tard"
 const QUOTA_MESSAGE = `Quota atteint, reprise possible le ${formatShortDateTime(QUOTA_RESETS_AT)}`
 const EXPIRED_MESSAGE = "Cette conversation a expiré"

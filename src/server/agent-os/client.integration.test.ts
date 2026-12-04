@@ -1,7 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { closedPortUrl, FAKE_TOKEN, installFakeAgentOs } from "@/testing/agent-os"
-import { RUN_ID, runOut } from "@/testing/agent-os-fixtures"
+import {
+  ATTACHMENT_CONTENT as CONTENT,
+  ATTACHMENT_ID,
+  AUDIO_CONTENT as AUDIO,
+  RUN_ID,
+  runOut,
+} from "@/testing/agent-os-fixtures"
 
 import {
   agentOsFetch,
@@ -89,31 +95,23 @@ describe("getRun", () => {
     })
   })
 
-  it("reads a known refusal code as its reason", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: "req-1" },
-    })
+  it.each([
+    ["reads a known refusal code as its reason", 404, "run_not_found", "run_not_found", "req-1"],
+    [
+      "keeps a refusal code absent from the contract as unknown",
+      409,
+      "future_code",
+      "unknown",
+      "req-2",
+    ],
+  ])("%s", async (_label, status, code, reason, requestId) => {
+    fake.reply("GET", `/runs/${RUN_ID}`, { status, body: { code, request_id: requestId } })
 
     const result = await getRun(RUN_ID)
 
     expect(result).toEqual({
       ok: false,
-      error: { code: "rejected", status: 404, reason: "run_not_found", requestId: "req-1" },
-    })
-  })
-
-  it("keeps a refusal code absent from the contract as unknown", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, {
-      status: 409,
-      body: { code: "future_code", request_id: "req-2" },
-    })
-
-    const result = await getRun(RUN_ID)
-
-    expect(result).toEqual({
-      ok: false,
-      error: { code: "rejected", status: 409, reason: "unknown", requestId: "req-2" },
+      error: { code: "rejected", status, reason, requestId },
     })
   })
 
@@ -162,20 +160,15 @@ describe("getRun", () => {
     expect(result).toEqual({ ok: true, value: failed })
   })
 
-  it("reports a 200 outside the contract as an unexpected response", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: { id: "not-a-uuid" } })
+  it.each([
+    ["a 200 outside the contract", 200, { id: "not-a-uuid" }],
+    ["a refusal without a JSON body", 502, undefined],
+  ])("reports %s as an unexpected response", async (_label, status, body) => {
+    fake.reply("GET", `/runs/${RUN_ID}`, { status, body })
 
     const result = await getRun(RUN_ID)
 
-    expect(result).toEqual({ ok: false, error: { code: "unexpected_response", status: 200 } })
-  })
-
-  it("reports a refusal without a JSON body as an unexpected response", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 502, body: undefined })
-
-    const result = await getRun(RUN_ID)
-
-    expect(result).toEqual({ ok: false, error: { code: "unexpected_response", status: 502 } })
+    expect(result).toEqual({ ok: false, error: { code: "unexpected_response", status } })
   })
 })
 
@@ -346,9 +339,6 @@ describe("conversations", () => {
 })
 
 describe("uploadAttachment", () => {
-  const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
-  const CONTENT = "%PDF-1.4 fiche Acme"
-
   it("sends the raw body with the file name encoded in Content-Disposition", async () => {
     fake.reply("POST", "/attachments", {
       status: 201,
@@ -395,8 +385,6 @@ describe("uploadAttachment", () => {
 })
 
 describe("transcribeAudio", () => {
-  const AUDIO = "webm-opus-dictee"
-
   it("sends the raw recording as WebM and returns the text", async () => {
     fake.reply("POST", "/transcriptions", { status: 200, body: { text: "Relancer Acme lundi" } })
 

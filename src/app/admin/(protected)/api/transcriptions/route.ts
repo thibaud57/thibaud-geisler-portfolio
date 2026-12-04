@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { transcribeAudio } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
+import { agentOsErrorLogFields, type AgentOsError } from "@/server/agent-os/errors"
 
 const log = logger.child({ route: "/admin/api/transcriptions" })
 
@@ -27,8 +27,7 @@ function failureOf(error: AgentOsError): Response {
   if (error.code !== "unreachable") {
     log.error({
       event: "agent_os:transcription_failed",
-      code: error.code,
-      ...("status" in error ? { status: error.status } : {}),
+      ...agentOsErrorLogFields(error),
       ...(error.code === "rejected" ? { reason: error.reason } : {}),
     })
   }

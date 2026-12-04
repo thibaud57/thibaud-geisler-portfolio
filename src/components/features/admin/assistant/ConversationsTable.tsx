@@ -1,6 +1,6 @@
 "use client"
 
-import { MessageSquare, MessagesSquare, Trash2 } from "lucide-react"
+import { MessageSquare, MessagesSquare } from "lucide-react"
 
 import { useAssistant } from "@/components/features/admin/agents/AgentPanelProvider"
 import { CONVERSATION_COLUMN_WIDTHS } from "@/components/features/admin/assistant/conversation-table-widths"
@@ -43,11 +43,6 @@ function DeleteConversationDialog({ conversation }: { conversation: Conversation
 
   return (
     <ConfirmDeleteDialog
-      trigger={
-        <RowActionButton aria-label={`Supprimer ${shortTitleOf(conversation.title)}`}>
-          <Trash2 className="size-4" />
-        </RowActionButton>
-      }
       name={shortTitleOf(conversation.title)}
       description="Ses messages disparaissent de l'historique et elle ne se reprend plus."
       successMessage="Conversation supprimée"

@@ -20,7 +20,7 @@ import type { StopOutcomeName } from "@/generated/agent-os/types.gen"
 import { assertNever } from "@/lib/assert-never"
 import { stopJobRun } from "@/server/actions/agent-jobs"
 
-export interface StopRunTarget {
+interface StopRunTarget {
   runId: string
   /** Libellé du job suivi de sa cible, par exemple « Enrichissement · Acme » : le titre nomme l'élément. */
   name: string

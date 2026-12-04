@@ -123,35 +123,40 @@ describe("relaunchArgs", () => {
     expect(args).toEqual({ name: "Jane Doe", company: "Acme" })
   })
 
-  it("keeps a missing name missing", () => {
-    const args = relaunchArgs({ type: "add_lead", company: "Acme" })
+  it.each([
+    [
+      "keeps a missing name missing",
+      { type: "add_lead", company: "Acme" },
+      { name: null, company: "Acme" },
+    ],
+    ["returns null for a qualify_lead", { type: "qualify_lead", lead_id: "ld-1" }, null],
+  ] as const)("%s", (_label, request, expected) => {
+    const args = relaunchArgs(request)
 
-    expect(args).toEqual({ name: null, company: "Acme" })
-  })
-
-  it("returns null for a qualify_lead", () => {
-    const args = relaunchArgs({ type: "qualify_lead", lead_id: "ld-1" })
-
-    expect(args).toBeNull()
+    expect(args).toEqual(expected)
   })
 })
 
 describe("candidateRunTarget", () => {
-  it("joins the contact name and the company of an add_lead", () => {
-    const target = candidateRunTarget({ type: "add_lead", name: "Jane Roe", company: "Vandelay" })
+  it.each([
+    [
+      "joins the contact name and the company of an add_lead",
+      { type: "add_lead", name: "Jane Roe", company: "Vandelay" },
+      "Jane Roe · Vandelay",
+    ],
+    [
+      "keeps the company alone when the request has no name",
+      { type: "add_lead", company: "Vandelay" },
+      "Vandelay",
+    ],
+    [
+      "returns null for a run that is not an add_lead",
+      { type: "qualify_lead", lead_id: "ld-1" },
+      null,
+    ],
+  ] as const)("%s", (_label, request, expected) => {
+    const target = candidateRunTarget(request)
 
-    expect(target).toBe("Jane Roe · Vandelay")
-  })
-
-  it("keeps the company alone when the request has no name", () => {
-    const target = candidateRunTarget({ type: "add_lead", company: "Vandelay" })
-
-    expect(target).toBe("Vandelay")
-  })
-
-  it("returns null for a run that is not an add_lead", () => {
-    const target = candidateRunTarget({ type: "qualify_lead", lead_id: "ld-1" })
-
-    expect(target).toBeNull()
+    expect(target).toBe(expected)
   })
 })

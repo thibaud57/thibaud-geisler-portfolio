@@ -8,11 +8,9 @@ vi.mock("@/server/agent-os/client", () => ({ transcribeAudio: vi.fn() }))
 import { getCurrentUser } from "@/lib/get-current-user"
 import { transcribeAudio } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { rejected, unreachable } from "@/testing/agent-os-fixtures"
+import { AUDIO_CONTENT as AUDIO, rejected, unreachable } from "@/testing/agent-os-fixtures"
 
 import { POST } from "./route"
-
-const AUDIO = "webm-opus-dictee"
 
 const request = (headers: Record<string, string>, signal?: AbortSignal) =>
   new Request("http://localhost/admin/api/transcriptions", {

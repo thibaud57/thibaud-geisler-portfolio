@@ -9,7 +9,7 @@ import type { LeadInput } from "@/lib/schemas/lead"
 import { isPrismaError, rowExists, violatedConstraint } from "@/lib/server-utils"
 
 import type { DetailsSection } from "./details-section"
-import { assertNewIdentity, type IdentityField } from "./person-guards"
+import { assertNewIdentity, lockPerson, type IdentityField } from "./person-guards"
 import {
   guardFailure,
   updatePersonFields,
@@ -93,6 +93,8 @@ async function checkVersion(
   personId: PersonId,
   expected: string,
 ): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
+  // Le verrou que prend toute écriture de la personne : la version relue ne change plus avant l'écriture qui suit.
+  await lockPerson(tx, personId)
   const current = await tx.lead.findUnique({
     where: { personId },
     select: { updatedAt: true, person: { select: { updatedAt: true } } },
