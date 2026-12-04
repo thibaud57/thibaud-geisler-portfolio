@@ -143,16 +143,16 @@ Contrôles uniques de la release qui ouvre les agents internes, dans l'ordre où
 | PR du toolkit des `02` et `03` fusionnées sur sa branche principale | `02`, `03` | ✅ 2026-11-30 |
 | Passe locale de la campagne et ses correctifs | `08` | ✅ 2026-12-01 : 4 anomalies dont 2 corrigées, 6 scénarios non joués, tous les autres passés |
 | Clé d'API d'`agent-os` créée depuis `/admin/cles-api` de production, domaine `crm` seul, posée dans son `APP_MCP_API_KEY` | `01`, `07` | ✅ 2026-12-03, déclaré par le propriétaire, contrôlé à la passe en production |
-| Variables d'accès à `agent-os` posées dans l'Environment du Compose du portfolio (`docs/PRODUCTION.md` § Variables Secrets) | `04` | ✅ 2026-12-03, enregistrées sans redéploiement, prises en compte à la release |
-| Release portant les `01` à `07` et les correctifs de la passe locale | `08` | ⬜ |
+| Variables d'accès à `agent-os` posées dans l'Environment du Compose du portfolio (`docs/PRODUCTION.md` § Variables Secrets) | `04` | ✅ 2026-12-04 : `AGENT_OS_URL` portait la valeur locale, corrigée vers le service `api` d'agent-os sur `dokploy-network` à la passe en production |
+| Release portant les `01` à `07` et les correctifs de la passe locale | `08` | ✅ 2026-12-04 : 2.12.0, déployée après l'ajout des variables de build (`NEXT_PUBLIC_*`) dans l'Environment du Compose |
 
 ### Après la mise en production
 
 | Point | Origine | État |
 |---|---|---|
-| Version déployée égale à cette release | `08` | ⬜ |
+| Version déployée égale à cette release | `08` | ✅ 2026-12-04 : 2.12.0, puis 2.12.1 (fenêtre flottante masquée par l'en-tête collant des listes, déploiement par `compose.deploy`), déployée par le job de release |
 | PR du toolkit qui associe la catégorie juridique `5800` à la forme `SE` fusionnée, après le déploiement de la forme dans l'app | `08` | ⬜ |
-| Premier job et premier tour de l'assistant | `05`, `07` | ⬜ |
-| Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ⬜ |
-| Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ⬜ |
+| Premier job et premier tour de l'assistant | `05`, `07` | ✅ 2026-12-04 |
+| Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ⚠️ 2026-12-04, partiel : clés, qualification, ajout de lead, pré-remplissage, sourcing, revues arrêtées à leur proposition, assistant et les neuf commandes du poste passés ; l'enrichissement échoue à la reprise après une décision, acceptée sur Telegram comme dans l'admin, et l'assistant écrit sans proposition : deux anomalies d'agent-os, ouvertes dans son dépôt |
+| Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ✅ 2026-12-04 : fiches et conversation d'essai supprimées par l'admin ; candidats du sourcing gardés à trier, sur décision du propriétaire |
 | Reprise finale et gel de Notion | `09` | ✅ 2026-12-03 : chargée sur la production 2.11.1 avant la release, empreintes des tables de contenu égales à la base de dev contrôlée |
