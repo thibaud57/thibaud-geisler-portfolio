@@ -21,7 +21,7 @@ Deux critères de la ligne sont retenus :
 - **Évaluation ou notation** : le score classe une personne selon son intérêt commercial.
 - **Usage innovant** : un agent collecte les critères sur des sources externes, ce qui est une application de nouvelles solutions technologiques.
 
-La ligne AIPD du Traitement 7 de [registre-traitements.md](registre-traitements.md) renvoie la réévaluation aux agents internes : ce document la porte.
+La ligne AIPD du Traitement 7 de [registre-traitements.md](registre-traitements.md) renvoie à ce document.
 
 ## 2. Contexte
 

@@ -771,7 +771,7 @@ Run: `just lint && just typecheck && just test-unit && just test-integration`
 Expected: vert, couverture au seuil du projet
 
 - [ ] **Step 4: Run réel en local** (agent-os local, toolkit du `03`) : scénarios 1 à 9 du spec ; « Pré-remplir » absent de la société du propriétaire ; un ajout gardé en échec relancé ; formulaire d'entreprise enregistré après un pré-remplissage fil fermé : refus de version
-Expected: scénarios observés, captures jointes au compte rendu
+Expected: scénarios observés, captures prises comme preuve de la vérification
 
 - [ ] **Step 5: Commit**
 
