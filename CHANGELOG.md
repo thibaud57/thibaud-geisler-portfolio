@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.11.1...v2.12.0) (2026-12-04)
+
+
+### Features
+
+* agents internes, jobs du CRM, assistant et refonte UI de l'espace admin ([#302](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/302)) ([1d081db](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/1d081dbe76bcfe2ddab3d35ef0d38f8e2b22e5ed))
+
 ## [2.11.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.11.0...v2.11.1) (2026-12-01)
 
 
