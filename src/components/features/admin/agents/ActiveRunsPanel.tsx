@@ -2,8 +2,8 @@
 
 import { RotateCcw } from "lucide-react"
 
-import { useJobThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
+import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
@@ -15,7 +15,7 @@ import {
   type Relaunch,
 } from "@/lib/agent-jobs/active-runs"
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_DEFAULT_ORIGINS, JOB_LABELS } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { launchCompanyJob, launchLeadJob, launchPageJob } from "@/server/actions/agent-jobs"
@@ -35,6 +35,8 @@ function launcherOf(relaunch: Relaunch): Launch {
       return assertNever(relaunch)
   }
 }
+
+const targetLabelOf = (run: ActiveJobRun): string | null => run.targetLabel
 
 function RunRow({
   run,
@@ -67,7 +69,7 @@ function RunRow({
           {RUN_STATUS_LABELS[run.status]}
         </span>
       </button>
-      {onRelaunch && relaunchOf(run) ? (
+      {onRelaunch ? (
         <Button
           type="button"
           variant="outline"
@@ -93,18 +95,13 @@ export function ActiveRunsPanel({
   launchKeys: IdempotencyKeys
   onClose: () => void
 }) {
-  const { open } = useJobThread()
+  const openJobThread = useOpenJobThread(targetLabelOf)
   const launchJob = useLaunchJob(launchKeys)
   const { active, failed } = panelRuns(runs)
 
   const openThread = (run: ActiveJobRun) => {
     onClose()
-    open({
-      runId: run.runId,
-      from: JOB_DEFAULT_ORIGINS[run.job],
-      target: run.targetLabel,
-      job: run.job,
-    })
+    openJobThread(run, run)
   }
 
   const relaunch = (run: ActiveJobRun) => {

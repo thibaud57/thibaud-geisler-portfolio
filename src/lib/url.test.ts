@@ -40,8 +40,12 @@ describe("telHref", () => {
     expect(href).toBe(expected)
   })
 
-  it("refuses a value without any digit", () => {
-    const href = telHref("à demander")
+  it.each([
+    ["a value without any digit", "à demander"],
+    ["two numbers", "+33 1 99 00 00 01 / 01 99 00 00 02"],
+    ["a number followed by an extension", "01 99 00 00 01 poste 123"],
+  ])("refuses %s", (_label, phone) => {
+    const href = telHref(phone)
 
     expect(href).toBeNull()
   })

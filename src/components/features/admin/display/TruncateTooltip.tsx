@@ -24,7 +24,8 @@ export function TruncateTooltip({ children, className, lines = 1 }: Props) {
     const truncated =
       next &&
       node !== null &&
-      (node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)
+      (node.scrollWidth > node.clientWidth ||
+        (lines === 2 && node.scrollHeight > node.clientHeight))
     if (truncated) setText(node.textContent)
     setOpen(truncated)
   }

@@ -14,7 +14,6 @@ import {
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
-import type { ActiveJobRun } from "@/lib/agent-jobs/active-runs"
 import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -51,7 +50,6 @@ import {
   type KeepRefusal,
 } from "@/server/crm/keep-candidates"
 import { revalidateCandidateLists, triageSourcingCandidate } from "@/server/crm/sourcing-candidates"
-import { findActiveJobRuns } from "@/server/queries/job-runs"
 import { ok } from "@/server/result"
 
 import {
@@ -439,14 +437,5 @@ export async function readJobRunChain(rawRunId: string): Promise<
 
     const chain = await readRunChain(input.data.runId)
     return chain.ok ? ok(chain.value) : failure(chain.error)
-  })
-}
-
-export async function readActiveJobRuns(): Promise<JobActionResult<readonly ActiveJobRun[]>> {
-  await getCurrentUser()
-
-  return createActionLogger("readActiveJobRuns", async () => {
-    const runs = await findActiveJobRuns(new Date())
-    return runs === null ? { ok: false, message: "État des runs indisponible." } : ok(runs)
   })
 }

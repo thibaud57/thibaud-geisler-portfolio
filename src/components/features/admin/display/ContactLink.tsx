@@ -21,7 +21,7 @@ export function emailLine(email: string | null) {
   return email ? contactLine(mailtoHref(email), email) : null
 }
 
-// Un numéro sans chiffre (« à demander ») reste en texte simple.
+// Une saisie qui n'est pas un numéro seul (« à demander », deux numéros) reste en texte simple.
 export function phoneLine(phone: string | null) {
   return phone ? contactLine(telHref(phone), phone) : null
 }

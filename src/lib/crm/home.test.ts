@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { interviewEvents, overdueDays, todayActionsOf } from "./home"
+import { dueLabel, interviewEvents, overdueDays, todayActionsOf } from "./home"
 
 describe("overdueDays", () => {
   it.each([
@@ -13,6 +13,18 @@ describe("overdueDays", () => {
     const days = overdueDays(new Date(occurredAt), new Date("2026-12-02T10:00:00Z"))
 
     expect(days).toBe(expected)
+  })
+})
+
+describe("dueLabel", () => {
+  it.each([
+    [0, "Aujourd'hui"],
+    [1, "En retard de 1 j"],
+    [7, "En retard de 7 j"],
+  ])("reads %i day(s) late as « %s »", (days, expected) => {
+    const label = dueLabel(days)
+
+    expect(label).toBe(expected)
   })
 })
 

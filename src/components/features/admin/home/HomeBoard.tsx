@@ -14,6 +14,7 @@ import type { CalendarEvent } from "@/components/reui/event-calendar/event-calen
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { StatusDot } from "@/components/ui/status-dot"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_INTERVIEWS_PATH, ADMIN_PROSPECTING_ACTIONS_PATH } from "@/lib/admin/routes"
@@ -107,7 +108,7 @@ export function HomeBoard({ now, actions, interviews, personOptions, missions }:
                           days === 0 ? "text-warning" : "text-destructive",
                         )}
                       >
-                        <span aria-hidden className="size-1.5 rounded-full bg-current" />
+                        <StatusDot tone={days === 0 ? "warning" : "destructive"} />
                         {dueLabel(days)}
                       </span>
                     </button>

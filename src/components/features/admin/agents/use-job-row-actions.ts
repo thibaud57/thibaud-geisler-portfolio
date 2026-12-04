@@ -29,7 +29,7 @@ interface Options<Row> {
 }
 
 /** Ouvre le fil d'un run au nom d'une ligne : l'origine est celle par défaut de son job, sauf `from` (la vue Sourcing). */
-export function useOpenJobThread<Row>(nameOf: (row: Row) => string, from?: string) {
+export function useOpenJobThread<Row>(nameOf: (row: Row) => string | null, from?: string) {
   const { open: openJobThread } = useJobThread()
 
   return useCallback(

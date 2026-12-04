@@ -247,6 +247,8 @@ export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(co
 export const candidateIdOf = (candidate: { id: string }) =>
   sourcingCandidateIdSchema.parse(candidate.id)
 
+export const PAGE_TARGET = { kind: "page" } as const satisfies JobRunTarget
+
 export async function seedCompanyTarget(overrides: Parameters<typeof seedCompany>[0] = {}) {
   const company = await seedCompany(overrides)
   return { kind: "company", companyId: companyIdOf(company) } as const satisfies JobRunTarget

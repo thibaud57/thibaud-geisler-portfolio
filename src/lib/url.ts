@@ -12,13 +12,16 @@ export function safeExternalUrl(url: string | null | undefined): string | null {
   }
 }
 
-// Saisie libre : seuls les chiffres et le « + » initial composent l'appel. Le « (0) » d'un numéro
-// international est le préfixe national, qu'on ne compose pas après l'indicatif.
+// Saisie libre : un lien seulement pour un numéro seul, écrit avec ses séparateurs usuels. Deux numéros ou un
+// poste à la suite composeraient un numéro faux. Le « (0) » d'un numéro international est le préfixe national,
+// qu'on ne compose pas après l'indicatif.
 export function telHref(phone: string): `tel:${string}` | null {
-  const international = phone.trim().startsWith("+")
-  const digits = (international ? phone.replace("(0)", "") : phone).replace(/\D/g, "")
-  if (digits === "") return null
-  return `tel:${international ? "+" : ""}${digits}`
+  const trimmed = phone.trim()
+  const dialed = (trimmed.startsWith("+") ? trimmed.replace("(0)", "") : trimmed).replace(
+    /[\s.\-()]/g,
+    "",
+  )
+  return /^\+?\d{3,15}$/.test(dialed) ? `tel:${dialed}` : null
 }
 
 // Une adresse saisie librement ou par un agent : `?`, `&` ou une espace injecteraient des en-têtes dans le mail.

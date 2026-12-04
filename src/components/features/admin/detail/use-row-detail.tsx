@@ -75,9 +75,12 @@ export function useRowDetail<T extends { id: string }>({
       shownIdRef.current = selected.id
       return
     }
-    if (shownIdRef.current !== null && shownIdRef.current === selectedId) removeDetailFromUrl()
+    if (shownIdRef.current === null) return
+    if (shownIdRef.current === selectedId) removeDetailFromUrl()
     shownIdRef.current = null
-  }, [inUrl, selected, selectedId])
+    // Le retour du navigateur ferme la fiche sans passer par `handleOpenChange`.
+    onClose?.()
+  }, [inUrl, selected, selectedId, onClose])
 
   // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; la fermeture la laisse
   const pageRecord = usePublishPageRecord()

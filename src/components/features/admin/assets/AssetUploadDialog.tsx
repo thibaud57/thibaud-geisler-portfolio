@@ -121,7 +121,7 @@ function UploadForm({
   const company = companies.find((candidate) => candidate.id === companyId)
   const normalizedFilename = filename.trim().toLowerCase()
 
-  // Le dossier et le slug se déduisent de la fiche choisie : l'action reçoit les mêmes champs qu'avant.
+  // Le dossier et le slug se déduisent de la fiche choisie.
   function locationOf(name: string): AssetKeyInput | null {
     if (target === "project")
       return project

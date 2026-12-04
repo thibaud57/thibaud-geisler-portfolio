@@ -44,7 +44,7 @@ export function RecordLink({
   )
   const className = "group inline-flex max-w-full min-w-0 items-center gap-2"
   return href ? (
-    <Link href={href} className={className}>
+    <Link href={href} prefetch={false} className={className}>
       {content}
     </Link>
   ) : (

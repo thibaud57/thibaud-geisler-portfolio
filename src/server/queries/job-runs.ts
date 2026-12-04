@@ -14,7 +14,6 @@ import {
   RUN_STATUS_OF_FINAL,
   type LastRun,
 } from "@/lib/agent-jobs/jobs"
-import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { personDisplayName } from "@/lib/crm/persons"
 import { prisma } from "@/lib/prisma"
 import type { CrmJob, JobRunFinalStatus } from "@/generated/prisma/client"
@@ -30,14 +29,13 @@ import {
   type TargetRunRef,
 } from "@/server/crm/job-runs"
 import { candidateRunTarget, type CandidateRunState } from "@/lib/agent-jobs/sourcing-view"
+import { fail, ok, type DomainResult } from "@/server/result"
 
 interface TargetRead {
   readonly targetId: string
   readonly ref: JobRunRef
   readonly result: AgentOsResult<AgentOsRun>
 }
-
-const FINISHED_RUN_STATUS = "done" as const satisfies RunStatus
 
 // Un ajout rattaché à son lead (`settleAddLeadRuns`) ou gardé terminé n'est pas relu. Un ajout en échec ou
 // arrêté l'est encore : la ligne du candidat à reprendre nomme la cible de son fil, lue dans la requête du run.
@@ -140,29 +138,6 @@ const candidateStateOf = (read: TargetRead): CandidateRunState | null =>
       ? null
       : { kind: "unknown" }
 
-interface RunStatusRead {
-  status: RunStatus
-  target: string | null
-}
-
-// Un statut terminal ou un run purgé ne change plus : il n'est relu chez agent-os qu'une fois par process.
-const settledReads = new Map<string, AgentOsResult<RunStatusRead>>()
-
-async function statusOf(runId: string): Promise<AgentOsResult<RunStatusRead>> {
-  const known = settledReads.get(runId)
-  if (known !== undefined) return known
-  const result = await getRun(runId)
-  const read: AgentOsResult<RunStatusRead> = result.ok
-    ? {
-        ok: true,
-        value: { status: result.value.status, target: candidateRunTarget(result.value.request) },
-      }
-    : result
-  if (read.ok ? !isActiveRunStatus(read.value.status) : isRunNotFound(read.error))
-    settledReads.set(runId, read)
-  return read
-}
-
 const runTargetOf = (row: {
   runId: string
   companyId: string | null
@@ -180,14 +155,34 @@ const runTargetOf = (row: {
           ? { kind: "addition", runId: row.runId }
           : { kind: "page" }
 
-/** Runs actifs et échecs non relancés de la rétention : le dernier run de chaque job sur chaque fiche. `null` si agent-os n'a pas répondu pour l'un d'eux. */
-export async function findActiveJobRuns(now: Date): Promise<ActiveJobRun[] | null> {
+interface RunTargetNames {
+  company: { name: string } | null
+  person: Parameters<typeof personDisplayName>[0] | null
+  candidate: { companyName: string; contactName: string | null } | null
+}
+
+// `requestTarget` : la cible lue dans la requête du run, seul nom d'un ajout sans fiche ni candidat.
+function targetLabelOf(row: RunTargetNames, requestTarget: string | null): string | null {
+  if (row.company) return row.company.name
+  if (row.person) return personDisplayName(row.person)
+  if (row.candidate) return joinParts(row.candidate.contactName, row.candidate.companyName)
+  return requestTarget
+}
+
+/**
+ * Runs actifs et échecs non relancés de la rétention : le dernier run de chaque job sur chaque fiche.
+ * `agent_os_unavailable` dès qu'un run n'a pas pu être lu : un compte partiel serait un compte faux.
+ */
+export async function findActiveJobRuns(
+  now: Date,
+): Promise<DomainResult<readonly ActiveJobRun[], { code: "agent_os_unavailable" }>> {
   const rows = await prisma.crmJobRun.findMany({
     where: { createdAt: { gte: runRetentionCutoff(now) } },
     select: {
       runId: true,
       job: true,
       createdAt: true,
+      finalStatus: true,
       companyId: true,
       personId: true,
       candidateId: true,
@@ -197,35 +192,50 @@ export async function findActiveJobRuns(now: Date): Promise<ActiveJobRun[] | nul
     },
   })
   const latest = latestPerJobTarget(rows.map((row) => ({ ...row, target: runTargetOf(row) })))
-  const reads = await Promise.all(
-    latest.map(async (row) => ({ row, result: await statusOf(row.runId) })),
-  )
-  warnUnavailable(
-    "active-runs",
-    reads.map((read) => read.result),
-  )
-  if (reads.some(({ result }) => !result.ok && !isRunNotFound(result.error))) return null
+  type Row = (typeof latest)[number]
 
-  return reads.flatMap(({ row, result }) => {
-    if (!result.ok || glyphStatus(result.value.status) === null) return []
-    const targetLabel = row.company
-      ? row.company.name
-      : row.person
-        ? personDisplayName(row.person)
-        : row.candidate
-          ? joinParts(row.candidate.contactName, row.candidate.companyName)
-          : result.value.target
+  const activeRunOf = (
+    row: Row,
+    status: RunStatus,
+    requestTarget: string | null,
+  ): ActiveJobRun[] => {
+    if (glyphStatus(status) === null) return []
+    const targetLabel = targetLabelOf(row, requestTarget)
     return [
       {
         runId: row.runId,
         job: row.job,
-        status: result.value.status,
+        status,
         createdAt: row.createdAt,
         target: row.target,
         targetLabel: targetLabel === "" ? null : targetLabel,
       },
     ]
-  })
+  }
+
+  const reads = await Promise.all(
+    latest
+      .filter((row) => row.finalStatus === null)
+      .map(async (row) => ({ row, result: await readRun(row.runId) })),
+  )
+  warnUnavailable(
+    "active-runs",
+    reads.map((read) => read.result),
+  )
+  if (reads.some(({ result }) => !result.ok && !isRunNotFound(result.error))) {
+    return fail({ code: "agent_os_unavailable" })
+  }
+
+  return ok([
+    ...latest.flatMap((row) =>
+      row.finalStatus === null ? [] : activeRunOf(row, RUN_STATUS_OF_FINAL[row.finalStatus], null),
+    ),
+    ...reads.flatMap(({ row, result }) =>
+      result.ok
+        ? activeRunOf(row, result.value.status, candidateRunTarget(result.value.request))
+        : [],
+    ),
+  ])
 }
 
 /** Dernier run de chaque candidat, parmi ceux de moins de la rétention des runs (au-delà, agent-os les a purgés). */
@@ -239,11 +249,7 @@ export async function findCandidateRuns(
   return Object.fromEntries([
     ...finished.map(([targetId, ref]): readonly [string, CandidateRunState] => [
       targetId,
-      {
-        kind: "run",
-        run: { runId: ref.runId, status: FINISHED_RUN_STATUS, job: ref.job },
-        target: null,
-      },
+      { kind: "run", run: settledRunOf(ref, "DONE"), target: null },
     ]),
     ...reads.flatMap((read) => {
       const state = candidateStateOf(read)

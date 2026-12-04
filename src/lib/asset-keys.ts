@@ -1,4 +1,4 @@
-import { isOneOf } from "@/lib/is-one-of"
+import type { ProjectType } from "@/generated/prisma/client"
 
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
 // client des pages publiques, qui embarqueraient sinon Zod et son test `new Function`, refusé par la CSP.
@@ -46,12 +46,8 @@ export type FolderWithSlug = (typeof FOLDERS_WITH_SLUG)[number]
 export type FolderWithoutSlug = (typeof FOLDERS_WITHOUT_SLUG)[number]
 export type AssetFolder = FolderWithSlug | FolderWithoutSlug
 
-export function projectAssetFolder(type: "CLIENT" | "PERSONAL"): FolderWithSlug {
+export function projectAssetFolder(type: ProjectType): FolderWithSlug {
   return type === "CLIENT" ? "projets/client" : "projets/personal"
-}
-
-export function folderNeedsSlug(folder: AssetFolder): folder is FolderWithSlug {
-  return isOneOf(FOLDERS_WITH_SLUG, folder)
 }
 
 // Ces dossiers ne vivent dans aucune colonne : leur chemin est écrit en dur dans le code du site
