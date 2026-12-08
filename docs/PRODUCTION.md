@@ -480,7 +480,7 @@ Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST 
 
 > ⚠️ **Les PRs Dependabot de version visent `develop`** : elles n'atteignent la production qu'au prochain merge d'epic. Les PRs de sécurité visent `main` directement.
 
-> Hors Dependabot : `compose.override.yaml`, l'image PostgreSQL du service container de `ci.yml`, `devEngines.runtime`, les images de runner, le script actionlint de `ci.yml`, la version de zizmor et le `minimum-version` du Justfile. Alertes npm muettes : le graphe ne lit que le premier document de `pnpm-lock.yaml` (dependabot-core#15904, [VERSIONS.md § pnpm](VERSIONS.md)), `pnpm audit` relaie.
+> Hors Dependabot : `compose.override.yaml`, l'image PostgreSQL du service container de `ci.yml`, `devEngines.runtime`, les images de runner, le script actionlint de `ci.yml`, la version de zizmor et le `minimum-version` du Justfile.
 
 > ⚠️ **pnpm refuse en install figée toute version plus jeune que le `minimumReleaseAge` de `pnpm-workspace.yaml`**, en CI comme dans le Dockerfile. Le cooldown de Dependabot, de même durée, en protège ses PRs de version, pas ses PRs de sécurité : une CI rouge se relance une fois le délai passé. Une montée manuelle trop récente laisse des `minimumReleaseAgeExclude` dans `pnpm-workspace.yaml`, à retirer avant de pousser (détail : [knowledges/pnpm.md](knowledges/pnpm.md)).
 
