@@ -20,19 +20,18 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
-      contents: read
       # Lecture des fichiers de la PR par paths-filter
       pull-requests: read
+    # Code déjà validé : la CI complète tourne sur les PR vers `develop` et `main`, le push sur `main`
+    # n'en change pas l'arbre et une PR de release ne touche que des versions, réécrites nativement
+    # (aucun `extra-files` à contrôler)
     outputs:
-      source: ${{ steps.filter.outputs.source }}
+      source: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release-please--') && steps.filter.outputs.source == 'true' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Sur push, paths-filter trouve le commit précédent sans fetch
-          fetch-depth: 0
-          persist-credentials: false
+      # Sans checkout : sur PR, paths-filter lit les fichiers par l'API
       - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         id: filter
+        if: github.event_name == 'pull_request'
         with:
           predicate-quantifier: every
           filters: |
@@ -132,14 +131,31 @@ jobs:
         if: steps.audit.outcome == 'failure'
         run: echo "::warning title=Audit des dépendances::just audit a relevé des vulnérabilités (high ou plus)"
 
+  # Push sur `main` : seul à écrire des caches lisibles par toutes les PR (une PR lit ceux de sa base et
+  # de la branche par défaut). Installe sans rien tester ; `.next/cache` ne se garnit qu'en buildant
+  caches:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Même step que `quality` : installe aussi les dépendances et écrit le cache du store pnpm
+      - uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        with:
+          cache: true
+          require-lockfile: true
+
   # Seul check à exiger : les jobs ci-dessus se renomment sans toucher aux réglages
   ci:
-    needs: [changes, quality]
+    needs: [changes, quality, caches]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      # Job sauté (`skipped`) = doc seule, accepté ; détection en échec, refusée
+      # Job sauté (`skipped`) = doc seule, code déjà validé ou PR de release, accepté ; détection en échec, refusée
       - name: Vérifier les jobs
         env:
           CHANGES: ${{ needs.changes.result }}
