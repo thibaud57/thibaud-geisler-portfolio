@@ -17,6 +17,8 @@ paths:
 - **Service container Postgres** pour les tests d'intégration : `image: postgres:18-alpine` (même tag que `compose.override.yaml`), healthcheck `pg_isready`, `DATABASE_URL` sur `localhost:5432` depuis le runner
 - **`just build` avec une `DATABASE_URL` injoignable** (`127.0.0.1:1`) et `SKIP_ENV_VALIDATION: 'true'` : depuis ADR-022 le build ne lit plus la base, un accès résiduel doit casser la CI au lieu de passer inaperçu
 - **Pattern agrégateur** pour un required check compatible doc-only : `changes` (`dorny/paths-filter`, sortie `source`) → `quality` conditionnel → `ci` en **`if: ${{ !cancelled() }}`**, qui exige `changes` en succès et refuse un `quality` en échec ou annulé. `pull-requests: read` sur le seul job `changes`
+- **Code déjà validé** : `quality` sauté sur le push de `main` et sur la PR `release-please--*` (branche écrite par l'outil), testés par leur PR
+- **Job `caches`** du push de `main` : il reprend à l'identique les steps d'installation de `quality`. Seul ce push écrit des caches lus par toutes les PR, et un contenu plus pauvre sur la même clé empêcherait les PR d'écrire le vrai
 - **`persist-credentials: false`** sur chaque `actions/checkout` qui ne pousse rien
 - **Annotations** `::error` et `::warning` avec `title=`
 - **Doubler un step `continue-on-error: true`** d'un step `if: steps.<id>.outcome == 'failure'` qui émet un `::warning::` : sinon l'échec conclut en succès et passe inaperçu
