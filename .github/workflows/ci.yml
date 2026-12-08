@@ -39,7 +39,6 @@ jobs:
               - '**'
               - '!**/*.md'
               - '!docs/**'
-              - '!.claude/**'
 
   quality:
     needs: changes
