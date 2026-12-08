@@ -106,5 +106,5 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./
 # --- Run -------------------------------------------------------------------
 USER nextjs
 EXPOSE 3000
-# `exec` : sans lui, sh reste le parent de Node et ne lui relaie pas le SIGTERM de `docker stop`.
+# `exec` : sans lui, sh reste le parent de Node et ne lui relaie pas le SIGTERM de `docker stop`. `init: true` du compose ne le remplace pas : il relaie au seul enfant direct, `sh`.
 CMD ["sh", "-c", "node node_modules/prisma/build/index.js migrate deploy && exec node server.js"]

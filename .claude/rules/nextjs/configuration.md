@@ -14,7 +14,7 @@ paths:
 - Garder `serverExternalPackages: ['pino', 'pino-pretty', 'thread-stream']` (détail : `pino/logger.md`)
 - Activer `cacheComponents: true` et `partialPrefetching: true` (ce qu'ils remplacent et leurs contraintes : `nextjs/rendering-caching.md`)
 - Poser `compress: false` derrière un reverse proxy qui compresse déjà : Traefik sert le brotli et ne recompresse pas une réponse qui porte un `Content-Encoding`
-- Configurer `tsconfig.json` : `moduleResolution: "bundler"` (Turbopack + Prisma 7), `paths: { "@/*": ["./src/*"] }`, `plugins: [{ "name": "next" }]`, `types` explicites (cf. `typescript/conventions.md`)
+- Configurer `tsconfig.json` : `moduleResolution: "bundler"` (Turbopack + Prisma 7), `paths: { "@/*": ["./src/*"] }`, `plugins: [{ "name": "next" }]`, `types` explicites
 - Activer `typedRoutes: true` au top-level (plus dans `experimental`) pour typer `<Link href>`, `router.push()`, `redirect()`
 - Ignorer `next-env.d.ts` dans Git et le garder dans l'`include` de `tsconfig.json`, sans jamais l'éditer à la main : `next dev`, `next build` et `next typegen` le régénèrent
 
