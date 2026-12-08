@@ -76,7 +76,7 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 - [ ] Build sans erreurs TypeScript
 - [ ] `just audit` lu, même s'il ne bloque pas (§ Dépendances)
 
-> ℹ️ Le job `quality` est **sauté** sur un diff purement documentaire (`**/*.md`, `docs/**`, `.claude/**`) : le check `ci` passe quand même, rien n'a été exécuté, c'est normal.
+> ℹ️ Le job `quality` est **sauté** sur un diff purement documentaire (`**/*.md`, `docs/**`, `.claude/**`) et sur la PR de release : le check `ci` passe quand même, rien n'a été exécuté, c'est normal. Le code a été testé par la PR qui l'a amené, la promotion `develop → main` comprise.
 
 **Manuel :**
 Dans l'ordre où ils s'exécutent, la création de la release déclenchant le déploiement :
@@ -214,7 +214,8 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 | Trigger | Étapes | Cible |
 |---------|--------|-------|
-| Push sur `main`, PR vers `main` ou `develop` | lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, tests, build (avec cache `.next/cache`, clé sur le lockfile et les sources), `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule, `ci` agrégé (workflow `ci.yml`) | - |
+| PR vers `main` ou `develop` (la promotion `develop → main` teste l'état combiné de `develop`) | lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, tests, build (avec cache `.next/cache`, clé sur le lockfile et les sources), `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule et sur la PR de release (versions seules), `ci` agrégé (workflow `ci.yml`) | - |
+| Push sur `main` | job `caches` : réinstalle les dépendances pour écrire les caches que lisent les PR, sans rien tester (le code a passé la CI de sa PR) | - |
 | Merge sur `main` | release-please ouvre/maj la PR de release (CHANGELOG + bump) | - |
 | Merge de la PR release-please | release-please crée le tag `vX.Y.Z` et la release (GitHub App de release) | - |
 | Même run, une fois la release créée | trigger Dokploy deploy (job `deploy` de `release-please.yml`), puis release Sentry (job `sentry-release`) | Production |
@@ -475,7 +476,7 @@ Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST 
 | Outil | Scope | Fréquence | Config |
 |-------|-------|-----------|--------|
 | Dependabot | `npm`, `github-actions`, `docker` (le `FROM` du Dockerfile) | Mensuelle, sécurité à l'alerte | [.github/dependabot.yml](../.github/dependabot.yml) : PRs de version vers `develop`, mineures et patchs groupés en une PR `minor-patch`, majeures isolées ; PRs de sécurité vers `main`, retitrées `fix(deps):` pour livrer (`docker` exclu) |
-| `pnpm audit` | Vulnérabilités des dépendances | À chaque run CI, et en local par `just audit` | Seuil `--audit-level=high`, **non bloquant** en CI (`continue-on-error`) : un step suivant émet un `::warning::` visible dans le résumé du run quand il échoue, il n'arrête pas le pipeline |
+| `pnpm audit` | Vulnérabilités des dépendances | À chaque CI complète (PR de code), et en local par `just audit` | Seuil `--audit-level=high`, **non bloquant** en CI (`continue-on-error`) : un step suivant émet un `::warning::` visible dans le résumé du run quand il échoue, il n'arrête pas le pipeline |
 
 > ⚠️ **Les PRs Dependabot de version visent `develop`** : elles n'atteignent la production qu'au prochain merge d'epic. Les PRs de sécurité visent `main` directement.
 
