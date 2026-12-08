@@ -24,7 +24,7 @@ Gèle les bases CRM de Notion, remplace le contenu CRM de l'app par leur instant
 
 ## Dependencies
 
-- `08-recette-bout-en-bout-design.md` (statut: draft) : chaîne validée en production, checklist de bascule dont la reprise est la dernière case ; porte avec lui les `01` à `07` et les PR du toolkit (`02`, `03`)
+- `08-recette-bout-en-bout-design.md` (statut: implemented) : chaîne validée en production, checklist de bascule dont la reprise est la dernière case ; porte avec lui les `01` à `07` et les PR du toolkit (`02`, `03`)
 
 Hors de ce dépôt : accès Notion par le MCP du plugin officiel (`notion-fetch`, `notion-query-data-sources`) ; accès SSH au VPS et au container de la base de production (geste du propriétaire).
 
