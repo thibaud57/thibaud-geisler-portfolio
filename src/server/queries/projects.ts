@@ -2,6 +2,7 @@ import "server-only"
 import { cacheLife, cacheTag } from "next/cache"
 import type { Locale } from "next-intl"
 import { prisma } from "@/lib/prisma"
+import { projectVersion } from "@/lib/record-version"
 import type { Prisma, ProjectType } from "@/generated/prisma/client"
 import { localizeProject } from "@/i18n/localize-content"
 import { getProjectDuration, type ProjectDuration } from "@/lib/projects"
@@ -78,14 +79,16 @@ export async function findProjectAssetTargets() {
 
 export type ProjectAssetTarget = Awaited<ReturnType<typeof findProjectAssetTargets>>[number]
 
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
 export async function findProjectForAdmin(id: string) {
-  return prisma.project.findUnique({
+  const row = await prisma.project.findUnique({
     where: { id },
     include: {
       clientMeta: true,
       tags: { include: { tag: true }, orderBy: { displayOrder: "asc" } },
     },
   })
+  return row && { ...row, version: projectVersion(row) }
 }
 
 // Lectures de l'outil MCP : sans 'use cache', l'agent relit la base juste après ses écritures.

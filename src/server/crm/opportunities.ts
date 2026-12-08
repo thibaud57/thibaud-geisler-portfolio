@@ -5,6 +5,7 @@ import { isEsn } from "@/lib/crm/companies"
 import { exceedsDaysPerWeek, isClientIntermediary } from "@/lib/crm/opportunities"
 import { opportunityIdSchema, type CompanyId, type OpportunityId, type PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import type { OpportunityInput } from "@/lib/schemas/opportunity"
 import { isPrismaError, isRowGone, rowExists, violatedConstraint } from "@/lib/server-utils"
 
@@ -14,6 +15,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { findOptedOutAt } from "./person-guards"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type OpportunityWriteData = OpportunityInput
@@ -29,7 +31,8 @@ export type OpportunityCreateError =
   | { code: "referrer_not_found"; field: "referrerId" }
   | { code: "company_not_found"; field: "intermediaryId" | "clientId" }
 
-export type OpportunityFieldsError = OpportunityCreateError | { code: "not_found" }
+export type OpportunityFieldsError =
+  OpportunityCreateError | { code: "not_found" } | { code: "intermediary_has_esn_interviews" }
 
 export type OpportunityWriteError = OpportunityFieldsError | DetailsSectionError
 
@@ -58,6 +61,18 @@ async function isNotEsn(
     select: { types: true },
   })
   return company !== null && !isEsn(company)
+}
+
+// Un entretien côté ESN n'a plus de sens sans ESN : le retrait passe d'abord par l'entretien.
+async function hasEsnInterviews(
+  tx: Prisma.TransactionClient,
+  opportunityId: OpportunityId,
+): Promise<boolean> {
+  const interview = await tx.interview.findFirst({
+    where: { opportunityId, side: "ESN" },
+    select: { id: true },
+  })
+  return interview !== null
 }
 
 // Un apporteur opposé reste un fait de l'opportunité : seul un nouveau choix est refusé.
@@ -114,18 +129,27 @@ export function updateOpportunity(
   id: OpportunityId,
   patch: OpportunityPatch,
 ): Promise<DomainResult<WrittenOpportunity, OpportunityWriteError>>
+export function updateOpportunity(
+  id: OpportunityId,
+  patch: OpportunityFieldsPatch,
+  expectedVersion: string,
+): Promise<DomainResult<WrittenOpportunity, OpportunityFieldsError | StaleError>>
 export async function updateOpportunity(
   id: OpportunityId,
   patch: OpportunityPatch,
-): Promise<DomainResult<WrittenOpportunity, OpportunityWriteError>> {
+  expectedVersion?: string,
+): Promise<DomainResult<WrittenOpportunity, OpportunityWriteError | StaleError>> {
   const { detailsSection, ...fields } = patch
 
   try {
     return await prisma.$transaction(
-      async (tx): Promise<DomainResult<WrittenOpportunity, OpportunityWriteError>> => {
+      async (tx): Promise<DomainResult<WrittenOpportunity, OpportunityWriteError | StaleError>> => {
+        // Un entretien ESN en cours de création (sa clé étrangère attend ce verrou) est vu par la lecture qui suit.
+        await lockRow(tx, "Opportunity", id)
         const stored = await tx.opportunity.findUnique({
           where: { id },
           select: {
+            updatedAt: true,
             referrerId: true,
             intermediaryId: true,
             clientId: true,
@@ -134,6 +158,8 @@ export async function updateOpportunity(
             details: true,
           },
         })
+        const version = checkRowVersion(stored, expectedVersion)
+        if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
 
         // Le CHECK `Opportunity_intermediary_client_check` porte sur la ligne fusionnée : un patch d'un seul côté se compare à l'autre en base.
@@ -149,6 +175,10 @@ export async function updateOpportunity(
           fields.intermediaryId !== undefined && fields.intermediaryId !== stored.intermediaryId
         if (intermediaryChanged && (await isNotEsn(tx, fields.intermediaryId ?? null))) {
           return fail({ code: "intermediary_not_esn" })
+        }
+        // Seul un retrait est refusé : une fiche déjà sans ESN malgré ses entretiens reste modifiable.
+        if (intermediaryChanged && intermediaryId === null && (await hasEsnInterviews(tx, id))) {
+          return fail({ code: "intermediary_has_esn_interviews" })
         }
 
         if (

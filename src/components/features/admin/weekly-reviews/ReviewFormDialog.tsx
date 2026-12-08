@@ -10,6 +10,7 @@ import { DateField } from "@/components/features/admin/form/DateField"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { NotesField } from "@/components/features/admin/form/NotesField"
 import { NumberField } from "@/components/features/admin/form/NumberField"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { SelectField } from "@/components/features/admin/form/SelectField"
@@ -153,6 +154,8 @@ function ReviewForm({
       pending={pending}
       onSubmit={handleSubmit}
     >
+      <RecordVersionField record={review} />
+
       <div className="sm:col-span-2">
         <DateField
           id={`${formId}-closingFriday`}

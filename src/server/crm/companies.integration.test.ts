@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/server/company-logo/fetch-company-logo", () => ({ retrieveCompanyLogo: vi.fn() }))
 
 import { COMPANY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
-import { companyVersion } from "@/lib/crm/record-version"
 import { companyIdSchema } from "@/lib/ids"
 import {
   companyIdOf,
@@ -12,6 +11,7 @@ import {
   resetDatabase,
   seedCompany,
   seedCompanyWithLegalEntity,
+  storedCompanyVersion,
   storedCompanyWithLegalEntity,
 } from "@/testing/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
@@ -184,7 +184,7 @@ describe("createCompany", () => {
 describe("updateCompany with an expected version", () => {
   it("refuses an update after an agent wrote the legal entity", async () => {
     const company = await seedCompanyWithLegalEntity()
-    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const before = await storedCompanyVersion(company.id)
     await updateCompany(companyIdOf(company), {
       kind: "fields",
       fields: legalEntityFields({ legalEntityCity: "Lyon" }),
@@ -202,7 +202,7 @@ describe("updateCompany with an expected version", () => {
 
   it("waits for a write in progress on the company, then refuses its outdated version", async () => {
     const company = await seedCompanyWithLegalEntity()
-    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const before = await storedCompanyVersion(company.id)
     const agentWrite = await holdWrite((tx) =>
       tx.company.update({ where: { id: company.id }, data: { name: "Acme Corp" } }),
     )
@@ -217,7 +217,7 @@ describe("updateCompany with an expected version", () => {
 
   it("refuses an update after an agent wrote the headquarters alone", async () => {
     const company = await seedCompanyWithLegalEntity()
-    const before = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const before = await storedCompanyVersion(company.id)
     await prisma.address.updateMany({ data: { city: "Lyon" } })
 
     const result = await updateCompany(
@@ -232,7 +232,7 @@ describe("updateCompany with an expected version", () => {
 
   it("writes when the version is the current one", async () => {
     const company = await seedCompanyWithLegalEntity()
-    const current = companyVersion(await storedCompanyWithLegalEntity(company.id))
+    const current = await storedCompanyVersion(company.id)
 
     const result = await updateCompany(
       companyIdOf(company),

@@ -247,12 +247,12 @@ describe("updateLead", () => {
     expect(state.message).toBe("lead_opted_out_locked")
   })
 
-  it("answers lead_stale when the domain finds the record version changed", async () => {
+  it("answers record_stale when the domain finds the record version changed", async () => {
     vi.mocked(updateLeadRecord).mockResolvedValue(fail({ code: "stale" }))
 
     const state = await updateLead("p1", initialLeadFormState, buildFormData())
 
-    expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 
@@ -260,7 +260,7 @@ describe("updateLead", () => {
     ["absent", undefined],
     ["malformed", "yesterday"],
   ])(
-    "answers lead_stale without calling the domain when the version is %s",
+    "answers record_stale without calling the domain when the version is %s",
     async (_label, version) => {
       const formData = buildFormData()
       formData.delete("version")
@@ -268,7 +268,7 @@ describe("updateLead", () => {
 
       const state = await updateLead("p1", initialLeadFormState, formData)
 
-      expect(state).toMatchObject({ ok: false, message: "lead_stale" })
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
       expect(updateLeadRecord).not.toHaveBeenCalled()
     },
   )

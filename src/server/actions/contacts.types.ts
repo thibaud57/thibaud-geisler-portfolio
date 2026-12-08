@@ -1,4 +1,5 @@
 import { INITIAL_FORM_STATE, type FormActionState, type SettledFormState } from "@/lib/form-state"
+import type { RecordStaleMessage } from "@/lib/record-version"
 import type { ContactFormFields } from "@/lib/schemas/network-contact"
 
 export type ContactFormMessage =
@@ -8,6 +9,7 @@ export type ContactFormMessage =
   | "company_not_found"
   | "person_not_found"
   | "contact_not_found"
+  | RecordStaleMessage
   | "unknown_error"
 
 export type ContactFormState = FormActionState<ContactFormFields, ContactFormMessage>

@@ -65,7 +65,10 @@ const OPTED_OUT_CONFLICT = {
 const NO_LEAD_CONFLICT = { reason: "no_lead_role", field: "personId" } as const
 const WRITTEN = { id: prospectingActionIdSchema.parse("a1") }
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   title: "Relance proposition",
   personId: "p1",
   channel: "DM_LINKEDIN",
@@ -228,8 +231,40 @@ describe("updateProspectingAction", () => {
     expect(updateProspectingActionRecord).toHaveBeenCalledWith(
       WRITTEN.id,
       objectMatch({ personId: "p1", status: "FAIT", occurredAt: MONDAY_MIDNIGHT_IN_PARIS }),
+      VERSION,
     )
   })
+
+  it("answers record_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateProspectingActionRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateProspectingAction(
+      "a1",
+      initialProspectingActionFormState,
+      buildFormData({ title: "Relance" }),
+    )
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.title).toBe("Relance")
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateProspectingAction("a1", initialProspectingActionFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateProspectingActionRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it.each<
     [string, typeof NO_LEAD_CONFLICT | typeof OPTED_OUT_CONFLICT, Record<string, string>, string]

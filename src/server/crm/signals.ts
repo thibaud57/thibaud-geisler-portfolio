@@ -6,9 +6,11 @@ import { canReceiveSignal, signalTypesFor } from "@/lib/crm/signals"
 import { ADMIN_COMPANIES_PATH, ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import { signalIdSchema, type CompanyId, type PersonId, type SignalId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import type { SignalInput } from "@/lib/schemas/signal"
 import { isPrismaError, isRowGone, rowExists, violatedConstraint } from "@/lib/server-utils"
 
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type SignalWriteData = SignalInput
@@ -83,23 +85,43 @@ export async function createSignal(
   }
 }
 
+export function updateSignal(
+  id: SignalId,
+  patch: SignalPatch,
+): Promise<DomainResult<WrittenSignal, SignalWriteError>>
+export function updateSignal(
+  id: SignalId,
+  patch: SignalPatch,
+  expectedVersion: string,
+): Promise<DomainResult<WrittenSignal, SignalWriteError | StaleError>>
 export async function updateSignal(
   id: SignalId,
   patch: SignalPatch,
-): Promise<DomainResult<WrittenSignal, SignalWriteError>> {
+  expectedVersion?: string,
+): Promise<DomainResult<WrittenSignal, SignalWriteError | StaleError>> {
   try {
-    // Le rattachement se relit pour valider le type. Un signal déjà posé reste modifiable après le passage du lead en inbound ; l'opposition supprime les signaux de la personne.
-    const current = await prisma.signal.findUnique({
-      where: { id },
-      select: { companyId: true },
-    })
-    if (!current) return fail({ code: "not_found" })
-    if (patch.type !== undefined && !typeFits(current.companyId ? "company" : "lead", patch.type)) {
-      return fail({ code: "type_mismatch" })
-    }
+    return await prisma.$transaction(
+      async (tx): Promise<DomainResult<WrittenSignal, SignalWriteError | StaleError>> => {
+        await lockRow(tx, "Signal", id)
+        // Le rattachement se relit pour valider le type. Un signal déjà posé reste modifiable après le passage du lead en inbound ; l'opposition supprime les signaux de la personne.
+        const current = await tx.signal.findUnique({
+          where: { id },
+          select: { companyId: true, updatedAt: true },
+        })
+        const version = checkRowVersion(current, expectedVersion)
+        if (!version.ok) return version
+        if (!current) return fail({ code: "not_found" })
+        if (
+          patch.type !== undefined &&
+          !typeFits(current.companyId ? "company" : "lead", patch.type)
+        ) {
+          return fail({ code: "type_mismatch" })
+        }
 
-    const updated = await prisma.signal.update({ where: { id }, data: patch, select: { id: true } })
-    return ok(toWritten(updated))
+        const updated = await tx.signal.update({ where: { id }, data: patch, select: { id: true } })
+        return ok(toWritten(updated))
+      },
+    )
   } catch (err) {
     if (await isRowGone(err, () => rowExists(prisma.signal, { id }))) {
       return fail({ code: "not_found" })

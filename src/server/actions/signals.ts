@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { companyIdSchema, personIdSchema, signalIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { signalSchema, type SignalInput } from "@/lib/schemas/signal"
 import { rowExists, stringField } from "@/lib/server-utils"
 import type { DomainResult } from "@/server/result"
@@ -17,6 +18,7 @@ import {
   type WrittenSignal,
 } from "@/server/crm/signals"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
   domainFailure,
@@ -65,11 +67,13 @@ function saveSignal(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: SignalInput) => Promise<DomainResult<WrittenSignal, SignalWriteError>>,
+  persist: (
+    data: SignalInput,
+  ) => Promise<DomainResult<WrittenSignal, SignalWriteError | StaleError>>,
 ): Promise<SignalFormState> {
   const values = collectValues(formData)
 
-  return saveEntity<SignalInput, SignalFormState, WrittenSignal, SignalWriteError>({
+  return saveEntity<SignalInput, SignalFormState, WrittenSignal, SignalWriteError | StaleError>({
     actionName,
     events,
     schema: signalSchema,
@@ -151,7 +155,9 @@ export async function updateSignal(
     "updateSignal",
     { success: "signal:updated", failure: "signal:update_failed" },
     formData,
-    (data) => updateSignalRecord(id, data),
+    withFormVersion(formData, (data: SignalInput, version) =>
+      updateSignalRecord(id, data, version),
+    ),
   )
 }
 

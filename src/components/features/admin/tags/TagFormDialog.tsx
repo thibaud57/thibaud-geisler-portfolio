@@ -8,25 +8,27 @@ import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopove
 import { describedBy } from "@/components/features/admin/form/field-aria"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Button } from "@/components/ui/button"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
 import { FormField } from "@/components/ui/form-field"
-import type { Tag, TagKind } from "@/generated/prisma/client"
+import type { TagKind } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { TAG_ICON_KEYS, TagIcon } from "@/lib/icons"
 import { KIND_ORDER, TAG_FIELD_LABELS, TAG_KIND_LABELS, type TagCountByKind } from "@/lib/tags"
 import { createTag, updateTag } from "@/server/actions/tags"
 import { initialTagFormState } from "@/server/actions/tags.types"
+import type { AdminTag } from "@/server/queries/tags"
 
 const NO_ICON_OPTION = "aucune"
 const ICON_HELP = "Restreinte au registre : une clé inconnue passerait sans icône, sans erreur."
 
 interface Props {
-  tag: Tag | null
+  tag: AdminTag | null
   counts: TagCountByKind
   open?: boolean
   onOpenChange?: (open: boolean) => void
@@ -58,7 +60,7 @@ function TagForm({
   counts,
   onDone,
 }: {
-  tag: Tag | null
+  tag: AdminTag | null
   counts: TagCountByKind
   onDone: () => void
 }) {
@@ -95,6 +97,8 @@ function TagForm({
       pending={pending}
       onSubmit={handleSubmit}
     >
+      <RecordVersionField record={tag} />
+
       <FieldInput
         id={`${formId}-nameFr`}
         name="nameFr"

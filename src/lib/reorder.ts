@@ -40,17 +40,29 @@ export interface RenumberedEdit<TData> {
   data: TData
 }
 
-// Réécrit la suite en entier, et pas seulement les éléments décalés : elle reste continue de 1 à n
-// même si la base contenait un trou avant l'appel. L'élément édité reçoit ses champs avec sa position.
+// Rang stocké de chaque élément, dans l'ordre d'affichage (une `Map` garde l'ordre d'insertion).
+export type CurrentOrders = ReadonlyMap<string, number>
+
+export function currentOrdersOf(
+  rows: readonly { id: string; displayOrder: number }[],
+): CurrentOrders {
+  return new Map(rows.map(({ id, displayOrder }) => [id, displayOrder]))
+}
+
+export const idsOf = (orders: CurrentOrders): string[] => [...orders.keys()]
+
+// Ne réécrit que les éléments dont le rang change : chaque écriture bouge `updatedAt`, donc la version de fiche, d'un élément que personne n'a édité. La suite reste continue de 1 à n même si la base contenait un trou, un trou se réécrit comme un décalage. L'élément édité est toujours écrit, avec ses champs et sa position.
 // `update` construit la mutation propre à chaque client Prisma (tag, project...) : ça évite de
 // figer ici la forme exacte de `where`/`data` qu'exige chaque delegate généré.
 export function renumberEntities<TData extends object, TResult>(
   update: (id: string, data: TData | { displayOrder: number }) => TResult,
   orderedIds: readonly string[],
+  currentOrders: CurrentOrders,
   edited?: RenumberedEdit<TData>,
 ): TResult[] {
-  return orderedIds.map((id, index) => {
+  return orderedIds.flatMap((id, index) => {
     const displayOrder = index + 1
-    return update(id, id === edited?.id ? { ...edited.data, displayOrder } : { displayOrder })
+    if (id === edited?.id) return [update(id, { ...edited.data, displayOrder })]
+    return currentOrders.get(id) === displayOrder ? [] : [update(id, { displayOrder })]
   })
 }

@@ -6,12 +6,14 @@ import { CONTACT_DETAILS_TEMPLATE, leadDetailsTemplate } from "@/lib/crm/details
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
 import { constraintViolation } from "@/testing/matchers"
 import {
+  holdWrite,
   idOf,
   loadPerson,
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
   seedPerson,
+  storedContactVersion,
 } from "@/testing/prisma"
 
 import { attachContact, createContact, updateContact, type ContactWriteData } from "./contacts"
@@ -163,6 +165,57 @@ describe("attachContact", () => {
       ok: false,
       error: { code: "person_conflict", conflict: { reason: "person_missing", field: "personId" } },
     })
+  })
+})
+
+describe("updateContact with an expected version", () => {
+  it("refuses an update after an agent wrote the status without a version", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const before = await storedContactVersion(person.id)
+    await updateContact(idOf(person), { status: "INACTIF" })
+
+    const result = await updateContact(idOf(person), { types: ["MENTOR"] }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await loadPerson(person.id)).toMatchObject({
+      contact: { status: "INACTIF", types: [] },
+    })
+  })
+
+  it("refuses an update after a write of the person alone", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const before = await storedContactVersion(person.id)
+    await prisma.person.update({ where: { id: person.id }, data: { phone: "0199000000" } })
+
+    const result = await updateContact(idOf(person), { status: "INACTIF" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await loadPerson(person.id)).toMatchObject({ contact: { status: "ACTIF" } })
+  })
+
+  it("waits for a write in progress on the person, then refuses its outdated version", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const before = await storedContactVersion(person.id)
+    const agentWrite = await holdWrite((tx) =>
+      tx.person.update({ where: { id: person.id }, data: { phone: "0199000000" } }),
+    )
+
+    const result = await agentWrite.resolveAfterCommit(
+      updateContact(idOf(person), { status: "INACTIF" }, before),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await loadPerson(person.id)).toMatchObject({ contact: { status: "ACTIF" } })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const current = await storedContactVersion(person.id)
+
+    const result = await updateContact(idOf(person), { status: "INACTIF" }, current)
+
+    expect(result).toEqual({ ok: true, value: { personId: person.id } })
+    expect(await loadPerson(person.id)).toMatchObject({ contact: { status: "INACTIF" } })
   })
 })
 

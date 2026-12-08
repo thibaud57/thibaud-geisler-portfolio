@@ -6,6 +6,7 @@ import { Plus } from "lucide-react"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { Button } from "@/components/ui/button"
@@ -92,6 +93,8 @@ function SignalForm({
       pending={pending}
       onSubmit={handleSubmit}
     >
+      <RecordVersionField record={signal} />
+
       <SelectField
         id={`${formId}-type`}
         name="type"

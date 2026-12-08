@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { opportunitySchema, type OpportunityInput } from "@/lib/schemas/opportunity"
 import { rowExists, stringField } from "@/lib/server-utils"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
@@ -17,6 +18,7 @@ import {
 } from "@/server/crm/opportunities"
 import type { DomainResult } from "@/server/result"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   deleteEntity,
@@ -73,6 +75,16 @@ function mapDomainError(
         { intermediaryId: ["L'ESN doit être une entreprise de type ESN / Recrutement"] },
         "intermediary_not_esn",
       )
+    case "intermediary_has_esn_interviews":
+      return failure(
+        values,
+        {
+          intermediaryId: [
+            "Un entretien de cette opportunité est mené par l'ESN : passez-le côté client final avant de retirer l'ESN",
+          ],
+        },
+        "intermediary_has_esn_interviews",
+      )
     case "referrer_not_found":
       return failure(values, { referrerId: [MISSING_REFERRER.text] }, MISSING_REFERRER.code)
     case "company_not_found":
@@ -100,7 +112,7 @@ function saveOpportunity(
   formData: FormData,
   persist: (
     data: OpportunityInput,
-  ) => Promise<DomainResult<WrittenOpportunity, OpportunityFieldsError>>,
+  ) => Promise<DomainResult<WrittenOpportunity, OpportunityFieldsError | StaleError>>,
 ): Promise<OpportunityFormState> {
   const values = collectValues(formData)
 
@@ -108,7 +120,7 @@ function saveOpportunity(
     OpportunityInput,
     OpportunityFormState,
     WrittenOpportunity,
-    OpportunityFieldsError
+    OpportunityFieldsError | StaleError
   >({
     actionName,
     events,
@@ -158,7 +170,9 @@ export async function updateOpportunity(
     "updateOpportunity",
     { success: "opportunity:updated", failure: "opportunity:update_failed" },
     formData,
-    (data) => updateOpportunityRecord(opportunityId, data),
+    withFormVersion(formData, (data: OpportunityInput, version) =>
+      updateOpportunityRecord(opportunityId, data, version),
+    ),
   )
 }
 

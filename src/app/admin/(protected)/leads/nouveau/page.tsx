@@ -18,7 +18,6 @@ async function NewLeadSection() {
     >
       <LeadForm
         lead={null}
-        version={null}
         companyOptions={companyOptions}
         relatedCards={
           <>

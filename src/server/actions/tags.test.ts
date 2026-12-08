@@ -31,7 +31,10 @@ import { createTag as createTagRecord, updateTag as updateTagRecord } from "@/se
 import { createTag, deleteTag, reorderTags, updateTag } from "./tags"
 import { initialTagFormState } from "./tags.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const VALID = {
+  version: VERSION,
   slug: "react",
   nameFr: "React",
   nameEn: "React",
@@ -111,7 +114,7 @@ describe("updateTag", () => {
     const state = await updateTag("tag-1", initialTagFormState, buildFormData({ slug: "vue" }))
 
     expect(state.ok).toBe(true)
-    expect(updateTagRecord).toHaveBeenCalledWith(TAG_ID, objectMatch({ slug: "vue" }), 1)
+    expect(updateTagRecord).toHaveBeenCalledWith(TAG_ID, objectMatch({ slug: "vue" }), 1, VERSION)
     expectTagsInvalidated()
   })
 
@@ -123,6 +126,32 @@ describe("updateTag", () => {
     expect(state.message).toBe("tag_not_found")
     expect(updateCacheTag).toHaveBeenCalledWith("tags")
   })
+
+  it("answers record_stale without invalidating when the tag changed since the form opened", async () => {
+    vi.mocked(updateTagRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateTag("tag-1", initialTagFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(updateCacheTag).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateTag("tag-1", initialTagFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateTagRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("answers tag_not_found for an unreadable id without calling the domain", async () => {
     const state = await updateTag("  ", initialTagFormState, buildFormData())
@@ -181,18 +210,14 @@ describe("deleteTag", () => {
 
   it("renumbers the remaining category inside the same transaction after a deletion", async () => {
     vi.mocked(prisma.tag.findMany).mockResolvedValue([
-      { id: "tag-1" },
-      { id: "tag-2" },
-      { id: "tag-3" },
+      { id: "tag-1", displayOrder: 1 },
+      { id: "tag-2", displayOrder: 2 },
+      { id: "tag-3", displayOrder: 3 },
     ] as never)
 
     await deleteTag("tag-2")
 
-    expect(prisma.tag.update).toHaveBeenNthCalledWith(1, {
-      where: { id: "tag-1" },
-      data: { displayOrder: 1 },
-    })
-    expect(prisma.tag.update).toHaveBeenNthCalledWith(2, {
+    expect(prisma.tag.update).toHaveBeenCalledExactlyOnceWith({
       where: { id: "tag-3" },
       data: { displayOrder: 2 },
     })
@@ -240,7 +265,10 @@ describe("reorderTags", () => {
   })
 
   it("rejects an order that does not exactly cover the category's tags", async () => {
-    vi.mocked(prisma.tag.findMany).mockResolvedValue([{ id: "tag-1" }, { id: "tag-2" }] as never)
+    vi.mocked(prisma.tag.findMany).mockResolvedValue([
+      { id: "tag-1", displayOrder: 1 },
+      { id: "tag-2", displayOrder: 2 },
+    ] as never)
 
     const state = await reorderTags("FRAMEWORK", ["tag-1", "tag-3"])
 
@@ -249,7 +277,10 @@ describe("reorderTags", () => {
   })
 
   it("rewrites displayOrder from 1 in the received order, inside a transaction", async () => {
-    vi.mocked(prisma.tag.findMany).mockResolvedValue([{ id: "tag-1" }, { id: "tag-2" }] as never)
+    vi.mocked(prisma.tag.findMany).mockResolvedValue([
+      { id: "tag-1", displayOrder: 1 },
+      { id: "tag-2", displayOrder: 2 },
+    ] as never)
     vi.mocked(prisma.$transaction).mockResolvedValueOnce([] as never)
 
     const state = await reorderTags("FRAMEWORK", ["tag-2", "tag-1"])
@@ -266,8 +297,29 @@ describe("reorderTags", () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
+  it("writes only the tags whose order changes", async () => {
+    vi.mocked(prisma.tag.findMany).mockResolvedValue([
+      { id: "tag-1", displayOrder: 1 },
+      { id: "tag-2", displayOrder: 2 },
+      { id: "tag-3", displayOrder: 3 },
+    ] as never)
+    vi.mocked(prisma.$transaction).mockResolvedValueOnce([] as never)
+
+    await reorderTags("FRAMEWORK", ["tag-1", "tag-3", "tag-2"])
+
+    expect(prisma.tag.update).toHaveBeenCalledTimes(2)
+    expect(prisma.tag.update).toHaveBeenCalledWith({
+      where: { id: "tag-3" },
+      data: { displayOrder: 2 },
+    })
+    expect(prisma.tag.update).toHaveBeenCalledWith({
+      where: { id: "tag-2" },
+      data: { displayOrder: 3 },
+    })
+  })
+
   it("invalidates the tags and projects cache tags and the admin tags path after success", async () => {
-    vi.mocked(prisma.tag.findMany).mockResolvedValue([{ id: "tag-1" }] as never)
+    vi.mocked(prisma.tag.findMany).mockResolvedValue([{ id: "tag-1", displayOrder: 1 }] as never)
     vi.mocked(prisma.$transaction).mockResolvedValueOnce([] as never)
 
     await reorderTags("FRAMEWORK", ["tag-1"])

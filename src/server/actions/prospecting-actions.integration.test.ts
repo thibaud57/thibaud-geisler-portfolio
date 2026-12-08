@@ -7,6 +7,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
 
+import { recordVersion } from "@/lib/record-version"
 import { prisma } from "@/testing/prisma"
 import {
   changeProspectingActionStatus,
@@ -37,9 +38,10 @@ function createAction(personId: string, title: string) {
   })
 }
 
-function buildFormData(personId: string, title: string): FormData {
+function buildFormData(personId: string, title: string, action?: { updatedAt: Date }): FormData {
   const data = new FormData()
   const fields = {
+    ...(action ? { version: recordVersion([action.updatedAt]) } : {}),
     title,
     personId,
     channel: "DM_LINKEDIN",
@@ -66,7 +68,7 @@ describe("prospecting action guards against real Postgres", () => {
     const state = await updateProspectingAction(
       action.id,
       initialProspectingActionFormState,
-      buildFormData(target.id, "Premier message"),
+      buildFormData(target.id, "Premier message", action),
     )
 
     const moved = await prisma.prospectingAction.findUnique({ where: { id: action.id } })
@@ -82,7 +84,7 @@ describe("prospecting action guards against real Postgres", () => {
     const state = await updateProspectingAction(
       action.id,
       initialProspectingActionFormState,
-      buildFormData(target.id, "Message réécrit"),
+      buildFormData(target.id, "Message réécrit", action),
     )
 
     const untouched = await prisma.prospectingAction.findUnique({ where: { id: action.id } })
