@@ -3,6 +3,7 @@ import "server-only"
 import type { Prisma } from "@/generated/prisma/client"
 import { interviewPlaces } from "@/lib/crm/interviews"
 import { prisma } from "@/lib/prisma"
+import { withVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
 import { type PageQuery, personRefSelect } from "@/server/queries/persons"
 
@@ -46,24 +47,32 @@ const adminInterviewByIdInclude = {
   },
 } as const
 
-export type AdminInterview = Prisma.InterviewGetPayload<{ include: typeof adminInterviewInclude }>
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
+export type AdminInterview = Prisma.InterviewGetPayload<{
+  include: typeof adminInterviewInclude
+}> & { version: string }
 
 export type AdminInterviewWithSiblings = Prisma.InterviewGetPayload<{
   include: typeof adminInterviewByIdInclude
-}>
+}> & { version: string }
 
 // Sans 'use cache', comme les autres lectures admin : l'administration relit la base juste après ses mutations.
 export async function findAllInterviewsForAdmin(): Promise<AdminInterview[]> {
-  return prisma.interview.findMany({
+  const rows = await prisma.interview.findMany({
     include: adminInterviewInclude,
     orderBy: { scheduledAt: "desc" },
   })
+  return rows.map(withVersion)
 }
 
 export async function findInterviewByIdForAdmin(
   id: string,
 ): Promise<AdminInterviewWithSiblings | null> {
-  return prisma.interview.findUnique({ where: { id }, include: adminInterviewByIdInclude })
+  const row = await prisma.interview.findUnique({
+    where: { id },
+    include: adminInterviewByIdInclude,
+  })
+  return row && withVersion(row)
 }
 
 // Lecture légère pour la recherche des outils : tous les entretiens, pour que le numéro se déduise de l'opportunité entière.

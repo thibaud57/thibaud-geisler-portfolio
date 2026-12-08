@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { prospectingActionIdSchema } from "@/lib/ids"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import {
   STATUS_NOT_ALLOWED_MESSAGE,
   UNSENT_ACTION_IGNORED_MESSAGE,
@@ -26,6 +27,7 @@ import {
 import type { DomainResult } from "@/server/result"
 
 import { conflictErrors, personConflictMessage } from "./_support/person-form"
+import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
   domainFailure,
@@ -105,7 +107,7 @@ function saveProspectingAction(
   formData: FormData,
   persist: (
     data: ProspectingActionInput,
-  ) => Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError>>,
+  ) => Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError | StaleError>>,
 ): Promise<ProspectingActionFormState> {
   const values = collectValues(formData)
 
@@ -113,7 +115,7 @@ function saveProspectingAction(
     ProspectingActionInput,
     ProspectingActionFormState,
     WrittenProspectingAction,
-    ProspectingActionWriteError
+    ProspectingActionWriteError | StaleError
   >({
     actionName,
     events,
@@ -162,7 +164,9 @@ export async function updateProspectingAction(
     "updateProspectingAction",
     { success: "prospecting_action:updated", failure: "prospecting_action:update_failed" },
     formData,
-    (data) => updateProspectingActionRecord(id, data),
+    withFormVersion(formData, (data: ProspectingActionInput, version) =>
+      updateProspectingActionRecord(id, data, version),
+    ),
   )
 }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useEffect, useId, useState } from "react"
+import { useEffect, useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { CheckboxGroupField } from "@/components/features/admin/form/CheckboxGroupField"
@@ -11,12 +11,16 @@ import { MirroredField } from "@/components/features/admin/form/MirroredField"
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
 import { OptionalDateField } from "@/components/features/admin/form/OptionalDateField"
 import { PersonCombobox } from "@/components/features/admin/form/PersonCombobox"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { PersonFields } from "@/components/features/admin/persons/PersonFields"
 import { Label } from "@/components/ui/label"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_CONTACTS_PATH } from "@/lib/admin/routes"
 import { leadDetailHrefOf } from "@/lib/crm/person-links"
 import {
@@ -33,7 +37,7 @@ import { formatDateOnly } from "@/lib/date-time"
 import { requireOption } from "@/lib/is-one-of"
 import { CONTACT_STATUSES, CONTACT_TYPES } from "@/lib/schemas/network-contact"
 import { createContact, findLeadForContactAttach, updateContact } from "@/server/actions/contacts"
-import { initialContactFormState } from "@/server/actions/contacts.types"
+import { initialContactFormState, type ContactFormState } from "@/server/actions/contacts.types"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { ContactRecord } from "@/server/queries/contacts"
 import type { AttachableLead, PersonOption } from "@/server/queries/persons"
@@ -54,11 +58,42 @@ interface Props {
   leadOptions?: readonly PersonOption[]
 }
 
-export function ContactForm({ contact, companyOptions, leadOptions = [] }: Props) {
+export function ContactForm({ contact, ...rest }: Props) {
   const router = useRouter()
+
+  return (
+    <RecordFormShell
+      action={contact ? updateContact.bind(null, contact.id) : createContact}
+      initialState={initialContactFormState}
+      record={contact}
+      feedback={{
+        saved: contact ? "Contact mis à jour" : "Contact créé",
+        onSaved: () => {
+          router.push(ADMIN_CONTACTS_PATH)
+        },
+        messages: {
+          contact_opted_out_locked:
+            "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
+        },
+        gone: { code: "contact_not_found", toast: "Ce contact a été supprimé" },
+      }}
+    >
+      {(form) => <ContactFormBody contact={contact} {...form} {...rest} />}
+    </RecordFormShell>
+  )
+}
+
+interface BodyProps extends Props, RecordFormRender<ContactFormState> {}
+
+function ContactFormBody({
+  contact,
+  companyOptions,
+  leadOptions = [],
+  state,
+  formAction,
+  pending,
+}: BodyProps) {
   const formId = useId()
-  const action = contact ? updateContact.bind(null, contact.id) : createContact
-  const [state, formAction, pending] = useActionState(action, initialContactFormState)
 
   const [source, setSource] = useState<LeadSource>({ mode: "new" })
   const [loadedLead, setLoadedLead] = useState<AttachableLead | null>(null)
@@ -80,18 +115,6 @@ export function ContactForm({ contact, companyOptions, leadOptions = [] }: Props
   )
 
   const [metAt, setMetAt] = useState<Date | undefined>(contact?.metAt ?? undefined)
-
-  useSaveFeedback(state, {
-    saved: contact ? "Contact mis à jour" : "Contact créé",
-    onSaved: () => {
-      router.push(ADMIN_CONTACTS_PATH)
-    },
-    messages: {
-      contact_opted_out_locked:
-        "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
-    },
-    gone: { code: "contact_not_found", toast: "Ce contact a été supprimé" },
-  })
 
   useEffect(() => {
     if (leadId === null) return
@@ -132,6 +155,8 @@ export function ContactForm({ contact, companyOptions, leadOptions = [] }: Props
       onSubmit={handleSubmit}
       main={
         <>
+          <RecordVersionField record={contact} />
+
           <PersonFields
             formId={formId}
             companyOptions={companyOptions}

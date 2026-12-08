@@ -2,14 +2,14 @@ import "server-only"
 
 import type { Prisma } from "@/generated/prisma/client"
 import { pointsOf, qualificationScore, resolveQualification } from "@/lib/crm/lead-qualification"
-import { leadVersion, type StaleError } from "@/lib/crm/record-version"
+import type { StaleError } from "@/lib/record-version"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { LeadInput } from "@/lib/schemas/lead"
 import { isPrismaError, rowExists, violatedConstraint } from "@/lib/server-utils"
 
 import type { DetailsSection } from "./details-section"
-import { assertNewIdentity, lockPerson, type IdentityField } from "./person-guards"
+import { assertNewIdentity, readRoleVersion, type IdentityField } from "./person-guards"
 import {
   guardFailure,
   updatePersonFields,
@@ -17,7 +17,8 @@ import {
   type PersonFieldsError,
   type PersonWriteError,
 } from "./person-write"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { checkRecordVersion } from "@/server/record-version"
+import { ok, type DomainResult } from "@/server/result"
 
 export type LeadWriteData = LeadInput
 
@@ -87,26 +88,6 @@ export function createLead(data: LeadWriteData): LeadWriteResult<PersonFieldsErr
   }, writeFailure)
 }
 
-// Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
-async function checkVersion(
-  tx: Prisma.TransactionClient,
-  personId: PersonId,
-  expected: string,
-): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
-  // Le verrou que prend toute écriture de la personne : la version relue ne change plus avant l'écriture qui suit.
-  await lockPerson(tx, personId)
-  const current = await tx.lead.findUnique({
-    where: { personId },
-    select: { updatedAt: true, person: { select: { updatedAt: true } } },
-  })
-  if (!current) return fail({ code: "not_found" })
-  const version = leadVersion({
-    personUpdatedAt: current.person.updatedAt,
-    leadUpdatedAt: current.updatedAt,
-  })
-  return version === expected ? ok(true) : fail({ code: "stale" })
-}
-
 export function updateLead(
   personId: PersonId,
   patch: LeadFieldsPatch,
@@ -138,7 +119,10 @@ export function updateLead(
   return writePersonRecord<PersonWriteError | StaleError>(
     async (tx) => {
       if (expectedVersion !== undefined) {
-        const version = await checkVersion(tx, personId, expectedVersion)
+        const version = checkRecordVersion(
+          await readRoleVersion(tx, personId, "lead"),
+          expectedVersion,
+        )
         if (!version.ok) return version
       }
       return updatePersonFields(tx, personId, person, detailsSection, async () => {

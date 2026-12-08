@@ -1,11 +1,11 @@
 import { useEffect, useEffectEvent } from "react"
 import { toast } from "sonner"
-import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
+import { GENERIC_ERROR_TOAST, STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import type { FormOutcome } from "@/lib/form-state"
 
 export type SaveFeedbackState<M extends string> = FormOutcome<M | "unknown_error">
 
-interface Options<M extends string> {
+export interface SaveFeedbackOptions<M extends string> {
   saved: string
   onSaved: () => void
   messages?: Partial<Record<M | "unknown_error", string>>
@@ -15,7 +15,7 @@ interface Options<M extends string> {
 
 export function useSaveFeedback<M extends string>(
   state: SaveFeedbackState<M>,
-  { saved, onSaved, messages, gone }: Options<M>,
+  { saved, onSaved, messages, gone }: SaveFeedbackOptions<M>,
 ) {
   // Effect Event : seul un nouvel état rejoue le toast, ni la revalidation qui livre un nouvel objet fiche ni un `onSaved` d'identité changeante (le formulaire d'une modale reste monté pendant sa fermeture).
   const notify = useEffectEvent(() => {
@@ -33,6 +33,7 @@ export function useSaveFeedback<M extends string>(
     }
     const message: string | undefined = messages?.[state.message]
     if (message) toast.error(message)
+    else if (state.message === "record_stale") toast.error(STALE_RECORD_TOAST)
     else if (state.message === "unknown_error") toast.error(GENERIC_ERROR_TOAST)
   })
 

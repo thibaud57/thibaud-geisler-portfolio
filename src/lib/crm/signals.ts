@@ -40,7 +40,9 @@ export interface SignalOwner {
   name: string
 }
 
-export type SignalItem = Pick<Signal, "id" | "type" | "occurredOn" | "content" | "sourceUrl">
+export type SignalItem = Pick<Signal, "id" | "type" | "occurredOn" | "content" | "sourceUrl"> & {
+  version: string
+}
 
 export function canReceiveSignal(lead: { origin: LeadOrigin; optedOutAt: Date | null }): boolean {
   return lead.origin === "OUTBOUND" && lead.optedOutAt === null

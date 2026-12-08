@@ -3,6 +3,7 @@ import "server-only"
 import type { Prisma } from "@/generated/prisma/client"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import { withVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
 import { leadNameSelect, type PageQuery, personRefSelect } from "@/server/queries/persons"
 
@@ -12,16 +13,18 @@ const adminProspectingActionInclude = {
   },
 } as const
 
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
 export type AdminProspectingAction = Prisma.ProspectingActionGetPayload<{
   include: typeof adminProspectingActionInclude
-}>
+}> & { version: string }
 
 // Sans `use cache`, comme les autres lectures admin : elle relit la base juste après ses propres mutations.
 export async function findAllProspectingActionsForAdmin(): Promise<AdminProspectingAction[]> {
-  return prisma.prospectingAction.findMany({
+  const rows = await prisma.prospectingAction.findMany({
     include: adminProspectingActionInclude,
     orderBy: { occurredAt: "desc" },
   })
+  return rows.map(withVersion)
 }
 
 const actionTimelineSelect = {
@@ -49,20 +52,22 @@ export async function findActionTimelinesForAdmin(): Promise<ActionTimelineRow[]
 export async function findProspectingActionsOfPerson(
   personId: PersonId,
 ): Promise<AdminProspectingAction[]> {
-  return prisma.prospectingAction.findMany({
+  const rows = await prisma.prospectingAction.findMany({
     where: { personId },
     include: adminProspectingActionInclude,
     orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }],
   })
+  return rows.map(withVersion)
 }
 
 export async function findProspectingActionByIdForAdmin(
   id: string,
 ): Promise<AdminProspectingAction | null> {
-  return prisma.prospectingAction.findUnique({
+  const row = await prisma.prospectingAction.findUnique({
     where: { id },
     include: adminProspectingActionInclude,
   })
+  return row && withVersion(row)
 }
 
 // Titre et nom du lead suffisent à la recherche des outils.

@@ -3,6 +3,7 @@ import "server-only"
 import type { InterviewStatus, Prisma } from "@/generated/prisma/client"
 import { interviewIdSchema, type InterviewId, type PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import type { InterviewInput } from "@/lib/schemas/interview"
 import { isRowGone, rowExists } from "@/lib/server-utils"
 
@@ -12,6 +13,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { assertNewIdentity, PersonConflictError, type PersonConflict } from "./person-guards"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 // Les nouveaux correspondants ne servent qu'à l'admin : l'outil n'en expose pas.
@@ -181,20 +183,29 @@ export function updateInterview(
   id: InterviewId,
   patch: InterviewPatch,
 ): Promise<DomainResult<WrittenInterview, InterviewWriteError>>
+export function updateInterview(
+  id: InterviewId,
+  patch: InterviewFieldsPatch,
+  expectedVersion: string,
+): Promise<DomainResult<WrittenInterview, InterviewFieldsError | StaleError>>
 export async function updateInterview(
   id: InterviewId,
   patch: InterviewPatch,
-): Promise<DomainResult<WrittenInterview, InterviewWriteError>> {
+  expectedVersion?: string,
+): Promise<DomainResult<WrittenInterview, InterviewWriteError | StaleError>> {
   const { detailsSection, correspondentIds, newCorrespondents = [], ...fields } = patch
   const ids = correspondentIds && distinct(correspondentIds)
 
   try {
     return await prisma.$transaction(
-      async (tx): Promise<DomainResult<WrittenInterview, InterviewWriteError>> => {
+      async (tx): Promise<DomainResult<WrittenInterview, InterviewWriteError | StaleError>> => {
+        await lockRow(tx, "Interview", id)
         const stored = await tx.interview.findUnique({
           where: { id },
-          select: { opportunityId: true, side: true, status: true, details: true },
+          select: { updatedAt: true, opportunityId: true, side: true, status: true, details: true },
         })
+        const version = checkRowVersion(stored, expectedVersion)
+        if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
 
         // Le contrôle porte sur les valeurs effectives : le patch fusionné avec la ligne.
@@ -222,6 +233,8 @@ export async function updateInterview(
           where: { id },
           data: {
             ...fields,
+            // La liaison des correspondants n'a pas d'`updatedAt` : sans lui, un patch qui ne change qu'elle laisserait la version en place (et Prisma saute un update vide).
+            updatedAt: new Date(),
             outcome: touchesOutcome(fields)
               ? outcomeFor(fields.status ?? stored.status, fields.outcome)
               : undefined,

@@ -2,6 +2,7 @@ import "server-only"
 
 import type { Prisma } from "@/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
+import { withVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
 import { orderedInterviewSelect } from "@/server/queries/interviews"
 import { type PageQuery, personRefSelect } from "@/server/queries/persons"
@@ -16,9 +17,10 @@ const adminOpportunityInclude = {
   },
 } as const
 
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
 export type AdminOpportunity = Prisma.OpportunityGetPayload<{
   include: typeof adminOpportunityInclude
-}>
+}> & { version: string }
 
 export const opportunitySummarySelect = {
   id: true,
@@ -36,14 +38,19 @@ export type OpportunitySummary = Prisma.OpportunityGetPayload<{
 
 // Sans 'use cache', comme les autres lectures admin : l'admin relit la base juste après ses mutations.
 export async function findAllOpportunitiesForAdmin(): Promise<AdminOpportunity[]> {
-  return prisma.opportunity.findMany({
+  const rows = await prisma.opportunity.findMany({
     include: adminOpportunityInclude,
     orderBy: { updatedAt: "desc" },
   })
+  return rows.map(withVersion)
 }
 
 export async function findOpportunityByIdForAdmin(id: string): Promise<AdminOpportunity | null> {
-  return prisma.opportunity.findUnique({ where: { id }, include: adminOpportunityInclude })
+  const row = await prisma.opportunity.findUnique({
+    where: { id },
+    include: adminOpportunityInclude,
+  })
+  return row && withVersion(row)
 }
 
 export async function findOpportunityOptions() {

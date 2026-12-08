@@ -4,6 +4,7 @@ import type { LeadOrigin, Prisma } from "@/generated/prisma/client"
 import { detailsAfterContactPromotion } from "@/lib/crm/details-templates"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import type { AttachContactInput, NewContactInput } from "@/lib/schemas/network-contact"
 import { isPrismaError, rowExists, violatedConstraint } from "@/lib/server-utils"
 
@@ -12,6 +13,7 @@ import {
   assertNewIdentity,
   lockPerson,
   PersonConflictError,
+  readRoleVersion,
   type ConflictField,
 } from "./person-guards"
 import {
@@ -21,6 +23,7 @@ import {
   type PersonFieldsError,
   type PersonWriteError,
 } from "./person-write"
+import { checkRecordVersion } from "@/server/record-version"
 import { ok, type DomainResult } from "@/server/result"
 
 export type ContactWriteData = NewContactInput
@@ -127,15 +130,29 @@ export function updateContact(
 ): ContactWriteResult<PersonWriteError>
 export function updateContact(
   personId: PersonId,
+  patch: ContactFieldsPatch,
+  expectedVersion: string,
+): ContactWriteResult<PersonFieldsError | StaleError>
+export function updateContact(
+  personId: PersonId,
   patch: ContactPatch,
-): ContactWriteResult<PersonWriteError> {
+  expectedVersion?: string,
+): ContactWriteResult<PersonWriteError | StaleError> {
   const { types, status, detailsSection, ...person } = patch
 
-  return writePersonRecord(
-    (tx) =>
-      updatePersonFields(tx, personId, person, detailsSection, () =>
+  return writePersonRecord<PersonWriteError | StaleError>(
+    async (tx) => {
+      if (expectedVersion !== undefined) {
+        const version = checkRecordVersion(
+          await readRoleVersion(tx, personId, "contact"),
+          expectedVersion,
+        )
+        if (!version.ok) return version
+      }
+      return updatePersonFields(tx, personId, person, detailsSection, () =>
         tx.contact.update({ where: { personId }, data: { types, status } }),
-      ),
+      )
+    },
     writeFailure,
     () => rowExists(prisma.contact, { personId }),
   )

@@ -30,7 +30,10 @@ import { fail, ok } from "@/server/result"
 import { createOpportunity, deleteOpportunity, updateOpportunity } from "./opportunities"
 import { initialOpportunityFormState } from "./opportunities.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   title: "Refonte d'application",
   role: "",
   status: "PROPOSEE",
@@ -189,6 +192,12 @@ describe("domain errors", () => {
       "L'ESN doit être une entreprise de type ESN / Recrutement",
     ],
     [
+      { code: "intermediary_has_esn_interviews" },
+      "intermediary_has_esn_interviews",
+      "intermediaryId",
+      "Un entretien de cette opportunité est mené par l'ESN : passez-le côté client final avant de retirer l'ESN",
+    ],
+    [
       { code: "referrer_not_found", field: "referrerId" },
       "referrer_not_found",
       "referrerId",
@@ -241,8 +250,36 @@ describe("updateOpportunity", () => {
     expect(updateOpportunityRecord).toHaveBeenCalledWith(
       "o1",
       objectMatch({ intermediaryId: "c1", status: "ACCEPTEE" }),
+      VERSION,
     )
   })
+
+  it("answers record_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateOpportunity("o1", initialOpportunityFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.title).toBe("Refonte d'application")
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateOpportunity("o1", initialOpportunityFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateOpportunityRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("answers opportunity_not_found, keeps the typed values and refreshes the lists", async () => {
     vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail({ code: "not_found" }))

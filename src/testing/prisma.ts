@@ -1,7 +1,13 @@
 import { onTestFinished, vi } from "vitest"
 
-import type { Prisma } from "@/generated/prisma/client"
-import { leadVersion } from "@/lib/crm/record-version"
+import type { InterviewSide, Prisma } from "@/generated/prisma/client"
+import {
+  companyVersion,
+  contactVersion,
+  leadVersion,
+  projectVersion,
+  recordVersion,
+} from "@/lib/record-version"
 import {
   companyIdSchema,
   opportunityIdSchema,
@@ -112,6 +118,22 @@ export const seedEsn = () =>
 export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
   const row = await prisma.opportunity.create({ data: { title: "Plateforme data", ...data } })
   return opportunityIdSchema.parse(row.id)
+}
+
+export function seedInterview(
+  opportunityId: string,
+  side: InterviewSide = "CLIENT_FINAL",
+  overrides: Partial<Prisma.InterviewUncheckedCreateInput> = {},
+) {
+  return prisma.interview.create({
+    data: {
+      opportunityId,
+      side,
+      type: "TECHNIQUE",
+      scheduledAt: "2026-10-28T13:00:00Z",
+      ...overrides,
+    },
+  })
 }
 
 export function seedSourcingCandidate(
@@ -290,13 +312,35 @@ export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThro
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })
 
-// La version de fiche que le formulaire lirait pour ce lead, relue en base.
+// Version que le formulaire lirait pour une fiche d'une seule table, relue en base. Une fiche aux parties multiples a la sienne ci-dessous.
+export async function storedRecordVersion(row: Promise<{ updatedAt: Date }>): Promise<string> {
+  return recordVersion([(await row).updatedAt])
+}
+
 export async function storedLeadVersion(personId: string): Promise<string> {
   const lead = await prisma.lead.findUniqueOrThrow({
     where: { personId },
     include: { person: true },
   })
-  return leadVersion({ personUpdatedAt: lead.person.updatedAt, leadUpdatedAt: lead.updatedAt })
+  return leadVersion(lead)
+}
+
+export async function storedContactVersion(personId: string): Promise<string> {
+  const contact = await prisma.contact.findUniqueOrThrow({
+    where: { personId },
+    include: { person: true },
+  })
+  return contactVersion(contact)
+}
+
+export async function storedProjectVersion(id: string): Promise<string> {
+  return projectVersion(
+    await prisma.project.findUniqueOrThrow({ where: { id }, include: { clientMeta: true } }),
+  )
+}
+
+export async function storedCompanyVersion(id: string): Promise<string> {
+  return companyVersion(await storedCompanyWithLegalEntity(id))
 }
 
 // Le temps qu'une écriture concurrente atteigne le verrou de ligne tenu par la transaction ouverte.
@@ -328,7 +372,15 @@ export async function holdWrite(write: (tx: Prisma.TransactionClient) => Promise
 
 // Remplace, dans une vraie transaction, un appel que les gardes rendent inatteignable sans course. Le spy est rendu à la fin du test même sans usage.
 export function stubNextTransactionCall(
-  model: "person" | "contact" | "interview" | "prospectingAction" | "project",
+  model:
+    | "person"
+    | "contact"
+    | "interview"
+    | "prospectingAction"
+    | "project"
+    | "signal"
+    | "tag"
+    | "weeklyReview",
   method: "create" | "update" | "findUnique",
   stub: () => Promise<unknown>,
 ): void {
@@ -356,7 +408,7 @@ export function stubNextTransactionCall(
 
 // Rejoue au point d'écriture une violation d'unicité ou de clé étrangère que les gardes rendent inatteignable sans course.
 export function rejectNextTransactionWrite(
-  model: "person" | "contact" | "interview" | "prospectingAction",
+  model: "person" | "contact" | "interview" | "prospectingAction" | "signal" | "weeklyReview",
   error: unknown,
   method: "create" | "update" = "create",
 ): void {

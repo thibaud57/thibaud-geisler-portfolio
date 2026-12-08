@@ -29,7 +29,10 @@ import { initialSignalFormState } from "./signals.types"
 
 const WRITTEN = { id: signalIdSchema.parse("s1") }
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   type: "OFFRE_POSTE",
   occurredOn: "2026-09-14",
   content: "Recrute deux développeurs IA",
@@ -169,8 +172,36 @@ describe("updateSignal", () => {
     expect(updateSignalRecord).toHaveBeenCalledWith(
       "s1",
       objectMatch({ type: "OFFRE_POSTE", content: "Recrute deux développeurs IA" }),
+      VERSION,
     )
   })
+
+  it("answers record_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateSignalRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateSignal("s1", initialSignalFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.content).toBe("Recrute deux développeurs IA")
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateSignal("s1", initialSignalFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateSignalRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("reports a signal that no longer exists and invalidates the lists", async () => {
     vi.mocked(updateSignalRecord).mockResolvedValueOnce(fail({ code: "not_found" }))

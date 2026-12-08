@@ -315,8 +315,9 @@ Prérequis : les outils de l'app (Feature 3) ; `ai-kit` et `agent-os` implément
 Suivi d'une mission une fois acceptée, écran `isMissions` de la maquette. Prolonge l'opportunité acceptée du CRM (Feature 2), sans nouveau modèle :
 
 * **Phases contractuelles** : période, TJM, jours, montant et contrat de chaque phase ; le TJM d'une facture vient de sa phase
+* **Mission directe ou via une ESN** : chaque phase porte son cocontractant, l'ESN en régie ou le client en direct, proposé d'après l'opportunité ; la facture et les pièces contractuelles (contrat-cadre, bon de commande, feuille de mission) vont à lui, le client final restant le titre de la mission. L'intermédiaire de l'opportunité dit qui a proposé la mission, pas qui la paie
 * **Chantiers** : ce que le client demande pendant la mission (statut, type, priorité, estimation), en tableau ou en board, avec leurs tâches, livrables et points ouverts
-* **CRA** : un compte-rendu d'activité par mois, avec les jours travaillés, la date d'envoi, les pièces déposées (document et relevés de temps des outils imposés par le client) et la facture liée
+* **CRA** : un compte-rendu d'activité par mois, avec les jours travaillés, la date d'envoi et ses destinataires parmi les contacts de la mission, les pièces déposées (document et relevés de temps des outils imposés par le client) et la facture liée
 * **Menu** : une entrée par mission active dans le groupe « Suivi mission »
 * **Accueil** (`isHome`) : actions du jour, une card de suivi par mission active et agenda, comme la maquette les dessine ; leur contenu se tranche au spec
 
@@ -328,7 +329,7 @@ Prérequis : le CRM (Feature 2), dont la mission acceptée ; les outils de l'app
 
 Facturation et déclarations du freelance, écrans du groupe « Comptabilité » de la maquette :
 
-* **Facturation** (`isFacturation`) : une facture par mission et par mois, TJM de la phase et quantité du CRA, numérotation légale continue, statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
+* **Facturation** (`isFacturation`) : une facture par mission et par mois, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, numérotation légale continue, statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
 * **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, déductible et à reverser
 * **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité les lit pour savoir quelles déclarations produire (CA12 annuelle et acomptes au réel simplifié, CA3 au réel normal) ; la périodicité des CA3 et la TVA de chaque facture, décidée facture par facture, restent à cette feature
 

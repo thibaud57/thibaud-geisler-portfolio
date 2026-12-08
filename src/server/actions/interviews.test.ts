@@ -32,7 +32,10 @@ import { initialInterviewFormState } from "./interviews.types"
 
 const MEETING = new Date("2026-09-28T08:00:00.000Z")
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   opportunityId: "o1",
   side: "ESN",
   type: "RECRUTEUR_RH",
@@ -292,8 +295,40 @@ describe("updateInterview", () => {
     expect(updateInterviewRecord).toHaveBeenCalledWith(
       "i1",
       objectMatch({ status: "FAIT", outcome: "POSITIF", correspondentIds: ["p3"] }),
+      VERSION,
     )
   })
+
+  it("answers record_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateInterviewRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateInterview(
+      "i1",
+      initialInterviewFormState,
+      buildFormData({ notes: "À rappeler" }),
+    )
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.notes).toBe("À rappeler")
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateInterview("i1", initialInterviewFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateInterviewRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("answers interview_not_found, keeps the typed values and refreshes the lists", async () => {
     vi.mocked(updateInterviewRecord).mockResolvedValueOnce(fail({ code: "not_found" }))

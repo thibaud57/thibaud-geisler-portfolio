@@ -17,6 +17,7 @@ import {
 } from "@/lib/crm/prospecting-action-status"
 import { zonedDayStartOf } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
+import { leadVersion, withVersion } from "@/lib/record-version"
 import type { SignalItem } from "@/lib/crm/signals"
 import { companyRefSelect } from "@/server/queries/company-ref"
 import { orderedInterviewSelect } from "@/server/queries/interviews"
@@ -105,9 +106,8 @@ export type AdminLead = FlatPerson &
     channel: LeadChannel | null
     score: number | null
     createdAt: Date
-    // Entrent dans la version de la fiche (`leadVersion`) : le formulaire les relit à l'ouverture.
-    personUpdatedAt: Date
-    leadUpdatedAt: Date
+    // `leadVersion` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
+    version: string
     actionsCount: number
     interviews: LeadWithPerson["person"]["interviews"]
     hasContactRole: boolean
@@ -134,13 +134,12 @@ function toAdminLead(row: LeadWithPerson, now: Date): AdminLead {
     score: row.score,
     ...pointsOf(row),
     createdAt: row.createdAt,
-    personUpdatedAt: row.person.updatedAt,
-    leadUpdatedAt: row.updatedAt,
+    version: leadVersion(row),
     actionsCount: row.person._count.prospectingActions,
     interviews,
     hasContactRole: row.person.contact !== null,
     opportunities: row.person.referredOpportunities,
-    signals: row.person.signals,
+    signals: row.person.signals.map(withVersion),
   }
 }
 

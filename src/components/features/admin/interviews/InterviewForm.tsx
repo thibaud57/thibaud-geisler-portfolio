@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useMemo, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { Trash2, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -12,6 +12,11 @@ import { MultiSelectCombobox } from "@/components/features/admin/form/MultiSelec
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
 import { NumberField } from "@/components/features/admin/form/NumberField"
 import { OptionSelect } from "@/components/features/admin/form/OptionSelect"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
 import { Button } from "@/components/ui/button"
@@ -35,7 +40,6 @@ import type {
 } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useHydrated } from "@/components/features/admin/interviews/use-hydrated"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { withCurrentOption } from "@/lib/admin/options"
 import {
   ADMIN_INTERVIEWS_PATH,
@@ -76,7 +80,10 @@ import {
 import { CONTACT_TYPES } from "@/lib/schemas/network-contact"
 import { NONE_LABEL_FEMININE, NONE_VALUE } from "@/lib/schemas/none-value"
 import { createInterview, updateInterview } from "@/server/actions/interviews"
-import { initialInterviewFormState } from "@/server/actions/interviews.types"
+import {
+  initialInterviewFormState,
+  type InterviewFormState,
+} from "@/server/actions/interviews.types"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminInterview } from "@/server/queries/interviews"
 import type { OpportunityOption } from "@/server/queries/opportunities"
@@ -244,7 +251,48 @@ interface Props {
   companyOptions: readonly CompanyOption[]
 }
 
-export function InterviewForm({
+export function InterviewForm({ interview, ...rest }: Props) {
+  const { defaultOpportunityId, defaultLeadId } = rest
+  const router = useRouter()
+  // Reflet de l'opportunité choisie, pour la redirection : le corps du formulaire porte le choix lui-même et se remonte avec la version. Seule une création depuis une opportunité s'en sert, et elle ne se remonte pas. L'état de succès ne porte pas la saisie.
+  const [chosenOpportunityId, setChosenOpportunityId] = useState<string | null>(
+    interview?.opportunityId ?? defaultOpportunityId ?? null,
+  )
+  const returnPath =
+    defaultOpportunityId && chosenOpportunityId !== null
+      ? (`${ADMIN_OPPORTUNITIES_PATH}/${chosenOpportunityId}` as const)
+      : originPath(defaultOpportunityId, defaultLeadId)
+
+  return (
+    <RecordFormShell
+      action={interview ? updateInterview.bind(null, interview.id) : createInterview}
+      initialState={initialInterviewFormState}
+      record={interview}
+      feedback={{
+        saved: interview ? "Entretien mis à jour" : "Entretien créé",
+        onSaved: () => {
+          router.push(returnPath)
+        },
+        gone: { code: "interview_not_found", toast: "Cet entretien a été supprimé" },
+      }}
+    >
+      {(form) => (
+        <InterviewFormBody
+          interview={interview}
+          onOpportunityChange={setChosenOpportunityId}
+          {...form}
+          {...rest}
+        />
+      )}
+    </RecordFormShell>
+  )
+}
+
+interface BodyProps extends Props, RecordFormRender<InterviewFormState> {
+  onOpportunityChange: (opportunityId: string | null) => void
+}
+
+function InterviewFormBody({
   interview,
   title,
   defaultOpportunityId,
@@ -252,11 +300,12 @@ export function InterviewForm({
   opportunityOptions,
   personOptions,
   companyOptions,
-}: Props) {
-  const router = useRouter()
+  state,
+  formAction,
+  pending,
+  onOpportunityChange,
+}: BodyProps) {
   const formId = useId()
-  const action = interview ? updateInterview.bind(null, interview.id) : createInterview
-  const [state, formAction, pending] = useActionState(action, initialInterviewFormState)
   const handleSubmit = useFormActionSubmit(formAction)
   const cancelPath = originPath(defaultOpportunityId, defaultLeadId)
 
@@ -266,10 +315,6 @@ export function InterviewForm({
   const [opportunityId, setOpportunityId] = useState<string | null>(
     interview?.opportunityId ?? defaultOpportunityId ?? null,
   )
-  const returnPath =
-    defaultOpportunityId && opportunityId !== null
-      ? (`${ADMIN_OPPORTUNITIES_PATH}/${opportunityId}` as const)
-      : cancelPath
   const selectedOpportunity =
     opportunities.find((opportunity) => opportunity.id === opportunityId) ?? null
   const hasIntermediary = selectedOpportunity?.intermediary != null
@@ -317,13 +362,10 @@ export function InterviewForm({
     ]),
   ]
 
-  useSaveFeedback(state, {
-    saved: interview ? "Entretien mis à jour" : "Entretien créé",
-    onSaved: () => {
-      router.push(returnPath)
-    },
-    gone: { code: "interview_not_found", toast: "Cet entretien a été supprimé" },
-  })
+  function handleOpportunityChange(next: string | null) {
+    setOpportunityId(next)
+    onOpportunityChange(next)
+  }
 
   function handleTypeChange(nextType: InterviewType) {
     if (!interview) {
@@ -348,6 +390,8 @@ export function InterviewForm({
       onSubmit={handleSubmit}
       main={
         <>
+          <RecordVersionField record={interview} />
+
           <FormCard title={OPPORTUNITY_SECTION_TITLES.opportunity} columns={2}>
             <SingleSelectCombobox
               id={`${formId}-opportunityId`}
@@ -355,7 +399,7 @@ export function InterviewForm({
               label={LABELS.opportunityId}
               options={opportunities.map(toOpportunityOption)}
               value={opportunityId}
-              onChange={setOpportunityId}
+              onChange={handleOpportunityChange}
               errors={state.errors.opportunityId}
               placeholder="Choisir une opportunité"
               searchPlaceholder="Chercher une opportunité"

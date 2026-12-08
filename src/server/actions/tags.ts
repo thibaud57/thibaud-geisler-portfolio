@@ -8,21 +8,22 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { tagIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { removeId, sameIdSet } from "@/lib/reorder"
+import type { StaleError } from "@/lib/record-version"
+import { idsOf, removeId, sameIdSet } from "@/lib/reorder"
 import { tagReorderSchema, tagSchema, type TagInput } from "@/lib/schemas/tag"
 import { createActionLogger, isPrismaError, rowExists } from "@/lib/server-utils"
-import { fail } from "@/server/result"
+import { fail, type DomainResult } from "@/server/result"
 import {
   createTag as createTagRecord,
-  findCategoryIds,
+  findCategoryOrders,
   invalidateTagCaches,
   renumberTags,
   updateTag as updateTagRecord,
   type TagSummary,
   type TagWriteError,
-  type TagWriteResult,
 } from "@/server/portfolio/tags"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   type DomainFailure,
@@ -41,9 +42,9 @@ function updateTagCaches(): void {
 async function deleteTagWithReorder(id: string) {
   return prisma.$transaction(async (tx) => {
     const deleted = await tx.tag.delete({ where: { id } })
-    const remainingIds = removeId(await findCategoryIds(deleted.kind, tx.tag), id)
+    const orders = await findCategoryOrders(deleted.kind, tx.tag)
 
-    await Promise.all(renumberTags(tx.tag, remainingIds))
+    await Promise.all(renumberTags(tx.tag, removeId(idsOf(orders), id), orders))
 
     return deleted
   })
@@ -73,9 +74,9 @@ function saveTag(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: TagInput) => Promise<TagWriteResult>,
+  persist: (data: TagInput) => Promise<DomainResult<TagSummary, TagWriteError | StaleError>>,
 ): Promise<TagFormState> {
-  return saveEntity<TagInput, TagFormState, TagSummary, TagWriteError>({
+  return saveEntity<TagInput, TagFormState, TagSummary, TagWriteError | StaleError>({
     actionName,
     events,
     schema: tagSchema,
@@ -115,13 +116,13 @@ export async function updateTag(
     "updateTag",
     { success: "tag:updated", failure: "tag:update_failed" },
     formData,
-    async ({ displayOrder, ...fields }) => {
+    withFormVersion(formData, async ({ displayOrder, ...fields }: TagInput, version) => {
       // Un id invalide vaut un tag supprimé.
       const parsedId = tagIdSchema.safeParse(id)
       return parsedId.success
-        ? updateTagRecord(parsedId.data, fields, displayOrder)
+        ? updateTagRecord(parsedId.data, fields, displayOrder, version)
         : fail({ code: "not_found" })
-    },
+    }),
   )
 }
 
@@ -154,16 +155,16 @@ export async function reorderTags(
     }
 
     try {
-      const existingIds = await findCategoryIds(result.data.kind)
+      const orders = await findCategoryOrders(result.data.kind)
 
       // Une création ou une suppression survenue entre l'affichage de la liste et le dépôt du glisser-déposer
       // rend l'ordre reçu périmé : réécrire un sous-ensemble laisserait des displayOrder en doublon ou troués
       // dans la catégorie.
-      if (!sameIdSet(existingIds, result.data.orderedIds)) {
+      if (!sameIdSet(idsOf(orders), result.data.orderedIds)) {
         return { ok: false, message: "stale_order" }
       }
 
-      await prisma.$transaction(renumberTags(prisma.tag, result.data.orderedIds))
+      await prisma.$transaction(renumberTags(prisma.tag, result.data.orderedIds, orders))
 
       updateTagCaches()
       log.info({

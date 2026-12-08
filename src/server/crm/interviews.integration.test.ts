@@ -11,6 +11,7 @@ import {
   seedEsn,
   seedOpportunity,
   seedPerson,
+  storedRecordVersion,
 } from "@/testing/prisma"
 import { findInterviewsPage } from "@/server/queries/interviews"
 
@@ -215,6 +216,59 @@ describe("createInterview", () => {
     await createInterview(interviewData(opportunityId, { status, outcome: "POSITIF" }))
 
     expect(await prisma.interview.findFirstOrThrow()).toMatchObject({ outcome: expected })
+  })
+})
+
+describe("updateInterview with an expected version", () => {
+  const storedVersion = (id: string) =>
+    storedRecordVersion(prisma.interview.findUniqueOrThrow({ where: { id } }))
+
+  it("refuses an update after an agent wrote the notes without a version", async () => {
+    const id = await seedInterview(await seedOpportunity())
+    const before = await storedVersion(id)
+    await updateInterview(id, { notes: "Rappel mardi" })
+
+    const result = await updateInterview(id, { status: "FAIT" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await prisma.interview.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      notes: "Rappel mardi",
+      status: "PLANIFIE",
+    })
+  })
+
+  it("refuses an update after an agent changed only the correspondents", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+    const id = await seedInterview(await seedOpportunity())
+    const before = await storedVersion(id)
+    await updateInterview(id, { correspondentIds: [idOf(jane)] })
+
+    const result = await updateInterview(id, { status: "FAIT" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await correspondentIdsOf(id)).toEqual([jane.id])
+  })
+
+  it("moves the version when only the correspondents change", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+    const id = await seedInterview(await seedOpportunity())
+    const before = await storedVersion(id)
+
+    await updateInterview(id, { correspondentIds: [idOf(jane)] })
+
+    expect(await storedVersion(id)).not.toBe(before)
+  })
+
+  it("writes when the version is the current one", async () => {
+    const id = await seedInterview(await seedOpportunity())
+    const current = await storedVersion(id)
+
+    const result = await updateInterview(id, { status: "FAIT" }, current)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.interview.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "FAIT",
+    })
   })
 })
 

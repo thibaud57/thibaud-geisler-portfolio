@@ -1,8 +1,17 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import type { TagKind } from "@/generated/prisma/client"
 import { tagIdSchema } from "@/lib/ids"
-import { prisma, resetDatabase, seedTag, sequence, slugsAndOrders, tagIdOf } from "@/testing/prisma"
+import {
+  prisma,
+  resetDatabase,
+  seedTag,
+  sequence,
+  slugsAndOrders,
+  storedRecordVersion,
+  stubNextTransactionCall,
+  tagIdOf,
+} from "@/testing/prisma"
 
 import { createTag, updateTag, type TagWriteData } from "./tags"
 
@@ -158,15 +167,68 @@ describe("updateTag", () => {
     expect(others.map((tag) => tag.updatedAt)).toEqual([next.updatedAt, nuxt.updatedAt])
   })
 
+  it("leaves the rows whose order does not change untouched when a tag moves", async () => {
+    const next = await seedTag({ slug: "next", displayOrder: 1 })
+    await seedTag({ slug: "vue", displayOrder: 2 })
+    const nuxt = tagIdOf(await seedTag({ slug: "nuxt", displayOrder: 3 }))
+    const svelte = await seedTag({ slug: "svelte", displayOrder: 4 })
+
+    await updateTag(nuxt, {}, 2)
+
+    expect(await categorySlugs("FRAMEWORK")).toEqual({
+      slugs: ["next", "nuxt", "vue", "svelte"],
+      orders: sequence(4),
+    })
+    const unmoved = await prisma.tag.findMany({
+      where: { id: { in: [next.id, svelte.id] } },
+      orderBy: { displayOrder: "asc" },
+    })
+    expect(unmoved.map((tag) => tag.updatedAt)).toEqual([next.updatedAt, svelte.updatedAt])
+  })
+
   it("answers not_found when the tag vanished between the read and the write", async () => {
     const vue = await seedTag({ slug: "vue", displayOrder: 1 })
     await prisma.tag.delete({ where: { id: vue.id } })
-    const read = vi.spyOn(prisma.tag, "findUnique").mockResolvedValueOnce(vue)
-    onTestFinished(() => {
-      read.mockRestore()
-    })
+    stubNextTransactionCall("tag", "findUnique", () => Promise.resolve(vue))
 
     const result = await updateTag(tagIdOf(vue), { nameFr: "Vue.js" })
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("updateTag with an expected version", () => {
+  const storedVersion = (id: string) =>
+    storedRecordVersion(prisma.tag.findUniqueOrThrow({ where: { id } }))
+
+  it("refuses an update after an agent wrote the name without a version", async () => {
+    const vue = tagIdOf(await seedTag({ slug: "vue", displayOrder: 1 }))
+    const before = await storedVersion(vue)
+    await updateTag(vue, { nameFr: "Vue.js" })
+
+    const result = await updateTag(vue, { nameEn: "Vue 3" }, 1, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await prisma.tag.findUniqueOrThrow({ where: { id: vue } })).toMatchObject({
+      nameFr: "Vue.js",
+      nameEn: "React",
+    })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const vue = tagIdOf(await seedTag({ slug: "vue", displayOrder: 1 }))
+    const current = await storedVersion(vue)
+
+    const result = await updateTag(vue, { nameEn: "Vue 3" }, 1, current)
+
+    expect(result).toEqual({ ok: true, value: { id: vue, slug: "vue" } })
+    expect(await prisma.tag.findUniqueOrThrow({ where: { id: vue } })).toMatchObject({
+      nameEn: "Vue 3",
+    })
+  })
+
+  it("answers not_found for a tag deleted since the form opened", async () => {
+    const result = await updateTag(UNKNOWN_ID, { nameEn: "Vue 3" }, 1, "2026-01-01T00:00:00.000Z")
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

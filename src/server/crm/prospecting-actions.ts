@@ -13,10 +13,12 @@ import {
   type ProspectingActionId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import type { ProspectingActionInput } from "@/lib/schemas/prospecting-action"
 import { isPrismaError } from "@/lib/server-utils"
 
 import { PersonConflictError, type PersonConflict } from "./person-guards"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 // La date de réponse reste facultative : la règle de statut la pose ou l'efface.
@@ -78,7 +80,7 @@ export async function assertProspectionAllowed(
 ): Promise<void> {
   // Verrouille d'abord l'action : sans cela, un déplacement concurrent vers une autre personne passerait entre ce contrôle et l'écriture.
   if (target.actionId) {
-    await tx.$queryRaw`SELECT id FROM "freelance"."ProspectingAction" WHERE id = ${target.actionId} FOR UPDATE`
+    await lockRow(tx, "ProspectingAction", target.actionId)
   }
   const persons = await tx.$queryRaw<{ optedOutAt: Date | null }[]>`
     SELECT "optedOutAt" FROM "freelance"."Person"
@@ -123,17 +125,34 @@ export async function createProspectingAction(
   }
 }
 
+export function updateProspectingAction(
+  id: ProspectingActionId,
+  patch: ProspectingActionPatch,
+): Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError>>
+export function updateProspectingAction(
+  id: ProspectingActionId,
+  patch: ProspectingActionPatch,
+  expectedVersion: string,
+): Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError | StaleError>>
 export async function updateProspectingAction(
   id: ProspectingActionId,
   patch: ProspectingActionPatch,
-): Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError>> {
+  expectedVersion?: string,
+): Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError | StaleError>> {
   try {
     return await prisma.$transaction(
-      async (tx): Promise<DomainResult<WrittenProspectingAction, ProspectingActionWriteError>> => {
+      async (
+        tx,
+      ): Promise<
+        DomainResult<WrittenProspectingAction, ProspectingActionWriteError | StaleError>
+      > => {
+        await lockRow(tx, "ProspectingAction", id)
         const stored = await tx.prospectingAction.findUnique({
           where: { id },
-          select: { personId: true },
+          select: { personId: true, updatedAt: true },
         })
+        const version = checkRowVersion(stored, expectedVersion)
+        if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
 
         // La garde (ses verrous) précède la lecture du timing : une opposition ou un déplacement concurrent se joue avant elle.

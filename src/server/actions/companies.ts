@@ -4,12 +4,11 @@ import "server-only"
 import { updateTag } from "next/cache"
 
 import { assertNever } from "@/lib/assert-never"
-import type { StaleError } from "@/lib/crm/record-version"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { companyIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { companySchema, type CompanyInput } from "@/lib/schemas/company"
-import { recordVersionSchema } from "@/lib/schemas/record-version"
 import {
   isPrismaError,
   optionalStringField,
@@ -26,6 +25,7 @@ import {
 } from "@/server/crm/companies"
 import { fail, type DomainResult } from "@/server/result"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
   domainFailure,
@@ -75,7 +75,7 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
 const failure = domainFailure<CompanyInput, CompanyFormMessage>
 
 function mapDomainError(
-  error: CompanyFieldsError | StaleError,
+  error: CompanyFieldsError,
   values: CompanyFormState["values"],
 ): DomainFailure<CompanyFormState> {
   switch (error.code) {
@@ -99,8 +99,6 @@ function mapDomainError(
       )
     case "not_found":
       return failure(values, {}, "company_not_found", true)
-    case "stale":
-      return failure(values, {}, "company_stale")
     default:
       return assertNever(error)
   }
@@ -163,20 +161,16 @@ export async function updateCompany(
 ): Promise<CompanyFormState> {
   await getCurrentUser()
 
-  // Absente ou malformée, la version ne peut prouver que la fiche est celle qu'on a ouverte : même refus qu'une version dépassée.
-  const version = recordVersionSchema.safeParse(formData.get("version"))
-
   return saveCompany(
     "updateCompany",
     { success: "company:updated", failure: "company:update_failed" },
     formData,
-    async (data) => {
+    withFormVersion(formData, async (data: CompanyInput, version) => {
       // Un id invalide ne désigne aucune fiche : même réponse qu'une entreprise supprimée, sous l'instrumentation de l'action.
       const parsedId = companyIdSchema.safeParse(id)
       if (!parsedId.success) return fail({ code: "not_found" })
-      if (!version.success) return fail({ code: "stale" })
-      return updateCompanyRecord(parsedId.data, { kind: "fields", fields: data }, version.data)
-    },
+      return updateCompanyRecord(parsedId.data, { kind: "fields", fields: data }, version)
+    }),
   )
 }
 

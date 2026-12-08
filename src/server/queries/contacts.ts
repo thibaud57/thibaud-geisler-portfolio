@@ -3,6 +3,7 @@ import "server-only"
 import type { ContactStatus, ContactType, Prisma } from "@/generated/prisma/client"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import { contactVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
 import {
   flattenPerson,
@@ -26,6 +27,8 @@ export type ContactRecord = FlatPerson & {
   id: string
   types: readonly ContactType[]
   status: ContactStatus
+  // `contactVersion` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
+  version: string
   hasLeadRole: boolean
 }
 
@@ -37,6 +40,7 @@ function toContactRecord(row: ContactRow): ContactRecord {
     ...flattenPerson(row.person),
     types: row.types,
     status: row.status,
+    version: contactVersion(row),
     hasLeadRole: row.person.lead !== null,
   }
 }

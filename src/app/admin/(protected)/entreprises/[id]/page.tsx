@@ -15,7 +15,6 @@ import {
 import { COMPANY_PAGE_SKELETON } from "@/components/features/admin/companies/company-table-widths"
 import { COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
 import { COMPANY_SECTION_TITLES, companyOpportunities, isOwnerCompany } from "@/lib/crm/companies"
-import { companyVersion } from "@/lib/crm/record-version"
 import { toLeadLink } from "@/lib/crm/leads"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
 import { findCompanyByIdForAdmin } from "@/server/queries/companies"
@@ -30,7 +29,6 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
     findLeadsOfCompany(id),
   ])
   if (!company) notFound()
-  const version = companyVersion(company)
 
   return (
     <AdminFormContent
@@ -38,7 +36,6 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
     >
       <CompanyForm
         company={company}
-        version={version}
         logoAssets={logoAssets}
         // La société du propriétaire n'a pas de pré-remplissage : les outils refusent d'écrire son entité légale.
         legalEntityAction={

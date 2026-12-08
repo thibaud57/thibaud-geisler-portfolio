@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { weeklyReviewIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { recordFromKeys } from "@/lib/record-from-keys"
 import {
   closingFridayField,
@@ -24,6 +25,7 @@ import {
   type WrittenWeeklyReview,
 } from "@/server/crm/weekly-reviews"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   deleteEntity,
@@ -80,7 +82,7 @@ function saveReview(
   formData: FormData,
   persist: (
     data: WeeklyReviewInput,
-  ) => Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError>>,
+  ) => Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError | StaleError>>,
 ): Promise<WeeklyReviewFormState> {
   const values = collectValues(formData)
 
@@ -88,7 +90,7 @@ function saveReview(
     WeeklyReviewInput,
     WeeklyReviewFormState,
     WrittenWeeklyReview,
-    WeeklyReviewWriteError
+    WeeklyReviewWriteError | StaleError
   >({
     actionName,
     events,
@@ -137,7 +139,9 @@ export async function updateWeeklyReview(
     "updateWeeklyReview",
     { success: "weekly_review:updated", failure: "weekly_review:update_failed" },
     formData,
-    (data) => updateWeeklyReviewRecord(id, data),
+    withFormVersion(formData, (data: WeeklyReviewInput, version) =>
+      updateWeeklyReviewRecord(id, data, version),
+    ),
   )
 }
 

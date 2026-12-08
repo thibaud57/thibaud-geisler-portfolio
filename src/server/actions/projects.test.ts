@@ -34,12 +34,15 @@ import { fail, ok } from "@/server/result"
 import { createProject, deleteProject, reorderProjects, updateProject } from "./projects"
 import { initialProjectFormState } from "./projects.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 function buildFormData(
   overrides: Record<string, string> = {},
   options: { formats?: string[]; tagIds?: string[] } = {},
 ): FormData {
   const data = new FormData()
   const base = {
+    version: VERSION,
     slug: "mon-projet",
     titleFr: "Mon projet",
     titleEn: "My project",
@@ -224,7 +227,12 @@ describe("updateProject", () => {
     )
 
     expect(state.ok).toBe(true)
-    expect(updateProjectRecord).toHaveBeenCalledWith(PROJECT_ID, objectMatch({ slug: "autre" }), 3)
+    expect(updateProjectRecord).toHaveBeenCalledWith(
+      PROJECT_ID,
+      objectMatch({ slug: "autre" }),
+      3,
+      VERSION,
+    )
     expectProjectsInvalidated()
   })
 
@@ -238,6 +246,33 @@ describe("updateProject", () => {
     expect(state.values?.titleFr).toBe("Mon projet")
     expect(updateCacheTag).toHaveBeenCalledWith("projects")
   })
+
+  it("answers record_stale, keeps the typed values and does not invalidate when the project changed since the form opened", async () => {
+    vi.mocked(updateProjectRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateProject("p1", initialProjectFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.titleFr).toBe("Mon projet")
+    expect(updateCacheTag).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateProject("p1", initialProjectFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateProjectRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("answers project_not_found for an unreadable id without calling the domain", async () => {
     const state = await updateProject("  ", initialProjectFormState, buildFormData())
@@ -299,15 +334,14 @@ describe.each([
 describe("deleteProject", () => {
   it("renumbers the remaining sequence inside the same transaction", async () => {
     vi.mocked(prisma.project.delete).mockResolvedValueOnce({} as never)
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p-a" }, { id: "p-c" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      { id: "p-a", displayOrder: 1 },
+      { id: "p-c", displayOrder: 3 },
+    ] as never)
 
     await deleteProject("p-b")
 
-    expect(prisma.project.update).toHaveBeenNthCalledWith(1, {
-      where: { id: "p-a" },
-      data: { displayOrder: 1 },
-    })
-    expect(prisma.project.update).toHaveBeenNthCalledWith(2, {
+    expect(prisma.project.update).toHaveBeenCalledExactlyOnceWith({
       where: { id: "p-c" },
       data: { displayOrder: 2 },
     })
@@ -334,7 +368,7 @@ describe("project deleted since the screen loaded", () => {
   })
 
   it("answers a delete with unknown_error when the renumbering failed and the project remains", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p2" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p2", displayOrder: 5 }] as never)
     vi.mocked(prisma.project.update).mockRejectedValueOnce({ code: "P2025" })
     vi.mocked(prisma.project.count).mockResolvedValueOnce(1)
 
@@ -353,7 +387,10 @@ describe("reorderProjects", () => {
   })
 
   it("rejects a list that does not exactly cover the full set of projects", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p1" }, { id: "p2" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      { id: "p1", displayOrder: 1 },
+      { id: "p2", displayOrder: 2 },
+    ] as never)
 
     const state = await reorderProjects(["p1", "p3"])
 
@@ -362,7 +399,10 @@ describe("reorderProjects", () => {
   })
 
   it("rewrites displayOrder from 1 in the received order, inside a transaction, then invalidates the caches", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p1" }, { id: "p2" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      { id: "p1", displayOrder: 1 },
+      { id: "p2", displayOrder: 2 },
+    ] as never)
     vi.mocked(prisma.$transaction).mockResolvedValueOnce([] as never)
 
     const state = await reorderProjects(["p2", "p1"])

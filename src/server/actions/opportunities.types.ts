@@ -1,11 +1,14 @@
 import { INITIAL_FORM_STATE, type FormActionState, type SettledFormState } from "@/lib/form-state"
+import type { RecordStaleMessage } from "@/lib/record-version"
 import type { OpportunityInput } from "@/lib/schemas/opportunity"
 
 export type OpportunityFormMessage =
   | "intermediary_not_esn"
+  | "intermediary_has_esn_interviews"
   | "company_not_found"
   | "referrer_not_found"
   | "opportunity_not_found"
+  | RecordStaleMessage
   | "unknown_error"
 
 export type OpportunityFormState = FormActionState<OpportunityInput, OpportunityFormMessage>

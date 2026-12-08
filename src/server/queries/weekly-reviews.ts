@@ -4,12 +4,15 @@ import type { Prisma } from "@/generated/prisma/client"
 import { plannedCallWhere } from "@/lib/crm/prospecting-action-status"
 import { zonedDayStartOf } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
+import { withVersion } from "@/lib/record-version"
 import type { CounterSources } from "@/lib/crm/review-counters"
 import type { PageQuery } from "@/server/queries/persons"
 
 // Sans 'use cache', comme les autres lectures admin : l'administration relit la base juste après ses mutations.
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
 export async function findAllWeeklyReviewsForAdmin() {
-  return prisma.weeklyReview.findMany({ orderBy: { closingFriday: "desc" } })
+  const rows = await prisma.weeklyReview.findMany({ orderBy: { closingFriday: "desc" } })
+  return rows.map(withVersion)
 }
 
 export type AdminWeeklyReview = Awaited<ReturnType<typeof findAllWeeklyReviewsForAdmin>>[number]

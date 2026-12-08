@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { AssetField } from "@/components/features/admin/assets/AssetField"
@@ -13,13 +13,17 @@ import { LocalizedTabsCard } from "@/components/features/admin/form/LocalizedTab
 import { MarkdownEditorField } from "@/components/features/admin/form/MarkdownEditorField"
 import { ClientMetaFields } from "@/components/features/admin/projects/ClientMetaFields"
 import { ProjectTagsField } from "@/components/features/admin/projects/ProjectTagsField"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { FormField } from "@/components/ui/form-field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import type { ProjectType } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_PROJECTS_PATH } from "@/lib/admin/routes"
 import { requireOption } from "@/lib/is-one-of"
 import {
@@ -34,7 +38,7 @@ import {
   PROJECT_TYPES,
 } from "@/lib/projects"
 import { createProject, updateProject } from "@/server/actions/projects"
-import { initialProjectFormState } from "@/server/actions/projects.types"
+import { initialProjectFormState, type ProjectFormState } from "@/server/actions/projects.types"
 import type { AssetEntry } from "@/server/queries/assets"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminProjectDetail } from "@/server/queries/projects"
@@ -48,11 +52,40 @@ interface Props {
   defaultDisplayOrder: number
 }
 
-export function ProjectForm({ project, tags, companies, coverAssets, defaultDisplayOrder }: Props) {
+export function ProjectForm({ project, ...rest }: Props) {
   const router = useRouter()
+
+  return (
+    <RecordFormShell
+      action={project ? updateProject.bind(null, project.id) : createProject}
+      initialState={initialProjectFormState}
+      record={project}
+      feedback={{
+        saved: project ? "Projet mis à jour" : "Projet créé",
+        onSaved: () => {
+          router.push(ADMIN_PROJECTS_PATH)
+        },
+        gone: { code: "project_not_found", toast: "Ce projet a été supprimé" },
+      }}
+    >
+      {(form) => <ProjectFormBody project={project} {...form} {...rest} />}
+    </RecordFormShell>
+  )
+}
+
+interface BodyProps extends Props, RecordFormRender<ProjectFormState> {}
+
+function ProjectFormBody({
+  project,
+  tags,
+  companies,
+  coverAssets,
+  defaultDisplayOrder,
+  state,
+  formAction,
+  pending,
+}: BodyProps) {
   const formId = useId()
-  const action = project ? updateProject.bind(null, project.id) : createProject
-  const [state, formAction, pending] = useActionState(action, initialProjectFormState)
   const handleSubmit = useFormActionSubmit(formAction)
 
   const [type, setType] = useState<ProjectType>(project?.type ?? "CLIENT")
@@ -64,14 +97,6 @@ export function ProjectForm({ project, tags, companies, coverAssets, defaultDisp
   const [caseStudyMarkdownFr, setCaseStudyMarkdownFr] = useState(project?.caseStudyMarkdownFr ?? "")
   const [caseStudyMarkdownEn, setCaseStudyMarkdownEn] = useState(project?.caseStudyMarkdownEn ?? "")
 
-  useSaveFeedback(state, {
-    saved: project ? "Projet mis à jour" : "Projet créé",
-    onSaved: () => {
-      router.push(ADMIN_PROJECTS_PATH)
-    },
-    gone: { code: "project_not_found", toast: "Ce projet a été supprimé" },
-  })
-
   return (
     <FormPage
       title={project ? project.titleFr : "Nouveau projet"}
@@ -80,6 +105,8 @@ export function ProjectForm({ project, tags, companies, coverAssets, defaultDisp
       onSubmit={handleSubmit}
       main={
         <>
+          <RecordVersionField record={project} />
+
           <FormCard title={PROJECT_SECTION_TITLES.identity} columns={2}>
             <FieldInput
               id={`${formId}-titleFr`}

@@ -6,7 +6,14 @@ import type { Prisma } from "@/generated/prisma/client"
 import { ADMIN_PROJECTS_PATH, ADMIN_TAGS_PATH } from "@/lib/admin/routes"
 import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { computeIdsAtPosition, renumberEntities } from "@/lib/reorder"
+import { projectVersion, type StaleError } from "@/lib/record-version"
+import {
+  computeIdsAtPosition,
+  currentOrdersOf,
+  idsOf,
+  renumberEntities,
+  type CurrentOrders,
+} from "@/lib/reorder"
 import type { ProjectInput } from "@/lib/schemas/project"
 import {
   isPrismaError,
@@ -15,6 +22,7 @@ import {
   rowExists,
   violatedConstraint,
 } from "@/lib/server-utils"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type ProjectWriteData = Omit<ProjectInput, "displayOrder">
@@ -35,7 +43,7 @@ export interface ProjectSummary {
   titleFr: string
 }
 
-export type ProjectWriteResult = DomainResult<ProjectSummary, ProjectWriteError>
+type ProjectWriteResult = DomainResult<ProjectSummary, ProjectWriteError>
 
 const SUMMARY_SELECT = { id: true, slug: true, titleFr: true } as const
 
@@ -74,24 +82,26 @@ function splitFields({
   return { project, meta: { companyId, workMode, contractStatus, teamSize, deliverablesCount } }
 }
 
-export async function findAllProjectIds(
+export async function findAllProjectOrders(
   projectClient: Prisma.TransactionClient["project"] = prisma.project,
-): Promise<string[]> {
+): Promise<CurrentOrders> {
   const projects = await projectClient.findMany({
     orderBy: { displayOrder: "asc" },
-    select: { id: true },
+    select: { id: true, displayOrder: true },
   })
-  return projects.map((project) => project.id)
+  return currentOrdersOf(projects)
 }
 
 export function renumberProjects(
   projectClient: Prisma.TransactionClient["project"],
   orderedIds: readonly string[],
+  currentOrders: CurrentOrders,
   edited?: { id: string; data: ProjectFields },
 ) {
   return renumberEntities(
     (id, data) => projectClient.update({ where: { id }, data }),
     orderedIds,
+    currentOrders,
     edited,
   )
 }
@@ -145,9 +155,13 @@ export async function createProject(
         select: SUMMARY_SELECT,
       })
       if (position !== undefined) {
-        const existingIds = await findAllProjectIds(tx.project)
+        const orders = await findAllProjectOrders(tx.project)
         await Promise.all(
-          renumberProjects(tx.project, computeIdsAtPosition(existingIds, row.id, position)),
+          renumberProjects(
+            tx.project,
+            computeIdsAtPosition(idsOf(orders), row.id, position),
+            orders,
+          ),
         )
       }
 
@@ -168,59 +182,83 @@ async function writeUpdate(
   id: ProjectId,
   patch: ProjectPatch,
   position: number | undefined,
-): Promise<ProjectWriteResult> {
-  return prisma.$transaction(async (tx) => {
-    const current = await tx.project.findUnique({
-      where: { id },
-      select: { ...SUMMARY_SELECT, startedAt: true, endedAt: true },
-    })
-    if (!current) return fail({ code: "not_found" })
+  expectedVersion: string | undefined,
+): Promise<DomainResult<ProjectSummary, ProjectWriteError | StaleError>> {
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<ProjectSummary, ProjectWriteError | StaleError>> => {
+      await lockRow(tx, "Project", id)
+      const current = await tx.project.findUnique({
+        where: { id },
+        select: {
+          ...SUMMARY_SELECT,
+          startedAt: true,
+          endedAt: true,
+          updatedAt: true,
+          clientMeta: { select: { updatedAt: true } },
+        },
+      })
+      const version = checkRowVersion(current, expectedVersion, projectVersion)
+      if (!version.ok) return version
+      if (!current) return fail({ code: "not_found" })
 
-    // Dates telles que la base les portera : le patch par-dessus le stocké.
-    const startedAt = patch.startedAt === undefined ? current.startedAt : patch.startedAt
-    const endedAt = patch.endedAt === undefined ? current.endedAt : patch.endedAt
-    if (datesOutOfOrder(startedAt, endedAt)) return fail({ code: "dates_out_of_order" })
+      // Dates telles que la base les portera : le patch par-dessus le stocké.
+      const startedAt = patch.startedAt === undefined ? current.startedAt : patch.startedAt
+      const endedAt = patch.endedAt === undefined ? current.endedAt : patch.endedAt
+      if (datesOutOfOrder(startedAt, endedAt)) return fail({ code: "dates_out_of_order" })
 
-    const { project, meta } = splitFields(patch)
-    if (position === undefined) {
-      // Sans position, pas de renumérotation : elle bumperait `updatedAt` des voisins.
-      // updatedAt explicite : Prisma saute un update vide, et un patch de tags ou de ClientMeta seul garderait l'ancienne date de la page publique.
-      await tx.project.update({ where: { id }, data: { ...project, updatedAt: new Date() } })
-    } else {
-      const existingIds = await findAllProjectIds(tx.project)
-      await Promise.all(
-        renumberProjects(tx.project, computeIdsAtPosition(existingIds, id, position), {
-          id,
-          data: project,
-        }),
-      )
-    }
+      const { project, meta } = splitFields(patch)
+      if (position === undefined) {
+        // Sans position, pas de renumérotation : elle bumperait `updatedAt` des voisins.
+        // updatedAt explicite : Prisma saute un update vide, et un patch de tags ou de ClientMeta seul garderait l'ancienne date de la page publique.
+        await tx.project.update({ where: { id }, data: { ...project, updatedAt: new Date() } })
+      } else {
+        const orders = await findAllProjectOrders(tx.project)
+        await Promise.all(
+          renumberProjects(tx.project, computeIdsAtPosition(idsOf(orders), id, position), orders, {
+            id,
+            data: project,
+          }),
+        )
+      }
 
-    // Tout projet a son ClientMeta (invariant du domaine) : mise à jour sans upsert.
-    if (Object.values<unknown>(meta).some((value) => value !== undefined)) {
-      await tx.clientMeta.update({ where: { projectId: id }, data: meta })
-    }
+      // Tout projet a son ClientMeta (invariant du domaine) : mise à jour sans upsert.
+      if (Object.values<unknown>(meta).some((value) => value !== undefined)) {
+        await tx.clientMeta.update({ where: { projectId: id }, data: meta })
+      }
 
-    if (patch.tagIds !== undefined) {
-      await tx.projectTag.deleteMany({ where: { projectId: id } })
-      if (patch.tagIds.length > 0) await replaceProjectTags(tx, id, patch.tagIds)
-    }
+      if (patch.tagIds !== undefined) {
+        await tx.projectTag.deleteMany({ where: { projectId: id } })
+        if (patch.tagIds.length > 0) await replaceProjectTags(tx, id, patch.tagIds)
+      }
 
-    return ok({
-      id,
-      slug: patch.slug ?? current.slug,
-      titleFr: patch.titleFr ?? current.titleFr,
-    })
-  })
+      return ok({
+        id,
+        slug: patch.slug ?? current.slug,
+        titleFr: patch.titleFr ?? current.titleFr,
+      })
+    },
+  )
 }
 
+export function updateProject(
+  id: ProjectId,
+  patch: ProjectPatch,
+  position?: number,
+): Promise<DomainResult<ProjectSummary, ProjectWriteError>>
+export function updateProject(
+  id: ProjectId,
+  patch: ProjectPatch,
+  position: number | undefined,
+  expectedVersion: string,
+): Promise<DomainResult<ProjectSummary, ProjectWriteError | StaleError>>
 export async function updateProject(
   id: ProjectId,
   patch: ProjectPatch,
   position?: number,
-): Promise<ProjectWriteResult> {
+  expectedVersion?: string,
+): Promise<DomainResult<ProjectSummary, ProjectWriteError | StaleError>> {
   try {
-    return await writeUpdate(id, patch, position)
+    return await writeUpdate(id, patch, position, expectedVersion)
   } catch (err) {
     const error = toDomainError(err)
     if (error) return fail(error)

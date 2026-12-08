@@ -6,6 +6,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { interviewIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { interviewSchema, type InterviewInput } from "@/lib/schemas/interview"
 import { rowExists, stringField, stringValues } from "@/lib/server-utils"
 import {
@@ -17,6 +18,7 @@ import {
 import { revalidatePersonLists } from "@/server/crm/person-guards"
 import type { DomainResult } from "@/server/result"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   deleteEntity,
@@ -101,11 +103,18 @@ function saveInterview(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: InterviewInput) => Promise<DomainResult<WrittenInterview, InterviewFieldsError>>,
+  persist: (
+    data: InterviewInput,
+  ) => Promise<DomainResult<WrittenInterview, InterviewFieldsError | StaleError>>,
 ): Promise<InterviewFormState> {
   const values = collectValues(formData)
 
-  return saveEntity<InterviewInput, InterviewFormState, WrittenInterview, InterviewFieldsError>({
+  return saveEntity<
+    InterviewInput,
+    InterviewFormState,
+    WrittenInterview,
+    InterviewFieldsError | StaleError
+  >({
     actionName,
     events,
     schema: interviewSchema,
@@ -154,7 +163,9 @@ export async function updateInterview(
     "updateInterview",
     { success: "interview:updated", failure: "interview:update_failed" },
     formData,
-    (data) => updateInterviewRecord(interviewId, data),
+    withFormVersion(formData, (data: InterviewInput, version) =>
+      updateInterviewRecord(interviewId, data, version),
+    ),
   )
 }
 
