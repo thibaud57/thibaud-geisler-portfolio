@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.1...v2.12.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* un formulaire de l'admin ne remplace plus une fiche modifiée entre-temps par un agent ([#310](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/310)) ([a0bbb22](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/a0bbb22050a236da4a5ef5978d8ab7af6c38b184))
+
 ## [2.12.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.0...v2.12.1) (2026-12-04)
 
 
