@@ -420,7 +420,7 @@ Le fichier réel est la source de vérité. Points imposés par la stack : `"typ
 
 ## compose.override.yaml et ci.yml
 
-Le Postgres de dev local est le seul endroit où une contrainte de version entre dans les compose : `postgres:18-alpine`, volume monté sur `/var/lib/postgresql`. Topologie, profils, healthcheck : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement. Structure de `ci.yml` (agrégateur `changes` → `quality` → `ci` imposé par le required check de branch protection) : `.claude/rules/github-actions/workflows.md`.
+Le Postgres de dev local est le seul endroit où une contrainte de version entre dans les compose : `postgres:18-alpine`, volume monté sur `/var/lib/postgresql`. Topologie, profils, healthcheck : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement.
 
 ## Post-Install / Setup
 
