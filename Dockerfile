@@ -5,7 +5,7 @@
 # version exacte de pnpm (onFail: download). Pas de Corepack, retiré de Node à partir de la 25.
 # Pas de libc6-compat : sharp et les moteurs Prisma publient des binaires musl.
 # =============================================================================
-FROM node:26.13.0-alpine AS base
+FROM node:26.13.1-alpine AS base
 WORKDIR /app
 RUN npm install -g pnpm@12
 
