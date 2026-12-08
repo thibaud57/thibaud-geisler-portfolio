@@ -444,12 +444,12 @@ describe("updateCompany", () => {
     )
   })
 
-  it("answers company_stale when the domain finds the record version changed", async () => {
+  it("answers record_stale when the domain finds the record version changed", async () => {
     vi.mocked(updateCompanyRecord).mockResolvedValueOnce(fail({ code: "stale" }))
 
     const state = await updateCompany("c1", initialCompanyFormState, buildFormData())
 
-    expect(state).toMatchObject({ ok: false, message: "company_stale" })
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
     expect(state.values?.name).toBe("Acme")
     expect(updateTag).not.toHaveBeenCalled()
   })
@@ -458,7 +458,7 @@ describe("updateCompany", () => {
     ["absent", undefined],
     ["malformed", "yesterday"],
   ])(
-    "answers company_stale without calling the domain when the version is %s",
+    "answers record_stale without calling the domain when the version is %s",
     async (_label, version) => {
       const formData = buildFormData()
       formData.delete("version")
@@ -466,7 +466,7 @@ describe("updateCompany", () => {
 
       const state = await updateCompany("c1", initialCompanyFormState, formData)
 
-      expect(state).toMatchObject({ ok: false, message: "company_stale" })
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
       expect(updateCompanyRecord).not.toHaveBeenCalled()
     },
   )

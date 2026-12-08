@@ -42,7 +42,10 @@ import { fail, ok } from "@/server/result"
 import { createContact, deleteContact, findLeadForContactAttach, updateContact } from "./contacts"
 import { initialContactFormState } from "./contacts.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   name: "Jane Doe",
   jobRole: NONE_VALUE,
   zone: NONE_VALUE,
@@ -314,8 +317,35 @@ describe("updateContact", () => {
     expect(updateContactRecord).toHaveBeenCalledWith(
       personIdSchema.parse("p1"),
       objectMatch({ email: "jane.doe@example.com", types: ["COLLEGUE"], status: "INACTIF" }),
+      VERSION,
     )
   })
+
+  it("answers record_stale when the domain finds the record version changed", async () => {
+    vi.mocked(updateContactRecord).mockResolvedValue(fail({ code: "stale" }))
+
+    const state = await updateContact("p1", initialContactFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateContact("p1", initialContactFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(updateContactRecord).not.toHaveBeenCalled()
+    },
+  )
 
   it("names the lead role when the new identity belongs to a lead-only person", async () => {
     vi.mocked(updateContactRecord).mockResolvedValue(

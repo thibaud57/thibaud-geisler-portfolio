@@ -3,7 +3,7 @@ import "server-only"
 import type { CompanyType, LegalForm, Prisma } from "@/generated/prisma/client"
 import { companyFields, isOwnerCompany } from "@/lib/crm/companies"
 import { DEFAULT_CURRENCY, isFrenchCountry } from "@/lib/crm/legal-entities"
-import { companyVersion, type StaleError } from "@/lib/crm/record-version"
+import { companyVersion, type StaleError } from "@/lib/record-version"
 import type { CompanyId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
@@ -20,6 +20,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { revalidatePersonLists } from "./person-guards"
+import { checkRecordVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type LegalEntityKey = Extract<keyof CompanyInput, `legalEntity${string}`>
@@ -307,16 +308,7 @@ async function resolveDetails(
   return resolveDetailsSection(company.details, section)
 }
 
-// Sérialise les écritures d'une entreprise : la version relue ne change plus avant l'écriture qui la suit.
-const lockCompany = (tx: Tx, id: CompanyId): Promise<unknown> =>
-  tx.$queryRaw`SELECT id FROM "freelance"."Company" WHERE id = ${id} FOR UPDATE`
-
-// Version lue à l'ouverture du formulaire : relue dans la transaction, une différence refuse l'écriture (un agent a écrit entre-temps).
-async function checkVersion(
-  tx: Tx,
-  id: CompanyId,
-  expected: string,
-): Promise<DomainResult<true, { code: "not_found" } | StaleError>> {
+async function readCompanyVersion(tx: Tx, id: CompanyId): Promise<string | null> {
   const current = await tx.company.findUnique({
     where: { id },
     select: {
@@ -324,8 +316,7 @@ async function checkVersion(
       legalEntity: { select: { updatedAt: true, address: { select: { updatedAt: true } } } },
     },
   })
-  if (!current) return fail({ code: "not_found" })
-  return companyVersion(current) === expected ? ok(true) : fail({ code: "stale" })
+  return current ? companyVersion(current) : null
 }
 
 export function updateCompany(
@@ -356,9 +347,9 @@ export async function updateCompany(
 
   try {
     return await prisma.$transaction(async (tx) => {
-      await lockCompany(tx, id)
+      await lockRow(tx, "Company", id)
       if (expectedVersion !== undefined) {
-        const version = await checkVersion(tx, id, expectedVersion)
+        const version = checkRecordVersion(await readCompanyVersion(tx, id), expectedVersion)
         if (!version.ok) return version
       }
       if (patch.kind === "fields") return writeFields(tx, id, patch.fields, options)

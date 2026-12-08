@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { computeIdsAtPosition, computeReorderedIds, removeId } from "./reorder"
+import {
+  computeIdsAtPosition,
+  computeReorderedIds,
+  currentOrdersOf,
+  idsOf,
+  removeId,
+  renumberEntities,
+} from "./reorder"
 
 describe("computeReorderedIds", () => {
   it("moves the dragged id forward to the target's position, shifting the rest back", () => {
@@ -77,5 +84,68 @@ describe("removeId", () => {
     const result = removeId(["a", "b", "c"], "b")
 
     expect(result).toEqual(["a", "c"])
+  })
+})
+
+describe("idsOf", () => {
+  it("lists the ids in display order", () => {
+    const orders = currentOrdersOf([
+      { id: "b", displayOrder: 1 },
+      { id: "a", displayOrder: 2 },
+    ])
+
+    const ids = idsOf(orders)
+
+    expect(ids).toEqual(["b", "a"])
+  })
+})
+
+describe("renumberEntities", () => {
+  const update = (id: string, data: object) => ({ id, data })
+
+  it("leaves the rows whose order does not change untouched", () => {
+    const orders = currentOrdersOf([
+      { id: "a", displayOrder: 1 },
+      { id: "b", displayOrder: 2 },
+      { id: "c", displayOrder: 3 },
+    ])
+
+    const result = renumberEntities(update, ["a", "c", "b"], orders)
+
+    expect(result).toEqual([
+      { id: "c", data: { displayOrder: 2 } },
+      { id: "b", data: { displayOrder: 3 } },
+    ])
+  })
+
+  it("closes a gap in the stored sequence", () => {
+    const orders = currentOrdersOf([
+      { id: "a", displayOrder: 1 },
+      { id: "b", displayOrder: 3 },
+    ])
+
+    const result = renumberEntities(update, ["a", "b"], orders)
+
+    expect(result).toEqual([{ id: "b", data: { displayOrder: 2 } }])
+  })
+
+  it("always writes the edited row, with its fields and its position", () => {
+    const orders = currentOrdersOf([
+      { id: "a", displayOrder: 1 },
+      { id: "b", displayOrder: 2 },
+    ])
+
+    const result = renumberEntities(update, ["a", "b"], orders, {
+      id: "b",
+      data: { title: "B" },
+    })
+
+    expect(result).toEqual([{ id: "b", data: { title: "B", displayOrder: 2 } }])
+  })
+
+  it("writes a row absent from the stored orders", () => {
+    const result = renumberEntities(update, ["a"], currentOrdersOf([]))
+
+    expect(result).toEqual([{ id: "a", data: { displayOrder: 1 } }])
   })
 })

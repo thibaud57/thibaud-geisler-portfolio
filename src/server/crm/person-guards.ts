@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin/routes"
 import { isOptOutOver } from "@/lib/crm/person-retention"
 import type { PersonId } from "@/lib/ids"
+import { personRoleVersion } from "@/lib/record-version"
 
 export type IdentityField = "email" | "linkedinUrl"
 
@@ -123,6 +124,21 @@ export function lockPerson(
   personId: PersonId,
 ): Promise<{ optedOutAt: Date | null }[]> {
   return tx.$queryRaw`SELECT "optedOutAt" FROM "freelance"."Person" WHERE id = ${personId} FOR UPDATE`
+}
+
+// La version relue sous le verrou de la personne ne change plus avant l'écriture qui suit.
+export async function readRoleVersion(
+  tx: Prisma.TransactionClient,
+  personId: PersonId,
+  role: PersonRole,
+): Promise<string | null> {
+  await lockPerson(tx, personId)
+  const select = { updatedAt: true, person: { select: { updatedAt: true } } } as const
+  const current =
+    role === "lead"
+      ? await tx.lead.findUnique({ where: { personId }, select })
+      : await tx.contact.findUnique({ where: { personId }, select })
+  return current && personRoleVersion(current)
 }
 
 export async function findOptedOutAt(

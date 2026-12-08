@@ -11,6 +11,7 @@ export const signalsInclude = {
     occurredOn: true,
     content: true,
     sourceUrl: true,
+    updatedAt: true,
   },
   orderBy: [{ occurredOn: "desc" }, { id: "asc" }],
 } satisfies Prisma.SignalFindManyArgs
@@ -28,7 +29,6 @@ export function findSignalById(id: string) {
     select: {
       ...signalsInclude.select,
       createdAt: true,
-      updatedAt: true,
       ...signalTargetSelect,
     },
   })
@@ -47,7 +47,7 @@ export async function findSignalsPage(
   const [rows, total] = await prisma.$transaction([
     prisma.signal.findMany({
       ...page,
-      select: { ...signalsInclude.select, updatedAt: true, ...signalTargetSelect },
+      select: { ...signalsInclude.select, ...signalTargetSelect },
     }),
     prisma.signal.count({ where: page.where }),
   ])

@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { CompanyCombobox } from "@/components/features/admin/form/CompanyCombobox"
@@ -12,10 +12,14 @@ import { MonthField } from "@/components/features/admin/opportunities/MonthField
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
 import { NumberField } from "@/components/features/admin/form/NumberField"
 import { PersonCombobox } from "@/components/features/admin/form/PersonCombobox"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { ZoneSelect } from "@/components/features/admin/form/ZoneSelect"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
 import { isEsn } from "@/lib/crm/companies"
 import { OPPORTUNITY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
@@ -39,7 +43,10 @@ import {
 import { NONE_LABEL } from "@/lib/schemas/none-value"
 import { DAYS_PER_WEEK, ON_SITE_DAYS, OPPORTUNITY_STATUSES } from "@/lib/schemas/opportunity"
 import { createOpportunity, updateOpportunity } from "@/server/actions/opportunities"
-import { initialOpportunityFormState } from "@/server/actions/opportunities.types"
+import {
+  initialOpportunityFormState,
+  type OpportunityFormState,
+} from "@/server/actions/opportunities.types"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminOpportunity } from "@/server/queries/opportunities"
 import type { PersonOption } from "@/server/queries/persons"
@@ -56,17 +63,40 @@ interface Props {
   relatedCards?: React.ReactNode
 }
 
-export function OpportunityForm({
+export function OpportunityForm({ opportunity, ...rest }: Props) {
+  const router = useRouter()
+
+  return (
+    <RecordFormShell
+      action={opportunity ? updateOpportunity.bind(null, opportunity.id) : createOpportunity}
+      initialState={initialOpportunityFormState}
+      record={opportunity}
+      feedback={{
+        saved: opportunity ? "Opportunité mise à jour" : "Opportunité créée",
+        onSaved: () => {
+          router.push(ADMIN_OPPORTUNITIES_PATH)
+        },
+        gone: { code: "opportunity_not_found", toast: "Cette opportunité a été supprimée" },
+      }}
+    >
+      {(form) => <OpportunityFormBody opportunity={opportunity} {...form} {...rest} />}
+    </RecordFormShell>
+  )
+}
+
+interface BodyProps extends Props, RecordFormRender<OpportunityFormState> {}
+
+function OpportunityFormBody({
   opportunity,
   referrerOptions,
   companyOptions,
   defaultReferrerId,
   relatedCards,
-}: Props) {
-  const router = useRouter()
+  state,
+  formAction,
+  pending,
+}: BodyProps) {
   const formId = useId()
-  const action = opportunity ? updateOpportunity.bind(null, opportunity.id) : createOpportunity
-  const [state, formAction, pending] = useActionState(action, initialOpportunityFormState)
   const handleSubmit = useFormActionSubmit(formAction)
 
   const [referrerId, setReferrerId] = useState<string | null>(
@@ -80,14 +110,6 @@ export function OpportunityForm({
   const [details, setDetails] = useState(
     opportunity ? (opportunity.details ?? "") : OPPORTUNITY_DETAILS_TEMPLATE,
   )
-
-  useSaveFeedback(state, {
-    saved: opportunity ? "Opportunité mise à jour" : "Opportunité créée",
-    onSaved: () => {
-      router.push(ADMIN_OPPORTUNITIES_PATH)
-    },
-    gone: { code: "opportunity_not_found", toast: "Cette opportunité a été supprimée" },
-  })
 
   // L'ESN déjà reliée peut ne plus en être une (type changé) : elle reste dans les choix pour garder son nom affiché.
   const esnOptions = companyOptions.filter(
@@ -113,6 +135,8 @@ export function OpportunityForm({
       onSubmit={handleSubmit}
       main={
         <>
+          <RecordVersionField record={opportunity} />
+
           <FormCard title={OPPORTUNITY_SECTION_TITLES.opportunity} columns={2}>
             <div className="sm:col-span-2">
               <FieldInput

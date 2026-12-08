@@ -9,6 +9,7 @@ import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { OptionalDateField } from "@/components/features/admin/form/OptionalDateField"
 import { PersonCombobox } from "@/components/features/admin/form/PersonCombobox"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
@@ -147,6 +148,8 @@ function ProspectingActionForm({
       pending={pending}
       onSubmit={handleSubmit}
     >
+      <RecordVersionField record={action} />
+
       <FieldInput
         id={`${formId}-title`}
         name="title"

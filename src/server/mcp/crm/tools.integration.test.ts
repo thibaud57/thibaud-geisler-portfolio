@@ -36,6 +36,7 @@ import {
   seedCompany,
   seedCompanyWithLegalEntity,
   seedEsn,
+  seedInterview,
   seedOptedOutLead,
   seedPerson,
   seedSourcingCandidate,
@@ -1915,6 +1916,28 @@ describe("opportunities in crm_create", () => {
 })
 
 describe("opportunities in crm_update", () => {
+  it("tells the agent to move the ESN interviews to the end client before removing the ESN", async () => {
+    const esn = await seedCompany({ slug: "esn", name: "Esn", types: ["ESN_RECRUTEMENT"] })
+    const opportunity = await prisma.opportunity.create({
+      data: { title: "Mission", intermediaryId: esn.id },
+    })
+    await seedInterview(opportunity.id, "ESN")
+
+    const result = await call("crm_update", {
+      entity: "opportunity",
+      id: opportunity.id,
+      fields: { intermediaryId: null },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("CLIENT_FINAL")
+    expect(
+      await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity.id } }),
+    ).toMatchObject({
+      intermediaryId: esn.id,
+    })
+  })
+
   it("updates fields and checks onSiteDays against the stored daysPerWeek", async () => {
     const opportunity = await prisma.opportunity.create({
       data: { title: "Mission", daysPerWeek: 3 },

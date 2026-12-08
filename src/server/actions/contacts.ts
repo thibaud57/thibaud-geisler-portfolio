@@ -9,6 +9,7 @@ import {
   attachContactSchema,
   newContactSchema,
   type ContactFormFields,
+  type NewContactInput,
 } from "@/lib/schemas/network-contact"
 import { createActionLogger, rowExists, stringField, stringValues } from "@/lib/server-utils"
 import {
@@ -28,6 +29,7 @@ import {
   type DuplicateWording,
   type PersonFailureMessages,
 } from "./_support/person-form"
+import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
   formStateHandlers,
@@ -131,7 +133,9 @@ export async function updateContact(
     events: { success: "contact:updated", failure: "contact:update_failed" },
     schema: newContactSchema,
     input: values,
-    persist: (data) => updateContactRecord(personId, data),
+    persist: withFormVersion(formData, (data: NewContactInput, version) =>
+      updateContactRecord(personId, data, version),
+    ),
     ...contactHandlers(values, CONTACT_WORDING),
   })
 }

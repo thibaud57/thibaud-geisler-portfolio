@@ -6,9 +6,18 @@ import type { Prisma, TagKind } from "@/generated/prisma/client"
 import { ADMIN_TAGS_PATH } from "@/lib/admin/routes"
 import { tagIdSchema, type TagId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { computeIdsAtPosition, removeId, renumberEntities } from "@/lib/reorder"
+import type { StaleError } from "@/lib/record-version"
+import {
+  computeIdsAtPosition,
+  currentOrdersOf,
+  idsOf,
+  removeId,
+  renumberEntities,
+  type CurrentOrders,
+} from "@/lib/reorder"
 import type { TagInput } from "@/lib/schemas/tag"
 import { isRowGone, isSlugTaken, rowExists } from "@/lib/server-utils"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type TagWriteData = Omit<TagInput, "displayOrder">
@@ -22,7 +31,7 @@ export interface TagSummary {
   slug: string
 }
 
-export type TagWriteResult = DomainResult<TagSummary, TagWriteError>
+type TagWriteResult = DomainResult<TagSummary, TagWriteError>
 
 const SUMMARY_SELECT = { id: true, slug: true } as const
 
@@ -33,26 +42,28 @@ export function invalidateTagCaches(invalidate: (tag: string) => void): void {
   revalidatePath(ADMIN_TAGS_PATH)
 }
 
-export async function findCategoryIds(
+export async function findCategoryOrders(
   kind: TagKind,
   tagClient: Prisma.TransactionClient["tag"] = prisma.tag,
-): Promise<string[]> {
+): Promise<CurrentOrders> {
   const tags = await tagClient.findMany({
     where: { kind },
     orderBy: { displayOrder: "asc" },
-    select: { id: true },
+    select: { id: true, displayOrder: true },
   })
-  return tags.map((tag) => tag.id)
+  return currentOrdersOf(tags)
 }
 
 export function renumberTags(
   tagClient: Prisma.TransactionClient["tag"],
   orderedIds: readonly string[],
+  currentOrders: CurrentOrders,
   edited?: { id: string; data: TagPatch },
 ) {
   return renumberEntities(
     (id, data) => tagClient.update({ where: { id }, data }),
     orderedIds,
+    currentOrders,
     edited,
   )
 }
@@ -82,8 +93,10 @@ export async function createTag(data: TagWriteData, position?: number): Promise<
       })
       // Sans position, pas de renumérotation (cf. `writeUpdate`).
       if (position !== undefined) {
-        const existingIds = await findCategoryIds(data.kind, tx.tag)
-        await Promise.all(renumberTags(tx.tag, computeIdsAtPosition(existingIds, row.id, position)))
+        const orders = await findCategoryOrders(data.kind, tx.tag)
+        await Promise.all(
+          renumberTags(tx.tag, computeIdsAtPosition(idsOf(orders), row.id, position), orders),
+        )
       }
       return row
     })
@@ -95,11 +108,19 @@ export async function createTag(data: TagWriteData, position?: number): Promise<
 }
 
 async function writeUpdate(
+  tx: Prisma.TransactionClient,
   id: TagId,
   patch: TagPatch,
   position: number | undefined,
-): Promise<TagWriteResult> {
-  const current = await prisma.tag.findUnique({ where: { id }, select: { kind: true, slug: true } })
+  expectedVersion: string | undefined,
+): Promise<DomainResult<TagSummary, TagWriteError | StaleError>> {
+  await lockRow(tx, "Tag", id)
+  const current = await tx.tag.findUnique({
+    where: { id },
+    select: { kind: true, slug: true, updatedAt: true },
+  })
+  const version = checkRowVersion(current, expectedVersion)
+  if (!version.ok) return version
   if (!current) return fail({ code: "not_found" })
 
   const kind = patch.kind ?? current.kind
@@ -107,29 +128,42 @@ async function writeUpdate(
 
   if (!moved && position === undefined) {
     // Pas de renumérotation : elle bumperait `updatedAt` de tous les tags de la catégorie.
-    await prisma.tag.update({ where: { id }, data: patch })
+    await tx.tag.update({ where: { id }, data: patch })
   } else {
-    await prisma.$transaction(async (tx) => {
-      if (moved) {
-        const oldIds = await findCategoryIds(current.kind, tx.tag)
-        await Promise.all(renumberTags(tx.tag, removeId(oldIds, id)))
-      }
-      const existingIds = await findCategoryIds(kind, tx.tag)
-      await Promise.all(
-        renumberTags(tx.tag, placeInCategory(existingIds, id, position), { id, data: patch }),
-      )
-    })
+    if (moved) {
+      const oldOrders = await findCategoryOrders(current.kind, tx.tag)
+      await Promise.all(renumberTags(tx.tag, removeId(idsOf(oldOrders), id), oldOrders))
+    }
+    const orders = await findCategoryOrders(kind, tx.tag)
+    await Promise.all(
+      renumberTags(tx.tag, placeInCategory(idsOf(orders), id, position), orders, {
+        id,
+        data: patch,
+      }),
+    )
   }
   return ok({ id, slug: patch.slug ?? current.slug })
 }
 
+export function updateTag(
+  id: TagId,
+  patch: TagPatch,
+  position?: number,
+): Promise<DomainResult<TagSummary, TagWriteError>>
+export function updateTag(
+  id: TagId,
+  patch: TagPatch,
+  position: number | undefined,
+  expectedVersion: string,
+): Promise<DomainResult<TagSummary, TagWriteError | StaleError>>
 export async function updateTag(
   id: TagId,
   patch: TagPatch,
   position?: number,
-): Promise<TagWriteResult> {
+  expectedVersion?: string,
+): Promise<DomainResult<TagSummary, TagWriteError | StaleError>> {
   try {
-    return await writeUpdate(id, patch, position)
+    return await prisma.$transaction((tx) => writeUpdate(tx, id, patch, position, expectedVersion))
   } catch (err) {
     if (isSlugTaken(err)) return fail({ code: "slug_taken" })
     if (await isRowGone(err, () => rowExists(prisma.tag, { id }))) {

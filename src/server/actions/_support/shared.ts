@@ -4,6 +4,7 @@ import { z } from "zod"
 import { PERSON_NOT_FOUND_TOAST } from "@/lib/admin/toasts"
 import type { FieldErrors, FormFailure, FormSuccess, FormValues } from "@/lib/form-state"
 import { createActionLogger, isRowGone, type ActionContext } from "@/lib/server-utils"
+import { isStale, type RecordStaleMessage, type StaleError } from "@/lib/record-version"
 import type { DomainResult } from "@/server/result"
 
 export interface ActionEvents {
@@ -68,6 +69,12 @@ export function formStateHandlers<TInput, const TNotFound extends string = never
       ok: false,
       errors: {},
       message: "unknown_error",
+      ...echoed,
+    }),
+    onStale: (): FormFailure<TInput, RecordStaleMessage> => ({
+      ok: false,
+      errors: {},
+      message: "record_stale",
       ...echoed,
     }),
     notFound:
@@ -136,7 +143,9 @@ interface SaveDomainEntityConfig<
   E extends { code: string },
 > extends Omit<SaveEntityConfig<TInput, TState, TValue>, "persist" | "notFound"> {
   persist: (data: TInput) => Promise<DomainResult<TValue, E>>
-  onDomainError: (error: E) => DomainFailure<TState>
+  // Sans invalider les caches : la saisie reste à l'écran.
+  onStale: () => TState
+  onDomainError: (error: Exclude<E, StaleError>) => DomainFailure<TState>
 }
 
 type SaveOutcome<TValue, TState> =
@@ -161,7 +170,9 @@ export function saveEntity<TInput extends object, TState, TValue, E extends { co
     const persist = async (data: TInput): Promise<SaveOutcome<TValue, TState>> => {
       if (!("onDomainError" in config)) return { ok: true, value: await config.persist(data) }
       const domain = await config.persist(data)
-      return domain.ok ? domain : { ok: false, ...config.onDomainError(domain.error) }
+      if (domain.ok) return domain
+      if (isStale(domain.error)) return { ok: false, state: config.onStale(), invalidate: false }
+      return { ok: false, ...config.onDomainError(domain.error as Exclude<E, StaleError>) }
     }
     const notFound = "notFound" in config ? config.notFound : undefined
 

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest"
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { weeklyReviewIdSchema } from "@/lib/ids"
 import { isoDayToDate } from "@/lib/date-time"
@@ -6,8 +6,10 @@ import {
   CLOSED_WEEK_COUNTS,
   CLOSED_WEEK_FRIDAY,
   prisma,
+  rejectNextTransactionWrite,
   resetDatabase,
   seedClosedWeek,
+  storedRecordVersion,
   storedReview,
 } from "@/testing/prisma"
 
@@ -114,6 +116,31 @@ describe("createWeeklyReview", () => {
   })
 })
 
+describe("updateWeeklyReview with an expected version", () => {
+  const storedVersion = (id: string) => storedRecordVersion(storedReview(id))
+
+  it("refuses an update after an agent wrote the wins without a version", async () => {
+    const id = await seedReview("2026-10-23")
+    const before = await storedVersion(id)
+    await updateWeeklyReview(id, { wins: "Deux rendez-vous" })
+
+    const result = await updateWeeklyReview(id, { blockers: "Aucun" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedReview(id)).toMatchObject({ wins: "Deux rendez-vous", blockers: null })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const id = await seedReview("2026-10-23")
+    const current = await storedVersion(id)
+
+    const result = await updateWeeklyReview(id, { blockers: "Aucun" }, current)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await storedReview(id)).toMatchObject({ blockers: "Aucun" })
+  })
+})
+
 describe("updateWeeklyReview", () => {
   it("leaves counters unchanged on an update that omits them, even over a week with activity", async () => {
     await seedClosedWeek()
@@ -163,10 +190,7 @@ describe("updateWeeklyReview when the write reports a missing record", () => {
   const P2025 = { code: "P2025" }
 
   function rejectNextUpdate() {
-    const update = vi.spyOn(prisma.weeklyReview, "update").mockRejectedValueOnce(P2025)
-    onTestFinished(() => {
-      update.mockRestore()
-    })
+    rejectNextTransactionWrite("weeklyReview", P2025, "update")
   }
 
   it("rethrows the error when the review still exists", async () => {

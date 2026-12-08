@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { DetailsCard } from "@/components/features/admin/form/DetailsCard"
@@ -9,15 +9,18 @@ import { FormPage } from "@/components/features/admin/form/FormPage"
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
 import { OptionalDateField } from "@/components/features/admin/form/OptionalDateField"
 import { ReadOnlyField } from "@/components/features/admin/form/ReadOnlyField"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { QualificationCard } from "@/components/features/admin/leads/QualificationCard"
 import { OptOutPersonDialog } from "@/components/features/admin/persons/OptOutPersonDialog"
 import { PersonFields } from "@/components/features/admin/persons/PersonFields"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import type { LeadOrigin } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
-import { STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { contactDetailHrefOf } from "@/lib/crm/person-links"
 import { detailsAfterOriginChange } from "@/lib/crm/details-templates"
 import {
@@ -52,64 +55,50 @@ import type { AdminLead } from "@/server/queries/leads"
 
 interface Props {
   lead: AdminLead | null
-  // `leadVersion`, lue à l'ouverture
-  version: string | null
   companyOptions: readonly CompanyOption[]
   relatedCards?: React.ReactNode
   qualificationAction?: React.ReactNode
 }
 
-export function LeadForm({ lead, version, ...rest }: Props) {
+export function LeadForm({ lead, ...rest }: Props) {
   const router = useRouter()
-  const action = lead ? updateLead.bind(null, lead.id) : createLead
-  const [state, formAction, pending] = useActionState(action, initialLeadFormState)
-  const handleSubmit = useFormActionSubmit(formAction)
 
-  useSaveFeedback(state, {
-    saved: lead ? "Lead mis à jour" : "Lead créé",
-    onSaved: () => {
-      router.push(ADMIN_LEADS_PATH)
-    },
-    messages: {
-      lead_stale: STALE_RECORD_TOAST,
-      lead_opted_out_locked:
-        "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
-    },
-    gone: { code: "lead_not_found", toast: "Ce lead a été supprimé" },
-  })
-
-  // Clé sur la version : le router.refresh() du fil recharge les champs sur les valeurs écrites par l'agent. L'état de l'action et son retour (toast, redirection) vivent au-dessus de cette clé : un enregistrement change la version, sans quoi le remontage perdrait son propre retour.
   return (
-    <LeadFormBody
-      key={version ?? "new"}
-      lead={lead}
-      version={version}
-      state={state}
-      pending={pending}
-      onSubmit={handleSubmit}
-      {...rest}
-    />
+    <RecordFormShell
+      action={lead ? updateLead.bind(null, lead.id) : createLead}
+      initialState={initialLeadFormState}
+      record={lead}
+      feedback={{
+        saved: lead ? "Lead mis à jour" : "Lead créé",
+        onSaved: () => {
+          router.push(ADMIN_LEADS_PATH)
+        },
+        messages: {
+          lead_opted_out_locked:
+            "Cette personne s'est opposée à la prospection : sa fiche ne se modifie plus",
+        },
+        gone: { code: "lead_not_found", toast: "Ce lead a été supprimé" },
+      }}
+    >
+      {(form) => <LeadFormBody lead={lead} {...form} {...rest} />}
+    </RecordFormShell>
   )
 }
 
-interface BodyProps extends Props {
-  state: LeadFormState
-  pending: boolean
-  onSubmit: React.ComponentProps<typeof FormPage>["onSubmit"]
-}
+interface BodyProps extends Props, RecordFormRender<LeadFormState> {}
 
 function LeadFormBody({
   lead,
-  version,
   companyOptions,
   relatedCards,
   qualificationAction,
   state,
+  formAction,
   pending,
-  onSubmit,
 }: BodyProps) {
   const router = useRouter()
   const formId = useId()
+  const onSubmit = useFormActionSubmit(formAction)
 
   const [origin, setOrigin] = useState<LeadOrigin | null>(lead?.origin ?? null)
   const [details, setDetails] = useState(lead?.details ?? "")
@@ -168,7 +157,7 @@ function LeadFormBody({
       }
       main={
         <>
-          {version !== null && <input type="hidden" name="version" value={version} />}
+          <RecordVersionField record={lead} />
 
           <PersonFields
             formId={formId}

@@ -6,9 +6,11 @@ import {
   idOf,
   OPTED_OUT_AT,
   prisma,
+  rejectNextTransactionWrite,
   resetDatabase,
   seedCompany,
   seedPerson,
+  storedRecordVersion,
   storedSignal,
 } from "@/testing/prisma"
 
@@ -118,6 +120,34 @@ describe("createSignal", () => {
   })
 })
 
+describe("updateSignal with an expected version", () => {
+  const storedVersion = (id: string) => storedRecordVersion(storedSignal(id))
+
+  it("refuses an update after an agent wrote the content without a version", async () => {
+    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const before = await storedVersion(id)
+    await updateSignal(id, { content: "Recrute trois développeurs" })
+
+    const result = await updateSignal(id, { sourceUrl: null }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedSignal(id)).toMatchObject({
+      content: "Recrute trois développeurs",
+      sourceUrl: "https://example.com/origin",
+    })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const current = await storedVersion(id)
+
+    const result = await updateSignal(id, { sourceUrl: null }, current)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await storedSignal(id)).toMatchObject({ sourceUrl: null })
+  })
+})
+
 describe("updateSignal", () => {
   it("changes the sent fields only and clears the link with null", async () => {
     const companyId = await seedCompanyOwner()
@@ -181,10 +211,7 @@ describe("updateSignal when the write reports a missing record", () => {
   const P2025 = { code: "P2025" }
 
   function rejectNextUpdate() {
-    const update = vi.spyOn(prisma.signal, "update").mockRejectedValueOnce(P2025)
-    onTestFinished(() => {
-      update.mockRestore()
-    })
+    rejectNextTransactionWrite("signal", P2025, "update")
   }
 
   it("rethrows the error when the signal still exists", async () => {

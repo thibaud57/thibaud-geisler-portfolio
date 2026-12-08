@@ -12,7 +12,6 @@ import { PERSON_PAGE_SKELETON } from "@/components/features/admin/persons/person
 import { personIdSchema, type PersonId } from "@/lib/ids"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { personDisplayName } from "@/lib/crm/persons"
-import { leadVersion } from "@/lib/crm/record-version"
 import { canReceiveSignal } from "@/lib/crm/signals"
 import { findCompanyOptions } from "@/server/queries/companies"
 import { findLeadByIdForAdmin } from "@/server/queries/leads"
@@ -28,7 +27,6 @@ async function EditLeadSection({ id }: { id: PersonId }) {
   if (!lead) notFound()
   // Une fiche en opposition ne se modifie plus : sa trace se lit dans Tous.
   if (lead.optedOutAt) redirect(ADMIN_LEADS_PATH)
-  const version = leadVersion(lead)
 
   return (
     <AdminFormContent
@@ -36,7 +34,6 @@ async function EditLeadSection({ id }: { id: PersonId }) {
     >
       <LeadForm
         lead={lead}
-        version={version}
         companyOptions={companyOptions}
         // La fiche en opposition est redirigée plus haut : le bouton n'est rendu que pour un lead qualifiable.
         qualificationAction={

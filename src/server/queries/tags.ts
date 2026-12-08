@@ -6,6 +6,7 @@ import type { Prisma, Tag } from "@/generated/prisma/client"
 import { localizeTag, type LocalizedTag } from "@/i18n/localize-content"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
+import { withVersion } from "@/lib/record-version"
 import { recordFromKeys } from "@/lib/record-from-keys"
 import { KIND_ORDER, type TagCountByKind } from "@/lib/tags"
 
@@ -58,15 +59,19 @@ const ADMIN_TAG_INCLUDE = {
   _count: { select: { projects: true } },
 } as const satisfies Prisma.TagInclude
 
-export type AdminTag = Prisma.TagGetPayload<{ include: typeof ADMIN_TAG_INCLUDE }>
+// `version` : le formulaire la relit à l'ouverture pour refuser un enregistrement obsolète.
+export type AdminTag = Prisma.TagGetPayload<{ include: typeof ADMIN_TAG_INCLUDE }> & {
+  version: string
+}
 
 // Sans 'use cache', contrairement à findAllTags : l'administration doit lire la base juste après
 // ses propres mutations, là où la requête publique servirait un instantané antérieur.
 export async function findAllTagsForAdmin(): Promise<AdminTag[]> {
-  return prisma.tag.findMany({
+  const rows = await prisma.tag.findMany({
     orderBy: [{ displayOrder: "asc" }, { slug: "asc" }],
     include: ADMIN_TAG_INCLUDE,
   })
+  return rows.map(withVersion)
 }
 
 // 'use cache' ici (contrairement à findAllTagsForAdmin) : sert uniquement à pré-remplir le champ

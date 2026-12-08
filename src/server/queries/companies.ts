@@ -22,6 +22,8 @@ import {
 } from "@/lib/crm/prospecting-action-status"
 import { zonedDayStartOf } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
+import { companyVersion, withVersion } from "@/lib/record-version"
+import type { SignalItem } from "@/lib/crm/signals"
 import type { Prisma, RelationStatus } from "@/generated/prisma/client"
 import { opportunitySummarySelect } from "@/server/queries/opportunities"
 import { personNameOrder } from "@/server/queries/persons"
@@ -142,7 +144,8 @@ type AdminCompanyContact = Pick<
 > &
   NonNullable<AdminCompanyRaw["persons"][number]["contact"]>
 
-export type AdminCompany = Omit<AdminCompanyRaw, "clientMetas" | "persons"> & {
+export type AdminCompany = Omit<AdminCompanyRaw, "clientMetas" | "persons" | "signals"> & {
+  signals: readonly SignalItem[]
   worked: boolean
   clientProjectCount: number
   isProspect: boolean
@@ -272,6 +275,7 @@ function toAdminCompany(
   )
   return {
     ...company,
+    signals: company.signals.map(withVersion),
     worked,
     clientProjectCount,
     isProspect,
@@ -295,11 +299,19 @@ export async function findAllCompaniesForAdmin(): Promise<AdminCompany[]> {
   return companies.map((company) => toAdminCompany(company, now))
 }
 
+// `version` : `companyVersion`, relue par le formulaire à l'ouverture pour refuser un enregistrement obsolète.
 export async function findCompanyByIdForAdmin(id: string) {
-  return prisma.company.findUnique({
+  const company = await prisma.company.findUnique({
     where: { id },
     include: adminCompanyInclude,
   })
+  return (
+    company && {
+      ...company,
+      signals: company.signals.map(withVersion),
+      version: companyVersion(company),
+    }
+  )
 }
 
 // Fiche pour les outils des agents : les personnes y sont réduites à ce qui les nomme et à leurs rôles. Les sources de la dernière interaction sont lues dans la même requête, `findCompanyWithLinks` les retire du résultat.

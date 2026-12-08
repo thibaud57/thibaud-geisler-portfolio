@@ -12,6 +12,7 @@ import {
   sequence,
   slugsAndOrders,
   storedProjectTags,
+  storedProjectVersion,
   stubNextTransactionCall,
 } from "@/testing/prisma"
 
@@ -139,6 +140,25 @@ describe("updateProject", () => {
     ])
   })
 
+  it("leaves the rows whose order does not change untouched when a project moves", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", displayOrder: 1 })
+    await seedProject(companyId, { slug: "beta", displayOrder: 2 })
+    const gamma = await seedProject(companyId, { slug: "gamma", displayOrder: 3 })
+    const delta = await seedProject(companyId, { slug: "delta", displayOrder: 4 })
+
+    await updateProject(projectIdOf(gamma), { titleFr: "Gamma" }, 2)
+
+    expect(await storedOrder()).toEqual({
+      slugs: ["alpha", "gamma", "beta", "delta"],
+      orders: sequence(4),
+    })
+    const unmoved = await prisma.project.findMany({
+      where: { id: { in: [alpha.id, delta.id] } },
+      orderBy: { displayOrder: "asc" },
+    })
+    expect(unmoved.map((project) => project.updatedAt)).toEqual([alpha.updatedAt, delta.updatedAt])
+  })
+
   it("moves a project to the given position and renumbers all projects", async () => {
     await seedProjects(companyId, ["alpha", "beta", "gamma"])
     const gamma = await projectBySlug("gamma")
@@ -248,6 +268,55 @@ describe("updateProject", () => {
     stubNextTransactionCall("project", "findUnique", () => Promise.resolve(stored))
 
     const result = await updateProject(projectIdOf(stored), { titleFr: "Alpha 2" })
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("updateProject with an expected version", () => {
+  it("refuses an update after an agent wrote the title without a version", async () => {
+    const stored = await seedProject(companyId, { slug: "alpha", titleFr: "Alpha" })
+    const id = projectIdOf(stored)
+    const before = await storedProjectVersion(id)
+    await updateProject(id, { titleFr: "Alpha (agent)" })
+
+    const result = await updateProject(id, { titleEn: "Alpha 2" }, undefined, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await prisma.project.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      titleFr: "Alpha (agent)",
+      titleEn: stored.titleEn,
+    })
+  })
+
+  it("refuses an update after an agent wrote only the client meta", async () => {
+    const id = projectIdOf(await seedProject(companyId, { slug: "alpha" }))
+    const before = await storedProjectVersion(id)
+    await updateProject(id, { workMode: "HYBRIDE" })
+
+    const result = await updateProject(id, { titleEn: "Alpha 2" }, undefined, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const stored = await seedProject(companyId, { slug: "alpha" })
+    const id = projectIdOf(stored)
+    const current = await storedProjectVersion(id)
+
+    const result = await updateProject(id, { titleEn: "Alpha 2", workMode: "HYBRIDE" }, 1, current)
+
+    expect(result).toMatchObject({ ok: true, value: { slug: "alpha" } })
+    const written = await prisma.project.findUniqueOrThrow({
+      where: { id },
+      include: { clientMeta: true },
+    })
+    expect(written).toMatchObject({ titleEn: "Alpha 2" })
+    expect(written.clientMeta).toMatchObject({ workMode: "HYBRIDE" })
+  })
+
+  it("answers not_found for a project deleted since the form opened", async () => {
+    const result = await updateProject(UNKNOWN_PROJECT, {}, undefined, "2026-01-01T00:00:00.000Z")
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

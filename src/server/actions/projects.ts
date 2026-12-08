@@ -7,21 +7,22 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { projectIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { sameIdSet } from "@/lib/reorder"
+import type { StaleError } from "@/lib/record-version"
+import { idsOf, sameIdSet } from "@/lib/reorder"
 import { projectReorderSchema, projectSchema, type ProjectInput } from "@/lib/schemas/project"
 import { createActionLogger, rowExists, stringField, stringValues } from "@/lib/server-utils"
-import { fail } from "@/server/result"
+import { fail, type DomainResult } from "@/server/result"
 import {
   createProject as createProjectRecord,
-  findAllProjectIds,
+  findAllProjectOrders,
   invalidateProjectCaches,
   renumberProjects,
   updateProject as updateProjectRecord,
   type ProjectSummary,
   type ProjectWriteError,
-  type ProjectWriteResult,
 } from "@/server/portfolio/projects"
 
+import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   deleteEntity,
@@ -108,22 +109,26 @@ function saveProject(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (input: ProjectInput) => Promise<ProjectWriteResult>,
+  persist: (
+    input: ProjectInput,
+  ) => Promise<DomainResult<ProjectSummary, ProjectWriteError | StaleError>>,
 ): Promise<ProjectFormState> {
   const values = collectValues(formData)
 
-  return saveEntity<ProjectInput, ProjectFormState, ProjectSummary, ProjectWriteError>({
-    actionName,
-    events,
-    schema: projectSchema,
-    input: values,
-    persist,
-    successLogFields: (data) => ({ slug: data.slug }),
-    invalidateCaches: updateProjectCaches,
-    onDomainError: (error) => mapDomainError(error, values),
-    ...formStateHandlers(values),
-    onSuccess: (project) => ({ ok: true, errors: {}, message: null, savedId: project.id }),
-  })
+  return saveEntity<ProjectInput, ProjectFormState, ProjectSummary, ProjectWriteError | StaleError>(
+    {
+      actionName,
+      events,
+      schema: projectSchema,
+      input: values,
+      persist,
+      successLogFields: (data) => ({ slug: data.slug }),
+      invalidateCaches: updateProjectCaches,
+      onDomainError: (error) => mapDomainError(error, values),
+      ...formStateHandlers(values),
+      onSuccess: (project) => ({ ok: true, errors: {}, message: null, savedId: project.id }),
+    },
+  )
 }
 
 export async function createProject(
@@ -153,13 +158,13 @@ export async function updateProject(
     "updateProject",
     { success: "project:updated", failure: "project:update_failed" },
     formData,
-    async ({ displayOrder, ...fields }) => {
+    withFormVersion(formData, async ({ displayOrder, ...fields }: ProjectInput, version) => {
       // Un id invalide vaut un projet supprimé.
       const parsedId = projectIdSchema.safeParse(id)
       return parsedId.success
-        ? updateProjectRecord(parsedId.data, fields, displayOrder)
+        ? updateProjectRecord(parsedId.data, fields, displayOrder, version)
         : fail({ code: "not_found" })
-    },
+    }),
   )
 }
 
@@ -174,7 +179,8 @@ export async function deleteProject(id: string): Promise<ProjectDeleteState> {
     destroy: () =>
       prisma.$transaction(async (tx) => {
         await tx.project.delete({ where: { id } })
-        await Promise.all(renumberProjects(tx.project, await findAllProjectIds(tx.project)))
+        const orders = await findAllProjectOrders(tx.project)
+        await Promise.all(renumberProjects(tx.project, idsOf(orders), orders))
       }),
     invalidateCaches: updateProjectCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
@@ -192,16 +198,16 @@ export async function reorderProjects(orderedIds: readonly string[]): Promise<Pr
     }
 
     try {
-      const existingIds = await findAllProjectIds()
+      const orders = await findAllProjectOrders()
 
       // Une création ou une suppression survenue entre l'affichage de la liste et le dépôt du
       // glisser-déposer rend l'ordre reçu périmé : réécrire un sous-ensemble laisserait des
       // displayOrder en doublon ou troués.
-      if (!sameIdSet(existingIds, result.data.orderedIds)) {
+      if (!sameIdSet(idsOf(orders), result.data.orderedIds)) {
         return { ok: false, message: "stale_order" }
       }
 
-      await prisma.$transaction(renumberProjects(prisma.project, result.data.orderedIds))
+      await prisma.$transaction(renumberProjects(prisma.project, result.data.orderedIds, orders))
 
       updateProjectCaches()
       log.info({ event: "project:reordered", count: result.data.orderedIds.length })

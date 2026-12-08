@@ -5,18 +5,29 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const prisma = {
     weeklyReview: {
       create: vi.fn(),
+      findUnique: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
       count: vi.fn(),
     },
-  },
-}))
+    $queryRaw: vi.fn(),
+    $transaction: vi.fn(),
+  }
+  prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
+    callback(prisma),
+  )
+  return { prisma }
+})
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/queries/weekly-reviews", () => ({ findWeekCounterSources: vi.fn() }))
+vi.mock("@/server/crm/weekly-reviews", async (orig) => {
+  const actual = await orig<typeof import("@/server/crm/weekly-reviews")>()
+  return { ...actual, updateWeeklyReview: vi.fn(actual.updateWeeklyReview) }
+})
 
 import { revalidatePath } from "next/cache"
 
@@ -24,7 +35,9 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { constraintViolation } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
+import { updateWeeklyReview as updateWeeklyReviewRecord } from "@/server/crm/weekly-reviews"
 import { findWeekCounterSources } from "@/server/queries/weekly-reviews"
+import { fail } from "@/server/result"
 
 import {
   computeWeekCounters,
@@ -34,7 +47,10 @@ import {
 } from "./weekly-reviews"
 import { initialWeeklyReviewFormState } from "./weekly-reviews.types"
 
+const VERSION = "2026-01-01T00:00:00.000Z"
+
 const BASE_FIELDS = {
+  version: VERSION,
   closingFriday: "2026-09-11",
   connectionsSent: "18",
   connectionsAccepted: "9",
@@ -63,6 +79,9 @@ function buildFormData(overrides: Record<string, string> = {}): FormData {
 beforeEach(() => {
   vi.mocked(prisma.weeklyReview.create).mockResolvedValue({ id: "r1" } as never)
   vi.mocked(prisma.weeklyReview.update).mockResolvedValue({ id: "r1" } as never)
+  vi.mocked(prisma.weeklyReview.findUnique).mockResolvedValue({
+    updatedAt: new Date(VERSION),
+  } as never)
 })
 
 it.each([
@@ -128,6 +147,33 @@ describe("createWeeklyReview", () => {
 })
 
 describe("updateWeeklyReview", () => {
+  it("answers record_stale when the domain finds the review version changed", async () => {
+    vi.mocked(updateWeeklyReviewRecord).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateWeeklyReview("r1", initialWeeklyReviewFormState, buildFormData())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+    expect(state.values?.closingFriday).toBe("2026-09-11")
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["absent", undefined],
+    ["malformed", "yesterday"],
+  ])(
+    "answers record_stale without calling the domain when the version is %s",
+    async (_label, version) => {
+      const formData = buildFormData()
+      formData.delete("version")
+      if (version !== undefined) formData.set("version", version)
+
+      const state = await updateWeeklyReview("r1", initialWeeklyReviewFormState, formData)
+
+      expect(state).toMatchObject({ ok: false, message: "record_stale" })
+      expect(prisma.$transaction).not.toHaveBeenCalled()
+    },
+  )
+
   it("refuses a week already taken by another review", async () => {
     vi.mocked(prisma.weeklyReview.update).mockRejectedValueOnce(
       constraintViolation("P2002", "WeeklyReview_closingFriday_key"),

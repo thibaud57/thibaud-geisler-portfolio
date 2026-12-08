@@ -2,12 +2,12 @@ import { renderHook } from "@testing-library/react"
 import { toast } from "sonner"
 import { describe, expect, it, vi } from "vitest"
 
-import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
+import { GENERIC_ERROR_TOAST, STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { useSaveFeedback, type SaveFeedbackState } from "./use-save-feedback"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
-type Message = "opportunity_not_found" | "company_not_found" | "unknown_error"
+type Message = "opportunity_not_found" | "company_not_found" | "record_stale" | "unknown_error"
 
 const GONE = { code: "opportunity_not_found", toast: "Cette opportunité a été supprimée" } as const
 
@@ -49,6 +49,13 @@ describe("useSaveFeedback", () => {
     renderFeedback({ ok: false, message: "unknown_error" })
 
     expect(toast.error).toHaveBeenCalledWith(GENERIC_ERROR_TOAST)
+  })
+
+  it("toasts the stale record without any per-form message", () => {
+    const onSaved = renderFeedback({ ok: false, message: "record_stale" })
+
+    expect(toast.error).toHaveBeenCalledWith(STALE_RECORD_TOAST)
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it("stays silent before any submission", () => {

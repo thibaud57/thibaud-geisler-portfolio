@@ -12,6 +12,7 @@ import {
   seedOptedOutLead,
   seedPerson,
   storedAction,
+  storedRecordVersion,
 } from "@/testing/prisma"
 
 import {
@@ -133,6 +134,36 @@ describe("createProspectingAction", () => {
     expect(stored.occurredAt).toEqual(MONDAY_MIDNIGHT_IN_PARIS)
     expect(stored.reply).toBe(REPLY)
     expect(stored.respondedAt?.getTime()).toBeGreaterThanOrEqual(before.getTime())
+  })
+})
+
+describe("updateProspectingAction with an expected version", () => {
+  const storedVersion = (id: string) => storedRecordVersion(storedAction(id))
+
+  it("refuses an update after an agent wrote the message without a version", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const id = await seedAction(jane.id)
+    const before = await storedVersion(id)
+    await updateProspectingAction(id, { message: "Bonjour" })
+
+    const result = await updateProspectingAction(id, { title: "Relance" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await storedAction(id)).toMatchObject({
+      message: "Bonjour",
+      title: "Relance proposition",
+    })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const id = await seedAction(jane.id)
+    const current = await storedVersion(id)
+
+    const result = await updateProspectingAction(id, { title: "Relance" }, current)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await storedAction(id)).toMatchObject({ title: "Relance" })
   })
 })
 

@@ -3,13 +3,16 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { companyIdSchema, opportunityIdSchema, personIdSchema } from "@/lib/ids"
 import {
   companyIdOf,
+  holdWrite,
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
   seedCompany,
   seedEsn,
+  seedInterview,
   seedOpportunity,
   seedPerson,
+  storedRecordVersion,
 } from "@/testing/prisma"
 
 import { createOpportunity, updateOpportunity, type OpportunityWriteData } from "./opportunities"
@@ -78,6 +81,95 @@ describe("intermediary rule", () => {
       intermediaryId: acme.id,
       status: "ACCEPTEE",
     })
+  })
+})
+
+describe("updateOpportunity with an expected version", () => {
+  const storedVersion = (id: string) =>
+    storedRecordVersion(prisma.opportunity.findUniqueOrThrow({ where: { id } }))
+
+  it("refuses an update after an agent wrote the notes without a version", async () => {
+    const id = await seedOpportunity({})
+    const before = await storedVersion(id)
+    await updateOpportunity(id, { notes: "Rappel mardi" })
+
+    const result = await updateOpportunity(id, { status: "ACCEPTEE" }, before)
+
+    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      notes: "Rappel mardi",
+      status: "PROPOSEE",
+    })
+  })
+
+  it("writes when the version is the current one", async () => {
+    const id = await seedOpportunity({})
+    const current = await storedVersion(id)
+
+    const result = await updateOpportunity(id, { status: "ACCEPTEE" }, current)
+
+    expect(result.ok).toBe(true)
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "ACCEPTEE",
+    })
+  })
+})
+
+describe("removing the intermediary", () => {
+  it("refuses to remove the intermediary while an interview is run by the ESN", async () => {
+    const esn = await seedEsn()
+    const id = await seedOpportunity({ intermediaryId: esn.id })
+    await seedInterview(id, "ESN")
+    await seedInterview(id, "CLIENT_FINAL")
+
+    const result = await updateOpportunity(id, { intermediaryId: null, status: "ACCEPTEE" })
+
+    expect(result).toEqual({ ok: false, error: { code: "intermediary_has_esn_interviews" } })
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      intermediaryId: esn.id,
+      status: "PROPOSEE",
+    })
+  })
+
+  it("removes the intermediary once no interview is run by the ESN", async () => {
+    const esn = await seedEsn()
+    const id = await seedOpportunity({ intermediaryId: esn.id })
+    await seedInterview(id, "CLIENT_FINAL")
+
+    const result = await updateOpportunity(id, { intermediaryId: null })
+
+    expect(result.ok).toBe(true)
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      intermediaryId: null,
+    })
+  })
+
+  it("waits for an ESN interview being created, then refuses to remove the intermediary", async () => {
+    const esn = await seedEsn()
+    const id = await seedOpportunity({ intermediaryId: esn.id })
+    const interviewWrite = await holdWrite((tx) =>
+      tx.interview.create({
+        data: { opportunityId: id, side: "ESN", type: "TECHNIQUE", scheduledAt: new Date() },
+      }),
+    )
+
+    const result = await interviewWrite.resolveAfterCommit(
+      updateOpportunity(id, { intermediaryId: null }),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "intermediary_has_esn_interviews" } })
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      intermediaryId: esn.id,
+    })
+  })
+
+  it("leaves an opportunity without intermediary and with ESN interviews editable", async () => {
+    const id = await seedOpportunity({})
+    await seedInterview(id, "ESN")
+
+    const result = await updateOpportunity(id, { status: "ACCEPTEE", intermediaryId: null })
+
+    expect(result.ok).toBe(true)
   })
 })
 

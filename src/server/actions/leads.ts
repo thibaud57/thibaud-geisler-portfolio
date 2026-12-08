@@ -2,23 +2,21 @@
 
 import "server-only"
 
-import type { StaleError } from "@/lib/crm/record-version"
+import type { StaleError } from "@/lib/record-version"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { personIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { leadSchema, type LeadInput } from "@/lib/schemas/lead"
-import { recordVersionSchema } from "@/lib/schemas/record-version"
 import { rowExists, stringField } from "@/lib/server-utils"
 import { createLead as createLeadRecord, updateLead as updateLeadRecord } from "@/server/crm/leads"
 import {
   assertOptOutOver,
-  type ConflictField,
   deletePersonIfRoleless,
   PersonLockedError,
   revalidatePersonLists,
 } from "@/server/crm/person-guards"
 import type { PersonFieldsError } from "@/server/crm/person-write"
-import { fail, type DomainResult } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
 import {
   collectPersonValues,
@@ -26,13 +24,8 @@ import {
   mapPersonFieldsError,
   type PersonFailureMessages,
 } from "./_support/person-form"
-import {
-  deleteEntity,
-  domainFailure,
-  formStateHandlers,
-  saveEntity,
-  type ActionEvents,
-} from "./_support/shared"
+import { withFormVersion } from "./_support/record-version"
+import { deleteEntity, formStateHandlers, saveEntity, type ActionEvents } from "./_support/shared"
 import type { LeadFormMessage, LeadDeleteState, LeadFormState } from "./leads.types"
 
 const MESSAGES = {
@@ -83,13 +76,7 @@ function saveLead(
       successLogFields: (_data, lead) => ({ personId: lead.personId }),
       invalidateCaches: revalidatePersonLists,
       onDomainError: (error) =>
-        error.code === "stale"
-          ? domainFailure<LeadInput, LeadFormMessage, ConflictField | "companyId">(
-              values,
-              {},
-              "lead_stale",
-            )
-          : mapPersonFieldsError<LeadInput, LeadFormMessage>(error, values, MESSAGES, LEAD_WORDING),
+        mapPersonFieldsError<LeadInput, LeadFormMessage>(error, values, MESSAGES, LEAD_WORDING),
       ...formStateHandlers(values),
     },
   )
@@ -122,15 +109,13 @@ export async function updateLead(
     return { ok: false, errors: {}, message: "lead_not_found", values: collectValues(formData) }
   }
   const personId = parsedId.data
-  // Absente ou malformée, la version ne peut prouver que la fiche est celle qu'on a ouverte : même refus qu'une version dépassée.
-  const version = recordVersionSchema.safeParse(formData.get("version"))
-
   return saveLead(
     "updateLead",
     { success: "lead:updated", failure: "lead:update_failed" },
     formData,
-    async (data) =>
-      version.success ? updateLeadRecord(personId, data, version.data) : fail({ code: "stale" }),
+    withFormVersion(formData, (data: LeadInput, version) =>
+      updateLeadRecord(personId, data, version),
+    ),
   )
 }
 

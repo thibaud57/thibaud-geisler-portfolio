@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useState } from "react"
+import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
 import { CheckboxGroupField } from "@/components/features/admin/form/CheckboxGroupField"
@@ -13,13 +13,16 @@ import { FormCard } from "@/components/features/admin/form/FormCard"
 import { FormPage } from "@/components/features/admin/form/FormPage"
 import { MultiSelectCombobox } from "@/components/features/admin/form/MultiSelectCombobox"
 import { NotesCard } from "@/components/features/admin/form/NotesCard"
+import {
+  RecordFormShell,
+  type RecordFormRender,
+} from "@/components/features/admin/form/RecordFormShell"
+import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { FormField } from "@/components/ui/form-field"
 
 import type { CompanySector, Zone } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
-import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
-import { STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import {
   COMPANY_FIELD_LABELS,
   COMPANY_SECTION_TITLES,
@@ -42,60 +45,45 @@ const SECTOR_OPTIONS = COMPANY_SECTORS.map((value) => ({
 
 interface Props {
   company: AdminCompanyDetail | null
-  // `companyVersion`, lue à l'ouverture
-  version: string | null
   logoAssets: readonly AssetEntry[]
   relatedCards?: React.ReactNode
   legalEntityAction?: React.ReactNode
 }
 
-export function CompanyForm({ company, version, ...rest }: Props) {
+export function CompanyForm({ company, ...rest }: Props) {
   const router = useRouter()
-  const action = company ? updateCompany.bind(null, company.id) : createCompany
-  const [state, formAction, pending] = useActionState(action, initialCompanyFormState)
-  const handleSubmit = useFormActionSubmit(formAction)
 
-  useSaveFeedback(state, {
-    saved: company ? "Entreprise mise à jour" : "Entreprise créée",
-    onSaved: () => {
-      router.push(ADMIN_COMPANIES_PATH)
-    },
-    messages: { company_stale: STALE_RECORD_TOAST },
-    gone: { code: "company_not_found", toast: "Cette entreprise a été supprimée" },
-  })
-
-  // Clé sur la version : le router.refresh() du fil recharge les champs sur les valeurs écrites par l'agent. L'état de l'action et son retour (toast, redirection) vivent au-dessus de cette clé : un enregistrement change la version, sans quoi le remontage perdrait son propre retour.
   return (
-    <CompanyFormBody
-      key={version ?? "new"}
-      company={company}
-      version={version}
-      state={state}
-      pending={pending}
-      onSubmit={handleSubmit}
-      {...rest}
-    />
+    <RecordFormShell
+      action={company ? updateCompany.bind(null, company.id) : createCompany}
+      initialState={initialCompanyFormState}
+      record={company}
+      feedback={{
+        saved: company ? "Entreprise mise à jour" : "Entreprise créée",
+        onSaved: () => {
+          router.push(ADMIN_COMPANIES_PATH)
+        },
+        gone: { code: "company_not_found", toast: "Cette entreprise a été supprimée" },
+      }}
+    >
+      {(form) => <CompanyFormBody company={company} {...form} {...rest} />}
+    </RecordFormShell>
   )
 }
 
-interface BodyProps extends Omit<Props, "version"> {
-  version: string | null
-  state: CompanyFormState
-  pending: boolean
-  onSubmit: React.ComponentProps<typeof FormPage>["onSubmit"]
-}
+interface BodyProps extends Props, RecordFormRender<CompanyFormState> {}
 
 function CompanyFormBody({
   company,
-  version,
   logoAssets,
   relatedCards,
   legalEntityAction,
   state,
+  formAction,
   pending,
-  onSubmit,
 }: BodyProps) {
   const formId = useId()
+  const onSubmit = useFormActionSubmit(formAction)
   const [sectors, setSectors] = useState<readonly CompanySector[]>(company?.sectors ?? [])
   const [zones, setZones] = useState<readonly Zone[]>(company?.zones ?? [])
   // Le gabarit ne s'applique qu'à la création : une fiche existante garde son contenu enregistré, vide ou non.
@@ -114,7 +102,7 @@ function CompanyFormBody({
       onSubmit={onSubmit}
       main={
         <>
-          {version !== null && <input type="hidden" name="version" value={version} />}
+          <RecordVersionField record={company} />
 
           <FormCard title={COMPANY_SECTION_TITLES.identity} columns={2}>
             <FieldInput

@@ -6,6 +6,7 @@ const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() }))
 vi.mock("next/headers", () => ({ headers: vi.fn(() => new Headers()) }))
 vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 
+import type { StaleError } from "@/lib/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 import { deleteEntity, saveEntity } from "./shared"
@@ -60,6 +61,7 @@ function saveDomain(
     onValidationError: (): DomainState => ({ invalid: true }),
     onSuccess: (value) => ({ saved: value.id }),
     onDomainError: (error) => ({ state: { failed: error.code }, invalidate }),
+    onStale: (): DomainState => ({ failed: "record_stale" }),
     onUnknownError: (): DomainState => ({ unknown: true }),
   })
 }
@@ -160,6 +162,36 @@ describe("saveEntity with a domain result", () => {
 
     expect(state).toEqual({ unknown: true })
     expect(log.error).toHaveBeenCalledWith(expect.objectContaining({ event: EVENTS.failure }))
+  })
+})
+
+describe("saveEntity with a stale record", () => {
+  function saveStale(invalidateCaches: () => void) {
+    return saveEntity({
+      actionName: "saveItem",
+      events: EVENTS,
+      schema: z.object({ name: z.string() }),
+      input: { name: "Acme" },
+      persist: (): Promise<DomainResult<{ id: string }, StaleError | { code: "slug_taken" }>> =>
+        Promise.resolve(fail({ code: "stale" })),
+      successLogFields: () => ({}),
+      invalidateCaches,
+      onValidationError: (): DomainState => ({ invalid: true }),
+      onSuccess: (value) => ({ saved: value.id }),
+      onDomainError: (error) => ({ state: { failed: error.code }, invalidate: true }),
+      onStale: () => ({ failed: "record_stale" }),
+      onUnknownError: (): DomainState => ({ unknown: true }),
+    })
+  }
+
+  it("answers the stale state without refreshing the caches nor reaching onDomainError", async () => {
+    const invalidateCaches = vi.fn()
+
+    const state = await saveStale(invalidateCaches)
+
+    expect(state).toEqual({ failed: "record_stale" })
+    expect(invalidateCaches).not.toHaveBeenCalled()
+    expect(log.info).not.toHaveBeenCalledWith(expect.objectContaining({ event: EVENTS.success }))
   })
 })
 

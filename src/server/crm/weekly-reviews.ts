@@ -6,11 +6,13 @@ import { countWeek, weekBounds } from "@/lib/crm/review-counters"
 import { REVIEW_COUNTER_KEYS, type ReviewCounts } from "@/lib/crm/weekly-reviews"
 import { weeklyReviewIdSchema, type WeeklyReviewId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
 import { recordFromKeys } from "@/lib/record-from-keys"
 import type { WeeklyReviewInput } from "@/lib/schemas/weekly-review"
 import { isPrismaError, isRowGone, rowExists } from "@/lib/server-utils"
 import { findWeekCounterSources } from "@/server/queries/weekly-reviews"
 
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 // Un compteur absent est calculé par l'app à la création, comme le préremplissage de l'admin.
@@ -62,17 +64,42 @@ export async function createWeeklyReview(
   }
 }
 
+export function updateWeeklyReview(
+  id: WeeklyReviewId,
+  patch: WeeklyReviewPatch,
+): Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError>>
+export function updateWeeklyReview(
+  id: WeeklyReviewId,
+  patch: WeeklyReviewPatch,
+  expectedVersion: string,
+): Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError | StaleError>>
 export async function updateWeeklyReview(
   id: WeeklyReviewId,
   patch: WeeklyReviewPatch,
-): Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError>> {
+  expectedVersion?: string,
+): Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError | StaleError>> {
   try {
-    const updated = await prisma.weeklyReview.update({
-      where: { id },
-      data: patch,
-      select: { id: true },
-    })
-    return ok(toWritten(updated))
+    return await prisma.$transaction(
+      async (
+        tx,
+      ): Promise<DomainResult<WrittenWeeklyReview, WeeklyReviewWriteError | StaleError>> => {
+        await lockRow(tx, "WeeklyReview", id)
+        if (expectedVersion !== undefined) {
+          const stored = await tx.weeklyReview.findUnique({
+            where: { id },
+            select: { updatedAt: true },
+          })
+          const version = checkRowVersion(stored, expectedVersion)
+          if (!version.ok) return version
+        }
+        const updated = await tx.weeklyReview.update({
+          where: { id },
+          data: patch,
+          select: { id: true },
+        })
+        return ok(toWritten(updated))
+      },
+    )
   } catch (err) {
     if (isPrismaError(err, "P2002")) return fail({ code: "review_week_exists" })
     if (await isRowGone(err, () => rowExists(prisma.weeklyReview, { id }))) {
