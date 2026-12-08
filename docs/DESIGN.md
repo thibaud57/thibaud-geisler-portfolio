@@ -590,6 +590,15 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 - **Maquette** : [Espace Admin](https://claude.ai/artifact/8mEBAdNbDfbBf3tc6yYTPE), artifact Claude : écrans de l'espace admin, fait foi sur l'apparence des écrans
 - **Lecture locale** : copies de la maquette dans `.design-sync/maquette/` et du design system dans `.design-sync/design-system/` (mêmes chemins que leur artifact), ignorées par git, procédure dans `.design-sync/NOTES.md`. À refaire quand la maquette évolue : sa lecture distante est tronquée au-delà de 256 Kio, sans erreur
 
+### Arbitrages
+
+Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la source sort de cette liste : sa règle vit dans sa section.
+
+- **Facture d'une mission via une ESN** : « Facturé à » porte l'ESN en régie, le client en direct, le client final s'affiche à part, titre `<Mois Année> - <Client> (<ESN>)`, là où la maquette adresse la facture au client final par « Client payeur ». Décidé le 2026-12-08
+- **Card de suivi mission de l'accueil** : badge « via `<ESN>` » à côté du client, comme l'écran mission, rien pour une mission en direct, là où la maquette n'affiche que le client. Décidé le 2026-12-08
+- **Pièces contractuelles d'une régie** : contrat-cadre, bons de commande et avenants rattachés à l'ESN cocontractante et visibles depuis la mission, là où la maquette les range chez le client final. Décidé le 2026-12-08
+- **CRA** : ligne « Envoyé à », destinataires choisis parmi les contacts de la mission, là où la maquette ne garde que la date d'envoi. Décidé le 2026-12-08
+
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)
 - [Tailwind CSS](https://tailwindcss.com/docs)
