@@ -20,7 +20,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
 | Node.js | `26.13.0` | ✅ LTS Active | Ligne 26 « Lithium », patch épinglé par `devEngines.runtime` (`onFail: download`), repris par le tag `node:26.13.0-alpine`. Montée manuelle : Dependabot ne monte pas `devEngines.runtime` (dependabot-core#13722, relevé le 2026-10-29). Active LTS depuis le **28 octobre 2026** (`nodejs.org/dist/index.json`, relevé le 29 octobre 2026) |
-| pnpm | `12.15.0` | ⚠️ | Épinglé par `devEngines.packageManager` (`onFail: download`) depuis le 15 octobre 2026, lu par le Dockerfile, la CI et chaque poste. Lockfile à deux documents : alertes de sécurité npm de GitHub non fiables tant que [dependabot-core#15904](https://github.com/dependabot/dependabot-core/issues/15904) est ouverte. Détail : § pnpm |
+| pnpm | `12.15.0` | ⚠️ | Épinglé par `devEngines.packageManager` (`onFail: download`) depuis le 15 octobre 2026, lu par le Dockerfile, la CI et chaque poste. Détail : § pnpm |
 | TypeScript | `6.0.3` | ✅ | **TS 7 bloqué** : `typescript-eslint` plafonne à `typescript <6.1.0`, cf. § Montées Bloquées |
 | ESLint | `10.14.0` | ✅ | Typed linting : `typescript-eslint@8.72.2` en devDependency directe épinglée, `strictTypeChecked` + `stylisticTypeChecked`, `projectService: true`. Deux réglages : `restrict-template-expressions` avec `allowNumber: true` (défaut de la règle, `allowAny`/`allowNullish`/`allowBoolean` restent à `false`) et `unbound-method` désactivée sur `**/*.test.ts(x)` seulement (un mock se lit par référence et n'est jamais appelé ; `vi.mocked()` déclenche la même erreur). Peers d'ESLint 10 : cf. § Conflits Potentiels |
 | Prettier | `3.9.10` | ✅ | `eslint-config-prettier` `10.1.8` en dernier bloc de la flat config ; `prettier-plugin-tailwindcss` `0.8.1` trie les classes (`.prettierrc`, feuille `src/app/globals.css`) |
@@ -147,7 +147,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 **Compatibilité Écosystème** :
 - TypeScript : ne pas activer `preserveSymlinks: true` (résolution des types cassée)
 - `pnpm/setup@v3.1.2` : lit `devEngines.packageManager` et `devEngines.runtime` et installe les dépendances en un step
-- Dependabot : ⚠️ PR de mise à jour fonctionnelles ; alertes de sécurité npm non fiables, le graphe de dépendances GitHub ne lisant que le premier document du lockfile ([dependabot-core#15904](https://github.com/dependabot/dependabot-core/issues/15904), ouverte au 15 octobre 2026). Son cooldown (7 jours) couvre le `minimumReleaseAge` des mises à jour de version, pas celui des mises à jour de sécurité
+- Dependabot : PR de mise à jour et alertes de sécurité npm fonctionnelles. Son cooldown (7 jours) couvre le `minimumReleaseAge` des mises à jour de version, pas celui des mises à jour de sécurité
 
 **Issues connues** : le stage `deploy-prisma` du Dockerfile logue « Shared workspace lockfile detected but configuration forces legacy deploy implementation » : attendu, `--legacy` est voulu.
 
@@ -420,7 +420,7 @@ Le fichier réel est la source de vérité. Points imposés par la stack : `"typ
 
 ## compose.override.yaml et ci.yml
 
-Le Postgres de dev local est le seul endroit où une contrainte de version entre dans les compose : `postgres:18-alpine`, volume monté sur `/var/lib/postgresql`. Topologie, profils, healthcheck : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement. Structure de `ci.yml` (agrégateur `changes` → `quality` → `ci` imposé par le required check de branch protection) : `.claude/rules/github-actions/workflows.md`.
+Le Postgres de dev local est le seul endroit où une contrainte de version entre dans les compose : `postgres:18-alpine`, volume monté sur `/var/lib/postgresql`. Topologie, profils, healthcheck : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement.
 
 ## Post-Install / Setup
 
