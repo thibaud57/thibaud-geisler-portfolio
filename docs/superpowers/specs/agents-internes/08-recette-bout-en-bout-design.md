@@ -2,7 +2,7 @@
 feature: "Feature 4 : Agents internes"
 subproject: "recette-bout-en-bout"
 goal: "Valider toute la chaîne, du poste et de l'admin jusqu'aux écritures dans l'app, par une campagne de scénarios jouée en local puis en production."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "none"
 execution: "inline"
@@ -153,6 +153,6 @@ Contrôles uniques de la release qui ouvre les agents internes, dans l'ordre où
 | Version déployée égale à cette release | `08` | ✅ 2026-12-04 : 2.12.0, puis 2.12.1 (fenêtre flottante masquée par l'en-tête collant des listes, déploiement par `compose.deploy`), déployée par le job de release |
 | PR du toolkit qui associe la catégorie juridique `5800` à la forme `SE` fusionnée, après le déploiement de la forme dans l'app | `08` | ⬜ |
 | Premier job et premier tour de l'assistant | `05`, `07` | ✅ 2026-12-04 |
-| Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ⚠️ 2026-12-04, partiel : clés, qualification, ajout de lead, pré-remplissage, sourcing, revues arrêtées à leur proposition, assistant et les neuf commandes du poste passés ; l'enrichissement échoue à la reprise après une décision, acceptée sur Telegram comme dans l'admin, et l'assistant écrit sans proposition : deux anomalies d'agent-os, ouvertes dans son dépôt |
-| Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ✅ 2026-12-04 : fiches et conversation d'essai supprimées par l'admin ; candidats du sourcing gardés à trier, sur décision du propriétaire |
+| Passe en production de la campagne, réponse sur Telegram comprise (scénarios 5 et 6) | `08` | ✅ 2026-12-08 : clés, qualification, ajout de lead, pré-remplissage, sourcing, revues arrêtées à leur proposition et les neuf commandes du poste (2026-12-04) ; enrichissement repris après une proposition acceptée dans l'admin puis sur Telegram, assistant qui propose avant d'écrire (2026-12-08) |
+| Fiches d'essai, conversations d'essai et candidats non gardés retirés | `08` | ✅ 2026-12-08 : fiches et conversations d'essai supprimées par l'admin ; candidats du sourcing gardés à trier, sur décision du propriétaire |
 | Reprise finale et gel de Notion | `09` | ✅ 2026-12-03 : chargée sur la production 2.11.1 avant la release, empreintes des tables de contenu égales à la base de dev contrôlée |
