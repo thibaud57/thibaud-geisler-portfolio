@@ -95,7 +95,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
-| PostgreSQL | `18.6` | ✅ | Publiée le 13 août 2026 (`postgresql.org/versions.json`). Image `postgres:18-alpine` (`compose.override.yaml` et service container de `ci.yml`), aucun patch épinglé. PG18+ : `PGDATA` versionné, monter `/var/lib/postgresql` et non `/var/lib/postgresql/data` |
+| PostgreSQL | `18.6` | ✅ | Publiée le 13 août 2026 (`postgresql.org/versions.json`). Service container de `ci.yml` épinglé à `postgres:18.6-alpine` (tmpfs sur `/var/lib/postgresql`, base jetable), `compose.override.yaml` en `postgres:18-alpine`, aucun patch épinglé. PG18+ : `PGDATA` versionné, monter `/var/lib/postgresql` et non `/var/lib/postgresql/data` |
 | Prisma ORM | `7.10.1` | ✅ | ESM-only, driver adapter obligatoire, `.env` non auto-chargé. Détail : § Prisma ORM |
 
 ## CI / CD
@@ -285,7 +285,7 @@ Les breaking changes de la 1.7.0 portent sur OAuth provider, SSO, SCIM et MCP, h
 **Version actuelle** : `18.6` (publiée le 13 août 2026, batch 14.24 / 15.19 / 16.15 / 17.11, `postgresql.org/versions.json`)
 **Stabilité** : ✅
 
-Comme pour Node, **aucun patch n'est épinglé** : `postgres:18-alpine` aux deux endroits où l'image apparaît (`compose.override.yaml` et service container de `ci.yml`).
+Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`, la version ci-dessus). Le Postgres de dev (`compose.override.yaml`) reste en `postgres:18-alpine`, sans patch épinglé.
 
 **Breaking Changes qui touchent le projet** : PG18+ déclare `VOLUME /var/lib/postgresql` et un `PGDATA` versionné (`/var/lib/postgresql/18/docker`), d'où le volume Docker changé. Checksums activés par défaut dans `initdb`.
 

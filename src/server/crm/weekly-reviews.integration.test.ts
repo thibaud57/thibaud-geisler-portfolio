@@ -8,7 +8,9 @@ import {
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  reviewIdOf,
   seedClosedWeek,
+  seedReview,
   storedRecordVersion,
   storedReview,
 } from "@/testing/prisma"
@@ -45,15 +47,21 @@ const STORED_COUNTS = {
   activeLeads: 7,
 }
 
-async function seedReview(closingFriday: string, data: Partial<typeof STORED_COUNTS> = {}) {
-  const row = await prisma.weeklyReview.create({
-    data: { closingFriday: isoDayToDate(closingFriday), ...STORED_COUNTS, ...data },
-  })
-  return weeklyReviewIdSchema.parse(row.id)
-}
+const stored = (closingFriday: string, data: Partial<typeof STORED_COUNTS> = {}) => ({
+  closingFriday: isoDayToDate(closingFriday),
+  ...STORED_COUNTS,
+  ...data,
+})
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase([
+    "Interview",
+    "Lead",
+    "Opportunity",
+    "Person",
+    "ProspectingAction",
+    "WeeklyReview",
+  ])
 })
 
 describe("createWeeklyReview", () => {
@@ -107,7 +115,7 @@ describe("createWeeklyReview", () => {
   })
 
   it("rejects a second review for the same Friday", async () => {
-    await seedReview(CLOSED_WEEK_FRIDAY)
+    await seedReview(stored(CLOSED_WEEK_FRIDAY))
 
     const result = await createWeeklyReview(reviewData())
 
@@ -120,7 +128,7 @@ describe("updateWeeklyReview with an expected version", () => {
   const storedVersion = (id: string) => storedRecordVersion(storedReview(id))
 
   it("refuses an update after an agent wrote the wins without a version", async () => {
-    const id = await seedReview("2026-10-23")
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
     const before = await storedVersion(id)
     await updateWeeklyReview(id, { wins: "Deux rendez-vous" })
 
@@ -131,7 +139,7 @@ describe("updateWeeklyReview with an expected version", () => {
   })
 
   it("writes when the version is the current one", async () => {
-    const id = await seedReview("2026-10-23")
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
     const current = await storedVersion(id)
 
     const result = await updateWeeklyReview(id, { blockers: "Aucun" }, current)
@@ -144,7 +152,7 @@ describe("updateWeeklyReview with an expected version", () => {
 describe("updateWeeklyReview", () => {
   it("leaves counters unchanged on an update that omits them, even over a week with activity", async () => {
     await seedClosedWeek()
-    const id = await seedReview("2026-10-23")
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
 
     const result = await updateWeeklyReview(id, {
       closingFriday: isoDayToDate(CLOSED_WEEK_FRIDAY),
@@ -156,7 +164,7 @@ describe("updateWeeklyReview", () => {
   })
 
   it("changes the sent fields only and clears a field with null", async () => {
-    const id = await seedReview("2026-10-23", { connectionsSent: 5 })
+    const id = reviewIdOf(await seedReview(stored("2026-10-23", { connectionsSent: 5 })))
     await prisma.weeklyReview.update({ where: { id }, data: { wins: "Ancien", notes: "Note" } })
 
     await updateWeeklyReview(id, { connectionsSent: 8, wins: null })
@@ -170,8 +178,8 @@ describe("updateWeeklyReview", () => {
   })
 
   it("rejects moving a review onto a Friday already reviewed", async () => {
-    await seedReview(CLOSED_WEEK_FRIDAY)
-    const id = await seedReview("2026-10-23")
+    await seedReview(stored(CLOSED_WEEK_FRIDAY))
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
 
     const result = await updateWeeklyReview(id, { closingFriday: isoDayToDate(CLOSED_WEEK_FRIDAY) })
 
@@ -194,7 +202,7 @@ describe("updateWeeklyReview when the write reports a missing record", () => {
   }
 
   it("rethrows the error when the review still exists", async () => {
-    const id = await seedReview("2026-10-23")
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
     rejectNextUpdate()
 
     const result = updateWeeklyReview(id, { wins: "x" })

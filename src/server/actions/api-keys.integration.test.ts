@@ -22,7 +22,7 @@ type TestUser = Awaited<ReturnType<typeof getCurrentUser>>
 let user: TestUser
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["apikey", "user"])
   user = await seedUser()
   vi.mocked(getCurrentUser).mockResolvedValue(user)
 })

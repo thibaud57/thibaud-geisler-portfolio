@@ -598,8 +598,9 @@ Sonde externe sur `/api/health` et notification Dokploy d'échec de build. Seuil
 
 ### Environnement de Test
 
-- **Base de test** : `<base de DATABASE_URL>_test`, recréée et migrée à chaque run par `vitest.global-setup.ts`, avec refus de tout reset sur une base qui ne finit pas par `_test`. Local : `portfolio_dev_test`
-- **CI** : service container PostgreSQL éphémère (GitHub Actions), créé pour la durée du job et détruit automatiquement
+- **Base de test** : une par worker Vitest, `<base de DATABASE_URL>_test_<hash du checkout>_<n>`, copiée d'un modèle migré une fois par `vitest.global-setup.ts`, recréée au démarrage du run suivant (aucun DROP en fin de run, il force un checkpoint coûteux) ; deux checkouts sur le même serveur ne se touchent pas. Tout DROP ou reset est refusé sur un nom qui ne suit pas ce motif. Le reset par test ne vide que les tables écrites par le fichier. Local : `portfolio_dev_test_<hash>_1`, `_2`
+- **CI** : service container PostgreSQL éphémère (GitHub Actions), créé pour la durée du job et détruit automatiquement, données en tmpfs
+- **Projets Vitest** : `dom` (jsdom, composants et hooks), `node` (logique pure), `server` (code serveur, route handlers) et `integration` (base par worker), routés par motif de fichier. Détail : `.claude/rules/vitest/setup.md`. Workers : `TEST_WORKERS` du Justfile (2 par défaut)
 - **Services externes** : SMTP toujours mocké, les appels nodemailer ne sont jamais réels
 
 ### Coverage

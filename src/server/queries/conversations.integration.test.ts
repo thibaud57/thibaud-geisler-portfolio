@@ -9,7 +9,9 @@ import { findConversations, findConversationThread } from "./conversations"
 const NOW = new Date("2026-12-01T12:00:00Z")
 const EXPIRED_AT = new Date("2026-11-01T12:00:00Z")
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["AssistantConversation", "AssistantTurn"])
+})
 
 describe("findConversations", () => {
   it("lists a row with its title, start page, message count and last reply excerpt", async () => {
