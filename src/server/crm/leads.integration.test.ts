@@ -49,7 +49,7 @@ function leadData(overrides: Partial<LeadWriteData> = {}): LeadWriteData {
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Contact", "Lead", "Person"])
 })
 
 afterEach(() => {

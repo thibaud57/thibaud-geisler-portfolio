@@ -89,7 +89,7 @@ const correspondentIdsOf = async (id: string): Promise<string[]> =>
   ).correspondents.map((person) => person.id)
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Company", "Contact", "Interview", "Lead", "Opportunity", "Person"])
 })
 
 describe("createInterview", () => {

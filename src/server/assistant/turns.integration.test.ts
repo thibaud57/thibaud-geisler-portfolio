@@ -57,7 +57,9 @@ const seedExpiredConversation = (turns: readonly SeedTurn[] = []) =>
 const agentConversationOf = async (id: string) =>
   (await prisma.assistantConversation.findUniqueOrThrow({ where: { id } })).agentConversationId
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["AssistantConversation", "AssistantTurn"])
+})
 
 afterEach(() => {
   vi.useRealTimers()
