@@ -395,6 +395,8 @@ Post-MVP, un bucket `documents-prives`, pendant de la base du même nom, sera d�
 
 Optimisation images via `next/image` (built-in). Pas de pipeline dédié pour les images du site.
 
+Les documents PDF de l'app (CRA d'une mission d'abord) se fabriquent côté serveur à chaque demande, sans stockage : mise en page par `@react-pdf/renderer`, pièces jointes et pied de page par `@cantoo/pdf-lib` ([ADR-028](adrs/028-generation-pdf.md)).
+
 Le logo d'une entreprise est traité côté serveur avant son stockage dans R2 (`src/server/company-logo/normalize-icon.ts`) : `sharp`, avec `decode-ico` pour extraire la plus grande image d'un ICO que `sharp` ne lit pas. Formats acceptés : PNG, JPEG, WebP, GIF et SVG. Sortie en PNG, ramenée à 256 px de côté au plus sans agrandissement. Une icône raster dont le plus grand côté est sous 32 px est rejetée, un SVG est rendu à 256 px avant ce contrôle.
 
 ### Message Queue / Event Streaming
@@ -643,6 +645,7 @@ Plancher du socle qualité (80 % lignes et branches, fusion unit + server + inte
 - [ADR-025 : Accès des agents à l'app](adrs/025-acces-agents-app.md)
 - [ADR-026 : Exécution de Claude Code sur l'abonnement](adrs/026-execution-claude-code-abonnement.md)
 - [ADR-027 : Composants de chat : primitives shadcn/ui et flux d'événements propre au portfolio](adrs/027-composants-chat.md)
+- [ADR-028 : Génération de PDF dans le portfolio](adrs/028-generation-pdf.md)
 
 > Les ADR-015 à 020 sont **transverses** : ils engagent aussi `ai-kit`, `agent-os`, `portfolio-chatbot` et `rag-documents`, dépôts distincts qui y renvoient par lien plutôt que d'en recopier le contenu. L'ADR-026 engage aussi `agent-os` et `ai-kit`. Le présent document décrit l'application Next.js ; les services externes sont décrits dans leurs dépôts respectifs.
 

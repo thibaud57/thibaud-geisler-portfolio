@@ -252,7 +252,7 @@ Reportés, écrans de la maquette à l'appui :
 
 * **Pré-remplissage de l'entité légale**, avec les agents internes (Feature 4) : bouton « Pré-remplir » de la card Entité légale, écran `isCompanyForm`
 * **Qualification ICP**, avec les agents internes (Feature 4), qui en collectent les critères : le score du formulaire lead (`dlgLeadForm`, « le score se calcule ») reste saisi à la main d'ici là
-* **Outils de saisie des temps** imposés par un client pour le CRA, avec le suivi de mission (Feature 5) : champ de la card Relation de `isCompanyForm`. Une liste fixe ne couvre pas les logiciels internes des entreprises, la forme se décide quand le CRA en aura besoin
+* **Outils du client**, dont le CRA joint les documents : repris par le suivi de mission (Feature 5)
 * **Purge automatique des fiches échues** : leads arrivés au terme de leurs 3 ans (après la relance que demande le registre) et fiches d'opposition au terme des leurs. Elles se suppriment à la main depuis Leads > Tous, filtre « Échéance : Dépassée », ce qui respecte déjà la durée annoncée ; l'automatisme ne se justifie qu'avec un volume réel, la première échéance possible tombant en novembre 2028 (relevé du 2026-10-13)
 
 Prérequis : l'espace admin (Feature 1).
@@ -312,16 +312,18 @@ Prérequis : les outils de l'app (Feature 3) ; `ai-kit` et `agent-os` implément
 
 ### Feature 5 : Domaine freelance Missions
 
-Suivi d'une mission une fois acceptée, écran `isMissions` de la maquette. Prolonge l'opportunité acceptée du CRM (Feature 2), sans nouveau modèle :
+Suivi d'une mission une fois acceptée, écran `isMissions` de la maquette. Prolonge l'opportunité acceptée du CRM (Feature 2), sans modèle Mission distinct : une mission est une opportunité acceptée, et un client peut en avoir plusieurs.
 
-* **Phases contractuelles** : période, TJM, jours, montant et contrat de chaque phase ; le TJM d'une facture vient de sa phase
+* **Phases contractuelles** : un contrat, avenant ou bon de commande de la mission, avec sa période, son TJM, ses jours vendus, son montant, sa date de signature, sa référence de bon de commande et son contrat ; son statut (À signer, En cours, Terminée) et ses jours consommés, sommés depuis les CRA, se déduisent. Le TJM d'une facture vient de sa phase
 * **Mission directe ou via une ESN** : chaque phase porte son cocontractant, l'ESN en régie ou le client en direct, proposé d'après l'opportunité ; la facture et les pièces contractuelles (contrat-cadre, bon de commande, feuille de mission) vont à lui, le client final restant le titre de la mission. L'intermédiaire de l'opportunité dit qui a proposé la mission, pas qui la paie
-* **Chantiers** : ce que le client demande pendant la mission (statut, type, priorité, estimation), en tableau ou en board, avec leurs tâches, livrables et points ouverts
-* **CRA** : un compte-rendu d'activité par mois, avec les jours travaillés, la date d'envoi et ses destinataires parmi les contacts de la mission, les pièces déposées (document et relevés de temps des outils imposés par le client) et la facture liée
-* **Menu** : une entrée par mission active dans le groupe « Suivi mission »
-* **Accueil** (`isHome`) : actions du jour, une card de suivi par mission active et agenda, comme la maquette les dessine ; leur contenu se tranche au spec
+* **Chantiers** : ce que le client demande pendant la mission, rattaché à la mission et non à une phase (statut, type, priorité, estimation, date de prise en charge), en tableau ou en board, avec son contexte, ses tâches, livrables, points ouverts et notes datées. La forme de chaque élément, formulaire ou markdown, se décide au spec d'après l'usage tenu dans Notion
+* **CRA** : un compte-rendu d'activité par mois et par mission, avec les jours travaillés au demi-jour, la date d'envoi et ses destinataires parmi les contacts de la mission, son contenu en markdown (prestations par semaine, avancement, besoins) pré-rempli depuis les chantiers, et un document par outil du client (feuille de temps, absences, présence ou autre, en capture ou en PDF). L'app exporte le PDF remis au client, contenu et documents joints. La facture liée vient avec la comptabilité (Feature 6)
+* **Outils du client** : liste libre sur la fiche entreprise (card Relation de `isCompanyForm`), qui dit quels documents chaque CRA attend
+* **Pièces** : contrats, bons de commande et documents des CRA se déposent dans l'app (bucket admin), sans copie sur Drive ; leur copie de secours relève des intégrations externes (Feature 13)
+* **Menu** : une entrée par client actif dans le groupe « Suivi mission », avec ses sous-entrées Mission et CRA. Un client est actif tant qu'une de ses missions est en cours (de la première à la dernière phase, intervalle entre deux bons de commande compris, à défaut sur la période de l'opportunité), et sort du menu une fois toutes ses missions terminées
+* **Accueil** (`isHome`) : actions du jour, une card de suivi par mission active et agenda ; la card, que la maquette ne dessine pas, se tranche par arbitrage visuel au spec, comme les événements de mission de l'agenda
 
-Côté agents (Feature 4) : revue du matin et bilan du soir des chantiers, pré-remplissage du CRA depuis les chantiers de la semaine.
+Côté agents (Feature 4) : les commandes mission du freelance-toolkit (revue du matin et bilan du soir des chantiers, CRA de la semaine) basculent de Notion sur les outils de l'app, en playbooks que suivent les jobs comme l'assistant interne ; les jobs se lancent depuis la page mission, jamais par planification ([ADR-026](adrs/026-execution-claude-code-abonnement.md)). Les sessions d'`agent-os`, jobs et assistant, reçoivent le domaine `missions`, dont chaque écriture passe par une proposition acceptée. Les données Notion du suivi de mission sont reprises dans l'app, puis ses bases gelées.
 
 Prérequis : le CRM (Feature 2), dont la mission acceptée ; les outils de l'app (Feature 3) pour ses outils, les agents internes (Feature 4) pour ses jobs.
 
@@ -329,7 +331,7 @@ Prérequis : le CRM (Feature 2), dont la mission acceptée ; les outils de l'app
 
 Facturation et déclarations du freelance, écrans du groupe « Comptabilité » de la maquette :
 
-* **Facturation** (`isFacturation`) : une facture par mission et par mois, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, numérotation légale continue, statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
+* **Facturation** (`isFacturation`) : une facture par mission et par mois, liée au CRA du mois, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, numérotation légale continue, statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
 * **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, déductible et à reverser
 * **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité les lit pour savoir quelles déclarations produire (CA12 annuelle et acomptes au réel simplifié, CA3 au réel normal) ; la périodicité des CA3 et la TVA de chaque facture, décidée facture par facture, restent à cette feature
 
