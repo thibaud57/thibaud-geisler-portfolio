@@ -47,7 +47,7 @@ async function seedSignal(owner: { companyId: string } | { personId: string }) {
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Company", "Contact", "Lead", "Person", "Signal"])
 })
 
 describe("createSignal", () => {

@@ -53,7 +53,14 @@ async function seedReview(closingFriday: string, data: Partial<typeof STORED_COU
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase([
+    "Interview",
+    "Lead",
+    "Opportunity",
+    "Person",
+    "ProspectingAction",
+    "WeeklyReview",
+  ])
 })
 
 describe("createWeeklyReview", () => {

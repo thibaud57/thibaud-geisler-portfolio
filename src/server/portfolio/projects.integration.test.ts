@@ -62,7 +62,7 @@ const UNKNOWN_COMPANY = companyIdSchema.parse("missing-company")
 let companyId: CompanyId
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
   companyId = companyIdOf(await seedCompany())
 })
 

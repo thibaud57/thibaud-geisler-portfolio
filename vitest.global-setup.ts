@@ -5,11 +5,12 @@ import { parseEnv } from "node:util"
 import { Client } from "pg"
 import type { TestProject } from "vitest/node"
 
-import { assertTestDatabase, deriveTestDatabase } from "@/testing/test-database"
+import { assertTestDatabase, deriveTestDatabases } from "@/testing/test-database"
 
 declare module "vitest" {
   export interface ProvidedContext {
-    testDatabaseUrl: string
+    // Une URL par worker, indexée par `VITEST_POOL_ID - 1`.
+    testDatabaseUrls: string[]
   }
 }
 
@@ -26,25 +27,57 @@ function devDatabaseUrl(): string {
   throw new Error("DATABASE_URL introuvable : ni exportée, ni dans les fichiers d'env de dev")
 }
 
-// Recréée à chaque run : aucun écart possible entre le schéma de la base et les migrations.
-export default async function setup(project: TestProject): Promise<void> {
-  const database = deriveTestDatabase(devDatabaseUrl())
-  assertTestDatabase(database.name)
-
-  const admin = new Client({ connectionString: database.adminUrl })
+// Le schéma est migré une fois dans un modèle, copié ensuite pour chaque worker : aucun écart possible
+// entre le schéma des bases et les migrations, et le coût d'une migration ne se paie pas par worker.
+export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+  const databases = deriveTestDatabases(
+    devDatabaseUrl(),
+    process.cwd(),
+    project.vitest.config.maxWorkers,
+  )
+  const admin = new Client({ connectionString: databases.adminUrl })
   await admin.connect()
-  try {
-    const name = admin.escapeIdentifier(database.name)
-    await admin.query(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    await admin.query(`CREATE DATABASE ${name}`)
-  } finally {
-    await admin.end()
+
+  // `starts_with` plutôt que LIKE, où `_` est un joker. Balaye aussi les workers en trop d'une session interrompue.
+  const dropAll = async () => {
+    const { rows } = await admin.query<{ datname: string }>(
+      "SELECT datname FROM pg_database WHERE starts_with(datname, $1)",
+      [databases.prefix],
+    )
+    for (const { datname } of rows) {
+      assertTestDatabase(datname)
+      await admin.query(`DROP DATABASE IF EXISTS ${admin.escapeIdentifier(datname)} WITH (FORCE)`)
+    }
   }
 
-  execSync("pnpm prisma migrate deploy", {
-    env: { ...process.env, DATABASE_URL: database.url },
-    stdio: ["ignore", "ignore", "inherit"],
-  })
+  try {
+    await dropAll()
+    await admin.query(`CREATE DATABASE ${admin.escapeIdentifier(databases.template.name)}`)
+    // Sous-processus terminé avant la copie : `CREATE DATABASE ... TEMPLATE` refuse une base connectée.
+    execSync("pnpm prisma migrate deploy", {
+      env: { ...process.env, DATABASE_URL: databases.template.url },
+      stdio: ["ignore", "ignore", "inherit"],
+    })
+    for (const worker of databases.workers) {
+      await admin.query(
+        `CREATE DATABASE ${admin.escapeIdentifier(worker.name)} TEMPLATE ${admin.escapeIdentifier(databases.template.name)}`,
+      )
+    }
+  } catch (error) {
+    await admin.end()
+    throw error
+  }
 
-  project.provide("testDatabaseUrl", database.url)
+  project.provide(
+    "testDatabaseUrls",
+    databases.workers.map(({ url }) => url),
+  )
+
+  return async () => {
+    try {
+      await dropAll()
+    } finally {
+      await admin.end()
+    }
+  }
 }

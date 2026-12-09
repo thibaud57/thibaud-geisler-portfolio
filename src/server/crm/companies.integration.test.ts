@@ -62,7 +62,7 @@ function loadCompany(slug = "acme") {
 const UNKNOWN_ID = companyIdSchema.parse("missing-company")
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Address", "Company", "LegalEntity", "Publisher"])
 })
 
 afterEach(() => {

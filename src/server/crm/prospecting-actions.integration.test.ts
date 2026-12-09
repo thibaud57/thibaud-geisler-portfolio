@@ -60,7 +60,7 @@ async function seedAction(
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Contact", "Lead", "Person", "ProspectingAction"])
 })
 
 describe("createProspectingAction", () => {

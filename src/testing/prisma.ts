@@ -19,13 +19,14 @@ import {
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
+import { ALL_TEST_TABLES, truncateStatement, type TestTable } from "@/testing/test-tables"
 
-export async function resetDatabase(): Promise<void> {
+// Limiter `tables` à celles que le fichier écrit : la liste complète coûte un TRUNCATE de 26 tables avant chaque test.
+// La base du worker est vidée en entier au début de chaque fichier (vitest.test-database.ts).
+export async function resetDatabase(tables: readonly TestTable[] = ALL_TEST_TABLES): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)
-  await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."SourcingCandidate", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "freelance"."CrmJobRun", "freelance"."AssistantConversation", "freelance"."AssistantTurn", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
-  )
+  await prisma.$executeRawUnsafe(truncateStatement(tables))
 }
 
 export const SEED_USER_ID = "user-1"
@@ -239,6 +240,45 @@ export async function seedClosedWeek(): Promise<void> {
     data: [interview("2026-10-28T13:00:00Z"), interview("2026-10-23T13:00:00Z")],
   })
 }
+
+export const MONDAY_MIDNIGHT_IN_PARIS = new Date("2026-11-22T23:00:00Z")
+
+export const seedAction = (
+  personId: string,
+  data: Partial<Prisma.ProspectingActionUncheckedCreateInput>,
+) =>
+  prisma.prospectingAction.create({
+    data: {
+      title: "Relance proposition",
+      personId,
+      channel: "DM_LINKEDIN",
+      occurredAt: MONDAY_MIDNIGHT_IN_PARIS,
+      ...data,
+    },
+  })
+
+export const SIGNAL_DAY = new Date("2026-09-14T00:00:00.000Z")
+
+export const seedSignal = (
+  owner: { companyId: string } | { personId: string },
+  data: Partial<Prisma.SignalUncheckedCreateInput> = {},
+) =>
+  prisma.signal.create({
+    data: {
+      type: "personId" in owner ? "POST" : "OFFRE_POSTE",
+      occurredOn: SIGNAL_DAY,
+      content: "Recrute deux développeurs IA",
+      ...owner,
+      ...data,
+    },
+  })
+
+export const REVIEW_DAY = new Date(`${CLOSED_WEEK_FRIDAY}T00:00:00.000Z`)
+
+export const seedReview = (data: Partial<Prisma.WeeklyReviewCreateInput> = {}) =>
+  prisma.weeklyReview.create({
+    data: { closingFriday: REVIEW_DAY, connectionsSent: 5, activeLeads: 7, ...data },
+  })
 
 type TransactionWork = (tx: Prisma.TransactionClient) => Promise<unknown>
 

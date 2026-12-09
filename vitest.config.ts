@@ -66,7 +66,6 @@ export default defineConfig({
           globalSetup: ["./vitest.global-setup.ts"],
           setupFiles: ["./vitest.test-database.ts"],
           pool: "forks",
-          fileParallelism: false,
         },
       },
     ],

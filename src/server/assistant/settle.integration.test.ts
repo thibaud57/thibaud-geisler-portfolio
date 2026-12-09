@@ -29,7 +29,9 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 
 const fake = installFakeAgentOs(config)
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["AssistantConversation", "AssistantTurn"])
+})
 
 const replyRun = (overrides: Parameters<typeof runOut>[0]) => {
   fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: runOut({ id: RUN_ID, ...overrides }) })

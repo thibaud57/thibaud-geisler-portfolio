@@ -18,7 +18,9 @@ import {
   settleTurn,
 } from "./conversations"
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["AssistantConversation", "AssistantTurn"])
+})
 
 describe("recordFirstTurn", () => {
   it("records one conversation when the same run is recorded twice", async () => {

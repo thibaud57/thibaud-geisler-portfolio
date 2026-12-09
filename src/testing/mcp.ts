@@ -1,6 +1,6 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server"
-import { afterEach, beforeEach } from "vitest"
+import { afterEach, beforeEach, expect } from "vitest"
 
 import type { McpDomain } from "@/lib/mcp-domains"
 import { buildServer } from "@/server/mcp/server"
@@ -18,6 +18,11 @@ export function textOf(result: ToolResult): string {
   const [block] = result.content
   return block?.type === "text" ? block.text : ""
 }
+
+// Instant rendu à l'heure de Paris, décalage d'été (+02:00) ou d'hiver (+01:00).
+export const ISO_INSTANT: unknown = expect.stringMatching(
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+0[12]:00$/,
+)
 
 export function jsonOf(result: ToolResult): unknown {
   return JSON.parse(textOf(result))

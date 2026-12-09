@@ -11,7 +11,7 @@ import { findManyPublished, findPublishedBySlug } from "@/server/queries/project
 
 describe("findManyPublished", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
   })
 
   it("returns only PUBLISHED projects, excluding DRAFT and ARCHIVED", async () => {
@@ -166,7 +166,7 @@ describe("findManyPublished", () => {
 
 describe("findPublishedBySlug", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
   })
 
   it("returns the PUBLISHED project with its localized nested relations", async () => {
@@ -213,7 +213,7 @@ describe("findPublishedBySlug", () => {
 
 describe("findPublishedBySlug company payload", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
   })
 
   it("does not expose the CRM fields of a published project's company", async () => {
