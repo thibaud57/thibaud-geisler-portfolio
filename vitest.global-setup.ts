@@ -29,7 +29,9 @@ function devDatabaseUrl(): string {
 
 // Le schéma est migré une fois dans un modèle, copié ensuite pour chaque worker : aucun écart possible
 // entre le schéma des bases et les migrations, et le coût d'une migration ne se paie pas par worker.
-export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+// Pas de teardown : un DROP DATABASE force un checkpoint, 100 à 200 s par base mesurées sur un PostgreSQL
+// durable. Les bases restent entre deux runs du même checkout, recréées au démarrage suivant.
+export default async function setup(project: TestProject): Promise<void> {
   const databases = deriveTestDatabases(
     devDatabaseUrl(),
     process.cwd(),
@@ -38,7 +40,7 @@ export default async function setup(project: TestProject): Promise<() => Promise
   const admin = new Client({ connectionString: databases.adminUrl })
   await admin.connect()
 
-  // `starts_with` plutôt que LIKE, où `_` est un joker. Balaye aussi les workers en trop d'une session interrompue.
+  // `starts_with` plutôt que LIKE, où `_` est un joker. Balaye aussi les workers en trop d'un run précédent.
   const dropAll = async () => {
     const { rows } = await admin.query<{ datname: string }>(
       "SELECT datname FROM pg_database WHERE starts_with(datname, $1)",
@@ -63,21 +65,12 @@ export default async function setup(project: TestProject): Promise<() => Promise
         `CREATE DATABASE ${admin.escapeIdentifier(worker.name)} TEMPLATE ${admin.escapeIdentifier(databases.template.name)}`,
       )
     }
-  } catch (error) {
+  } finally {
     await admin.end()
-    throw error
   }
 
   project.provide(
     "testDatabaseUrls",
     databases.workers.map(({ url }) => url),
   )
-
-  return async () => {
-    try {
-      await dropAll()
-    } finally {
-      await admin.end()
-    }
-  }
 }

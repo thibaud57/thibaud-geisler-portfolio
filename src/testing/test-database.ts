@@ -11,7 +11,7 @@ export interface TestDatabase {
 
 export interface TestDatabases {
   readonly adminUrl: string
-  // Préfixe commun du checkout : sert à balayer les bases laissées par une session interrompue.
+  // Préfixe commun du checkout : sert à balayer les bases laissées par le run précédent.
   readonly prefix: string
   readonly template: TestDatabase
   readonly workers: readonly TestDatabase[]
