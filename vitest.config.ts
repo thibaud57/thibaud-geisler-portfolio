@@ -47,7 +47,7 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          setupFiles: ["./vitest.setup.ts"],
+          setupFiles: ["./vitest.no-database.ts", "./vitest.setup.ts"],
           include: DOM_TESTS,
           exclude: [...INTEGRATION_TESTS, ...SERVER_TESTS],
           server: INLINE_NEXT_INTL,
