@@ -13,16 +13,19 @@ import {
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
+  prospectingActionIdSchema,
+  signalIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
+  weeklyReviewIdSchema,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
-import { ALL_TEST_TABLES, truncateStatement, type TestTable } from "@/testing/test-tables"
+import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
 // `tables` : celles que le fichier écrit, la liste complète coûte un TRUNCATE de 26 tables par test.
-export async function resetDatabase(tables: readonly TestTable[] = ALL_TEST_TABLES): Promise<void> {
+export async function resetDatabase(tables: NonEmptyTables = ALL_TEST_TABLES): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)
   await prisma.$executeRawUnsafe(truncateStatement(tables))
@@ -244,7 +247,7 @@ export const MONDAY_MIDNIGHT_IN_PARIS = new Date("2026-11-22T23:00:00Z")
 
 export const seedAction = (
   personId: string,
-  data: Partial<Prisma.ProspectingActionUncheckedCreateInput>,
+  data: Partial<Prisma.ProspectingActionUncheckedCreateInput> = {},
 ) =>
   prisma.prospectingAction.create({
     data: {
@@ -304,6 +307,12 @@ export const tagIdOf = (tag: { id: string }) => tagIdSchema.parse(tag.id)
 export const projectIdOf = (project: { id: string }) => projectIdSchema.parse(project.id)
 
 export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(company.id)
+
+export const actionIdOf = (action: { id: string }) => prospectingActionIdSchema.parse(action.id)
+
+export const signalIdOf = (signal: { id: string }) => signalIdSchema.parse(signal.id)
+
+export const reviewIdOf = (review: { id: string }) => weeklyReviewIdSchema.parse(review.id)
 
 export const candidateIdOf = (candidate: { id: string }) =>
   sourcingCandidateIdSchema.parse(candidate.id)

@@ -30,10 +30,14 @@ const TABLE_SCHEMAS = {
 
 export type TestTable = keyof typeof TABLE_SCHEMAS
 
-export const ALL_TEST_TABLES = Object.keys(TABLE_SCHEMAS) as readonly TestTable[]
+// Non vide : `TRUNCATE TABLE` sans table est invalide.
+export type NonEmptyTables = readonly [TestTable, ...TestTable[]]
+
+// Object.keys perd le type, et TABLE_SCHEMAS n'est jamais vide.
+export const ALL_TEST_TABLES = Object.keys(TABLE_SCHEMAS) as unknown as NonEmptyTables
 
 // CASCADE vide aussi les tables liées par clé étrangère : lister une table suffit pour ses dépendantes.
-export function truncateStatement(tables: readonly TestTable[]): string {
+export function truncateStatement(tables: NonEmptyTables): string {
   const qualified = tables.map((table) => `"${TABLE_SCHEMAS[table]}"."${table}"`)
   return `TRUNCATE TABLE ${qualified.join(", ")} RESTART IDENTITY CASCADE`
 }

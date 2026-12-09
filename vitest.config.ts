@@ -58,6 +58,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
+          setupFiles: ["./vitest.no-database.ts"],
           // isolate: false validé par vitest doctor (pas sur dom ni server) ; restoreMocks et unstubGlobals rendent à chaque test ses espions et globals
           isolate: false,
           restoreMocks: true,
@@ -71,6 +72,7 @@ export default defineConfig({
         test: {
           name: "server",
           environment: "node",
+          setupFiles: ["./vitest.no-database.ts"],
           include: SERVER_TESTS,
           exclude: INTEGRATION_TESTS,
         },

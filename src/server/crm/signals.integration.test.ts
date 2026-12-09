@@ -10,6 +10,8 @@ import {
   resetDatabase,
   seedCompany,
   seedPerson,
+  seedSignal,
+  signalIdOf,
   storedRecordVersion,
   storedSignal,
 } from "@/testing/prisma"
@@ -33,18 +35,8 @@ async function seedCompanyOwner() {
   return companyIdOf(await seedCompany())
 }
 
-async function seedSignal(owner: { companyId: string } | { personId: string }) {
-  const row = await prisma.signal.create({
-    data: {
-      type: "personId" in owner ? "POST" : "OFFRE_POSTE",
-      occurredOn: SEPTEMBER_14,
-      content: "Signal d'origine",
-      sourceUrl: "https://example.com/origin",
-      ...owner,
-    },
-  })
-  return signalIdSchema.parse(row.id)
-}
+// Contenu et lien que les tests relisent après modification.
+const ORIGIN = { content: "Signal d'origine", sourceUrl: "https://example.com/origin" }
 
 beforeEach(async () => {
   await resetDatabase(["Company", "Contact", "Lead", "Person", "Signal"])
@@ -124,7 +116,7 @@ describe("updateSignal with an expected version", () => {
   const storedVersion = (id: string) => storedRecordVersion(storedSignal(id))
 
   it("refuses an update after an agent wrote the content without a version", async () => {
-    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const id = signalIdOf(await seedSignal({ companyId: await seedCompanyOwner() }, ORIGIN))
     const before = await storedVersion(id)
     await updateSignal(id, { content: "Recrute trois développeurs" })
 
@@ -138,7 +130,7 @@ describe("updateSignal with an expected version", () => {
   })
 
   it("writes when the version is the current one", async () => {
-    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const id = signalIdOf(await seedSignal({ companyId: await seedCompanyOwner() }, ORIGIN))
     const current = await storedVersion(id)
 
     const result = await updateSignal(id, { sourceUrl: null }, current)
@@ -151,7 +143,7 @@ describe("updateSignal with an expected version", () => {
 describe("updateSignal", () => {
   it("changes the sent fields only and clears the link with null", async () => {
     const companyId = await seedCompanyOwner()
-    const id = await seedSignal({ companyId })
+    const id = signalIdOf(await seedSignal({ companyId }, ORIGIN))
 
     const result = await updateSignal(id, {
       content: "Recrute trois développeurs",
@@ -169,7 +161,7 @@ describe("updateSignal", () => {
 
   it("never changes the owner", async () => {
     const companyId = await seedCompanyOwner()
-    const id = await seedSignal({ companyId })
+    const id = signalIdOf(await seedSignal({ companyId }, ORIGIN))
 
     await updateSignal(id, signalData({ type: "LEVEE" }))
 
@@ -178,7 +170,7 @@ describe("updateSignal", () => {
 
   it("rejects a type that does not fit the stored owner", async () => {
     const companyId = await seedCompanyOwner()
-    const id = await seedSignal({ companyId })
+    const id = signalIdOf(await seedSignal({ companyId }, ORIGIN))
 
     const result = await updateSignal(id, { type: "POST" })
 
@@ -188,7 +180,7 @@ describe("updateSignal", () => {
 
   it("edits the signal of a lead that became inbound", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedSignal({ personId: jane.id })
+    const id = signalIdOf(await seedSignal({ personId: jane.id }, ORIGIN))
     await prisma.lead.update({
       where: { personId: jane.id },
       data: { origin: "INBOUND" },
@@ -215,7 +207,7 @@ describe("updateSignal when the write reports a missing record", () => {
   }
 
   it("rethrows the error when the signal still exists", async () => {
-    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const id = signalIdOf(await seedSignal({ companyId: await seedCompanyOwner() }, ORIGIN))
     rejectNextUpdate()
 
     const result = updateSignal(id, { content: "x" })
@@ -224,7 +216,7 @@ describe("updateSignal when the write reports a missing record", () => {
   })
 
   it("answers not_found when the signal vanished since it was read", async () => {
-    const id = await seedSignal({ companyId: await seedCompanyOwner() })
+    const id = signalIdOf(await seedSignal({ companyId: await seedCompanyOwner() }, ORIGIN))
     rejectNextUpdate()
     const count = vi.spyOn(prisma.signal, "count").mockResolvedValueOnce(0)
     onTestFinished(() => {

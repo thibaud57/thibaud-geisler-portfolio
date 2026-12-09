@@ -1,14 +1,16 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import type { Prisma } from "@/generated/prisma/client"
 import { prospectingActionIdSchema, type PersonId } from "@/lib/ids"
 import { constraintViolation } from "@/testing/matchers"
 import {
+  actionIdOf,
   idOf,
+  MONDAY_MIDNIGHT_IN_PARIS,
   OPTED_OUT_AT,
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedAction,
   seedOptedOutLead,
   seedPerson,
   storedAction,
@@ -21,7 +23,6 @@ import {
   type ProspectingActionWriteData,
 } from "./prospecting-actions"
 
-const MONDAY_MIDNIGHT_IN_PARIS = new Date("2026-03-08T23:00:00Z")
 const TUESDAY_MIDNIGHT_IN_PARIS = new Date("2026-03-09T23:00:00Z")
 const REPLY = "Merci, on peut en parler jeudi."
 const UNKNOWN_ACTION = prospectingActionIdSchema.parse("missing-action")
@@ -41,22 +42,6 @@ function actionData(
     reply: null,
     ...overrides,
   }
-}
-
-async function seedAction(
-  personId: string,
-  data: Partial<Prisma.ProspectingActionUncheckedCreateInput> = {},
-) {
-  const row = await prisma.prospectingAction.create({
-    data: {
-      title: "Relance proposition",
-      personId,
-      channel: "DM_LINKEDIN",
-      occurredAt: MONDAY_MIDNIGHT_IN_PARIS,
-      ...data,
-    },
-  })
-  return prospectingActionIdSchema.parse(row.id)
 }
 
 beforeEach(async () => {
@@ -142,7 +127,7 @@ describe("updateProspectingAction with an expected version", () => {
 
   it("refuses an update after an agent wrote the message without a version", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
     const before = await storedVersion(id)
     await updateProspectingAction(id, { message: "Bonjour" })
 
@@ -157,7 +142,7 @@ describe("updateProspectingAction with an expected version", () => {
 
   it("writes when the version is the current one", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
     const current = await storedVersion(id)
 
     const result = await updateProspectingAction(id, { title: "Relance" }, current)
@@ -170,7 +155,7 @@ describe("updateProspectingAction with an expected version", () => {
 describe("updateProspectingAction", () => {
   it("sets the reply time and takes the sending time on a status-only patch to REPONDU", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
     const before = new Date()
 
     const result = await updateProspectingAction(id, { status: "REPONDU" })
@@ -185,7 +170,9 @@ describe("updateProspectingAction", () => {
   it("keeps the stored reply time and the stored day when the patch changes the title only", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
     const respondedAt = new Date("2026-03-10T09:00:00Z")
-    const id = await seedAction(jane.id, { status: "REPONDU", respondedAt, reply: REPLY })
+    const id = actionIdOf(
+      await seedAction(jane.id, { status: "REPONDU", respondedAt, reply: REPLY }),
+    )
 
     await updateProspectingAction(id, { title: "Nouveau titre" })
 
@@ -200,11 +187,13 @@ describe("updateProspectingAction", () => {
 
   it("keeps the reply when absent and clears it when null", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, {
-      status: "REPONDU",
-      respondedAt: new Date("2026-03-10T09:00:00Z"),
-      reply: REPLY,
-    })
+    const id = actionIdOf(
+      await seedAction(jane.id, {
+        status: "REPONDU",
+        respondedAt: new Date("2026-03-10T09:00:00Z"),
+        reply: REPLY,
+      }),
+    )
 
     await updateProspectingAction(id, { message: "Relance envoyée" })
     const kept = (await storedAction(id)).reply
@@ -217,11 +206,13 @@ describe("updateProspectingAction", () => {
 
   it("clears the reply and its time when the status leaves the replied statuses", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, {
-      status: "REPONDU",
-      respondedAt: new Date("2026-03-10T09:00:00Z"),
-      reply: REPLY,
-    })
+    const id = actionIdOf(
+      await seedAction(jane.id, {
+        status: "REPONDU",
+        respondedAt: new Date("2026-03-10T09:00:00Z"),
+        reply: REPLY,
+      }),
+    )
 
     await updateProspectingAction(id, { status: "FAIT" })
 
@@ -234,7 +225,7 @@ describe("updateProspectingAction", () => {
 
   it("rejects a status the channel forbids from a patch carrying only the status", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, { channel: "CALL", status: "FAIT" })
+    const id = actionIdOf(await seedAction(jane.id, { channel: "CALL", status: "FAIT" }))
 
     const result = await updateProspectingAction(id, { status: "REFUSE" })
 
@@ -244,11 +235,13 @@ describe("updateProspectingAction", () => {
 
   it("rejects a status the channel forbids from a patch carrying only the channel", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, {
-      status: "REPONDU",
-      respondedAt: new Date("2026-03-10T09:00:00Z"),
-      reply: REPLY,
-    })
+    const id = actionIdOf(
+      await seedAction(jane.id, {
+        status: "REPONDU",
+        respondedAt: new Date("2026-03-10T09:00:00Z"),
+        reply: REPLY,
+      }),
+    )
 
     const result = await updateProspectingAction(id, { channel: "CALL" })
 
@@ -258,7 +251,7 @@ describe("updateProspectingAction", () => {
 
   it("rejects ignoring a message that was never sent", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
 
     const result = await updateProspectingAction(id, { status: "IGNORE" })
 
@@ -268,7 +261,7 @@ describe("updateProspectingAction", () => {
 
   it("allows ignoring a planned call", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, { channel: "CALL" })
+    const id = actionIdOf(await seedAction(jane.id, { channel: "CALL" }))
 
     const result = await updateProspectingAction(id, { status: "IGNORE" })
 
@@ -278,7 +271,7 @@ describe("updateProspectingAction", () => {
 
   it("stores no response date when a call is converted", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id, { channel: "CALL", status: "FAIT" })
+    const id = actionIdOf(await seedAction(jane.id, { channel: "CALL", status: "FAIT" }))
 
     await updateProspectingAction(id, {
       status: "CONVERTI",
@@ -295,7 +288,7 @@ describe("updateProspectingAction", () => {
 
   it("takes the day of the patch when it differs from the stored one", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
 
     await updateProspectingAction(id, { occurredAt: TUESDAY_MIDNIGHT_IN_PARIS })
 
@@ -304,7 +297,7 @@ describe("updateProspectingAction", () => {
 
   it("guards the stored person when the patch omits personId", async () => {
     const opposed = await seedOptedOutLead()
-    const id = await seedAction(opposed.id)
+    const id = actionIdOf(await seedAction(opposed.id))
 
     const result = await updateProspectingAction(id, { title: "Réécrit" })
 
@@ -322,7 +315,7 @@ describe("updateProspectingAction", () => {
     const jane = await seedPerson({ name: "Jane Doe" })
     const contact = await seedPerson({ name: "Sami Bernard" }, { lead: false, contact: true })
     const opposed = await seedOptedOutLead()
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
 
     const toContact = await updateProspectingAction(id, { personId: idOf(contact) })
     const toOpposed = await updateProspectingAction(id, { personId: idOf(opposed) })
@@ -335,7 +328,7 @@ describe("updateProspectingAction", () => {
   it("returns person_not_found on a foreign key violation of personId", async () => {
     const jane = await seedPerson({ name: "Jane Doe" })
     const other = await seedPerson({ name: "Sami Bernard" })
-    const id = await seedAction(jane.id)
+    const id = actionIdOf(await seedAction(jane.id))
     rejectNextTransactionWrite(
       "prospectingAction",
       constraintViolation("P2003", "ProspectingAction_personId_fkey"),
