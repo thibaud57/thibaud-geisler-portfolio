@@ -12,6 +12,8 @@ set script-interpreter := ["bash", "-eu"]
 PORT := env("PORT", "3000")
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
+# Workers Vitest : explicites, jamais le défaut (parallélisme disponible moins un, qui donne 1 sur un runner à 2 vCPU)
+TEST_WORKERS := env("TEST_WORKERS", "2")
 
 # ── Dev ───────────────────────────────────────────────────────────────────────
 
@@ -164,17 +166,17 @@ audit:
 # Tous les projets Vitest ensemble, couverture fusionnée : plancher de 80 % (lignes et branches), anti-régression
 [group('quality')]
 test:
-    pnpm vitest run --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80
+    pnpm vitest run --maxWorkers={{ TEST_WORKERS }} --coverage --coverage.thresholds.lines=80 --coverage.thresholds.branches=80
 
-# Tests unitaires (Vitest) : composants et lib en jsdom, code serveur en Node
+# Tests unitaires (Vitest) : composants et hooks en jsdom, le reste en Node
 [group('quality')]
 test-unit:
-    pnpm vitest run --project unit --project server
+    pnpm vitest run --maxWorkers={{ TEST_WORKERS }} --project dom --project node --project server
 
-# Tests d'intégration : la suite recrée sa base <base de dev>_test (voir vitest.global-setup.ts)
+# Tests d'intégration : une base par worker, copiée d'un modèle migré (voir vitest.global-setup.ts)
 [group('quality')]
 test-integration:
-    pnpm vitest run --project integration
+    pnpm vitest run --maxWorkers={{ TEST_WORKERS }} --project integration
 
 # Tests en mode watch
 [group('quality')]
