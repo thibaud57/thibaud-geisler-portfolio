@@ -21,8 +21,7 @@ import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type TestTable } from "@/testing/test-tables"
 
-// Limiter `tables` à celles que le fichier écrit : la liste complète coûte un TRUNCATE de 26 tables avant chaque test.
-// La base du worker est vidée en entier au début de chaque fichier (vitest.test-database.ts).
+// `tables` : celles que le fichier écrit, la liste complète coûte un TRUNCATE de 26 tables par test.
 export async function resetDatabase(tables: readonly TestTable[] = ALL_TEST_TABLES): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)

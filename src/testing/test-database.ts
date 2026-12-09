@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 
-// Le segment `_test_` et le suffixe (`template` ou numéro de worker) font le motif complet que la garde exige.
+// Motif complet exigé par la garde : segment `_test_`, hash, puis `template` ou numéro de worker.
 const TEST_DATABASE_PATTERN = /_test_[0-9a-f]{8}_(?:template|\d+)$/
 const POSTGRES_IDENTIFIER_MAX_BYTES = 63
 
@@ -11,7 +11,7 @@ export interface TestDatabase {
 
 export interface TestDatabases {
   readonly adminUrl: string
-  // Préfixe commun du checkout : sert à balayer les bases laissées par le run précédent.
+  // Balaie les bases laissées par le run précédent
   readonly prefix: string
   readonly template: TestDatabase
   readonly workers: readonly TestDatabase[]

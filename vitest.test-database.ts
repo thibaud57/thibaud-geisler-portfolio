@@ -13,9 +13,8 @@ if (url === undefined) {
 // Après vitest.env-loader.ts : `@next/env` pose DATABASE_URL s'il est absent, cette ligne a le dernier mot.
 process.env["DATABASE_URL"] = url
 
-// Un fichier ne vide que les tables qu'il écrit : sans ce reset complet, il verrait les lignes laissées
-// par le fichier précédent du worker dans les tables qu'il se contente de lire.
-// Connexion `pg` plutôt que Prisma : importer le client ici le figerait avant les `vi.mock` du fichier.
+// Reset complet initial : un fichier ne vide que ses tables écrites, il verrait sinon les lignes du fichier précédent
+// dans celles qu'il lit. Connexion pg et non Prisma : le client serait figé avant les vi.mock du fichier.
 beforeAll(async () => {
   const client = new Client({ connectionString: url })
   await client.connect()

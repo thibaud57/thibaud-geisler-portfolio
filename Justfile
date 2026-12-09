@@ -12,7 +12,7 @@ set script-interpreter := ["bash", "-eu"]
 PORT := env("PORT", "3000")
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
-# Workers Vitest : explicites, jamais le défaut (parallélisme disponible moins un, qui donne 1 sur un runner à 2 vCPU)
+# Jamais le défaut de Vitest (cœurs moins un : 1 worker sur un runner à 2 vCPU)
 TEST_WORKERS := env("TEST_WORKERS", "2")
 
 # ── Dev ───────────────────────────────────────────────────────────────────────

@@ -27,10 +27,7 @@ function devDatabaseUrl(): string {
   throw new Error("DATABASE_URL introuvable : ni exportée, ni dans les fichiers d'env de dev")
 }
 
-// Le schéma est migré une fois dans un modèle, copié ensuite pour chaque worker : aucun écart possible
-// entre le schéma des bases et les migrations, et le coût d'une migration ne se paie pas par worker.
-// Pas de teardown : un DROP DATABASE force un checkpoint, 100 à 200 s par base mesurées sur un PostgreSQL
-// durable. Les bases restent entre deux runs du même checkout, recréées au démarrage suivant.
+// Modèle migré une fois puis copié par worker. Pas de teardown : un DROP DATABASE force un checkpoint coûteux
 export default async function setup(project: TestProject): Promise<void> {
   const databases = deriveTestDatabases(
     devDatabaseUrl(),
@@ -40,7 +37,7 @@ export default async function setup(project: TestProject): Promise<void> {
   const admin = new Client({ connectionString: databases.adminUrl })
   await admin.connect()
 
-  // `starts_with` plutôt que LIKE, où `_` est un joker. Balaye aussi les workers en trop d'un run précédent.
+  // `starts_with` plutôt que LIKE (`_` y est un joker) ; balaye aussi les workers en trop d'un run précédent
   const dropAll = async () => {
     const { rows } = await admin.query<{ datname: string }>(
       "SELECT datname FROM pg_database WHERE starts_with(datname, $1)",

@@ -55,9 +55,7 @@ jobs:
           POSTGRES_DB: test_db
         ports:
           - 5432:5432
-        # Base jetable en RAM : le flush au commit n'y attend aucun disque. Sonde par TCP à 1 s : le
-        # runner ne voit le service prêt qu'au sondage qui suit un check sain, et le serveur
-        # temporaire de l'init n'écoute que le socket Unix
+        # Base jetable en tmpfs ; sonde TCP à 1 s, le serveur d'init n'écoutant que le socket Unix
         options: >-
           --tmpfs /var/lib/postgresql
           --health-cmd "pg_isready -h 127.0.0.1 -U test -d test_db"

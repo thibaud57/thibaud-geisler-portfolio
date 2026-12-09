@@ -1,4 +1,4 @@
-// Tables de la base de test avec leur schéma PostgreSQL. Aucune ne manque : le reset par défaut les vide toutes.
+// Toutes les tables avec leur schéma : le reset par défaut les vide toutes.
 const TABLE_SCHEMAS = {
   Project: "public",
   ClientMeta: "public",

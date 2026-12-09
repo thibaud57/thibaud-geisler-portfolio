@@ -3,7 +3,7 @@ import react from "@vitejs/plugin-react"
 
 const INTEGRATION_TESTS = ["src/**/*.integration.test.{ts,tsx}"]
 // Le code serveur tourne avec le FormData, le File et le fetch de Node, comme en production.
-// `og-fonts` rend un vrai PNG sans base ni DOM : sa place est ici, sous un nom que le motif DOM exclut.
+// `og-fonts` rend un vrai PNG sans base ni DOM : exclu du motif DOM par son nom.
 const SERVER_TESTS = [
   "src/server/**/*.test.{ts,tsx}",
   "src/app/api/**/*.test.{ts,tsx}",
@@ -47,7 +47,6 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
-          // Matchers jest-dom et polyfills jsdom : inutiles hors du DOM.
           setupFiles: ["./vitest.setup.ts"],
           include: DOM_TESTS,
           exclude: [...INTEGRATION_TESTS, ...SERVER_TESTS],
@@ -59,9 +58,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          // `vitest doctor` valide `isolate: false` ici (2026-12-09, -39 %), pas sur `dom` ni `server` : un mock ou
-          // un global posé par un fichier y fuit dans le suivant. Les deux options rendent à chaque test
-          // ses espions et globals d'origine.
+          // isolate: false validé par vitest doctor (pas sur dom ni server) ; restoreMocks et unstubGlobals rendent à chaque test ses espions et globals
           isolate: false,
           restoreMocks: true,
           unstubGlobals: true,
