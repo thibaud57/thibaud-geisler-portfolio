@@ -132,7 +132,7 @@ Expected: écriture faite, logos des nouvelles entreprises récupérés ou list�
 
 **Files:** aucun dans le dépôt (`dumps/`)
 
-- [ ] **Step 1: Contrôle de non-modification (propriétaire, guidé)** : `count` et `max("updatedAt")` de la production égaux au relevé de la Task 4 ; un écart arrête le chargement et renvoie à la Task 4
+- [ ] **Step 1: Contrôle de non-modification (propriétaire, guidé)** : `count` et `max("updatedAt")` de la production égaux au relevé de la Task 4 ; un écart arrête le chargement et renvoie à la Task 4. Tables missions (Feature 5, sub-projects `01` et `02`, présentes dès que leurs migrations sont appliquées) : `count(*)` nul sur chacune, sinon arrêt, le `TRUNCATE` de la Step 4 effaçant des saisies de mission
 
 - [ ] **Step 2: Dump de dev**
 
@@ -141,7 +141,7 @@ Expected: fichier dans `dumps/`
 
 - [ ] **Step 3: Logos (propriétaire, guidé)** : clés `freelance/crm/entreprises/%` absentes de `portfolio-admin` copiées depuis `portfolio-admin-dev` par `wrangler r2 object get` puis `put`, relues par hash
 
-- [ ] **Step 4: Chargement (propriétaire, guidé)** : procédure de `git show 3de38e8^:docs/PRODUCTION.md` l.682-725 : `scp` et `docker cp` du dump, `BEGIN; TRUNCATE` des tables de `public` et `freelance` ; `pg_restore --data-only --disable-triggers -L <liste sans _prisma_migrations>` ; `COMMIT` par `psql -v ON_ERROR_STOP=1`
+- [ ] **Step 4: Chargement (propriétaire, guidé)** : procédure de `git show 3de38e8^:docs/PRODUCTION.md` l.682-725 : `scp` et `docker cp` du dump, `BEGIN; TRUNCATE` des tables de `public` et `freelance` en une seule instruction, tables missions comprises (vides à ce moment, la reprise `10` de la Feature 5 n'étant pas jouée) : `freelance."ContractDocument"`, `"MissionPhase"`, `"CompanyTool"`, `"ActivityReport"`, `"_ActivityReportRecipients"`, `"ActivityReportDocument"`, `"Workstream"`, `"WorkstreamTask"`, `"WorkstreamDeliverable"`, `"WorkstreamOpenPoint"`, `"WorkstreamNote"` et `"WorkstreamLink"`, sans quoi les clés étrangères vers `Opportunity`, `Company` et `Person` font échouer l'instruction ; `pg_restore --data-only --disable-triggers -L <liste sans _prisma_migrations>` ; `COMMIT` par `psql -v ON_ERROR_STOP=1`
 
 - [ ] **Step 5: Redéployer puis vérifier** : redéploiement dans Dokploy (cache en mémoire) ; admin de production aux comptes du contrôle de la Task 5, logos des nouvelles entreprises affichés, page Projets du site avec ses clients ; `agent-os` relancé, un enrichissement lancé sur une entreprise reprise aboutit
 
