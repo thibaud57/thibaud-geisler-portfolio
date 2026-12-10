@@ -1,13 +1,13 @@
 ---
 title: "VERSIONS : Thibaud Geisler Portfolio"
 description: "Matrice de compatibilité, versions recommandées et configuration pour la stack Next.js + Prisma + PostgreSQL du portfolio (MVP + post-MVP)."
-date: "2026-11-30"
+date: "2026-12-10"
 keywords: ["versions", "dependencies", "compatibility", "setup", "nextjs", "prisma", "postgresql", "docker", "dokploy"]
 scope: ["docs", "config", "setup"]
 technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "Magic UI", "Aceternity UI", "ReUI", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
-> **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **18 novembre 2026** ; les lignes relevées à une autre date portent la leur.
+> **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **10 décembre 2026** ; les lignes relevées à une autre date portent la leur.
 
 > **La plateforme d'hébergement est hors périmètre.** Docker Engine, Docker Compose, Dokploy et Cloudflare R2 ne sont déclarés par aucun fichier versionné ici : ils sont documentés dans [PRODUCTION.md](PRODUCTION.md) § Mises à jour > Plateforme d'hébergement.
 
@@ -19,35 +19,35 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
-| Node.js | `26.13.0` | ✅ LTS Active | Ligne 26 « Lithium », patch épinglé par `devEngines.runtime` (`onFail: download`), repris par le tag `node:26.13.0-alpine`. Montée manuelle : Dependabot ne monte pas `devEngines.runtime` (dependabot-core#13722, relevé le 2026-10-29). Active LTS depuis le **28 octobre 2026** (`nodejs.org/dist/index.json`, relevé le 29 octobre 2026) |
+| Node.js | `26.14.0` | ✅ LTS Active | Ligne 26 « Lithium », patch épinglé par `devEngines.runtime` (`onFail: download`), repris par le tag `node:26.14.0-alpine`. Montée manuelle : Dependabot ne monte pas `devEngines.runtime` (dependabot-core#13722, relevé le 2026-10-29). Active LTS depuis le **28 octobre 2026** (`nodejs.org/dist/index.json`, relevé le 29 octobre 2026) |
 | pnpm | `12.15.0` | ⚠️ | Épinglé par `devEngines.packageManager` (`onFail: download`) depuis le 15 octobre 2026, lu par le Dockerfile, la CI et chaque poste. Détail : § pnpm |
 | TypeScript | `6.0.3` | ✅ | **TS 7 bloqué** : `typescript-eslint` plafonne à `typescript <6.1.0`, cf. § Montées Bloquées |
-| ESLint | `10.14.0` | ✅ | Typed linting : `typescript-eslint@8.72.2` en devDependency directe épinglée, `strictTypeChecked` + `stylisticTypeChecked`, `projectService: true`. Deux réglages : `restrict-template-expressions` avec `allowNumber: true` (défaut de la règle, `allowAny`/`allowNullish`/`allowBoolean` restent à `false`) et `unbound-method` désactivée sur `**/*.test.ts(x)` seulement (un mock se lit par référence et n'est jamais appelé ; `vi.mocked()` déclenche la même erreur). Peers d'ESLint 10 : cf. § Conflits Potentiels |
-| Prettier | `3.9.10` | ✅ | `eslint-config-prettier` `10.1.8` en dernier bloc de la flat config ; `prettier-plugin-tailwindcss` `0.8.1` trie les classes (`.prettierrc`, feuille `src/app/globals.css`) |
+| ESLint | `10.16.0` | ✅ | Typed linting : `typescript-eslint@8.74.0` en devDependency directe épinglée, `strictTypeChecked` + `stylisticTypeChecked`, `projectService: true`. Deux réglages : `restrict-template-expressions` avec `allowNumber: true` (défaut de la règle, `allowAny`/`allowNullish`/`allowBoolean` restent à `false`) et `unbound-method` désactivée sur `**/*.test.ts(x)` seulement (un mock se lit par référence et n'est jamais appelé ; `vi.mocked()` déclenche la même erreur). Peers d'ESLint 10 : cf. § Conflits Potentiels |
+| Prettier | `3.10.2` | ✅ | `eslint-config-prettier` `10.1.9` en dernier bloc de la flat config ; `prettier-plugin-tailwindcss` `0.8.1` trie les classes (`.prettierrc`, feuille `src/app/globals.css`) |
 | just | `1.58.0` (plancher) | ✅ | `set minimum-version := "1.58.0"` dans le `Justfile`, pas une version épinglée : la composite `.github/actions/setup-just` lit ce plancher et installe cette version en CI (relevé le 29 octobre 2026) |
 | tsx | `4.23.15` | ✅ | Scripts TypeScript hors Next (relevé le 29 octobre 2026) |
 | @hey-api/openapi-ts | `0.99.0` | ⚠️ | Génère les types et schémas Zod du contrat OpenAPI d'agent-os (`openapi-ts.config.ts`, sortie `src/generated/agent-os/` ignorée par git), lancé par le `postinstall`. Épinglé sans `^` : encore en 0.x, les breaking changes tombent en mineure. Node >= 22.18.0, peer `typescript >=5.5.3`. Publiée le 22 juin 2026 (npm, relevé le 29 novembre 2026). Détail : [knowledges/hey-api-openapi-ts.md](knowledges/hey-api-openapi-ts.md) |
-| @types/node | `26.6.6` | ✅ | Même ligne majeure que le runtime (relevé le 4 novembre 2026) |
+| @types/node | `26.6.11` | ✅ | Même ligne majeure que le runtime (relevé le 10 décembre 2026) |
 
 ## Framework & UI
 
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
-| Next.js | `16.4.6` | ✅ | Publiée le 9 novembre 2026 (release GitHub), relevée le 17 novembre 2026. Plancher de sécurité : la 16.4.5 corrige sept advisories modérés (§ Next.js). `next`, `@next/env` et `eslint-config-next` se montent ensemble. Pièges 16.3 et 16.4 : § Next.js |
-| React | `19.3.1` | ✅ | Bundlé avec Next.js 16. `<ViewTransition>` et Fragment Refs stables depuis la 19.3 (blog react.dev du 9 septembre 2026). `@types/react` et `@types/react-dom` en `19.3.0` |
+| Next.js | `16.5.0` | ✅ | Publiée le 2 décembre 2026 (release GitHub), relevée le 10 décembre 2026. Plancher de sécurité : la 16.4.5 corrige sept advisories modérés (§ Next.js). `next`, `@next/env` et `eslint-config-next` se montent ensemble. Pièges 16.3 et 16.4 : § Next.js |
+| React | `19.3.1` | ✅ | Bundlé avec Next.js 16. `<ViewTransition>` et Fragment Refs stables depuis la 19.3 (blog react.dev du 9 septembre 2026). `@types/react` en `19.3.3`, `@types/react-dom` en `19.3.0` |
 | Tailwind CSS | `4.3.5` | ✅ | `@tailwindcss/typography` `0.5.20` (classe `prose` pour le HTML de react-markdown, chargé par `@plugin` dans `src/app/globals.css`), `tw-animate-css` `1.4.0` (remplace `tailwindcss-animate`, incompatible v4) |
-| shadcn/ui (CLI) | `shadcn@4.23.0` | ✅ | Composants copiés localement, style `radix-nova`. Détail : § shadcn/ui et registries |
+| shadcn/ui (CLI) | `shadcn@4.24.0` | ✅ | Composants copiés localement, style `radix-nova`. Détail : § shadcn/ui et registries |
 | cn | `0.5.2` | ⚠️ | Merge des classes Tailwind importé par les composants du registry shadcn. Remplace `clsx` + `tailwind-merge` (`shadcn migrate cn`), `src/lib/utils.ts` le réexporte. Pré-1.0 : son README annonce la même sortie que `tailwind-merge` v3 (356 000 tests différentiels). Node 22 minimum |
 | Magic UI | copy-paste (no semver) | ✅ | Installation via `shadcn@latest add` |
 | Aceternity UI | copy-paste (no semver) | ✅ | Actif (dernière entrée de changelog : 17 août 2026). Utilise `motion`, pas `framer-motion` |
 | ReUI | copy-paste (no semver) | ✅ | Registre `@reui` via le CLI shadcn, style `radix-nova`. `Kanban` et `EventCalendar` installés (9 octobre 2026) |
 | dnd-kit (`@dnd-kit/core`, `@dnd-kit/sortable`, `@dnd-kit/utilities`) | `6.3.1`, `10.0.0`, `3.2.2` | ✅ | Glisser-déposer du `Kanban` ReUI, seul code qui les importe (8 octobre 2026) : ne pas les monter isolément du composant, qui en épouse l'API. `sortable` 10.0.0 exige `core` `^6.3.0` |
 | @date-fns/tz | `1.5.0` | ✅ | Fuseaux de l'`EventCalendar` ReUI, compagnon de `date-fns` (`4.4.0`), relevé le 9 octobre 2026 |
-| motion | `14.12.0` | ✅ | Animations Magic UI et Aceternity (`motion/react`, v12+ requise). v14 : « There are no breaking changes in Motion for React in version 14 » (guide de migration officiel) |
-| next-intl | `4.14.10` | ✅ | Nécessite Next.js >= 16.3 pour `use cache`. `alternateLinks: false` : les hreflang viennent des seules métadonnées. Détail : § next-intl |
-| @icons-pack/react-simple-icons | `13.15.1` | ✅ | Logos techs/marques des badges de stack (DESIGN.md § Mapping Composants), imports nommés dans `src/lib/icons.tsx`. Un export peut disparaître à une majeure si la marque disparaît de Simple Icons : `tsc --noEmit` l'attrape. Lucide pour l'UI, ne pas mélanger sur un même rôle |
+| motion | `14.14.0` | ✅ | Animations Magic UI et Aceternity (`motion/react`, v12+ requise). v14 : « There are no breaking changes in Motion for React in version 14 » (guide de migration officiel) |
+| next-intl | `4.16.3` | ✅ | Nécessite Next.js >= 16.3 pour `use cache`. `alternateLinks: false` : les hreflang viennent des seules métadonnées. Détail : § next-intl |
+| @icons-pack/react-simple-icons | `13.16.0` | ✅ | Logos techs/marques des badges de stack (DESIGN.md § Mapping Composants), imports nommés dans `src/lib/icons.tsx`. Un export peut disparaître à une majeure si la marque disparaît de Simple Icons : `tsc --noEmit` l'attrape. Lucide pour l'UI, ne pas mélanger sur un même rôle |
 | country-flag-icons | `1.6.20` | ✅ | Drapeaux SVG du LanguageSwitcher (FR et GB, ratio 3:2). Pas de type public : le mapping se type par `satisfies Record<Locale, typeof FR>` (TS 6) |
-| lucide-react | `1.71.0` | ✅ | Icônes de l'UI, fournies avec shadcn/ui. Les icônes liées à une devise (`*Euro`, `*Dollar`, etc.) sont dépréciées depuis la 1.64.0 (`deprecationReason` « icon.use-case », sans remplaçant) et `@typescript-eslint/no-deprecated` casse le lint : `ReceiptText` (menu Facturation) et `Handshake` (entretien Négociation) les remplacent (relevé le 4 novembre 2026). |
+| lucide-react | `1.87.0` | ✅ | Icônes de l'UI, fournies avec shadcn/ui. Les icônes liées à une devise (`*Euro`, `*Dollar`, etc.) sont dépréciées depuis la 1.64.0 (`deprecationReason` « icon.use-case », sans remplaçant) et `@typescript-eslint/no-deprecated` casse le lint : `ReceiptText` (menu Facturation) et `Handshake` (entretien Négociation) les remplacent (relevé le 4 novembre 2026). |
 | radix-ui | `1.8.1` | ✅ | Primitives des composants shadcn `radix-nova` |
 | @shadcn/react | `0.3.1` | ✅ | Primitives headless de `message-scroller` et `questionnaire` (fil de chat), tirées par `shadcn add`. MIT, peers `react >=19`, publiée le 31 août 2026 (npm, relevé le 30 novembre 2026). Pré-1.0 : épinglée sans `^`, relire son changelog à chaque montée, même mineure. **Bug amont** : un `Questionnaire.Input` monté avec des choix dans un même item reboucle (« Maximum update depth exceeded », shadcn-ui/ui#12596, 0.3.1 dernière version au 30 novembre 2026). Contournement dans `questionnaire.tsx` (`QuestionnaireInput` monte le primitif après un effet) : à retirer quand une release de `@shadcn/react` contient la PR #12299 |
 | class-variance-authority | `0.7.1` | ✅ | Variantes (`cva`) des composants shadcn |
@@ -60,36 +60,36 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
 | Zod | `4.6.7` | ✅ | Validateurs string en top-level (`z.email()`) |
-| nodemailer | `10.5.0` | ✅ | v10 le 3 octobre 2026 : types embarqués, `@types/nodemailer` retiré (DefinitelyTyped n'a publié ni 9.x ni 10.x, ne pas le réinstaller). Planchers : **>= 8.0.5** (GHSA-vvjj-xcjg-gr5g, CRLF injection) et **>= 10.0.11** (10.0.0 à 10.0.10 cassaient l'entrée CommonJS et la forme des types, rétablies le 27 septembre 2026). v9 (TLS validé sur le contenu distant) et v8 (`ENOAUTH`) sans effet : le transport IONOS est un SMTP direct sans proxy, OAuth2 ni pièce jointe distante |
+| nodemailer | `10.6.3` | ✅ | v10 le 3 octobre 2026 : types embarqués, `@types/nodemailer` retiré (DefinitelyTyped n'a publié ni 9.x ni 10.x, ne pas le réinstaller). Planchers : **>= 8.0.5** (GHSA-vvjj-xcjg-gr5g, CRLF injection) et **>= 10.0.11** (10.0.0 à 10.0.10 cassaient l'entrée CommonJS et la forme des types, rétablies le 27 septembre 2026). v9 (TLS validé sur le contenu distant) et v8 (`ENOAUTH`) sans effet : le transport IONOS est un SMTP direct sans proxy, OAuth2 ni pièce jointe distante |
 | Pino | `10.4.0` | ✅ | `pino-pretty` `13.2.0`. `pino`, `pino-pretty` et `thread-stream` sont dans la liste `serverExternalPackages` par défaut de Next (`node_modules/next/dist/lib/server-external-packages.jsonc`), que `next.config.ts` redéclare pour documenter la dépendance. `thread-stream@4.2.1` en dépendance directe : Pino ne le résout pas toujours seul sous pnpm strict |
-| @next/env | `16.4.6` | ✅ | Épinglé à la version exacte de Next. Charge `.env` hors runtime Next (`prisma.config.ts`, `vitest.env-loader.ts`) : Prisma 7 ne le fait plus, sans lui la CLI tourne sans `DATABASE_URL` (erreur P1010). `loadEnvConfig(process.cwd())` avant tout import qui lit `process.env` |
+| @next/env | `16.5.0` | ✅ | Épinglé à la version exacte de Next. Charge `.env` hors runtime Next (`prisma.config.ts`, `vitest.env-loader.ts`) : Prisma 7 ne le fait plus, sans lui la CLI tourne sans `DATABASE_URL` (erreur P1010). `loadEnvConfig(process.cwd())` avant tout import qui lit `process.env` |
 | @t3-oss/env-nextjs | `0.13.11` | ✅ | Validation Zod des env vars dans `src/env.ts`, séparation server/client. `skipValidation: !!process.env.SKIP_ENV_VALIDATION` : la CI pose `SKIP_ENV_VALIDATION: 'true'` dans `ci.yml`, sinon `just build` échoue. Version `0.x` : relire le changelog même pour une mineure |
 | server-only | `0.0.1` | ✅ | Garde-fou client/serveur (convention : `.claude/rules/nextjs/data-fetching.md`). Sans implémentation hors bundler Next : Vitest l'alias vers `__mocks__/server-only.ts` (`resolve.alias` de `vitest.config.ts`), sans quoi tout test d'un module protégé échoue à l'import. Figé depuis septembre 2022, normal |
 | react-calendly | `4.4.0` | ✅ | `InlineWidget` et `useCalendlyEventListener` (`CalendlyWidget.tsx`). Iframe : la CSP doit l'autoriser ([PRODUCTION.md](PRODUCTION.md) § Sécurité & Configuration > Security Headers), montage conditionné au consentement marketing (§ c15t). Dernière publication en mai 2025 : peu actif |
-| c15t | `3.2.2` | ✅ | CMP de consentement cookies. Monté en v3 le 27 octobre 2026. Détail : § c15t |
+| c15t | `3.3.0` | ✅ | CMP de consentement cookies. Monté en v3 le 27 octobre 2026. Détail : § c15t |
 | react-markdown | `10.1.0` | ✅ | Markdown des case studies et pages légales (`MarkdownContent.tsx`). `defaultUrlTransform` neutralise `javascript:`, HTML brut désactivé, `rehype-raw` absent : **ne pas poser de `urlTransform` ni ajouter `rehype-raw` sans revalider**. `remark-gfm` `4.0.1`, paquet distinct à monter avec lui (sans lui un tableau markdown se rend en texte brut) |
 | remend | `1.5.1` | ✅ | Répare le markdown incomplet d'une réponse en streaming avant `<ReactMarkdown>` (ADR-027). Apache-2.0, aucune dépendance, ESM seul, publiée le 24 novembre 2026 (npm, relevé le 30 novembre 2026). Avec `react-markdown` 10, passer `linkMode: "text-only"` : le mode par défaut écrit un href `streamdown:incomplete-link` que l'`urlTransform` de react-markdown vide. Ne répare ni un marqueur en début d'item de liste (`- **`) ni, faute de confirmation, une fence non fermée. Épinglée sans `^` |
-| marked | `17.0.6` | ✅ | Découpe en blocs le markdown d'une réponse en streaming (`Lexer.lex`, `StreamingMarkdown.tsx`, ADR-027) : seul le dernier bloc se rend à nouveau. Aucun rendu par marked, c'est react-markdown qui rend. Épinglée sans `^` à la version que `@tiptap/markdown` 3.33.1 résout déjà (lockfile, relevé le 30 novembre 2026) : une seule copie dans le bundle |
+| marked | `17.0.6` | ✅ | Découpe en blocs le markdown d'une réponse en streaming (`Lexer.lex`, `StreamingMarkdown.tsx`, ADR-027) : seul le dernier bloc se rend à nouveau. Aucun rendu par marked, c'est react-markdown qui rend. Épinglée sans `^` à la version que `@tiptap/markdown` 3.35.1 résout déjà (lockfile, relevé le 10 décembre 2026) : une seule copie dans le bundle |
 | pg | `8.23.1` | ✅ | Driver consommé par `@prisma/adapter-pg` (relevé le 29 octobre 2026). `@types/pg` même version |
-| Sentry (`@sentry/nextjs`) | `11.12.0` | ⚠️ | ADR-017. **v11 : un `dataCollection` absent collecte tout**, d'où `SENTRY_DATA_COLLECTION` dans les trois `Sentry.init`. Spans des Server Actions absents sous Turbopack. Détail : § Sentry |
-| @aws-sdk/client-s3 | `3.1166.0` | ✅ | Client S3 pour Cloudflare R2 (ADR-011). `requestChecksumCalculation: 'WHEN_REQUIRED'` obligatoire, R2 rejette le CRC32 par défaut du SDK. Détail : [knowledges/cloudflare-r2.md](knowledges/cloudflare-r2.md) |
-| Better Auth | `1.7.20` | ✅ | Admin, Google OAuth unique provider, aucun Credentials (ADR-002). Épinglé sans `^` avec `@better-auth/api-key`, monté avec lui. Détail : § Better Auth |
-| @better-auth/api-key | `1.7.20` | ✅ | Clés d'API des agents sur la route MCP (ADR-025). Épinglé sans `^` à la version exacte de `better-auth`, à monter avec lui (peers `better-auth ^1.7.20` et `better-call 1.4.5` exacte). Relevé le 17 novembre 2026 |
+| Sentry (`@sentry/nextjs`) | `11.23.0` | ⚠️ | ADR-017. **v11 : un `dataCollection` absent collecte tout**, d'où `SENTRY_DATA_COLLECTION` dans les trois `Sentry.init`. Spans des Server Actions absents sous Turbopack. Détail : § Sentry |
+| @aws-sdk/client-s3 | `3.1184.0` | ✅ | Client S3 pour Cloudflare R2 (ADR-011). `requestChecksumCalculation: 'WHEN_REQUIRED'` obligatoire, R2 rejette le CRC32 par défaut du SDK. Détail : [knowledges/cloudflare-r2.md](knowledges/cloudflare-r2.md) |
+| Better Auth | `1.7.29` | ✅ | Admin, Google OAuth unique provider, aucun Credentials (ADR-002). Épinglé sans `^` avec `@better-auth/api-key`, monté avec lui. Détail : § Better Auth |
+| @better-auth/api-key | `1.7.29` | ✅ | Clés d'API des agents sur la route MCP (ADR-025). Épinglé sans `^` à la version exacte de `better-auth`, à monter avec lui (peers `better-auth ^1.7.29` et `better-call ~1.4.5`). Relevé le 10 décembre 2026 |
 | MCP TypeScript SDK (`@modelcontextprotocol/server`) | `2.4.0` | ✅ | Serveur MCP de l'app (ADR-025), `createMcpHandler` sur la route `/api/mcp/[domain]`. Dépend de `zod ^4.2.0` et de Node >= 20. `@modelcontextprotocol/client` `2.4.0` en dev pour les tests, à monter ensemble. Ligne v1 `@modelcontextprotocol/sdk` écartée : régression du mode sans état ([typescript-sdk #1994](https://github.com/modelcontextprotocol/typescript-sdk/issues/1994)). Publiée le 23 octobre 2026, relevé le 6 novembre 2026. Détail : [knowledges/modelcontextprotocol-server.md](knowledges/modelcontextprotocol-server.md) |
 | eventsource-parser | `4.1.3` | ✅ | Découpe le flux SSE d'agent-os en évènements (`EventSourceParserStream`, import `eventsource-parser/stream`). v4 : ESM seul, aucune dépendance, Node >= 22.12. Publiée le 25 octobre 2026 (npm, relevé le 29 novembre 2026). Épinglé sans `^` |
 | agent-os (contrat OpenAPI) | `1.3.0` | ✅ | Service d'agents appelé par le relais des runs, les jobs du CRM, l'assistant et le repli de la dictée (`src/server/agent-os/`). Contrat : `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.3.0 générée hors ligne dans le dépôt agent-os (relevé le 1er décembre 2026). Son `info.version` reste `0.1.0` : la version de release ne se lit qu'ici. Rafraîchir par `just agent-os-contract`, le clone d'agent-os sur le tag de la release visée : la copie se génère hors ligne, jamais en lançant l'agent-os local (son api lit le bot Telegram de production) |
-| sharp | `0.35.5` | ✅ | Conversion PNG des logos récupérés (ADR-023). Même version que la dépendance optionnelle de Next 16.4.6 (`^0.35.5`), épinglée sans `^` pour garder une seule copie (binaires natifs) : l'aligner sur Next à chaque montée de Next (épingle passée à 0.35.5 le 12 octobre 2026) |
+| sharp | `0.35.6` | ✅ | Conversion PNG des logos récupérés (ADR-023). Même version que la dépendance optionnelle de Next 16.5.0 (`^0.35.6`), épinglée sans `^` pour garder une seule copie (binaires natifs) : l'aligner sur Next à chaque montée de Next (épingle passée à 0.35.6 le 10 décembre 2026) |
 | decode-ico | `0.4.1` | ✅ | Plus grande image d'un conteneur ICO, que sharp ne lit pas (spec `domaine-freelance-crm/06`, amendement du 12 octobre 2026). JavaScript pur, trois dépendances du même auteur, dernière publication en novembre 2022 : sur alerte de sécurité sans correctif, le remplacer par un parseur maison des seules entrées PNG et DIB 32 bits. Épinglé sans `^` |
-| Tiptap (15 paquets `@tiptap/*`) | `3.33.1` | ⚠️ | Moteur du « Pages CMS Editor » (ADR-024). Épinglés sans `^`, à monter ensemble. Détail : § Tiptap |
+| Tiptap (15 paquets `@tiptap/*`) | `3.35.1` | ⚠️ | Moteur du « Pages CMS Editor » (ADR-024). Épinglés sans `^`, à monter ensemble. Détail : § Tiptap |
 | tippy.js | `6.3.7` | ✅ | Popup du menu `/` de l'éditeur (`slash-command/suggestion.tsx`), importé par le code copié et non par Tiptap 3 (Floating UI). Reste tant que ce fichier l'importe |
 
 ## Tests
 
 | Technologie | Version Recommandée | Statut Production | Notes Critiques |
 |---|---|---|---|
-| Vitest | `5.1.0` | ✅ | `vite` est une peer obligatoire depuis la v5 (>= 6.4, résolu en `8.3.5`). `clearMocks: true` par défaut, `vi.mock` hors top-level lève une erreur. Les async Server Components ne sont pas testables en unit (E2E Playwright). `jsdom@31` (moteur CSS réécrit, canvas via `@napi-rs/canvas`, engines Node `^22.22.2 || ^24.15.0 || >=26.0.0`), `@testing-library/react 16.x`, `@testing-library/dom` `10.4.2` (peer déclarée, relevé le 29 octobre 2026), `@testing-library/jest-dom@7`. `@vitest/coverage-v8` a pour peer la version exacte de `vitest` (lue le 10 novembre 2026), les deux montent ensemble |
-| @vitejs/plugin-react | `6.3.0` | ✅ | Plugin documenté par Next 16 pour Vitest, transform Babel (pas SWC). Peer `vite ^8.0.0` |
-| playwright-core | `1.65.1` | ✅ | Pilote le Chrome déjà installé sur le poste (`channel: "chrome"`), ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os), sans télécharger de navigateur. Sert aux scénarios de la recette `/verify`, hors des tests Vitest et hors de l'image de production (relevé le 25 novembre 2026) |
+| Vitest | `5.1.2` | ✅ | `vite` est une peer obligatoire depuis la v5 (>= 6.4, résolu en `8.4.1`). `clearMocks: true` par défaut, `vi.mock` hors top-level lève une erreur. Les async Server Components ne sont pas testables en unit (E2E Playwright). `jsdom@31` (moteur CSS réécrit, canvas via `@napi-rs/canvas`, engines Node `^22.22.2 || ^24.15.0 || >=26.0.0`), `@testing-library/react 16.x`, `@testing-library/dom` `10.4.2` (peer déclarée, relevé le 29 octobre 2026), `@testing-library/jest-dom@8` (peer `vitest >=5 <6`). `@vitest/coverage-v8` a pour peer la version exacte de `vitest` (lue le 10 novembre 2026), les deux montent ensemble |
+| @vitejs/plugin-react | `6.3.1` | ✅ | Plugin documenté par Next 16 pour Vitest, transform Babel (pas SWC). Peer `vite ^8.0.0` |
+| playwright-core | `1.65.2` | ✅ | Pilote le Chrome déjà installé sur le poste (`channel: "chrome"`), ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os), sans télécharger de navigateur. Sert aux scénarios de la recette `/verify`, hors des tests Vitest et hors de l'image de production (relevé le 10 décembre 2026) |
 
 ## Base de données
 
@@ -114,10 +114,10 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 ### 1. Node.js
 
-**Version actuelle** : `26.13.0` (LTS Active, « Lithium », publiée le 28 octobre 2026, V8 14.6, npm 11.20.0 : `nodejs.org/dist/index.json`, relevé le 29 octobre 2026)
+**Version actuelle** : `26.14.0` (LTS Active, « Lithium », publiée le 30 novembre 2026, V8 14.6, npm 11.21.3 : `nodejs.org/dist/index.json`, relevé le 10 décembre 2026)
 **Stabilité** : ✅
 
-**Le patch est épinglé** : `devEngines.runtime` (poste et CI) et le tag `node:26.13.0-alpine` du Dockerfile se montent ensemble, à la main pour le premier, par PR Dependabot (`docker`) pour le second. Image alpine : `sharp` et les moteurs Prisma publient des binaires musl (aucun `libc6-compat` depuis le 9 octobre 2026).
+**Le patch est épinglé** : `devEngines.runtime` (poste et CI) et le tag `node:26.14.0-alpine` du Dockerfile se montent ensemble, à la main pour le premier, par PR Dependabot (`docker`) pour le second. Image alpine : `sharp` et les moteurs Prisma publient des binaires musl (aucun `libc6-compat` depuis le 9 octobre 2026).
 
 **Breaking Changes** : notes `v26.0.0` du 2026-05-05 relues le 2026-10-29, aucune ne touche le code du projet (grep du 2026-10-29).
 
@@ -127,7 +127,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 **Calendrier** : Node.js 20 EOL depuis le **30 avril 2026**, 22 en Maintenance LTS, 24 en Maintenance depuis le **20 octobre 2026**, 26 Active LTS depuis le **28 octobre 2026** jusqu'au 20 octobre 2027 puis Maintenance jusqu'au 30 avril 2029 (`schedule.json` de `nodejs/Release`, relevé le 29 octobre 2026). Une ligne impaire (27) n'est jamais LTS : rester sur une 26.x exacte. Corepack n'est plus utilisé depuis le 15 octobre 2026 (retiré de Node à partir de la 25) : pnpm s'installe par `npm install -g pnpm@12` dans l'image.
 
-**Vérifié le 29 octobre 2026** sur 26.13.0 : `just lint`, `just typecheck`, `just test` (unit et intégration), `just build` verts, `pnpm audit` sans high, `docker build --target runner` passe et l'image exécute Node 26.13.0, Prisma 7.10.1 et sharp 0.35.5.
+**Vérifié le 10 décembre 2026** sur 26.14.0 : `just lint`, `just typecheck`, `just test` (unit et intégration), `just build` verts, `pnpm audit` sans vulnérabilité. `docker build --target runner` vérifié le 29 octobre 2026 sur 26.13.0 (l'image exécutait Prisma 7.10.1 et sharp 0.35.5), non rejoué.
 
 **Recommandation** : ✅ Node.js 26 LTS, ne jamais redescendre sur 20.
 
@@ -146,7 +146,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 **Compatibilité Écosystème** :
 - TypeScript : ne pas activer `preserveSymlinks: true` (résolution des types cassée)
-- `pnpm/setup@v3.1.2` : lit `devEngines.packageManager` et `devEngines.runtime` et installe les dépendances en un step
+- `pnpm/setup@v3.2.0` : lit `devEngines.packageManager` et `devEngines.runtime` et installe les dépendances en un step
 - Dependabot : PR de mise à jour et alertes de sécurité npm fonctionnelles. Son cooldown (7 jours) couvre le `minimumReleaseAge` des mises à jour de version, pas celui des mises à jour de sécurité
 
 **Issues connues** : le stage `deploy-prisma` du Dockerfile logue « Shared workspace lockfile detected but configuration forces legacy deploy implementation » : attendu, `--legacy` est voulu.
@@ -159,7 +159,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 ### 1. Next.js
 
-**Version actuelle** : `16.4.6` (publiée le 9 novembre 2026)
+**Version actuelle** : `16.5.0` (publiée le 2 décembre 2026)
 **Stabilité** : ✅
 
 **Breaking Changes qui touchent le projet** :
@@ -180,11 +180,11 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 **Compatibilité Écosystème** (peers lus à l'installation) : React `^19.0.0` (19.3.1 installée), next-intl `^16.0.0`, Sentry `^16.0.0-0`.
 
-**Recommandation** : ✅ Next.js 16.4.6, guide officiel Prisma + Next.js pour la config client/adapter.
+**Recommandation** : ✅ Next.js 16.5.0, guide officiel Prisma + Next.js pour la config client/adapter.
 
 ### 2. shadcn/ui et registries
 
-**Version actuelle** : `shadcn@4.23.0` (CLI) ; Magic UI, Aceternity UI et ReUI sans versioning sémantique (copy-paste via registry shadcn)
+**Version actuelle** : `shadcn@4.24.0` (CLI) ; Magic UI, Aceternity UI et ReUI sans versioning sémantique (copy-paste via registry shadcn)
 **Stabilité** : ✅
 
 **Décisions du projet** :
@@ -200,10 +200,10 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 ### 3. next-intl
 
-**Version actuelle** : `4.14.10`
+**Version actuelle** : `4.16.3`
 **Stabilité** : ✅
 
-- `getTranslations()` incompatible avec `use cache` sur Next.js 16.0 à 16.2, **résolu à partir de la 16.3** : la 16.3.0 active les root params par défaut (PR #93863) et génère leurs types (PR #91019). [amannn/next-intl#1493](https://github.com/amannn/next-intl/issues/1493) est fermée le 4 août 2026 en citant « nextjs 16.3 root-params ». Aucune peer ne l'impose : `next-intl@4.14.10` déclare `next: ^12 || … || ^16`
+- `getTranslations()` incompatible avec `use cache` sur Next.js 16.0 à 16.2, **résolu à partir de la 16.3** : la 16.3.0 active les root params par défaut (PR #93863) et génère leurs types (PR #91019). [amannn/next-intl#1493](https://github.com/amannn/next-intl/issues/1493) est fermée le 4 août 2026 en citant « nextjs 16.3 root-params ». Aucune peer ne l'impose : `next-intl@4.16.3` déclare `next: ^12 || … || ^16`
 - Le middleware pose par défaut des headers `Link` hreflang (`alternateLinks`), calculés sans les métadonnées de la page : `alternateLinks: false` dans `src/i18n/routing.ts` depuis le 9 octobre 2026, `alternates.languages` de `seo.ts` reste la seule source
 - `localeDetection: false` coupe la détection par `accept-language` et par cookie, `localeCookie: false` seulement le cookie (deux options distinctes, aucune dépréciée)
 
@@ -211,7 +211,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 
 ### 1. c15t
 
-**Version actuelle** : `3.2.2` (avec `@c15t/translations` à la même version, à monter ensemble ; montée depuis `@c15t/nextjs` 2.3.0 le 27 octobre 2026)
+**Version actuelle** : `3.3.0` (avec `@c15t/translations` `3.2.2`, la version exacte que `c15t` déclare en dépendance : le paquet est versionné à part, à monter ensemble quand il change ; montée depuis `@c15t/nextjs` 2.3.0 le 27 octobre 2026)
 **Stabilité** : ✅
 
 CMP headless Apache 2.0, mode `local`, juridiction forcée FR. Le paquet à installer est `c15t` (imports `c15t`, `c15t/next`, `c15t/react`) : `@c15t/nextjs` reste publié à la même version mais n'exporte pas le transport `local()` dont le provider a besoin. `ConsentProvider`, `ConsentBanner`, `ConsentDialog` dans `src/app/providers.tsx`, `ConsentTheme` dans le layout serveur. Fiche : [knowledges/c15t.md](knowledges/c15t.md).
@@ -230,7 +230,7 @@ CMP headless Apache 2.0, mode `local`, juridiction forcée FR. Le paquet à inst
 
 ### 2. Sentry (`@sentry/nextjs`)
 
-**Version actuelle** : `11.12.0`
+**Version actuelle** : `11.23.0`
 **Stabilité** : ⚠️ (spans des Server Actions absents sous Turbopack)
 
 Monitoring cloud, le self-hosted étant exclu par [ADR-017](adrs/017-observabilite-cloud.md) (4 cœurs et 16 Go de RAM minimum, hors de portée du VPS). Capture d'erreur vérifiée côté serveur, edge et navigateur ; tracing actif pour routes, pages et queries Prisma, sans tracing navigateur ni Session Replay. Fiche : [knowledges/sentry.md](knowledges/sentry.md).
@@ -241,13 +241,13 @@ Monitoring cloud, le self-hosted étant exclu par [ADR-017](adrs/017-observabili
 
 **`SENTRY_DATA_COLLECTION`** (`src/lib/sentry-scrub.ts`) ferme chaque catégorie et se passe aux trois `Sentry.init`. `beforeSend` et `beforeSendLog` restent : ils filtrent ce que `dataCollection` ne couvre pas, le texte des messages d'erreur et des logs Pino. Vérifié le 3 octobre 2026 : `getDataCollectionOptions()` résout toutes les catégories à `false`, et l'événement reçu depuis l'image de production (erreur SMTP de l'action contact) n'a ni cookie, ni en-tête, ni corps de requête, ni IP, ni contenu du formulaire.
 
-**Turbopack** : spans des Server Actions absents, relevé en 11.1.0 le 3 octobre 2026 sur l'image de production (l'erreur de l'action contact arrive avec son `trace_id`, mais aucun span après plus de 4 minutes). Capture d'erreur et tracing routes/queries inaffectés. Non revalidé en 11.12.0 : à refaire après le déploiement, puis à chaque montée du SDK. Cause et pistes : [knowledges/sentry.md](knowledges/sentry.md) § Bundler et incidents connus.
+**Turbopack** : spans des Server Actions absents, relevé en 11.1.0 le 3 octobre 2026 sur l'image de production (l'erreur de l'action contact arrive avec son `trace_id`, mais aucun span après plus de 4 minutes). Capture d'erreur et tracing routes/queries inaffectés. Non revalidé en 11.23.0 : à refaire après le déploiement, puis à chaque montée du SDK. Cause et pistes : [knowledges/sentry.md](knowledges/sentry.md) § Bundler et incidents connus.
 
-**Recommandation** : ⚠️ 11.12.0 avec `SENTRY_DATA_COLLECTION` dans chaque `Sentry.init`.
+**Recommandation** : ⚠️ 11.23.0 avec `SENTRY_DATA_COLLECTION` dans chaque `Sentry.init`.
 
 ### 3. Better Auth
 
-**Version actuelle** : `1.7.20`
+**Version actuelle** : `1.7.29`
 **Stabilité** : ✅
 
 Les breaking changes de la 1.7.0 portent sur OAuth provider, SSO, SCIM et MCP, hors périmètre ([releases](https://github.com/better-auth/better-auth/releases)).
@@ -262,13 +262,13 @@ Les breaking changes de la 1.7.0 portent sur OAuth provider, SSO, SCIM et MCP, h
 
 ### 4. Tiptap
 
-**Version actuelle** : `3.33.1` sur les 15 paquets `@tiptap/*` (`core`, `pm`, `react`, `markdown`, `starter-kit`, `suggestion`, `extension-image`, `-link`, `-list`, `-placeholder`, `-table`, `-table-cell`, `-table-header`, `-table-row`, `-underline`), `tippy.js` `6.3.7` (relevé le 14 octobre 2026), Tiptap relevé le 17 novembre 2026
+**Version actuelle** : `3.35.1` sur les 15 paquets `@tiptap/*` (`core`, `pm`, `react`, `markdown`, `starter-kit`, `suggestion`, `extension-image`, `-link`, `-list`, `-placeholder`, `-table`, `-table-cell`, `-table-header`, `-table-row`, `-underline`), `tippy.js` `6.3.7` (relevé le 14 octobre 2026), Tiptap relevé le 10 décembre 2026
 **Stabilité** : ⚠️
 
 Éditeur markdown des champs texte longs de l'admin (ADR-024), « Pages CMS Editor » copié par la CLI shadcn depuis `https://editor.pagescms.org/r/editor.json` (URL directe, sans entrée `registries`), sous `src/components/ui/editor/`. Seul `MarkdownEditorField.tsx` l'importe : le site public n'embarque jamais l'éditeur. Pas de versioning côté registre, le code copié est maintenu par le projet. Tiptap 3 a remplacé tippy.js par Floating UI (`@floating-ui/dom` `1.8.0`), mais l'éditeur copié importe encore tippy.js.
 
 **Compatibilité Écosystème** :
-- React 19 : peers de `@tiptap/react` 3.33.1 `^17.0.0 || ^18.0.0 || ^19.0.0` (relevé le 17 novembre 2026)
+- React 19 : peers de `@tiptap/react` 3.35.1 `^17.0.0 || ^18.0.0 || ^19.0.0` (relevé le 10 décembre 2026)
 - Next.js 16 : documentation Tiptap générique, aucune mention de Next.js 16 lue. Monté côté client avec `immediatelyRender: false` (`index.tsx`), réglage du guide Next.js de Tiptap contre les erreurs d'hydratation
 - Entrée et sortie par `@tiptap/markdown` (`contentType: "markdown"`), le markdown reste le seul format stocké
 
@@ -306,7 +306,7 @@ Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`,
 
 **Issues connues & gotchas** :
 - **Turbopack build + Prisma 7 WASM** : l'opt-out `next build --webpack`, posé pour une erreur de résolution du module WASM `query_compiler_fast_bg.postgresql.mjs`, a été retiré du Dockerfile le 3 septembre 2026 (erreur non reproductible). Revérifié le 9 octobre 2026 sur Next 16.4.0 : image buildée en Turbopack, migrations appliquées au démarrage contre PostgreSQL 18, `/api/health` et `/fr` en 200 ; aucune issue upstream ouverte retrouvée côté `prisma/orm` ou `vercel/next.js`. À revérifier par un build d'image à chaque montée de Next ou de Prisma, le workaround tient en un flag
-- **CI/CD avec build séparé du déploiement** (issue #29025) : hash mismatch possible si `prisma generate` est rejoué au déploiement sur une base Node différente de celle du build. Workaround : `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`. **Le projet n'est pas concerné** : build et client Prisma sortent de la même base `node:26.13.0-alpine`, `.dockerignore` exclut `node_modules` et `src/generated`, Dokploy déploie l'image qu'il vient de builder. À revérifier si `.dockerignore` change ou si le build est de nouveau séparé du déploiement. Pipeline : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement
+- **CI/CD avec build séparé du déploiement** (issue #29025) : hash mismatch possible si `prisma generate` est rejoué au déploiement sur une base Node différente de celle du build. Workaround : `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`. **Le projet n'est pas concerné** : build et client Prisma sortent de la même base `node:26.14.0-alpine`, `.dockerignore` exclut `node_modules` et `src/generated`, Dokploy déploie l'image qu'il vient de builder. À revérifier si `.dockerignore` change ou si le build est de nouveau séparé du déploiement. Pipeline : [PRODUCTION.md](PRODUCTION.md) § CI/CD & Déploiement
 - **Server Components + `'use cache'`** : le build ne lit jamais la base (ADR-022), chaque lecture Prisma du site public est différée à la requête sous `<Suspense>` ; `ci.yml` le prouve en buildant avec une `DATABASE_URL` injoignable. Règle et gotcha `connection()` : `.claude/rules/nextjs/data-fetching.md`
 - `postinstall: "prisma generate"` obligatoire, sans quoi le client n'existe pas après un install propre
 
@@ -319,18 +319,19 @@ Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`,
 **Version actuelle** : `ubuntu-24.04` (runner Noble Numbat)
 **Stabilité** : ✅
 
-**Actions épinglées par SHA de commit** (inventaire au 27 octobre 2026, toutes à la dernière version publiée, date entre parenthèses ; la version exacte est en commentaire dans les workflows, qui sont la source ; Dependabot `github-actions` met à jour SHA et commentaire ensemble) :
+**Actions épinglées par SHA de commit** (inventaire au 10 décembre 2026, toutes à la dernière version publiée depuis plus de 7 jours, date entre parenthèses ; la version exacte est en commentaire dans les workflows, qui sont la source ; Dependabot `github-actions` met à jour SHA et commentaire ensemble) :
 
 | Action | Version épinglée |
 |---|---|
 | `actions/checkout` | 7.0.1 (20 juillet 2026) |
 | `actions/cache` | 6.1.0 (26 juin 2026) |
-| `pnpm/setup` | 3.1.2 (25 octobre 2026) |
+| `pnpm/setup` | 3.2.0 (12 novembre 2026) |
 | `dorny/paths-filter` | 4.0.3 (5 août 2026) |
-| `astral-sh/setup-uv` | 10.3.3 (28 octobre 2026) |
+| `astral-sh/setup-uv` | 10.4.2 (3 décembre 2026) |
 | `extractions/setup-just` (composite `.github/actions/setup-just`) | 4.0.0 (5 avril 2026) |
 | `googleapis/release-please-action` | 5.0.0 (22 avril 2026) |
-| `actions/create-github-app-token` | 3.3.0 (12 octobre 2026) |
+| `actions/create-github-app-token` | 3.4.0 (18 novembre 2026) |
+| `getsentry/action-release` | 3.9.1 (19 novembre 2026) |
 
 **Breaking Changes qui touchent le projet** :
 - **Runner** : `ubuntu-latest` repointé sur `ubuntu-24.04` le 17 janvier 2025, puis sur `ubuntu-26.04` du **19 octobre au 19 novembre 2026** : **épingler explicitement la version**
@@ -349,21 +350,21 @@ Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`,
 
 | A | B | Compatibilité | Notes |
 |---|---|---|---|
-| Next.js 16.4.6 | Prisma 7.10.1 | ✅ | Build Turbopack vérifié en CI (`just build`) et en image Docker sur 16.4.0 (9 octobre 2026) |
-| Next.js 16.4.6 | next-intl 4.14.10 | ✅ | Next.js >= 16.3 pour `use cache` (root params) |
-| Next.js 16.4.6 | ESLint 10.14.0 | ✅ | `eslint-config-next` (depuis 16.4.0) patche les plugins React, import et jsx-a11y ; leurs peers restent à ESLint 9 |
-| Next.js 16.4.6 | Aceternity UI | ✅ | `motion` v12+ (`14.12.0` installée), pas `framer-motion` |
-| Next.js 16.4.6 | Better Auth 1.7.20 | ✅ | `getServerSession` + `use cache` : extraire les cookies avant le scope cache (Issue #5584) |
-| Next.js 16.4.6 | Sentry 11.12.0 | ⚠️ | Spans des Server Actions absents sous Turbopack (§ Sentry) |
-| Prisma 7.10.1 | Better Auth 1.7.20 | ✅ | `prisma.config.ts` concerne la CLI Prisma uniquement, pas le runtime Better Auth |
-| Better Auth 1.7.20 | @better-auth/api-key 1.7.20 | ✅ | Même version exigée. Modèle Prisma nommé `Apikey`, jamais `ApiKey` (l'adaptateur appelle `prisma.apikey`) |
+| Next.js 16.5.0 | Prisma 7.10.1 | ✅ | Build Turbopack vérifié en CI (`just build`) et en image Docker sur 16.4.0 (9 octobre 2026) |
+| Next.js 16.5.0 | next-intl 4.16.3 | ✅ | Next.js >= 16.3 pour `use cache` (root params) |
+| Next.js 16.5.0 | ESLint 10.16.0 | ✅ | `eslint-config-next` (depuis 16.4.0) patche les plugins React, import et jsx-a11y ; leurs peers restent à ESLint 9 |
+| Next.js 16.5.0 | Aceternity UI | ✅ | `motion` v12+ (`14.14.0` installée), pas `framer-motion` |
+| Next.js 16.5.0 | Better Auth 1.7.29 | ✅ | `getServerSession` + `use cache` : extraire les cookies avant le scope cache (Issue #5584) |
+| Next.js 16.5.0 | Sentry 11.23.0 | ⚠️ | Spans des Server Actions absents sous Turbopack (§ Sentry) |
+| Prisma 7.10.1 | Better Auth 1.7.29 | ✅ | `prisma.config.ts` concerne la CLI Prisma uniquement, pas le runtime Better Auth |
+| Better Auth 1.7.29 | @better-auth/api-key 1.7.29 | ✅ | Même version exigée. Modèle Prisma nommé `Apikey`, jamais `ApiKey` (l'adaptateur appelle `prisma.apikey`) |
 | MCP TypeScript SDK 2.4.0 | Zod 4.6.7 | ✅ | `zod ^4.2.0` requis : un schéma Zod 3 lève à la conversion JSON Schema |
 | @hey-api/openapi-ts 0.99.0 | Zod 4.6.7 | ✅ | Le plugin `zod` suit le `zod` installé (Zod 4) et importe `zod`. Plugins explicites `@hey-api/typescript` + `zod` : ni SDK ni client produits (relevé le 29 novembre 2026) |
 | @hey-api/openapi-ts 0.99.0 | Dockerfile | ⚠️ | `pnpm deploy --legacy --prod` du stage `deploy-prisma` rejoue le `postinstall` : ce stage copie lui aussi `openapi-ts.config.ts` et le contrat, sans quoi le build échoue (relevé le 29 novembre 2026). Détail : [knowledges/hey-api-openapi-ts.md](knowledges/hey-api-openapi-ts.md) |
 | pnpm 12.15.0 | TypeScript 6.0.3 | ⚠️ | Ne pas activer `preserveSymlinks: true` |
-| pnpm 12.15.0 | Node.js 26.13.0 | ✅ | Installation par `npm install -g pnpm@12` + `devEngines` depuis le 15 octobre 2026, `docker build --target runner` vérifié le 29 octobre 2026 avec Node 26 |
+| pnpm 12.15.0 | Node.js 26.14.0 | ✅ | Installation par `npm install -g pnpm@12` + `devEngines` depuis le 15 octobre 2026, `docker build --target runner` vérifié le 29 octobre 2026 avec Node 26 |
 | `postgres:18-alpine` | Volume Docker | ⚠️ | PG18+ : monter `/var/lib/postgresql`, pas `/var/lib/postgresql/data` |
-| Vitest 5.1.0 | Vite 8.3.5 | ✅ | Peer obligatoire depuis Vitest 5 (>= 6.4), installée par pnpm |
+| Vitest 5.1.2 | Vite 8.4.1 | ✅ | Peer obligatoire depuis Vitest 5 (>= 6.4), installée par pnpm |
 
 ---
 
@@ -375,10 +376,9 @@ Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`,
 | Prisma 7 `.env` non chargé au runtime | 🟡 Moyen | `@next/env` (`loadEnvConfig`) dans `prisma.config.ts` (erreur P1010 si oublié) |
 | pnpm 11 `minimumReleaseAge` + install `--frozen-lockfile` | 🟡 Moyen | Une version plus jeune que le délai dans le lockfile fait échouer la CI et le Dockerfile. Retirer les `minimumReleaseAgeExclude` qu'écrit `pnpm add` une fois le délai passé |
 | `@tailwindcss/typography` + `postcss-selector-parser` | 🟢 Faible | `@tailwindcss/typography@0.5.20` épingle `postcss-selector-parser` à `6.0.10`, touché par GHSA-rj75-hqrm-r3gf (CPU exhaustion, corrigé en 6.1.5). Un `overrides` de `pnpm-workspace.yaml` force `6.1.5` (même majeure), `pnpm audit` vide depuis le 27 octobre 2026, 193 règles CSS `prose` identiques avant et après. Retirer l'override quand `@tailwindcss/typography` relève la dépendance à `>=6.1.5` |
+| `js-yaml`, `cross-spawn` (via `@hey-api/openapi-ts`) et `effect` (via `@prisma/config`) sous le correctif | 🟢 Faible | GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh (`js-yaml` < 4.3.2), GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (`cross-spawn` < 7.1.1) et GHSA-7589-6fvf-x4pw (`effect` <= 3.22.0) : `@hey-api/openapi-ts@0.99.0` et `@prisma/config@7.10.1` épinglent des versions exactes antérieures. Trois `overrides` de `pnpm-workspace.yaml` forcent la même ligne majeure corrigée, `pnpm audit` vide le 10 décembre 2026 (outillage de génération et CLI Prisma, hors runtime). Retirer chaque override quand le parent relève sa dépendance |
 | ESLint 10 + peers des plugins de `eslint-config-next` | 🟢 Faible | Montée en v10 le 9 octobre 2026, débloquée par `eslint-config-next@16.4.0` ([vercel/next.js#99628](https://github.com/vercel/next.js/pull/99628)). `eslint-plugin-react`, `-import`, `-jsx-a11y` déclarent ESLint <= 9 : `pnpm peers check` les signale, sans effet, toutes leurs règles se déclenchent (vérifié par un fichier sonde). Revérifier par un fichier sonde à chaque montée d'ESLint ou de Next |
 | Deux copies de `typescript-eslint` (direct, exact, et celle que tire `eslint-config-next` en `^8.56.0`) | 🟡 Moyen | Le lint échoue au chargement de la config (`Cannot redefine plugin "@typescript-eslint"`), constaté le 10 novembre 2026 en montant la dépendance directe vers la 8.72.2 alors que le lockfile gardait la 8.72.1 pour `eslint-config-next`. Après chaque montée de `typescript-eslint`, `pnpm update typescript-eslint --depth Infinity` ramène la copie transitive à la même version, `pnpm why typescript-eslint` doit n'en montrer qu'une |
-| `picomatch` <= 4.0.7 (GHSA-fc5q-39xc-vjpf, ReDoS par extglobs répétés, haute, **aucun correctif publié**) | 🟡 Moyen | Deux copies (2.3.2 et 4.0.7), tirées par `shadcn`, `vitest`, `vite` et, côté production, `next-intl` (`@parcel/watcher`), `@sentry/nextjs` et `c15t`. Le motif extglob doit venir de l'attaquant : le code du projet n'appelle jamais picomatch ni micromatch. Aucun `overrides` possible (la 4.0.7 est la dernière version publiée, relevé le 17 novembre 2026). `pnpm audit --audit-level=high` reste en échec (la CI ne bloque pas). Lever quand une version corrigée est publiée : `pnpm update picomatch --depth Infinity` |
-| `deepmerge` <= 4.3.1 (GHSA-gcqx-w48m-w2h4, prototype pollution de `mergeObject()`, faible, aucun correctif publié) | 🟢 Faible | Tirée par `shadcn` et `@shadcn/registry`, CLI de développement hors runtime et hors image. `pnpm audit` la signale (relevé le 10 novembre 2026). Lever quand un correctif existe |
 | Better Auth : refus levé dans un `databaseHooks` pendant le callback OAuth | ✅ Traité | Lever `APIError` avec un `code` dans le body : sans `code`, le callback relance l'erreur en 403 JSON au lieu de rediriger vers `onAPIError.errorURL?error=<code>` (`dist/api/routes/callback.mjs` en 1.7.5) |
 | Better Auth : `advanced.ipAddress.disableIpTracking` | ✅ Traité | L'option coupe aussi le rate limiting natif, actif par défaut en production (`dist/api/rate-limiter/index.mjs` en 1.7.5). Pour ne pas persister l'IP, la retirer dans `databaseHooks.session.create.before` |
 | Better Auth + `use cache` (Next.js 16) | 🟢 Faible | Extraire les cookies via `(await cookies()).toString()` **avant** le scope cache, passer en argument à `getServerSession` (Issue #5584) |
@@ -389,7 +389,7 @@ Le service container de `ci.yml` est épinglé au patch (`postgres:18.6-alpine`,
 
 ## package.json
 
-Le fichier réel est la source de vérité. Points imposés par la stack : `"type": "module"` (Prisma 7 ESM-only), `devEngines.runtime` (`node` `26.13.0`) et `devEngines.packageManager` (`pnpm` `12.15.0`), tous deux `onFail: download`, seule déclaration de ces versions (lue par pnpm sur le poste et dans le Dockerfile, et par `pnpm/setup`), `postinstall: "prisma generate && openapi-ts"` (client Prisma, puis types et schémas Zod du contrat agent-os), `version` bumpée par release-please et jamais à la main.
+Le fichier réel est la source de vérité. Points imposés par la stack : `"type": "module"` (Prisma 7 ESM-only), `devEngines.runtime` (`node` `26.14.0`) et `devEngines.packageManager` (`pnpm` `12.15.0`), tous deux `onFail: download`, seule déclaration de ces versions (lue par pnpm sur le poste et dans le Dockerfile, et par `pnpm/setup`), `postinstall: "prisma generate && openapi-ts"` (client Prisma, puis types et schémas Zod du contrat agent-os), `version` bumpée par release-please et jamais à la main.
 
 ## pnpm-workspace.yaml
 
@@ -440,22 +440,22 @@ pnpm typecheck && pnpm lint && pnpm test
 - [ ] `preserveSymlinks: false` (ou omis) et `moduleResolution: "bundler"` dans `tsconfig.json`
 - [ ] nodemailer >= 10.0.11
 - [ ] `dataCollection: SENTRY_DATA_COLLECTION` dans chacun des trois `Sentry.init`
-- [ ] Image Node `node:26.13.0-alpine` égale à `devEngines.runtime` (pas `node:20-*`), image Postgres `postgres:18-alpine` avec PGDATA adapté
+- [ ] Image Node `node:26.14.0-alpine` égale à `devEngines.runtime` (pas `node:20-*`), image Postgres `postgres:18-alpine` avec PGDATA adapté
 - [ ] `allowBuilds` exhaustif, aucun `minimumReleaseAgeExclude` résiduel une fois le délai passé
 - [ ] `partialPrefetching: true` à côté de `cacheComponents: true`
 - [ ] Package `motion` installé (pas `framer-motion`) si Aceternity UI
 - [ ] Runner CI `ubuntu-24.04` (pas `ubuntu-latest`), actions épinglées par SHA (§ GitHub Actions)
 - [ ] Build Docker en Turbopack, aucun `--webpack` (§ Prisma ORM > Issues connues & gotchas)
 
-## Montées Bloquées (état au 18 novembre 2026)
+## Montées Bloquées (état au 10 décembre 2026)
 
 Ces mises à jour majeures ont été testées puis écartées, ou identifiées et non tentées. Ne pas les rejouer sans que la contrainte listée soit levée.
 
 | Paquet | Actuel | Disponible | Blocage | Levée attendue |
 |---|---|---|---|---|
-| TypeScript | `6.0.3` | `7.0.2` | `typescript-eslint@8.72.2` (devDependency directe épinglée) déclare `peerDependencies.typescript: >=4.8.4 <6.1.0`, plage identique sur la `latest` npm 8.73.0 (relevé le 17 novembre 2026) : monter `typescript-eslint` ne débloque rien. `tsc --noEmit` passe, mais `eslint` casse au chargement de la config | Publication d'un `typescript-eslint` stable supportant TS 7 (seules des alphas existent). Piste intermédiaire du blog TS 7 : l'alias `typescript@npm:@typescript/typescript6` pour les outils qui ont encore besoin de l'API 6. Retirer alors l'`ignore` de la majeure dans `dependabot.yml` |
-| Prisma | `7.10.1` | `8.0.0-rc.34` | Release candidate, jamais en production. **Attention** : cette rc est publiée sur le dist-tag `latest` de `prisma` (la 7.10.1 est sur `prev`, relevé le 18 novembre 2026), un `pnpm add prisma` ou un `pnpm dlx prisma@latest` la tire | Publication de la 8.0.0 stable |
-| minimatch | `10.2.6` | `11.0.9` | Alerte Dependabot GHSA-g3hv-75wg-m249 (DoS par amplification, modérée, corrigée en `>= 11.0.1`). Plage `^10` de `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree` et `@ts-morph/common` (`shadcn`) : un `overrides` vers la 11 sortirait de la plage de chaque dépendant. Outillage de lint et CLI, absents de l'image (`pnpm deploy --prod`). Les `glob` et `minimatch` tirés par `@sentry/nextjs` sont déjà en 11.x (`glob` 14.0.4, `minimatch` 11.0.5) | `eslint` et `typescript-estree` acceptent minimatch 11 |
+| TypeScript | `6.0.3` | `7.0.2` | `typescript-eslint@8.74.0` (devDependency directe épinglée) déclare `peerDependencies.typescript: >=4.8.4 <6.1.0`, plage identique sur la `latest` npm 8.75.0 (relevé le 10 décembre 2026) : monter `typescript-eslint` ne débloque rien. `tsc --noEmit` passe, mais `eslint` casse au chargement de la config | Publication d'un `typescript-eslint` stable supportant TS 7 (seules des alphas existent). Piste intermédiaire du blog TS 7 : l'alias `typescript@npm:@typescript/typescript6` pour les outils qui ont encore besoin de l'API 6. Retirer alors l'`ignore` de la majeure dans `dependabot.yml` |
+| Prisma | `7.10.1` | `8.0.0-rc.42` | Release candidate, jamais en production. **Attention** : cette rc est publiée sur le dist-tag `latest` de `prisma` (relevé le 10 décembre 2026), un `pnpm update --latest` sans exclusion la tire, un `pnpm add prisma` ou un `pnpm dlx prisma@latest` la tire | Publication de la 8.0.0 stable |
+| marked | `17.0.6` | `18.4.0` | Tentée le 10 décembre 2026 : `StreamingMarkdown.test.tsx` passe, mais `@tiptap/markdown@3.35.1` épingle `marked` `17.0.6` exactement, le lockfile garderait deux copies dans le bundle d'admin (le choix d'une copie unique est la raison de l'épingle). La 18.0.0 coupe en outre les lignes vides finales des tokens de bloc (`token.raw`), que `splitBlocks` de `StreamingMarkdown.tsx` utilise pour découper | `@tiptap/markdown` accepte `marked` 18 |
 
 ---
 
@@ -465,7 +465,7 @@ Verdict : stack compatible et production-ready. Les gotchas principaux sont des 
 
 ## Points Critiques
 
-1. **Node.js : rester sur une LTS paire**, image `node:26.13.0-alpine` égale à `devEngines.runtime`. Ne jamais suivre une ligne Current (impaire)
+1. **Node.js : rester sur une LTS paire**, image `node:26.14.0-alpine` égale à `devEngines.runtime`. Ne jamais suivre une ligne Current (impaire)
 2. **nodemailer** : jamais une version antérieure à 10.0.11 (CVE CRLF GHSA-vvjj-xcjg-gr5g corrigée depuis 8.0.5)
 3. **Prisma 7 `.env` runtime** : `@next/env` dans `prisma.config.ts`, cause principale de l'erreur P1010 « User was denied access »
 4. **pnpm 11 et 12** : toute dépendance à scripts de build dans `allowBuilds`, aucune version de moins de 24 h dans le lockfile, sous peine d'un install en échec en CI et dans le Dockerfile
@@ -599,6 +599,6 @@ Rien de ce qui suit n'existe dans le dépôt (ni `package.json`, ni compose, ni 
 ## Ressources Complémentaires
 
 - [endoflife.date : Node.js](https://endoflife.date/nodejs), [PostgreSQL](https://endoflife.date/postgresql), [pnpm](https://endoflife.date/pnpm)
-- [Docker Hub : node (tag 26.13.0-alpine)](https://hub.docker.com/_/node)
+- [Docker Hub : node (tag 26.14.0-alpine)](https://hub.docker.com/_/node)
 - [Docker Hub : postgres:18](https://hub.docker.com/_/postgres)
 - [GHSA-vvjj-xcjg-gr5g : nodemailer CRLF](https://github.com/advisories/GHSA-vvjj-xcjg-gr5g)

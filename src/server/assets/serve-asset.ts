@@ -30,10 +30,10 @@ export const AssetPathSchema = z
       const ext = path.extname(last).slice(1).toLowerCase()
       return isAllowedExtension(ext)
     },
-    { message: ASSET_EXTENSION_ERROR_MESSAGE },
+    { error: ASSET_EXTENSION_ERROR_MESSAGE },
   )
   .refine((segments) => segments.join("/").length <= MAX_KEY_LENGTH, {
-    message: "Chemin trop long",
+    error: "Chemin trop long",
   })
 
 export type ValidateAssetPathResult =
