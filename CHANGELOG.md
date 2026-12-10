@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.12.3](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.2...v2.12.3) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** montée groupée des dépendances ([#317](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/317)) ([3bb20c1](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/3bb20c18d52468063b554fdec5af4a6af631119a))
+
 ## [2.12.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.1...v2.12.2) (2026-12-08)
 
 
