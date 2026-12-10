@@ -9,12 +9,24 @@ import {
   recordVersion,
 } from "@/lib/record-version"
 import {
+  activityReportDocumentIdSchema,
+  activityReportIdSchema,
   companyIdSchema,
+  companyToolIdSchema,
+  contractDocumentIdSchema,
+  missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
+  type ActivityReportDocumentId,
+  type ActivityReportId,
+  type CompanyId,
+  type CompanyToolId,
+  type ContractDocumentId,
+  type MissionPhaseId,
+  type OpportunityId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
@@ -24,7 +36,7 @@ export async function resetDatabase(): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
   assertTestDatabase(name)
   await prisma.$executeRawUnsafe(
-    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."SourcingCandidate", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "freelance"."CrmJobRun", "freelance"."AssistantConversation", "freelance"."AssistantTurn", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
+    'TRUNCATE TABLE "public"."Project", "public"."ClientMeta", "freelance"."Company", "public"."Tag", "public"."ProjectTag", "public"."DataProcessing", "public"."Publisher", "public"."LegalEntity", "public"."Address", "freelance"."Person", "freelance"."Lead", "freelance"."Contact", "freelance"."Opportunity", "freelance"."Interview", "freelance"."Signal", "freelance"."SourcingCandidate", "freelance"."ProspectingAction", "freelance"."WeeklyReview", "freelance"."CrmJobRun", "freelance"."AssistantConversation", "freelance"."AssistantTurn", "freelance"."ContractDocument", "freelance"."MissionPhase", "freelance"."ActivityReport", "freelance"."CompanyTool", "freelance"."ActivityReportDocument", "freelance"."_ActivityReportRecipients", "auth"."session", "auth"."account", "auth"."verification", "auth"."apikey", "auth"."user" RESTART IDENTITY CASCADE',
   )
 }
 
@@ -118,6 +130,86 @@ export const seedEsn = () =>
 export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
   const row = await prisma.opportunity.create({ data: { title: "Plateforme data", ...data } })
   return opportunityIdSchema.parse(row.id)
+}
+
+export const seedAcceptedOpportunity = (
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) => seedOpportunity({ status: "ACCEPTEE", ...data })
+
+export async function seedContractDocument(
+  companyId: CompanyId,
+  data: Partial<Prisma.ContractDocumentUncheckedCreateInput> = {},
+): Promise<ContractDocumentId> {
+  const row = await prisma.contractDocument.create({
+    data: { companyId, kind: "BON_DE_COMMANDE", ...data },
+  })
+  return contractDocumentIdSchema.parse(row.id)
+}
+
+export async function seedMissionPhase(
+  opportunityId: OpportunityId,
+  contractorId: CompanyId,
+  data: Partial<Prisma.MissionPhaseUncheckedCreateInput> = {},
+): Promise<MissionPhaseId> {
+  const row = await prisma.missionPhase.create({
+    data: {
+      opportunityId,
+      contractorId,
+      label: "BDC T1",
+      startDate: new Date("2027-01-04"),
+      endDate: new Date("2027-03-31"),
+      dailyRate: 600,
+      soldDays: 60,
+      ...data,
+    },
+  })
+  return missionPhaseIdSchema.parse(row.id)
+}
+
+export async function seedActivityReport(
+  opportunityId: OpportunityId,
+  phaseId: MissionPhaseId,
+  data: Partial<Prisma.ActivityReportUncheckedCreateInput> = {},
+): Promise<ActivityReportId> {
+  const row = await prisma.activityReport.create({
+    data: {
+      opportunityId,
+      phaseId,
+      month: new Date("2027-01-01"),
+      workedDays: 19.5,
+      ...data,
+    },
+  })
+  return activityReportIdSchema.parse(row.id)
+}
+
+export async function seedActivityReportDocument(
+  reportId: ActivityReportId,
+  toolId: CompanyToolId | null,
+  data: Partial<Prisma.ActivityReportDocumentUncheckedCreateInput> = {},
+): Promise<ActivityReportDocumentId> {
+  const row = await prisma.activityReportDocument.create({
+    data: {
+      reportId,
+      toolId,
+      toolName: "Timesheet",
+      fileKey: `freelance/missions/cra/${reportId}/${crypto.randomUUID()}.png`,
+      fileName: "capture.png",
+      contentType: "image/png",
+      size: 1024,
+      ...data,
+    },
+  })
+  return activityReportDocumentIdSchema.parse(row.id)
+}
+
+export async function seedCompanyTool(
+  companyId: string,
+  name: string,
+  position = 0,
+): Promise<CompanyToolId> {
+  const row = await prisma.companyTool.create({ data: { companyId, name, position } })
+  return companyToolIdSchema.parse(row.id)
 }
 
 export function seedInterview(
@@ -265,6 +357,9 @@ export const tagIdOf = (tag: { id: string }) => tagIdSchema.parse(tag.id)
 export const projectIdOf = (project: { id: string }) => projectIdSchema.parse(project.id)
 
 export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(company.id)
+
+export const seedCompanyId = (overrides: Parameters<typeof seedCompany>[0] = {}) =>
+  seedCompany(overrides).then(companyIdOf)
 
 export const candidateIdOf = (candidate: { id: string }) =>
   sourcingCandidateIdSchema.parse(candidate.id)

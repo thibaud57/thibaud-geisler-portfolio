@@ -114,13 +114,25 @@ export interface DomainFailure<TState> {
   invalidate: boolean
 }
 
-// Un id illisible ne désigne aucune cible : même réponse que l'échec de domaine équivalent, invalidation comprise.
 export function failureState<TState>(
   { state, invalidate }: DomainFailure<TState>,
   invalidateCaches: () => void,
 ): TState {
   if (invalidate) invalidateCaches()
   return state
+}
+
+// Un id illisible ne désigne aucune cible : même réponse que le `not_found` du domaine, invalidation comprise.
+export function parseIdOrNotFound<TSchema extends z.ZodType, TState>(
+  schema: TSchema,
+  raw: string,
+  notFound: () => DomainFailure<TState>,
+  invalidateCaches: () => void,
+): { ok: true; id: z.output<TSchema> } | { ok: false; state: TState } {
+  const parsed = schema.safeParse(raw)
+  return parsed.success
+    ? { ok: true, id: parsed.data }
+    : { ok: false, state: failureState(notFound(), invalidateCaches) }
 }
 
 export function domainFailure<
@@ -216,7 +228,42 @@ interface DeleteEntityConfig<TState> {
   onUnknownError: (err: unknown) => TState
 }
 
-export function deleteEntity<TState>(config: DeleteEntityConfig<TState>): Promise<TState> {
+interface Absent {
+  code: "not_found"
+}
+
+interface DeleteDomainEntityConfig<TState, E extends { code: string }> extends Omit<
+  DeleteEntityConfig<TState>,
+  "destroy"
+> {
+  destroy: () => Promise<DomainResult<unknown, E>>
+  // Refus du domaine rendu tel quel : ni invalidation ni log de succès. `not_found` vaut déjà supprimé (idempotence) et n'y passe pas.
+  onRefusal: (error: Exclude<E, Absent>) => TState
+}
+
+// `not_found` n'est pas retiré d'un `E` générique par une simple comparaison : le prédicat le dit au compilateur.
+const isRefusal = <E extends { code: string }>(error: E): error is Exclude<E, Absent> =>
+  error.code !== "not_found"
+
+async function destroyOrRefuse<TState, E extends { code: string }>(
+  config: DeleteEntityConfig<TState> | DeleteDomainEntityConfig<TState, E>,
+): Promise<TState | null> {
+  if (!("onRefusal" in config)) {
+    await config.destroy()
+    return null
+  }
+
+  const result = await config.destroy()
+  return result.ok || !isRefusal(result.error) ? null : config.onRefusal(result.error)
+}
+
+export function deleteEntity<TState, E extends { code: string }>(
+  config: DeleteDomainEntityConfig<TState, E>,
+): Promise<TState>
+export function deleteEntity<TState>(config: DeleteEntityConfig<TState>): Promise<TState>
+export function deleteEntity<TState, E extends { code: string }>(
+  config: DeleteEntityConfig<TState> | DeleteDomainEntityConfig<TState, E>,
+): Promise<TState> {
   return createActionLogger(config.actionName, async ({ log }) => {
     if (config.precondition) {
       const shortCircuit = await config.precondition({ log })
@@ -224,7 +271,8 @@ export function deleteEntity<TState>(config: DeleteEntityConfig<TState>): Promis
     }
 
     try {
-      await config.destroy()
+      const refused = await destroyOrRefuse(config)
+      if (refused) return refused
       config.invalidateCaches()
       log.info({ event: config.events.success, ...config.successLogFields })
       return config.onSuccess()

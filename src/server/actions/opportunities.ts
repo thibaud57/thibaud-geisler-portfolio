@@ -8,8 +8,9 @@ import { opportunityIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import { opportunitySchema, type OpportunityInput } from "@/lib/schemas/opportunity"
-import { rowExists, stringField } from "@/lib/server-utils"
+import { isPrismaError, rowExists, stringField } from "@/lib/server-utils"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
+import { hasMissionData } from "@/server/missions/mission-data"
 import {
   createOpportunity as createOpportunityRecord,
   updateOpportunity as updateOpportunityRecord,
@@ -84,6 +85,12 @@ function mapDomainError(
           ],
         },
         "intermediary_has_esn_interviews",
+      )
+    case "has_mission_data":
+      return failure(
+        values,
+        { status: ["Cette opportunité porte des phases ou des CRA : elle reste acceptée"] },
+        "has_mission_data",
       )
     case "referrer_not_found":
       return failure(values, { referrerId: [MISSING_REFERRER.text] }, MISSING_REFERRER.code)
@@ -183,10 +190,21 @@ export async function deleteOpportunity(id: string): Promise<OpportunityDeleteSt
     actionName: "deleteOpportunity",
     events: { success: "opportunity:deleted", failure: "opportunity:delete_failed" },
     successLogFields: { id },
+    // Les clés étrangères `Restrict` des phases et des CRA restent le filet : cette lecture rend la raison avant la suppression.
+    // Un id invalide ne désigne aucune fiche : la suppression suit son chemin idempotent.
+    precondition: async () => {
+      const parsedId = opportunityIdSchema.safeParse(id)
+      return parsedId.success && (await hasMissionData(prisma, parsedId.data))
+        ? { ok: false, errors: {}, message: "has_mission_data" }
+        : null
+    },
     exists: () => opportunityExists(id),
     destroy: () => prisma.opportunity.delete({ where: { id } }),
     invalidateCaches: invalidateOpportunityCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
+    // Course entre la précondition et la suppression : une phase ou un CRA créé entre-temps bloque par la clé `Restrict`.
+    mapError: (err) =>
+      isPrismaError(err, "P2003") ? { ok: false, errors: {}, message: "has_mission_data" } : null,
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),
   })
 }

@@ -18,7 +18,12 @@ import {
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
 import { getContentType, validateAssetPath } from "@/server/assets/serve-asset"
-import { COMPANY_LOGO_FIELD, PROJECT_ASSET_REFERENCES } from "@/server/queries/assets"
+import {
+  ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL,
+  COMPANY_LOGO_FIELD,
+  CONTRACT_DOCUMENT_USAGE_LABEL,
+  PROJECT_ASSET_REFERENCES,
+} from "@/server/queries/assets"
 
 import { deleteEntity } from "./_support/shared"
 import { type AssetDeleteState, type AssetFormState } from "./assets.types"
@@ -118,15 +123,22 @@ export async function deleteAsset(rawKey: string): Promise<AssetDeleteState> {
     successLogFields: { key },
     errorLogFields: { key },
     precondition: async () => {
-      const [projects, companies] = await Promise.all([
+      const [projects, companies, contractDocument, activityReportDocument] = await Promise.all([
         prisma.project.findMany({
           where: { OR: PROJECT_ASSET_REFERENCES.map((ref) => ref.whereCondition(key)) },
           select: { slug: true },
         }),
         prisma.company.findMany({ where: { [COMPANY_LOGO_FIELD]: key }, select: { slug: true } }),
+        prisma.contractDocument.findFirst({ where: { fileKey: key }, select: { id: true } }),
+        prisma.activityReportDocument.findFirst({ where: { fileKey: key }, select: { id: true } }),
       ])
 
-      const usedBy = [...projects.map((p) => p.slug), ...companies.map((c) => c.slug)]
+      const usedBy = [
+        ...projects.map((p) => p.slug),
+        ...companies.map((c) => c.slug),
+        ...(contractDocument ? [CONTRACT_DOCUMENT_USAGE_LABEL] : []),
+        ...(activityReportDocument ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL] : []),
+      ]
       return usedBy.length > 0 ? { ok: false, message: "asset_in_use", usedBy } : null
     },
     // La suppression R2 est idempotente et ne lève jamais de P2025 : l'état est toujours « absent ».

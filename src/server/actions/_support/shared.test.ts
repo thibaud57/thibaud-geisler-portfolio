@@ -220,3 +220,40 @@ describe("deleteEntity", () => {
     expect(state).toBe("unknown")
   })
 })
+
+describe("deleteEntity with a domain result", () => {
+  type DeleteError = { code: "not_found" } | { code: "in_use" }
+
+  function removeDomain(result: DomainResult<true, DeleteError>, invalidateCaches = vi.fn()) {
+    return deleteEntity<string, DeleteError>({
+      actionName: "deleteItem",
+      events: EVENTS,
+      successLogFields: {},
+      exists: () => Promise.resolve(false),
+      destroy: () => Promise.resolve(result),
+      invalidateCaches,
+      onSuccess: () => "deleted",
+      onRefusal: (error) => `refused:${error.code}`,
+      onUnknownError: () => "unknown",
+    })
+  }
+
+  it("answers the refusal state without refreshing the caches nor logging a success", async () => {
+    const invalidateCaches = vi.fn()
+
+    const state = await removeDomain(fail({ code: "in_use" }), invalidateCaches)
+
+    expect(state).toBe("refused:in_use")
+    expect(invalidateCaches).not.toHaveBeenCalled()
+    expect(log.info).not.toHaveBeenCalled()
+  })
+
+  it("treats a not_found result as an idempotent delete", async () => {
+    const invalidateCaches = vi.fn()
+
+    const state = await removeDomain(fail({ code: "not_found" }), invalidateCaches)
+
+    expect(state).toBe("deleted")
+    expect(invalidateCaches).toHaveBeenCalledTimes(1)
+  })
+})

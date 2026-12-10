@@ -338,6 +338,7 @@ enum ProcessingKind {
   MESSAGING
   WEB_SEARCH
   AI_SCREENING
+  STORAGE
 
   @@schema("public")
 }
@@ -370,6 +371,7 @@ enum DataCategory {
   TECHNICAL_LOGS
   COOKIE_DATA
   PROFESSIONAL_INFO
+  MISSION_DOCUMENTS
 
   @@schema("public")
 }
@@ -442,6 +444,10 @@ model Company {
   signals Signal[]
   jobRuns CrmJobRun[]
 
+  contractDocuments  ContractDocument[]
+  phasesAsContractor MissionPhase[]     @relation("MissionPhaseContractor")
+  tools              CompanyTool[]
+
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
@@ -476,6 +482,7 @@ model Person {
   interviews            Interview[]         @relation("InterviewCorrespondents")
   signals               Signal[]
   jobRuns               CrmJobRun[]
+  activityReports       ActivityReport[]    @relation("ActivityReportRecipients")
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -536,14 +543,16 @@ model Opportunity {
   details        String?
 
   // Qui a apporté l'opportunité : un fait de l'opportunité, qui survit au retrait d'un rôle.
-  referrerId     String?
-  referrer       Person?     @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  referrerId      String?
+  referrer        Person?          @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   // Vide pour un client direct.
-  intermediaryId String?
-  intermediary   Company?    @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
-  clientId       String?
-  client         Company?    @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
-  interviews     Interview[]
+  intermediaryId  String?
+  intermediary    Company?         @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
+  clientId        String?
+  client          Company?         @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
+  interviews      Interview[]
+  phases          MissionPhase[]
+  activityReports ActivityReport[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -576,6 +585,127 @@ model Interview {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([opportunityId, scheduledAt])
+  @@schema("freelance")
+}
+
+enum ContractDocumentKind {
+  CONTRAT_CADRE
+  CONTRAT
+  BON_DE_COMMANDE
+  AVENANT
+  FEUILLE_DE_MISSION
+  ACCORD_CONFIDENTIALITE
+
+  @@schema("freelance")
+}
+
+// Pièce contractuelle d'une entreprise cocontractante. Sans fichier : un bon de commande passé sur la plateforme d'une ESN n'a qu'une référence.
+model ContractDocument {
+  id          String               @id @default(uuid(7))
+  kind        ContractDocumentKind
+  reference   String?
+  signedAt    DateTime?            @db.Date
+  // Le domaine écrit les quatre champs du fichier ensemble (aucun CHECK ne l'impose) : un CHECK de la migration borne seulement la taille.
+  fileKey     String?              @unique
+  fileName    String?
+  contentType String?
+  size        Int?
+
+  companyId String
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  phases    MissionPhase[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("freelance")
+}
+
+// Un bon de commande, un avenant ou un trimestre d'une mission : le cocontractant est celui du contrat, pas forcément celui de l'opportunité.
+model MissionPhase {
+  id        String   @id @default(uuid(7))
+  label     String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  // Euros entiers. Demi-journées vendues : multiples de 0,5, bornés par un CHECK de la migration.
+  dailyRate Int
+  soldDays  Float
+
+  opportunityId   String
+  opportunity     Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  contractorId    String
+  contractor      Company           @relation("MissionPhaseContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  // Doit appartenir au cocontractant : contrôle côté domaine, une clé étrangère ne l'exprime pas.
+  documentId      String?
+  document        ContractDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  activityReports ActivityReport[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([opportunityId, startDate])
+  @@index([contractorId])
+  @@index([documentId])
+  @@schema("freelance")
+}
+
+// Compte rendu d'activité mensuel d'une mission. À 0 jour, c'est un brouillon.
+model ActivityReport {
+  id         String    @id @default(uuid(7))
+  // Toujours le premier du mois, comme `Opportunity.startMonth`.
+  month      DateTime  @db.Date
+  workedDays Float
+  sentAt     DateTime? @db.Date
+  content    String?
+
+  opportunityId String
+  opportunity   Opportunity              @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  phaseId       String
+  phase         MissionPhase             @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  recipients    Person[]                 @relation("ActivityReportRecipients")
+  documents     ActivityReportDocument[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([opportunityId, month])
+  @@index([phaseId])
+  @@schema("freelance")
+}
+
+// Outil de suivi d'activité imposé par une entreprise : le CRA y est aussi déposé.
+model CompanyTool {
+  id       String @id @default(uuid(7))
+  name     String
+  position Int
+
+  companyId String
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  documents ActivityReportDocument[]
+
+  @@unique([companyId, name])
+  @@schema("freelance")
+}
+
+model ActivityReportDocument {
+  id          String @id @default(uuid(7))
+  // Figé au dépôt : le document garde son libellé quand l'outil est retiré.
+  toolName    String
+  fileKey     String @unique
+  fileName    String
+  contentType String
+  size        Int
+
+  reportId String
+  report   ActivityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  toolId   String?
+  tool     CompanyTool?   @relation(fields: [toolId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([reportId, toolId])
+  @@index([toolId])
   @@schema("freelance")
 }
 

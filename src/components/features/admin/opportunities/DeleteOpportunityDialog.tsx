@@ -15,6 +15,10 @@ export function DeleteOpportunityDialog({ opportunity }: Props) {
       description="Ses entretiens sont supprimés avec elle. L'apporteur, l'ESN et le client final restent."
       successMessage="Opportunité supprimée"
       onDelete={() => deleteOpportunity(opportunity.id)}
+      denials={{
+        has_mission_data:
+          "Cette opportunité porte des phases ou des CRA et ne peut pas être supprimée.",
+      }}
     />
   )
 }

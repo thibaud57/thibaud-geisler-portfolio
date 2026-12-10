@@ -20,10 +20,26 @@ export const notesField = z
   .transform(emptyToNull)
 
 // `z.coerce.date` reporterait un 31 février au 3 mars.
+export const requiredDateField = z.iso.date({ error: "Date invalide" }).transform(isoDayToDate)
+
 export const optionalDateField = z.preprocess(
   (value) => (value === "" ? null : value),
-  z.iso.date({ error: "Date invalide" }).transform(isoDayToDate).nullable(),
+  requiredDateField.nullable(),
 )
+
+// Jours par demi-journée, `minimum` compris (0 : un mois sans jour travaillé, 0,5 : au moins une demi-journée).
+export function requiredHalfDaysField(
+  requiredMessage: string,
+  halfDayMessage: string,
+  minimum: number,
+) {
+  return z
+    .string()
+    .trim()
+    .min(1, requiredMessage)
+    .pipe(z.coerce.number<string>())
+    .refine((value) => value >= minimum && Number.isInteger(value * 2), { error: halfDayMessage })
+}
 
 export function optionalInt(min: number, max: number, message: string) {
   return z

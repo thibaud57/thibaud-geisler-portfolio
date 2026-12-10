@@ -463,6 +463,8 @@ Aucune politique CORS : le site sert ses propres pages et ses Server Actions, et
 
 `serverActions.bodySizeLimit` (`next.config.ts`) est relevée à **10 Mo** pour l'upload d'assets depuis l'espace admin, contre 1 Mo par défaut. Elle porte sur le corps HTTP brut, overhead multipart compris, et diffère de `MAX_ASSET_BYTES` (**8 Mo**, `src/lib/asset-keys.ts`), le chiffre qu'annonce l'interface et que vérifient client et serveur : sans les 2 Mo de marge, un fichier proche de 8 Mo subirait le rejet générique du framework au lieu du message de `MAX_ASSET_BYTES`. Limite élevée sans risque ici : l'action n'est joignable que par le compte `ADMIN_EMAIL`.
 
+Les pièces de mission (contrat, justificatifs de CRA) suivent la même limite : formats `png`, `jpg`, `jpeg`, `webp` et `pdf` (`MISSION_DOCUMENT_EXTENSIONS`, `src/lib/missions/document-files.ts`), plafond `MAX_ASSET_BYTES`.
+
 Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST /admin/api/attachments` relaie le corps brut en flux vers `POST /attachments` d'`agent-os`, sans le lire en mémoire. Plafond **32 Mio** (`ATTACHMENT_LIMITS`, `src/lib/assistant/attachments.ts`), contrôlé par la saisie, refusé d'emblée par la route sur un `Content-Length` supérieur, borné aussi par `agent-os`. La route sort du matcher de `src/proxy.ts` : Next met en tampon le corps de toute requête qui traverse le proxy et le tronque à 10 Mo (`proxyClientMaxBodySize`). Elle vérifie donc la session elle-même (`getCurrentUser()` en tête).
 
 ## Domaine & Redirection
@@ -667,6 +669,8 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 > ⚠️ **`Keep the latest` compte des sauvegardes, pas des jours.** Avec une planification quotidienne, 30 donne trente jours de profondeur ; changer la fréquence change la fenêtre réelle sans toucher au champ. Champ vide = tout est conservé.
 
 > **Les buckets d'assets ne sont pas sauvegardés, par choix** : chaque bucket de production a son pendant de développement et les fichiers source sont conservés hors du dépôt. R2 n'ayant ni versioning ni corbeille (`knowledges/cloudflare-r2.md`), une suppression dans un bucket reste définitive.
+
+> ⚠️ **Les pièces de mission (`portfolio-admin/freelance/missions/`) n'avaient pas de copie de secours au 2026-12-10** : contrairement aux assets du site, leur original peut n'exister que dans le bucket. La copie de secours est prévue par la Feature 13.
 
 ## Recovery
 

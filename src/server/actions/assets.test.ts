@@ -14,6 +14,8 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     project: { findMany: vi.fn(() => []) },
     company: { findMany: vi.fn(() => []) },
+    contractDocument: { findFirst: vi.fn(() => null) },
+    activityReportDocument: { findFirst: vi.fn(() => null) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
@@ -195,6 +197,8 @@ describe("deleteAsset", () => {
     vi.mocked(adminR2.send).mockResolvedValue({} as never)
     vi.mocked(prisma.project.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.contractDocument.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.activityReportDocument.findFirst).mockResolvedValue(null)
   })
 
   it("deletes an unreferenced asset", async () => {
@@ -262,6 +266,26 @@ describe("deleteAsset", () => {
     expect(state).toEqual(
       objectMatch({ message: "asset_in_use", usedBy: expect.arrayContaining(["acme"]) }),
     )
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["a contract document", "freelance/missions/pieces/0192f3a0-aaaa-7000-8000-000000000001.pdf"],
+    [
+      "an activity report document",
+      "freelance/missions/cra/report-1/0192f3a0-bbbb-7000-8000-000000000002.png",
+    ],
+  ])("refuses deleting a key used by a mission document (%s)", async (label, key) => {
+    vi.mocked(prisma.contractDocument.findFirst).mockResolvedValue(
+      label === "a contract document" ? ({ id: "d1" } as never) : null,
+    )
+    vi.mocked(prisma.activityReportDocument.findFirst).mockResolvedValue(
+      label === "a contract document" ? null : ({ id: "d2" } as never),
+    )
+
+    const state = await deleteAsset(key)
+
+    expect(state).toEqual(objectMatch({ ok: false, message: "asset_in_use" }))
     expect(adminR2.send).not.toHaveBeenCalled()
   })
 

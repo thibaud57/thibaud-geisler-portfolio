@@ -1,0 +1,267 @@
+import { beforeEach, describe, expect, it } from "vitest"
+
+import { isoDayToDate } from "@/lib/date-time"
+import { missingTools } from "@/lib/missions/activity-reports"
+import {
+  companyIdOf,
+  idOf,
+  OPTED_OUT_AT,
+  prisma,
+  resetDatabase,
+  seedAcceptedOpportunity,
+  seedActivityReport,
+  seedActivityReportDocument,
+  seedCompany,
+  seedCompanyTool,
+  seedContractDocument,
+  seedMissionPhase,
+  seedOpportunity,
+  seedPerson,
+  storedRecordVersion,
+} from "@/testing/prisma"
+
+import {
+  findActiveClientsForAdmin,
+  findClientMissionsForAdmin,
+  findRecipientCandidatesForAdmin,
+  proposedContractorIdForAdmin,
+} from "./missions"
+
+const NOW = new Date("2027-02-01T10:00:00Z")
+
+function only<T>(items: readonly T[]): T {
+  const [item] = items
+  if (item === undefined) throw new Error("Expected one item, got none")
+  return item
+}
+
+const seedAcme = () => seedCompany({ slug: "acme", name: "Acme" }).then(companyIdOf)
+const seedGlobex = () => seedCompany({ slug: "globex", name: "Globex" }).then(companyIdOf)
+const seedInitech = () => seedCompany({ slug: "initech", name: "Initech" }).then(companyIdOf)
+
+beforeEach(resetDatabase)
+
+describe("findActiveClientsForAdmin", () => {
+  it("lists clients with an ongoing mission", async () => {
+    const initech = await seedInitech()
+    const acme = await seedAcme()
+    const hooli = await seedCompany({ slug: "hooli", name: "Hooli" }).then(companyIdOf)
+    const umbrella = await seedCompany({ slug: "umbrella", name: "Umbrella" }).then(companyIdOf)
+    const running = await seedAcceptedOpportunity({ clientId: initech })
+    await seedMissionPhase(running, initech, {
+      startDate: isoDayToDate("2027-01-04"),
+      endDate: isoDayToDate("2027-03-31"),
+    })
+    const finished = await seedAcceptedOpportunity({ clientId: acme })
+    await seedMissionPhase(finished, acme, {
+      startDate: isoDayToDate("2026-11-02"),
+      endDate: isoDayToDate("2027-01-31"),
+    })
+    await seedAcceptedOpportunity({ clientId: hooli, startMonth: isoDayToDate("2027-02-01") })
+    const proposed = await seedOpportunity({ clientId: umbrella })
+    await seedMissionPhase(proposed, umbrella, {
+      startDate: isoDayToDate("2027-01-04"),
+      endDate: isoDayToDate("2027-03-31"),
+    })
+
+    const clients = await findActiveClientsForAdmin(NOW)
+
+    expect(clients).toEqual([
+      { id: hooli, name: "Hooli", slug: "hooli", logoFilename: null },
+      { id: initech, name: "Initech", slug: "initech", logoFilename: null },
+    ])
+  })
+
+  it("ignores an accepted opportunity without client nor intermediary", async () => {
+    const initech = await seedInitech()
+    await seedAcceptedOpportunity({ startMonth: isoDayToDate("2027-01-01") })
+    await seedAcceptedOpportunity({ clientId: initech, startMonth: isoDayToDate("2027-01-01") })
+
+    const clients = await findActiveClientsForAdmin(NOW)
+
+    expect(clients.map((client) => client.id)).toEqual([initech])
+  })
+
+  it("counts the intermediary as client of a mission without client", async () => {
+    const globex = await seedGlobex()
+    await seedAcceptedOpportunity({
+      intermediaryId: globex,
+      startMonth: isoDayToDate("2027-01-01"),
+    })
+
+    const clients = await findActiveClientsForAdmin(NOW)
+
+    expect(clients.map((client) => client.id)).toEqual([globex])
+  })
+})
+
+describe("findClientMissionsForAdmin", () => {
+  it("returns missions with derived phase values", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const opportunityId = await seedAcceptedOpportunity({
+      clientId: acme,
+      title: "Plateforme data",
+      dailyRate: 600,
+    })
+    const order = await seedContractDocument(globex, {
+      kind: "BON_DE_COMMANDE",
+      reference: "BC-0001",
+      signedAt: isoDayToDate("2026-12-15"),
+    })
+    const phaseId = await seedMissionPhase(opportunityId, globex, {
+      documentId: order,
+      startDate: isoDayToDate("2027-01-04"),
+      endDate: isoDayToDate("2027-03-31"),
+      dailyRate: 600,
+      soldDays: 60,
+    })
+    await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-01-01"),
+      workedDays: 19.5,
+    })
+    await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-02-01"),
+      workedDays: 20,
+    })
+    const framework = await seedContractDocument(globex, { kind: "CONTRAT_CADRE" })
+    const nda = await seedContractDocument(acme, { kind: "ACCORD_CONFIDENTIALITE" })
+    await seedContractDocument(initech, { kind: "CONTRAT" })
+
+    const missions = await findClientMissionsForAdmin(acme, NOW)
+
+    expect(missions).toMatchObject([
+      {
+        id: opportunityId,
+        title: "Plateforme data",
+        client: { id: acme, name: "Acme" },
+        intermediary: null,
+        ongoing: true,
+        phases: [
+          {
+            id: phaseId,
+            contractor: { id: globex, name: "Globex" },
+            document: { id: order, reference: "BC-0001" },
+            amount: 36000,
+            consumedDays: 39.5,
+            status: "EN_COURS",
+          },
+        ],
+        activityReports: [{ workedDays: 20 }, { workedDays: 19.5 }],
+      },
+    ])
+    const [mission] = missions
+    expect(mission?.documents.map((document) => document.id).toSorted()).toEqual(
+      [order, framework, nda].toSorted(),
+    )
+    expect(only(mission?.phases ?? []).version).toBe(
+      await storedRecordVersion(prisma.missionPhase.findUniqueOrThrow({ where: { id: phaseId } })),
+    )
+  })
+
+  it("lists the missions of an intermediary without client", async () => {
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ intermediaryId: globex })
+
+    const missions = await findClientMissionsForAdmin(globex, NOW)
+
+    expect(missions.map((mission) => mission.id)).toEqual([opportunityId])
+  })
+
+  it("lists expected and missing tools of a report", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    const phaseId = await seedMissionPhase(opportunityId, globex)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    const portal = await seedCompanyTool(globex, "Portail", 1)
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+    await seedActivityReportDocument(reportId, timesheet, { toolName: "Timesheet" })
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    const report = only(mission.activityReports)
+    expect(report.expectedTools).toEqual([
+      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+    ])
+    expect(report.documents).toMatchObject([{ toolId: timesheet, toolName: "Timesheet" }])
+    expect(missingTools(report.expectedTools, report.documents).map((tool) => tool.id)).toEqual([
+      portal,
+    ])
+  })
+
+  it("lists the recipients of a report with their company", async () => {
+    const acme = await seedAcme()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    const phaseId = await seedMissionPhase(opportunityId, acme)
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+    const person = await seedPerson(
+      { name: "Jane Doe", companyId: acme },
+      { lead: false, contact: true },
+    )
+    await prisma.activityReport.update({
+      where: { id: reportId },
+      data: { recipients: { connect: { id: person.id } } },
+    })
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(only(mission.activityReports).recipients).toEqual([
+      { id: idOf(person), name: "Jane Doe", companyName: "Acme" },
+    ])
+  })
+})
+
+describe("findRecipientCandidatesForAdmin", () => {
+  it("limits candidates to non-opposed contacts of the companies of the mission", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    await seedMissionPhase(opportunityId, globex)
+    const contact = { lead: false, contact: true }
+    const clientContact = await seedPerson({ name: "Ann Client", companyId: acme }, contact)
+    const contractorContact = await seedPerson({ name: "Bob Esn", companyId: globex }, contact)
+    await seedPerson({ name: "Carl Lead", companyId: acme })
+    await seedPerson({ name: "Dina Opposed", companyId: acme, optedOutAt: OPTED_OUT_AT }, contact)
+    await seedPerson({ name: "Eve Elsewhere", companyId: initech }, contact)
+
+    const candidates = await findRecipientCandidatesForAdmin(opportunityId)
+
+    expect(candidates).toEqual([
+      { id: idOf(clientContact), name: "Ann Client", companyName: "Acme" },
+      { id: idOf(contractorContact), name: "Bob Esn", companyName: "Globex" },
+    ])
+  })
+})
+
+describe("proposedContractorIdForAdmin", () => {
+  it("proposes the intermediary as contractor", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+
+    const contractorId = await proposedContractorIdForAdmin(opportunityId)
+
+    expect(contractorId).toBe(globex)
+  })
+
+  it("proposes the client without intermediary", async () => {
+    const acme = await seedAcme()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+
+    const contractorId = await proposedContractorIdForAdmin(opportunityId)
+
+    expect(contractorId).toBe(acme)
+  })
+
+  it("proposes nobody without client nor intermediary", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+
+    const contractorId = await proposedContractorIdForAdmin(opportunityId)
+
+    expect(contractorId).toBeNull()
+  })
+})

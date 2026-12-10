@@ -15,6 +15,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { findOptedOutAt } from "./person-guards"
+import { hasMissionData } from "@/server/missions/mission-data"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -32,7 +33,10 @@ export type OpportunityCreateError =
   | { code: "company_not_found"; field: "intermediaryId" | "clientId" }
 
 export type OpportunityFieldsError =
-  OpportunityCreateError | { code: "not_found" } | { code: "intermediary_has_esn_interviews" }
+  | OpportunityCreateError
+  | { code: "not_found" }
+  | { code: "intermediary_has_esn_interviews" }
+  | { code: "has_mission_data" }
 
 export type OpportunityWriteError = OpportunityFieldsError | DetailsSectionError
 
@@ -161,6 +165,15 @@ export async function updateOpportunity(
         const version = checkRowVersion(stored, expectedVersion)
         if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
+
+        // Lu sous le verrou de l'opportunité : une phase ou un CRA en cours de création attend ce verrou et se voit ici.
+        if (
+          fields.status !== undefined &&
+          fields.status !== "ACCEPTEE" &&
+          (await hasMissionData(tx, id))
+        ) {
+          return fail({ code: "has_mission_data" })
+        }
 
         // Le CHECK `Opportunity_intermediary_client_check` porte sur la ligne fusionnée : un patch d'un seul côté se compare à l'autre en base.
         const clientId = fields.clientId === undefined ? stored.clientId : fields.clientId

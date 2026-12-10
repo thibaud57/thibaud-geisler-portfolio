@@ -8,6 +8,7 @@ vi.mock("@/lib/logger", () => ({
 vi.mock("@/lib/prisma", () => ({
   prisma: { opportunity: { delete: vi.fn(), count: vi.fn() } },
 }))
+vi.mock("@/server/missions/mission-data", () => ({ hasMissionData: vi.fn() }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/opportunities", () => ({
   createOpportunity: vi.fn(),
@@ -18,14 +19,15 @@ import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema } from "@/lib/ids"
-import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   createOpportunity as createOpportunityRecord,
   updateOpportunity as updateOpportunityRecord,
 } from "@/server/crm/opportunities"
+import { hasMissionData } from "@/server/missions/mission-data"
 import { fail, ok } from "@/server/result"
+import { constraintViolation, objectMatch } from "@/testing/matchers"
 
 import { createOpportunity, deleteOpportunity, updateOpportunity } from "./opportunities"
 import { initialOpportunityFormState } from "./opportunities.types"
@@ -65,6 +67,7 @@ const SUMMARY = { id: opportunityIdSchema.parse("o1"), title: "Refonte d'applica
 beforeEach(() => {
   vi.mocked(createOpportunityRecord).mockResolvedValue(ok(SUMMARY))
   vi.mocked(updateOpportunityRecord).mockResolvedValue(ok(SUMMARY))
+  vi.mocked(hasMissionData).mockResolvedValue(false)
 })
 
 it.each([
@@ -227,6 +230,12 @@ describe("domain errors", () => {
       "onSiteDays",
       "Pas plus de jours sur site que de jours travaillés",
     ],
+    [
+      { code: "has_mission_data" },
+      "has_mission_data",
+      "status",
+      "Cette opportunité porte des phases ou des CRA : elle reste acceptée",
+    ],
   ] as const)("maps %j to its message and field", async (error, message, field, text) => {
     vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail(error))
 
@@ -298,6 +307,27 @@ describe("updateOpportunity", () => {
     expect(state.message).toBe("opportunity_not_found")
     expect(updateOpportunityRecord).not.toHaveBeenCalled()
     expect(revalidatePath).toHaveBeenCalled()
+  })
+})
+
+describe("deleteOpportunity", () => {
+  it("refuses deleting an opportunity carrying mission data", async () => {
+    vi.mocked(hasMissionData).mockResolvedValueOnce(true)
+
+    const state = await deleteOpportunity("o1")
+
+    expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
+    expect(prisma.opportunity.delete).not.toHaveBeenCalled()
+  })
+
+  it("maps a foreign key violation raised after the precondition to has_mission_data", async () => {
+    vi.mocked(prisma.opportunity.delete).mockRejectedValueOnce(
+      constraintViolation("P2003", "MissionPhase_opportunityId_fkey"),
+    )
+
+    const state = await deleteOpportunity("o1")
+
+    expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
   })
 })
 

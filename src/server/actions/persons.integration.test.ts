@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/headers", () => ({ headers: vi.fn(() => new Headers()) }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
@@ -8,7 +8,16 @@ vi.mock("@/lib/logger", () => ({
 }))
 
 import type { ActionChannel, ActionStatus } from "@/generated/prisma/client"
-import { prisma } from "@/testing/prisma"
+import {
+  companyIdOf,
+  prisma,
+  resetDatabase,
+  seedAcceptedOpportunity,
+  seedActivityReport,
+  seedCompany,
+  seedMissionPhase,
+  seedPerson,
+} from "@/testing/prisma"
 import { erasePersonExchanges, optOutPerson } from "@/server/actions/persons"
 
 const EMAIL_DOMAIN = "@persons-integration.example.com"
@@ -80,6 +89,47 @@ describe("optOutPerson against real Postgres", () => {
       ["Call", "FAIT"],
       ["Answered DM", "REPONDU"],
     ])
+  })
+})
+
+describe("optOutPerson on mission recipients", () => {
+  beforeEach(resetDatabase)
+
+  const recipientsOf = async (id: string) =>
+    (
+      await prisma.activityReport.findUniqueOrThrow({
+        where: { id },
+        select: { recipients: { select: { id: true } } },
+      })
+    ).recipients.map((recipient) => recipient.id)
+
+  it("removes the person from unsent reports and keeps the list of a sent one", async () => {
+    const acme = await seedCompany()
+    const opportunityId = await seedAcceptedOpportunity({ status: "ACCEPTEE", clientId: acme.id })
+    const phaseId = await seedMissionPhase(opportunityId, companyIdOf(acme))
+    const jane = await seedPerson(
+      { name: "Jane Doe", email: `jane.doe${EMAIL_DOMAIN}`, companyId: acme.id },
+      { lead: true, contact: true },
+    )
+    const unsentId = await seedActivityReport(opportunityId, phaseId)
+    const sentId = await seedActivityReport(opportunityId, phaseId, {
+      month: new Date("2027-02-01"),
+      sentAt: new Date("2027-03-03"),
+    })
+    await prisma.activityReport.update({
+      where: { id: unsentId },
+      data: { recipients: { connect: { id: jane.id } } },
+    })
+    await prisma.activityReport.update({
+      where: { id: sentId },
+      data: { recipients: { connect: { id: jane.id } } },
+    })
+
+    const state = await optOutPerson(jane.id)
+
+    expect(state.ok).toBe(true)
+    expect(await recipientsOf(unsentId)).toEqual([])
+    expect(await recipientsOf(sentId)).toEqual([jane.id])
   })
 })
 

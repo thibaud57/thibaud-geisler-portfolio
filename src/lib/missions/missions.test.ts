@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest"
+
+import type { OpportunityStatus } from "@/generated/prisma/client"
+import { isoDayToDate } from "@/lib/date-time"
+
+import { isMissionOngoing, missionClientIdOf, proposedContractorIdOf } from "./missions"
+import type { PhasePeriod } from "./phases"
+
+const TODAY = isoDayToDate("2026-11-18")
+
+function period(startDate: string, endDate: string): PhasePeriod {
+  return { startDate: isoDayToDate(startDate), endDate: isoDayToDate(endDate) }
+}
+
+describe("isMissionOngoing with phases", () => {
+  const phases = [period("2026-01-01", "2026-03-31"), period("2026-12-01", "2027-02-28")]
+
+  it.each<{ label: string; today: string; status: OpportunityStatus; expected: boolean }>([
+    { label: "inside a phase", today: "2026-02-10", status: "ACCEPTEE", expected: true },
+    { label: "between two phases", today: "2026-11-18", status: "ACCEPTEE", expected: true },
+    { label: "after the last phase", today: "2027-03-01", status: "ACCEPTEE", expected: false },
+    { label: "before the first phase", today: "2025-12-31", status: "ACCEPTEE", expected: false },
+    {
+      label: "of an unaccepted opportunity",
+      today: "2026-02-10",
+      status: "EN_PROCESS",
+      expected: false,
+    },
+  ])("treats a mission $label as ongoing: $expected", ({ today, status, expected }) => {
+    const mission = { status, startMonth: null, durationMonths: null, phases }
+
+    expect(isMissionOngoing(mission, isoDayToDate(today))).toBe(expected)
+  })
+})
+
+describe("isMissionOngoing without phase", () => {
+  it.each<{
+    label: string
+    startMonth: string | null
+    durationMonths: number | null
+    expected: boolean
+  }>([
+    {
+      label: "open-ended and started",
+      startMonth: "2026-05-01",
+      durationMonths: null,
+      expected: true,
+    },
+    {
+      label: "bounded and covering today",
+      startMonth: "2026-09-01",
+      durationMonths: 3,
+      expected: true,
+    },
+    { label: "bounded and ended", startMonth: "2026-05-01", durationMonths: 3, expected: false },
+    {
+      label: "bounded and ending today",
+      startMonth: "2026-08-18",
+      durationMonths: 3,
+      expected: false,
+    },
+    { label: "future", startMonth: "2027-01-01", durationMonths: 3, expected: false },
+    { label: "without start", startMonth: null, durationMonths: 3, expected: false },
+  ])(
+    "treats a mission $label as ongoing: $expected",
+    ({ startMonth, durationMonths, expected }) => {
+      const mission = {
+        status: "ACCEPTEE" as const,
+        startMonth: startMonth === null ? null : isoDayToDate(startMonth),
+        durationMonths,
+        phases: [],
+      }
+
+      expect(isMissionOngoing(mission, TODAY)).toBe(expected)
+    },
+  )
+})
+
+describe("missionClientIdOf", () => {
+  it("takes the client, then the intermediary, as the mission client", () => {
+    expect(missionClientIdOf({ clientId: "client", intermediaryId: "esn" })).toBe("client")
+    expect(missionClientIdOf({ clientId: null, intermediaryId: "esn" })).toBe("esn")
+    expect(missionClientIdOf({ clientId: null, intermediaryId: null })).toBeNull()
+  })
+})
+
+describe("proposedContractorIdOf", () => {
+  it("proposes the intermediary, then the client, as contractor", () => {
+    expect(proposedContractorIdOf({ clientId: "client", intermediaryId: "esn" })).toBe("esn")
+    expect(proposedContractorIdOf({ clientId: "client", intermediaryId: null })).toBe("client")
+    expect(proposedContractorIdOf({ clientId: null, intermediaryId: null })).toBeNull()
+  })
+})

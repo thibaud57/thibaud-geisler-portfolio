@@ -7,8 +7,11 @@ import { fail, ok, type DomainResult } from "./result"
 
 // Liste fermée : le nom de table entre dans le SQL par ces constantes, jamais par une chaîne venue de l'extérieur (`prisma/locking.md`). Une fiche qui rejoint la protection ajoute sa ligne ici.
 const LOCKABLE_TABLES = {
+  ActivityReport: Prisma.raw('"freelance"."ActivityReport"'),
   Company: Prisma.raw('"freelance"."Company"'),
+  ContractDocument: Prisma.raw('"freelance"."ContractDocument"'),
   Interview: Prisma.raw('"freelance"."Interview"'),
+  MissionPhase: Prisma.raw('"freelance"."MissionPhase"'),
   Opportunity: Prisma.raw('"freelance"."Opportunity"'),
   ProspectingAction: Prisma.raw('"freelance"."ProspectingAction"'),
   Project: Prisma.raw('"public"."Project"'),

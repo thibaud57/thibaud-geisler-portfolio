@@ -75,6 +75,7 @@ const interactionOpportunitySelect = {
   status: true,
   startMonth: true,
   durationMonths: true,
+  phases: { select: { startDate: true, endDate: true } },
   interviews: heldInterviewsSelect,
 } as const
 
@@ -170,6 +171,7 @@ interface InteractionRows {
 
 const toOpportunitySummary = ({
   durationMonths,
+  phases,
   interviews,
   ...summary
 }: AdminCompanyRaw["opportunitiesAsClient"][number]) => summary

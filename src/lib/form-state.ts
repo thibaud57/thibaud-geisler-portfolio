@@ -51,4 +51,9 @@ export type SettledFormState<TState extends { readonly ok: unknown }> = Exclude<
   { readonly ok: null }
 >
 
+// État d'une suppression : succès, refus nommés du domaine, ou échec inattendu.
+export type DeleteState<TRefusal extends string = never> =
+  | { readonly ok: true; readonly message: null }
+  | { readonly ok: false; readonly message: TRefusal | "unknown_error" }
+
 export const INITIAL_FORM_STATE = { ok: null, errors: {}, message: null } as const

@@ -1,4 +1,6 @@
 import type { ProjectType } from "@/generated/prisma/client"
+import type { ActivityReportId } from "@/lib/ids"
+import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
 // client des pages publiques, qui embarqueraient sinon Zod et son test `new Function`, refusé par la CSP.
@@ -54,6 +56,22 @@ export function projectAssetFolder(type: ProjectType): FolderWithSlug {
 // (logo navbar, portrait à propos, JSON-LD, liens de CV), donc rien ne peut vérifier leur usage.
 export function isHardcodedAssetKey(key: string): boolean {
   return (FOLDERS_WITHOUT_SLUG as readonly string[]).some((folder) => key.startsWith(`${folder}/`))
+}
+
+// Pièces de mission (bucket admin) : gardées par la route admin, hors `ASSET_FOLDERS` car le jeton
+// de la clé, et non un nom saisi, fait le fichier.
+export const MISSION_FOLDER = "freelance/missions"
+
+export function contractDocumentKey(token: string, extension: MissionDocumentExtension): string {
+  return `${MISSION_FOLDER}/pieces/${token}.${extension}`
+}
+
+export function activityReportDocumentKey(
+  reportId: ActivityReportId,
+  token: string,
+  extension: MissionDocumentExtension,
+): string {
+  return `${MISSION_FOLDER}/cra/${reportId}/${token}.${extension}`
 }
 
 export type AssetKeyInput =

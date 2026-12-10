@@ -1,0 +1,437 @@
+import "server-only"
+
+import type { ContractDocumentKind, Prisma, WorkMode } from "@/generated/prisma/client"
+import { personDisplayName } from "@/lib/crm/persons"
+import { isoDayToDate, zonedIsoDay } from "@/lib/date-time"
+import {
+  activityReportDocumentIdSchema,
+  activityReportIdSchema,
+  companyIdSchema,
+  companyToolIdSchema,
+  contractDocumentIdSchema,
+  missionPhaseIdSchema,
+  opportunityIdSchema,
+  personIdSchema,
+  type ActivityReportDocumentId,
+  type ActivityReportId,
+  type CompanyId,
+  type CompanyToolId,
+  type ContractDocumentId,
+  type MissionPhaseId,
+  type OpportunityId,
+  type PersonId,
+} from "@/lib/ids"
+import { expectedTools, recipientCandidateCompanyIds } from "@/lib/missions/activity-reports"
+import {
+  isMissionOngoing,
+  missionClientIdOf,
+  proposedContractorIdOf,
+} from "@/lib/missions/missions"
+import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
+import { prisma } from "@/lib/prisma"
+import { recordVersion } from "@/lib/record-version"
+import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
+import { personNameOrder, personOptionSelect } from "@/server/queries/persons"
+
+interface CompanyRef {
+  readonly id: CompanyId
+  readonly name: string
+}
+
+export interface ClientMissionDocument {
+  readonly id: ContractDocumentId
+  readonly companyId: CompanyId
+  readonly companyName: string
+  readonly kind: ContractDocumentKind
+  readonly reference: string | null
+  readonly signedAt: Date | null
+  readonly fileKey: string | null
+  readonly fileName: string | null
+  readonly createdAt: Date
+  readonly version: string
+}
+
+export interface ClientMissionPhase {
+  readonly id: MissionPhaseId
+  readonly label: string
+  readonly startDate: Date
+  readonly endDate: Date
+  readonly dailyRate: number
+  readonly soldDays: number
+  readonly contractor: CompanyRef
+  readonly document: {
+    readonly id: ContractDocumentId
+    readonly kind: ContractDocumentKind
+    readonly reference: string | null
+    readonly signedAt: Date | null
+    readonly fileKey: string | null
+    readonly fileName: string | null
+  } | null
+  readonly amount: number
+  readonly consumedDays: number
+  readonly status: PhaseStatus
+  readonly version: string
+}
+
+interface ExpectedTool {
+  readonly id: CompanyToolId
+  readonly name: string
+  readonly companyId: CompanyId
+  readonly companyName: string
+}
+
+export interface ClientMissionReport {
+  readonly id: ActivityReportId
+  readonly month: Date
+  readonly phaseId: MissionPhaseId
+  readonly workedDays: number
+  readonly sentAt: Date | null
+  readonly content: string | null
+  readonly version: string
+  // Une personne sortie de ses entreprises reste destinataire d'un CRA déjà établi, sans entreprise à afficher.
+  readonly recipients: readonly {
+    readonly id: PersonId
+    readonly name: string
+    readonly companyName: string | null
+  }[]
+  readonly documents: readonly {
+    readonly id: ActivityReportDocumentId
+    readonly toolId: CompanyToolId | null
+    readonly toolName: string
+    readonly fileKey: string
+    readonly fileName: string
+    readonly contentType: string
+    readonly size: number
+  }[]
+  readonly expectedTools: readonly ExpectedTool[]
+}
+
+export interface ClientMission {
+  readonly id: OpportunityId
+  readonly title: string
+  readonly role: string | null
+  readonly dailyRate: number | null
+  readonly workMode: WorkMode | null
+  readonly daysPerWeek: number | null
+  readonly onSiteDays: number | null
+  readonly startMonth: Date | null
+  readonly durationMonths: number | null
+  readonly client: CompanyRef | null
+  readonly intermediary: CompanyRef | null
+  readonly ongoing: boolean
+  readonly phases: readonly ClientMissionPhase[]
+  readonly documents: readonly ClientMissionDocument[]
+  readonly activityReports: readonly ClientMissionReport[]
+}
+
+// Le jour de Paris, comparé aux colonnes `@db.Date` (minuit UTC).
+const todayOf = (now: Date): Date => isoDayToDate(zonedIsoDay(now))
+
+const companyRefSelect = { select: { id: true, name: true } } as const
+
+const missionSelect = {
+  id: true,
+  title: true,
+  role: true,
+  status: true,
+  dailyRate: true,
+  workMode: true,
+  daysPerWeek: true,
+  onSiteDays: true,
+  startMonth: true,
+  durationMonths: true,
+  clientId: true,
+  intermediaryId: true,
+  client: companyRefSelect,
+  intermediary: companyRefSelect,
+  phases: {
+    orderBy: { startDate: "asc" },
+    select: {
+      id: true,
+      label: true,
+      startDate: true,
+      endDate: true,
+      dailyRate: true,
+      soldDays: true,
+      updatedAt: true,
+      contractor: companyRefSelect,
+      document: {
+        select: {
+          id: true,
+          kind: true,
+          reference: true,
+          signedAt: true,
+          fileKey: true,
+          fileName: true,
+        },
+      },
+    },
+  },
+  activityReports: {
+    orderBy: { month: "desc" },
+    select: {
+      id: true,
+      month: true,
+      phaseId: true,
+      workedDays: true,
+      sentAt: true,
+      content: true,
+      updatedAt: true,
+      phase: { select: { contractorId: true } },
+      recipients: { orderBy: personNameOrder, select: personOptionSelect },
+      documents: {
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          toolId: true,
+          toolName: true,
+          fileKey: true,
+          fileName: true,
+          contentType: true,
+          size: true,
+        },
+      },
+    },
+  },
+} as const
+
+type MissionRow = Prisma.OpportunityGetPayload<{ select: typeof missionSelect }>
+
+const contractDocumentSelect = {
+  id: true,
+  companyId: true,
+  kind: true,
+  reference: true,
+  signedAt: true,
+  fileKey: true,
+  fileName: true,
+  createdAt: true,
+  updatedAt: true,
+  company: { select: { name: true } },
+} as const
+
+type ContractDocumentRow = Prisma.ContractDocumentGetPayload<{
+  select: typeof contractDocumentSelect
+}>
+
+const companyToolSelect = {
+  id: true,
+  name: true,
+  companyId: true,
+  company: { select: { name: true } },
+} as const
+
+type CompanyToolRow = Prisma.CompanyToolGetPayload<{ select: typeof companyToolSelect }>
+
+// Entreprises d'une mission : même ensemble pour ses pièces, ses outils et ses destinataires.
+const missionCompanyIds = (mission: MissionRow): string[] =>
+  recipientCandidateCompanyIds({
+    clientId: mission.clientId,
+    intermediaryId: mission.intermediaryId,
+    contractorIds: mission.phases.map((phase) => phase.contractor.id),
+  })
+
+const toCompanyRef = (company: { id: string; name: string }): CompanyRef => ({
+  id: companyIdSchema.parse(company.id),
+  name: company.name,
+})
+
+const toMissionDocument = (row: ContractDocumentRow): ClientMissionDocument => ({
+  id: contractDocumentIdSchema.parse(row.id),
+  companyId: companyIdSchema.parse(row.companyId),
+  companyName: row.company.name,
+  kind: row.kind,
+  reference: row.reference,
+  signedAt: row.signedAt,
+  fileKey: row.fileKey,
+  fileName: row.fileName,
+  createdAt: row.createdAt,
+  version: recordVersion([row.updatedAt]),
+})
+
+const toRecipient = (
+  person: Prisma.PersonGetPayload<{ select: typeof personOptionSelect }>,
+): ClientMissionReport["recipients"][number] => ({
+  id: personIdSchema.parse(person.id),
+  name: personDisplayName(person),
+  companyName: person.company?.name ?? null,
+})
+
+const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
+  id: companyToolIdSchema.parse(row.id),
+  name: row.name,
+  companyId: companyIdSchema.parse(row.companyId),
+  companyName: row.company.name,
+})
+
+const toMissionPhase = (
+  row: MissionRow["phases"][number],
+  reports: MissionRow["activityReports"],
+  today: Date,
+): ClientMissionPhase => ({
+  id: missionPhaseIdSchema.parse(row.id),
+  label: row.label,
+  startDate: row.startDate,
+  endDate: row.endDate,
+  dailyRate: row.dailyRate,
+  soldDays: row.soldDays,
+  contractor: toCompanyRef(row.contractor),
+  document: row.document && {
+    ...row.document,
+    id: contractDocumentIdSchema.parse(row.document.id),
+  },
+  amount: phaseAmount(row),
+  consumedDays: consumedDays(reports.filter((report) => report.phaseId === row.id)),
+  status: phaseStatus(row, today),
+  version: recordVersion([row.updatedAt]),
+})
+
+// Outils attendus : ceux du client de la mission, puis ceux du cocontractant de la phase du CRA.
+const toMissionReport = (
+  row: MissionRow["activityReports"][number],
+  mission: MissionRow,
+  tools: readonly CompanyToolRow[],
+): ClientMissionReport => {
+  const clientId = missionClientIdOf(mission)
+  const contractorId = row.phase.contractorId
+  return {
+    id: activityReportIdSchema.parse(row.id),
+    month: row.month,
+    phaseId: missionPhaseIdSchema.parse(row.phaseId),
+    workedDays: row.workedDays,
+    sentAt: row.sentAt,
+    content: row.content,
+    version: recordVersion([row.updatedAt]),
+    recipients: row.recipients.map(toRecipient),
+    documents: row.documents.map((document) => ({
+      ...document,
+      id: activityReportDocumentIdSchema.parse(document.id),
+      toolId: document.toolId === null ? null : companyToolIdSchema.parse(document.toolId),
+    })),
+    expectedTools: expectedTools(
+      tools.filter((tool) => tool.companyId === clientId).map(toExpectedTool),
+      tools.filter((tool) => tool.companyId === contractorId).map(toExpectedTool),
+    ),
+  }
+}
+
+const toClientMission = (
+  row: MissionRow,
+  documents: readonly ContractDocumentRow[],
+  tools: readonly CompanyToolRow[],
+  today: Date,
+): ClientMission => {
+  const companyIds = new Set(missionCompanyIds(row))
+  return {
+    id: opportunityIdSchema.parse(row.id),
+    title: row.title,
+    role: row.role,
+    dailyRate: row.dailyRate,
+    workMode: row.workMode,
+    daysPerWeek: row.daysPerWeek,
+    onSiteDays: row.onSiteDays,
+    startMonth: row.startMonth,
+    durationMonths: row.durationMonths,
+    client: row.client && toCompanyRef(row.client),
+    intermediary: row.intermediary && toCompanyRef(row.intermediary),
+    ongoing: isMissionOngoing(row, today),
+    phases: row.phases.map((phase) => toMissionPhase(phase, row.activityReports, today)),
+    documents: documents
+      .filter((document) => companyIds.has(document.companyId))
+      .map(toMissionDocument),
+    activityReports: row.activityReports.map((report) => toMissionReport(report, row, tools)),
+  }
+}
+
+// Une opportunité acceptée sans client ni intermédiaire n'a pas de client de mission : elle ne compte pour aucun client actif.
+export async function findActiveClientsForAdmin(
+  now: Date,
+): Promise<{ id: CompanyId; name: string; slug: string; logoFilename: string | null }[]> {
+  const today = todayOf(now)
+  const missions = await prisma.opportunity.findMany({
+    where: {
+      status: "ACCEPTEE",
+      OR: [{ clientId: { not: null } }, { intermediaryId: { not: null } }],
+    },
+    select: {
+      status: true,
+      startMonth: true,
+      durationMonths: true,
+      clientId: true,
+      intermediaryId: true,
+      phases: { select: { startDate: true, endDate: true } },
+    },
+  })
+  const clientIds = [
+    ...new Set(
+      missions
+        .filter((mission) => isMissionOngoing(mission, today))
+        .map(missionClientIdOf)
+        .filter((id) => id !== null),
+    ),
+  ]
+
+  const clients = await prisma.company.findMany({
+    where: { id: { in: clientIds } },
+    select: { id: true, name: true, slug: true, logoFilename: true },
+    orderBy: { name: "asc" },
+  })
+  return clients.map((client) => ({ ...client, id: companyIdSchema.parse(client.id) }))
+}
+
+// Le client d'une mission est son client, à défaut son intermédiaire (`missionClientIdOf`).
+export async function findClientMissionsForAdmin(
+  companyId: CompanyId,
+  now: Date,
+): Promise<ClientMission[]> {
+  const today = todayOf(now)
+  const missions = await prisma.opportunity.findMany({
+    where: {
+      status: "ACCEPTEE",
+      OR: [{ clientId: companyId }, { clientId: null, intermediaryId: companyId }],
+    },
+    select: missionSelect,
+    orderBy: [{ startMonth: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+  })
+  const companyIds = [...new Set(missions.flatMap(missionCompanyIds))]
+
+  const [documents, tools] = await Promise.all([
+    prisma.contractDocument.findMany({
+      where: { companyId: { in: companyIds } },
+      select: contractDocumentSelect,
+      orderBy: [{ company: { name: "asc" } }, { createdAt: "asc" }],
+    }),
+    prisma.companyTool.findMany({
+      where: { companyId: { in: companyIds } },
+      select: companyToolSelect,
+      orderBy: { position: "asc" },
+    }),
+  ])
+  return missions.map((mission) => toClientMission(mission, documents, tools, today))
+}
+
+// La règle des candidats vit avec l'écriture des destinataires : une règle recopiée ici proposerait des personnes que l'écriture refuse.
+export async function findRecipientCandidatesForAdmin(
+  opportunityId: OpportunityId,
+): Promise<ClientMissionReport["recipients"]> {
+  const where = await recipientCandidatesWhere(prisma, opportunityId)
+  if (!where) return []
+
+  const people = await prisma.person.findMany({
+    where,
+    select: personOptionSelect,
+    orderBy: personNameOrder,
+  })
+  return people.map(toRecipient)
+}
+
+export async function proposedContractorIdForAdmin(
+  opportunityId: OpportunityId,
+): Promise<CompanyId | null> {
+  const opportunity = await prisma.opportunity.findUnique({
+    where: { id: opportunityId },
+    select: { clientId: true, intermediaryId: true },
+  })
+  const contractorId = opportunity && proposedContractorIdOf(opportunity)
+  return contractorId ? companyIdSchema.parse(contractorId) : null
+}

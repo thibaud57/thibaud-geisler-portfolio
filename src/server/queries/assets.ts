@@ -88,13 +88,19 @@ export const PROJECT_ASSET_REFERENCES: readonly ProjectAssetReference[] = [
 
 export const COMPANY_LOGO_FIELD = "logoFilename" as const
 
+// Un fichier de mission (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
+export const CONTRACT_DOCUMENT_USAGE_LABEL = "Pièce contractuelle"
+export const ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL = "Document de CRA"
+
 export interface AssetReferences {
   projects: (ProjectAssetRecord & { slug: string })[]
   companies: { slug: string; logoFilename: string | null }[]
+  contractDocumentKeys: ReadonlySet<string>
+  activityReportDocumentKeys: ReadonlySet<string>
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies] = await Promise.all([
+  const [projects, companies, contractDocuments, activityReportDocuments] = await Promise.all([
     prisma.project.findMany({
       select: {
         slug: true,
@@ -104,8 +110,18 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
       },
     }),
     prisma.company.findMany({ select: { slug: true, logoFilename: true } }),
+    prisma.contractDocument.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true },
+    }),
+    prisma.activityReportDocument.findMany({ select: { fileKey: true } }),
   ])
-  return { projects, companies }
+  return {
+    projects,
+    companies,
+    contractDocumentKeys: new Set(contractDocuments.flatMap(({ fileKey }) => fileKey ?? [])),
+    activityReportDocumentKeys: new Set(activityReportDocuments.map(({ fileKey }) => fileKey)),
+  }
 }
 
 export function matchAssetUsage(references: AssetReferences, keys: readonly string[]): AssetUsage {
@@ -118,6 +134,10 @@ export function matchAssetUsage(references: AssetReferences, keys: readonly stri
         ...references.companies
           .filter((company) => company[COMPANY_LOGO_FIELD] === key)
           .map((company) => company.slug),
+        ...(references.contractDocumentKeys.has(key) ? [CONTRACT_DOCUMENT_USAGE_LABEL] : []),
+        ...(references.activityReportDocumentKeys.has(key)
+          ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL]
+          : []),
       ]
       return [key, usedBy] as const
     }),

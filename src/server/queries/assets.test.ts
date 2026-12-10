@@ -11,6 +11,8 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     project: { findMany: vi.fn(() => []) },
     company: { findMany: vi.fn(() => []) },
+    contractDocument: { findMany: vi.fn(() => []) },
+    activityReportDocument: { findMany: vi.fn(() => []) },
   },
 }))
 
@@ -44,6 +46,27 @@ describe("matchAssetUsage", () => {
   beforeEach(() => {
     vi.mocked(prisma.project.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([] as never)
+  })
+
+  it("marks a key held by a mission document as used", async () => {
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([
+      { fileKey: "freelance/missions/pieces/a.pdf" },
+    ] as never)
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([
+      { fileKey: "freelance/missions/cra/r1/b.png" },
+    ] as never)
+
+    const usage = matchAssetUsage(await loadAssetReferences(), [
+      "freelance/missions/pieces/a.pdf",
+      "freelance/missions/cra/r1/b.png",
+      "freelance/missions/pieces/free.pdf",
+    ])
+
+    expect(usage.get("freelance/missions/pieces/a.pdf")).toHaveLength(1)
+    expect(usage.get("freelance/missions/cra/r1/b.png")).toHaveLength(1)
+    expect(usage.get("freelance/missions/pieces/free.pdf")).toEqual([])
   })
 
   it("resolves a key cited in a project's case study markdown to that project's slug", async () => {

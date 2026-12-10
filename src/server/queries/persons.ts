@@ -47,7 +47,7 @@ export interface PersonOption {
   company: { name: string } | null
 }
 
-const personOptionSelect = {
+export const personOptionSelect = {
   id: true,
   name: true,
   email: true,

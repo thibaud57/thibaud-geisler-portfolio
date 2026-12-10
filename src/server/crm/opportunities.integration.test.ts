@@ -7,9 +7,12 @@ import {
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
+  seedActivityReport,
+  seedAcceptedOpportunity,
   seedCompany,
   seedEsn,
   seedInterview,
+  seedMissionPhase,
   seedOpportunity,
   seedPerson,
   storedRecordVersion,
@@ -283,5 +286,56 @@ describe("updateOpportunity", () => {
       ok: false,
       error: { code: "section_not_found", headings: ["🎯 Contexte"] },
     })
+  })
+})
+
+describe("opportunity carrying mission data", () => {
+  it("refuses leaving accepted while phases exist", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    await seedMissionPhase(id, companyIdOf(acme))
+
+    const result = await updateOpportunity(id, { status: "EN_PAUSE" })
+
+    expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "ACCEPTEE",
+    })
+  })
+
+  it("refuses leaving accepted while activity reports exist", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    const phaseId = await seedMissionPhase(id, companyIdOf(acme))
+    await seedActivityReport(id, phaseId)
+
+    const result = await updateOpportunity(id, { status: "REFUSEE" })
+
+    expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+  })
+
+  it("leaves an accepted opportunity free to change client and keep its status", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const globex = await seedCompany({ slug: "globex", name: "Globex", types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    await seedMissionPhase(id, companyIdOf(acme))
+
+    const changedClient = await updateOpportunity(id, { clientId: companyIdOf(globex) })
+    const sameStatus = await updateOpportunity(id, { status: "ACCEPTEE" })
+
+    expect(changedClient.ok).toBe(true)
+    expect(sameStatus.ok).toBe(true)
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      clientId: globex.id,
+      status: "ACCEPTEE",
+    })
+  })
+
+  it("lets an accepted opportunity without mission data leave accepted", async () => {
+    const id = await seedAcceptedOpportunity({})
+
+    const result = await updateOpportunity(id, { status: "ABANDONNEE" })
+
+    expect(result.ok).toBe(true)
   })
 })

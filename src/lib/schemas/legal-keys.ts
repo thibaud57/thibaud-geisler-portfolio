@@ -11,4 +11,6 @@ export const RetentionPolicyKey = z.enum([
   "noContentRetention",
   "session13Months",
   "recipientTerms",
+  "backups30Days",
+  "missionDocuments",
 ])

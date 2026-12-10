@@ -386,6 +386,8 @@ Cloudflare R2 (cf. [ADR-011](adrs/011-stockage-assets.md)). Assets servis par de
 | `portfolio-assets` | `documents/cv/` | CV PDF par locale |
 | `portfolio-assets` | `branding/` | Logo, portrait |
 | `portfolio-admin` (back-office, servi authentifié) | `freelance/crm/entreprises/<slug>/` | Logo d'entreprise, lu sur le site de l'entreprise ([ADR-023](adrs/023-source-logos-entreprise.md)), seule clé du bucket que `/api/assets` sert aussi sans session, pour la page publique des projets |
+| `portfolio-admin` | `freelance/missions/pieces/` | Pièces contractuelles d'une mission, nommées par un jeton aléatoire, jamais servies sans session |
+| `portfolio-admin` | `freelance/missions/cra/<id du CRA>/` | Pièces justificatives d'un compte rendu d'activité, sous l'identifiant du CRA |
 
 Les deux buckets se partagent sur l'accès en lecture, pas sur l'auteur, l'espace admin écrivant dans les deux : `portfolio-assets` porte ce qu'une route publique sert, `portfolio-admin` ce qui n'est lu qu'authentifié. Le partage reprend celui des schémas de la base ([ADR-018](adrs/018-cloisonnement-donnees.md)) : `public` ↔ `portfolio-assets`, `freelance` ↔ `portfolio-admin/freelance/`, un sous-dossier par domaine ajouté quand le besoin arrive : une clé d'objet dit ainsi à elle seule quel schéma la référence, quel bucket la porte, quelle route la sert et quel token y accède. Le logo d'entreprise fait exception, servi sans session seulement si l'entreprise a un projet publié : celui d'un prospect du CRM reste invisible. Chaque bucket, en juridiction `eu`, a son double `-dev` et son propre token. Un cinquième, `portfolio-backups`, porte les sauvegardes de la base.
 

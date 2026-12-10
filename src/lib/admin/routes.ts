@@ -13,6 +13,7 @@ export const ADMIN_ASSETS_PATH = "/admin/assets"
 export const ADMIN_TAGS_PATH = "/admin/tags"
 export const ADMIN_API_KEYS_PATH = "/admin/cles-api"
 export const ADMIN_CONVERSATIONS_PATH = "/admin/conversations"
+export const ADMIN_MISSIONS_PATH = "/admin/missions"
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_ROOT || pathname.startsWith(`${ADMIN_ROOT}/`)
