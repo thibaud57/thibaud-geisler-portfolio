@@ -18,7 +18,7 @@ const filenameSchema = z
     "Le nom ne peut contenir que des minuscules, chiffres, points, tirets et underscores",
   )
   .refine((value) => isAllowedExtension(value.split(".").pop() ?? ""), {
-    message: ASSET_EXTENSION_ERROR_MESSAGE,
+    error: ASSET_EXTENSION_ERROR_MESSAGE,
   })
 
 const missingSlugError = "Ce dossier attend un sous-dossier de destination"
