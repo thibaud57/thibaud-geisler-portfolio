@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "phases-cra-donnees"
 goal: "Poser le modèle et la logique métier des phases contractuelles et des CRA d'une mission (opportunité acceptée), avec leurs pièces déposées dans le bucket admin."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -74,7 +74,7 @@ Aucune : ce sub-project est autoporté.
   - client de la mission = `client` de l'opportunité, à défaut son `intermediary` ; client actif = client d'au moins une mission en cours ;
   - cocontractant proposé à la création d'une phase = `intermediary`, à défaut `client` ;
   - outils attendus d'un CRA = outils du client de la mission ∪ outils du cocontractant de sa phase ; documents manquants = attendus moins déposés ;
-  - destinataires candidats = personnes non opposées (`optedOutAt` nul) rattachées au client, à l'intermédiaire ou à un cocontractant de la mission ; un nouveau CRA reprend les destinataires du précédent.
+  - destinataires candidats = personnes qui ont le rôle contact (modèle `Contact`), non opposées (`optedOutAt` nul), rattachées au client, à l'intermédiaire ou à un cocontractant de la mission ; un nouveau CRA reprend les destinataires du précédent.
 - **Logique de domaine dans `src/server/missions/`**, commune à l'admin et aux outils MCP à venir (ADR-025) : une fonction par écriture, sans `FormData`, erreur attendue rendue en `DomainResult` (`src/server/result.ts`), sur le modèle de `src/server/crm/opportunities.ts`. Une mise à jour prend un patch `Partial<…Input>` : champ absent inchangé, `null` efface ; les champs effaçables sont typés `T | null` dans les schémas (valeur vide du formulaire transformée en `null`, comme `opportunitySchema`), sans `.nullish()`. Les Server Actions ne font qu'adapter (`.claude/rules/nextjs/server-actions.md`) : `getCurrentUser()` en première ligne hors de `createActionLogger` (`.claude/rules/nextjs/server-actions-security.md`), `safeParse` (`.claude/rules/zod/validation.md`), schémas au niveau module avec enums importés de `@/generated/prisma/browser` (`.claude/rules/zod/schemas.md`, `.claude/rules/typescript/conventions.md`), `revalidatePath(ADMIN_MISSIONS_PATH)` après succès.
 - **Cycle de vie d'une pièce** : création avec ou sans fichier ; modification du type, de la référence, de la date de signature et du fichier (ajouté plus tard, ou remplacé) ; l'entreprise d'une pièce ne change pas ; suppression refusée tant qu'une phase la pointe. C'est la signature posée après coup qui fait passer une phase de `A_SIGNER` à son statut daté.
 - **Cohérence d'une phase** : le cocontractant est n'importe quelle entreprise (ESN en régie, client direct, société de portage), fait de la phase indépendant de l'opportunité ; la pièce pointée doit lui appartenir. Une modification de dates qui laisserait un CRA hors de la période de sa phase est refusée (`activity_reports_outside_period`). Changer le client ou l'intermédiaire d'une opportunité acceptée reste permis : les clés ne dépendent d'aucun slug, les outils attendus suivent.
