@@ -25,13 +25,16 @@ import {
   OPPORTUNITY_DETAILS_TEMPLATE,
 } from "@/lib/crm/details-templates"
 import { dateColumnIsoDay } from "@/lib/date-time"
-import { jsonOf, textOf, setupMcpSession } from "@/testing/mcp"
+import { ISO_INSTANT, jsonOf, textOf, setupMcpSession } from "@/testing/mcp"
 import {
   CLOSED_WEEK_COUNTS,
   CLOSED_WEEK_FRIDAY,
+  MONDAY_MIDNIGHT_IN_PARIS,
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
+  REVIEW_DAY,
+  seedAction,
   seedClosedWeek,
   seedCompany,
   seedCompanyWithLegalEntity,
@@ -39,7 +42,10 @@ import {
   seedInterview,
   seedOptedOutLead,
   seedPerson,
+  seedReview,
+  seedSignal,
   seedSourcingCandidate,
+  SIGNAL_DAY,
   storedAction,
   storedCandidate,
   storedLead,
@@ -51,12 +57,24 @@ import {
   retrieveCompanyLogo,
   type CompanyIconFailure,
 } from "@/server/company-logo/fetch-company-logo"
-import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 
-const { client, call } = setupMcpSession("crm")
+const { call } = setupMcpSession("crm")
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase([
+    "Address",
+    "Company",
+    "Contact",
+    "Interview",
+    "Lead",
+    "LegalEntity",
+    "Opportunity",
+    "Person",
+    "ProspectingAction",
+    "Signal",
+    "SourcingCandidate",
+    "WeeklyReview",
+  ])
 })
 
 afterEach(() => {
@@ -106,82 +124,6 @@ const createCompanyArgs = (data: Record<string, unknown>) => ({
   data: { types: ["CLIENT_FINAL"], ...data },
 })
 
-const entityEnumSchema = z.looseObject({
-  properties: z.looseObject({ entity: z.looseObject({ enum: z.array(z.string()) }) }),
-})
-const branchesSchema = z.looseObject({ anyOf: z.array(z.looseObject({ title: z.string() })) })
-
-describe("tools/list", () => {
-  it("lists the generic tools and the logo tool with their hints", async () => {
-    const { tools } = await client().listTools()
-
-    const hints = Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))
-    expect(Object.keys(hints).sort()).toEqual([
-      "crm_create",
-      "crm_fetch",
-      "crm_fetch_company_logo",
-      "crm_query",
-      "crm_search",
-      "crm_update",
-    ])
-    expect(hints["crm_search"]?.readOnlyHint).toBe(true)
-    expect(hints["crm_fetch"]).toMatchObject({ readOnlyHint: true, idempotentHint: true })
-    expect(hints["crm_query"]?.readOnlyHint).toBe(true)
-    expect(hints["crm_update"]?.idempotentHint).toBe(true)
-    expect(hints["crm_fetch_company_logo"]?.readOnlyHint).not.toBe(true)
-    expect(hints["crm_fetch_company_logo"]?.idempotentHint).toBe(true)
-  })
-
-  it.each(["crm_fetch", "crm_query", "crm_create", "crm_update"])(
-    "gives %s a flat input schema whose entity lists every entity",
-    async (name) => {
-      const { tools } = await client().listTools()
-
-      const inputSchema = tools.find((tool) => tool.name === name)?.inputSchema
-      expect(inputSchema).not.toHaveProperty("oneOf")
-      expect(inputSchema).not.toHaveProperty("anyOf")
-      expect(entityEnumSchema.parse(inputSchema).properties.entity.enum).toEqual(CRM_ENTITY_NAMES)
-    },
-  )
-
-  it.each([
-    { name: "crm_query", part: "filters" },
-    { name: "crm_create", part: "data" },
-    { name: "crm_update", part: "fields" },
-  ])("describes the $part of $name with one branch per entity", async ({ name, part }) => {
-    const { tools } = await client().listTools()
-
-    const properties = entityEnumSchema.parse(
-      tools.find((tool) => tool.name === name)?.inputSchema,
-    ).properties
-    expect(branchesSchema.parse(properties[part]).anyOf.map(({ title }) => title)).toEqual(
-      CRM_ENTITY_NAMES,
-    )
-  })
-
-  // Contrat vu par l'agent : un écart de ce fichier est un changement visible, à relire avant de le valider.
-  it("keeps the tool list the agent sees", async () => {
-    const { tools } = await client().listTools()
-
-    const contract = tools.map(({ name, title, description, inputSchema, annotations }) => ({
-      name,
-      title,
-      description,
-      inputSchema,
-      annotations,
-    }))
-    await expect(JSON.stringify(contract, null, 2) + "\n").toMatchFileSnapshot(
-      "./tools-list.snapshot.json",
-    )
-  })
-
-  it("names every entity in the server instructions", () => {
-    const instructions = client().getInstructions() ?? ""
-
-    expect(CRM_ENTITY_NAMES.filter((entity) => !instructions.includes(entity))).toEqual([])
-  })
-})
-
 describe("crm_search", () => {
   it("finds a company ignoring case and accents, with its slug as hint", async () => {
     const company = await seedCompany({ slug: "societe-acme", name: "Société Acme" })
@@ -192,12 +134,6 @@ describe("crm_search", () => {
     expect(jsonOf(result)).toEqual({
       results: [{ entity: "company", id: company.id, label: "Société Acme", hint: "societe-acme" }],
     })
-  })
-
-  it.each(["", "   "])("rejects the blank search query %j", async (query) => {
-    const result = await call("crm_search", { query })
-
-    expect(result.isError).toBe(true)
   })
 
   it("caps search results at 50", async () => {
@@ -246,12 +182,6 @@ describe("crm_search", () => {
       { label: "Zedzed" },
       { label: "Alpha Zed" },
     ])
-  })
-
-  it("refuses an unknown entity filter", async () => {
-    const result = await call("crm_search", { query: "acme", entities: ["spaceship"] })
-
-    expect(result.isError).toBe(true)
   })
 })
 
@@ -386,15 +316,6 @@ describe("crm_query", () => {
 
     expect(jsonOf(result)).toMatchObject({ total: 1, rows: [{ slug: "match" }] })
   })
-
-  it.each([{ limit: 0 }, { limit: 500 }, { limit: -1 }, { offset: -1 }])(
-    "bounds limit and offset in crm_query (%j)",
-    async (bounds) => {
-      const result = await call("crm_query", { entity: "company", ...bounds })
-
-      expect(result.isError).toBe(true)
-    },
-  )
 })
 
 describe("crm_create", () => {
@@ -2429,23 +2350,7 @@ const createActionArgs = (data: Record<string, unknown>) => ({
   data,
 })
 
-const MONDAY_MIDNIGHT_IN_PARIS = new Date("2026-11-22T23:00:00Z")
-
 const dayBodySchema = z.object({ occurredAt: z.string() })
-
-const seedAction = (
-  personId: string,
-  data: Partial<Prisma.ProspectingActionUncheckedCreateInput>,
-) =>
-  prisma.prospectingAction.create({
-    data: {
-      title: "Relance proposition",
-      personId,
-      channel: "DM_LINKEDIN",
-      occurredAt: MONDAY_MIDNIGHT_IN_PARIS,
-      ...data,
-    },
-  })
 
 describe("prospecting actions in crm_create", () => {
   it("creates a to-do action, refuses an opted-out lead with her date and a person without a lead role", async () => {
@@ -2812,23 +2717,7 @@ describe("prospecting actions in crm_search, crm_query and crm_fetch", () => {
 
 const createSignalArgs = (data: Record<string, unknown>) => ({ entity: "signal", data })
 
-const SIGNAL_DAY = new Date("2026-09-14T00:00:00.000Z")
-
 const signalDayBodySchema = z.object({ occurredOn: z.string() })
-
-const seedSignal = (
-  owner: { companyId: string } | { personId: string },
-  data: Partial<Prisma.SignalUncheckedCreateInput> = {},
-) =>
-  prisma.signal.create({
-    data: {
-      type: "personId" in owner ? "POST" : "OFFRE_POSTE",
-      occurredOn: SIGNAL_DAY,
-      content: "Recrute deux développeurs IA",
-      ...owner,
-      ...data,
-    },
-  })
 
 describe("signals in crm_create", () => {
   it("attaches a signal to a company or to a lead and invalidates both admin lists", async () => {
@@ -3155,14 +3044,7 @@ describe("signals in crm_search, crm_query and crm_fetch", () => {
 
 const createReviewArgs = (data: Record<string, unknown>) => ({ entity: "weekly-review", data })
 
-const REVIEW_DAY = new Date(`${CLOSED_WEEK_FRIDAY}T00:00:00.000Z`)
-
 const reviewDayBodySchema = z.object({ closingFriday: z.string() })
-
-const seedReview = (data: Partial<Prisma.WeeklyReviewCreateInput> = {}) =>
-  prisma.weeklyReview.create({
-    data: { closingFriday: REVIEW_DAY, connectionsSent: 5, activeLeads: 7, ...data },
-  })
 
 describe("weekly reviews in crm_create", () => {
   it("computes the counters the admin prefill would compute and refuses a second review of the week", async () => {
@@ -3568,401 +3450,6 @@ describe("sourcing candidates", () => {
 
     expect(jsonOf(listed)).toMatchObject({ total: 0, rows: [] })
   })
-})
-
-// Chaque filtre de dates du registre s'ajoute ici : un intervalle inversé doit être refusé partout.
-const RANGE_FILTERS = [
-  {
-    name: "interview.scheduledAt",
-    entity: "interview",
-    field: "scheduledAt",
-    earlier: "2026-11-20T10:00:00+01:00",
-    later: "2026-11-21T10:00:00+01:00",
-  },
-  {
-    name: "prospecting-action.occurredAt",
-    entity: "prospecting-action",
-    field: "occurredAt",
-    earlier: "2026-11-20",
-    later: "2026-11-21",
-  },
-  {
-    name: "signal.occurredOn",
-    entity: "signal",
-    field: "occurredOn",
-    earlier: "2026-11-20",
-    later: "2026-11-21",
-  },
-  {
-    name: "weekly-review.closingFriday",
-    entity: "weekly-review",
-    field: "closingFriday",
-    earlier: "2026-11-20",
-    later: "2026-11-27",
-  },
-] as const
-
-describe("date range filters in crm_query", () => {
-  it.each(RANGE_FILTERS)(
-    "rejects an inverted $name range in crm_query",
-    async ({ entity, field, earlier, later }) => {
-      const result = await call("crm_query", {
-        entity,
-        filters: { [field]: { from: later, to: earlier } },
-      })
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("from must not be after to")
-    },
-  )
-})
-
-// Des dates qui encadrent minuit à Paris (été et hiver) : un décalage d'un jour s'y voit.
-async function seedDatedRecords() {
-  const esn = await seedEsn()
-  const acme = await seedCompanyWithLegalEntity({
-    publisher: {
-      create: {
-        apeCode: "6201Z",
-        registrationType: "RCS",
-        publicEmail: "contact@example.com",
-        vatLiableSince: new Date("2026-01-15T00:00:00Z"),
-      },
-    },
-  })
-  const jane = await seedPerson(
-    { name: "Jane Doe", metAt: new Date("2026-10-05T00:00:00Z"), companyId: acme.id },
-    { lead: true, contact: true },
-  )
-  const optedOut = await seedOptedOutLead()
-  const opportunity = await prisma.opportunity.create({
-    data: {
-      title: "Mission",
-      startMonth: new Date("2026-11-01T00:00:00Z"),
-      clientId: acme.id,
-      intermediaryId: esn.id,
-      referrerId: jane.id,
-    },
-  })
-  const interview = await prisma.interview.create({
-    data: {
-      opportunityId: opportunity.id,
-      side: "CLIENT_FINAL",
-      type: "TECHNIQUE",
-      scheduledAt: new Date("2026-11-20T10:00:00Z"),
-      correspondents: { connect: { id: jane.id } },
-    },
-  })
-  const action = await seedAction(jane.id, {
-    status: "REPONDU",
-    occurredAt: new Date("2026-07-13T22:00:00Z"),
-    respondedAt: new Date("2026-11-22T22:59:59Z"),
-  })
-  const acmeSignal = await seedSignal(
-    { companyId: acme.id },
-    { occurredOn: new Date("2026-10-01T00:00:00Z") },
-  )
-  const janeSignal = await seedSignal(
-    { personId: jane.id },
-    { occurredOn: new Date("2026-10-02T00:00:00Z"), content: "Post sur l'IA générative" },
-  )
-  const review = await seedReview()
-  const candidate = await seedSourcingCandidate({ occurredOn: new Date("2026-10-27T00:00:00Z") })
-  return {
-    esn: esn.id,
-    acme: acme.id,
-    jane: jane.id,
-    optedOut: optedOut.id,
-    opportunity: opportunity.id,
-    interview: interview.id,
-    action: action.id,
-    acmeSignal: acmeSignal.id,
-    janeSignal: janeSignal.id,
-    review: review.id,
-    candidate: candidate.id,
-  }
-}
-
-type DatedIds = Awaited<ReturnType<typeof seedDatedRecords>>
-type Path = readonly (string | number)[]
-
-function valueAt(body: unknown, path: Path): unknown {
-  return path.reduce<unknown>((node, key) => {
-    const next: unknown = typeof node === "object" && node !== null ? Reflect.get(node, key) : null
-    return next
-  }, body)
-}
-
-const ISO_INSTANT: unknown = expect.stringMatching(
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}\+0[12]:00$/,
-)
-
-interface DateCase {
-  label: string
-  request: (ids: DatedIds) => { name: string; args: Record<string, unknown> }
-  path: Path
-  expected: unknown
-}
-
-const inFetch =
-  (entity: string, id: (ids: DatedIds) => string) =>
-  (path: Path, expected: unknown): DateCase => ({
-    label: `crm_fetch ${entity} ${path.join(".")}`,
-    request: (ids) => ({ name: "crm_fetch", args: { entity, id: id(ids) } }),
-    path,
-    expected,
-  })
-
-const inQuery =
-  (entity: string, filters?: (ids: DatedIds) => Record<string, unknown>) =>
-  (field: string, expected: unknown): DateCase => ({
-    label: `crm_query ${entity} rows.${field}`,
-    request: (ids) => ({
-      name: "crm_query",
-      args: { entity, filters: filters?.(ids) },
-    }),
-    path: ["rows", 0, field],
-    expected,
-  })
-
-const inSearch =
-  (entity: string, query: string) =>
-  (expected: string): DateCase => ({
-    label: `crm_search ${entity} hint`,
-    request: () => ({ name: "crm_search", args: { query, entities: [entity] } }),
-    path: ["results", 0, "hint"],
-    expected,
-  })
-
-const companyFetch = inFetch("company", ({ acme }) => acme)
-const esnFetch = inFetch("company", ({ esn }) => esn)
-const leadFetch = inFetch("lead", ({ jane }) => jane)
-const optedOutFetch = inFetch("lead", ({ optedOut }) => optedOut)
-const contactFetch = inFetch("contact", ({ jane }) => jane)
-const opportunityFetch = inFetch("opportunity", ({ opportunity }) => opportunity)
-const interviewFetch = inFetch("interview", ({ interview }) => interview)
-const actionFetch = inFetch("prospecting-action", ({ action }) => action)
-const companySignalFetch = inFetch("signal", ({ acmeSignal }) => acmeSignal)
-const leadSignalFetch = inFetch("signal", ({ janeSignal }) => janeSignal)
-const reviewFetch = inFetch("weekly-review", ({ review }) => review)
-const candidateFetch = inFetch("sourcing-candidate", ({ candidate }) => candidate)
-
-const DATE_CASES: readonly DateCase[] = [
-  companyFetch(["signals", 0, "occurredOn"], "2026-10-01"),
-  companyFetch(["opportunitiesAsClient", 0, "startMonth"], "2026-11"),
-  esnFetch(["opportunitiesAsIntermediary", 0, "startMonth"], "2026-11"),
-  companyFetch(["legalEntity", "publisher", "vatLiableSince"], "2026-01-15"),
-  companyFetch(["opportunitiesAsClient", 0, "createdAt"], ISO_INSTANT),
-  inQuery("company", () => ({ types: ["ESN_RECRUTEMENT"] }))("updatedAt", ISO_INSTANT),
-  leadFetch(["metAt"], "2026-10-05"),
-  leadFetch(["signals", 0, "occurredOn"], "2026-10-02"),
-  leadFetch(["opportunities", 0, "startMonth"], "2026-11"),
-  leadFetch(["opportunities", 0, "createdAt"], ISO_INSTANT),
-  leadFetch(["interviews", 0, "scheduledAt"], "2026-11-20T11:00:00.000+01:00"),
-  leadFetch(["interviews", 0, "createdAt"], ISO_INSTANT),
-  leadFetch(["lastContactAt"], "2026-11-22"),
-  companyFetch(["lastInteractionAt"], "2026-11-22"),
-  optedOutFetch(["optedOutAt"], "2026-10-01T02:00:00.000+02:00"),
-  contactFetch(["metAt"], "2026-10-05"),
-  opportunityFetch(["startMonth"], "2026-11"),
-  opportunityFetch(["interviews", 0, "scheduledAt"], "2026-11-20T11:00:00.000+01:00"),
-  opportunityFetch(["interviews", 0, "createdAt"], ISO_INSTANT),
-  inQuery("opportunity")("startMonth", "2026-11"),
-  interviewFetch(["scheduledAt"], "2026-11-20T11:00:00.000+01:00"),
-  inQuery("interview")("scheduledAt", "2026-11-20T11:00:00.000+01:00"),
-  inSearch("interview", "mission")("Mission · 2026-11-20T11:00:00.000+01:00"),
-  actionFetch(["occurredAt"], "2026-07-14"),
-  actionFetch(["respondedAt"], "2026-11-22"),
-  inQuery("prospecting-action")("occurredAt", "2026-07-14"),
-  inQuery("prospecting-action")("respondedAt", "2026-11-22"),
-  inSearch("prospecting-action", "relance")("Jane Doe · 2026-07-14 · REPONDU"),
-  companySignalFetch(["occurredOn"], "2026-10-01"),
-  leadSignalFetch(["occurredOn"], "2026-10-02"),
-  inQuery("signal", ({ acme }) => ({ companyId: acme }))("occurredOn", "2026-10-01"),
-  inQuery("signal", ({ jane }) => ({ personId: jane }))("occurredOn", "2026-10-02"),
-  inSearch("signal", "développeurs")("Acme · 2026-10-01"),
-  reviewFetch(["closingFriday"], CLOSED_WEEK_FRIDAY),
-  inQuery("weekly-review")("closingFriday", CLOSED_WEEK_FRIDAY),
-  inSearch("weekly-review", CLOSED_WEEK_FRIDAY)(CLOSED_WEEK_FRIDAY),
-  candidateFetch(["occurredOn"], "2026-10-27"),
-]
-
-// Les dates des fixtures sont celles d'un mois à venir : l'horloge passe après elles, sinon `lastContactAt` les écarterait comme futures.
-function freezeClockAfterFixtures() {
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00Z") })
-  })
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-}
-
-describe("dates of every entity in crm_fetch, crm_query and crm_search", () => {
-  freezeClockAfterFixtures()
-
-  it.each(DATE_CASES)("renders $label", async ({ request, path, expected }) => {
-    const { name, args } = request(await seedDatedRecords())
-
-    const result = await call(name, args)
-
-    expect(valueAt(jsonOf(result), path)).toEqual(expected)
-  })
-})
-
-// Une fiche liée ajoutée sans conversion ferait sortir ses jours en instants : chaque clé de jour est contrôlée où qu'elle soit.
-const DAY_KEYS = new Set([
-  "metAt",
-  "occurredOn",
-  "occurredAt",
-  "respondedAt",
-  "lastContactAt",
-  "lastInteractionAt",
-  "vatLiableSince",
-  "closingFriday",
-])
-const ISO_DAY: unknown = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
-const ISO_MONTH: unknown = expect.stringMatching(/^\d{4}-\d{2}$/)
-
-function dayFieldsIn(body: unknown): [string, unknown][] {
-  if (Array.isArray(body)) return body.flatMap(dayFieldsIn)
-  if (typeof body !== "object" || body === null) return []
-  return Object.entries(body).flatMap(([key, value]): [string, unknown][] => [
-    ...(DAY_KEYS.has(key) || key === "startMonth" ? [[key, value] as [string, unknown]] : []),
-    ...dayFieldsIn(value),
-  ])
-}
-
-describe("day fields nested anywhere in crm_fetch and crm_query", () => {
-  freezeClockAfterFixtures()
-
-  it("renders every day as YYYY-MM-DD and every month as YYYY-MM", async () => {
-    const ids = await seedDatedRecords()
-    const fetches: [string, string][] = [
-      ["company", ids.acme],
-      ["company", ids.esn],
-      ["lead", ids.jane],
-      ["contact", ids.jane],
-      ["opportunity", ids.opportunity],
-      ["interview", ids.interview],
-      ["prospecting-action", ids.action],
-      ["signal", ids.acmeSignal],
-      ["signal", ids.janeSignal],
-      ["weekly-review", ids.review],
-      ["sourcing-candidate", ids.candidate],
-    ]
-
-    const bodies = [
-      ...(await Promise.all(
-        fetches.map(async ([entity, id]) => jsonOf(await call("crm_fetch", { entity, id }))),
-      )),
-      ...(await Promise.all(
-        CRM_ENTITY_NAMES.map(async (entity) => jsonOf(await call("crm_query", { entity }))),
-      )),
-    ]
-
-    const fields = bodies.flatMap(dayFieldsIn).filter(([, value]) => value !== null)
-    expect(fields.length).toBeGreaterThan(10)
-    expect(fields).toEqual(fields.map(([key]) => [key, key === "startMonth" ? ISO_MONTH : ISO_DAY]))
-  })
-})
-
-interface RoundTrip {
-  label: string
-  read: (ids: DatedIds) => Record<string, unknown>
-  path: Path
-  write: (ids: DatedIds, value: unknown) => Record<string, unknown>
-  stored: (ids: DatedIds) => Promise<Date | null>
-  expected: Date
-}
-
-const writeSignalDay =
-  (id: (ids: DatedIds) => string) =>
-  (ids: DatedIds, value: unknown): Record<string, unknown> => ({
-    entity: "signal",
-    id: id(ids),
-    fields: { occurredOn: value },
-  })
-
-const writeStartMonth = ({ opportunity }: DatedIds, value: unknown): Record<string, unknown> => ({
-  entity: "opportunity",
-  id: opportunity,
-  fields: { startMonth: value },
-})
-
-const storedStartMonth = async ({ opportunity }: DatedIds) =>
-  (await prisma.opportunity.findUniqueOrThrow({ where: { id: opportunity } })).startMonth
-
-const NOVEMBER = new Date("2026-11-01T00:00:00Z")
-
-const ROUND_TRIPS: readonly RoundTrip[] = [
-  {
-    label: "a signal in its company",
-    read: ({ acme }) => ({ entity: "company", id: acme }),
-    path: ["signals", 0, "occurredOn"],
-    write: writeSignalDay(({ acmeSignal }) => acmeSignal),
-    stored: async ({ acmeSignal }) => (await storedSignal(acmeSignal)).occurredOn,
-    expected: new Date("2026-10-01T00:00:00Z"),
-  },
-  {
-    label: "a signal in its lead",
-    read: ({ jane }) => ({ entity: "lead", id: jane }),
-    path: ["signals", 0, "occurredOn"],
-    write: writeSignalDay(({ janeSignal }) => janeSignal),
-    stored: async ({ janeSignal }) => (await storedSignal(janeSignal)).occurredOn,
-    expected: new Date("2026-10-02T00:00:00Z"),
-  },
-  {
-    label: "an opportunity in its client company",
-    read: ({ acme }) => ({ entity: "company", id: acme }),
-    path: ["opportunitiesAsClient", 0, "startMonth"],
-    write: writeStartMonth,
-    stored: storedStartMonth,
-    expected: NOVEMBER,
-  },
-  {
-    label: "an opportunity in its intermediary company",
-    read: ({ esn }) => ({ entity: "company", id: esn }),
-    path: ["opportunitiesAsIntermediary", 0, "startMonth"],
-    write: writeStartMonth,
-    stored: storedStartMonth,
-    expected: NOVEMBER,
-  },
-  {
-    label: "an opportunity in its referrer lead",
-    read: ({ jane }) => ({ entity: "lead", id: jane }),
-    path: ["opportunities", 0, "startMonth"],
-    write: writeStartMonth,
-    stored: storedStartMonth,
-    expected: NOVEMBER,
-  },
-  {
-    label: "an interview in its correspondent lead",
-    read: ({ jane }) => ({ entity: "lead", id: jane }),
-    path: ["interviews", 0, "scheduledAt"],
-    write: ({ interview }, value) => ({
-      entity: "interview",
-      id: interview,
-      fields: { scheduledAt: value },
-    }),
-    stored: async ({ interview }) =>
-      (await prisma.interview.findUniqueOrThrow({ where: { id: interview } })).scheduledAt,
-    expected: new Date("2026-11-20T10:00:00Z"),
-  },
-]
-
-describe("dates read in linked records in crm_update", () => {
-  it.each(ROUND_TRIPS)(
-    "accepts the date of $label as read, without shifting it",
-    async ({ read, path, write, stored, expected }) => {
-      const ids = await seedDatedRecords()
-      const value = valueAt(jsonOf(await call("crm_fetch", read(ids))), path)
-
-      const result = await call("crm_update", write(ids, value))
-
-      expect(result.isError).toBeFalsy()
-      expect(await stored(ids)).toEqual(expected)
-    },
-  )
 })
 
 describe("unknown id in crm_update", () => {

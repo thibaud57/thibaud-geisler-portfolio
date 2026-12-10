@@ -41,7 +41,7 @@ const addedLead = (id: string) =>
   })
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Company", "CrmJobRun", "Lead", "Person", "SourcingCandidate"])
 })
 
 describe("recordJobRun", () => {

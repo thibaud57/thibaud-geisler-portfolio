@@ -9,8 +9,15 @@ allowBuilds:
   unrs-resolver: true
 # GHSA-rj75-hqrm-r3gf (postcss-selector-parser < 6.1.5, CPU exhaustion) : @tailwindcss/typography 0.5.20 épingle 6.0.10 exactement.
 # Retirer quand @tailwindcss/typography relève cette dépendance à >=6.1.5 (pnpm audit reste à zéro sans l'override).
+# GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh (js-yaml < 4.3.2) et GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh,
+# GHSA-w3gc-668g-rf8f (cross-spawn < 7.1.1) : @hey-api/openapi-ts épingle js-yaml et cross-spawn en dessous du correctif.
+# Retirer quand @hey-api/openapi-ts relève ces dépendances.
+# GHSA-7589-6fvf-x4pw (effect <= 3.22.0) : @prisma/config épingle effect 3.20.0. Retirer quand prisma relève cette dépendance.
 overrides:
   "@tailwindcss/typography>postcss-selector-parser": 6.1.5
+  "@hey-api/json-schema-ref-parser>js-yaml": ^4.3.2
+  "@hey-api/shared>cross-spawn": ^7.1.1
+  "@prisma/config>effect": ^3.22.1
 
 # En minutes, 7 jours : même durée que le cooldown de Dependabot, une version piégée se retire
 # du registre le plus souvent dans la semaine

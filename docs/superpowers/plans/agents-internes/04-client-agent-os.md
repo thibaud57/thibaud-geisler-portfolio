@@ -6,7 +6,7 @@
 
 **Architecture:** Une copie versionnée du contrat OpenAPI d'`agent-os` génère au `postinstall` les types et les schémas Zod des routes (`src/generated/agent-os/`). Un client serveur (`src/server/agent-os/`) appelle ces routes en `fetch` avec le jeton de service, valide chaque réponse et rend un `DomainResult` aux erreurs typées ; un lecteur découpe le flux SSE d'un run. Le relais `/admin/api/runs/[id]/events`, gardé par la session admin, traduit ce flux vers le format d'événements du portfolio (`src/lib/agent-os/run-events.ts`), partagé avec le navigateur.
 
-**Tech Stack:** Next.js 16 App Router (route handler, `connection()`), TypeScript strict, Zod 4, `@hey-api/openapi-ts` et son plugin Zod, `eventsource-parser`, Pino, Vitest (projets `unit`, `server`, `integration`), Docker Compose.
+**Tech Stack:** Next.js 16 App Router (route handler, `connection()`), TypeScript strict, Zod 4, `@hey-api/openapi-ts` et son plugin Zod, `eventsource-parser`, Pino, Vitest (projets `dom`, `node`, `server`, `integration`), Docker Compose.
 
 **Spec:** `docs/superpowers/specs/agents-internes/04-client-agent-os-design.md`
 
@@ -22,7 +22,7 @@
 - Journal : événements préfixés `agent_os:`, jamais le jeton, le texte d'un message, une réponse du propriétaire ni les arguments d'un outil
 - Aucun faux contrat écrit à la main : `src/server/agent-os/openapi.json` vient toujours de `GET /openapi.json` de l'`agent-os` local
 - Versions des dépendances vérifiées par `docs/tech-researcher` avant l'installation, installées par `pnpm add`, écrites dans `docs/VERSIONS.md`
-- Tests : règle métier du projet seulement, AAA séparé par une ligne vide, noms en anglais au présent, helpers dans `src/testing/` ; les tests à faux serveur HTTP vivent dans le projet `integration` (base de test démarrée par `just db`, même si ces tests ne la lisent pas)
+- Tests : règle métier du projet seulement, AAA séparé par une ligne vide, noms en anglais au présent, helpers dans `src/testing/` ; les tests à faux serveur HTTP vivent dans le projet `server` (aucune base : seul le projet `integration` en démarre une)
 - Docs en français sans tiret cadratin, données fictives uniquement
 
 ## Review Focus

@@ -39,7 +39,7 @@ function contactData(overrides: Partial<ContactWriteData> = {}): ContactWriteDat
 const role = () => ({ types: ["COLLEGUE" as const], status: "ACTIF" as const })
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Contact", "Lead", "Person"])
 })
 
 afterEach(() => {

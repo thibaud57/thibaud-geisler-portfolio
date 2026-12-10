@@ -22,7 +22,9 @@ const seedEnrichment = async () => {
   return target
 }
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["Company", "CrmJobRun"])
+})
 
 describe("findActiveJobRuns", () => {
   it("lists an active run under the name of its record", async () => {

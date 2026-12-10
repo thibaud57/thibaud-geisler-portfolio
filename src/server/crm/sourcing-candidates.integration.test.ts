@@ -49,7 +49,7 @@ function candidateData(overrides: Partial<SourcingCandidateData> = {}): Sourcing
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["SourcingCandidate"])
 })
 
 describe("createSourcingCandidate", () => {

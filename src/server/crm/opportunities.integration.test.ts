@@ -47,7 +47,7 @@ const UNKNOWN_PERSON = personIdSchema.parse("missing-person")
 const UNKNOWN_OPPORTUNITY = opportunityIdSchema.parse("missing-opportunity")
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Company", "Interview", "Lead", "Opportunity", "Person"])
 })
 
 describe("createOpportunity", () => {

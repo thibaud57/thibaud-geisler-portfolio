@@ -2,7 +2,7 @@
 title: "Zod : Validation & Inference"
 version: "4.6.7"
 description: "Référence technique pour Zod v4 : schémas, safeParse, inference TS et intégration Server Actions."
-date: "2026-11-10"
+date: "2026-12-10"
 keywords: ["zod", "validation", "typescript", "server-action", "form"]
 scope: ["docs"]
 technologies: ["TypeScript", "Next.js", "React"]
@@ -193,6 +193,7 @@ type EmailOutput = z.output<typeof EmailSchema> // string (lowercased)
 - `.transform()` modifie la donnée, `.refine()` valide uniquement
 - `z.input` = avant transformation, `z.output` = après transformation
 - `z.infer` est un alias de `z.output`
+- Le message d'un `.refine()` se passe par `{ error: "..." }` : `{ message }` est déprécié en Zod 4 et `@typescript-eslint/no-deprecated` fait échouer le lint (constaté le 2026-12-10 avec `typescript-eslint` 8.74.0)
 
 ---
 

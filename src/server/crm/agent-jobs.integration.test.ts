@@ -54,7 +54,7 @@ function useSlowAgentOs() {
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Company", "Contact", "CrmJobRun", "Lead", "Person", "SourcingCandidate"])
 })
 
 describe("launchJob on a company", () => {

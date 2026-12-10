@@ -15,7 +15,9 @@ const seedAdditionRun = (candidateId: string, createdAt: Date) =>
     data: { runId: crypto.randomUUID(), job: "ADD_LEAD", candidateId, createdAt },
   })
 
-beforeEach(resetDatabase)
+beforeEach(async () => {
+  await resetDatabase(["CrmJobRun", "SourcingCandidate"])
+})
 
 describe("findSourcingViewCandidates", () => {
   it("lists a candidate to triage with its freshness", async () => {

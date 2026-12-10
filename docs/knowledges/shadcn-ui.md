@@ -1,8 +1,8 @@
 ---
 title: "shadcn/ui : Composants UI copy-paste"
-version: "4.23.0"
+version: "4.24.0"
 description: "Référence technique pour shadcn/ui : philosophie copy-paste, CLI et patterns pour le portfolio."
-date: "2026-10-29"
+date: "2026-12-10"
 keywords: ["shadcn", "ui", "radix", "tailwind", "components"]
 scope: ["docs"]
 technologies: ["Next.js", "Tailwind CSS", "React"]

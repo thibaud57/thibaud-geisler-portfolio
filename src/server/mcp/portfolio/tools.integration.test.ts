@@ -32,7 +32,7 @@ const ICON: TagIconKey = "lucide:database"
 const { client, call } = setupMcpSession("portfolio")
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
 })
 
 const createTagArgs = (data: Record<string, unknown>) => ({

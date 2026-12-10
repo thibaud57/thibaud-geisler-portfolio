@@ -33,7 +33,7 @@ const mcpHeaders = {
 }
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["apikey", "user"])
   rateLimiter.reset()
   await seedUser()
 })

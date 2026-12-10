@@ -46,7 +46,7 @@ async function createProjectWithMeta(input: {
 
 describe("countMissionsDelivered", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "Tag"])
   })
 
   it("returns 0 when no project matches", async () => {
@@ -149,7 +149,7 @@ describe("countMissionsDelivered", () => {
 
 describe("countClientsSupported", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "Tag"])
   })
 
   it("returns 0 when no company matches", async () => {
@@ -229,7 +229,7 @@ describe("countClientsSupported", () => {
 
 describe("findAllTags", () => {
   beforeEach(async () => {
-    await resetDatabase()
+    await resetDatabase(["ClientMeta", "Company", "Project", "Tag"])
   })
 
   it("sorts tags by ascending displayOrder then slug", async () => {

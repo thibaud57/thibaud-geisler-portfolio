@@ -40,7 +40,7 @@ async function categorySlugs(kind: TagKind) {
 const UNKNOWN_ID = tagIdSchema.parse("missing-tag")
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["Tag"])
 })
 
 describe("createTag", () => {

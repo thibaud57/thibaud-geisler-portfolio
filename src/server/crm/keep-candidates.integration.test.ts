@@ -55,7 +55,7 @@ const refusalOf = (outcome: KeepOutcome | undefined) =>
 const storedStatus = async (id: string) => (await storedCandidate(id)).status
 
 beforeEach(async () => {
-  await resetDatabase()
+  await resetDatabase(["CrmJobRun", "SourcingCandidate"])
   vi.mocked(createRun).mockResolvedValue(created(RUN_1))
 })
 
