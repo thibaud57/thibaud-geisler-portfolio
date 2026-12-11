@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "ecran-chantiers"
 goal: "Livrer la card Chantiers de la page Mission, en table ou en board, avec la création, le détail interactif et la suppression d'un chantier."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -83,10 +83,10 @@ Exclut :
   - **Statut**, **Priorité** : `EnumBadge` avec glyphe ;
   - **Type** : `BadgeList` avec glyphes ;
   - **Tâches** : mono à droite, « faites/total » ;
-  - **Estimation** : mono à droite, `formatDays` ;
+  - **Estimation** : mono à droite, `formatDays`. L'en-tête et le détail disent « Estimation », sans l'unité que porte la valeur. Seul le formulaire dit « Estimation (j) », sa saisie étant un nombre nu (comme la maquette, décidé par le propriétaire le 2026-12-11) ;
   - **Prise en charge** : mono, `formatDateOnly` ;
   - **Actions** : `EditRowButton`, `DeleteWorkstreamDialog`.
-  - Tri par `compareWorkstreams` (02), pagination `PaginationFooter`.
+  - Tri par `compareWorkstreams` (02). Pagination `PaginationFooter` sous la table seule : le board ne pagine pas, comme celui des actions. La maquette place le pied sous les deux vues ; décidé par le propriétaire le 2026-12-11.
   - La colonne « Mission » de la maquette est retirée : un chantier est rattaché à la mission, pas à une phase (02). « Date demande » devient « Prise en charge ».
 - **Board** (`WorkstreamsBoard` sur `StatusBoard`) :
   - Une colonne par statut, dans l'ordre de la maquette : Backlog, En cours, Fait, En pause, Abandonné.
@@ -98,7 +98,7 @@ Exclut :
   - `StatusBoard` est le cadre extrait d'`ActionsBoard` : colonnes par valeur d'énumération, en-tête, glisser vers une autre colonne, clic sur une carte. L'écran fournit le contenu de la carte et `ActionsBoard` s'aligne dessus sans changer son rendu (« un rôle, une définition »).
 - **Formulaire** (`WorkstreamFormDialog`, `dlgChantierForm`, `FormDialog` + `FormDialogForm`, `useActionState`, `useFormActionSubmit`, `RecordVersionField`) :
   - Champs : Titre ; Statut (`SelectField` avec glyphes, Backlog par défaut) ; Priorité (`SelectField` avec glyphes, requise) ; Type (`MultiSelectCombobox` avec glyphes, avec l'aide « Au moins un type est requis. ») ; Estimation (j) (`NumberField` décimal, pas de 0,5) ; Prise en charge (`DateField`, aujourd'hui par défaut) ; Détails (`MarkdownEditorField`, celui des opportunités).
-  - Pour un nouveau chantier, l'éditeur des détails est prérempli de `WORKSTREAM_DETAILS_TEMPLATE`.
+  - Pour un nouveau chantier, l'éditeur des détails est prérempli de `WORKSTREAM_DETAILS_TEMPLATE` ; vidé, il s'enregistre vide, comme les fiches du CRM. La priorité vaut « Moyenne » à la création, comme la maquette (décidés par le propriétaire le 2026-12-11).
   - Le champ « Mission » de la maquette est retiré.
   - Actions : `createWorkstreamAction`, `updateWorkstreamAction` (02). `stale` passe par `STALE_RECORD_TOAST`.
 - **Détail** (`buildWorkstreamDetail` sur `DetailDialog`) :
