@@ -368,7 +368,7 @@ Vue et déclenchement ici, exécution dans `agent-os` : cloner des dépôts et l
 
 En viennent aussi deux champs que la maquette montre sur un projet et que le CRUD des projets n'implémente pas : l'étape de développement (à venir, en cours, terminé), distincte du statut de publication, et la date de mise en production.
 
-Prérequis : `agent-os`, construit avec les agents internes (Feature 4), dont le créateur de specs reprend les composants de chat ; pour piloter le portfolio, une recette `/verify` jouable sans Docker dans le worker de dev d'`agent-os` (Checklist Intégration des dépôts pilotés de son PRODUCTION.md).
+Prérequis : `agent-os`, construit avec les agents internes (Feature 4), dont le créateur de specs reprend les composants de chat ; pour piloter le portfolio, une recette `/verify` jouable sans Docker dans le worker de dev d'`agent-os` (Checklist Intégration des dépôts pilotés de son PRODUCTION.md), et un seed de dev fictif, idempotent et rejoué par la session elle-même, qui remplit chaque domaine de façon cohérente pour que l'app s'explore : compte admin portant `ADMIN_EMAIL`, projets client et personnels publiés, tags, CV, CRM et missions. La base du worker naît vide et le dump de `just db-restore` porte des données réelles sans le schéma `auth`.
 
 ### Feature 10 : Analytics
 
