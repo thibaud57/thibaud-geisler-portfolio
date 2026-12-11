@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "chantiers-donnees"
 goal: "Poser le modèle et la logique métier des chantiers d'une mission avec leurs tâches, livrables, points ouverts et notes."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
