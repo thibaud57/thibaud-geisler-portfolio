@@ -8,7 +8,8 @@ paths:
 Le schéma d'entrée est dans `input-schema.md`, les résultats et erreurs dans `tool-results.md`.
 
 ## À faire
-- Exposer par domaine un même jeu d'outils génériques, préfixés du domaine (`<domaine>_search`, `_fetch`, `_query`, `_create`, `_update`), l'entité désignée par un discriminant `entity` (ADR-025)
+- Exposer par domaine un même jeu d'outils génériques, préfixés du domaine (`<domaine>_search`, `_fetch`, `_query`, `_create`, `_update`, `_delete`, `_upload`), l'entité désignée par un discriminant `entity` (ADR-025)
+- N'ouvrir `_delete` qu'aux entités dont le spec du domaine fixe les refus, et exiger le nom exact de la fiche avec son identifiant, comparé à la fiche avant toute suppression (ADR-025)
 - Déclarer chaque outil par `registerTool(nom, { title, description, inputSchema, outputSchema?, annotations }, handler)` du paquet `@modelcontextprotocol/server`
 - Poser `readOnlyHint: true` sur les lectures (`search`, `fetch`, `query`), `idempotentHint: true` sur `update`
 - Faire appeler par chaque outil la logique métier commune aux Server Actions (`src/server/<domaine>/`), jamais Prisma directement
@@ -19,7 +20,6 @@ Le schéma d'entrée est dans `input-schema.md`, les résultats et erreurs dans 
 ## À éviter
 - Un outil par entité et par opération (`update_lead`, `update_contact`) ou un outil par route REST
 - Un jeu d'outils commun à tous les domaines : chaque schéma porterait toutes les entités, sans restriction possible par domaine
-- Un outil de suppression par défaut : la suppression reste dans l'espace admin, sauf besoin établi au spec du domaine
 - Compter sur `destructiveHint` pour faire confirmer une écriture : Claude Code ne le lit pas, et les sessions d'`agent-os` tournent sans accord d'outil
 - Les surcharges v1 `server.tool(nom, description, shape, cb)` et `extra.authInfo` : la v2 passe par `registerTool` et `ctx.http?.authInfo`
 
