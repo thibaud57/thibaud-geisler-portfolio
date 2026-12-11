@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest"
 
-import { formatStartMonth, rhythmLines, toMonthValue } from "./opportunities"
+import {
+  formatDayCount,
+  formatDays,
+  formatStartMonth,
+  rhythmLines,
+  toMonthValue,
+} from "./opportunities"
+
+describe("formatDays", () => {
+  it("formats half days with a French comma", () => {
+    expect(formatDayCount(39.5)).toBe("39,5")
+    expect(formatDays(39.5)).toBe("39,5 j")
+    expect(formatDays(60)).toBe("60 j")
+  })
+})
 
 describe("formatStartMonth", () => {
   it("shows the start month without shifting it to the previous month", () => {

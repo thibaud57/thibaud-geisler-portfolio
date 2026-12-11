@@ -111,7 +111,7 @@ describe("POST /admin/api/deliverables/[id]/file", () => {
     expect(revalidatePath).not.toHaveBeenCalled()
     await upload(new File([CONTENT], FILE_NAME), id)
 
-    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("refuses an announced body over the limit plus multipart overhead without reading it", async () => {

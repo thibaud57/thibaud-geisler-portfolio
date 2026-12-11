@@ -25,6 +25,7 @@ import {
 } from "@/server/crm/companies"
 import { fail, type DomainResult } from "@/server/result"
 
+import { invalidateActiveClientCaches } from "./_support/mission-caches"
 import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
@@ -104,8 +105,10 @@ function mapDomainError(
   }
 }
 
+// Nom et logo d'un client actif s'affichent dans le menu du layout admin.
 function updateCompanyCaches(): void {
   invalidateCompanyCaches(updateTag)
+  invalidateActiveClientCaches()
 }
 
 const companyExists = (id: string) => rowExists(prisma.company, { id })

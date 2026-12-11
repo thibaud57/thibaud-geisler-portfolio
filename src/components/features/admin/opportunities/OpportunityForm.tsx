@@ -61,6 +61,7 @@ interface Props {
   companyOptions: readonly CompanyOption[]
   defaultReferrerId?: string
   relatedCards?: React.ReactNode
+  actions?: React.ReactNode
 }
 
 export function OpportunityForm({ opportunity, ...rest }: Props) {
@@ -92,6 +93,7 @@ function OpportunityFormBody({
   companyOptions,
   defaultReferrerId,
   relatedCards,
+  actions,
   state,
   formAction,
   pending,
@@ -133,6 +135,7 @@ function OpportunityFormBody({
       cancelHref={ADMIN_OPPORTUNITIES_PATH}
       pending={pending}
       onSubmit={handleSubmit}
+      actions={actions}
       main={
         <>
           <RecordVersionField record={opportunity} />

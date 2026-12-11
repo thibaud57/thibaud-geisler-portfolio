@@ -26,17 +26,13 @@ import {
   isMissionOngoing,
   missionClientIdOf,
   proposedContractorIdOf,
+  type MissionCompany,
 } from "@/lib/missions/missions"
 import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
 import { personNameOrder, personOptionSelect } from "@/server/queries/persons"
-
-interface CompanyRef {
-  readonly id: CompanyId
-  readonly name: string
-}
 
 export interface ClientMissionDocument {
   readonly id: ContractDocumentId
@@ -58,7 +54,7 @@ export interface ClientMissionPhase {
   readonly endDate: Date
   readonly dailyRate: number
   readonly soldDays: number
-  readonly contractor: CompanyRef
+  readonly contractor: MissionCompany
   readonly document: {
     readonly id: ContractDocumentId
     readonly kind: ContractDocumentKind
@@ -116,15 +112,17 @@ export interface ClientMission {
   readonly onSiteDays: number | null
   readonly startMonth: Date | null
   readonly durationMonths: number | null
-  readonly client: CompanyRef | null
-  readonly intermediary: CompanyRef | null
+  readonly client: MissionCompany | null
+  readonly intermediary: MissionCompany | null
   readonly ongoing: boolean
+  // Client, intermédiaire et cocontractants : les entreprises dont `documents` est tiré.
+  readonly companyIds: readonly string[]
   readonly phases: readonly ClientMissionPhase[]
   readonly documents: readonly ClientMissionDocument[]
   readonly activityReports: readonly ClientMissionReport[]
 }
 
-const companyRefSelect = { select: { id: true, name: true } } as const
+const companyRefSelect = { select: { id: true, name: true, logoFilename: true } } as const
 
 const missionSelect = {
   id: true,
@@ -228,9 +226,14 @@ const missionCompanyIds = (mission: MissionRow): string[] =>
     contractorIds: mission.phases.map((phase) => phase.contractor.id),
   })
 
-const toCompanyRef = (company: { id: string; name: string }): CompanyRef => ({
+const toCompanyRef = (company: {
+  id: string
+  name: string
+  logoFilename: string | null
+}): MissionCompany => ({
   id: companyIdSchema.parse(company.id),
   name: company.name,
+  logoFilename: company.logoFilename,
 })
 
 const toMissionDocument = (row: ContractDocumentRow): ClientMissionDocument => ({
@@ -318,7 +321,7 @@ const toClientMission = (
   tools: readonly CompanyToolRow[],
   today: Date,
 ): ClientMission => {
-  const companyIds = new Set(missionCompanyIds(row))
+  const companyIds = missionCompanyIds(row)
   return {
     id: opportunityIdSchema.parse(row.id),
     title: row.title,
@@ -332,9 +335,10 @@ const toClientMission = (
     client: row.client && toCompanyRef(row.client),
     intermediary: row.intermediary && toCompanyRef(row.intermediary),
     ongoing: isMissionOngoing(row, today),
+    companyIds,
     phases: row.phases.map((phase) => toMissionPhase(phase, row.activityReports, today)),
     documents: documents
-      .filter((document) => companyIds.has(document.companyId))
+      .filter((document) => companyIds.includes(document.companyId))
       .map(toMissionDocument),
     activityReports: row.activityReports.map((report) => toMissionReport(report, row, tools)),
   }
@@ -343,7 +347,7 @@ const toClientMission = (
 // Une opportunité acceptée sans client ni intermédiaire n'a pas de client de mission : elle ne compte pour aucun client actif.
 export async function findActiveClientsForAdmin(
   now: Date,
-): Promise<{ id: CompanyId; name: string; slug: string; logoFilename: string | null }[]> {
+): Promise<(MissionCompany & { readonly slug: string })[]> {
   const today = zonedToday(now)
   const missions = await prisma.opportunity.findMany({
     where: {
@@ -420,6 +424,25 @@ export async function findRecipientCandidatesForAdmin(
     orderBy: personNameOrder,
   })
   return people.map(toRecipient)
+}
+
+// Toutes les pièces, filtrées par cocontractant dans le formulaire de phase : le volume d'un usage mono-utilisateur le permet.
+export async function findContractDocumentOptionsForAdmin(): Promise<ClientMissionDocument[]> {
+  const documents = await prisma.contractDocument.findMany({
+    select: contractDocumentSelect,
+    orderBy: { createdAt: "asc" },
+  })
+  return documents.map(toMissionDocument)
+}
+
+export async function findMissionClientForAdmin(
+  companyId: CompanyId,
+): Promise<MissionCompany | null> {
+  const company = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { id: true, name: true, logoFilename: true },
+  })
+  return company && { ...company, id: companyIdSchema.parse(company.id) }
 }
 
 export async function proposedContractorIdForAdmin(

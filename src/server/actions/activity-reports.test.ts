@@ -182,7 +182,7 @@ describe("createActivityReportAction", () => {
   it("refreshes the mission screens after a success", async () => {
     await createActivityReportAction("o1", initialActivityReportFormState, buildFormData())
 
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("leaves the mission screens alone after a domain refusal", async () => {
@@ -292,7 +292,7 @@ describe("depositActivityReportDocumentAction", () => {
   it("refreshes the mission screens after a deposit", async () => {
     await deposit(buildDeposit("rapport.pdf"))
 
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("asks for a file when none is chosen, without calling the domain", async () => {
@@ -328,7 +328,7 @@ describe("depositActivityReportDocumentAction", () => {
       const state = await deposit(buildDeposit("rapport.pdf"))
 
       expect(state.message).toBe(message)
-      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
     },
   )
 

@@ -227,7 +227,7 @@ describe("tasks", () => {
   it("refreshes the mission screens after a success", async () => {
     await updateTaskAction("t1", initialTaskFormState, form(TASK_FIELDS))
 
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("answers a vanished workstream when adding a task", async () => {
@@ -236,7 +236,7 @@ describe("tasks", () => {
     const state = await addTaskAction("w1", initialTaskFormState, form(TASK_FIELDS))
 
     expect(state.message).toBe("workstream_not_found")
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("answers a vanished task on an update", async () => {
@@ -245,7 +245,7 @@ describe("tasks", () => {
     const state = await updateTaskAction("t1", initialTaskFormState, form(TASK_FIELDS))
 
     expect(state.message).toBe("task_not_found")
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("hands the done flag and today to the domain", async () => {

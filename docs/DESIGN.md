@@ -604,6 +604,7 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 - **Contrat d'une phase** : déposé dans l'app depuis la phase, là où la maquette le choisit parmi les documents de la bibliothèque (`dlgPhaseForm`). Décidé le 2026-12-08
 - **Boutons de job de l'en-tête de mission** : revue du matin (`Sun`), clôture du soir (`Moon`) et CRA de la semaine (`FilePenLine`, menu des semaines à écrire) à droite de la phase du jour et du badge, sur les onglets Mission et CRA. Au téléphone, sur la même ligne, réduits à leur glyphe à 32px. Le groupe passe en entier à la ligne suivante quand la place manque. La maquette ne dessine aucune action sur l'écran mission (`isMissions`). Décidé le 2026-12-09
 - **Bouton réduit à son seul glyphe** : carré à la hauteur de son palier (32px par défaut, 28px en `sm`) au téléphone, dans un en-tête comme dans une barre d'outils, quel que soit son déclencheur. Un bouton qui garde son compteur (« Colonnes », « Filtres ») garde sa largeur. Le design system ne retire que le padding (`data-compact-buttons`), ce qui donne 34px de large. Décidé le 2026-12-09
+- **En-tête de la colonne Actions** : masqué (`sr-only`) dans les cards à tableau comme dans les listes, là où la maquette affiche « Actions » dans la card Phases contractuelles (`isMissions`). Décidé le 2026-12-11
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

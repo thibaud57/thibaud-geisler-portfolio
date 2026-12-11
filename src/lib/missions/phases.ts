@@ -1,3 +1,7 @@
+import { CalendarClock, CircleCheck, CirclePlay, PenLine } from "lucide-react"
+
+import type { IconComponent } from "@/lib/icons"
+
 export type PhaseStatus = "A_SIGNER" | "A_VENIR" | "EN_COURS" | "TERMINEE"
 
 export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
@@ -6,6 +10,33 @@ export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
   EN_COURS: "En cours",
   TERMINEE: "Terminée",
 }
+
+export const PHASE_STATUS_ICONS: Record<PhaseStatus, IconComponent | null> = {
+  A_SIGNER: PenLine,
+  A_VENIR: CalendarClock,
+  EN_COURS: CirclePlay,
+  TERMINEE: CircleCheck,
+}
+
+// Un même mot pour la colonne, la vue détail et le formulaire.
+export const PHASE_FIELD_LABELS = {
+  label: "Phase",
+  contractorId: "Cocontractant",
+  period: "Période",
+  startDate: "Début",
+  endDate: "Fin",
+  dailyRate: "TJM",
+  days: "Jours",
+  soldDays: "Jours vendus",
+  consumedDays: "Jours consommés",
+  remainingDays: "Reste à consommer",
+  amount: "Montant",
+  soldAmount: "Montant vendu",
+  contract: "Contrat",
+  document: "Pièce",
+  status: "Statut",
+  actions: "Actions",
+} as const
 
 // Jours calendaires (colonnes `@db.Date`, minuit UTC), bornes incluses.
 export interface PhasePeriod {

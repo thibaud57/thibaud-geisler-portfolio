@@ -16,12 +16,11 @@ import {
   type StoredMissionFile,
 } from "./storage"
 
-export type ContractDocumentError =
-  | { code: "company_not_found" }
-  | { code: "not_found" }
-  | { code: "document_in_use" }
-  | StaleError
-  | MissionFileError
+// Erreurs d'une écriture (création ou modification) ; la suppression y ajoute son refus.
+export type ContractDocumentWriteError =
+  { code: "company_not_found" } | { code: "not_found" } | StaleError | MissionFileError
+
+export type ContractDocumentError = ContractDocumentWriteError | { code: "document_in_use" }
 
 const ORPHAN_EVENT = "contract_document:orphan_file"
 
@@ -41,7 +40,7 @@ export function createContractDocument(
   companyId: CompanyId,
   input: ContractDocumentInput,
   file: File | null,
-): Promise<DomainResult<{ id: ContractDocumentId }, ContractDocumentError>> {
+): Promise<DomainResult<{ id: ContractDocumentId }, ContractDocumentWriteError>> {
   return withStoredFile(file, async (stored) => {
     try {
       const created = await prisma.contractDocument.create({
@@ -64,12 +63,12 @@ export async function updateContractDocument(
   input: ContractDocumentInput,
   file: File | null,
   expectedVersion: string,
-): Promise<DomainResult<{ id: ContractDocumentId }, ContractDocumentError>> {
+): Promise<DomainResult<{ id: ContractDocumentId }, ContractDocumentWriteError>> {
   const result = await withStoredFile(file, (stored) =>
     prisma.$transaction(
       async (
         tx,
-      ): Promise<DomainResult<{ previousFileKey: string | null }, ContractDocumentError>> => {
+      ): Promise<DomainResult<{ previousFileKey: string | null }, ContractDocumentWriteError>> => {
         await lockRow(tx, "ContractDocument", id)
         const current = await tx.contractDocument.findUnique({
           where: { id },

@@ -1,3 +1,7 @@
+import type { Route } from "next"
+
+import type { CompanyId, OpportunityId } from "@/lib/ids"
+
 export const ADMIN_ROOT = "/admin"
 export const ADMIN_LOGIN_PATH = "/admin/login"
 export const ADMIN_LEADS_PATH = "/admin/leads"
@@ -21,4 +25,10 @@ export function isAdminPath(pathname: string): boolean {
 
 export function requiresSession(pathname: string): boolean {
   return isAdminPath(pathname) && pathname !== ADMIN_LOGIN_PATH
+}
+
+// Le cast reste : typedRoutes (SafeSlug) refuse un segment dynamique qui pourrait contenir « / » ou « ? », donc la page et son `?mission=`.
+export function missionPagePath(companyId: CompanyId, opportunityId?: OpportunityId): Route {
+  const path = `${ADMIN_MISSIONS_PATH}/${companyId}`
+  return (opportunityId ? `${path}?mission=${opportunityId}` : path) as Route
 }

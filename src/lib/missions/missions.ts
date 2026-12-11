@@ -1,5 +1,9 @@
+import type { Route } from "next"
+
 import type { OpportunityStatus } from "@/generated/prisma/client"
+import { missionPagePath } from "@/lib/admin/routes"
 import { missionPeriodEnd } from "@/lib/crm/company-relation-status"
+import { companyIdSchema, opportunityIdSchema, type CompanyId } from "@/lib/ids"
 
 import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
 
@@ -22,16 +26,40 @@ export function isMissionOngoing(mission: MissionTimeline, today: Date): boolean
   )
 }
 
-interface OpportunityParties {
-  readonly clientId: string | null
-  readonly intermediaryId: string | null
+// Client, intermédiaire ou cocontractant d'une mission : ce que les écrans de mission affichent d'une entreprise.
+export interface MissionCompany {
+  readonly id: CompanyId
+  readonly name: string
+  readonly logoFilename: string | null
+}
+
+interface OpportunityParties<Id extends string = string> {
+  readonly clientId: Id | null
+  readonly intermediaryId: Id | null
 }
 
 export function missionClientIdOf(opportunity: OpportunityParties): string | null {
   return opportunity.clientId ?? opportunity.intermediaryId
 }
 
+export const MISSION_LINK_LABEL = "Suivi de mission"
+
+interface MissionLinkSource extends OpportunityParties {
+  readonly id: string
+  readonly status: OpportunityStatus
+}
+
+// Seule une opportunité acceptée, avec un client ou un intermédiaire, a une page de suivi.
+export function missionHrefOf(opportunity: MissionLinkSource): Route | null {
+  const clientId = missionClientIdOf(opportunity)
+  return opportunity.status === "ACCEPTEE" && clientId !== null
+    ? missionPagePath(companyIdSchema.parse(clientId), opportunityIdSchema.parse(opportunity.id))
+    : null
+}
+
 // Avec un intermédiaire, c'est lui qui contracte ; sinon le client.
-export function proposedContractorIdOf(opportunity: OpportunityParties): string | null {
+export function proposedContractorIdOf<Id extends string>(
+  opportunity: OpportunityParties<Id>,
+): Id | null {
   return opportunity.intermediaryId ?? opportunity.clientId
 }

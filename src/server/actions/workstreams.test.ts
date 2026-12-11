@@ -135,7 +135,7 @@ describe("createWorkstreamAction", () => {
   it("refreshes the mission screens after a success", async () => {
     await createWorkstreamAction("o1", initialWorkstreamFormState, buildFormData())
 
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it.each([
@@ -149,7 +149,7 @@ describe("createWorkstreamAction", () => {
       const state = await createWorkstreamAction("o1", initialWorkstreamFormState, buildFormData())
 
       expect(state.message).toBe(message)
-      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
     },
   )
 
@@ -185,7 +185,7 @@ describe("updateWorkstreamAction", () => {
     const state = await updateWorkstreamAction("w1", initialWorkstreamFormState, buildFormData())
 
     expect(state.message).toBe("workstream_not_found")
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 })
 
@@ -210,7 +210,7 @@ describe("setWorkstreamStatusAction", () => {
     const state = await setWorkstreamStatusAction("w1", "FAIT")
 
     expect(state).toEqual({ ok: false, message: "workstream_not_found" })
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 })
 

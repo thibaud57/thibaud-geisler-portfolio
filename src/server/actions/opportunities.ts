@@ -19,6 +19,7 @@ import {
 } from "@/server/crm/opportunities"
 import type { DomainResult } from "@/server/result"
 
+import { invalidateActiveClientCaches } from "./_support/mission-caches"
 import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
@@ -38,8 +39,10 @@ import type {
 } from "./opportunities.types"
 
 // Les fiches lead, contact et entreprise montrent leurs opportunités (ou le statut Deal qu'elles dérivent), les entretiens leur titre, tarif, zone et contrat. Supprimer une opportunité supprime ses entretiens : leurs vues se rafraîchissent aussi (entretiens et entreprises via `revalidatePersonLists`).
+// Le statut et les parties d'une opportunité acceptée décident aussi des clients actifs du menu admin.
 function invalidateOpportunityCaches(): void {
   revalidatePersonLists()
+  invalidateActiveClientCaches()
 }
 
 function collectValues(formData: FormData): OpportunityFormState["values"] {

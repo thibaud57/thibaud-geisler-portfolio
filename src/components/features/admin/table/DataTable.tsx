@@ -9,12 +9,14 @@ import {
   type ComponentProps,
   type CSSProperties,
   type DragEvent,
+  type MouseEvent,
   type ReactNode,
 } from "react"
 import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ORDER_COLUMN_WIDTH } from "@/lib/admin/table-widths"
+import { clickableRowProps } from "@/components/features/admin/table/clickable-row"
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
@@ -65,12 +67,6 @@ const STICKY_END = "sm:right-0"
 // Ombre : la bordure d'une cellule collée ne suit pas en `border-collapse`.
 const STICKY_HEAD_CELL = "sticky top-0 z-20 bg-card shadow-[inset_0_-1px_0_var(--border)]"
 const STICKY_HEAD_END = "sm:right-0 sm:z-30"
-
-// Un clic dans la colonne Actions (ou tout autre contrôle interactif de la ligne) ne doit pas
-// ouvrir le détail de la ligne : ses propres boutons/liens gèrent déjà leur clic.
-function isInteractiveClickTarget(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("button, a, [role='button']") !== null
-}
 
 // Une colonne est triable ou cherchable par la seule présence de son accesseur : sans flag à
 // tenir en phase, une colonne déclarée triable sans comparateur est impossible à écrire.
@@ -522,30 +518,16 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     }
   }
 
-  // role="row" reste natif : chaque ligne imbrique de vrais contrôles (lien, bouton, tooltip),
-  // interdits dans un role="button". aria-label annonce l'action pour l'arrêt clavier que crée
-  // tabIndex, à défaut d'un rôle qui le ferait lui-même.
-  function buildClickRowProps(
-    row: T,
-  ): Pick<ComponentProps<typeof TableRow>, "tabIndex" | "aria-label" | "onClick" | "onKeyDown"> {
-    if (!onRowClick) return {}
+  // Un clic parasite après un drop (Firefox notamment) ne doit pas ouvrir le détail.
+  function buildClickRowProps(row: T) {
+    const props = clickableRowProps(row, { onRowClick, rowLabel })
+    const { onClick } = props
+    if (!onClick) return props
     return {
-      tabIndex: 0,
-      "aria-label": rowLabel ? `Voir le détail : ${rowLabel(row)}` : undefined,
-      onClick: (event) => {
+      ...props,
+      onClick: (event: MouseEvent<HTMLTableRowElement>) => {
         if (justDraggedRef.current) return
-        // React fait bulle un portail (AlertDialog, Tooltip, Popover…) le long de l'arbre React,
-        // pas du DOM : un clic dans son contenu atteint ce onClick sans jamais croiser la ligne
-        // dans le DOM réel. `contains` l'exclut avant même de tester l'interactivité.
-        if (!event.currentTarget.contains(event.target as Node)) return
-        if (isInteractiveClickTarget(event.target)) return
-        onRowClick(row)
-      },
-      onKeyDown: (event) => {
-        if (event.target !== event.currentTarget) return
-        if (event.key !== "Enter" && event.key !== " ") return
-        event.preventDefault()
-        onRowClick(row)
+        onClick(event)
       },
     }
   }

@@ -301,6 +301,8 @@ export function adminScreens(page) {
   // Un jour d'un champ date : le popover se referme entre deux actions espacées, on l'ouvre et on clique à la suite
   async function pickDay(trigger, date) {
     const label = frDate(date)
+    // Le calendrier du champ précédent reste dans le DOM le temps de son animation de sortie : ses jours seraient pris pour ceux du nouveau
+    await page.locator("button[data-day]").first().waitFor({ state: "hidden", timeout: 3000 }).catch(() => {})
     await trigger.click()
     // Calendrier rendu avant de chercher le jour : compté trop tôt, le jour passe pour absent du mois
     await page.locator("button[data-day]").first().waitFor()
@@ -316,7 +318,7 @@ export function adminScreens(page) {
     }
     // Un jour de fin de mois ou un vendredi à venir est sur une page suivante du calendrier
     for (let attempt = 0; attempt < 3 && (await day.count()) === 0; attempt += 1) {
-      await clickInCalendar(page.locator('button[name="next-month"]:visible'))
+      await clickInCalendar(page.locator('button.rdp-button_next:visible'))
       await page.locator("button[data-day]").first().waitFor()
     }
     // Jour introuvable : dire ce que le calendrier affiche, un clic en attente ne dirait rien de la cause

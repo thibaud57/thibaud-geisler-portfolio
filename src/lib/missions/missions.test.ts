@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest"
 import type { OpportunityStatus } from "@/generated/prisma/client"
 import { isoDayToDate } from "@/lib/date-time"
 
-import { isMissionOngoing, missionClientIdOf, proposedContractorIdOf } from "./missions"
+import {
+  isMissionOngoing,
+  missionClientIdOf,
+  missionHrefOf,
+  proposedContractorIdOf,
+} from "./missions"
 import type { PhasePeriod } from "./phases"
 
 const TODAY = isoDayToDate("2026-11-18")
@@ -81,6 +86,39 @@ describe("missionClientIdOf", () => {
     expect(missionClientIdOf({ clientId: "client", intermediaryId: "esn" })).toBe("client")
     expect(missionClientIdOf({ clientId: null, intermediaryId: "esn" })).toBe("esn")
     expect(missionClientIdOf({ clientId: null, intermediaryId: null })).toBeNull()
+  })
+})
+
+describe("missionHrefOf", () => {
+  const accepted = {
+    id: "opp",
+    status: "ACCEPTEE",
+    clientId: "client",
+    intermediaryId: "esn",
+  } as const
+
+  it("links an accepted opportunity to its mission client page with the mission selected", () => {
+    const href = missionHrefOf(accepted)
+
+    expect(href).toBe("/admin/missions/client?mission=opp")
+  })
+
+  it("falls back to the intermediary when there is no client", () => {
+    const href = missionHrefOf({ ...accepted, clientId: null })
+
+    expect(href).toBe("/admin/missions/esn?mission=opp")
+  })
+
+  it("gives no link to an opportunity that is not accepted", () => {
+    const href = missionHrefOf({ ...accepted, status: "EN_PROCESS" })
+
+    expect(href).toBeNull()
+  })
+
+  it("gives no link to an accepted opportunity without client or intermediary", () => {
+    const href = missionHrefOf({ ...accepted, clientId: null, intermediaryId: null })
+
+    expect(href).toBeNull()
   })
 })
 

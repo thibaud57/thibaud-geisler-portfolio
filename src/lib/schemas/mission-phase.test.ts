@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest"
 
-import { missionPhaseInputSchema } from "./mission-phase"
+import { missionPhaseInputSchema, phaseFormSchema } from "./mission-phase"
 
-const validPhase = {
+const formPhase = {
   label: "Trimestre 1",
   contractorId: "company-1",
   startDate: "2027-01-01",
   endDate: "2027-03-31",
   dailyRate: "550",
   soldDays: "60",
-  documentId: "",
 }
+
+const validPhase = { ...formPhase, documentId: "" }
 
 describe("missionPhaseInputSchema", () => {
   it("rejects an end date before the start date", () => {
@@ -45,5 +46,35 @@ describe("missionPhaseInputSchema", () => {
     const result = missionPhaseInputSchema.parse({ ...validPhase, documentId: "" })
 
     expect(result.documentId).toBeNull()
+  })
+})
+
+describe("phaseFormSchema", () => {
+  const documentFields = { kind: "BON_DE_COMMANDE", reference: "BC-0002", signedAt: "" }
+
+  it("rejects a new document without kind", () => {
+    const result = phaseFormSchema.safeParse({
+      phase: formPhase,
+      document: { mode: "new", fields: { ...documentFields, kind: "" } },
+    })
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ["document", "fields", "kind"],
+    ])
+  })
+
+  it("rejects an existing document without version", () => {
+    const result = phaseFormSchema.safeParse({
+      phase: formPhase,
+      document: { mode: "existing", id: "document-1", version: "", fields: documentFields },
+    })
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["document", "version"]])
+  })
+
+  it("accepts a phase without document", () => {
+    const result = phaseFormSchema.safeParse({ phase: formPhase, document: { mode: "none" } })
+
+    expect(result.success).toBe(true)
   })
 })

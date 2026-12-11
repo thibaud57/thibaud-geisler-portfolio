@@ -20,7 +20,8 @@ import { fail, ok, type DomainResult } from "@/server/result"
 
 import { lockAcceptedOpportunity, lockOwnedRow, readOwnerOpportunityId } from "./locks"
 
-export type MissionPhaseError =
+// Erreurs d'une écriture (création ou modification) ; la suppression y ajoute son refus.
+export type MissionPhaseWriteError =
   | { code: "not_found" }
   | { code: "opportunity_not_accepted" }
   | { code: "contractor_not_found" }
@@ -29,8 +30,9 @@ export type MissionPhaseError =
   | { code: "phase_overlap" }
   | { code: "invalid_period" }
   | { code: "activity_reports_outside_period" }
-  | { code: "has_activity_reports" }
   | StaleError
+
+export type MissionPhaseError = MissionPhaseWriteError | { code: "has_activity_reports" }
 
 interface CheckedPhase extends PhasePeriod {
   readonly contractorId: CompanyId
@@ -40,7 +42,7 @@ interface CheckedPhase extends PhasePeriod {
 const hasInvertedPeriod = (period: PhasePeriod): boolean => period.endDate < period.startDate
 
 // Clé étrangère en `<Table>_<col>_fkey` : le nom dit quelle fiche a disparu.
-function missingRelation(err: unknown): MissionPhaseError | null {
+function missingRelation(err: unknown): MissionPhaseWriteError | null {
   if (!isPrismaError(err, "P2003")) return null
 
   const constraint = violatedConstraint(err)
@@ -55,7 +57,7 @@ async function refusalFor(
   opportunityId: OpportunityId,
   phase: CheckedPhase,
   selfId?: MissionPhaseId,
-): Promise<MissionPhaseError | null> {
+): Promise<MissionPhaseWriteError | null> {
   if (hasInvertedPeriod(phase)) return { code: "invalid_period" }
 
   if (phase.documentId !== null) {
@@ -79,12 +81,12 @@ async function refusalFor(
 export async function createMissionPhase(
   opportunityId: OpportunityId,
   input: MissionPhaseInput,
-): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseError>> {
+): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseWriteError>> {
   if (hasInvertedPeriod(input)) return fail({ code: "invalid_period" })
 
   try {
     return await prisma.$transaction(
-      async (tx): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseError>> => {
+      async (tx): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseWriteError>> => {
         const notAccepted = await lockAcceptedOpportunity(tx, opportunityId)
         if (notAccepted) return fail(notAccepted)
 
@@ -109,13 +111,13 @@ export async function updateMissionPhase(
   id: MissionPhaseId,
   patch: Partial<MissionPhaseInput>,
   expectedVersion?: string,
-): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseError>> {
+): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseWriteError>> {
   const opportunityId = await readOwnerOpportunityId("MissionPhase", id)
   if (!opportunityId) return fail({ code: "not_found" })
 
   try {
     return await prisma.$transaction(
-      async (tx): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseError>> => {
+      async (tx): Promise<DomainResult<{ id: MissionPhaseId }, MissionPhaseWriteError>> => {
         await lockOwnedRow(tx, opportunityId, "MissionPhase", id)
         const stored = await tx.missionPhase.findUnique({
           where: { id },
