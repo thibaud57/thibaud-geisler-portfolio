@@ -27,6 +27,12 @@ export const optionalDateField = z.preprocess(
   requiredDateField.nullable(),
 )
 
+// Date jamais nulle, par défaut aujourd'hui côté domaine : le champ vide du formulaire vaut « absente ».
+export const optionalDayField = z.preprocess(
+  (value) => (value === "" ? undefined : value),
+  requiredDateField.optional(),
+)
+
 // Jours par demi-journée, `minimum` compris (0 : un mois sans jour travaillé, 0,5 : au moins une demi-journée).
 export function requiredHalfDaysField(
   requiredMessage: string,
@@ -39,6 +45,19 @@ export function requiredHalfDaysField(
     .min(1, requiredMessage)
     .pipe(z.coerce.number<string>())
     .refine((value) => value >= minimum && Number.isInteger(value * 2), { error: halfDayMessage })
+}
+
+// Vide pour effacer (`null`), sinon un décimal simple en demi-journées : `Number` accepterait « 0x10 » ou « 1e2 ».
+export function optionalHalfDaysField(halfDayMessage: string) {
+  return z
+    .string()
+    .trim()
+    .refine(
+      (value) =>
+        value === "" || (/^\d+(\.\d+)?$/.test(value) && Number.isInteger(Number(value) * 2)),
+      { error: halfDayMessage },
+    )
+    .transform((value) => (value === "" ? null : Number(value)))
 }
 
 export function optionalInt(min: number, max: number, message: string) {

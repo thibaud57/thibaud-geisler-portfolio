@@ -15,6 +15,7 @@ import {
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
+  seedWorkstream,
   storedRecordVersion,
 } from "@/testing/prisma"
 
@@ -310,6 +311,15 @@ describe("opportunity carrying mission data", () => {
     await seedActivityReport(id, phaseId)
 
     const result = await updateOpportunity(id, { status: "REFUSEE" })
+
+    expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+  })
+
+  it("refuses leaving accepted while a workstream exists", async () => {
+    const id = await seedAcceptedOpportunity()
+    await seedWorkstream(id)
+
+    const result = await updateOpportunity(id, { status: "EN_PAUSE" })
 
     expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
   })

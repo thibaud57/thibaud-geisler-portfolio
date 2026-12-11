@@ -23,6 +23,8 @@ import {
   sourcingCandidateIdSchema,
   tagIdSchema,
   weeklyReviewIdSchema,
+  workstreamDeliverableIdSchema,
+  workstreamIdSchema,
   type ActivityReportDocumentId,
   type ActivityReportId,
   type CompanyId,
@@ -30,6 +32,8 @@ import {
   type ContractDocumentId,
   type MissionPhaseId,
   type OpportunityId,
+  type WorkstreamDeliverableId,
+  type WorkstreamId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
@@ -204,6 +208,39 @@ export async function seedActivityReportDocument(
     },
   })
   return activityReportDocumentIdSchema.parse(row.id)
+}
+
+export async function seedWorkstream(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.WorkstreamUncheckedCreateInput> = {},
+): Promise<WorkstreamId> {
+  const row = await prisma.workstream.create({
+    data: {
+      opportunityId,
+      title: "Refonte du moteur de recherche",
+      priority: "HAUTE",
+      types: ["ARCHITECTURE"],
+      takenOn: new Date("2027-01-04"),
+      ...data,
+    },
+  })
+  return workstreamIdSchema.parse(row.id)
+}
+
+export async function seedWorkstreamDeliverable(
+  workstreamId: WorkstreamId,
+  data: Partial<Prisma.WorkstreamDeliverableUncheckedCreateInput> = {},
+): Promise<WorkstreamDeliverableId> {
+  const row = await prisma.workstreamDeliverable.create({
+    data: {
+      workstreamId,
+      label: "Dossier d'architecture",
+      status: "PREVU",
+      statusChangedOn: new Date("2027-01-04"),
+      ...data,
+    },
+  })
+  return workstreamDeliverableIdSchema.parse(row.id)
 }
 
 export async function seedCompanyTool(

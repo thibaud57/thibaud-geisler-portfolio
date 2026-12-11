@@ -1,5 +1,6 @@
 import type { ProjectType } from "@/generated/prisma/client"
-import type { ActivityReportId } from "@/lib/ids"
+import type { ActivityReportId, WorkstreamId } from "@/lib/ids"
+import type { DeliverableExtension } from "@/lib/missions/deliverable-files"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
@@ -72,6 +73,14 @@ export function activityReportDocumentKey(
   extension: MissionDocumentExtension,
 ): string {
   return `${MISSION_FOLDER}/cra/${reportId}/${token}.${extension}`
+}
+
+export function deliverableFileKey(
+  workstreamId: WorkstreamId,
+  token: string,
+  extension: DeliverableExtension,
+): string {
+  return `${MISSION_FOLDER}/livrables/${workstreamId}/${token}.${extension}`
 }
 
 export type AssetKeyInput =

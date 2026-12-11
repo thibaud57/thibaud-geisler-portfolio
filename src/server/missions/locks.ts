@@ -10,7 +10,10 @@ import {
 import { prisma } from "@/lib/prisma"
 import { lockRow } from "@/server/record-version"
 
-// Ordre unique des verrous du suivi de mission : Opportunité, puis la fiche écrite (phase, CRA), puis la personne (clé étrangère de la jointure des destinataires). Un écrivain qui le suit ne s'inter-bloque avec aucun autre.
+// Ordre unique des verrous du suivi de mission : Opportunité, puis la fiche écrite (phase, CRA), puis la personne
+// (clé étrangère de la jointure des destinataires). Un écrivain qui le suit ne s'inter-bloque avec aucun autre.
+// Un chantier précède ses livrables (`lockWorkstreamDeliverables`) ; une écriture sur un chantier ne prend pas
+// le verrou de l'Opportunité, seule sa création le fait.
 
 export type OpportunityRefusal = { code: "not_found" } | { code: "opportunity_not_accepted" }
 

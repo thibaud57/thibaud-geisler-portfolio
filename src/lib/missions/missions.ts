@@ -1,7 +1,7 @@
 import type { OpportunityStatus } from "@/generated/prisma/client"
 import { missionPeriodEnd } from "@/lib/crm/company-relation-status"
 
-import { phasesSpan, type PhasePeriod } from "./phases"
+import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
 
 export interface MissionTimeline {
   readonly status: OpportunityStatus
@@ -14,7 +14,7 @@ export interface MissionTimeline {
 export function isMissionOngoing(mission: MissionTimeline, today: Date): boolean {
   if (mission.status !== "ACCEPTEE") return false
   const span = phasesSpan(mission.phases)
-  if (span !== null) return span.startDate <= today && today <= span.endDate
+  if (span !== null) return dayInPeriod(today, span)
   if (mission.startMonth === null || mission.startMonth > today) return false
   return (
     mission.durationMonths === null ||

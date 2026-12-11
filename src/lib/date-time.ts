@@ -151,6 +151,11 @@ export function zonedIsoDay(instant: Date): string {
   return ISO_DAY.format(instant)
 }
 
+// Le jour de Paris d'un instant, en minuit UTC : la valeur à écrire dans une colonne `@db.Date` pour « aujourd'hui ».
+export function zonedToday(now: Date): Date {
+  return isoDayToDate(zonedIsoDay(now))
+}
+
 // L'heure de Paris de l'utilisateur, là où `toISOString` donne l'UTC.
 export function zonedIsoInstant(instant: Date): string {
   return new TZDate(instant, TIME_ZONE).toISOString()

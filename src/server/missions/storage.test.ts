@@ -6,10 +6,11 @@ vi.mock("@/lib/r2", () => ({
 }))
 
 import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
+import { DELIVERABLE_MAX_BYTES } from "@/lib/missions/deliverable-files"
 import { adminR2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
 
-import { checkMissionFile, putMissionFile } from "./storage"
+import { checkDeliverableFile, checkMissionFile, putMissionFile } from "./storage"
 
 function buildFile(name: string, size = 1024, type = ""): File {
   return new File([new Uint8Array(size)], name, { type })
@@ -32,6 +33,37 @@ describe("checkMissionFile", () => {
     const result = checkMissionFile(buildFile("capture.PNG"))
 
     expect(result).toEqual({ ok: true, value: { extension: "png", contentType: "image/png" } })
+  })
+})
+
+describe("checkDeliverableFile", () => {
+  it.each([
+    ["a zip", buildFile("archive.zip"), "file_type_not_allowed"],
+    ["an executable", buildFile("setup.exe"), "file_type_not_allowed"],
+    ["a file over 32 MiB", buildFile("plan.pptx", DELIVERABLE_MAX_BYTES + 1), "file_too_large"],
+    ["an empty file", buildFile("plan.pptx", 0), "file_empty"],
+  ] as const)("refuses %s", (_label, file, code) => {
+    const result = checkDeliverableFile(file)
+
+    expect(result).toEqual({ ok: false, error: { code } })
+  })
+
+  it("accepts a 32 MiB pptx and types it from its extension", () => {
+    const result = checkDeliverableFile(buildFile("Plan.PPTX", DELIVERABLE_MAX_BYTES))
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        extension: "pptx",
+        contentType: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+      },
+    })
+  })
+
+  it("ignores the type announced by the browser", () => {
+    const result = checkDeliverableFile(buildFile("notes.md", 10, "application/octet-stream"))
+
+    expect(result).toEqual({ ok: true, value: { extension: "md", contentType: "text/markdown" } })
   })
 })
 

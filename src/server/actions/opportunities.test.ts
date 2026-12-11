@@ -234,7 +234,7 @@ describe("domain errors", () => {
       { code: "has_mission_data" },
       "has_mission_data",
       "status",
-      "Cette opportunité porte des phases ou des CRA : elle reste acceptée",
+      "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée",
     ],
   ] as const)("maps %j to its message and field", async (error, message, field, text) => {
     vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail(error))

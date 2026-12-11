@@ -2,10 +2,17 @@ import "server-only"
 import { z } from "zod"
 
 import { PERSON_NOT_FOUND_TOAST } from "@/lib/admin/toasts"
-import type { FieldErrors, FormFailure, FormSuccess, FormValues } from "@/lib/form-state"
+import { assertNever } from "@/lib/assert-never"
+import type {
+  DeleteState,
+  FieldErrors,
+  FormFailure,
+  FormSuccess,
+  FormValues,
+} from "@/lib/form-state"
 import { createActionLogger, isRowGone, type ActionContext } from "@/lib/server-utils"
 import { isStale, type RecordStaleMessage, type StaleError } from "@/lib/record-version"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 export interface ActionEvents {
   success: string
@@ -228,21 +235,17 @@ interface DeleteEntityConfig<TState> {
   onUnknownError: (err: unknown) => TState
 }
 
-interface Absent {
-  code: "not_found"
-}
-
 interface DeleteDomainEntityConfig<TState, E extends { code: string }> extends Omit<
   DeleteEntityConfig<TState>,
   "destroy"
 > {
   destroy: () => Promise<DomainResult<unknown, E>>
   // Refus du domaine rendu tel quel : ni invalidation ni log de succès. `not_found` vaut déjà supprimé (idempotence) et n'y passe pas.
-  onRefusal: (error: Exclude<E, Absent>) => TState
+  onRefusal: (error: Exclude<E, NotFound>) => TState
 }
 
 // `not_found` n'est pas retiré d'un `E` générique par une simple comparaison : le prédicat le dit au compilateur.
-const isRefusal = <E extends { code: string }>(error: E): error is Exclude<E, Absent> =>
+const isRefusal = <E extends { code: string }>(error: E): error is Exclude<E, NotFound> =>
   error.code !== "not_found"
 
 async function destroyOrRefuse<TState, E extends { code: string }>(
@@ -288,5 +291,59 @@ export function deleteEntity<TState, E extends { code: string }>(
       log.error({ err, event: config.events.failure, ...config.errorLogFields })
       return config.onUnknownError(err)
     }
+  })
+}
+
+const UNKNOWN_ERROR = { ok: false, message: "unknown_error" } as const
+
+// Suppression dont le seul refus du domaine est `not_found` (déjà supprimé) : tout autre refus casse au typage.
+export const deleteResult = (invalidateCaches: () => void) => ({
+  onRefusal: assertNever,
+  invalidateCaches,
+  onSuccess: () => ({ ok: true, message: null }) as const,
+  onUnknownError: () => UNKNOWN_ERROR,
+})
+
+// Action sur une cible existante hors formulaire (cocher, avancer, lier) :
+// `DeleteState` porte son succès et ses refus nommés.
+export interface ChangeEntityConfig<
+  TInput extends object,
+  TValue,
+  E extends { code: string },
+  TRefusal extends string,
+> {
+  actionName: string
+  events: ActionEvents
+  schema: z.ZodType<TInput>
+  input: unknown
+  persist: (data: TInput) => Promise<DomainResult<TValue, E>>
+  successLogFields: (data: TInput, value: TValue) => Record<string, unknown>
+  invalidateCaches: () => void
+  onDomainError: (error: E) => DomainFailure<DeleteState<TRefusal>>
+}
+
+export const NO_INPUT = z.object({})
+
+export function changeFailure<TRefusal extends string>(
+  message: TRefusal,
+  invalidate = false,
+): DomainFailure<DeleteState<TRefusal>> {
+  return { state: { ok: false, message }, invalidate }
+}
+
+export function changeEntity<
+  TInput extends object,
+  TValue,
+  E extends { code: string },
+  TRefusal extends string,
+>(config: ChangeEntityConfig<TInput, TValue, E, TRefusal>): Promise<DeleteState<TRefusal>> {
+  return saveEntity<TInput, DeleteState<TRefusal>, TValue, E>({
+    ...config,
+    // Une valeur refusée par le schéma vient d'un appel forgé : l'écran n'en propose aucune.
+    onValidationError: () => UNKNOWN_ERROR,
+    onSuccess: () => ({ ok: true, message: null }),
+    onUnknownError: () => UNKNOWN_ERROR,
+    // Sans version : `E` ne porte pas `stale`, `saveEntity` exige pourtant ce rendu.
+    onStale: () => UNKNOWN_ERROR,
   })
 }

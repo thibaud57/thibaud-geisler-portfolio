@@ -2,7 +2,7 @@ import "server-only"
 
 import type { ContractDocumentKind, Prisma, WorkMode } from "@/generated/prisma/client"
 import { personDisplayName } from "@/lib/crm/persons"
-import { isoDayToDate, zonedIsoDay } from "@/lib/date-time"
+import { zonedToday } from "@/lib/date-time"
 import {
   activityReportDocumentIdSchema,
   activityReportIdSchema,
@@ -123,9 +123,6 @@ export interface ClientMission {
   readonly documents: readonly ClientMissionDocument[]
   readonly activityReports: readonly ClientMissionReport[]
 }
-
-// Le jour de Paris, comparé aux colonnes `@db.Date` (minuit UTC).
-const todayOf = (now: Date): Date => isoDayToDate(zonedIsoDay(now))
 
 const companyRefSelect = { select: { id: true, name: true } } as const
 
@@ -347,7 +344,7 @@ const toClientMission = (
 export async function findActiveClientsForAdmin(
   now: Date,
 ): Promise<{ id: CompanyId; name: string; slug: string; logoFilename: string | null }[]> {
-  const today = todayOf(now)
+  const today = zonedToday(now)
   const missions = await prisma.opportunity.findMany({
     where: {
       status: "ACCEPTEE",
@@ -384,7 +381,7 @@ export async function findClientMissionsForAdmin(
   companyId: CompanyId,
   now: Date,
 ): Promise<ClientMission[]> {
-  const today = todayOf(now)
+  const today = zonedToday(now)
   const missions = await prisma.opportunity.findMany({
     where: {
       status: "ACCEPTEE",

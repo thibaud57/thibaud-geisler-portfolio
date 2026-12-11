@@ -31,6 +31,10 @@ export function phaseStatus(
   return phase.endDate < today ? "TERMINEE" : "EN_COURS"
 }
 
+export function dayInPeriod(day: Date, period: PhasePeriod): boolean {
+  return period.startDate <= day && day <= period.endDate
+}
+
 export function periodsOverlap(a: PhasePeriod, b: PhasePeriod): boolean {
   return a.startDate <= b.endDate && b.startDate <= a.endDate
 }
@@ -55,7 +59,7 @@ export function proposedPhaseForMonth<T extends PhasePeriod>(
 ): T | null {
   const { startDate: firstDay } = monthBounds(month)
   return (
-    phases.find((phase) => phase.startDate <= firstDay && firstDay <= phase.endDate) ??
+    phases.find((phase) => dayInPeriod(firstDay, phase)) ??
     phases.find((phase) => coversMonth(phase, month)) ??
     null
   )

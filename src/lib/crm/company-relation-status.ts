@@ -10,13 +10,7 @@ import type {
   RelationStatus,
 } from "@/generated/prisma/client"
 import { isContactMade } from "@/lib/crm/prospecting-action-status"
-import {
-  isoDayToDate,
-  latestPastDate,
-  TIME_ZONE,
-  zonedDayStartOf,
-  zonedIsoDay,
-} from "@/lib/date-time"
+import { latestPastDate, TIME_ZONE, zonedDayStartOf, zonedToday } from "@/lib/date-time"
 import { phasesSpan, type PhasePeriod } from "@/lib/missions/phases"
 
 // Dormante se déduit : seul le statut saisi (Active, Archivée) vit en base.
@@ -64,7 +58,7 @@ function missionInteractionAt(
   const span = phasesSpan(mission.phases)
   if (span) {
     // Les dates de phase sont des jours (minuit UTC) : elles se comparent au jour courant, jamais à l'instant.
-    const today = isoDayToDate(zonedIsoDay(now))
+    const today = zonedToday(now)
     if (span.startDate > today) return null
     return span.endDate >= today ? now : span.endDate
   }

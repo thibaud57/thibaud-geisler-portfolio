@@ -12,13 +12,14 @@ import {
   seedCompanyTool,
   seedMissionPhase,
 } from "@/testing/prisma"
+import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import { setCompanyTools } from "./company-tools"
 
 const storedTools = (companyId: string) =>
   prisma.companyTool.findMany({ where: { companyId }, orderBy: { position: "asc" } })
 
-beforeEach(resetDatabase)
+beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 describe("setCompanyTools", () => {
   it("creates the tools in list order", async () => {

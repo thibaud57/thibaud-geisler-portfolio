@@ -1,10 +1,8 @@
 "use server"
 
 import "server-only"
-import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -43,6 +41,7 @@ import {
 } from "@/server/missions/activity-reports"
 import { ok, type DomainResult } from "@/server/result"
 
+import { invalidateMissionCaches } from "./_support/mission-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -60,11 +59,6 @@ import type {
   ActivityReportFormMessage,
   ActivityReportFormState,
 } from "./activity-reports.types"
-
-// Un CRA, ses documents et ses destinataires se lisent sur les écrans de suivi de mission.
-function invalidateActivityReportCaches(): void {
-  revalidatePath(ADMIN_MISSIONS_PATH)
-}
 
 function collectValues(formData: FormData): ActivityReportFormState["values"] {
   return {
@@ -117,7 +111,7 @@ const parseReportTargetId = <TSchema extends z.ZodType>(
     schema,
     raw,
     () => mapDomainError({ code: "not_found" }, collectValues(formData)),
-    invalidateActivityReportCaches,
+    invalidateMissionCaches,
   )
 
 interface WrittenActivityReport {
@@ -141,7 +135,7 @@ function saveActivityReport<TInput extends object, TValue>(
     input: values,
     persist,
     successLogFields,
-    invalidateCaches: invalidateActivityReportCaches,
+    invalidateCaches: invalidateMissionCaches,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers(values),
   })
@@ -227,7 +221,7 @@ export async function deleteActivityReportAction(id: string): Promise<DeleteStat
     destroy: () =>
       parsedId.success ? deleteActivityReport(parsedId.data) : Promise.resolve(ok(true)),
     onRefusal: assertNever,
-    invalidateCaches: invalidateActivityReportCaches,
+    invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })
@@ -270,14 +264,14 @@ export async function depositActivityReportDocumentAction(
     activityReportIdSchema,
     rawReportId,
     () => mapDocumentError({ code: "report_not_found" }),
-    invalidateActivityReportCaches,
+    invalidateMissionCaches,
   )
   if (!reportId.ok) return reportId.state
   const toolId = parseIdOrNotFound(
     companyToolIdSchema,
     rawToolId,
     () => mapDocumentError({ code: "tool_not_expected" }),
-    invalidateActivityReportCaches,
+    invalidateMissionCaches,
   )
   if (!toolId.ok) return toolId.state
 
@@ -301,7 +295,7 @@ export async function depositActivityReportDocumentAction(
       toolId: toolId.id,
       size: file.size,
     }),
-    invalidateCaches: invalidateActivityReportCaches,
+    invalidateCaches: invalidateMissionCaches,
     onDomainError: mapDocumentError,
     // Le fichier choisi reste dans le champ du navigateur : le formulaire ne réaffiche aucune saisie.
     ...formStateHandlers<ActivityReportDocumentFormInput>(undefined),
@@ -324,7 +318,7 @@ export async function removeActivityReportDocumentAction(id: string): Promise<De
     destroy: () =>
       parsedId.success ? removeActivityReportDocument(parsedId.data) : Promise.resolve(ok(true)),
     onRefusal: assertNever,
-    invalidateCaches: invalidateActivityReportCaches,
+    invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })

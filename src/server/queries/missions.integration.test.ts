@@ -19,6 +19,7 @@ import {
   seedPerson,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import {
   findActiveClientsForAdmin,
@@ -39,7 +40,7 @@ const seedAcme = () => seedCompany({ slug: "acme", name: "Acme" }).then(companyI
 const seedGlobex = () => seedCompany({ slug: "globex", name: "Globex" }).then(companyIdOf)
 const seedInitech = () => seedCompany({ slug: "initech", name: "Initech" }).then(companyIdOf)
 
-beforeEach(resetDatabase)
+beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 describe("findActiveClientsForAdmin", () => {
   it("lists clients with an ongoing mission", async () => {

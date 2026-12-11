@@ -11,8 +11,9 @@ import {
   seedMissionPhase,
   companyIdOf,
 } from "@/testing/prisma"
+import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
-beforeEach(resetDatabase)
+beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 async function seedMission() {
   const contractor = companyIdOf(await seedCompany({ slug: "globex", name: "Globex" }))

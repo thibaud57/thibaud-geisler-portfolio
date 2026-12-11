@@ -15,6 +15,7 @@ import {
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import { createMissionPhase, deleteMissionPhase, updateMissionPhase } from "./phases"
 
@@ -51,7 +52,7 @@ async function seedMission(status: "ACCEPTEE" | "PROPOSEE" = "ACCEPTEE") {
   return { opportunityId, contractorId }
 }
 
-beforeEach(resetDatabase)
+beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 describe("createMissionPhase", () => {
   it("creates a phase on an accepted opportunity with its contractor", async () => {

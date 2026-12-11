@@ -18,6 +18,7 @@ import {
   seedMissionPhase,
   seedPerson,
 } from "@/testing/prisma"
+import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import { erasePersonExchanges, optOutPerson } from "@/server/actions/persons"
 
 const EMAIL_DOMAIN = "@persons-integration.example.com"
@@ -93,7 +94,7 @@ describe("optOutPerson against real Postgres", () => {
 })
 
 describe("optOutPerson on mission recipients", () => {
-  beforeEach(resetDatabase)
+  beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
   const recipientsOf = async (id: string) =>
     (

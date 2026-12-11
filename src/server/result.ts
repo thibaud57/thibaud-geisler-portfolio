@@ -7,3 +7,7 @@ export const fail = <E extends { code: string }>(error: E): { ok: false; error: 
   ok: false,
   error,
 })
+
+export interface NotFound {
+  code: "not_found"
+}

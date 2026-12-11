@@ -553,6 +553,7 @@ model Opportunity {
   interviews      Interview[]
   phases          MissionPhase[]
   activityReports ActivityReport[]
+  workstreams     Workstream[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -706,6 +707,167 @@ model ActivityReportDocument {
 
   @@unique([reportId, toolId])
   @@index([toolId])
+  @@schema("freelance")
+}
+
+enum WorkstreamStatus {
+  BACKLOG
+  EN_COURS
+  FAIT
+  EN_PAUSE
+  ABANDONNE
+
+  @@schema("freelance")
+}
+
+enum WorkstreamPriority {
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("freelance")
+}
+
+enum WorkstreamType {
+  ANALYSE
+  ARCHITECTURE
+  DEVELOPPEMENT
+  CADRAGE
+  MENTORAT
+  OFFRES
+  FORMATION
+  SUPPORT
+  INFRA
+
+  @@schema("freelance")
+}
+
+enum DeliverableStatus {
+  PREVU
+  EN_COURS
+  EN_PAUSE
+  FAIT
+
+  @@schema("freelance")
+}
+
+// Un epic du client rattaché à la mission, pas à une phase.
+model Workstream {
+  id            String             @id @default(uuid(7))
+  title         String
+  status        WorkstreamStatus   @default(BACKLOG)
+  priority      WorkstreamPriority
+  // Au moins un type : borné par un CHECK de la migration.
+  types         WorkstreamType[]
+  // Demi-journées : multiples de 0,5, bornés par un CHECK de la migration.
+  estimatedDays Float?
+  takenOn       DateTime           @db.Date
+  details       String?
+
+  opportunityId String
+  opportunity   Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  tasks         WorkstreamTask[]
+  deliverables  WorkstreamDeliverable[]
+  openPoints    WorkstreamOpenPoint[]
+  notes         WorkstreamNote[]
+  linksAsA      WorkstreamLink[]        @relation("WorkstreamLinkA")
+  linksAsB      WorkstreamLink[]        @relation("WorkstreamLinkB")
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([opportunityId])
+  @@schema("freelance")
+}
+
+// Un ticket de l'epic : la référence reste lisible sans accès à l'outil du client.
+model WorkstreamTask {
+  id        String    @id @default(uuid(7))
+  label     String
+  group     String?
+  ticketRef String?
+  ticketUrl String?
+  doneOn    DateTime? @db.Date
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Au plus un emplacement (fichier, lien ou référence texte) : borné par un CHECK de la migration. Les quatre champs du fichier s'écrivent ensemble côté domaine.
+model WorkstreamDeliverable {
+  id              String            @id @default(uuid(7))
+  label           String
+  group           String?
+  status          DeliverableStatus @default(PREVU)
+  statusChangedOn DateTime          @db.Date
+  url             String?
+  reference       String?
+  fileKey         String?           @unique
+  fileName        String?
+  contentType     String?
+  size            Int?
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Un point résolu garde sa résolution : `resolution` est nulle tant que le point est ouvert (CHECK de la migration).
+model WorkstreamOpenPoint {
+  id         String    @id @default(uuid(7))
+  text       String
+  openedOn   DateTime  @db.Date
+  resolvedOn DateTime? @db.Date
+  resolution String?
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+model WorkstreamNote {
+  id   String   @id @default(uuid(7))
+  date DateTime @db.Date
+  text String
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Couple non ordonné : `aId` précède `bId` (CHECK de la migration), un doublon inversé est donc impossible.
+model WorkstreamLink {
+  id String @id @default(uuid(7))
+
+  aId String
+  a   Workstream @relation("WorkstreamLinkA", fields: [aId], references: [id], onDelete: Cascade)
+  bId String
+  b   Workstream @relation("WorkstreamLinkB", fields: [bId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([aId, bId])
   @@schema("freelance")
 }
 

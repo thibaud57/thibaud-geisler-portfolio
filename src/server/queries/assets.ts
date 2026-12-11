@@ -91,36 +91,44 @@ export const COMPANY_LOGO_FIELD = "logoFilename" as const
 // Un fichier de mission (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
 export const CONTRACT_DOCUMENT_USAGE_LABEL = "Pièce contractuelle"
 export const ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL = "Document de CRA"
+export const DELIVERABLE_USAGE_LABEL = "Livrable"
 
 export interface AssetReferences {
   projects: (ProjectAssetRecord & { slug: string })[]
   companies: { slug: string; logoFilename: string | null }[]
   contractDocumentKeys: ReadonlySet<string>
   activityReportDocumentKeys: ReadonlySet<string>
+  deliverableKeys: ReadonlySet<string>
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies, contractDocuments, activityReportDocuments] = await Promise.all([
-    prisma.project.findMany({
-      select: {
-        slug: true,
-        coverFilename: true,
-        caseStudyMarkdownFr: true,
-        caseStudyMarkdownEn: true,
-      },
-    }),
-    prisma.company.findMany({ select: { slug: true, logoFilename: true } }),
-    prisma.contractDocument.findMany({
-      where: { fileKey: { not: null } },
-      select: { fileKey: true },
-    }),
-    prisma.activityReportDocument.findMany({ select: { fileKey: true } }),
-  ])
+  const [projects, companies, contractDocuments, activityReportDocuments, deliverables] =
+    await Promise.all([
+      prisma.project.findMany({
+        select: {
+          slug: true,
+          coverFilename: true,
+          caseStudyMarkdownFr: true,
+          caseStudyMarkdownEn: true,
+        },
+      }),
+      prisma.company.findMany({ select: { slug: true, logoFilename: true } }),
+      prisma.contractDocument.findMany({
+        where: { fileKey: { not: null } },
+        select: { fileKey: true },
+      }),
+      prisma.activityReportDocument.findMany({ select: { fileKey: true } }),
+      prisma.workstreamDeliverable.findMany({
+        where: { fileKey: { not: null } },
+        select: { fileKey: true },
+      }),
+    ])
   return {
     projects,
     companies,
     contractDocumentKeys: new Set(contractDocuments.flatMap(({ fileKey }) => fileKey ?? [])),
     activityReportDocumentKeys: new Set(activityReportDocuments.map(({ fileKey }) => fileKey)),
+    deliverableKeys: new Set(deliverables.flatMap(({ fileKey }) => fileKey ?? [])),
   }
 }
 
@@ -138,6 +146,7 @@ export function matchAssetUsage(references: AssetReferences, keys: readonly stri
         ...(references.activityReportDocumentKeys.has(key)
           ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL]
           : []),
+        ...(references.deliverableKeys.has(key) ? [DELIVERABLE_USAGE_LABEL] : []),
       ]
       return [key, usedBy] as const
     }),

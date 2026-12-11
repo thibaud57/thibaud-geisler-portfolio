@@ -89,7 +89,11 @@ function mapDomainError(
     case "has_mission_data":
       return failure(
         values,
-        { status: ["Cette opportunité porte des phases ou des CRA : elle reste acceptée"] },
+        {
+          status: [
+            "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée",
+          ],
+        },
         "has_mission_data",
       )
     case "referrer_not_found":

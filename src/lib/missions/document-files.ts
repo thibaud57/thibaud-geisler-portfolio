@@ -13,7 +13,11 @@ export type MissionDocumentExtension = (typeof MISSION_DOCUMENT_EXTENSIONS)[numb
 
 const EXTENSION_PATTERN = /\.([^./\\]+)$/
 
+export function fileExtensionOf(filename: string): string | null {
+  return EXTENSION_PATTERN.exec(filename)?.[1]?.toLowerCase() ?? null
+}
+
 export function missionDocumentExtensionOf(filename: string): MissionDocumentExtension | null {
-  const extension = EXTENSION_PATTERN.exec(filename)?.[1]?.toLowerCase()
+  const extension = fileExtensionOf(filename)
   return MISSION_DOCUMENT_EXTENSIONS.find((allowed) => allowed === extension) ?? null
 }

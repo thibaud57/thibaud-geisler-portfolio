@@ -3,6 +3,12 @@ import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 
 import { MAX_ASSET_BYTES, MISSION_FOLDER } from "@/lib/asset-keys"
 import {
+  DELIVERABLE_FILE_TYPES,
+  DELIVERABLE_MAX_BYTES,
+  type DeliverableExtension,
+  deliverableExtensionOf,
+} from "@/lib/missions/deliverable-files"
+import {
   type MissionDocumentExtension,
   missionDocumentExtensionOf,
 } from "@/lib/missions/document-files"
@@ -16,6 +22,8 @@ export type MissionFileError =
   | { code: "file_too_large" }
   | { code: "file_type_not_allowed" }
   | { code: "file_type_mismatch" }
+
+export type DeliverableFileError = Exclude<MissionFileError, { code: "file_type_mismatch" }>
 
 export function checkMissionFile(
   file: File,
@@ -33,7 +41,20 @@ export function checkMissionFile(
   return ok({ extension, contentType })
 }
 
-// La conformité de la clé à `validateAssetPath` est portée par ses constructeurs (`asset-keys.ts`).
+// Ici, l'extension décide du type : le type annoncé par le navigateur est ignoré, il est trop souvent vide ou générique.
+export function checkDeliverableFile(
+  file: File,
+): DomainResult<{ extension: DeliverableExtension; contentType: string }, DeliverableFileError> {
+  const extension = deliverableExtensionOf(file.name)
+  if (extension === null) return fail({ code: "file_type_not_allowed" })
+  if (file.size === 0) return fail({ code: "file_empty" })
+  if (file.size > DELIVERABLE_MAX_BYTES) return fail({ code: "file_too_large" })
+
+  return ok({ extension, contentType: DELIVERABLE_FILE_TYPES[extension] })
+}
+
+// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier. Les clés des livrables (docx, xlsx, pptx, csv, txt, md)
+// sortent volontairement de `validateAssetPath` : leur route les sert et l'écran Assets ne peut pas les supprimer.
 export async function putMissionFile(key: string, file: File, contentType: string): Promise<void> {
   if (!key.startsWith(`${MISSION_FOLDER}/`)) {
     throw new Error(`Clé hors de ${MISSION_FOLDER} : ${key}`)
@@ -75,21 +96,12 @@ export async function discardMissionFile(fileKey: string, orphanEvent: string): 
 }
 
 // Le dépôt précède l'écriture en base : un objet déposé dont l'écriture lève ou échoue est retiré.
-export async function withStoredMissionFile<T, E extends { code: string }>(
+export async function withStoredObject<T, E extends { code: string }>(
+  stored: StoredMissionFile,
   file: File,
-  keyOf: (token: string, extension: MissionDocumentExtension) => string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
-): Promise<DomainResult<T, E | MissionFileError>> {
-  const checked = checkMissionFile(file)
-  if (!checked.ok) return checked
-
-  const stored: StoredMissionFile = {
-    fileKey: keyOf(newFileToken(), checked.value.extension),
-    fileName: file.name,
-    contentType: checked.value.contentType,
-    size: file.size,
-  }
+): Promise<DomainResult<T, E>> {
   await putMissionFile(stored.fileKey, file, stored.contentType)
 
   try {
@@ -100,4 +112,22 @@ export async function withStoredMissionFile<T, E extends { code: string }>(
     await discardMissionFile(stored.fileKey, orphanEvent)
     throw err
   }
+}
+
+export function withStoredMissionFile<T, E extends { code: string }>(
+  file: File,
+  keyOf: (token: string, extension: MissionDocumentExtension) => string,
+  orphanEvent: string,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+): Promise<DomainResult<T, E | MissionFileError>> {
+  const checked = checkMissionFile(file)
+  if (!checked.ok) return Promise.resolve(checked)
+
+  const stored: StoredMissionFile = {
+    fileKey: keyOf(newFileToken(), checked.value.extension),
+    fileName: file.name,
+    contentType: checked.value.contentType,
+    size: file.size,
+  }
+  return withStoredObject(stored, file, orphanEvent, write)
 }

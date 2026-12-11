@@ -467,6 +467,8 @@ Les pièces de mission (contrat, justificatifs de CRA) suivent la même limite :
 
 Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST /admin/api/attachments` relaie le corps brut en flux vers `POST /attachments` d'`agent-os`, sans le lire en mémoire. Plafond **32 Mio** (`ATTACHMENT_LIMITS`, `src/lib/assistant/attachments.ts`), contrôlé par la saisie, refusé d'emblée par la route sur un `Content-Length` supérieur, borné aussi par `agent-os`. La route sort du matcher de `src/proxy.ts` : Next met en tampon le corps de toute requête qui traverse le proxy et le tronque à 10 Mo (`proxyClientMaxBodySize`). Elle vérifie donc la session elle-même (`getCurrentUser()` en tête).
 
+Le fichier d'un livrable de chantier passe par `POST /admin/api/deliverables/[id]/file` (`multipart/form-data`, champ `file`), lu en mémoire puis déposé dans le bucket `portfolio-admin`. Plafond `DELIVERABLE_MAX_BYTES` et formats `DELIVERABLE_FILE_TYPES` (`src/lib/missions/deliverable-files.ts`), l'extension décidant du type servi. Même motif que les pièces jointes : la route sort du `config.matcher` de `src/proxy.ts` et vérifie elle-même la session. Sa lecture (`GET`, même chemin) relaie l'objet en flux, sans cache.
+
 ## Domaine & Redirection
 
 `www.thibaud-geisler.com` redirige vers `thibaud-geisler.com` via un middleware Traefik custom (`redirect-www-to-apex`, depuis le 2026-09-04), le domaine principal restant l'unique adresse indexée. Config et procédure : [knowledges/dokploy.md § Middleware Traefik custom](knowledges/dokploy.md#middleware-traefik-custom-redirection-www).

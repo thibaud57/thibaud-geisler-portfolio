@@ -1,9 +1,7 @@
 "use server"
 
 import "server-only"
-import { revalidatePath } from "next/cache"
 
-import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -23,6 +21,7 @@ import {
 } from "@/server/missions/contract-documents"
 import { ok, type DomainResult } from "@/server/result"
 
+import { invalidateMissionCaches } from "./_support/mission-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -39,10 +38,6 @@ import type {
   ContractDocumentFormMessage,
   ContractDocumentFormState,
 } from "./contract-documents.types"
-
-function invalidateContractDocumentCaches(): void {
-  revalidatePath(ADMIN_MISSIONS_PATH)
-}
 
 function collectValues(formData: FormData): ContractDocumentFormState["values"] {
   return {
@@ -108,7 +103,7 @@ function saveContractDocument(
     input: values,
     persist,
     successLogFields: (_data, document) => ({ id: document.id, size: file?.size ?? null }),
-    invalidateCaches: invalidateContractDocumentCaches,
+    invalidateCaches: invalidateMissionCaches,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers(values),
   })
@@ -125,7 +120,7 @@ export async function createContractDocumentAction(
     companyIdSchema,
     rawCompanyId,
     () => mapDomainError({ code: "company_not_found" }, collectValues(formData)),
-    invalidateContractDocumentCaches,
+    invalidateMissionCaches,
   )
   if (!parsedId.ok) return parsedId.state
   const companyId = parsedId.id
@@ -151,7 +146,7 @@ export async function updateContractDocumentAction(
     contractDocumentIdSchema,
     id,
     () => mapDomainError({ code: "not_found" }, collectValues(formData)),
-    invalidateContractDocumentCaches,
+    invalidateMissionCaches,
   )
   if (!parsedId.ok) return parsedId.state
   const documentId = parsedId.id
@@ -183,7 +178,7 @@ export async function deleteContractDocumentAction(
     destroy: () =>
       parsedId.success ? deleteContractDocument(parsedId.data) : Promise.resolve(ok(true)),
     onRefusal: () => ({ ok: false, message: "document_in_use" }),
-    invalidateCaches: invalidateContractDocumentCaches,
+    invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })
