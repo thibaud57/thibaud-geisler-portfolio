@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "ecran-mission-phases"
 goal: "Livrer l'écran de suivi d'un client actif, entrée du menu « Suivi mission » comprise, avec ses faits, sa card Phases contractuelles et sa card Pièces contractuelles."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
