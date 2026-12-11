@@ -22,6 +22,20 @@ export interface WriteContext {
   log: McpLogger
 }
 
+// Ce que la suppression d'une fiche a emporté avec elle (fichiers R2, etc.).
+export interface CascadeItem {
+  entity: string
+  ids: readonly string[]
+}
+
+export const fileCascade = (ids: readonly string[]): CascadeItem[] =>
+  ids.length === 0 ? [] : [{ entity: "file", ids }]
+
+export interface ToolText {
+  title: string
+  description: string
+}
+
 // Assemblés par `docsOf` : une entité ajoutée ne touche pas les outils.
 export interface ToolDocs {
   readonly search?: string
@@ -30,6 +44,7 @@ export interface ToolDocs {
   readonly querySort?: string
   readonly create?: string
   readonly update?: string
+  readonly delete?: string
 }
 
 // Méthodes plutôt que propriétés fonction : une entité à schémas plus précis reste assignable à `RegisteredEntity`
@@ -38,6 +53,7 @@ interface EntityDefinition<
   TQuery extends z.ZodObject,
   TCreate extends z.ZodObject,
   TUpdate extends z.ZodObject,
+  TDelete extends z.ZodObject,
 > {
   entity: E
   docs: ToolDocs
@@ -49,6 +65,9 @@ interface EntityDefinition<
   create(input: z.output<TCreate>, ctx: WriteContext): Promise<CallToolResult>
   updateSchema: TUpdate
   update(input: z.output<TUpdate>, ctx: WriteContext): Promise<CallToolResult>
+  // Posés ensemble : une entité sans suppression n'entre pas dans l'enum de `_delete`.
+  deleteSchema?: TDelete
+  delete?(input: z.output<TDelete>, ctx: WriteContext): Promise<CallToolResult>
 }
 
 export interface RegisteredEntity<E extends string> {
@@ -62,6 +81,7 @@ export interface RegisteredEntity<E extends string> {
   query(args: unknown): Promise<CallToolResult>
   create(args: unknown, ctx: WriteContext): Promise<CallToolResult>
   update(args: unknown, ctx: WriteContext): Promise<CallToolResult>
+  delete?(args: unknown, ctx: WriteContext): Promise<CallToolResult>
 }
 
 // Seul parse de la partie d'entité (le SDK la laisse brute) ; les champs racine, déjà parsés par le SDK, le sont deux fois (schémas idempotents).
@@ -80,7 +100,9 @@ export function defineEntity<
   TQuery extends z.ZodObject,
   TCreate extends z.ZodObject,
   TUpdate extends z.ZodObject,
->(definition: EntityDefinition<E, TQuery, TCreate, TUpdate>): RegisteredEntity<E> {
+  TDelete extends z.ZodObject = z.ZodObject,
+>(definition: EntityDefinition<E, TQuery, TCreate, TUpdate, TDelete>): RegisteredEntity<E> {
+  const { deleteSchema } = definition
   return {
     ...definition,
     query: parsedWith(definition.querySchema, async (params) =>
@@ -92,6 +114,10 @@ export function defineEntity<
     update: parsedWith(definition.updateSchema, (input, ctx: WriteContext) =>
       definition.update(input, ctx),
     ),
+    ...(deleteSchema &&
+      definition.delete && {
+        delete: parsedWith(deleteSchema, definition.delete.bind(definition)),
+      }),
   }
 }
 

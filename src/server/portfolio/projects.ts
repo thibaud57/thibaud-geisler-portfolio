@@ -2,7 +2,7 @@ import "server-only"
 
 import { revalidatePath } from "next/cache"
 
-import type { Prisma } from "@/generated/prisma/client"
+import type { Prisma, ProjectStatus } from "@/generated/prisma/client"
 import { ADMIN_PROJECTS_PATH, ADMIN_TAGS_PATH } from "@/lib/admin/routes"
 import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
@@ -22,6 +22,7 @@ import {
   rowExists,
   violatedConstraint,
 } from "@/lib/server-utils"
+import { assetKeysOf, discardOrphanAssets } from "@/server/assets/orphans"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -41,6 +42,18 @@ export interface ProjectSummary {
   id: ProjectId
   slug: string
   titleFr: string
+}
+
+export interface ProjectDeleteError {
+  code: "not_found"
+}
+
+export interface ProjectDeleted {
+  id: ProjectId
+  slug: string
+  titleFr: string
+  status: ProjectStatus
+  removedFiles: string[]
 }
 
 type ProjectWriteResult = DomainResult<ProjectSummary, ProjectWriteError>
@@ -267,4 +280,70 @@ export async function updateProject(
     }
     throw err
   }
+}
+
+// Transaction interactive : le ClientMeta et les liens de tags partent en cascade, puis la suite se renumérote.
+async function removeProjectRow(id: ProjectId) {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const row = await tx.project.delete({ where: { id } })
+      const orders = await findAllProjectOrders(tx.project)
+      await Promise.all(renumberProjects(tx.project, idsOf(orders), orders))
+      return row
+    })
+  } catch (err) {
+    if (await isRowGone(err, () => rowExists(prisma.project, { id }))) return null
+    throw err
+  }
+}
+
+export async function deleteProject(
+  id: ProjectId,
+): Promise<DomainResult<ProjectDeleted, ProjectDeleteError>> {
+  const deleted = await removeProjectRow(id)
+  if (deleted === null) return fail({ code: "not_found" })
+
+  // Après le commit : un échec R2 ne défait pas la suppression, il laisse au pire un fichier orphelin.
+  const removedFiles = await discardOrphanAssets(assetKeysOf(deleted))
+  return ok({
+    id,
+    slug: deleted.slug,
+    titleFr: deleted.titleFr,
+    status: deleted.status,
+    removedFiles,
+  })
+}
+
+export interface ProjectCoverSet {
+  id: ProjectId
+  slug: string
+  removedFiles: string[]
+}
+
+// Verrou de ligne : deux dépôts concurrents se suivent, le second voit la couverture du premier et la remplace.
+async function swapCover(id: ProjectId, key: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, "Project", id)
+    const current = await tx.project.findUnique({
+      where: { id },
+      select: { slug: true, coverFilename: true },
+    })
+    if (current === null) return null
+    await tx.project.update({ where: { id }, data: { coverFilename: key } })
+    return current
+  })
+}
+
+export async function setProjectCover(
+  id: ProjectId,
+  key: string,
+): Promise<DomainResult<ProjectCoverSet, { code: "not_found" }>> {
+  const previous = await swapCover(id, key)
+  if (previous === null) return fail({ code: "not_found" })
+
+  // Après le commit, comme à la suppression : un même fichier redéposé reste référencé.
+  const replaced = previous.coverFilename
+  const removedFiles =
+    replaced === null || replaced === key ? [] : await discardOrphanAssets([replaced])
+  return ok({ id, slug: previous.slug, removedFiles })
 }

@@ -1,0 +1,29 @@
+import sharp from "sharp"
+import { vi, type Mock } from "vitest"
+
+import { r2 } from "@/lib/r2"
+import type { UploadTarget } from "@/server/mcp/upload/targets"
+import { prisma } from "@/testing/prisma"
+
+// Adossé à un ArrayBuffer : seul un tel corps est un `BodyInit`.
+export type Bytes = Uint8Array<ArrayBuffer>
+
+// `S3Client.send` est surchargé (callback ou promesse) : le test n'en utilise que la forme promesse.
+// Le `vi.mock("@/lib/r2", ...)` reste dans chaque fichier de test.
+export const mockedR2Send = () =>
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- `r2.send` est un mock `vi.fn()`, jamais appelé avec un `this`
+  vi.mocked(r2.send) as unknown as Mock<
+    (command: { input: { Key: string; ContentType?: string } }) => Promise<unknown>
+  >
+
+export const coverTarget = (id: string) =>
+  ({ kind: "record", entity: "project", id, slot: "cover" }) as const satisfies UploadTarget
+
+export const coverOf = async (slug: string) =>
+  (await prisma.project.findUniqueOrThrow({ where: { slug } })).coverFilename
+
+export const imageOf = (format: "png" | "jpeg" | "webp"): Promise<Bytes> =>
+  sharp({ create: { width: 8, height: 8, channels: 3, background: "#336699" } })
+    [format]()
+    .toBuffer()
+    .then((buffer) => new Uint8Array(buffer))

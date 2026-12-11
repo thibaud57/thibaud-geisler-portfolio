@@ -1,12 +1,12 @@
 import { ThemedImage } from "@/components/layout/ThemedImage"
-import { buildAssetUrl } from "@/lib/assets"
+import { buildAssetUrl, FIXED_ASSETS } from "@/lib/assets"
 import { cn } from "@/lib/utils"
 
 export function BrandMark({ className }: { className?: string }) {
   return (
     <ThemedImage
-      lightSrc={buildAssetUrl("branding/favicon-light.png")}
-      darkSrc={buildAssetUrl("branding/favicon-dark.png")}
+      lightSrc={buildAssetUrl(FIXED_ASSETS["favicon-light"])}
+      darkSrc={buildAssetUrl(FIXED_ASSETS["favicon-dark"])}
       alt="Thibaud Geisler"
       width={32}
       height={20}

@@ -6,15 +6,16 @@ import { updateTag as updateCacheTag } from "next/cache"
 import type { TagKind } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { tagIdSchema } from "@/lib/ids"
+import { tagIdSchema, type TagId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
-import { idsOf, removeId, sameIdSet } from "@/lib/reorder"
+import { idsOf, sameIdSet } from "@/lib/reorder"
 import { tagReorderSchema, tagSchema, type TagInput } from "@/lib/schemas/tag"
-import { createActionLogger, isPrismaError, rowExists } from "@/lib/server-utils"
+import { createActionLogger, rowExists } from "@/lib/server-utils"
 import { fail, type DomainResult } from "@/server/result"
 import {
   createTag as createTagRecord,
+  deleteTag as deleteTagRecord,
   findCategoryOrders,
   invalidateTagCaches,
   renumberTags,
@@ -37,17 +38,21 @@ function updateTagCaches(): void {
   invalidateTagCaches(updateCacheTag)
 }
 
-// Transaction interactive (et non un tableau) : si la suppression échoue (P2003), tx.tag.update
-// n'est jamais atteint, ce que l'appelant peut observer sans dépendre du rollback réel de la DB.
-async function deleteTagWithReorder(id: string) {
-  return prisma.$transaction(async (tx) => {
-    const deleted = await tx.tag.delete({ where: { id } })
-    const orders = await findCategoryOrders(deleted.kind, tx.tag)
+// Le refus du domaine remonte par exception : deleteEntity n'invalide les caches qu'après un destroy abouti.
+class TagInUseRefusal extends Error {}
 
-    await Promise.all(renumberTags(tx.tag, removeId(idsOf(orders), id), orders))
-
-    return deleted
-  })
+async function destroyTag(id: TagId): Promise<void> {
+  const result = await deleteTagRecord(id)
+  if (result.ok) return
+  switch (result.error.code) {
+    // Déjà supprimé ailleurs : succès idempotent.
+    case "not_found":
+      return
+    case "tag_in_use":
+      throw new TagInUseRefusal()
+    default:
+      return assertNever(result.error)
+  }
 }
 
 const tagExists = (id: string) => rowExists(prisma.tag, { id })
@@ -126,18 +131,24 @@ export async function updateTag(
   )
 }
 
-export async function deleteTag(id: string): Promise<TagDeleteState> {
+export async function deleteTag(rawId: string): Promise<TagDeleteState> {
   await getCurrentUser()
+
+  const parsedId = tagIdSchema.safeParse(rawId)
+  // Un id invalide ne désigne aucun tag : même réponse idempotente qu'un tag déjà supprimé.
+  if (!parsedId.success) return { ok: true, message: null }
+  const id = parsedId.data
 
   return deleteEntity<TagDeleteState>({
     actionName: "deleteTag",
     events: { success: "tag:deleted", failure: "tag:delete_failed" },
     successLogFields: { id },
     exists: () => tagExists(id),
-    destroy: () => deleteTagWithReorder(id),
+    destroy: () => destroyTag(id),
     invalidateCaches: updateTagCaches,
     onSuccess: () => ({ ok: true, message: null }),
-    mapError: (err) => (isPrismaError(err, "P2003") ? { ok: false, message: "tag_in_use" } : null),
+    mapError: (err) =>
+      err instanceof TagInUseRefusal ? { ok: false, message: "tag_in_use" } : null,
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })
 }

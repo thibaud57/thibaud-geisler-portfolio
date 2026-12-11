@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import type { TagKind } from "@/generated/prisma/client"
 import { tagIdSchema } from "@/lib/ids"
+import { constraintViolation } from "@/testing/matchers"
 import {
+  createProject,
   prisma,
   resetDatabase,
   seedTag,
@@ -13,7 +15,7 @@ import {
   tagIdOf,
 } from "@/testing/prisma"
 
-import { createTag, updateTag, type TagWriteData } from "./tags"
+import { createTag, deleteTag, updateTag, type TagWriteData } from "./tags"
 
 function tagData(overrides: Partial<TagWriteData> = {}): TagWriteData {
   return {
@@ -40,7 +42,7 @@ async function categorySlugs(kind: TagKind) {
 const UNKNOWN_ID = tagIdSchema.parse("missing-tag")
 
 beforeEach(async () => {
-  await resetDatabase(["Tag"])
+  await resetDatabase(["Project", "ProjectTag", "Tag"])
 })
 
 describe("createTag", () => {
@@ -229,6 +231,78 @@ describe("updateTag with an expected version", () => {
 
   it("answers not_found for a tag deleted since the form opened", async () => {
     const result = await updateTag(UNKNOWN_ID, { nameEn: "Vue 3" }, 1, "2026-01-01T00:00:00.000Z")
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("deleteTag", () => {
+  it("deletes an unused tag and renumbers its category without gap", async () => {
+    await seedTag({ slug: "next", displayOrder: 1 })
+    const vue = await seedTag({ slug: "vue", nameFr: "Vue", displayOrder: 2 })
+    await seedTag({ slug: "nuxt", displayOrder: 3 })
+
+    const result = await deleteTag(tagIdOf(vue))
+
+    expect(result).toEqual({ ok: true, value: { id: vue.id, slug: "vue", nameFr: "Vue" } })
+    expect(await categorySlugs("FRAMEWORK")).toEqual({
+      slugs: ["next", "nuxt"],
+      orders: sequence(2),
+    })
+  })
+
+  it("refuses a tag carried by projects and returns them", async () => {
+    const vue = await seedTag({ slug: "vue", displayOrder: 1 })
+    const archived = await createProject({
+      slug: "archive",
+      titleFr: "Archive",
+      status: "ARCHIVED",
+      tags: { create: { tagId: vue.id } },
+    })
+    const draft = await createProject({
+      slug: "brouillon",
+      titleFr: "Brouillon",
+      status: "DRAFT",
+      tags: { create: { tagId: vue.id } },
+    })
+
+    const result = await deleteTag(tagIdOf(vue))
+
+    expect(result).toMatchObject({ ok: false, error: { code: "tag_in_use" } })
+    expect(!result.ok && "projects" in result.error ? result.error.projects : []).toEqual(
+      expect.arrayContaining([
+        { id: archived.id, slug: "archive", titleFr: "Archive", status: "ARCHIVED" },
+        { id: draft.id, slug: "brouillon", titleFr: "Brouillon", status: "DRAFT" },
+      ]),
+    )
+    expect(await prisma.tag.count({ where: { id: vue.id } })).toBe(1)
+  })
+
+  it("returns the carrier that attached the tag between the read and the delete", async () => {
+    const vue = await seedTag({ slug: "vue", displayOrder: 1 })
+    stubNextTransactionCall("tag", "delete", async () => {
+      await createProject({
+        slug: "concurrent",
+        titleFr: "Concurrent",
+        status: "DRAFT",
+        tags: { create: { tagId: vue.id } },
+      })
+      // Erreur Prisma simulée : un objet à la forme de la réelle, pas une Error.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      return Promise.reject(constraintViolation("P2003", "ProjectTag_tagId_fkey"))
+    })
+
+    const result = await deleteTag(tagIdOf(vue))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "tag_in_use", projects: [{ slug: "concurrent", status: "DRAFT" }] },
+    })
+    expect(await prisma.tag.count({ where: { id: vue.id } })).toBe(1)
+  })
+
+  it("returns not_found for an unknown id", async () => {
+    const result = await deleteTag(UNKNOWN_ID)
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

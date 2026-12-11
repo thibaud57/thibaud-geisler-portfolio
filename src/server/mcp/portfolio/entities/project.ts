@@ -16,10 +16,12 @@ import { companyIdSchema, projectIdSchema, tagIdSchema } from "@/lib/ids"
 import { PROJECT_SLUG_MAX_LENGTH, PROJECT_TITLE_MAX_LENGTH } from "@/lib/schemas/project"
 import { SLUG_PATTERN } from "@/lib/schemas/slug"
 import { dateColumnDay, withDays } from "@/server/mcp/day-fields"
-import { defineEntity } from "@/server/mcp/entity-definition"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
+import { defineEntity, fileCascade } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
 import {
   byId,
+  deleteRecord,
   notFoundMessage,
   revalidateTagMax,
   writeRecord,
@@ -28,11 +30,13 @@ import {
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import {
   createProject,
+  deleteProject,
   invalidateProjectCaches,
   updateProject,
   type ProjectWriteError,
 } from "@/server/portfolio/projects"
 import {
+  findProjectDeleteState,
   findProjectForTool,
   findProjectSearchRows,
   findProjectsPage,
@@ -101,11 +105,11 @@ const fieldShape = {
     .trim()
     .refine(isProjectAssetKey, {
       error:
-        'coverFilename must be the key of an asset already uploaded in a project folder: it starts with "projets/client/" or "projets/personal/".',
+        'coverFilename must be the key of an asset already uploaded in a project folder: its shape is "projets/client/<slug>/<file>" or "projets/personal/<slug>/<file>".',
     })
     .nullable()
     .describe(
-      'Key of the cover image, starting with "projets/client/" or "projets/personal/". Uploading is done in the admin. null clears it.',
+      'Key of the cover image, starting with "projets/client/" or "projets/personal/". To set a new cover from a local file, call portfolio_upload with slot "cover" instead of writing a key. null clears it.',
     ),
   caseStudyMarkdownFr: caseStudy("French"),
   caseStudyMarkdownEn: caseStudy("English"),
@@ -206,6 +210,15 @@ const updateSchema = updateSchemaWithoutDetailsOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  projectIdSchema.describe("Id of the project to delete. Get it from portfolio_search first."),
+)
+
+// Refus propre aux agents : l'admin supprime un projet de tout statut.
+const PUBLISHED_REFUSAL =
+  "This project is PUBLISHED: archive it first with portfolio_update (status ARCHIVED), then delete it."
+
 function toWhere(filters: z.output<typeof querySchema>["filters"]): Prisma.ProjectWhereInput {
   return {
     status: filters?.status,
@@ -269,6 +282,8 @@ export const projectEntity = defineEntity({
     querySort: "Projects sort by display order, as in the admin.",
     create: `For a project, slug, titleFr, titleEn, descriptionFr, descriptionEn, type, formats, companyId and workMode are required; it is created as a DRAFT, last in the display order. A status PUBLISHED makes the project public (list, case study, sitemap), and ${CLIENT_COMPANY_PUBLIC}; ${PUBLIC_REFRESH}. A personal project belongs to the company of type MA_SOCIETE.`,
     update: `A project takes the fields of its creation except slug, which is fixed. A status PUBLISHED makes the project public and ${CLIENT_COMPANY_PUBLIC}, and each change to a PUBLISHED project goes public too; ${PUBLIC_REFRESH}. tagIds replaces the whole list in the order sent, and a field left out stays unchanged.`,
+    delete:
+      "A project is named by its French title, and a PUBLISHED one is refused: archive it first by portfolio_update (status ARCHIVED). The files of its cover and case studies that no other record references are deleted too, and listed in cascade.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -324,5 +339,29 @@ export const projectEntity = defineEntity({
       logContext: { id: input.id },
       errorMessage: projectWriteErrorMessage,
       ...PROJECT_WRITE,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "portfolio",
+      entity: "project",
+      id,
+      label,
+      current: async () => {
+        const project = await findProjectDeleteState(id)
+        if (!project) return null
+        return {
+          label: project.titleFr,
+          refusal: project.status === "PUBLISHED" ? PUBLISHED_REFUSAL : null,
+        }
+      },
+      run: () => deleteProject(id),
+      ctx,
+      texts: WRITES.delete,
+      // Paramètre typé sur l'unique erreur du domaine : un code ajouté casse ici au typage.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- lu par le seul typage
+      errorMessage: (_error: { code: "not_found" }) => notFoundMessage("portfolio", "project"),
+      invalidate: PROJECT_WRITE.invalidate,
+      cascade: ({ removedFiles }) => fileCascade(removedFiles),
     }),
 })

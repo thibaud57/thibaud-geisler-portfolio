@@ -429,7 +429,7 @@ export function stubNextTransactionCall(
     | "signal"
     | "tag"
     | "weeklyReview",
-  method: "create" | "update" | "findUnique",
+  method: "create" | "update" | "findUnique" | "delete",
   stub: () => Promise<unknown>,
 ): void {
   const transaction = prisma.$transaction.bind(prisma)

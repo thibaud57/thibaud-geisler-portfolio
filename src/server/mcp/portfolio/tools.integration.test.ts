@@ -10,9 +10,19 @@ const { childLog } = vi.hoisted(() => {
 })
 vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => childLog) } }))
 vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }))
+vi.mock("@/lib/r2", () => ({
+  r2: { send: vi.fn() },
+  R2_BUCKET: "test-bucket",
+  adminR2: { send: vi.fn() },
+  R2_ADMIN_BUCKET: "test-admin-bucket",
+}))
 
+import { env } from "@/env"
 import { ADMIN_PROJECTS_PATH, ADMIN_TAGS_PATH } from "@/lib/admin/routes"
+import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
 import type { TagIconKey } from "@/lib/icons"
+import { r2 } from "@/lib/r2"
+import { objectMatch } from "@/testing/matchers"
 import { jsonOf, textOf, setupMcpSession, type ToolResult } from "@/testing/mcp"
 import {
   createProject,
@@ -32,7 +42,8 @@ const ICON: TagIconKey = "lucide:database"
 const { client, call } = setupMcpSession("portfolio")
 
 beforeEach(async () => {
-  await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
+  await resetDatabase(["ClientMeta", "Company", "McpUploadTicket", "Project", "ProjectTag", "Tag"])
+  vi.mocked(r2.send).mockResolvedValue({} as never)
 })
 
 const createTagArgs = (data: Record<string, unknown>) => ({
@@ -82,15 +93,17 @@ async function slugsOf(kind: "FRAMEWORK" | "LANGUAGE" | "DATABASE") {
 
 describe("tools/list", () => {
   // Contrat vu par l'agent : un écart de ce fichier est un changement visible, à relire avant de le valider.
-  it("lists exactly the five portfolio tools and matches the contract snapshot", async () => {
+  it("lists exactly the seven portfolio tools and matches the contract snapshot", async () => {
     const { tools } = await client().listTools()
 
     expect(tools.map(({ name }) => name).sort()).toEqual([
       "portfolio_create",
+      "portfolio_delete",
       "portfolio_fetch",
       "portfolio_query",
       "portfolio_search",
       "portfolio_update",
+      "portfolio_upload",
     ])
     const contract = tools.map(({ name, title, description, inputSchema, annotations }) => ({
       name,
@@ -108,6 +121,12 @@ describe("tools/list", () => {
     const instructions = client().getInstructions() ?? ""
 
     expect(PORTFOLIO_ENTITY_NAMES.filter((entity) => !instructions.includes(entity))).toEqual([])
+  })
+
+  it("announces portfolio_upload in the server instructions", () => {
+    const instructions = client().getInstructions() ?? ""
+
+    expect(instructions).toContain("portfolio_upload")
   })
 })
 
@@ -324,6 +343,382 @@ describe("portfolio_update", () => {
     expect(textOf(result)).toContain(mention)
     expect(await prisma.tag.findUniqueOrThrow({ where: { id: tag.id } })).toEqual(tag)
     expectNoInvalidation()
+  })
+})
+
+describe("portfolio_delete", () => {
+  const deleteArgs = (entity: "tag" | "project", id: string, label: string) => ({
+    entity,
+    id,
+    label,
+  })
+
+  const COVER = "projets/personal/alpha/cover-0123456789ab.webp"
+  const OWN_SHOT = "projets/personal/alpha/shot-1-0123456789ab.webp"
+  const SHARED_SHOT = "projets/personal/alpha/shot-2-0123456789ab.webp"
+
+  const deletedSchema = z.object({
+    deleted: z.object({ entity: z.string(), id: z.string(), label: z.string() }),
+    cascade: z.array(z.object({ entity: z.string(), ids: z.array(z.string()) })),
+  })
+
+  it("deletes an unused tag, renumbers its category and invalidates tags and projects", async () => {
+    await seedTag({ slug: "go", nameFr: "Go", kind: "LANGUAGE", displayOrder: 1 })
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust", kind: "LANGUAGE", displayOrder: 2 })
+    await seedTag({ slug: "zig", nameFr: "Zig", kind: "LANGUAGE", displayOrder: 3 })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "Rust"))
+
+    expect(deletedSchema.parse(jsonOf(result))).toEqual({
+      deleted: { entity: "tag", id: rust.id, label: "Rust" },
+      cascade: [],
+    })
+    expect(await slugsOf("LANGUAGE")).toEqual(["go:1", "zig:2"])
+    expectTagsInvalidated()
+  })
+
+  it("compares the label after trimming it", async () => {
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust" })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "  Rust "))
+
+    expect(result.isError).not.toBe(true)
+    expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(0)
+  })
+
+  it("deletes a record whose stored name has an edge space when called with the trimmed name", async () => {
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust " })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "Rust"))
+
+    expect(result.isError).not.toBe(true)
+    expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(0)
+  })
+
+  it.each([
+    ["case", "Rust", "rust"],
+    ["accent", "Café", "Cafe"],
+  ])("refuses a label that differs only by %s", async (_difference, stored, label) => {
+    const tag = await seedTag({ slug: "stored", nameFr: stored })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", tag.id, label))
+
+    expect(result.isError).toBe(true)
+    expect(await prisma.tag.count({ where: { id: tag.id } })).toBe(1)
+  })
+
+  it("refuses a tag carried by projects and lists them with their status", async () => {
+    const company = await seedCompany()
+    const tag = await seedTag({ slug: "rust", nameFr: "Rust" })
+    const archived = await seedProject(company.id, {
+      slug: "alpha",
+      titleFr: "Plateforme data",
+      status: "ARCHIVED",
+    })
+    const published = await seedProject(company.id, {
+      slug: "beta",
+      titleFr: "CRM freelance",
+      displayOrder: 2,
+    })
+    await prisma.projectTag.createMany({
+      data: [archived, published].map((project) => ({ projectId: project.id, tagId: tag.id })),
+    })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", tag.id, "Rust"))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('"Plateforme data" (ARCHIVED)')
+    expect(textOf(result)).toContain('"CRM freelance" (PUBLISHED)')
+    expect(textOf(result)).toContain("portfolio_update")
+    expect(await prisma.tag.count({ where: { id: tag.id } })).toBe(1)
+    expectNoInvalidation()
+  })
+
+  it("refuses a published project and tells to archive it first", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha", titleFr: "Plateforme data" })
+
+    const result = await call(
+      "portfolio_delete",
+      deleteArgs("project", project.id, "Plateforme data"),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe(
+      "This project is PUBLISHED: archive it first with portfolio_update (status ARCHIVED), then delete it.",
+    )
+    expect(await prisma.project.count({ where: { id: project.id } })).toBe(1)
+    expectNoInvalidation()
+  })
+
+  it("deletes an archived project, renumbers the next ones and reports the files removed", async () => {
+    const company = await seedCompany()
+    const alpha = await seedProject(company.id, {
+      slug: "alpha",
+      titleFr: "Plateforme data",
+      status: "ARCHIVED",
+      displayOrder: 1,
+      coverFilename: COVER,
+      caseStudyMarkdownFr: `![](/api/assets/${OWN_SHOT}) et ![](/api/assets/${SHARED_SHOT})`,
+    })
+    await seedProject(company.id, {
+      slug: "beta",
+      displayOrder: 2,
+      caseStudyMarkdownEn: `![](/api/assets/${SHARED_SHOT})`,
+    })
+    await seedProject(company.id, { slug: "gamma", displayOrder: 3 })
+
+    const result = await call(
+      "portfolio_delete",
+      deleteArgs("project", alpha.id, "Plateforme data"),
+    )
+
+    expect(deletedSchema.parse(jsonOf(result))).toEqual({
+      deleted: { entity: "project", id: alpha.id, label: "Plateforme data" },
+      cascade: [{ entity: "file", ids: [COVER, OWN_SHOT] }],
+    })
+    const remaining = await prisma.project.findMany({ orderBy: { displayOrder: "asc" } })
+    expect(remaining.map(({ slug, displayOrder }) => `${slug}:${displayOrder}`)).toEqual([
+      "beta:1",
+      "gamma:2",
+    ])
+    expect(r2.send).toHaveBeenCalledTimes(2)
+    expect(r2.send).not.toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-bucket", Key: SHARED_SHOT } }),
+    )
+    expectProjectsInvalidated()
+  })
+
+  it("renders an empty cascade for a draft project without files", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, {
+      slug: "alpha",
+      titleFr: "Plateforme data",
+      status: "DRAFT",
+    })
+
+    const result = await call(
+      "portfolio_delete",
+      deleteArgs("project", project.id, "Plateforme data"),
+    )
+
+    expect(deletedSchema.parse(jsonOf(result)).cascade).toEqual([])
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("refuses a label that differs from the record and renders the expected one", async () => {
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust" })
+
+    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "Go"))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toBe(
+      `The tag ${rust.id} is named "Rust", not "Go". Check the id with portfolio_search, then call portfolio_delete again with its exact name.`,
+    )
+    expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(1)
+    expectNoInvalidation()
+  })
+
+  it.each(["tag", "project"] as const)(
+    "answers an unknown %s id with a message that points to portfolio_search",
+    async (entity) => {
+      const result = await call("portfolio_delete", deleteArgs(entity, "missing", "Rust"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toBe(
+        `No ${entity} has this id. Call portfolio_search to find the right id, then call the tool again.`,
+      )
+      expectNoInvalidation()
+    },
+  )
+
+  it("refuses a call without label", async () => {
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust" })
+
+    const result = await call("portfolio_delete", { entity: "tag", id: rust.id })
+
+    expect(result.isError).toBe(true)
+    expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(1)
+  })
+
+  it("logs tag:deleted with the tag id", async () => {
+    const rust = await seedTag({ slug: "rust", nameFr: "Rust" })
+
+    await call("portfolio_delete", deleteArgs("tag", rust.id, "Rust"))
+
+    expect(childLog.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "tag:deleted", id: rust.id }),
+    )
+  })
+})
+
+describe("portfolio_upload", () => {
+  const uploadSchema = z.object({
+    uploadUrl: z.string(),
+    expiresAt: z.string(),
+    maxBytes: z.number(),
+    command: z.string(),
+  })
+
+  const CV_ARGS = { file: "cv-fr", contentType: "application/pdf", size: 2_000_000 }
+
+  const coverArgs = (id: string, overrides: Record<string, unknown> = {}) => ({
+    entity: "project",
+    id,
+    slot: "cover",
+    contentType: "image/png",
+    size: 1_000,
+    ...overrides,
+  })
+
+  const ticketCount = () => prisma.mcpUploadTicket.count()
+
+  it("issues a ticket for a fixed file and returns the address and the curl command", async () => {
+    const result = await call("portfolio_upload", CV_ARGS)
+
+    const issued = uploadSchema.parse(jsonOf(result))
+    expect(issued.uploadUrl).toMatch(
+      new RegExp(`^${env.NEXT_PUBLIC_SITE_URL}/?api/mcp/uploads/[A-Za-z0-9_-]{43}$`),
+    )
+    expect(issued.maxBytes).toBe(2_000_000)
+    expect(issued.command).toContain("--upload-file")
+    expect(issued.command).toContain(`"${issued.uploadUrl}"`)
+    expect(await prisma.mcpUploadTicket.findMany()).toEqual([
+      objectMatch({
+        domain: "portfolio",
+        target: { kind: "file", file: "cv-fr" },
+        contentType: "application/pdf",
+        maxBytes: 2_000_000,
+        keyId: "key-1",
+      }),
+    ])
+  })
+
+  it("issues a ticket for the cover of an existing project", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha" })
+
+    const result = await call("portfolio_upload", coverArgs(project.id))
+
+    expect(result.isError).not.toBe(true)
+    expect(await prisma.mcpUploadTicket.findMany()).toEqual([
+      objectMatch({
+        target: { kind: "record", entity: "project", id: project.id, slot: "cover" },
+      }),
+    ])
+  })
+
+  it("issues a ticket for a case study image with its name", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha" })
+
+    const result = await call(
+      "portfolio_upload",
+      coverArgs(project.id, { slot: "image", name: "Architecture" }),
+    )
+
+    expect(result.isError).not.toBe(true)
+    expect(await prisma.mcpUploadTicket.findMany()).toEqual([
+      objectMatch({
+        target: {
+          kind: "record",
+          entity: "project",
+          id: project.id,
+          slot: "image",
+          name: "Architecture",
+        },
+      }),
+    ])
+  })
+
+  it("logs the issue without the token", async () => {
+    const result = await call("portfolio_upload", CV_ARGS)
+
+    const { uploadUrl } = uploadSchema.parse(jsonOf(result))
+    const token = uploadUrl.split("/").at(-1) ?? ""
+    expect(childLog.info).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "mcp:upload_ticket_issued" }),
+    )
+    expect(JSON.stringify(childLog.info.mock.calls)).not.toContain(token)
+  })
+
+  it.each([
+    ["an unknown file", { ...CV_ARGS, file: "cv-de" }, "cv-fr"],
+    ["a type the file does not take", { ...CV_ARGS, contentType: "image/png" }, "application/pdf"],
+    ["a file given with an entity", { ...CV_ARGS, entity: "project" }, "not both"],
+    ["a size over the maximum", { ...CV_ARGS, size: MAX_ASSET_BYTES + 1 }, "size"],
+    ["a size of zero", { ...CV_ARGS, size: 0 }, "size"],
+    ["an SVG", { ...CV_ARGS, contentType: "image/svg+xml" }, "contentType"],
+    ["a call with neither file nor record", { contentType: "image/png", size: 10 }, "file"],
+    ["an empty file name", { ...CV_ARGS, file: "" }, "file"],
+    ["an inherited file name", { ...CV_ARGS, file: "constructor" }, "cv-fr"],
+    ["an inherited slot name", coverArgs("p1", { slot: "constructor" }), "cover"],
+    ["a slot named toString", coverArgs("p1", { slot: "toString" }), "cover"],
+    ["a slot named __proto__", coverArgs("p1", { slot: "__proto__" }), "cover"],
+  ])("refuses %s without issuing a ticket", async (_label, args, hint) => {
+    const result = await call("portfolio_upload", args)
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(hint)
+    expect(textOf(result)).not.toContain("internal error")
+    expect(await ticketCount()).toBe(0)
+    expect(childLog.error).not.toHaveBeenCalled()
+  })
+
+  it("refuses an unknown project and points to portfolio_search", async () => {
+    const result = await call("portfolio_upload", coverArgs("missing-project"))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("portfolio_search")
+    expect(await ticketCount()).toBe(0)
+  })
+
+  it("refuses a case study image without a name", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha" })
+
+    const result = await call("portfolio_upload", coverArgs(project.id, { slot: "image" }))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("name")
+    expect(await ticketCount()).toBe(0)
+  })
+
+  it("refuses a PDF on a project cover", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha" })
+
+    const result = await call(
+      "portfolio_upload",
+      coverArgs(project.id, { contentType: "application/pdf" }),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("image/png")
+    expect(await ticketCount()).toBe(0)
+  })
+
+  it("refuses an unknown slot", async () => {
+    const company = await seedCompany()
+    const project = await seedProject(company.id, { slug: "alpha" })
+
+    const result = await call("portfolio_upload", coverArgs(project.id, { slot: "banner" }))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("cover")
+    expect(await ticketCount()).toBe(0)
+  })
+
+  it("returns a retry instruction when the ticket cannot be saved", async () => {
+    vi.spyOn(prisma.mcpUploadTicket, "create").mockRejectedValueOnce(new Error("db down"))
+
+    const result = await call("portfolio_upload", CV_ARGS)
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("portfolio_upload")
+    expect(childLog.error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "mcp:upload_failed" }),
+    )
   })
 })
 
@@ -700,6 +1095,11 @@ describe("project entity", () => {
     [
       "a cover outside the project folders",
       { coverFilename: "freelance/crm/x.png" },
+      "coverFilename",
+    ],
+    [
+      "a cover that climbs out of the project folders",
+      { coverFilename: "projets/client/../../branding/portrait.jpg" },
       "coverFilename",
     ],
     ["an unknown company", { companyId: "missing-company" }, "crm_search"],

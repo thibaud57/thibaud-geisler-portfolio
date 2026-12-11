@@ -380,6 +380,8 @@ Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022
 
 Cloudflare R2 (cf. [ADR-011](adrs/011-stockage-assets.md)). Assets servis par deux routes API catch-all, jamais depuis `public/` (couplage au build, incompatible avec du contenu dynamique) : `/api/assets/[...path]` pour le bucket vitrine, `/admin/api/assets/[...path]` derrière la garde de session pour le bucket back-office. Buckets privés, aucun domaine public configuré : seules ces routes y accèdent, via le SDK S3, chacune avec le token de son bucket.
 
+Deux familles de cache sur `/api/assets` (cf. [ADR-011](adrs/011-stockage-assets.md)), selon la clé. Une clé fixe (`branding/`, `documents/cv/`), remplacée sur place, est servie `no-cache` avec l'`ETag` de R2 et un `304` sur `If-None-Match` : un visiteur de retour voit le nouveau CV sans attendre. Toute autre clé, dont le nom change avec le contenu, est servie `public, max-age=31536000, immutable`. L'espace admin n'écrase que les clés fixes.
+
 | Bucket | Racine | Contenu |
 |--------|--------|---------|
 | `portfolio-assets` (vitrine, servi sans authentification) | `projets/{client,personal}/<slug-projet>/` | Covers, captures, vidéos du projet, sous son propre slug |
@@ -542,7 +544,8 @@ Trois couches sur `/admin`. Le proxy Next.js oriente : sans cookie de session, r
 - **Rate limiting formulaire contact** : compteur IP in-memory simple dans la Server Action, décision d'implémentation, pas d'ADR dédié
 - **Rate limiting chatbot** (post-MVP) : décision architecturale à prendre (coût LLM en jeu), cf. [ADR-014](adrs/014-rate-limiting-chatbot.md)
 - **Route MCP** (`/api/mcp/<domaine>`) : une clé d'API `@better-auth/api-key` par usage, ses `permissions` limitées à ses domaines, jamais la session admin. La route refuse elle-même, avant le SDK : `Origin` étranger, rate limit par IP avant toute lecture en base, domaine inconnu, clé absente ou invalide, domaine hors des `permissions`. Le plugin borne en plus chaque clé. Seuils : [PRODUCTION.md § Rate Limiting](PRODUCTION.md#rate-limiting). Cf. [ADR-025](adrs/025-acces-agents-app.md)
-- **CORS** : aucune configuration. Les API routes servent des consommateurs de même origine, la route MCP des clients hors navigateur, dont l'origine est validée. À poser si un client navigateur tiers apparaît
+- **Route de dépôt** (`PUT /api/mcp/uploads/<jeton>`) : seconde étape de `<domaine>_upload`, sans clé d'API, hors du proxy : le jeton à usage unique de l'adresse est le seul justificatif. Ordre des contrôles, du moins coûteux au plus coûteux : `Origin`, rate limit par IP, `Content-Length` présent et dans `MAX_ASSET_BYTES` (le ticket reste intact jusque-là), consommation atomique du ticket, taille annoncée dans son maximum, lecture du corps en flux plafonné, type réel lu dans les octets (seul le contenu fait foi, jamais l'en-tête), puis écriture par la cible du domaine. Tout refus après la consommation brûle le ticket. Le jeton n'est jamais loggé, seul le `keyId` du ticket relie une ligne à sa clé. Seuils et statuts : [PRODUCTION.md § Taille des requêtes](PRODUCTION.md#taille-des-requêtes). Cf. [ADR-025](adrs/025-acces-agents-app.md)
+- **CORS** : aucune configuration. Les API routes servent des consommateurs de même origine, les routes MCP et de dépôt des clients hors navigateur, dont l'origine est validée. À poser si un client navigateur tiers apparaît
 - **Validation** : Zod sur toutes les entrées utilisateur (Server Actions + API routes)
 
 ### Protection Données

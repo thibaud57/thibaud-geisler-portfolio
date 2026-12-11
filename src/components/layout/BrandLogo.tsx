@@ -1,5 +1,5 @@
 import { ThemedImage } from "@/components/layout/ThemedImage"
-import { buildAssetUrl } from "@/lib/assets"
+import { buildAssetUrl, FIXED_ASSETS } from "@/lib/assets"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -14,8 +14,8 @@ const LOGO_CLASSES = "h-auto w-[140px] object-contain md:w-[200px]"
 export function BrandLogo({ className, preload }: Props) {
   return (
     <ThemedImage
-      lightSrc={buildAssetUrl("branding/logo-horizontal-light.png")}
-      darkSrc={buildAssetUrl("branding/logo-horizontal-dark.png")}
+      lightSrc={buildAssetUrl(FIXED_ASSETS["logo-light"])}
+      darkSrc={buildAssetUrl(FIXED_ASSETS["logo-dark"])}
       alt="Thibaud Geisler"
       width={256}
       height={23}

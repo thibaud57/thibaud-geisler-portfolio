@@ -80,6 +80,12 @@ describe("tools/list", () => {
 
     expect(CRM_ENTITY_NAMES.filter((entity) => !instructions.includes(entity))).toEqual([])
   })
+
+  it("announces no upload tool, the CRM having no upload target", () => {
+    const instructions = client().getInstructions() ?? ""
+
+    expect(instructions).not.toContain("upload")
+  })
 })
 
 describe("crm_search", () => {

@@ -465,7 +465,7 @@
                 },
                 "coverFilename": {
                   "default": null,
-                  "description": "Key of the cover image, starting with \"projets/client/\" or \"projets/personal/\". Uploading is done in the admin. null clears it.",
+                  "description": "Key of the cover image, starting with \"projets/client/\" or \"projets/personal/\". To set a new cover from a local file, call portfolio_upload with slot \"cover\" instead of writing a key. null clears it.",
                   "type": [
                     "string",
                     "null"
@@ -836,7 +836,7 @@
                   "description": "URL of the demo, http or https. null clears it."
                 },
                 "coverFilename": {
-                  "description": "Key of the cover image, starting with \"projets/client/\" or \"projets/personal/\". Uploading is done in the admin. null clears it.",
+                  "description": "Key of the cover image, starting with \"projets/client/\" or \"projets/personal/\". To set a new cover from a local file, call portfolio_upload with slot \"cover\" instead of writing a key. null clears it.",
                   "type": [
                     "string",
                     "null"
@@ -939,6 +939,104 @@
     },
     "annotations": {
       "idempotentHint": true
+    }
+  },
+  {
+    "name": "portfolio_delete",
+    "title": "Delete a portfolio record",
+    "description": "Delete a portfolio record for good. Call portfolio_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A tag is named by its French name, and refused when a project carries it (the answer lists those projects): detach it from each by portfolio_update first. A project is named by its French title, and a PUBLISHED one is refused: archive it first by portfolio_update (status ARCHIVED). The files of its cover and case studies that no other record references are deleted too, and listed in cascade. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "tag",
+            "project"
+          ],
+          "description": "Type of portfolio record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from portfolio_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "portfolio_upload",
+    "title": "Upload a file to the portfolio",
+    "description": "Upload a local file to the portfolio, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call portfolio_upload again. Only call it once the owner's proposal names the target and the local file. At most 8 MiB, png, jpeg, webp or pdf. Targets: { entity: \"project\", id, slot: \"cover\" } replaces the cover of the project (png, jpeg or webp) and deletes the previous one when no other record references it; a published project changes online at once. { entity: \"project\", id, slot: \"image\", name } adds an image (png, jpeg or webp) to the folder of the project and writes no field: name is a short label that becomes part of the file name, and the answer of the upload gives the path to cite in a case study with portfolio_update. { file } replaces a fixed file of the site, whose type its extension sets: cv-fr (pdf), cv-en (pdf), portrait (jpg), logo-light (png), logo-dark (png), favicon-light (png), favicon-dark (png).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Type of record that takes the file, with id and slot. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "description": "Id of the record. Get it from portfolio_search first. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slot": {
+          "description": "Which file of the record the upload replaces or adds. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "application/pdf"
+          ],
+          "description": "Type of the file you will send. The real content must match it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "description": "Size of the file in bytes, at most 8388608 (8 MiB)."
+        }
+      },
+      "required": [
+        "contentType",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
     }
   }
 ]

@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", async () => {
   const { mockPrismaClient } = await import("@/testing/prisma-mock")
   return {
     prisma: mockPrismaClient({
-      project: { update: vi.fn(), delete: vi.fn(), findMany: vi.fn(), count: vi.fn() },
+      project: { update: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     }),
   }
 })
@@ -18,6 +18,7 @@ vi.mock("@/server/portfolio/projects", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/portfolio/projects")>()),
   createProject: vi.fn(),
   updateProject: vi.fn(),
+  deleteProject: vi.fn(),
 }))
 
 import { revalidatePath, updateTag as updateCacheTag } from "next/cache"
@@ -28,6 +29,7 @@ import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
 import {
   createProject as createProjectRecord,
+  deleteProject as deleteProjectRecord,
   updateProject as updateProjectRecord,
 } from "@/server/portfolio/projects"
 import { fail, ok } from "@/server/result"
@@ -86,6 +88,9 @@ beforeEach(() => {
   vi.mocked(prisma.project.update).mockResolvedValue({} as never)
   vi.mocked(createProjectRecord).mockResolvedValue(ok(summary()))
   vi.mocked(updateProjectRecord).mockResolvedValue(ok(summary()))
+  vi.mocked(deleteProjectRecord).mockResolvedValue(
+    ok({ ...summary(), status: "DRAFT", removedFiles: [] }),
+  )
 })
 
 describe("createProject", () => {
@@ -332,49 +337,30 @@ describe.each([
 })
 
 describe("deleteProject", () => {
-  it("renumbers the remaining sequence inside the same transaction", async () => {
-    vi.mocked(prisma.project.delete).mockResolvedValueOnce({} as never)
-    vi.mocked(prisma.project.findMany).mockResolvedValue([
-      { id: "p-a", displayOrder: 1 },
-      { id: "p-c", displayOrder: 3 },
-    ] as never)
+  it("delegates the deletion to the domain and invalidates the caches", async () => {
+    const state = await deleteProject("p1")
 
-    await deleteProject("p-b")
-
-    expect(prisma.project.update).toHaveBeenCalledExactlyOnceWith({
-      where: { id: "p-c" },
-      data: { displayOrder: 2 },
-    })
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
-  })
-
-  it("invalidates the caches after deletion", async () => {
-    vi.mocked(prisma.project.delete).mockResolvedValueOnce({} as never)
-
-    await deleteProject("p1")
-
+    expect(state.ok).toBe(true)
+    expect(deleteProjectRecord).toHaveBeenCalledWith("p1")
     expectProjectsInvalidated()
   })
-})
 
-describe("project deleted since the screen loaded", () => {
-  it("answers a delete with success", async () => {
-    vi.mocked(prisma.project.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.project.count).mockResolvedValueOnce(0)
+  it("treats a project already deleted elsewhere as deleted and invalidates the caches", async () => {
+    vi.mocked(deleteProjectRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteProject("p1")
 
     expect(state.ok).toBe(true)
+    expectProjectsInvalidated()
   })
 
-  it("answers a delete with unknown_error when the renumbering failed and the project remains", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ id: "p2", displayOrder: 5 }] as never)
-    vi.mocked(prisma.project.update).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.project.count).mockResolvedValueOnce(1)
+  it("answers unknown_error when the domain throws", async () => {
+    vi.mocked(deleteProjectRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteProject("p1")
 
     expect(state.message).toBe("unknown_error")
+    expect(updateCacheTag).not.toHaveBeenCalled()
   })
 })
 
@@ -432,7 +418,7 @@ describe("session guard", () => {
       () => updateProject("p1", initialProjectFormState, buildFormData()),
       updateProjectRecord,
     ],
-    ["deleteProject", () => deleteProject("p1"), prisma.project.delete],
+    ["deleteProject", () => deleteProject("p1"), deleteProjectRecord],
     ["reorderProjects", () => reorderProjects(["p1"]), prisma.project.findMany],
   ])(
     "rejects a %s call without a session, before touching the domain or the database",

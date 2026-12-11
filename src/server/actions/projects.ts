@@ -14,6 +14,7 @@ import { createActionLogger, rowExists, stringField, stringValues } from "@/lib/
 import { fail, type DomainResult } from "@/server/result"
 import {
   createProject as createProjectRecord,
+  deleteProject as deleteProjectRecord,
   findAllProjectOrders,
   invalidateProjectCaches,
   renumberProjects,
@@ -168,20 +169,21 @@ export async function updateProject(
   )
 }
 
-export async function deleteProject(id: string): Promise<ProjectDeleteState> {
+export async function deleteProject(rawId: string): Promise<ProjectDeleteState> {
   await getCurrentUser()
+
+  const parsedId = projectIdSchema.safeParse(rawId)
+  // Un id invalide ne désigne aucun projet : même réponse idempotente qu'un projet déjà supprimé.
+  if (!parsedId.success) return { ok: true, errors: {}, message: null }
+  const id = parsedId.data
 
   return deleteEntity<ProjectDeleteState>({
     actionName: "deleteProject",
     events: { success: "project:deleted", failure: "project:delete_failed" },
     successLogFields: { id },
     exists: () => projectExists(id),
-    destroy: () =>
-      prisma.$transaction(async (tx) => {
-        await tx.project.delete({ where: { id } })
-        const orders = await findAllProjectOrders(tx.project)
-        await Promise.all(renumberProjects(tx.project, idsOf(orders), orders))
-      }),
+    // Seule erreur du domaine, `not_found` : projet déjà supprimé ailleurs, succès idempotent.
+    destroy: () => deleteProjectRecord(id),
     invalidateCaches: updateProjectCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

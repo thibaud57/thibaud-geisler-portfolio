@@ -2,9 +2,9 @@ import "server-only"
 
 import { revalidatePath } from "next/cache"
 
-import type { Prisma, TagKind } from "@/generated/prisma/client"
+import type { Prisma, ProjectStatus, TagKind } from "@/generated/prisma/client"
 import { ADMIN_TAGS_PATH } from "@/lib/admin/routes"
-import { tagIdSchema, type TagId } from "@/lib/ids"
+import { projectIdSchema, tagIdSchema, type ProjectId, type TagId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import {
@@ -16,7 +16,7 @@ import {
   type CurrentOrders,
 } from "@/lib/reorder"
 import type { TagInput } from "@/lib/schemas/tag"
-import { isRowGone, isSlugTaken, rowExists } from "@/lib/server-utils"
+import { isPrismaError, isRowGone, isSlugTaken, rowExists } from "@/lib/server-utils"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -29,6 +29,21 @@ export type TagPatch = Partial<TagWriteData>
 export interface TagSummary {
   id: TagId
   slug: string
+}
+
+export interface TagCarrier {
+  id: ProjectId
+  slug: string
+  titleFr: string
+  status: ProjectStatus
+}
+
+export type TagDeleteError = { code: "not_found" } | { code: "tag_in_use"; projects: TagCarrier[] }
+
+export interface DeletedTag {
+  id: TagId
+  slug: string
+  nameFr: string
 }
 
 type TagWriteResult = DomainResult<TagSummary, TagWriteError>
@@ -166,6 +181,41 @@ export async function updateTag(
     return await prisma.$transaction((tx) => writeUpdate(tx, id, patch, position, expectedVersion))
   } catch (err) {
     if (isSlugTaken(err)) return fail({ code: "slug_taken" })
+    if (await isRowGone(err, () => rowExists(prisma.tag, { id }))) {
+      return fail({ code: "not_found" })
+    }
+    throw err
+  }
+}
+
+async function findCarriers(tagId: TagId): Promise<TagCarrier[]> {
+  const projects = await prisma.project.findMany({
+    where: { tags: { some: { tagId } } },
+    select: { id: true, slug: true, titleFr: true, status: true },
+    orderBy: { slug: "asc" },
+  })
+  return projects.map((project) => ({ ...project, id: projectIdSchema.parse(project.id) }))
+}
+
+export async function deleteTag(id: TagId): Promise<DomainResult<DeletedTag, TagDeleteError>> {
+  // Lecture avant la transaction : un tag porté est refusé sans rien écrire.
+  const carriers = await findCarriers(id)
+  if (carriers.length > 0) return fail({ code: "tag_in_use", projects: carriers })
+
+  try {
+    // Transaction interactive (et non un tableau) : si la suppression échoue (P2003), aucune renumérotation n'est tentée.
+    const deleted = await prisma.$transaction(async (tx) => {
+      const row = await tx.tag.delete({ where: { id } })
+      const orders = await findCategoryOrders(row.kind, tx.tag)
+      await Promise.all(renumberTags(tx.tag, idsOf(orders), orders))
+      return row
+    })
+    return ok({ id, slug: deleted.slug, nameFr: deleted.nameFr })
+  } catch (err) {
+    // Un projet a pris le tag entre la lecture et la suppression : on rend les porteurs actuels.
+    if (isPrismaError(err, "P2003")) {
+      return fail({ code: "tag_in_use", projects: await findCarriers(id) })
+    }
     if (await isRowGone(err, () => rowExists(prisma.tag, { id }))) {
       return fail({ code: "not_found" })
     }

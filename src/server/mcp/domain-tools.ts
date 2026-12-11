@@ -5,16 +5,14 @@ import { z } from "zod"
 import { normalizeForSearch } from "@/lib/admin/search"
 import type { McpDomain } from "@/lib/mcp-domains"
 
-import type { RegisteredEntity, SearchHit, ToolDocs } from "./entity-definition"
+import { deleteLabelField } from "./delete-input"
+import type { RegisteredEntity, SearchHit, ToolDocs, ToolText } from "./entity-definition"
 import { mcpLoggerFor, type McpLogger } from "./logger"
 import { pageQueryShape } from "./query-page"
 import { guardTool, toolError, toolJson } from "./results"
 import { detailsSectionSchema } from "./update-input"
-
-interface ToolText {
-  title: string
-  description: string
-}
+import { uploadsOf } from "./upload/registry"
+import { registerUploadTool, uploadInputSchemaOf } from "./upload/upload-tool"
 
 export interface DomainToolTexts {
   recordNoun: string
@@ -26,6 +24,10 @@ export interface DomainToolTexts {
   query: ToolText
   create: ToolText
   update: ToolText
+  // Requis dès qu'une entité du domaine se supprime : sans lui, `_delete` n'a pas de consigne.
+  delete?: ToolText
+  // Requis dès que le domaine déclare des cibles de dépôt : sans lui, `_upload` n'a pas de consigne.
+  upload?: ToolText
 }
 
 export interface McpDomainConfig<E extends string> {
@@ -151,6 +153,37 @@ export function domainToolsOf<E extends string>(
     }),
   })
 
+  const deleters = new Map(
+    entities.flatMap((entry) =>
+      entry.delete ? [[entry.entity, entry.delete.bind(entry)] as const] : [],
+    ),
+  )
+  // Un domaine sans entité supprimable ne reçoit pas l'outil (son contrat reste inchangé).
+  const deleteTool = (() => {
+    if (deleters.size === 0) return null
+    if (!texts.delete) {
+      throw new Error(`The ${prefix} domain has deletable entities but no texts.delete`)
+    }
+    return {
+      texts: texts.delete,
+      inputSchema: z.strictObject({
+        entity: z.enum([...deleters.keys()]).describe(`Type of ${texts.recordNoun} to delete.`),
+        id: recordIdField,
+        label: deleteLabelField,
+      }),
+    }
+  })()
+
+  // Un domaine sans cible de dépôt ne reçoit pas l'outil (son contrat reste inchangé).
+  const uploads = uploadsOf(prefix)
+  if (uploads && !texts.upload) {
+    throw new Error(`The ${prefix} domain has upload targets but no texts.upload`)
+  }
+  const uploadTool =
+    uploads && texts.upload
+      ? { uploads, text: texts.upload, inputSchema: uploadInputSchemaOf(prefix) }
+      : null
+
   // Sans garde le SDK rend l'exception sans log ; le contexte loggué exclut la requête de recherche, qui peut porter un email.
   const guardRead = (
     ctx: ServerContext,
@@ -233,6 +266,25 @@ export function domainToolsOf<E extends string>(
       },
       (args, ctx) => byName[args.entity].update(args, { log: logger(ctx) }),
     )
+
+    if (deleteTool) {
+      server.registerTool(
+        `${prefix}_delete`,
+        {
+          title: deleteTool.texts.title,
+          description: deleteTool.texts.description,
+          inputSchema: deleteTool.inputSchema,
+          annotations: { destructiveHint: true },
+        },
+        (args, ctx) => {
+          const run = deleters.get(args.entity)
+          if (!run) throw new Error(`${args.entity} is not deletable`)
+          return run(args, { log: logger(ctx) })
+        },
+      )
+    }
+
+    if (uploadTool) registerUploadTool(server, { prefix, ...uploadTool, logger })
 
     domain.registerExtraTools?.(server, logger)
   }

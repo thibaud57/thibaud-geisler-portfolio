@@ -1,32 +1,36 @@
 "use server"
 
 import "server-only"
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
+import { DeleteObjectCommand, HeadObjectCommand, NotFound, type S3Client } from "@aws-sdk/client-s3"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { prisma } from "@/lib/prisma"
-import { adminR2, r2, R2_ADMIN_BUCKET, R2_BUCKET } from "@/lib/r2"
 import {
   buildAssetKey,
-  isAdminAssetKey,
   isHardcodedAssetKey,
+  isOverwritableAssetKey,
   MAX_ASSET_BYTES,
 } from "@/lib/asset-keys"
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
+import { putAsset, resolveBucket } from "@/server/assets/buckets"
 import { getContentType, validateAssetPath } from "@/server/assets/serve-asset"
 import { COMPANY_LOGO_FIELD, PROJECT_ASSET_REFERENCES } from "@/server/queries/assets"
 
 import { deleteEntity } from "./_support/shared"
 import { type AssetDeleteState, type AssetFormState } from "./assets.types"
 
-function resolveBucket(key: string): { client: typeof r2; bucket: string } {
-  return isAdminAssetKey(key)
-    ? { client: adminR2, bucket: R2_ADMIN_BUCKET }
-    : { client: r2, bucket: R2_BUCKET }
+async function keyExists(client: S3Client, bucket: string, key: string): Promise<boolean> {
+  try {
+    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+    return true
+  } catch (err) {
+    if (err instanceof NotFound) return false
+    throw err
+  }
 }
 
 export async function uploadAsset(
@@ -76,14 +80,13 @@ export async function uploadAsset(
     const { client, bucket } = resolveBucket(key)
 
     try {
-      await client.send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: key,
-          Body: Buffer.from(await file.arrayBuffer()),
-          ContentType: expectedType,
-        }),
-      )
+      // Un fichier remplacé sous le même nom resterait un an dans le cache des visiteurs : seules
+      // les clés servies sans ce cache (fixes, logos d'entreprise) s'écrasent.
+      if (!isOverwritableAssetKey(key) && (await keyExists(client, bucket, key))) {
+        return { ok: false, errors: {}, message: "file_exists" }
+      }
+
+      await putAsset(key, Buffer.from(await file.arrayBuffer()), expectedType)
       revalidatePath(ADMIN_ASSETS_PATH)
       log.info({ event: "asset:uploaded", key, size: file.size })
       return { ok: true, errors: {}, message: null }
