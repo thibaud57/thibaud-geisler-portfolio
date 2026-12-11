@@ -1,7 +1,7 @@
 ---
 name: quality-check
-description: Lance les vérifications qualité du code (lint, format, typecheck, tests, build, audit des dépendances). Appelle `just lint`, `just format` en cas d'échec de formatage, `just typecheck`, `just test` (ou granulaires `just test-unit`, `just test-integration`, `just test-watch`), `just build` pour vérifier que le bundle Next.js compile, et `just audit` pour les vulnérabilités des dépendances. À invoquer après modification de code, avant commit/PR, ou sur demande ("lance les tests", "check le code", "valide le build", "audit les deps").
-allowed-tools: Bash(just lint), Bash(just format), Bash(just typecheck), Bash(just test), Bash(just test-unit), Bash(just test-integration), Bash(just test-watch), Bash(just build), Bash(just audit)
+description: Lance les vérifications qualité du code (lint, format, typecheck, tests, build, audit des dépendances). Appelle `just lint`, `just lint-workflows` pour les seuls workflows GitHub Actions, `just format` en cas d'échec de formatage, `just typecheck`, `just test` (ou granulaires `just test-unit`, `just test-integration`, `just test-watch`), `just build` pour vérifier que le bundle Next.js compile, et `just audit` pour les vulnérabilités des dépendances. À invoquer après modification de code, avant commit/PR, ou sur demande ("lance les tests", "check le code", "valide le build", "audit les deps").
+allowed-tools: Bash(just lint), Bash(just lint-workflows), Bash(just format), Bash(just typecheck), Bash(just test), Bash(just test-unit), Bash(just test-integration), Bash(just test-watch), Bash(just build), Bash(just audit)
 ---
 
 # quality-check - Vérifications qualité
@@ -10,7 +10,7 @@ Ta mission est de lancer les vérifications qualité du projet et reporter les r
 
 ## Input
 
-Optionnel : l'utilisateur peut préciser quel check (`lint`, `format`, `typecheck`, `test`, `test-unit`, `test-integration`, `test-watch`, `build`, `audit`). Sinon, enchaîner les 3 principaux (`lint` + `typecheck` + `test`). `format`, `build` et `audit` ne font PAS partie du workflow par défaut : à lancer à la demande ou avant PR sur `main`.
+Optionnel : l'utilisateur peut préciser quel check (`lint`, `lint-workflows`, `format`, `typecheck`, `test`, `test-unit`, `test-integration`, `test-watch`, `build`, `audit`). Sinon, enchaîner les 3 principaux (`lint` + `typecheck` + `test`). `format`, `build` et `audit` ne font PAS partie du workflow par défaut : à lancer à la demande ou avant PR sur `main`.
 
 ## Workflow
 
@@ -27,6 +27,7 @@ Stopper au premier échec, afficher l'erreur brute sans troncature.
 | Commande | Recette |
 |---|---|
 | lint | `just lint` (ESLint, Prettier en vérification, `prisma validate`, `actionlint`, zizmor ; ne corrige rien) |
+| lint-workflows | `just lint-workflows` (`actionlint` puis zizmor sur `.github/`, déjà inclus dans `lint`) |
 | format | `just format` (Prettier et `prisma format` réécrivent, à lancer si `lint` échoue sur le formatage) |
 | typecheck | `just typecheck` |
 | test | `just test` |
