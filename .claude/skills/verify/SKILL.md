@@ -35,12 +35,13 @@ Les scénarios de `verify-all` pilotent l'app lancée de l'extérieur : tous par
 ## Lancer
 
 ```bash
-just db     # Postgres et migrations de portfolio_dev
-just dev    # serveur en fond, rend la main quand le port répond et annonce son log
+just db       # Postgres et migrations de portfolio_dev
+just db-seed  # base neuve : données de dev fictives (sans effet si déjà semée)
+just dev      # serveur en fond, rend la main quand le port répond et annonce son log
 just logs   # dernières lignes du log (`-f` pour suivre)
 ```
 
-- **Prérequis** : `.env` complet et jamais lu, conteneur Postgres `healthy` (`docker ps`). Pour l'espace admin, le compte admin s'est déjà connecté une fois par Google. Pour les scénarios : Chrome installé sur le poste, ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os) ; ils lisent la base par `DATABASE_URL`, exportée par `just`. Données de la base de dev que les scénarios lisent sans les créer : `visiteur-projets` un projet client et un projet personnel publiés, `referencement` et `agents-portfolio` un projet publié, `visiteur-cv` le CV dans le bucket de dev
+- **Prérequis** : `.env` complet et jamais lu, conteneur Postgres `healthy` (`docker ps`). Pour l'espace admin, un compte portant `ADMIN_EMAIL` : celui de la première connexion Google, ou celui de `just db-seed` sur une base neuve. Pour les scénarios : Chrome installé sur le poste, ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os) ; ils lisent la base par `DATABASE_URL`, exportée par `just`. Données de la base de dev que les scénarios lisent sans les créer, fournies par `just db-seed` sauf le CV : `visiteur-projets` un projet client et un projet personnel publiés, `referencement` et `agents-portfolio` un projet publié, `visiteur-cv` le CV dans le bucket de dev
 - **Prêt quand** : `just dev` a rendu la main, puis `http://localhost:3000/fr` répond 200. La première page compile à la demande, compter une minute. `just dev` échoue, log à l'appui, si le port est tenu par un autre process ou si le serveur s'arrête au démarrage
 - **Arrêt** : `just stop`
 - **Isolation** : navigateur vierge, log dans un dossier temporaire, entités de test sous un préfixe propre au passage

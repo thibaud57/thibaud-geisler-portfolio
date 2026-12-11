@@ -218,7 +218,13 @@ db:
 db-migrate LABEL:
     pnpm prisma migrate dev --name {{ LABEL }}
 
-# Réinitialise la DB de dev (drop + recreate + migrate, sans données : just db-restore ensuite)
+# Remplit une base neuve de données de dev fictives (refuse une base qui porte déjà des projets)
+[group('db')]
+db-seed:
+    # react-server : même raison que dev-login (server-only)
+    pnpm exec tsx --conditions=react-server prisma/seed.ts
+
+# Réinitialise la DB de dev (drop + recreate + migrate, sans données : just db-seed ou just db-restore ensuite)
 [confirm('Cela va DROP la DB de dev. Continuer ?')]
 [group('db')]
 db-reset:
