@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type ReactNode } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import {
@@ -40,6 +40,14 @@ export interface TableCardColumn<T> {
   rowActions?: true
 }
 
+// Pagination pilotée par l'appelant (useFacetedSearch) : elle revient à la page 1 quand la recherche ou un filtre change.
+interface CardTablePagination {
+  page: number
+  onPageChange: (page: number) => void
+  rowsPerPage: number
+  onRowsPerPageChange: (rowsPerPage: number) => void
+}
+
 export interface TableCardProps<T> {
   title: string
   description?: string
@@ -53,6 +61,8 @@ export interface TableCardProps<T> {
   // Nom qui identifie la ligne : l'arrêt clavier que crée `onRowClick` l'annonce au lecteur d'écran.
   rowLabel?: (row: T) => string
   empty: EmptyStateContent
+  // Omise : la table garde sa propre page et son propre nombre de lignes.
+  pagination?: CardTablePagination
 }
 
 type CardTableProps<T> = Omit<TableCardProps<T>, "title" | "description" | "action"> & {
@@ -89,14 +99,28 @@ export function CardTable<T>({
   onRowClick,
   rowLabel,
   empty,
+  pagination,
 }: CardTableProps<T>) {
-  const [page, setPage] = useState(1)
-  const [rowsPerPage, setRowsPerPage] = useState<number>(DEFAULT_PAGE_SIZE)
+  const [ownPage, setOwnPage] = useState(1)
+  const [ownRowsPerPage, setOwnRowsPerPage] = useState<number>(DEFAULT_PAGE_SIZE)
+  const page = pagination?.page ?? ownPage
+  const setPage = pagination?.onPageChange ?? setOwnPage
+  const rowsPerPage = pagination?.rowsPerPage ?? ownRowsPerPage
+  const setRowsPerPage = pagination?.onRowsPerPageChange ?? setOwnRowsPerPage
 
   const { currentPage, pageCount, pageItems } = paginate(rows, page, rowsPerPage)
   // Une page devenue hors limite (ligne supprimée) se corrige pendant le rendu : un effet
-  // afficherait d'abord une tranche vide.
-  if (page > pageCount) setPage(pageCount)
+  // afficherait d'abord une tranche vide. Pilotée, la page appartient au parent : mettre son état à
+  // jour en plein rendu de la table est interdit, `paginate` borne déjà la page affichée et un effet
+  // ramène la page du parent.
+  if (!pagination && page > pageCount) setPage(pageCount)
+
+  const controlledPage = pagination?.page
+  const onControlledPageChange = pagination?.onPageChange
+  useEffect(() => {
+    if (controlledPage !== undefined && controlledPage > pageCount)
+      onControlledPageChange?.(pageCount)
+  }, [controlledPage, pageCount, onControlledPageChange])
 
   const showPagination = pageCount > 1 || rows.length > DEFAULT_PAGE_SIZE
   // Somme des largeurs de colonnes : en dessous, la table défile horizontalement.
@@ -171,7 +195,8 @@ export function CardTable<T>({
           rowsPerPage={rowsPerPage}
           onRowsPerPageChange={(next) => {
             setRowsPerPage(next)
-            setPage(1)
+            // Le hook partagé remet déjà la page à 1 ; la pagination propre à la table doit le faire elle-même.
+            if (!pagination) setPage(1)
           }}
         />
       ) : null}

@@ -65,7 +65,7 @@ beforeEach(async () => {
 })
 
 describe("createWorkstream", () => {
-  it("creates a backlog workstream with the details template", async () => {
+  it("creates a backlog workstream without details when the form leaves them empty", async () => {
     const opportunityId = await seedAcceptedOpportunity()
 
     const result = await createWorkstream(opportunityId, workstreamInput(), TODAY)
@@ -75,7 +75,7 @@ describe("createWorkstream", () => {
     expect(stored).toMatchObject({
       opportunityId,
       status: "BACKLOG",
-      details: WORKSTREAM_DETAILS_TEMPLATE,
+      details: null,
       takenOn: TODAY,
     })
   })
@@ -188,9 +188,13 @@ describe("setWorkstreamStatus", () => {
 })
 
 describe("replaceWorkstreamDetailsSection", () => {
-  it("replaces a section of a workstream created without details", async () => {
+  it("replaces a section of a workstream created with the details template", async () => {
     const opportunityId = await seedAcceptedOpportunity()
-    const created = await createWorkstream(opportunityId, workstreamInput(), TODAY)
+    const created = await createWorkstream(
+      opportunityId,
+      workstreamInput({ details: WORKSTREAM_DETAILS_TEMPLATE }),
+      TODAY,
+    )
     if (!created.ok) throw new Error("creation failed")
 
     const result = await replaceWorkstreamDetailsSection(created.value.id, {

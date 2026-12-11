@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { sizeLabel } from "@/lib/accepted-files"
+
 const MIB = 1024 * 1024
 
 // Contrat de `POST /attachments` d'agent-os, qui refuse aussi au-delà : le contrôle d'ici évite un envoi perdu
@@ -69,14 +71,6 @@ export function checkAttachments<F extends { name: string; size: number }>(
     { accepted: alreadyAttached, checked: [] },
   ).checked
 }
-
-const KIB = 1024
-const sizeFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 })
-
-const sizeLabel = (bytes: number): string =>
-  bytes < KIB * KIB
-    ? `${Math.max(1, Math.round(bytes / KIB))} Ko`
-    : `${sizeFormat.format(bytes / (KIB * KIB))} Mo`
 
 /** Description d'une pièce : format et taille, « PDF · 1,2 Mo ». */
 export const attachmentDescriptionOf = (file: { name: string; size: number }): string =>

@@ -1,9 +1,32 @@
+import {
+  Blocks,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  CircleDashed,
+  CircleDot,
+  CirclePause,
+  CircleX,
+  Code,
+  HeartHandshake,
+  LifeBuoy,
+  Package,
+  Presentation,
+  ScanSearch,
+  Server,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
+  Target,
+} from "lucide-react"
+
 import type {
   DeliverableStatus,
   WorkstreamPriority,
   WorkstreamStatus,
   WorkstreamType,
 } from "@/generated/prisma/client"
+import type { IconComponent } from "@/lib/icons"
 import { dayInPeriod, type PhasePeriod } from "@/lib/missions/phases"
 
 export const WORKSTREAM_STATUS_LABELS: Record<WorkstreamStatus, string> = {
@@ -37,6 +60,87 @@ export const DELIVERABLE_STATUS_LABELS: Record<DeliverableStatus, string> = {
   EN_COURS: "En cours",
   EN_PAUSE: "En pause",
   FAIT: "Fait",
+}
+
+// Un même mot pour la colonne, la vue détail et le formulaire.
+export const WORKSTREAM_FIELD_LABELS = {
+  title: "Titre",
+  status: "Statut",
+  priority: "Priorité",
+  types: "Type",
+  estimatedDays: "Estimation",
+  takenOn: "Prise en charge",
+  details: "Détails",
+  tasks: "Tâches",
+  deliverables: "Livrables",
+  openPoints: "Points ouverts",
+  notes: "Notes",
+  actions: "Actions",
+} as const
+
+// Le formulaire précise l'unité que la colonne et la vue détail portent dans leurs valeurs (« 8 j »).
+export const WORKSTREAM_ESTIMATE_FORM_LABEL = `${WORKSTREAM_FIELD_LABELS.estimatedDays} (j)`
+
+export const WORKSTREAM_STATUS_ICONS: Record<WorkstreamStatus, IconComponent | null> = {
+  BACKLOG: CircleDot,
+  EN_COURS: CircleDashed,
+  FAIT: CircleCheck,
+  EN_PAUSE: CirclePause,
+  ABANDONNE: CircleX,
+}
+
+export const WORKSTREAM_PRIORITY_ICONS: Record<WorkstreamPriority, IconComponent | null> = {
+  HAUTE: SignalHigh,
+  MOYENNE: SignalMedium,
+  BASSE: SignalLow,
+}
+
+export const WORKSTREAM_TYPE_ICONS: Record<WorkstreamType, IconComponent | null> = {
+  ANALYSE: ScanSearch,
+  ARCHITECTURE: Blocks,
+  DEVELOPPEMENT: Code,
+  CADRAGE: Target,
+  MENTORAT: HeartHandshake,
+  OFFRES: Package,
+  FORMATION: Presentation,
+  SUPPORT: LifeBuoy,
+  INFRA: Server,
+}
+
+export const DELIVERABLE_STATUS_ICONS: Record<DeliverableStatus, IconComponent | null> = {
+  PREVU: Circle,
+  EN_COURS: CircleDashed,
+  EN_PAUSE: CirclePause,
+  FAIT: CircleCheck,
+}
+
+export const OPEN_POINT_ICON = CircleAlert
+export const RESOLVED_POINT_ICON = CircleCheck
+
+type WorkstreamTone = "muted" | "info" | "success" | "warning" | "destructive"
+
+export const WORKSTREAM_STATUS_TONES: Record<WorkstreamStatus, WorkstreamTone> = {
+  BACKLOG: "muted",
+  EN_COURS: "info",
+  FAIT: "success",
+  EN_PAUSE: "warning",
+  ABANDONNE: "destructive",
+}
+
+export const DELIVERABLE_STATUS_TONES: Record<DeliverableStatus, WorkstreamTone> = {
+  PREVU: "muted",
+  EN_COURS: "info",
+  EN_PAUSE: "warning",
+  FAIT: "success",
+}
+
+// Le token colore le glyphe seul (docs/DESIGN.md § Icônes).
+export const TONE_TEXT_CLASS: Record<WorkstreamTone, string> = {
+  muted: "text-muted-foreground",
+  info: "text-info",
+  success: "text-success",
+  warning: "text-warning",
+  destructive: "text-destructive",
 }
 
 // Titres seuls, deux lignes vides entre eux : le propriétaire remplit le corps depuis l'éditeur.

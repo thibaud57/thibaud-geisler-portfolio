@@ -24,6 +24,7 @@ const SCENARIOS = [
   "opportunites-entretiens",
   "opportunite-acceptee",
   "suivi-mission",
+  "chantiers-mission",
   "signaux",
   "contacts",
   "opposition",

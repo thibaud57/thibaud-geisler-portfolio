@@ -2,6 +2,7 @@ import { ContractDocumentsCard } from "@/components/features/admin/missions/Cont
 import { MissionFacts } from "@/components/features/admin/missions/MissionFacts"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
 import { PhasesCard } from "@/components/features/admin/missions/PhasesCard"
+import { WorkstreamsCard } from "@/components/features/admin/missions/workstreams/WorkstreamsCard"
 import { AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { firstParam } from "@/lib/admin/search-params"
 import { missionPagePath } from "@/lib/admin/routes"
@@ -13,14 +14,16 @@ import {
   displayedDailyRate,
   missionHeaderProps,
   referencePhaseOf,
+  viaLabel,
 } from "@/lib/missions/mission-view"
 import { proposedContractorIdOf } from "@/lib/missions/missions"
 import { loadMissionPage } from "@/server/missions/mission-page"
 import { findCompanyOptions } from "@/server/queries/companies"
 import { findContractDocumentOptionsForAdmin } from "@/server/queries/missions"
+import { findMissionWorkstreamDetailsForAdmin } from "@/server/queries/workstreams"
 
-// En-tête, tuiles de faits, card.
-const MISSION_PAGE_SKELETON: readonly string[] = ["h-12", "h-16", "h-64"]
+// En-tête, tuiles de faits, cards Phases, Chantiers et Pièces.
+const MISSION_PAGE_SKELETON: readonly string[] = ["h-12", "h-16", "h-64", "h-64", "h-64"]
 
 async function MissionSection({
   companyId,
@@ -38,6 +41,8 @@ async function MissionSection({
   ])
   const today = zonedToday(now)
   const { mission } = page
+  // Dépend de la mission choisie par `loadMissionPage` : lu après elle.
+  const workstreams = await findMissionWorkstreamDetailsForAdmin(mission.id)
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,6 +66,12 @@ async function MissionSection({
         phases={mission.phases}
         documents={documents}
         companies={companies}
+      />
+      <WorkstreamsCard
+        clientName={page.client.name}
+        via={viaLabel(mission)}
+        opportunityId={mission.id}
+        workstreams={workstreams}
       />
       <ContractDocumentsCard
         documents={mission.documents}

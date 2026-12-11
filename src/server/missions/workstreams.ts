@@ -2,7 +2,6 @@ import "server-only"
 
 import type { Prisma, WorkstreamStatus } from "@/generated/prisma/client"
 import { workstreamIdSchema, type OpportunityId, type WorkstreamId } from "@/lib/ids"
-import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { WorkstreamInput } from "@/lib/schemas/workstream"
@@ -38,7 +37,6 @@ export async function createWorkstream(
       data: {
         ...input,
         takenOn: input.takenOn ?? today,
-        details: input.details ?? WORKSTREAM_DETAILS_TEMPLATE,
         opportunityId,
       },
       select: { id: true },

@@ -1,0 +1,274 @@
+// Parcours des chantiers d'une mission : sur la page d'un client actif (mission acceptée, phase du jour), on crée un chantier
+// (priorité Haute, types Architecture et Développement, gabarit des détails), on le glisse de Backlog à En cours sur le board,
+// puis dans son détail on ajoute deux tâches dont une cochée, on ajoute un livrable qu'on fait avancer et auquel on dépose un
+// fichier (un zip est refusé), on ouvre un point et on le résout avec sa phrase. Enfin on supprime le chantier : son livrable
+// part avec lui (et son objet du bucket R2 de dev, par l'app). Tout porte le préfixe du passage.
+
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+
+import {
+  BASE, dayFromNow, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+} from "./_common.mjs"
+
+const prefix = runPrefix()
+const names = {
+  client: `Acme ${prefix}`,
+  esn: `Globex ${prefix}`,
+  opportunity: `${prefix} mission`,
+  seedPhase: `${prefix} BDC T1`,
+  workstream: `${prefix} Refonte du moteur de recherche`,
+  taskA: "Brancher la file d'événements",
+  taskB: "Mesurer la charge",
+  deliverable: "Rapport de charge",
+  openPoint: "Accès à l'environnement de préproduction",
+  resolution: "Accès ouvert par l'équipe infra de Globex",
+  pptx: `${prefix}-rapport.pptx`,
+  zip: `${prefix}-archive.zip`,
+}
+// Ids lisibles sous le préfixe : le client se retrouve par son id dans l'adresse de sa page
+const ids = { client: `${prefix}-acme`, esn: `${prefix}-globex`, opportunity: `${prefix}-mission` }
+
+// Octets fictifs sous l'extension voulue : la route décide du type par l'extension
+const files = mkdtempSync(join(tmpdir(), "portfolio-verify-"))
+const pptxPath = join(files, names.pptx)
+const zipPath = join(files, names.zip)
+writeFileSync(pptxPath, Buffer.from("PK\x03\x04 diaporama fictif\n", "latin1"))
+writeFileSync(zipPath, Buffer.from("PK\x03\x04 archive fictive\n", "latin1"))
+
+const session = await openAdmin({ timeout: 60_000 })
+const { page, context, errors, screens } = session
+const state = { id: "", fileHref: "" }
+
+const workstreamRow = () => screens.rows().filter({ hasText: names.workstream })
+// La modale du détail : la saisie d'un popover ou le formulaire ne portent pas le titre du chantier
+const detail = () => page.locator('[role="dialog"][data-state="open"]').filter({ hasText: names.workstream }).first()
+const deliverableRow = () => detail().locator("li").filter({ hasText: names.deliverable })
+const workstreamCount = () => Number(one(`select count(*) from freelance."Workstream" where title = '${names.workstream}'`))
+const deliverableCount = () => Number(one(`select count(*) from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`))
+const rowText = async () => ((await workstreamRow().textContent()) ?? "").replace(/\s+/g, " ")
+
+async function openMission(query = "") {
+  await screens.goto(`/admin/missions/${ids.client}${query}`)
+  await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+  // Hydratation avant le premier clic
+  await page.waitForTimeout(1500)
+}
+
+const openDetail = async () => {
+  await openMission(`?detail=${state.id}`)
+  await detail().waitFor()
+}
+
+const showBoard = () => page.getByRole("tab", { name: "Board" }).click()
+
+// Ajoute un élément par la saisie du pied de bloc : Entrée valide
+async function addItem(label, text) {
+  const field = detail().getByRole("textbox", { name: label, exact: true })
+  await field.fill(text)
+  await field.press("Enter")
+}
+
+async function confirmDelete() {
+  await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
+}
+
+// Supprime le chantier du passage par la ligne de la table, jusqu'au toast de confirmation
+async function deleteWorkstream() {
+  await workstreamRow().getByRole("button", { name: `Supprimer ${names.workstream}` }).click()
+  await confirmDelete()
+  await screens.toasts().filter({ hasText: "Chantier supprimé" }).first().waitFor()
+}
+
+// Sélecteur natif du livrable : le menu « … » déclenche le clic sur le champ fichier caché
+async function dropFile(path) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    (async () => {
+      await deliverableRow().getByRole("button", { name: `Actions de ${names.deliverable}` }).click()
+      await page.getByRole("menuitem", { name: "Déposer un fichier" }).click()
+    })(),
+  ])
+  await chooser.setFiles(path)
+}
+
+await play(
+  "chantiers-mission",
+  [
+    ["préparation", async (report) => {
+      const today = isoDay(dayFromNow(0))
+      sql(`
+        insert into freelance."Company" (id, slug, name, types, sectors, "updatedAt")
+          values ('${ids.client}', '${prefix}-acme', '${names.client}', '{CLIENT_FINAL}', '{}', now()),
+                 ('${ids.esn}', '${prefix}-globex', '${names.esn}', '{ESN_RECRUTEMENT}', '{}', now());
+        insert into freelance."Opportunity" (id, title, status, "clientId", "intermediaryId", "updatedAt")
+          values ('${ids.opportunity}', '${names.opportunity}', 'ACCEPTEE', '${ids.client}', '${ids.esn}', now());
+        insert into freelance."MissionPhase" (id, label, "startDate", "endDate", "dailyRate", "soldDays", "opportunityId", "contractorId", "updatedAt")
+          values ('${prefix}-phase', '${names.seedPhase}', '${isoDay(dayFromNow(-10))}', '${isoDay(dayFromNow(20))}', 600, 40,
+                  '${ids.opportunity}', '${ids.esn}', now());
+      `)
+      const seeded = one(`select count(*) from freelance."MissionPhase" where "opportunityId" = '${ids.opportunity}'`)
+      report.check(seeded === "1", "client, ESN, opportunité acceptée et phase du jour semés", `${names.client} via ${names.esn}, ${today}`)
+    }],
+    ["création", async (report) => {
+      await openMission()
+      await page.getByRole("button", { name: "Nouveau chantier" }).click()
+      // Par son titre : `dialog()` vise la dernière couche ouverte, la liste du combobox « Type » prendrait sa place
+      const form = page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: "Nouveau chantier" }) })
+      await form.getByRole("textbox", { name: "Titre", exact: true }).fill(names.workstream)
+      await screens.choose(form, "Priorité", "Haute")
+      await form.getByRole("combobox", { name: "Type", exact: true }).click()
+      await page.getByRole("option", { name: "Architecture" }).click()
+      await page.getByRole("option", { name: "Développement" }).click()
+      // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
+      await form.getByRole("heading").first().click()
+      await form.getByRole("spinbutton", { name: "Estimation (j)", exact: true }).fill("8")
+      await screens.save(form)
+      await screens.toasts().filter({ hasText: "Chantier créé" }).first().waitFor()
+      await form.waitFor({ state: "hidden" })
+      await workstreamRow().waitFor()
+      state.id = one(`select id from freelance."Workstream" where title = '${names.workstream}'`)
+      const saved = one(
+        `select status || '|' || priority || '|' || "estimatedDays" || '|' || array_to_string(array(select t from unnest(types) t order by t), ',')
+           from freelance."Workstream" where id = '${state.id}'`,
+      )
+      report.check(
+        saved === "BACKLOG|HAUTE|8|ARCHITECTURE,DEVELOPPEMENT",
+        "le chantier est créé en Backlog, priorité Haute, types Architecture et Développement, estimation 8",
+        saved,
+      )
+      const row = await rowText()
+      report.check(/Backlog/.test(row) && /0\/0/.test(row), "la table le montre en Backlog avec « 0/0 » tâches", row.slice(0, 160))
+      await openDetail()
+      const template = (await detail().getByRole("heading", { name: /Contexte/ }).count()) + (await detail().getByRole("heading", { name: /Ressources/ }).count())
+      report.check(template === 2, "son détail montre les titres du gabarit : Contexte et Ressources", `${template} titre(s) sur 2`)
+    }],
+    ["board", async (report) => {
+      await openMission()
+      await showBoard()
+      await screens.dragCard(names.workstream, "EN_COURS")
+      await screens.toasts().filter({ hasText: "Chantier déplacé" }).first().waitFor()
+      const saved = await screens.eventually(() => one(`select status from freelance."Workstream" where id = '${state.id}'`) === "EN_COURS")
+      report.check(saved, "glissé de Backlog à En cours : toast « Chantier déplacé », statut enregistré", one(`select status from freelance."Workstream" where id = '${state.id}'`))
+      await openMission()
+      await showBoard()
+      await screens.column("EN_COURS").getByText(names.workstream).waitFor()
+      const inBacklog = await screens.column("BACKLOG").getByText(names.workstream).count()
+      report.check(inBacklog === 0, "après rechargement, la carte reste dans la colonne En cours", `${inBacklog} carte(s) en Backlog`)
+    }],
+    ["tâches", async (report) => {
+      await openDetail()
+      await addItem("Nouvelle tâche", names.taskA)
+      await detail().getByRole("checkbox", { name: names.taskA }).waitFor()
+      await addItem("Nouvelle tâche", names.taskB)
+      await detail().getByRole("checkbox", { name: names.taskB }).waitFor()
+      await detail().getByRole("checkbox", { name: names.taskA }).check()
+      const saved = await screens.eventually(() => one(`select count(*) from freelance."WorkstreamTask" where "workstreamId" = '${state.id}' and "doneOn" is not null`) === "1")
+      const decoration = await detail().locator("label", { hasText: names.taskA }).evaluate((label) => getComputedStyle(label).textDecorationLine)
+      report.check(saved && decoration.includes("line-through"), "deux tâches ajoutées, la première cochée : libellé barré, fait enregistré", decoration)
+      const counter = detail().getByText(/1 sur 2/).first()
+      await counter.waitFor()
+      const counterText = ((await counter.textContent()) ?? "").replace(/\s+/g, " ").trim()
+      report.check(/\b1 sur 2\b/.test(counterText), "le compteur de la section Tâches dit « 1 sur 2 »", counterText)
+      await openMission()
+      const row = await rowText()
+      report.check(/1\/2/.test(row), "la colonne Tâches de la table dit « 1/2 »", row.slice(0, 160))
+    }],
+    ["livrable", async (report) => {
+      await openDetail()
+      await addItem("Nouveau livrable", names.deliverable)
+      await deliverableRow().waitFor()
+      await deliverableRow().getByRole("button", { name: /^Passer à/ }).click()
+      const advanced = await screens.eventually(() => one(`select status from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`) === "EN_COURS")
+      report.check(advanced, "la pastille du livrable le fait passer de Prévu à En cours", one(`select status from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`))
+      await dropFile(pptxPath)
+      const chip = deliverableRow().getByRole("link", { name: new RegExp(names.pptx) })
+      await chip.waitFor()
+      state.fileHref = (await chip.getAttribute("href")) ?? ""
+      const response = await context.request.get(`${BASE}${state.fileHref}`)
+      report.check(response.status() === 200, "le fichier déposé s'affiche dans la puce de l'emplacement et se télécharge", `${response.status()} ${state.fileHref}`)
+      await dropFile(zipPath)
+      await screens.toasts().filter({ hasText: "Format refusé" }).first().waitFor()
+      const kept = one(`select "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
+      report.check(kept === names.pptx, "un fichier zip est refusé avec le message des formats, le livrable garde son fichier", kept)
+    }],
+    ["point ouvert", async (report) => {
+      await openDetail()
+      await addItem("Nouveau point", names.openPoint)
+      await detail().locator("li").filter({ hasText: names.openPoint }).waitFor()
+      // Rechargement : la pastille de la table lit la base, pas l'état du détail
+      await openMission()
+      const before = await rowText()
+      report.check(/1\s*point ouvert/.test(before), "la table montre la pastille d'un point ouvert", before.slice(0, 160))
+      await openDetail()
+      await detail().locator("li").filter({ hasText: names.openPoint }).getByRole("button", { name: "Résoudre", exact: true }).click()
+      const resolution = page.getByRole("textbox", { name: "Résolution (facultatif)" })
+      await resolution.fill(names.resolution)
+      await page
+        .locator('[role="dialog"][data-state="open"]')
+        .filter({ has: resolution })
+        .getByRole("button", { name: "Résoudre", exact: true })
+        .click()
+      await screens.toasts().filter({ hasText: "Point résolu" }).first().waitFor()
+      await detail().getByRole("button", { name: /1 résolu/ }).click()
+      await detail().getByText(names.resolution).waitFor()
+      const stillOpen = await detail().getByRole("button", { name: "Résoudre", exact: true }).count()
+      const saved = one(`select resolution from freelance."WorkstreamOpenPoint" where "workstreamId" = '${state.id}' and "resolvedOn" is not null`)
+      report.check(
+        stillOpen === 0 && saved === names.resolution,
+        "le point résolu quitte les ouverts et apparaît dans l'historique « 1 résolu » avec sa résolution",
+        saved,
+      )
+      await openMission()
+      const after = await rowText()
+      report.check(!/point/.test(after), "la pastille des points ouverts a disparu de la table", after.slice(0, 160))
+    }],
+    ["suppression", async (report) => {
+      await openMission()
+      await deleteWorkstream()
+      await workstreamRow().waitFor({ state: "detached" })
+      await showBoard()
+      const onBoard = await page.locator("[data-slot=kanban-item]", { hasText: names.workstream }).count()
+      report.check(onBoard === 0, "le chantier disparaît de la table et du board", `${onBoard} carte(s)`)
+      report.check(workstreamCount() === 0 && deliverableCount() === 0, "le chantier et son livrable sont supprimés en base", `${workstreamCount()} chantier(s), ${deliverableCount()} livrable(s)`)
+      const gone = await context.request.get(`${BASE}${state.fileHref}`)
+      report.check(gone.status() === 404, "le lien du fichier du livrable ne répond plus", `${gone.status()} sur l'ancien lien`)
+    }],
+    ["console", async (report) => {
+      // Le refus du zip est un 400 voulu de la route de dépôt : le navigateur le journalise, une seule fois
+      const refusal = (error) => error.includes("status of 400") && error.includes("/admin/api/deliverables/")
+      const unexpected = errors.filter((error) => !refusal(error))
+      report.check(unexpected.length === 0, "aucune erreur de console émise par l'app", sampleErrors(unexpected))
+      report.check(errors.length - unexpected.length === 1, "le refus du zip est le seul 400 journalisé, une fois", `${errors.length - unexpected.length} refus journalisé(s)`)
+    }],
+  ],
+  async (report) => {
+    // Un chantier qui reste (échec en cours de route) part par l'app, qui supprime aussi les objets R2 de ses livrables
+    if (workstreamCount() > 0) {
+      try {
+        await openMission()
+        await deleteWorkstream()
+      } catch (error) {
+        report.note(`suppression du chantier par l'app impossible : ${String(error).split("\n")[0]}`)
+      }
+    }
+    const leftKeys = sql(
+      `select "fileKey" from freelance."WorkstreamDeliverable" where "workstreamId" in (select id from freelance."Workstream" where "opportunityId" = '${ids.opportunity}') and "fileKey" is not null`,
+    )
+      .split("\n")
+      .filter(Boolean)
+    // Chantiers et phases d'abord : l'opportunité en restreint la suppression
+    sql(`
+      delete from freelance."Workstream" where "opportunityId" = '${ids.opportunity}';
+      delete from freelance."MissionPhase" where "opportunityId" = '${ids.opportunity}';
+    `)
+    if (leftKeys.length > 0) report.check(false, "aucun objet R2 ne reste sans son livrable", `à retirer du bucket de dev : ${leftKeys.join(", ")}`)
+    const purged = purgeCrmLeftovers(prefix)
+    const left = purged.left + workstreamCount() + Number(one(`select count(*) from freelance."MissionPhase" where "opportunityId" = '${ids.opportunity}'`))
+    report.check(left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
+    rmSync(files, { recursive: true, force: true })
+    const failure = await closeAdmin(session)
+    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+  },
+)

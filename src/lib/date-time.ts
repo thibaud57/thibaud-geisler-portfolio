@@ -156,6 +156,11 @@ export function zonedToday(now: Date): Date {
   return isoDayToDate(zonedIsoDay(now))
 }
 
+// Le jour de Paris d'un instant, en minuit local : la valeur d'un `DatePicker`, qui lit et écrit en local.
+export function localToday(now: Date): Date {
+  return dateOnlyToLocal(zonedToday(now))
+}
+
 // L'heure de Paris de l'utilisateur, là où `toISOString` donne l'UTC.
 export function zonedIsoInstant(instant: Date): string {
   return new TZDate(instant, TIME_ZONE).toISOString()

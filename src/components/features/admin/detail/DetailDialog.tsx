@@ -34,6 +34,8 @@ export interface DetailRow {
 
 export interface DetailSection {
   title?: string
+  // Affiché à droite du titre, sur sa ligne de base (« 2 sur 5 » pour des tâches faites).
+  meta?: string
   rows: readonly DetailRow[]
 }
 
@@ -138,7 +140,7 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
           {shown.sections.map((section, index) => (
             <Fragment key={index}>
               {index > 0 ? <Separator /> : null}
-              <TitledBlock title={section.title} count={section.rows.length}>
+              <TitledBlock title={section.title} meta={section.meta} count={section.rows.length}>
                 {section.rows.map((row, rowIndex) => (
                   <div
                     key={rowIndex}

@@ -10,7 +10,15 @@ const EXTENSION_LABELS: Readonly<Record<string, string>> = {
   pdf: "PDF",
 }
 
+const BYTES_PER_KB = 1024
+const sizeFormat = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 })
+
 export const maxSizeMb = (maxBytes: number): number => maxBytes / BYTES_PER_MB
+
+export const sizeLabel = (bytes: number): string =>
+  bytes < BYTES_PER_MB
+    ? `${Math.max(1, Math.round(bytes / BYTES_PER_KB))} Ko`
+    : `${sizeFormat.format(bytes / BYTES_PER_MB)} Mo`
 
 export const acceptAttribute = (extensions: readonly string[]): string =>
   extensions.map((extension) => `.${extension}`).join(",")

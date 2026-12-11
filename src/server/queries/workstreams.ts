@@ -277,6 +277,16 @@ export async function findWorkstreamForAdmin(id: WorkstreamId): Promise<Workstre
   return row && toWorkstreamDetail(row)
 }
 
+export async function findMissionWorkstreamDetailsForAdmin(
+  opportunityId: OpportunityId,
+): Promise<WorkstreamDetail[]> {
+  const rows = await prisma.workstream.findMany({
+    where: { opportunityId },
+    select: workstreamDetailSelect,
+  })
+  return rows.map(toWorkstreamDetail).toSorted(compareWorkstreams)
+}
+
 export async function findDeliverableFileForAdmin(
   id: WorkstreamDeliverableId,
 ): Promise<{ fileKey: string; fileName: string; contentType: string } | null> {

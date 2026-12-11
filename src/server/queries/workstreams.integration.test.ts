@@ -8,6 +8,7 @@ import {
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
+  seedCompany,
   seedWorkstream,
   seedWorkstreamDeliverable,
 } from "@/testing/prisma"
@@ -15,6 +16,7 @@ import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import {
   findDeliverableFileForAdmin,
+  findMissionWorkstreamDetailsForAdmin,
   findMissionWorkstreamsForAdmin,
   findWorkstreamForAdmin,
   findWorkstreamItemsInPeriod,
@@ -89,6 +91,36 @@ describe("findMissionWorkstreamsForAdmin", () => {
       openPointsCount: 1,
     })
     expect(rows[1]).toMatchObject({ taskProgress: { done: 0, total: 0 }, openPointsCount: 0 })
+  })
+})
+
+describe("findMissionWorkstreamDetailsForAdmin", () => {
+  it("returns the detail of every workstream of the mission and none of another mission", async () => {
+    const { id: clientId } = await seedCompany()
+    const opportunityId = await seedAcceptedOpportunity({ clientId })
+    const otherOpportunityId = await seedAcceptedOpportunity({ clientId })
+    const id = await seedWorkstream(opportunityId, { title: "Recherche" })
+    await seedWorkstream(otherOpportunityId, { title: "Migration" })
+    await seedTask(id, "Cadrer", { doneOn: day("2027-01-05") })
+    await seedTask(id, "Indexer", { group: "Lot 1" })
+    await seedPoint(id, "Quel volume ?")
+
+    const details = await findMissionWorkstreamDetailsForAdmin(opportunityId)
+
+    expect(details).toHaveLength(1)
+    expect(details[0]).toMatchObject({
+      id,
+      opportunityId,
+      title: "Recherche",
+      taskProgress: { done: 1, total: 2 },
+      openPointsCount: 1,
+    })
+    expect(
+      details[0]?.taskGroups.map((group) => [group.group, group.items.map((t) => t.label)]),
+    ).toEqual([
+      [null, ["Cadrer"]],
+      ["Lot 1", ["Indexer"]],
+    ])
   })
 })
 
