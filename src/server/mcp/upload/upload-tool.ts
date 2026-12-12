@@ -150,8 +150,7 @@ export function registerUploadTool(
         async () => {
           const target = targetOf(args)
           const refusal =
-            contentTypeRefusal(uploads, target, args.contentType) ??
-            (await uploads.check(target, args.contentType))
+            contentTypeRefusal(uploads, target, args.contentType) ?? (await uploads.check(target))
           if (refusal !== null) return { kind: "refused" as const, refusal }
 
           const ticket = await issueUploadTicket({

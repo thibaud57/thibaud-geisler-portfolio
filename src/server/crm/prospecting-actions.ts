@@ -19,7 +19,7 @@ import { isPrismaError } from "@/lib/server-utils"
 
 import { PersonConflictError, type PersonConflict } from "./person-guards"
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 // La date de réponse reste facultative : la règle de statut la pose ou l'efface.
 export type ProspectingActionWriteData = Omit<ProspectingActionInput, "respondedAt"> & {
@@ -195,14 +195,10 @@ export async function updateProspectingAction(
   }
 }
 
-export interface ProspectingActionDeleteError {
-  code: "not_found"
-}
-
 // Une action d'une personne opposée se supprime aussi : seule la modification est refusée. Un seul DELETE, sans lecture préalable à protéger.
 export async function deleteProspectingAction(
   id: ProspectingActionId,
-): Promise<DomainResult<{ id: ProspectingActionId }, ProspectingActionDeleteError>> {
+): Promise<DomainResult<{ id: ProspectingActionId }, NotFound>> {
   const { count } = await prisma.prospectingAction.deleteMany({ where: { id } })
   return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }

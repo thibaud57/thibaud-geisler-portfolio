@@ -90,15 +90,15 @@ describe("crmUploads.store", () => {
 
 describe("crmUploads.check", () => {
   it("accepts an existing company and refuses an unknown one", async () => {
-    const known = await crmUploads.check(logoTarget(companyId), "image/png")
-    const unknown = await crmUploads.check(logoTarget("missing-company"), "image/png")
+    const known = await crmUploads.check(logoTarget(companyId))
+    const unknown = await crmUploads.check(logoTarget("missing-company"))
 
     expect(known).toBeNull()
     expect(unknown).toContain("crm_search")
   })
 
   it("refuses a fixed file, the CRM having none", async () => {
-    const message = await crmUploads.check({ kind: "file", file: "cv-fr" }, "application/pdf")
+    const message = await crmUploads.check({ kind: "file", file: "cv-fr" })
 
     expect(message).toContain("fixed file")
   })

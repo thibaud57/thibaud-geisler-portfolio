@@ -5,13 +5,13 @@ import { updateTag as updateCacheTag } from "next/cache"
 
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { projectIdSchema } from "@/lib/ids"
+import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import { idsOf, sameIdSet } from "@/lib/reorder"
 import { projectReorderSchema, projectSchema, type ProjectInput } from "@/lib/schemas/project"
-import { createActionLogger, rowExists, stringField, stringValues } from "@/lib/server-utils"
-import { fail, type DomainResult } from "@/server/result"
+import { createActionLogger, stringField, stringValues } from "@/lib/server-utils"
+import { fail, type DomainResult, type NotFound } from "@/server/result"
 import {
   createProject as createProjectRecord,
   deleteProject as deleteProjectRecord,
@@ -104,8 +104,6 @@ function mapDomainError(
   }
 }
 
-const projectExists = (id: string) => rowExists(prisma.project, { id })
-
 function saveProject(
   actionName: string,
   events: ActionEvents,
@@ -172,18 +170,13 @@ export async function updateProject(
 export async function deleteProject(rawId: string): Promise<ProjectDeleteState> {
   await getCurrentUser()
 
-  const parsedId = projectIdSchema.safeParse(rawId)
-  // Un id invalide ne désigne aucun projet : même réponse idempotente qu'un projet déjà supprimé.
-  if (!parsedId.success) return { ok: true, errors: {}, message: null }
-  const id = parsedId.data
-
-  return deleteEntity<ProjectDeleteState>({
+  return deleteEntity<ProjectDeleteState, ProjectId, NotFound>({
     actionName: "deleteProject",
     events: { success: "project:deleted", failure: "project:delete_failed" },
-    successLogFields: { id },
-    exists: () => projectExists(id),
-    // Seule erreur du domaine, `not_found` : projet déjà supprimé ailleurs, succès idempotent.
-    destroy: () => deleteProjectRecord(id),
+    rawId,
+    idSchema: projectIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteProjectRecord,
     invalidateCaches: updateProjectCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

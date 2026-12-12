@@ -26,7 +26,7 @@ import {
   type PersonWriteError,
 } from "./person-write"
 import { checkRecordVersion } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export type ContactWriteData = NewContactInput
 
@@ -160,14 +160,10 @@ export function updateContact(
   )
 }
 
-export interface ContactDeleteError {
-  code: "not_found"
-}
-
 // Le rôle part seul quand la personne est aussi un lead ; sinon la personne part avec ses signaux, actions et entretiens. Le contact est lu sous le verrou de la personne : un concurrent qui l'a supprimé avant rend `not_found`.
 export function deleteContact(
   personId: PersonId,
-): Promise<DomainResult<PersonRoleDeleted, ContactDeleteError>> {
+): Promise<DomainResult<PersonRoleDeleted, NotFound>> {
   return prisma.$transaction(async (tx) => {
     await lockPerson(tx, personId)
     if (

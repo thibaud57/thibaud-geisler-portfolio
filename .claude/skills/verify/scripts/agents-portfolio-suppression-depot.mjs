@@ -4,13 +4,12 @@
 // Le CV d'origine est lu avant le dépôt et redéposé en fin de passage, même après un échec : le bucket de dev retrouve ses octets.
 // L'app renumérote les listes de projets et de tags à chaque écriture : l'ordre des fiches existantes est comparé avant et après.
 
-import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  apiKeyScreens, BASE, callTool, connectMcp, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin,
+  apiKeyScreens, BASE, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin,
 } from "./_common.mjs"
 
 const CV_KEY = "documents/cv/cv-thibaud-geisler-fr.pdf"
@@ -39,8 +38,6 @@ const state = {
   key: "", client: null, companyId: "", freeTagId: "", usedTagId: "", projectId: "", coverKey: "",
   cvOriginal: null, cvReplaced: false,
 }
-const tempDir = mkdtempSync(join(tmpdir(), "portfolio-verify-depot-"))
-
 // Ordre d'affichage des projets et des tags qui ne sont pas ceux du passage : une suppression ne doit rien dérégler
 const existingOrders = () =>
   sql(`
@@ -50,7 +47,7 @@ const existingOrders = () =>
 const ordersBefore = existingOrders()
 
 const call = (name, args) => callTool(state.client, name, args)
-const deleteArgs = (entity, id, label) => ({ entity, id, label })
+const { deposit, removeDir } = depositTool(call, "portfolio_upload", "portfolio-verify-depot-")
 
 // Lecture publique d'un asset, avec ou sans `If-None-Match`
 async function readAsset(key, ifNoneMatch) {
@@ -62,19 +59,6 @@ async function readAsset(key, ifNoneMatch) {
     type: response.headers.get("content-type"),
     bytes: Buffer.from(await response.arrayBuffer()),
   }
-}
-
-// Dépôt comme l'agent le fait : un ticket par `portfolio_upload`, puis `curl --upload-file` sur l'adresse rendue (jamais affichée)
-async function deposit(args, bytes) {
-  const file = join(tempDir, "depot.bin")
-  writeFileSync(file, bytes)
-  const ticket = await call("portfolio_upload", { ...args, size: bytes.length })
-  const curl = (target) => {
-    const run = spawnSync("curl", ["--silent", "--fail-with-body", "--upload-file", file, target], { encoding: "utf8" })
-    return { exit: run.status, body: run.stdout }
-  }
-  const first = curl(ticket.uploadUrl)
-  return { ticket, first, replay: () => curl(ticket.uploadUrl) }
 }
 
 const storedKey = ({ first }) => (first.exit === 0 ? JSON.parse(first.body).key : "")
@@ -328,19 +312,13 @@ await play(
     }],
   ],
   async (report) => {
-    // Chaque étape passe même si la précédente a levé : une panne du serveur ne doit laisser ni le CV remplacé ni les données de test
-    const stage = async (label, step) => {
-      try {
-        await step()
-      } catch (error) {
-        report.check(false, `${label} : étape interrompue`, String(error).split("\n")[0])
-      }
-    }
+    // Une panne du serveur ne doit laisser ni le CV remplacé ni les données de test
+    const stage = cleanupStage(report)
     await stage("rétablissement du CV", () => restoreCv(report))
     await stage("fermeture du client MCP", () => state.client?.close())
     await stage("suppression de la clé par l'écran", () => deleteKey(names.key))
     await stage("nettoyage des données de test", () => purge(report))
-    await stage("suppression du dossier temporaire", () => rmSync(tempDir, { recursive: true, force: true }))
+    await stage("suppression du dossier temporaire", removeDir)
     await stage("déconnexion de la session admin", async () => {
       const failure = await closeAdmin(session)
       report.check(failure === null, "déconnexion de la session admin", failure ?? "")

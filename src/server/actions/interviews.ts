@@ -11,13 +11,12 @@ import { stringField, stringValues } from "@/lib/server-utils"
 import {
   createInterview as createInterviewRecord,
   deleteInterview as deleteInterviewRecord,
-  type InterviewDeleteError,
   updateInterview as updateInterviewRecord,
   type InterviewFieldsError,
   type WrittenInterview,
 } from "@/server/crm/interviews"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -171,7 +170,7 @@ export async function updateInterview(
 export async function deleteInterview(rawId: string): Promise<InterviewDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<InterviewDeleteState, InterviewId, InterviewDeleteError>({
+  return deleteEntity<InterviewDeleteState, InterviewId, NotFound>({
     actionName: "deleteInterview",
     events: { success: "interview:deleted", failure: "interview:delete_failed" },
     rawId,

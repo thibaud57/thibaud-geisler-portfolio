@@ -21,12 +21,11 @@ import {
   assertProspectionAllowed,
   createProspectingAction as createProspectingActionRecord,
   deleteProspectingAction as deleteProspectingActionRecord,
-  type ProspectingActionDeleteError,
   updateProspectingAction as updateProspectingActionRecord,
   type ProspectingActionWriteError,
   type WrittenProspectingAction,
 } from "@/server/crm/prospecting-actions"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { conflictErrors, personConflictMessage } from "./_support/person-form"
 import { withFormVersion } from "./_support/record-version"
@@ -280,11 +279,7 @@ export async function deleteProspectingAction(
 ): Promise<ProspectingActionDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<
-    ProspectingActionDeleteState,
-    ProspectingActionId,
-    ProspectingActionDeleteError
-  >({
+  return deleteEntity<ProspectingActionDeleteState, ProspectingActionId, NotFound>({
     actionName: "deleteProspectingAction",
     events: { success: "prospecting_action:deleted", failure: "prospecting_action:delete_failed" },
     rawId,

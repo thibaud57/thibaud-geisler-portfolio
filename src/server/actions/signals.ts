@@ -8,11 +8,10 @@ import { companyIdSchema, personIdSchema, signalIdSchema, type SignalId } from "
 import type { StaleError } from "@/lib/record-version"
 import { signalSchema, type SignalInput } from "@/lib/schemas/signal"
 import { stringField } from "@/lib/server-utils"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 import {
   createSignal,
   deleteSignal as deleteSignalRecord,
-  type SignalDeleteError,
   revalidateSignalLists,
   updateSignal as updateSignalRecord,
   type SignalWriteError,
@@ -163,7 +162,7 @@ export async function updateSignal(
 export async function deleteSignal(rawId: string): Promise<SignalDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<SignalDeleteState, SignalId, SignalDeleteError>({
+  return deleteEntity<SignalDeleteState, SignalId, NotFound>({
     actionName: "deleteSignal",
     events: { success: "signal:deleted", failure: "signal:delete_failed" },
     rawId,

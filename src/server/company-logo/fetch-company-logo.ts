@@ -1,9 +1,8 @@
 import "server-only"
-import { PutObjectCommand } from "@aws-sdk/client-s3"
 
 import { assertNever } from "@/lib/assert-never"
 import { buildAssetKey, COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
-import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
+import { putAsset } from "@/server/assets/buckets"
 import { contentHash } from "@/server/assets/content-hash"
 import { validateAssetPath } from "@/server/assets/serve-asset"
 
@@ -103,14 +102,7 @@ export async function storeCompanyLogo(slug: string, png: Buffer): Promise<strin
   const validation = validateAssetPath(key.split("/"))
   if (!validation.ok) throw new Error(validation.error)
 
-  await adminR2.send(
-    new PutObjectCommand({
-      Bucket: R2_ADMIN_BUCKET,
-      Key: key,
-      Body: png,
-      ContentType: "image/png",
-    }),
-  )
+  await putAsset(key, png, "image/png")
   return key
 }
 

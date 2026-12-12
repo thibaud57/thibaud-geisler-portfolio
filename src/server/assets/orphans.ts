@@ -60,3 +60,8 @@ export async function discardOrphanAssets(keys: readonly string[]): Promise<stri
   )
   return outcomes.filter((key) => key !== null)
 }
+
+// Un même fichier redéposé reste référencé : seule une clé remplacée par une autre devient candidate.
+export async function discardReplaced(previous: string | null, next: string): Promise<string[]> {
+  return previous === null || previous === next ? [] : discardOrphanAssets([previous])
+}

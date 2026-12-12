@@ -16,7 +16,7 @@ import {
 } from "./details-section"
 import { findOptedOutAt } from "./person-guards"
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export type OpportunityWriteData = OpportunityInput
 
@@ -227,29 +227,23 @@ export interface OpportunityDeleted {
   readonly interviewIds: readonly string[]
 }
 
-export interface OpportunityDeleteError {
-  code: "not_found"
-}
-
 // Les entretiens de l'opportunité partent avec elle (cascade) : leurs identifiants sont lus sous le verrou, que la création d'un entretien (sa clé étrangère) attend aussi, donc la liste rendue est celle qui disparaît.
 export function deleteOpportunity(
   id: OpportunityId,
-): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> {
-  return prisma.$transaction(
-    async (tx): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> => {
-      await lockRow(tx, "Opportunity", id)
-      const found = await tx.opportunity.findUnique({
-        where: { id },
-        select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
-      })
-      if (found === null) return fail({ code: "not_found" })
+): Promise<DomainResult<OpportunityDeleted, NotFound>> {
+  return prisma.$transaction(async (tx): Promise<DomainResult<OpportunityDeleted, NotFound>> => {
+    await lockRow(tx, "Opportunity", id)
+    const found = await tx.opportunity.findUnique({
+      where: { id },
+      select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
+    })
+    if (found === null) return fail({ code: "not_found" })
 
-      await tx.opportunity.delete({ where: { id } })
-      return ok({
-        id,
-        title: found.title,
-        interviewIds: found.interviews.map((interview) => interview.id),
-      })
-    },
-  )
+    await tx.opportunity.delete({ where: { id } })
+    return ok({
+      id,
+      title: found.title,
+      interviewIds: found.interviews.map((interview) => interview.id),
+    })
+  })
 }

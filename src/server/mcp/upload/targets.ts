@@ -70,7 +70,7 @@ export interface DomainUploads {
   // Type imposé de chaque fichier fixe, indexé par son nom.
   files: Record<string, UploadContentType>
   // Message qui nomme la correction quand la cible n'existe pas, `null` sinon.
-  check(target: UploadTarget, contentType: UploadContentType): Promise<string | null>
+  check(target: UploadTarget): Promise<string | null>
   store(
     target: UploadTarget,
     file: { bytes: Uint8Array; contentType: UploadContentType },

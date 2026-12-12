@@ -15,12 +15,12 @@ import {
   attachContact as attachContactRecord,
   createContact as createContactRecord,
   deleteContact as deleteContactRecord,
-  type ContactDeleteError,
   updateContact as updateContactRecord,
 } from "@/server/crm/contacts"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
 import type { PersonFieldsError } from "@/server/crm/person-write"
 import { findAttachableLead, type AttachableLead } from "@/server/queries/persons"
+import type { NotFound } from "@/server/result"
 
 import {
   collectPersonValues,
@@ -142,7 +142,7 @@ export async function updateContact(
 export async function deleteContact(rawPersonId: string): Promise<ContactDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<ContactDeleteState, PersonId, ContactDeleteError>({
+  return deleteEntity<ContactDeleteState, PersonId, NotFound>({
     actionName: "deleteContact",
     events: { success: "contact:deleted", failure: "contact:delete_failed" },
     rawId: rawPersonId,

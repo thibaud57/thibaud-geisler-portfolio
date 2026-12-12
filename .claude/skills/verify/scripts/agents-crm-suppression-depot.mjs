@@ -4,14 +4,10 @@
 // image trop petite refusée en 422, entreprise supprimée avec son logo.
 // Les leads sont créés par les outils, puis l'un est vieilli par SQL : aucune fiche existante n'est touchée.
 
-import { spawnSync } from "node:child_process"
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
 import sharp from "sharp"
 
 import {
-  apiKeyScreens, BASE, callTool, closeAdmin, connectMcp, one, openAdmin, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql,
+  apiKeyScreens, BASE, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, depositTool, one, openAdmin, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql,
 } from "./_common.mjs"
 
 // PNG uni de `size` px de côté : deux couleurs donnent deux contenus, donc deux noms de fichier (`logo-<hash>.png`)
@@ -35,10 +31,9 @@ const names = {
   action: `${prefix} relance`,
 }
 const state = { key: "", client: null, companyId: "", freshId: "", expiredId: "", firstLogo: "", secondLogo: "" }
-const tempDir = mkdtempSync(join(tmpdir(), "crm-verify-depot-"))
 
 const call = (name, args) => callTool(state.client, name, args)
-const deleteArgs = (entity, id, label) => ({ entity, id, label })
+const { deposit: depositFile, removeDir } = depositTool(call, "crm_upload", "crm-verify-depot-")
 const count = (statement) => one(statement)
 const personCount = (id) => count(`select count(*) from freelance."Person" where id = '${id}'`)
 const logoColumn = () => one(`select coalesce("logoFilename", '') from freelance."Company" where id = '${state.companyId}'`)
@@ -49,19 +44,7 @@ async function readAdminAsset(key) {
   return { status: response.status(), type: response.headers()["content-type"], bytes: await response.body() }
 }
 
-// Dépôt comme l'agent le fait : un ticket par `crm_upload`, puis `curl --upload-file` sur l'adresse rendue (jamais affichée)
-async function deposit(bytes, overrides = {}) {
-  const file = join(tempDir, "logo.bin")
-  writeFileSync(file, bytes)
-  const ticket = await call("crm_upload", {
-    entity: "company", id: state.companyId, slot: "logo", contentType: "image/png", size: bytes.length, ...overrides,
-  })
-  const curl = () => {
-    const run = spawnSync("curl", ["--silent", "--fail-with-body", "--upload-file", file, ticket.uploadUrl], { encoding: "utf8" })
-    return { exit: run.status, body: run.stdout }
-  }
-  return { ticket, first: curl(), replay: curl }
-}
+const deposit = (bytes) => depositFile({ entity: "company", id: state.companyId, slot: "logo", contentType: "image/png" }, bytes)
 
 const storedOf = ({ first }) => (first.exit === 0 ? JSON.parse(first.body) : { key: "", cascade: [] })
 
@@ -259,14 +242,7 @@ await play(
     }],
   ],
   async (report) => {
-    // Chaque étape passe même si la précédente a levé : une panne du serveur ne doit laisser aucune donnée de test
-    const stage = async (label, step) => {
-      try {
-        await step()
-      } catch (error) {
-        report.check(false, `${label} : étape interrompue`, String(error).split("\n")[0])
-      }
-    }
+    const stage = cleanupStage(report)
     // Les personnes d'abord : l'outil refuse une entreprise qui en porte, puis il retire le logo du bucket avec elle
     await stage("suppression des personnes de test", () => sql(`DELETE FROM freelance."Person" WHERE name LIKE '${prefix} %'`))
     await stage("suppression de l'entreprise par l'outil", async () => {
@@ -277,7 +253,7 @@ await play(
     await stage("fermeture du client MCP", () => state.client?.close())
     await stage("suppression de la clé par l'écran", () => deleteKey(names.key))
     await stage("nettoyage des données de test", () => purge(report))
-    await stage("suppression du dossier temporaire", () => rmSync(tempDir, { recursive: true, force: true }))
+    await stage("suppression du dossier temporaire", removeDir)
     await stage("déconnexion de la session admin", async () => {
       const failure = await closeAdmin(session)
       report.check(failure === null, "déconnexion de la session admin", failure ?? "")

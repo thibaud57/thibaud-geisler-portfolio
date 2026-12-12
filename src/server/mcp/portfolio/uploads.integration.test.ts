@@ -218,8 +218,8 @@ describe("portfolioUploads.check", () => {
   it("accepts an existing project and refuses an unknown one", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
 
-    const known = await portfolioUploads.check(coverTarget(alpha.id), "image/png")
-    const unknown = await portfolioUploads.check(coverTarget("missing-project"), "image/png")
+    const known = await portfolioUploads.check(coverTarget(alpha.id))
+    const unknown = await portfolioUploads.check(coverTarget("missing-project"))
 
     expect(known).toBeNull()
     expect(unknown).toContain("portfolio_search")
@@ -228,10 +228,12 @@ describe("portfolioUploads.check", () => {
   it("requires a name for a case study image", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
 
-    const message = await portfolioUploads.check(
-      { kind: "record", entity: "project", id: alpha.id, slot: "image" },
-      "image/png",
-    )
+    const message = await portfolioUploads.check({
+      kind: "record",
+      entity: "project",
+      id: alpha.id,
+      slot: "image",
+    })
 
     expect(message).toContain("name")
   })
@@ -239,7 +241,7 @@ describe("portfolioUploads.check", () => {
   it("refuses a name that leaves nothing once normalised", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
 
-    const message = await portfolioUploads.check(imageTarget(alpha.id, "***"), "image/png")
+    const message = await portfolioUploads.check(imageTarget(alpha.id, "***"))
 
     expect(message).toContain("name")
   })
@@ -247,16 +249,19 @@ describe("portfolioUploads.check", () => {
   it("refuses a name on the cover", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
 
-    const message = await portfolioUploads.check(
-      { kind: "record", entity: "project", id: alpha.id, slot: "cover", name: "x" },
-      "image/png",
-    )
+    const message = await portfolioUploads.check({
+      kind: "record",
+      entity: "project",
+      id: alpha.id,
+      slot: "cover",
+      name: "x",
+    })
 
     expect(message).toContain("name")
   })
 
   it.each(["constructor", "__proto__"])("refuses the inherited name %s as a file", async (file) => {
-    const message = await portfolioUploads.check({ kind: "file", file }, "application/pdf")
+    const message = await portfolioUploads.check({ kind: "file", file })
 
     expect(message).toContain("cv-fr")
   })

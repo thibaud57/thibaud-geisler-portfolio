@@ -23,7 +23,15 @@ import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
 import type { TagIconKey } from "@/lib/icons"
 import { r2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
-import { jsonOf, textOf, setupMcpSession, type ToolResult } from "@/testing/mcp"
+import {
+  deleteArgs,
+  deletedSchema,
+  jsonOf,
+  textOf,
+  setupMcpSession,
+  ticketCount,
+  type ToolResult,
+} from "@/testing/mcp"
 import {
   createProject,
   prisma,
@@ -347,20 +355,9 @@ describe("portfolio_update", () => {
 })
 
 describe("portfolio_delete", () => {
-  const deleteArgs = (entity: "tag" | "project", id: string, label: string) => ({
-    entity,
-    id,
-    label,
-  })
-
   const COVER = "projets/personal/alpha/cover-0123456789ab.webp"
   const OWN_SHOT = "projets/personal/alpha/shot-1-0123456789ab.webp"
   const SHARED_SHOT = "projets/personal/alpha/shot-2-0123456789ab.webp"
-
-  const deletedSchema = z.object({
-    deleted: z.object({ entity: z.string(), id: z.string(), label: z.string() }),
-    cascade: z.array(z.object({ entity: z.string(), ids: z.array(z.string()) })),
-  })
 
   it("deletes an unused tag, renumbers its category and invalidates tags and projects", async () => {
     await seedTag({ slug: "go", nameFr: "Go", kind: "LANGUAGE", displayOrder: 1 })
@@ -377,19 +374,13 @@ describe("portfolio_delete", () => {
     expectTagsInvalidated()
   })
 
-  it("compares the label after trimming it", async () => {
-    const rust = await seedTag({ slug: "rust", nameFr: "Rust" })
+  it.each([
+    ["a label with edge spaces", "Rust", "  Rust "],
+    ["a stored name with an edge space", "Rust ", "Rust"],
+  ])("deletes a tag despite %s", async (_case, stored, label) => {
+    const rust = await seedTag({ slug: "rust", nameFr: stored })
 
-    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "  Rust "))
-
-    expect(result.isError).not.toBe(true)
-    expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(0)
-  })
-
-  it("deletes a record whose stored name has an edge space when called with the trimmed name", async () => {
-    const rust = await seedTag({ slug: "rust", nameFr: "Rust " })
-
-    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, "Rust"))
+    const result = await call("portfolio_delete", deleteArgs("tag", rust.id, label))
 
     expect(result.isError).not.toBe(true)
     expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(0)
@@ -571,8 +562,6 @@ describe("portfolio_upload", () => {
     ...overrides,
   })
 
-  const ticketCount = () => prisma.mcpUploadTicket.count()
-
   it("issues a ticket for a fixed file and returns the address and the curl command", async () => {
     const result = await call("portfolio_upload", CV_ARGS)
 
@@ -594,39 +583,23 @@ describe("portfolio_upload", () => {
     ])
   })
 
-  it("issues a ticket for the cover of an existing project", async () => {
+  it.each([
+    ["the cover of an existing project", {}, { slot: "cover" }],
+    [
+      "a case study image with its name",
+      { slot: "image", name: "Architecture" },
+      { slot: "image", name: "Architecture" },
+    ],
+  ])("issues a ticket for %s", async (_case, overrides, slotTarget) => {
     const company = await seedCompany()
     const project = await seedProject(company.id, { slug: "alpha" })
 
-    const result = await call("portfolio_upload", coverArgs(project.id))
+    const result = await call("portfolio_upload", coverArgs(project.id, overrides))
 
     expect(result.isError).not.toBe(true)
     expect(await prisma.mcpUploadTicket.findMany()).toEqual([
       objectMatch({
-        target: { kind: "record", entity: "project", id: project.id, slot: "cover" },
-      }),
-    ])
-  })
-
-  it("issues a ticket for a case study image with its name", async () => {
-    const company = await seedCompany()
-    const project = await seedProject(company.id, { slug: "alpha" })
-
-    const result = await call(
-      "portfolio_upload",
-      coverArgs(project.id, { slot: "image", name: "Architecture" }),
-    )
-
-    expect(result.isError).not.toBe(true)
-    expect(await prisma.mcpUploadTicket.findMany()).toEqual([
-      objectMatch({
-        target: {
-          kind: "record",
-          entity: "project",
-          id: project.id,
-          slot: "image",
-          name: "Architecture",
-        },
+        target: { kind: "record", entity: "project", id: project.id, ...slotTarget },
       }),
     ])
   })
@@ -656,6 +629,7 @@ describe("portfolio_upload", () => {
     ["an inherited slot name", coverArgs("p1", { slot: "constructor" }), "cover"],
     ["a slot named toString", coverArgs("p1", { slot: "toString" }), "cover"],
     ["a slot named __proto__", coverArgs("p1", { slot: "__proto__" }), "cover"],
+    ["an unknown project", coverArgs("missing-project"), "portfolio_search"],
   ])("refuses %s without issuing a ticket", async (_label, args, hint) => {
     const result = await call("portfolio_upload", args)
 
@@ -666,49 +640,23 @@ describe("portfolio_upload", () => {
     expect(childLog.error).not.toHaveBeenCalled()
   })
 
-  it("refuses an unknown project and points to portfolio_search", async () => {
-    const result = await call("portfolio_upload", coverArgs("missing-project"))
+  it.each([
+    ["a case study image without a name", { slot: "image" }, "name"],
+    ["a PDF on a project cover", { contentType: "application/pdf" }, "image/png"],
+    ["an unknown slot", { slot: "banner" }, "cover"],
+  ])(
+    "refuses %s on an existing project without issuing a ticket",
+    async (_case, overrides, hint) => {
+      const company = await seedCompany()
+      const project = await seedProject(company.id, { slug: "alpha" })
 
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("portfolio_search")
-    expect(await ticketCount()).toBe(0)
-  })
+      const result = await call("portfolio_upload", coverArgs(project.id, overrides))
 
-  it("refuses a case study image without a name", async () => {
-    const company = await seedCompany()
-    const project = await seedProject(company.id, { slug: "alpha" })
-
-    const result = await call("portfolio_upload", coverArgs(project.id, { slot: "image" }))
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("name")
-    expect(await ticketCount()).toBe(0)
-  })
-
-  it("refuses a PDF on a project cover", async () => {
-    const company = await seedCompany()
-    const project = await seedProject(company.id, { slug: "alpha" })
-
-    const result = await call(
-      "portfolio_upload",
-      coverArgs(project.id, { contentType: "application/pdf" }),
-    )
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("image/png")
-    expect(await ticketCount()).toBe(0)
-  })
-
-  it("refuses an unknown slot", async () => {
-    const company = await seedCompany()
-    const project = await seedProject(company.id, { slug: "alpha" })
-
-    const result = await call("portfolio_upload", coverArgs(project.id, { slot: "banner" }))
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("cover")
-    expect(await ticketCount()).toBe(0)
-  })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(hint)
+      expect(await ticketCount()).toBe(0)
+    },
+  )
 
   it("returns a retry instruction when the ticket cannot be saved", async () => {
     vi.spyOn(prisma.mcpUploadTicket, "create").mockRejectedValueOnce(new Error("db down"))

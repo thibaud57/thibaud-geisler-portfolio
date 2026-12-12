@@ -207,13 +207,12 @@ interface DeleteEntityConfig<TState> {
   events: ActionEvents
   successLogFields: Record<string, unknown>
   errorLogFields?: Record<string, unknown>
-  // Exécuté sous instrumentation avant la suppression : peut court-circuiter avec un état dédié sans passer par `mapError`.
+  // Exécuté sous instrumentation avant la suppression : peut court-circuiter avec un état dédié.
   precondition?: (ctx: Pick<ActionContext, "log">) => Promise<TState | null>
   exists: () => Promise<boolean>
   destroy: () => Promise<unknown>
   invalidateCaches: () => void
   onSuccess: () => TState
-  mapError?: (err: unknown) => TState | null
   onUnknownError: (err: unknown) => TState
 }
 
@@ -303,8 +302,6 @@ function deleteByDestroy<TState>(config: DeleteEntityConfig<TState>): Promise<TS
         config.invalidateCaches()
         return config.onSuccess()
       }
-      const mapped = config.mapError?.(err)
-      if (mapped) return mapped
 
       log.error({ err, event: config.events.failure, ...config.errorLogFields })
       return config.onUnknownError(err)

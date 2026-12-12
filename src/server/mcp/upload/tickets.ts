@@ -45,6 +45,7 @@ export async function issueUploadTicket(
   const token = randomBytes(32).toString("base64url")
   const expiresAt = new Date(now.getTime() + UPLOAD_TICKET_TTL_MS)
 
+  // En séquence : une purge en échec ne doit pas laisser derrière elle un ticket jamais rendu à l'agent.
   await prisma.mcpUploadTicket.deleteMany({ where: { expiresAt: { lte: now } } })
   await prisma.mcpUploadTicket.create({
     data: {

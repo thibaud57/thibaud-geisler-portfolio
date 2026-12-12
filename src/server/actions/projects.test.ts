@@ -354,6 +354,14 @@ describe("deleteProject", () => {
     expectProjectsInvalidated()
   })
 
+  it("treats an unreadable id as already deleted without calling the domain", async () => {
+    const state = await deleteProject("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteProjectRecord).not.toHaveBeenCalled()
+    expect(updateCacheTag).not.toHaveBeenCalled()
+  })
+
   it("answers unknown_error when the domain throws", async () => {
     vi.mocked(deleteProjectRecord).mockRejectedValueOnce(new Error("boom"))
 

@@ -14,12 +14,11 @@ import {
 } from "@/lib/schemas/weekly-review"
 import { createActionLogger, stringField } from "@/lib/server-utils"
 import { REVIEW_COUNTER_KEYS, type ReviewCounts } from "@/lib/crm/weekly-reviews"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 import {
   computeWeekCounts,
   createWeeklyReview as createWeeklyReviewRecord,
   deleteWeeklyReview as deleteWeeklyReviewRecord,
-  type WeeklyReviewDeleteError,
   revalidateReviewLists,
   updateWeeklyReview as updateWeeklyReviewRecord,
   type WeeklyReviewWriteError,
@@ -147,7 +146,7 @@ export async function updateWeeklyReview(
 export async function deleteWeeklyReview(rawId: string): Promise<WeeklyReviewDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<WeeklyReviewDeleteState, WeeklyReviewId, WeeklyReviewDeleteError>({
+  return deleteEntity<WeeklyReviewDeleteState, WeeklyReviewId, NotFound>({
     actionName: "deleteWeeklyReview",
     events: { success: "weekly_review:deleted", failure: "weekly_review:delete_failed" },
     rawId,

@@ -22,9 +22,9 @@ import {
   rowExists,
   violatedConstraint,
 } from "@/lib/server-utils"
-import { assetKeysOf, discardOrphanAssets } from "@/server/assets/orphans"
+import { assetKeysOf, discardOrphanAssets, discardReplaced } from "@/server/assets/orphans"
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export type ProjectWriteData = Omit<ProjectInput, "displayOrder">
 
@@ -42,10 +42,6 @@ export interface ProjectSummary {
   id: ProjectId
   slug: string
   titleFr: string
-}
-
-export interface ProjectDeleteError {
-  code: "not_found"
 }
 
 export interface ProjectDeleted {
@@ -299,7 +295,7 @@ async function removeProjectRow(id: ProjectId) {
 
 export async function deleteProject(
   id: ProjectId,
-): Promise<DomainResult<ProjectDeleted, ProjectDeleteError>> {
+): Promise<DomainResult<ProjectDeleted, NotFound>> {
   const deleted = await removeProjectRow(id)
   if (deleted === null) return fail({ code: "not_found" })
 
@@ -341,9 +337,7 @@ export async function setProjectCover(
   const previous = await swapCover(id, key)
   if (previous === null) return fail({ code: "not_found" })
 
-  // Après le commit, comme à la suppression : un même fichier redéposé reste référencé.
-  const replaced = previous.coverFilename
-  const removedFiles =
-    replaced === null || replaced === key ? [] : await discardOrphanAssets([replaced])
+  // Après le commit, comme à la suppression.
+  const removedFiles = await discardReplaced(previous.coverFilename, key)
   return ok({ id, slug: previous.slug, removedFiles })
 }

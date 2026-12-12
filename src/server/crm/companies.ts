@@ -20,7 +20,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { revalidatePersonLists } from "./person-guards"
-import { discardOrphanAssets } from "@/server/assets/orphans"
+import { discardOrphanAssets, discardReplaced } from "@/server/assets/orphans"
 import { findCompanyDeletionFacts, type CompanyDeletionFacts } from "@/server/queries/companies"
 import { checkRecordVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
@@ -421,10 +421,8 @@ export async function setCompanyLogo(
   const previous = await swapLogo(id, key)
   if (previous === null) return fail({ code: "not_found" })
 
-  // Après le commit, comme à la suppression : un même fichier redéposé reste référencé.
-  const replaced = previous.logoFilename
-  const removedFiles =
-    replaced === null || replaced === key ? [] : await discardOrphanAssets([replaced])
+  // Après le commit, comme à la suppression.
+  const removedFiles = await discardReplaced(previous.logoFilename, key)
   return ok({ id, slug: previous.slug, removedFiles })
 }
 

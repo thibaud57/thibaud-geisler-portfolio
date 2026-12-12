@@ -9,10 +9,10 @@ import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import { putAsset } from "@/server/assets/buckets"
 import { contentHash } from "@/server/assets/content-hash"
-import { discardOrphanAssets } from "@/server/assets/orphans"
 import { getContentType } from "@/server/assets/serve-asset"
 import { fileCascade } from "@/server/mcp/entity-definition"
 import { notFoundMessage, revalidateTagMax } from "@/server/mcp/results"
+import { attachOrDiscard, resolvedOrThrow } from "@/server/mcp/upload/attach"
 import {
   EXTENSION_OF_TYPE,
   IMAGE_UPLOAD_TYPES,
@@ -106,13 +106,6 @@ function resolveTarget(target: UploadTarget): Resolution {
       }
 }
 
-// Le ticket n'est émis qu'après `check` : une cible illisible au PUT trahit un bug, pas un cas d'usage.
-function resolvedOrThrow(target: UploadTarget): PortfolioTarget {
-  const resolution = resolveTarget(target)
-  if ("message" in resolution) throw new Error(resolution.message)
-  return resolution.target
-}
-
 const stored = (key: string, removedFiles: readonly string[] = []): StoredUpload => ({
   key,
   path: buildAssetUrl(key),
@@ -131,16 +124,12 @@ function contentKey(
   })
 }
 
-// Seul `store` connaît la clé écrite : si la fiche a disparu entre-temps, l'objet qu'il vient d'écrire part avec elle.
 async function attachCover(
   id: ProjectId,
   key: string,
 ): Promise<DomainResult<StoredUpload, UploadStoreError>> {
-  const attached = await setProjectCover(id, key)
-  if (!attached.ok) {
-    await discardOrphanAssets([key])
-    return fail({ code: "target_gone" })
-  }
+  const attached = await attachOrDiscard(key, () => setProjectCover(id, key))
+  if (!attached.ok) return attached
   invalidateProjectCaches(revalidateTagMax)
   return ok(stored(key, attached.value.removedFiles))
 }
@@ -175,7 +164,7 @@ export const portfolioUploads: DomainUploads = {
     return project === null ? notFoundMessage("portfolio", "project") : null
   },
   async store(target, file) {
-    const resolved = resolvedOrThrow(target)
+    const resolved = resolvedOrThrow(resolveTarget(target)).target
     switch (resolved.kind) {
       case "file": {
         const key = FIXED_ASSETS[resolved.file]

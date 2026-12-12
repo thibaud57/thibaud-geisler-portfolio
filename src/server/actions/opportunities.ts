@@ -12,12 +12,11 @@ import { revalidatePersonLists } from "@/server/crm/person-guards"
 import {
   createOpportunity as createOpportunityRecord,
   deleteOpportunity as deleteOpportunityRecord,
-  type OpportunityDeleteError,
   updateOpportunity as updateOpportunityRecord,
   type OpportunityFieldsError,
   type WrittenOpportunity,
 } from "@/server/crm/opportunities"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -178,7 +177,7 @@ export async function updateOpportunity(
 export async function deleteOpportunity(rawId: string): Promise<OpportunityDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<OpportunityDeleteState, OpportunityId, OpportunityDeleteError>({
+  return deleteEntity<OpportunityDeleteState, OpportunityId, NotFound>({
     actionName: "deleteOpportunity",
     events: { success: "opportunity:deleted", failure: "opportunity:delete_failed" },
     rawId,

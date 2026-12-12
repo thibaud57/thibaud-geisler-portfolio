@@ -2,7 +2,6 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { companyIdSchema, type CompanyId } from "@/lib/ids"
-import { discardOrphanAssets } from "@/server/assets/orphans"
 import { setCompanyLogo } from "@/server/crm/companies"
 import { storeCompanyLogo } from "@/server/company-logo/fetch-company-logo"
 import {
@@ -12,6 +11,7 @@ import {
 } from "@/server/company-logo/normalize-icon"
 import { fileCascade } from "@/server/mcp/entity-definition"
 import { notFoundMessage } from "@/server/mcp/results"
+import { attachOrDiscard, resolvedOrThrow } from "@/server/mcp/upload/attach"
 import {
   IMAGE_UPLOAD_TYPES,
   type DomainUploads,
@@ -44,13 +44,6 @@ function resolveTarget(target: UploadTarget): Resolution {
   return id.success ? { id: id.data } : { message: notFoundMessage("crm", "company") }
 }
 
-// Le ticket n'est émis qu'après `check` : une cible illisible au PUT trahit un bug, pas un cas d'usage.
-function companyIdOrThrow(target: UploadTarget): CompanyId {
-  const resolution = resolveTarget(target)
-  if ("message" in resolution) throw new Error(resolution.message)
-  return resolution.id
-}
-
 // La raison nomme la correction : la route la rend telle quelle à l'agent.
 function rejectionReason(failure: IconFailure): string {
   switch (failure.message) {
@@ -63,16 +56,12 @@ function rejectionReason(failure: IconFailure): string {
   }
 }
 
-// Seul `store` connaît la clé écrite : si l'entreprise a disparu entre-temps, l'objet qu'il vient d'écrire part avec elle.
 async function attachLogo(
   id: CompanyId,
   key: string,
 ): Promise<DomainResult<StoredUpload, UploadStoreError>> {
-  const attached = await setCompanyLogo(id, key)
-  if (!attached.ok) {
-    await discardOrphanAssets([key])
-    return fail({ code: "target_gone" })
-  }
+  const attached = await attachOrDiscard(key, () => setCompanyLogo(id, key))
+  if (!attached.ok) return attached
   refreshCompanyLogoCaches()
   // Sans chemin public : la route ne sert le logo que d'une entreprise à projet publié.
   return ok({ key, path: null, cascade: fileCascade(attached.value.removedFiles) })
@@ -91,7 +80,7 @@ export const crmUploads: DomainUploads = {
     return company === null ? notFoundMessage("crm", "company") : null
   },
   async store(target, { bytes }) {
-    const id = companyIdOrThrow(target)
+    const { id } = resolvedOrThrow(resolveTarget(target))
     // Relue au PUT : l'entreprise a pu disparaître depuis l'émission du ticket.
     const company = await findCompanySlug(id)
     if (company === null) return fail({ code: "target_gone" })

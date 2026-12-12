@@ -29,7 +29,15 @@ import { SIGNAL_TYPE_LABELS } from "@/lib/crm/signals"
 import { weekLabel } from "@/lib/crm/weekly-reviews"
 import { dateColumnIsoDay, zonedIsoDay } from "@/lib/date-time"
 import { objectMatch } from "@/testing/matchers"
-import { ISO_INSTANT, jsonOf, textOf, setupMcpSession } from "@/testing/mcp"
+import {
+  deleteArgs,
+  deletedSchema,
+  ISO_INSTANT,
+  jsonOf,
+  textOf,
+  setupMcpSession,
+  ticketCount,
+} from "@/testing/mcp"
 import {
   CLOSED_WEEK_COUNTS,
   CLOSED_WEEK_FRIDAY,
@@ -887,8 +895,6 @@ describe("crm_upload", () => {
     size: 1_000,
     ...overrides,
   })
-
-  const ticketCount = () => prisma.mcpUploadTicket.count()
 
   it("issues a ticket for the logo of an existing company", async () => {
     const company = await seedCompany()
@@ -3608,13 +3614,6 @@ describe("crm_delete", () => {
   afterEach(() => {
     vi.useRealTimers()
   })
-
-  const deletedSchema = z.object({
-    deleted: z.object({ entity: z.string(), id: z.string(), label: z.string() }),
-    cascade: z.array(z.object({ entity: z.string(), ids: z.array(z.string()) })),
-  })
-
-  const deleteArgs = (entity: string, id: string, label: string) => ({ entity, id, label })
 
   const shifted = (from: Date, { years = 0, days = 0 }: { years?: number; days?: number }) => {
     const date = new Date(from)
