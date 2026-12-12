@@ -27,6 +27,7 @@ import type {
   WorkstreamType,
 } from "@/generated/prisma/client"
 import type { IconComponent } from "@/lib/icons"
+import type { WorkstreamId } from "@/lib/ids"
 import { dayInPeriod, type PhasePeriod } from "@/lib/missions/phases"
 
 export const WORKSTREAM_STATUS_LABELS: Record<WorkstreamStatus, string> = {
@@ -179,6 +180,22 @@ const NEXT_DELIVERABLE_STATUS: Record<DeliverableStatus, DeliverableStatus> = {
 
 export function nextDeliverableStatus(status: DeliverableStatus): DeliverableStatus {
   return NEXT_DELIVERABLE_STATUS[status]
+}
+
+export interface WorkstreamPeriodItems {
+  readonly workstreamId: WorkstreamId
+  readonly title: string
+  readonly notes: readonly { readonly date: Date; readonly text: string }[]
+  readonly deliverables: readonly {
+    readonly label: string
+    readonly status: DeliverableStatus
+    readonly statusChangedOn: Date
+  }[]
+  readonly openPoints: readonly {
+    readonly text: string
+    readonly openedOn: Date
+    readonly resolvedOn: Date | null
+  }[]
 }
 
 export function notesInPeriod<T extends { date: Date }>(

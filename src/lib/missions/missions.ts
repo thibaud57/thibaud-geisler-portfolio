@@ -26,6 +26,20 @@ export function isMissionOngoing(mission: MissionTimeline, today: Date): boolean
   )
 }
 
+// Période bornée d'une mission : ses phases, sinon le mois de début et la durée saisis ; `null` tant qu'elle n'a ni l'un ni l'autre.
+export function missionPeriod(
+  mission: Pick<MissionTimeline, "startMonth" | "durationMonths" | "phases">,
+): PhasePeriod | null {
+  const span = phasesSpan(mission.phases)
+  if (span !== null) return span
+  return mission.startMonth !== null && mission.durationMonths !== null
+    ? {
+        startDate: mission.startMonth,
+        endDate: missionPeriodEnd(mission.startMonth, mission.durationMonths),
+      }
+    : null
+}
+
 // Client, intermédiaire ou cocontractant d'une mission : ce que les écrans de mission affichent d'une entreprise.
 export interface MissionCompany {
   readonly id: CompanyId

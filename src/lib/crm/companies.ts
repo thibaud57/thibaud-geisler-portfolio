@@ -96,6 +96,7 @@ export const COMPANY_FIELD_LABELS = {
   legalEntity: "Entité légale",
   types: "Types",
   relationStatus: "Statut de la relation",
+  tools: "Outils du client",
   worked: "Travaillée",
   projects: "Projets",
   firstContactAt: "Premier contact",

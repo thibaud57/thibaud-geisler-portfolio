@@ -1,6 +1,6 @@
 import type { Route } from "next"
 
-import type { CompanyId, OpportunityId } from "@/lib/ids"
+import type { ActivityReportId, CompanyId, OpportunityId } from "@/lib/ids"
 
 export const ADMIN_ROOT = "/admin"
 export const ADMIN_LOGIN_PATH = "/admin/login"
@@ -32,3 +32,12 @@ export function missionPagePath(companyId: CompanyId, opportunityId?: Opportunit
   const path = `${ADMIN_MISSIONS_PATH}/${companyId}`
   return (opportunityId ? `${path}?mission=${opportunityId}` : path) as Route
 }
+
+export function missionReportsPath(companyId: CompanyId, opportunityId?: OpportunityId): Route {
+  const path = `${ADMIN_MISSIONS_PATH}/${companyId}/cra`
+  return (opportunityId ? `${path}?mission=${opportunityId}` : path) as Route
+}
+
+// Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
+export const activityReportPdfPath = (id: ActivityReportId): string =>
+  `/admin/api/activity-reports/${id}/pdf`

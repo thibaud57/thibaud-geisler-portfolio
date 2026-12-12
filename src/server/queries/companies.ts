@@ -305,7 +305,10 @@ export async function findAllCompaniesForAdmin(): Promise<AdminCompany[]> {
 export async function findCompanyByIdForAdmin(id: string) {
   const company = await prisma.company.findUnique({
     where: { id },
-    include: adminCompanyInclude,
+    include: {
+      ...adminCompanyInclude,
+      tools: { select: { id: true, name: true }, orderBy: { position: "asc" } },
+    },
   })
   return (
     company && {

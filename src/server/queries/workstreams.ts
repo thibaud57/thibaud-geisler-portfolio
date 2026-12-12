@@ -29,6 +29,7 @@ import {
   notesInPeriod,
   openPointsInPeriod,
   taskProgress,
+  type WorkstreamPeriodItems,
 } from "@/lib/missions/workstreams"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
@@ -103,22 +104,6 @@ export interface WorkstreamDetail extends WorkstreamRow {
   readonly resolvedPoints: readonly WorkstreamOpenPointItem[]
   readonly notes: readonly WorkstreamNoteItem[]
   readonly links: readonly LinkedWorkstream[]
-}
-
-export interface WorkstreamPeriodItems {
-  readonly workstreamId: WorkstreamId
-  readonly title: string
-  readonly notes: readonly { readonly date: Date; readonly text: string }[]
-  readonly deliverables: readonly {
-    readonly label: string
-    readonly status: DeliverableStatus
-    readonly statusChangedOn: Date
-  }[]
-  readonly openPoints: readonly {
-    readonly text: string
-    readonly openedOn: Date
-    readonly resolvedOn: Date | null
-  }[]
 }
 
 // Annoté, sans `as const` : Prisma refuse un tuple en lecture seule.

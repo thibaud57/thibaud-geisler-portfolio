@@ -55,6 +55,15 @@ export interface DetailAction {
   onClick: () => void
 }
 
+// Fichier à télécharger depuis la fiche, après les actions et avant « Modifier » : la vue reste ouverte.
+export interface DetailLinkAction {
+  key: string
+  label: string
+  icon: IconComponent
+  href: string
+  download?: true
+}
+
 // L'en-tête ne reçoit que des données : chaque vue détail le rend à l'identique, sans JSX propre à un écran.
 export interface DetailContent {
   // Image d'identité (logo d'entreprise, couverture de projet) : une tuile neutre quand le fichier manque.
@@ -68,6 +77,7 @@ export interface DetailContent {
   // Appelé après la fermeture : le composant ignore s'il s'agit d'une navigation ou de l'ouverture d'une autre modale.
   onEdit?: () => void
   actions?: readonly DetailAction[]
+  linkActions?: readonly DetailLinkAction[]
 }
 
 export function headerBadge<V extends string>(
@@ -177,6 +187,14 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
             >
               <action.icon aria-hidden data-icon="inline-start" />
               {action.label}
+            </Button>
+          ))}
+          {shown.linkActions?.map((action) => (
+            <Button key={action.key} variant="outline" asChild>
+              <a href={action.href} download={action.download}>
+                <action.icon aria-hidden data-icon="inline-start" />
+                {action.label}
+              </a>
             </Button>
           ))}
           {shown.onEdit ? (

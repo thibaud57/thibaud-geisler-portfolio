@@ -71,7 +71,7 @@ export function periodsOverlap(a: PhasePeriod, b: PhasePeriod): boolean {
 }
 
 // `month` est un jour de la colonne `@db.Date` : seul son mois civil UTC compte.
-function monthBounds(month: Date): PhasePeriod {
+export function monthBounds(month: Date): PhasePeriod {
   const year = month.getUTCFullYear()
   const index = month.getUTCMonth()
   return {

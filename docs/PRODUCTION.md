@@ -1,7 +1,7 @@
 ---
 title: "PRODUCTION : Thibaud Geisler Portfolio"
 description: "Documentation opérationnelle : release strategy, déploiement, monitoring, incidents et backup pour thibaud-geisler.com."
-date: "2026-12-03"
+date: "2026-12-11"
 keywords: ["production", "deployment", "monitoring", "incidents", "release", "dokploy", "docker"]
 scope: ["docs", "ops"]
 technologies: ["Next.js", "TypeScript", "PostgreSQL", "Prisma", "Docker", "Dokploy", "Pino", "Sentry"]
@@ -468,6 +468,8 @@ Les pièces de mission (contrat, justificatifs de CRA) suivent la même limite :
 Les pièces jointes de l'assistant ne passent pas par une Server Action : `POST /admin/api/attachments` relaie le corps brut en flux vers `POST /attachments` d'`agent-os`, sans le lire en mémoire. Plafond **32 Mio** (`ATTACHMENT_LIMITS`, `src/lib/assistant/attachments.ts`), contrôlé par la saisie, refusé d'emblée par la route sur un `Content-Length` supérieur, borné aussi par `agent-os`. La route sort du matcher de `src/proxy.ts` : Next met en tampon le corps de toute requête qui traverse le proxy et le tronque à 10 Mo (`proxyClientMaxBodySize`). Elle vérifie donc la session elle-même (`getCurrentUser()` en tête).
 
 Le fichier d'un livrable de chantier passe par `POST /admin/api/deliverables/[id]/file` (`multipart/form-data`, champ `file`), lu en mémoire puis déposé dans le bucket `portfolio-admin`. Plafond `DELIVERABLE_MAX_BYTES` et formats `DELIVERABLE_FILE_TYPES` (`src/lib/missions/deliverable-files.ts`), l'extension décidant du type servi. Même motif que les pièces jointes : la route sort du `config.matcher` de `src/proxy.ts` et vérifie elle-même la session. Sa lecture (`GET`, même chemin) relaie l'objet en flux, sans cache.
+
+Le PDF d'un CRA se télécharge par `GET /admin/api/activity-reports/[id]/pdf`, fabriqué en mémoire à chaque appel : `@react-pdf/renderer` met le contenu en page, `@cantoo/pdf-lib` assemble les relevés lus dans `portfolio-admin` (`MAX_ASSET_BYTES` chacun) et pose le pied de page. Rien n'est stocké ni mis en cache (`Cache-Control: no-store`). Les polices Geist (`src/lib/seo/fonts/`, Regular et SemiBold, droites et italiques) sont lues sur le disque de l'image et embarquées dans le PDF, aucun appel réseau. Pas de corps de requête : la route reste dans le matcher de `src/proxy.ts` et revérifie la session. Un relevé PDF chiffré ou corrompu devient une page d'avertissement (log `warn` `activity_report_pdf:attachment_unreadable`), jamais une erreur 500.
 
 ## Domaine & Redirection
 

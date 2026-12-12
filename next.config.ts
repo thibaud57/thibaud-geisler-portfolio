@@ -87,6 +87,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/[locale]/mentions-legales": ["./content/legal/**/*.md"],
     "/[locale]/confidentialite": ["./content/legal/**/*.md"],
+    // Les polices du PDF sont lues à l'exécution par un chemin variable : le tracing statique ne les voit pas.
+    "/admin/api/activity-reports/[id]/pdf": ["./src/lib/seo/fonts/**/*"],
   },
   env: {
     NEXT_PUBLIC_BUILD_YEAR: String(new Date().getFullYear()),

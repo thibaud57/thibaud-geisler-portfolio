@@ -19,7 +19,9 @@ export const assistantConversationIdSchema = nonEmptyId().brand<"AssistantConver
 export const tagIdSchema = nonEmptyId().brand<"TagId">()
 export const projectIdSchema = nonEmptyId().brand<"ProjectId">()
 export const contractDocumentIdSchema = nonEmptyId().brand<"ContractDocumentId">()
-export const missionPhaseIdSchema = nonEmptyId().brand<"MissionPhaseId">()
+export const missionPhaseIdField = (message?: string) =>
+  nonEmptyId(message).brand<"MissionPhaseId">()
+export const missionPhaseIdSchema = missionPhaseIdField()
 export const activityReportIdSchema = nonEmptyId().brand<"ActivityReportId">()
 export const activityReportDocumentIdSchema = nonEmptyId().brand<"ActivityReportDocumentId">()
 export const companyToolIdSchema = nonEmptyId().brand<"CompanyToolId">()

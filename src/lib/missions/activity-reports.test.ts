@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { expectedTools, missingTools, recipientCandidateCompanyIds } from "./activity-reports"
+import {
+  expectedTools,
+  expectedToolsFor,
+  missingTools,
+  recipientCandidateCompanyIds,
+} from "./activity-reports"
 
 describe("expectedTools", () => {
   it("unions client and contractor tools without duplicates", () => {
@@ -11,6 +16,20 @@ describe("expectedTools", () => {
     const result = expectedTools([clientOnly, shared], [shared, contractorOnly])
 
     expect(result).toEqual([clientOnly, shared, contractorOnly])
+  })
+})
+
+describe("expectedToolsFor", () => {
+  it("takes the client tools then those of the given contractors", () => {
+    const clientTool = { id: "tool-client", companyId: "client" }
+    const contractorTool = { id: "tool-contractor", companyId: "contractor" }
+    const otherTool = { id: "tool-other", companyId: "other" }
+
+    const result = expectedToolsFor([contractorTool, otherTool, clientTool], "client", [
+      "contractor",
+    ])
+
+    expect(result).toEqual([clientTool, contractorTool])
   })
 })
 

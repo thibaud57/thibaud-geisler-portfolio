@@ -220,6 +220,7 @@ function CompanyFormBody({
             defaults={{
               relationStatus: company?.relationStatus ?? "ACTIVE",
               size: company?.size ?? null,
+              tools: company?.tools ?? [],
             }}
           />
 

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { missionPhaseIdSchema, personIdSchema } from "@/lib/ids"
+import { missionPhaseIdField, personIdSchema } from "@/lib/ids"
 import { optionalDateField, optionalTextField, requiredHalfDaysField } from "@/lib/schemas/fields"
 import { START_MONTH_PATTERN, startMonthToDate } from "@/lib/schemas/opportunity"
 
@@ -12,7 +12,7 @@ export const activityReportInputSchema = z.object({
     .trim()
     .regex(START_MONTH_PATTERN, { error: "Mois invalide" })
     .transform(startMonthToDate),
-  phaseId: missionPhaseIdSchema,
+  phaseId: missionPhaseIdField("Choisissez une phase"),
   workedDays: requiredHalfDaysField(
     "Les jours travaillés sont requis",
     "Les jours travaillés se comptent par demi-journée",

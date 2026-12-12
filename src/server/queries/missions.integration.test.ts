@@ -193,6 +193,42 @@ describe("findClientMissionsForAdmin", () => {
     ])
   })
 
+  it("lists the tools a mission expects from its client and its phase co-contractors, without a CRA", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    await seedMissionPhase(opportunityId, globex, {
+      startDate: isoDayToDate("2027-01-04"),
+      endDate: isoDayToDate("2027-01-31"),
+    })
+    await seedMissionPhase(opportunityId, acme, {
+      startDate: isoDayToDate("2027-02-01"),
+      endDate: isoDayToDate("2027-02-28"),
+    })
+    const portal = await seedCompanyTool(globex, "Portail", 1)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    await seedCompanyTool(initech, "Autre", 1)
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(mission.activityReports).toEqual([])
+    expect(mission.expectedTools).toEqual([
+      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+    ])
+  })
+
+  it("expects no tool from a mission whose companies declare none", async () => {
+    const acme = await seedAcme()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    await seedMissionPhase(opportunityId, acme)
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(mission.expectedTools).toEqual([])
+  })
+
   it("lists the recipients of a report with their company", async () => {
     const acme = await seedAcme()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })

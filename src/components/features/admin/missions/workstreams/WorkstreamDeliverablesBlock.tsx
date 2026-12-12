@@ -1,21 +1,14 @@
 "use client"
 
 import { useActionState, useId, useRef, useState, useTransition } from "react"
-import {
-  Ellipsis,
-  Hash,
-  Link as LinkIcon,
-  Paperclip,
-  Pause,
-  Pencil,
-  Play,
-  Trash2,
-  Upload,
-} from "lucide-react"
+import { Ellipsis, Hash, Link as LinkIcon, Pause, Pencil, Play, Trash2, Upload } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { z } from "zod"
 
+import { FileInput } from "@/components/features/admin/missions/FileInput"
+import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
+import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
 import {
   EditableRow,
   InlineForm,
@@ -27,7 +20,6 @@ import { GroupField } from "@/components/features/admin/missions/workstreams/Gro
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,7 +35,7 @@ import { assertNever } from "@/lib/assert-never"
 import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
-import { acceptAttribute, sizeLabel } from "@/lib/accepted-files"
+import { acceptAttribute } from "@/lib/accepted-files"
 import { DELIVERABLE_FILE_TYPES } from "@/lib/missions/deliverable-files"
 import { deliverableLocation, deliverableUploadMessage } from "@/lib/missions/workstream-view"
 import {
@@ -235,18 +227,11 @@ function DeliverableItem({
         <span className="shrink-0 font-mono text-xs text-muted-foreground">
           {formatDateOnly(deliverable.statusChangedOn)}
         </span>
-        <input
+        <FileInput
           ref={fileInput}
-          type="file"
           accept={ACCEPT}
-          hidden
-          aria-label={`Fichier de ${deliverable.label}`}
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            // Réinitialisé pour que le même fichier puisse être redéposé.
-            event.target.value = ""
-            if (file) void upload(file)
-          }}
+          label={`Fichier de ${deliverable.label}`}
+          onPick={(file) => void upload(file)}
         />
         <Popover
           open={panel !== null}
@@ -378,21 +363,13 @@ function PanelContent({
   if (panel === "delete") {
     return (
       <div className="flex flex-col gap-2">
-        <p>Supprimer ce livrable et son fichier ?</p>
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={onDone}>
-            Annuler
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={deleting}
-            onClick={onRemove}
-          >
-            Supprimer
-          </Button>
-        </div>
+        <RemovalConfirmation
+          message="Supprimer ce livrable et son fichier ?"
+          confirmLabel="Supprimer"
+          deleting={deleting}
+          onCancel={onDone}
+          onConfirm={onRemove}
+        />
       </div>
     )
   }
@@ -407,15 +384,11 @@ function LocationChip({ deliverable }: { deliverable: WorkstreamDeliverableItem 
       return null
     case "file":
       return (
-        <Badge variant="outline" className="max-w-56" asChild>
-          <a href={fileUrl(deliverable.id)}>
-            <Paperclip />
-            <span className="truncate">{location.fileName}</span>
-            <span className="shrink-0 font-normal text-muted-foreground">
-              {sizeLabel(location.size)}
-            </span>
-          </a>
-        </Badge>
+        <StoredFileChip
+          href={fileUrl(deliverable.id)}
+          fileName={location.fileName}
+          size={location.size}
+        />
       )
     case "url":
       return (

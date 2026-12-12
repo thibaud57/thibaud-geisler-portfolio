@@ -31,6 +31,7 @@ import {
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
   missionPagePath,
+  missionReportsPath,
 } from "@/lib/admin/routes"
 import { LinkedinIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
@@ -199,7 +200,10 @@ export function missionNavItems(clients: readonly MissionCompany[]): MissionNavI
     label: name,
     logoFilename,
     href: missionPagePath(id),
-    subItems: [{ label: "Mission", href: missionPagePath(id) }, { label: "CRA" }],
+    subItems: [
+      { label: "Mission", href: missionPagePath(id) },
+      { label: "CRA", href: missionReportsPath(id) },
+    ],
   }))
 }
 

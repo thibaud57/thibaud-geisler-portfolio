@@ -21,7 +21,7 @@ import {
   type OpportunityId,
   type PersonId,
 } from "@/lib/ids"
-import { expectedTools, recipientCandidateCompanyIds } from "@/lib/missions/activity-reports"
+import { expectedToolsFor, recipientCandidateCompanyIds } from "@/lib/missions/activity-reports"
 import {
   isMissionOngoing,
   missionClientIdOf,
@@ -120,6 +120,8 @@ export interface ClientMission {
   readonly phases: readonly ClientMissionPhase[]
   readonly documents: readonly ClientMissionDocument[]
   readonly activityReports: readonly ClientMissionReport[]
+  // Outils du client puis de ses cocontractants de phase : les relevés que la mission attend, CRA ou non.
+  readonly expectedTools: readonly ExpectedTool[]
 }
 
 const companyRefSelect = { select: { id: true, name: true, logoFilename: true } } as const
@@ -286,14 +288,19 @@ const toMissionPhase = (
   version: recordVersion([row.updatedAt]),
 })
 
-// Outils attendus : ceux du client de la mission, puis ceux du cocontractant de la phase du CRA.
+const expectedToolsOf = (
+  tools: readonly CompanyToolRow[],
+  mission: MissionRow,
+  contractorIds: readonly string[],
+): ExpectedTool[] =>
+  expectedToolsFor(tools, missionClientIdOf(mission), contractorIds).map(toExpectedTool)
+
+// Outils attendus d'un CRA : ceux du client de la mission, puis ceux du cocontractant de sa phase.
 const toMissionReport = (
   row: MissionRow["activityReports"][number],
   mission: MissionRow,
   tools: readonly CompanyToolRow[],
 ): ClientMissionReport => {
-  const clientId = missionClientIdOf(mission)
-  const contractorId = row.phase.contractorId
   return {
     id: activityReportIdSchema.parse(row.id),
     month: row.month,
@@ -308,10 +315,7 @@ const toMissionReport = (
       id: activityReportDocumentIdSchema.parse(document.id),
       toolId: document.toolId === null ? null : companyToolIdSchema.parse(document.toolId),
     })),
-    expectedTools: expectedTools(
-      tools.filter((tool) => tool.companyId === clientId).map(toExpectedTool),
-      tools.filter((tool) => tool.companyId === contractorId).map(toExpectedTool),
-    ),
+    expectedTools: expectedToolsOf(tools, mission, [row.phase.contractorId]),
   }
 }
 
@@ -341,6 +345,11 @@ const toClientMission = (
       .filter((document) => companyIds.includes(document.companyId))
       .map(toMissionDocument),
     activityReports: row.activityReports.map((report) => toMissionReport(report, row, tools)),
+    expectedTools: expectedToolsOf(
+      tools,
+      row,
+      row.phases.map((phase) => phase.contractor.id),
+    ),
   }
 }
 

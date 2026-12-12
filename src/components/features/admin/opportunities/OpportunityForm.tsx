@@ -108,6 +108,9 @@ function OpportunityFormBody({
     opportunity?.intermediaryId ?? null,
   )
   const [clientId, setClientId] = useState<string | null>(opportunity?.clientId ?? null)
+  const [startMonth, setStartMonth] = useState(
+    opportunity?.startMonth ? toMonthValue(opportunity.startMonth) : "",
+  )
   // Le gabarit ne se pose qu'à la création : un Détails vidé exprès reste vide.
   const [details, setDetails] = useState(
     opportunity ? (opportunity.details ?? "") : OPPORTUNITY_DETAILS_TEMPLATE,
@@ -296,7 +299,8 @@ function OpportunityFormBody({
               name="startMonth"
               label={LABELS.startMonth}
               errors={state.errors.startMonth}
-              defaultValue={opportunity?.startMonth ? toMonthValue(opportunity.startMonth) : ""}
+              value={startMonth}
+              onChange={setStartMonth}
             />
 
             <NumberField

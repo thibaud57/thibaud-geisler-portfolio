@@ -7,6 +7,7 @@ import {
   isMissionOngoing,
   missionClientIdOf,
   missionHrefOf,
+  missionPeriod,
   proposedContractorIdOf,
 } from "./missions"
 import type { PhasePeriod } from "./phases"
@@ -127,5 +128,39 @@ describe("proposedContractorIdOf", () => {
     expect(proposedContractorIdOf({ clientId: "client", intermediaryId: "esn" })).toBe("esn")
     expect(proposedContractorIdOf({ clientId: "client", intermediaryId: null })).toBe("client")
     expect(proposedContractorIdOf({ clientId: null, intermediaryId: null })).toBeNull()
+  })
+})
+
+describe("missionPeriod", () => {
+  it("spans the phases when there are some", () => {
+    const phases = [period("2026-03-01", "2026-04-30"), period("2026-06-01", "2026-09-30")]
+
+    const result = missionPeriod({
+      startMonth: isoDayToDate("2026-01-01"),
+      durationMonths: 2,
+      phases,
+    })
+
+    expect(result).toEqual(period("2026-03-01", "2026-09-30"))
+  })
+
+  it("falls back to the start month and duration without phase", () => {
+    const result = missionPeriod({
+      startMonth: isoDayToDate("2026-01-01"),
+      durationMonths: 3,
+      phases: [],
+    })
+
+    expect(result).toEqual(period("2026-01-01", "2026-04-01"))
+  })
+
+  it("has no period without phase nor duration", () => {
+    const result = missionPeriod({
+      startMonth: isoDayToDate("2026-01-01"),
+      durationMonths: null,
+      phases: [],
+    })
+
+    expect(result).toBeNull()
   })
 })

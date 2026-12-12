@@ -1,13 +1,13 @@
 ---
 title: "VERSIONS : Thibaud Geisler Portfolio"
 description: "Matrice de compatibilité, versions recommandées et configuration pour la stack Next.js + Prisma + PostgreSQL du portfolio (MVP + post-MVP)."
-date: "2026-12-10"
+date: "2026-12-11"
 keywords: ["versions", "dependencies", "compatibility", "setup", "nextjs", "prisma", "postgresql", "docker", "dokploy"]
 scope: ["docs", "config", "setup"]
-technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
+technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "@react-pdf/renderer", "@cantoo/pdf-lib", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
-> **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **2026-12-10**. Les technos post-MVP sont en annexe, hors tableaux.
+> **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **2026-12-11**. Les technos post-MVP sont en annexe, hors tableaux.
 
 > **La plateforme d'hébergement est hors périmètre.** Docker Engine, Docker Compose, Dokploy et Cloudflare R2 ne sont déclarés par aucun fichier versionné : voir [PRODUCTION.md](PRODUCTION.md) § Mises à jour > Plateforme d'hébergement.
 
@@ -76,6 +76,8 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | eventsource-parser | `4.1.3` | ✅ | Découpe le flux SSE d'agent-os. ESM seul, Node >= 22.12. Épinglé sans `^`. |
 | agent-os (contrat OpenAPI) | `1.3.0` | ✅ | Contrat `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.3.0 (son `info.version` reste `0.1.0` : la version de release ne se lit qu'ici). Rafraîchir par `just agent-os-contract`, jamais en lançant l'agent-os local (son api lit le bot Telegram de production). |
 | sharp | `0.35.6` | ✅ | Conversion PNG des logos (ADR-023). Même version que la dépendance optionnelle de Next (une seule copie des binaires natifs), épinglée sans `^` : l'aligner sur Next à chaque montée. |
+| @react-pdf/renderer | `4.9.2` | ✅ | Rend la page de garde et le contenu du PDF d'un CRA, **côté serveur seulement** (Route Handler `nodejs`), jamais importé d'un composant client. Peer `react` `^19.0.0` : compatible React 19 et Next 16. Déjà dans les `serverExternalPackages` par défaut de Next (rien à redéclarer). Épinglé sans `^`. |
+| @cantoo/pdf-lib | `2.11.1` | ✅ | Assemble le PDF d'un CRA (relevés en images ou en PDF, pied de page sur toutes les pages), **côté serveur seulement**. Sans peer `react`, bundlé par Next (absent des `serverExternalPackages`). Épinglé sans `^`. |
 | decode-ico | `0.4.1` | ✅ | Extrait la plus grande image d'un ICO, que sharp ne lit pas. Dernière publication en 2022 : sur alerte de sécurité sans correctif, le remplacer par un parseur maison (entrées PNG et DIB 32 bits). Épinglé sans `^`. |
 | Tiptap (15 paquets `@tiptap/*`) | `3.35.1` | ⚠️ | Éditeur markdown de l'admin (ADR-024). Épinglés sans `^`, à monter ensemble. Détail : § Tiptap. |
 | tippy.js | `6.3.7` | ✅ | Importé par le code copié du menu `/` (`slash-command/suggestion.tsx`), pas par Tiptap 3. Reste tant que ce fichier l'importe. |
@@ -429,7 +431,7 @@ Rien de ce qui suit n'existe dans le dépôt : recherche conservée pour ne pas 
 - [Motion : migration](https://motion.dev/docs/react-upgrade-guide) · [dnd-kit](https://docs.dndkit.com) · [next-intl 4.0](https://next-intl.dev/blog/next-intl-4-0)
 
 ### Librairies applicatives
-- [Zod v4](https://zod.dev/v4/changelog) · [nodemailer : CHANGELOG](https://github.com/nodemailer/nodemailer/blob/master/CHANGELOG.md) · [Pino](https://getpino.io) · [sharp](https://sharp.pixelplumbing.com/) · [decode-ico](https://github.com/LinusU/decode-ico)
+- [Zod v4](https://zod.dev/v4/changelog) · [nodemailer : CHANGELOG](https://github.com/nodemailer/nodemailer/blob/master/CHANGELOG.md) · [Pino](https://getpino.io) · [sharp](https://sharp.pixelplumbing.com/) · [@react-pdf/renderer](https://react-pdf.org/) · [@cantoo/pdf-lib](https://github.com/cantoo-scribe/pdf-lib) · [decode-ico](https://github.com/LinusU/decode-ico)
 - [remend](https://github.com/vercel/streamdown/tree/main/packages/remend) · [Streamdown : terminaison du markdown](https://streamdown.ai/docs/termination)
 - [Tiptap : installation avec Next.js](https://tiptap.dev/docs/editor/getting-started/install/nextjs) · [Tiptap : extension Markdown](https://tiptap.dev/docs/editor/markdown) · [Pages CMS Editor](https://github.com/pagescms/editor)
 - [Sentry : migration v10 → v11](https://docs.sentry.io/platforms/javascript/guides/nextjs/migration/v10-to-v11/) · [Sentry : options, dont `dataCollection`](https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/)

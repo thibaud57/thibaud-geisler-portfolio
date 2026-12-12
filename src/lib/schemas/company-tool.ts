@@ -2,6 +2,8 @@ import { z } from "zod"
 
 import { companyToolIdSchema } from "@/lib/ids"
 
+export const DUPLICATE_TOOL_MESSAGE = "Cet outil figure déjà dans la liste"
+
 export const companyToolsInputSchema = z.object({
   tools: z
     .array(
@@ -18,7 +20,7 @@ export const companyToolsInputSchema = z.object({
           ctx.addIssue({
             path: [index, "name"],
             code: "custom",
-            message: "Cet outil figure déjà dans la liste",
+            message: DUPLICATE_TOOL_MESSAGE,
           })
         }
         seen.add(key)

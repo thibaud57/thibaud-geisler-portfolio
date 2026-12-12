@@ -49,6 +49,8 @@ const eslintConfig = defineConfig([
     ".history/**",
     // Code généré (client Prisma, types et schémas Zod d'agent-os), gitignoré : non maintenu à la main
     "src/generated/**",
+    // Rapport de couverture de Vitest (gitignoré) : ses scripts portent des eslint-disable inutiles
+    "coverage/**",
     // Outillage Claude Code, sans code applicatif ; ses worktrees d'agents copient tout le depot
     ".claude/**",
     // Copies locales des artifacts de la maquette et du design system (gitignore), jamais du code du projet

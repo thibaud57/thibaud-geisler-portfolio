@@ -10,7 +10,10 @@ export type CompanyFormMessage =
   | RecordStaleMessage
   | "unknown_error"
 
-export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage>
+// Les outils du client voyagent à part des champs de la fiche : leurs erreurs se rendent sur leur champ.
+export type CompanyFormField = keyof CompanyInput | "tools"
+
+export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage, CompanyFormField>
 
 export type CompanyDeleteState = SettledFormState<CompanyFormState>
 

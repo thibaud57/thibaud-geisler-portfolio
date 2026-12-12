@@ -18,7 +18,7 @@ describe("missionNavItems", () => {
         href: "/admin/missions/0193c0de-0000-7000-8000-000000000001",
         subItems: [
           { label: "Mission", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001" },
-          { label: "CRA" },
+          { label: "CRA", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001/cra" },
         ],
       },
     ])
