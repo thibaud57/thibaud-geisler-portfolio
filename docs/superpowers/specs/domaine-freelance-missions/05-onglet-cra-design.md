@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "onglet-cra"
 goal: "Livrer l'onglet CRA de la page mission, avec ses relevés par outil du client, son contenu pré-rempli depuis les chantiers et son export PDF, ainsi que les outils du client sur la fiche entreprise."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -88,37 +88,39 @@ Exclut :
 - **Page CRA** :
   - route `/admin/missions/[companyId]/cra`, même structure que la page Mission (03) : `AdminFormPage`, `loadMissionPage(companyId, missionParam, now)`, puis le même `MissionHeader`, dont le nom du client est l'unique `h1`, puis la card « Comptes-rendus d'activité », sans les cards de faits ;
   - les props de l'en-tête viennent de `missionHeaderProps` avec `hrefOf = (id) => missionReportsPath(clientId, id)` : changer de mission depuis ce sélecteur reste sur l'onglet CRA ;
-  - la sous-entrée « CRA » du menu mène à `missionReportsPath(companyId)`, avec `?mission=` quand une mission est choisie.
+  - la sous-entrée « CRA » du menu mène à `missionReportsPath(companyId)`, sans `?mission=` : le menu ne connaît pas la mission choisie, comme pour la sous-entrée « Mission ».
 - **Card** (`ActivityReportsCard`, maquette onglet CRA) :
   - titre « Comptes-rendus d'activité », bouton « Nouveau CRA » ;
-  - description : « Un CRA par mois. Les jours travaillés sont la quantité facturée. », suivie de « Relevés attendus par ce client : `<outils>`. Ils se déclarent dans sa fiche entreprise. » quand le client ou un cocontractant déclare des outils ;
-  - table `CardTable` triée par mois décroissant :
+  - description : « Un CRA par mois. Les jours travaillés sont la quantité facturée. », suivie de « Relevés attendus par ce client : `<outils>`. Ils se déclarent dans sa fiche entreprise. » quand le client ou un cocontractant déclare des outils, sinon de « Ce client n'impose aucun outil de relevé : à déclarer dans sa fiche entreprise. » (décision du propriétaire du 2026-12-11, phrase de la maquette) ;
+  - table `CardTable` triée par mois décroissant, avec le pied commun de `CardTable` (sans le total de jours cumulés de la maquette) :
     - **Mois** (`formatMonthYear`, `font-medium`) ;
     - **Date d'envoi** (mono, ou « Brouillon » `text-muted-foreground`) ;
-    - **Jours** (mono à droite, `formatDays`) ;
+    - **Jours travaillés** (mono à droite, `formatDays`), même libellé que le formulaire et le détail, là où la maquette écrit « Jours » (décision du propriétaire du 2026-12-12) ;
     - **CRA** : lien « PDF » avec `FileDown` vers la route d'export ;
-    - **Relevés** : un lien par relevé déposé (`Paperclip`, nom de l'outil, fichier ouvrable par `buildGuardedAssetUrl`), puis, pour un CRA non envoyé, « `<outil>` manquant » au ton `warning` avec `CircleAlert` (`reportToolRows`) ;
+    - **Relevés** (en-tête « Relevés », là où la maquette écrit « Relevés de temps » : un relevé de présence n'est pas un relevé de temps) : un lien par relevé déposé (`ExternalLink` comme le fichier d'une pièce contractuelle, nom de l'outil, fichier ouvert dans un onglet par `buildGuardedAssetUrl`), puis, pour un CRA non envoyé, « `<outil>` manquant » au ton `warning` avec `CircleAlert` (`reportToolRows`) ;
     - **Actions** : `EditRowButton`, `DeleteActivityReportDialog`.
   - La colonne « Facture liée » de la maquette attend la Feature 6.
+  - Icônes des liens décidées par le propriétaire le 2026-12-11 : `FileDown` pour le PDF, qui se télécharge, `ExternalLink` pour un relevé, qui s'ouvre (la maquette met `external-link` partout).
 - **Détail** (`buildActivityReportDetail` sur `DetailDialog`, `useRowDetail` en mode adresse, `?detail=` à côté de `?mission=`). Comme au 04, les données de chaque CRA arrivent avec la page et aucun dialog ne s'ouvre par-dessus le détail.
   - **En-tête** : « `<client>` · CRA `<mois>` », sous-titre « Brouillon » ou « Envoyé le `<date>` », puis « · `<jours>` jours travaillés ».
   - **Bloc CRA** : mois, phase, jours travaillés, envoyé le et « Envoyé à » en pleine largeur (personnes avec leur entreprise).
   - **Bloc Relevés** (méta « déposés sur attendus », `ActivityReportDocumentsBlock`) :
     - une ligne par outil attendu, dans l'ordre d'`expectedTools`, puis les documents d'un outil retiré, sous leur `toolName` ; deux outils de même nom (client et cocontractant) restent deux lignes, suffixées du nom de leur entreprise (« Timesheet · Acme », « Timesheet · Globex ») ;
     - « manquant » ne vaut que pour un CRA non envoyé : un CRA envoyé ne montre que ses relevés déposés, un outil déclaré après coup ne le signale pas (règle pure `reportToolRows`) ;
-    - ligne déposée : `Check` au ton `success`, nom de l'outil, puce du fichier (nom, taille, lien), « Remplacer » (`RefreshCw`, sélecteur natif, annulable dans le sélecteur) et « Retirer » (`X`, confirmation dans un popover comme la suppression d'un livrable au 04, puis `removeActivityReportDocumentAction`) ;
+    - ligne déposée : `Check` au ton `success`, nom de l'outil, puce du fichier (nom, taille, lien), « Remplacer » (`RefreshCw`, sélecteur natif, annulable dans le sélecteur ; absent pour le document d'un outil retiré, que le domaine refuserait) et « Retirer » (`X`, confirmation dans un popover comme la suppression d'un livrable au 04, puis `removeActivityReportDocumentAction`) ;
     - ligne manquante : `CircleAlert` au ton `warning`, « manquant », bouton « Déposer » (sélecteur natif, `depositActivityReportDocumentAction`, un fichier de 8 Mo au plus, image ou PDF) ;
     - un formulaire qui enverrait tous les relevés d'un coup dépasserait la limite des Server Actions, d'où le dépôt un par un.
   - **Bloc Contenu** : `markdownSection`.
   - **Pied** : « Fermer », « Exporter le PDF » (`outline`, `FileDown`, lien de téléchargement qui laisse le détail ouvert), « Modifier » (ferme le détail, ouvre le formulaire et rouvre le détail après l'enregistrement, comme au 04). `DetailContent` gagne `linkActions` (`key`, `label`, `icon`, `href`, `download?`), rendus en `Button` `outline` sur un lien après les actions et avant « Modifier » ; `DetailAction` ne change pas, aucun appelant à migrer.
 - **Formulaire** (`ActivityReportFormDialog`, `dlgCraForm`, `FormDialog` + `FormDialogForm`, `RecordVersionField`) :
+  - Disposition : Mois et Phase sur la première ligne, Jours travaillés et Date d'envoi sur la deuxième, là où la maquette place la date d'envoi à côté du mois : la phase proposée se remplit à côté du mois qui la déclenche (décision du propriétaire du 2026-12-12).
   - **Mois** : `MonthField`.
   - **Phase** : `SelectField` des phases de la mission qui couvrent le mois, préremplie par `proposedPhaseForMonth`, recalculée quand le mois change.
   - **Jours travaillés** : `NumberField` décimal, pas de 0,5.
   - **Date d'envoi** : `OptionalDateField`.
   - **Envoyé à** : `MultiSelectCombobox` des candidats (`findRecipientCandidatesForAdmin`, nom et entreprise), prérempli à la création avec les destinataires du CRA précédent.
   - **Contenu** : `MarkdownEditorField`, prérempli du gabarit à la création. Le bouton `outline` « Pré-remplir depuis les chantiers » (`WandSparkles`) applique `prefillActivityReportContent` au texte de l'éditeur pour le mois du formulaire. L'éditeur ne relit pas `value` après son montage : le bouton incrémente aussi l'`editorKey` du champ, qui remonte l'éditeur sur le texte pré-rempli.
-  - Titres « Nouveau CRA » ou « Modifier le CRA de `<mois>` ».
+  - Titres « Nouveau CRA » ou « Modifier le CRA de `<mois>` » (décision du propriétaire du 2026-12-11, là où la maquette écrit « Modifier le CRA `<mois>` »).
   - Les actions du 01 lisent `recipientIds` (`formData.getAll`) et enregistrent le CRA puis ses destinataires : le formulaire n'ajoute aucune action.
   - Erreurs rendues :
     - `month_taken` sur le mois ;
