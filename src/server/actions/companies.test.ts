@@ -5,36 +5,22 @@ vi.mock("next/cache", () => ({ updateTag: vi.fn(), revalidatePath: vi.fn() }))
 vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
-vi.mock("@/lib/prisma", () => {
-  const prisma = {
-    company: {
-      delete: vi.fn(),
-      count: vi.fn(),
-      findUnique: vi.fn(),
-    },
-    legalEntity: { delete: vi.fn() },
-    address: { delete: vi.fn() },
-    $transaction: vi.fn(),
-  }
-  prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
-    callback(prisma),
-  )
-  return { prisma }
-})
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/companies", async (orig) => ({
   ...(await orig<typeof import("@/server/crm/companies")>()),
   createCompany: vi.fn(),
   updateCompany: vi.fn(),
+  deleteCompany: vi.fn(),
 }))
 
-import { updateTag } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
+import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { constraintViolation, objectMatch } from "@/testing/matchers"
-import { prisma } from "@/lib/prisma"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   createCompany as createCompanyRecord,
+  deleteCompany as deleteCompanyRecord,
   updateCompany as updateCompanyRecord,
 } from "@/server/crm/companies"
 import { fail, ok } from "@/server/result"
@@ -84,8 +70,16 @@ function withLegalEntity(overrides: Record<string, string> = {}): Record<string,
 beforeEach(() => {
   vi.mocked(createCompanyRecord).mockResolvedValue(ok(summary()))
   vi.mocked(updateCompanyRecord).mockResolvedValue(ok(summary()))
-  vi.mocked(prisma.company.findUnique).mockResolvedValue({ legalEntity: null } as never)
-  vi.mocked(prisma.company.delete).mockResolvedValue({} as never)
+  vi.mocked(deleteCompanyRecord).mockResolvedValue(
+    ok({
+      id: "c1",
+      name: "Acme",
+      legalEntityId: null,
+      signalIds: [],
+      jobRunIds: [],
+      removedFiles: [],
+    }),
+  )
 })
 
 describe("createCompany", () => {
@@ -483,56 +477,79 @@ describe("updateCompany", () => {
 })
 
 describe("deleteCompany", () => {
-  it("deletes a company that is not referenced by any project", async () => {
+  it("deletes the company through the domain and invalidates the caches", async () => {
     const state = await deleteCompany("c1")
 
     expect(state.ok).toBe(true)
+    expect(deleteCompanyRecord).toHaveBeenCalledWith("c1")
     expect(updateTag).toHaveBeenCalledWith("projects")
     expect(updateTag).toHaveBeenCalledWith("legal-entity")
   })
 
-  it("deletes the legal entity and its address with the company", async () => {
-    vi.mocked(prisma.company.findUnique).mockResolvedValueOnce({
-      legalEntity: { id: "le1", addressId: "a1", publisher: null, _count: { processings: 0 } },
-    } as never)
-
+  it("refreshes the assets screen, whose bucket lost the logo of the deleted company", async () => {
     await deleteCompany("c1")
 
-    expect(prisma.legalEntity.delete).toHaveBeenCalledWith({ where: { id: "le1" } })
-    expect(prisma.address.delete).toHaveBeenCalledWith({ where: { id: "a1" } })
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ASSETS_PATH)
   })
 
-  it.each([
-    ["publisher", { publisher: { id: "p1" }, _count: { processings: 0 } }],
-    ["processor", { publisher: null, _count: { processings: 1 } }],
-  ])("only detaches a legal entity used as %s", async (_role, usage) => {
-    vi.mocked(prisma.company.findUnique).mockResolvedValueOnce({
-      legalEntity: { id: "le1", addressId: "a1", ...usage },
-    } as never)
-
-    await deleteCompany("c1")
-
-    expect(prisma.company.delete).toHaveBeenCalled()
-    expect(prisma.legalEntity.delete).not.toHaveBeenCalled()
-    expect(prisma.address.delete).not.toHaveBeenCalled()
-  })
-
-  it("translates a foreign key violation into an explicit message", async () => {
-    vi.mocked(prisma.company.delete).mockRejectedValueOnce(
-      constraintViolation("P2003", "Opportunity_clientId_fkey"),
+  it("answers company_in_use with the named causes, without invalidating", async () => {
+    const opportunities = [{ id: "o1", title: "Plateforme data", role: "client" as const }]
+    const projects = [{ id: "p1", slug: "alpha", titleFr: "Alpha" }]
+    vi.mocked(deleteCompanyRecord).mockResolvedValueOnce(
+      fail({ code: "company_in_use", opportunities, projects }),
     )
 
     const state = await deleteCompany("c1")
 
-    expect(state.message).toBe("company_in_use")
+    expect(state).toEqual({
+      ok: false,
+      errors: {},
+      message: "company_in_use",
+      opportunities,
+      projects,
+    })
+    expect(updateTag).not.toHaveBeenCalled()
   })
 
-  it("rejects a call without a session, before touching the database", async () => {
+  it("answers company_is_owner without invalidating", async () => {
+    vi.mocked(deleteCompanyRecord).mockResolvedValueOnce(fail({ code: "company_is_owner" }))
+
+    const state = await deleteCompany("c1")
+
+    expect(state).toEqual({ ok: false, errors: {}, message: "company_is_owner" })
+    expect(updateTag).not.toHaveBeenCalled()
+  })
+
+  it("treats a company already deleted elsewhere as deleted and invalidates the caches", async () => {
+    vi.mocked(deleteCompanyRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
+
+    const state = await deleteCompany("c1")
+
+    expect(state.ok).toBe(true)
+    expect(updateTag).toHaveBeenCalledWith("projects")
+  })
+
+  it("answers success without calling the domain for an unreadable id", async () => {
+    const state = await deleteCompany("  ")
+
+    expect(state.ok).toBe(true)
+    expect(deleteCompanyRecord).not.toHaveBeenCalled()
+  })
+
+  it("answers unknown_error when the domain throws", async () => {
+    vi.mocked(deleteCompanyRecord).mockRejectedValueOnce(new Error("boom"))
+
+    const state = await deleteCompany("c1")
+
+    expect(state.message).toBe("unknown_error")
+  })
+
+  it("rejects a call without a session, before touching the domain", async () => {
     vi.mocked(getCurrentUser).mockRejectedValueOnce(new Error("UNAUTHORIZED"))
 
     await expect(deleteCompany("c1")).rejects.toThrow()
 
-    expect(prisma.company.delete).not.toHaveBeenCalled()
+    expect(deleteCompanyRecord).not.toHaveBeenCalled()
   })
 })
 
@@ -553,28 +570,6 @@ describe("company deleted since the screen loaded", () => {
     vi.mocked(updateCompanyRecord).mockRejectedValueOnce({ code: "P2025" })
 
     const state = await updateCompany("c1", initialCompanyFormState, buildFormData())
-
-    expect(state.message).toBe("unknown_error")
-  })
-
-  it("answers a delete with success", async () => {
-    vi.mocked(prisma.company.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.company.count).mockResolvedValueOnce(0)
-
-    const state = await deleteCompany("c1")
-
-    expect(state.ok).toBe(true)
-  })
-
-  it("answers a delete with unknown_error when a secondary statement failed and the company remains", async () => {
-    vi.mocked(prisma.company.findUnique).mockResolvedValueOnce({
-      legalEntity: { id: "le1", addressId: "a1", publisher: null, _count: { processings: 0 } },
-    } as never)
-    vi.mocked(prisma.company.delete).mockResolvedValueOnce({} as never)
-    vi.mocked(prisma.legalEntity.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.company.count).mockResolvedValueOnce(1)
-
-    const state = await deleteCompany("c1")
 
     expect(state.message).toBe("unknown_error")
   })

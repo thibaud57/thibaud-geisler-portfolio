@@ -4,19 +4,19 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { interviewIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { interviewIdSchema, type InterviewId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
 import { interviewSchema, type InterviewInput } from "@/lib/schemas/interview"
-import { rowExists, stringField, stringValues } from "@/lib/server-utils"
+import { stringField, stringValues } from "@/lib/server-utils"
 import {
   createInterview as createInterviewRecord,
+  deleteInterview as deleteInterviewRecord,
   updateInterview as updateInterviewRecord,
   type InterviewFieldsError,
   type WrittenInterview,
 } from "@/server/crm/interviews"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -97,8 +97,6 @@ function mapDomainError(
   }
 }
 
-const interviewExists = (id: string) => rowExists(prisma.interview, { id })
-
 function saveInterview(
   actionName: string,
   events: ActionEvents,
@@ -169,15 +167,16 @@ export async function updateInterview(
   )
 }
 
-export async function deleteInterview(id: string): Promise<InterviewDeleteState> {
+export async function deleteInterview(rawId: string): Promise<InterviewDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<InterviewDeleteState>({
+  return deleteEntity<InterviewDeleteState, InterviewId, NotFound>({
     actionName: "deleteInterview",
     events: { success: "interview:deleted", failure: "interview:delete_failed" },
-    successLogFields: { id },
-    exists: () => interviewExists(id),
-    destroy: () => prisma.interview.delete({ where: { id } }),
+    rawId,
+    idSchema: interviewIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteInterviewRecord,
     invalidateCaches: invalidateInterviewCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

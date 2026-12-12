@@ -3,7 +3,7 @@
 
 import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -518,6 +518,37 @@ export const refusalOf = (promise) =>
     },
   )
 export const refusalDetail = (refusal, length) => refusal?.slice(0, length) ?? "écriture acceptée"
+
+export const deleteArgs = (entity, id, label) => ({ entity, id, label })
+
+// Dépôt comme l'agent le fait : un ticket par l'outil d'upload du domaine, puis `curl --upload-file` sur l'adresse rendue (jamais affichée).
+// Le fichier part d'un dossier temporaire propre au scénario, que `removeDir` retire en fin de passage
+export function depositTool(call, tool, dirLabel) {
+  const dir = mkdtempSync(join(tmpdir(), dirLabel))
+  const file = join(dir, "depot.bin")
+
+  async function deposit(args, bytes) {
+    const ticket = await call(tool, { ...args, size: bytes.length })
+    // Le rejeu réécrit les octets de ce dépôt : un second dépôt entre-temps a remplacé le fichier
+    const curl = () => {
+      writeFileSync(file, bytes)
+      const run = spawnSync("curl", ["--silent", "--fail-with-body", "--upload-file", file, ticket.uploadUrl], { encoding: "utf8" })
+      return { exit: run.status, body: run.stdout }
+    }
+    return { ticket, first: curl(), replay: curl }
+  }
+
+  return { deposit, removeDir: () => rmSync(dir, { recursive: true, force: true }) }
+}
+
+// Chaque étape de nettoyage passe même si la précédente a levé : une panne du serveur ne doit rien laisser derrière le passage
+export const cleanupStage = (report) => async (label, step) => {
+  try {
+    await step()
+  } catch (error) {
+    report.check(false, `${label} : étape interrompue`, String(error).split("\n")[0])
+  }
+}
 
 // Écran des clés d'API : la valeur d'une clé n'apparaît qu'à sa création, elle reste en mémoire du script
 export function apiKeyScreens(page) {

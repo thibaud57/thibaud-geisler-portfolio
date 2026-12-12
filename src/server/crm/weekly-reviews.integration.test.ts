@@ -17,6 +17,7 @@ import {
 
 import {
   createWeeklyReview,
+  deleteWeeklyReview,
   updateWeeklyReview,
   type WeeklyReviewWriteData,
 } from "./weekly-reviews"
@@ -208,5 +209,26 @@ describe("updateWeeklyReview when the write reports a missing record", () => {
     const result = updateWeeklyReview(id, { wins: "x" })
 
     await expect(result).rejects.toBe(P2025)
+  })
+})
+
+describe("deleteWeeklyReview", () => {
+  it("removes the review and keeps the others", async () => {
+    const id = reviewIdOf(await seedReview(stored("2026-10-23")))
+    const kept = await seedReview(stored("2026-10-30"))
+
+    const result = await deleteWeeklyReview(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.weeklyReview.findMany({ select: { id: true } })).toEqual([{ id: kept.id }])
+  })
+
+  it("answers not_found on a second call", async () => {
+    const id = reviewIdOf(await seedReview())
+    await deleteWeeklyReview(id)
+
+    const result = await deleteWeeklyReview(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })

@@ -815,6 +815,23 @@ model ProjectTag {
   @@schema("public")
 }
 
+// Seul le SHA-256 du jeton est stocké : le jeton en clair n'existe que dans la réponse de l'outil.
+model McpUploadTicket {
+  id          String    @id @default(uuid(7))
+  tokenHash   String    @unique
+  domain      String
+  target      Json
+  contentType String
+  maxBytes    Int
+  keyId       String?
+  expiresAt   DateTime  @db.Timestamptz
+  usedAt      DateTime? @db.Timestamptz
+  createdAt   DateTime  @default(now()) @db.Timestamptz
+
+  @@index([expiresAt])
+  @@schema("public")
+}
+
 model Address {
   id         String   @id @default(uuid(7))
   street     String

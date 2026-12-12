@@ -19,6 +19,7 @@ import {
 
 import {
   createProspectingAction,
+  deleteProspectingAction,
   updateProspectingAction,
   type ProspectingActionWriteData,
 } from "./prospecting-actions"
@@ -348,5 +349,41 @@ describe("updateProspectingAction", () => {
 
     expect(withPerson).toEqual({ ok: false, error: { code: "not_found" } })
     expect(withoutPerson).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("deleteProspectingAction", () => {
+  it("removes the action and keeps its person and their other actions", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const id = actionIdOf(await seedAction(jane.id))
+    const kept = await seedAction(jane.id, { title: "Premier message" })
+
+    const result = await deleteProspectingAction(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.prospectingAction.findMany({ select: { id: true } })).toEqual([
+      { id: kept.id },
+    ])
+    expect(await prisma.person.count()).toBe(1)
+  })
+
+  it("removes the action of an opted-out person", async () => {
+    const jane = await seedOptedOutLead()
+    const id = actionIdOf(await seedAction(jane.id))
+
+    const result = await deleteProspectingAction(id)
+
+    expect(result.ok).toBe(true)
+    expect(await prisma.prospectingAction.count()).toBe(0)
+  })
+
+  it("answers not_found on a second call", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const id = actionIdOf(await seedAction(jane.id))
+    await deleteProspectingAction(id)
+
+    const result = await deleteProspectingAction(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })

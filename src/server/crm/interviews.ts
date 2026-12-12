@@ -14,7 +14,7 @@ import {
 } from "./details-section"
 import { assertNewIdentity, PersonConflictError, type PersonConflict } from "./person-guards"
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 // Les nouveaux correspondants ne servent qu'à l'admin : l'outil n'en expose pas.
 export type InterviewWriteData = Omit<InterviewInput, "newCorrespondents"> & {
@@ -257,4 +257,12 @@ export async function updateInterview(
     }
     throw err
   }
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteInterview(
+  id: InterviewId,
+): Promise<DomainResult<{ id: InterviewId }, NotFound>> {
+  const { count } = await prisma.interview.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }

@@ -48,13 +48,26 @@ export function assetKeyMatchesQuery(key: string, query: string): boolean {
 export const matchesAssetSearch = (asset: { key: string }, query: string): boolean =>
   assetKeyMatchesQuery(asset.key, query)
 
-const CV_FILENAMES = {
-  fr: "cv-thibaud-geisler-fr.pdf",
-  en: "cv-thibaud-geisler-en.pdf",
+// Les sept fichiers que le code du site cite en dur : seules cibles `{ file }` d'un dépôt par agent.
+export const FIXED_ASSETS = {
+  "cv-fr": "documents/cv/cv-thibaud-geisler-fr.pdf",
+  "cv-en": "documents/cv/cv-thibaud-geisler-en.pdf",
+  portrait: "branding/portrait.jpg",
+  "logo-light": "branding/logo-horizontal-light.png",
+  "logo-dark": "branding/logo-horizontal-dark.png",
+  "favicon-light": "branding/favicon-light.png",
+  "favicon-dark": "branding/favicon-dark.png",
+} as const
+
+export type FixedAssetName = keyof typeof FIXED_ASSETS
+
+const CV_KEYS = {
+  fr: FIXED_ASSETS["cv-fr"],
+  en: FIXED_ASSETS["cv-en"],
 } as const satisfies Record<Locale, string>
 
 export const CV_DOWNLOAD_FILENAME = "CV_Thibaud_Geisler.pdf"
 
 export function buildCvUrl(locale: Locale): string {
-  return buildAssetUrl(`documents/cv/${CV_FILENAMES[locale]}`)
+  return buildAssetUrl(CV_KEYS[locale])
 }

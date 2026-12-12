@@ -1,17 +1,28 @@
-import { INITIAL_FORM_STATE, type FormActionState, type SettledFormState } from "@/lib/form-state"
+import {
+  INITIAL_FORM_STATE,
+  type FormActionState,
+  type FormFailure,
+  type FormSuccess,
+} from "@/lib/form-state"
 import type { RecordStaleMessage } from "@/lib/record-version"
 import type { CompanyInput } from "@/lib/schemas/company"
+import type { CompanyDeletionFacts } from "@/server/queries/companies"
 
 export type CompanyFormMessage =
-  | "slug_taken"
-  | "siret_taken"
-  | "company_in_use"
-  | "company_not_found"
-  | RecordStaleMessage
-  | "unknown_error"
+  "slug_taken" | "siret_taken" | "company_not_found" | RecordStaleMessage | "unknown_error"
 
 export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage>
 
-export type CompanyDeleteState = SettledFormState<CompanyFormState>
+// Le refus porte les causes que l'écran nomme : l'état seul ne dirait pas laquelle retient l'entreprise.
+export interface CompanyInUseState extends FormFailure<CompanyInput, "company_in_use"> {
+  readonly message: "company_in_use"
+  readonly opportunities: CompanyDeletionFacts["opportunities"]
+  readonly projects: CompanyDeletionFacts["projects"]
+}
+
+export type CompanyDeleteState =
+  | FormSuccess<keyof CompanyInput>
+  | FormFailure<CompanyInput, "company_is_owner" | "unknown_error">
+  | CompanyInUseState
 
 export const initialCompanyFormState: CompanyFormState = INITIAL_FORM_STATE

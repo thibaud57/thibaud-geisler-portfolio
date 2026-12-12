@@ -1,9 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/server/company-logo/fetch-company-logo", () => ({ retrieveCompanyLogo: vi.fn() }))
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
+vi.mock("@/lib/r2", () => ({
+  r2: { send: vi.fn() },
+  R2_BUCKET: "test-bucket",
+  adminR2: { send: vi.fn() },
+  R2_ADMIN_BUCKET: "test-admin-bucket",
+}))
 
 import { COMPANY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import { companyIdSchema } from "@/lib/ids"
+import { adminR2, r2 } from "@/lib/r2"
+import { constraintViolation, objectMatch } from "@/testing/matchers"
 import {
   companyIdOf,
   holdWrite,
@@ -11,6 +20,9 @@ import {
   resetDatabase,
   seedCompany,
   seedCompanyWithLegalEntity,
+  seedOpportunity,
+  seedPerson,
+  seedProject,
   storedCompanyVersion,
   storedCompanyWithLegalEntity,
 } from "@/testing/prisma"
@@ -20,8 +32,10 @@ import { retrieveCompanyLogo } from "@/server/company-logo/fetch-company-logo"
 import {
   AGENT_WRITE,
   createCompany,
+  deleteCompany,
   findCompanyJobFacts,
   refreshCompanyLogo,
+  setCompanyLogo,
   updateCompany,
 } from "./companies"
 
@@ -62,7 +76,8 @@ function loadCompany(slug = "acme") {
 const UNKNOWN_ID = companyIdSchema.parse("missing-company")
 
 beforeEach(async () => {
-  await resetDatabase(["Address", "Company", "LegalEntity", "Publisher"])
+  await resetDatabase(["Address", "Company", "LegalEntity", "Opportunity", "Project", "Publisher"])
+  vi.mocked(adminR2.send).mockResolvedValue({} as never)
 })
 
 afterEach(() => {
@@ -790,5 +805,207 @@ describe("findCompanyJobFacts", () => {
     const facts = await findCompanyJobFacts(companyIdSchema.parse("missing"))
 
     expect(facts).toBeNull()
+  })
+})
+
+describe("deleteCompany", () => {
+  it("refuses a company still referenced and names each cause", async () => {
+    const company = await seedCompany()
+    const opportunityId = await seedOpportunity({ clientId: company.id })
+    const project = await seedProject(company.id, {
+      slug: "alpha",
+      titleFr: "Alpha",
+      status: "ARCHIVED",
+    })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "company_in_use",
+        opportunities: [{ id: opportunityId, title: "Plateforme data", role: "client" }],
+        projects: [{ id: project.id, slug: "alpha", titleFr: "Alpha" }],
+      },
+    })
+    expect(await prisma.company.count()).toBe(1)
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("names an opportunity the company brokers as intermediary", async () => {
+    const company = await seedCompany()
+    const opportunityId = await seedOpportunity({ intermediaryId: company.id })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { opportunities: [{ id: opportunityId, role: "intermediary" }] },
+    })
+  })
+
+  it("keeps the persons out of the refusal causes", async () => {
+    const company = await seedCompany()
+    await seedOpportunity({ clientId: company.id })
+    await seedPerson({ companyId: company.id })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({ ok: false, error: { code: "company_in_use", projects: [] } })
+    expect(result).not.toHaveProperty("error.persons")
+  })
+
+  it("refuses the owner company", async () => {
+    const owner = await seedCompany({ types: ["MA_SOCIETE"] })
+
+    const result = await deleteCompany(companyIdOf(owner))
+
+    expect(result).toEqual({ ok: false, error: { code: "company_is_owner" } })
+    expect(await prisma.company.count()).toBe(1)
+  })
+
+  it("returns not_found for an unknown id", async () => {
+    const result = await deleteCompany(UNKNOWN_ID)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+
+  it("deletes a free company with its signals, job runs and legal entity", async () => {
+    const company = await seedCompanyWithLegalEntity()
+    const signal = await prisma.signal.create({
+      data: {
+        type: "LEVEE",
+        occurredOn: new Date("2026-10-01"),
+        content: "Levée de fonds",
+        companyId: company.id,
+      },
+    })
+    const run = await prisma.crmJobRun.create({
+      data: { runId: "run-1", job: "ENRICH_COMPANY", companyId: company.id },
+    })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        id: company.id,
+        name: "Acme",
+        legalEntityId: company.legalEntityId,
+        signalIds: [signal.id],
+        jobRunIds: [run.id],
+        removedFiles: [],
+      },
+    })
+    expect(await prisma.company.count()).toBe(0)
+    expect(await prisma.signal.count()).toBe(0)
+    expect(await prisma.crmJobRun.count()).toBe(0)
+    expect(await prisma.legalEntity.count()).toBe(0)
+    expect(await prisma.address.count()).toBe(0)
+  })
+
+  it("keeps the legal entity of the publisher", async () => {
+    const company = await seedCompanyWithLegalEntity({
+      publisher: {
+        create: { apeCode: "6201Z", registrationType: "RCS", publicEmail: "contact@example.com" },
+      },
+    })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({ ok: true, value: { legalEntityId: null } })
+    expect(await prisma.legalEntity.count()).toBe(1)
+    expect(await prisma.address.count()).toBe(1)
+  })
+
+  it("deletes the orphan logo after the commit", async () => {
+    const company = await seedCompany({ logoFilename: LOGO_KEY })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [LOGO_KEY] } })
+    expect(adminR2.send).toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-admin-bucket", Key: LOGO_KEY } }),
+    )
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("re-reads the causes when a reference lands during the transaction", async () => {
+    const company = await seedCompany()
+    vi.spyOn(prisma, "$transaction").mockImplementationOnce(async () => {
+      await seedOpportunity({ clientId: company.id })
+      return Promise.reject(
+        Object.assign(
+          new Error("fkey violation"),
+          constraintViolation("P2003", "Opportunity_clientId_fkey"),
+        ),
+      )
+    })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "company_in_use",
+        opportunities: [{ title: "Plateforme data", role: "client" }],
+      },
+    })
+  })
+
+  it("answers company_in_use with empty lists when a constraint outside the named causes refuses", async () => {
+    const company = await seedCompany()
+    vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(
+      constraintViolation("P2003", "Unknown_companyId_fkey"),
+    )
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "company_in_use", opportunities: [], projects: [] },
+    })
+  })
+})
+
+describe("setCompanyLogo", () => {
+  it("replaces the logo and removes the previous orphan one", async () => {
+    const company = await seedCompany({ logoFilename: PREVIOUS_LOGO_KEY })
+
+    const result = await setCompanyLogo(companyIdOf(company), LOGO_KEY)
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: company.id, slug: "acme", removedFiles: [PREVIOUS_LOGO_KEY] },
+    })
+    expect((await loadCompany()).logoFilename).toBe(LOGO_KEY)
+    expect(adminR2.send).toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-admin-bucket", Key: PREVIOUS_LOGO_KEY } }),
+    )
+  })
+
+  it("removes nothing when the company had no logo", async () => {
+    const company = await seedCompany()
+
+    const result = await setCompanyLogo(companyIdOf(company), LOGO_KEY)
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("keeps the logo when the same file is attached again", async () => {
+    const company = await seedCompany({ logoFilename: LOGO_KEY })
+
+    const result = await setCompanyLogo(companyIdOf(company), LOGO_KEY)
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect((await loadCompany()).logoFilename).toBe(LOGO_KEY)
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("returns not_found for an unknown id", async () => {
+    const result = await setCompanyLogo(UNKNOWN_ID, LOGO_KEY)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })

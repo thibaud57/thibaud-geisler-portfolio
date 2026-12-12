@@ -119,6 +119,11 @@ export function findTagForTool(id: string) {
   })
 }
 
+// Lecture étroite de la suppression : le nom suffit à comparer le libellé.
+export function findTagName(id: string) {
+  return prisma.tag.findUnique({ where: { id }, select: { nameFr: true } })
+}
+
 // Non paginé : l'ordre de l'admin (catégories puis ordre d'affichage) ne s'écrit pas en `orderBy` Prisma.
 export function findTagsForTool(where: Prisma.TagWhereInput) {
   return prisma.tag.findMany({

@@ -1,0 +1,175 @@
+import "server-only"
+
+import type { InterviewStatus, OpportunityStatus } from "@/generated/prisma/client"
+import { zonedIsoDay } from "@/lib/date-time"
+import type { CompanyDeletionFacts } from "@/server/queries/companies"
+import type { ContactDeletionFacts } from "@/server/queries/contacts"
+import type { LeadDeletionFacts } from "@/server/queries/leads"
+
+const plural = (noun: string): string =>
+  noun.endsWith("y") ? `${noun.slice(0, -1)}ies` : `${noun}s`
+
+const counted = (count: number, noun: string): string =>
+  `${count} ${count === 1 ? noun : plural(noun)}`
+
+const FIX_INTERVIEWS =
+  "remove it from correspondentIds of each one first with crm_update (entity interview)"
+const FIX_REFERRALS = "clear referrerId of each one first with crm_update (entity opportunity)"
+
+// Nul quand aucune cause : sinon `message` compose la phrase depuis les causes jointes.
+const refusalOf = (
+  causes: readonly string[],
+  message: (joined: string) => string,
+): string | null => (causes.length === 0 ? null : message(causes.join("; ")))
+
+// Les liens d'une personne que le contact et le lead partagent. `fixes` ajoute à chaque cause l'outil qui la détache : un lead en conservation n'en reçoit pas.
+const personLinkCauses = (
+  {
+    interviewCount,
+    referredCount,
+  }: {
+    interviewCount: number
+    referredCount: number
+  },
+  fixes: boolean,
+): string[] => [
+  ...(interviewCount > 0
+    ? [
+        `it is a correspondent of ${counted(interviewCount, "interview")}${fixes ? `: ${FIX_INTERVIEWS}` : ""}`,
+      ]
+    : []),
+  ...(referredCount > 0
+    ? [`it brought ${counted(referredCount, "opportunity")}${fixes ? `: ${FIX_REFERRALS}` : ""}`]
+    : []),
+]
+
+export function contactRefusal(facts: ContactDeletionFacts): string | null {
+  return refusalOf(
+    personLinkCauses(facts, true),
+    (causes) =>
+      `This contact is still tied to other records: ${causes}. Then call crm_delete again.`,
+  )
+}
+
+export const OWNER_COMPANY_REFUSAL =
+  "This is the company of the owner (type MA_SOCIETE): it is never deleted, by an agent or in the admin."
+
+type CompanyLinks = Pick<CompanyDeletionFacts, "persons" | "opportunities" | "projects">
+
+const listed = (items: readonly string[]): string => items.join(", ")
+
+// Les causes, toutes ensemble : l'agent les détache en une passe. Nul quand rien ne retient l'entreprise.
+export function companyLinksRefusal({
+  persons,
+  opportunities,
+  projects,
+}: CompanyLinks): string | null {
+  const causes = [
+    ...(persons.length > 0
+      ? [
+          `${counted(persons.length, "person")} (${listed(persons.map(({ id, name }) => `${name} (${id})`))}): set companyId to null with crm_update (entity lead or contact)`,
+        ]
+      : []),
+    ...(opportunities.length > 0
+      ? [
+          `${counted(opportunities.length, "opportunity")} (${listed(opportunities.map(({ id, title, role }) => `"${title}" (${id}, ${role})`))}): set clientId or intermediaryId, whichever holds this company, to null with crm_update (entity opportunity)`,
+        ]
+      : []),
+    ...(projects.length > 0
+      ? [
+          `${counted(projects.length, "project")} (${listed(projects.map(({ id, slug }) => `${slug} (${id})`))}): give each another company with portfolio_update (field companyId)`,
+        ]
+      : []),
+  ]
+  return refusalOf(
+    causes,
+    (joined) => `This company is still linked: ${joined}. Detach them, then call crm_delete again.`,
+  )
+}
+
+export function companyRefusal(facts: CompanyDeletionFacts): string | null {
+  return facts.isOwner ? OWNER_COMPANY_REFUSAL : companyLinksRefusal(facts)
+}
+
+const CLOSED_OPPORTUNITY_STATUSES: readonly OpportunityStatus[] = [
+  "ACCEPTEE",
+  "REFUSEE",
+  "DECLINEE",
+  "ABANDONNEE",
+]
+
+export function opportunityRefusal(facts: {
+  status: OpportunityStatus
+  interviews: readonly { id: string }[]
+}): string | null {
+  const causes = [
+    ...(CLOSED_OPPORTUNITY_STATUSES.includes(facts.status)
+      ? [
+          `its status is ${facts.status}: a closed opportunity is the record of a decision. If the status is wrong, change it with crm_update (entity opportunity) first`,
+        ]
+      : []),
+    ...(facts.interviews.length > 0
+      ? [
+          `it has ${counted(facts.interviews.length, "interview")} (${listed(facts.interviews.map(({ id }) => id))}): delete each one first with crm_delete (entity interview)`,
+        ]
+      : []),
+  ]
+  return refusalOf(
+    causes,
+    (joined) => `This opportunity cannot be deleted: ${joined}. Then call crm_delete again.`,
+  )
+}
+
+// L'effacement des échanges d'une personne opposée est un geste de l'admin, jamais d'un agent.
+const ERASE_IN_ADMIN =
+  "the exchanges of a person who opted out of prospecting are erased by the owner from the admin (« Effacer les échanges »), never by an agent"
+
+export function interviewRefusal(facts: {
+  status: InterviewStatus
+  hasOptedOutCorrespondent: boolean
+}): string | null {
+  const causes = [
+    ...(facts.status === "FAIT"
+      ? [
+          "its status is FAIT: a held interview sets the last contact of its correspondents, so it counts toward their retention. If it was recorded by mistake, set its status with crm_update (entity interview) first",
+        ]
+      : []),
+    ...(facts.hasOptedOutCorrespondent ? [ERASE_IN_ADMIN] : []),
+  ]
+  return refusalOf(
+    causes,
+    (joined) => `This interview cannot be deleted: ${joined}. Then call crm_delete again.`,
+  )
+}
+
+export const prospectingActionRefusal = (facts: { optedOut: boolean }): string | null =>
+  facts.optedOut ? `This action belongs to a person who opted out: ${ERASE_IN_ADMIN}.` : null
+
+// Refus propres aux agents : l'admin purge à la main, un agent n'efface jamais une trace pendant sa conservation. Les causes ne se détachent pas : supprimer une action envoyée ou un entretien tenu ferait reculer le dernier contact et échoir la conservation.
+export function leadRefusal(facts: LeadDeletionFacts): string | null {
+  // Une fois la conservation échue, aucun refus ne joue : c'est la purge du registre (Traitement 7).
+  if (facts.retentionOver) return null
+
+  const causes = [
+    ...(facts.optedOut
+      ? ["the person opted out of prospecting and stays on the opt-out list until then"]
+      : []),
+    ...(facts.status === "PERDU" || facts.status === "HORS_ICP"
+      ? [`its status is ${facts.status}: the record is the trace that stops a duplicate`]
+      : []),
+    ...(facts.actionCount > 0
+      ? [`it has ${counted(facts.actionCount, "prospecting action")}`]
+      : []),
+    ...personLinkCauses(facts, false),
+  ]
+
+  // findLeadsPage exclut les personnes opposées : le filtre ne les liste jamais.
+  const listing = facts.optedOut
+    ? ""
+    : ", and crm_query with the entity lead and the filter retentionOver lists the leads in that case"
+  return refusalOf(
+    causes,
+    (joined) =>
+      `This lead is kept until the end of its retention period, ${zonedIsoDay(facts.retentionEnd)}: ${joined}. The record stays as a trace until then. From that day it can be deleted${listing}.`,
+  )
+}

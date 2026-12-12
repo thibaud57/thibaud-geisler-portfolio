@@ -2,7 +2,7 @@ import { INITIAL_FORM_STATE, type FormActionState } from "@/lib/form-state"
 import type { AssetUploadInput } from "@/lib/schemas/asset"
 
 export type AssetFormMessage =
-  "file_too_large" | "file_empty" | "file_type_mismatch" | "unknown_error"
+  "file_too_large" | "file_empty" | "file_type_mismatch" | "file_exists" | "unknown_error"
 
 export type AssetFormState = FormActionState<
   AssetUploadInput,

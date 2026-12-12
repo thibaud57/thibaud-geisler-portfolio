@@ -1,6 +1,6 @@
 import "server-only"
 
-import type { Prisma } from "@/generated/prisma/client"
+import type { OpportunityStatus, Prisma } from "@/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 import { withVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
@@ -67,6 +67,24 @@ export async function findOpportunityOptions() {
 }
 
 export type OpportunityOption = Awaited<ReturnType<typeof findOpportunityOptions>>[number]
+
+export interface OpportunityDeletionFacts {
+  readonly title: string
+  readonly status: OpportunityStatus
+  readonly interviews: readonly { readonly id: string }[]
+}
+
+// Libellé, statut et entretiens : ce que le refus d'un agent lit à l'appel, la fiche pouvant changer depuis sa recherche.
+export function findOpportunityDeletionFacts(id: string): Promise<OpportunityDeletionFacts | null> {
+  return prisma.opportunity.findUnique({
+    where: { id },
+    select: {
+      title: true,
+      status: true,
+      interviews: { select: { id: true }, orderBy: { id: "asc" } },
+    },
+  })
+}
 
 // Titre et noms des deux entreprises suffisent à la recherche des outils.
 export async function findOpportunitySearchRows() {

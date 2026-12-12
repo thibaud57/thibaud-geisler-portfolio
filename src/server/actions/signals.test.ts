@@ -5,13 +5,11 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: { signal: { delete: vi.fn(), count: vi.fn() } },
-}))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/signals", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/crm/signals")>()),
   createSignal: vi.fn(),
+  deleteSignal: vi.fn(),
   updateSignal: vi.fn(),
 }))
 
@@ -20,9 +18,12 @@ import { revalidatePath } from "next/cache"
 import { signalIdSchema } from "@/lib/ids"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { objectMatch } from "@/testing/matchers"
-import { prisma } from "@/lib/prisma"
 import { fail, ok } from "@/server/result"
-import { createSignal, updateSignal as updateSignalRecord } from "@/server/crm/signals"
+import {
+  createSignal,
+  deleteSignal as deleteSignalRecord,
+  updateSignal as updateSignalRecord,
+} from "@/server/crm/signals"
 
 import { createCompanySignal, createPersonSignal, deleteSignal, updateSignal } from "./signals"
 import { initialSignalFormState } from "./signals.types"
@@ -50,6 +51,7 @@ function buildFormData(overrides: Record<string, string> = {}): FormData {
 beforeEach(() => {
   vi.mocked(createSignal).mockResolvedValue(ok(WRITTEN))
   vi.mocked(updateSignalRecord).mockResolvedValue(ok(WRITTEN))
+  vi.mocked(deleteSignalRecord).mockResolvedValue(ok(WRITTEN))
 })
 
 it.each([
@@ -65,7 +67,7 @@ it.each([
   await expect(result).rejects.toThrow()
   expect(createSignal).not.toHaveBeenCalled()
   expect(updateSignalRecord).not.toHaveBeenCalled()
-  expect(prisma.signal.delete).not.toHaveBeenCalled()
+  expect(deleteSignalRecord).not.toHaveBeenCalled()
 })
 
 describe("createCompanySignal", () => {
@@ -239,9 +241,16 @@ describe("updateSignal", () => {
 })
 
 describe("deleteSignal", () => {
+  it("hands the signal id to the domain and refreshes the company and lead lists", async () => {
+    const state = await deleteSignal("s1")
+
+    expect(deleteSignalRecord).toHaveBeenCalledWith(signalIdSchema.parse("s1"))
+    expect(state).toEqual({ ok: true, errors: {}, message: null })
+    expect(revalidatePath).toHaveBeenCalledTimes(2)
+  })
+
   it("treats a signal already deleted elsewhere as deleted", async () => {
-    vi.mocked(prisma.signal.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.signal.count).mockResolvedValueOnce(0)
+    vi.mocked(deleteSignalRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteSignal("s1")
 
@@ -249,12 +258,19 @@ describe("deleteSignal", () => {
     expect(revalidatePath).toHaveBeenCalled()
   })
 
-  it("reports an unknown error when a P2025 comes while the signal still exists", async () => {
-    vi.mocked(prisma.signal.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.signal.count).mockResolvedValueOnce(1)
+  it("answers ok without calling the domain for an empty id", async () => {
+    const state = await deleteSignal("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteSignalRecord).not.toHaveBeenCalled()
+  })
+
+  it("answers unknown_error without refreshing the lists when the domain throws", async () => {
+    vi.mocked(deleteSignalRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteSignal("s1")
 
     expect(state.message).toBe("unknown_error")
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

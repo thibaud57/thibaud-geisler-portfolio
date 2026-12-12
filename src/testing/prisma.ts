@@ -101,19 +101,28 @@ export function seedCompanyWithLegalEntity(
   })
 }
 
+type LeadDating = Pick<Prisma.LeadUncheckedCreateWithoutPersonInput, "createdAt" | "status">
+
 export function seedPerson(
   data: Partial<Prisma.PersonUncheckedCreateInput> = {},
   roles: { lead: boolean; contact: boolean } = { lead: true, contact: false },
+  lead: LeadDating = {},
 ) {
   return prisma.person.create({
     data: {
       name: "John Roe",
       ...data,
-      ...(roles.lead ? { lead: { create: { origin: "OUTBOUND" } } } : {}),
+      ...(roles.lead ? { lead: { create: { origin: "OUTBOUND", ...lead } } } : {}),
       ...(roles.contact ? { contact: { create: {} } } : {}),
     },
   })
 }
+
+// Un lead daté et au statut choisi : sa conservation se compte depuis `createdAt`.
+export const seedLeadAt = (
+  lead: LeadDating,
+  data: Partial<Prisma.PersonUncheckedCreateInput> = {},
+) => seedPerson({ name: "Jane Doe", ...data }, { lead: true, contact: false }, lead)
 
 export const seedEsn = () =>
   seedCompany({ slug: "esn", name: "Esn Corp", types: ["ESN_RECRUTEMENT"] })
@@ -429,7 +438,7 @@ export function stubNextTransactionCall(
     | "signal"
     | "tag"
     | "weeklyReview",
-  method: "create" | "update" | "findUnique",
+  method: "create" | "update" | "findUnique" | "delete",
   stub: () => Promise<unknown>,
 ): void {
   const transaction = prisma.$transaction.bind(prisma)

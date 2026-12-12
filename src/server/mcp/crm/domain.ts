@@ -1,16 +1,16 @@
 import "server-only"
 import type { McpServer, ServerContext } from "@modelcontextprotocol/server"
-import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
-import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { companyIdSchema } from "@/lib/ids"
 import { refreshCompanyLogo } from "@/server/crm/companies"
+import { deleteTextOf } from "@/server/mcp/delete-text"
 import { docsOf, INSTANTS, type McpDomainConfig } from "@/server/mcp/domain-tools"
 import type { McpLogger } from "@/server/mcp/logger"
 import { guardTool, toolError, toolJson } from "@/server/mcp/results"
+import { uploadTextOf } from "@/server/mcp/upload-text"
 
-import { companyLogoErrorMessage, refreshCompanyCaches } from "./entities/company"
+import { companyLogoErrorMessage, refreshCompanyLogoCaches } from "./entities/company"
 import { CRM_ENTITIES, CRM_ENTITY_BY_NAME, type CrmEntity } from "./registry"
 
 const SEARCH_DESCRIPTION = `Find CRM records by an approximate name, case and accents ignored. Call this first: crm_fetch and crm_update need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint tells two homonyms apart: ${docsOf(CRM_ENTITIES, ({ search }) => search).join(", ")}. A person who opted out of prospecting is returned only on their exact email or LinkedIn URL, as { label: "Opposée à la prospection", optedOut: true } without name: never recreate or contact them.`
@@ -22,6 +22,10 @@ const QUERY_DESCRIPTION = `List CRM records of one entity, filtered, sorted and 
 const CREATE_DESCRIPTION = `Create a CRM record. Call crm_search first to check it does not exist yet. ${docsOf(CRM_ENTITIES, ({ create }) => create).join(" ")} A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.`
 
 const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
+
+// Un lead échu ne se purge que par la relance que le registre (Traitement 7) demande avant la fin de la conservation.
+const DELETE_RULE =
+  "A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) is purged only after the follow-up the processing register requires, once it has been left without a positive answer. "
 
 const fetchCompanyLogoInputSchema = z.strictObject({
   id: companyIdSchema.describe("Id of the company. Get it from crm_search first."),
@@ -54,9 +58,7 @@ function registerFetchCompanyLogo(
         (result) => {
           if (!result.ok) return toolError(companyLogoErrorMessage(result.error))
 
-          revalidatePath(ADMIN_ASSETS_PATH)
-          // Les pages publiques lisent logoFilename sous le tag projects
-          refreshCompanyCaches()
+          refreshCompanyLogoCaches()
           log.info({ event: "company_logo:fetched", id })
           return toolJson({ id, logoFilename: result.value.key })
         },
@@ -82,6 +84,17 @@ export const crmDomain: McpDomainConfig<CrmEntity> = {
     query: { title: "List CRM records with filters", description: QUERY_DESCRIPTION },
     create: { title: "Create a CRM record", description: CREATE_DESCRIPTION },
     update: { title: "Update a CRM record", description: UPDATE_DESCRIPTION },
+    delete: deleteTextOf({
+      prefix: "crm",
+      recordNoun: "CRM record",
+      entities: CRM_ENTITIES,
+      domainRule: DELETE_RULE,
+    }),
+    upload: uploadTextOf({
+      prefix: "crm",
+      subject: "the CRM",
+      acceptedTypes: "png, jpeg or webp",
+    }),
   },
   detailsSectionDescription:
     "Replace the body of one section of the Details. Only a company, a lead, a contact, an opportunity and an interview have Details. Do not combine with fields.details.",
