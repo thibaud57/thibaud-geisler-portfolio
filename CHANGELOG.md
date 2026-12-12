@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.3...v2.13.0) (2026-12-12)
+
+
+### Features
+
+* suppression et dépôt de fichiers par les agents (portfolio et CRM) ([#326](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/326)) ([c47fa98](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/c47fa98e21740eabe392e60a56fd0950589f91be))
+
 ## [2.12.3](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.2...v2.12.3) (2026-12-10)
 
 
