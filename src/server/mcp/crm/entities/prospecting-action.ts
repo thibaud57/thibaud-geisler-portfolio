@@ -4,6 +4,7 @@ import { z } from "zod"
 import type { Prisma } from "@/generated/prisma/client"
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { assertNever } from "@/lib/assert-never"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import {
   STATUS_NOT_ALLOWED_MESSAGE,
   UNSENT_ACTION_IGNORED_MESSAGE,
@@ -18,20 +19,24 @@ import {
 import { revalidatePersonLists } from "@/server/crm/person-guards"
 import {
   createProspectingAction,
+  deleteProspectingAction,
   updateProspectingAction,
   type ProspectingActionWriteError,
 } from "@/server/crm/prospecting-actions"
 import { withDays, zonedDay } from "@/server/mcp/day-fields"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
-import { byId, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import {
   findProspectingActionByIdForAdmin,
+  findProspectingActionDeletionFacts,
   findProspectingActionSearchRows,
   findProspectingActionsPage,
 } from "@/server/queries/prospecting-actions"
 
+import { prospectingActionRefusal } from "../delete-refusals"
 import { dateRange } from "../date-range"
 import { ZONED_DAY } from "../day-fields"
 import { optionalText } from "../fields"
@@ -125,6 +130,13 @@ const updateSchema = updateSchemaWithoutDetailsOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  prospectingActionIdSchema.describe(
+    "Id of the prospecting action to delete. Get it from crm_search first.",
+  ),
+)
+
 type QueryInput = z.output<typeof querySchema>
 
 const ACTION_DAYS = ["occurredAt", "respondedAt"] as const
@@ -190,6 +202,8 @@ export const prospectingActionEntity = defineEntity({
       "For a prospecting action, personId (a lead who did not opt out and holds a lead record), title, channel and occurredAt (a day, YYYY-MM-DD) are required: the status starts at A_FAIRE, must be one the channel allows, and the dates follow the status rules. A meeting tied to an opportunity is an interview (crm_create with the entity interview), never a CALL action; a call outside any opportunity (qualification, discovery, networking) is a CALL action; a call that gives birth to an opportunity is set to CONVERTI and its follow-up is held as interviews, so nothing is counted twice.",
     update:
       "For a prospecting action, the status must be one its channel allows (the channel is checked as patched, so a patch that changes only the channel is refused when the stored status does not fit the new one), and A_FAIRE to IGNORE is refused unless the action is a call. A status change applies the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day) unless occurredAt moves to another day in the same patch, REPONDU, CONVERTI and REFUSE keep the respondedAt sent with them (else the stored one, else today) on a channel other than CALL, any other status clears the reply and its date. The lead must not have opted out.",
+    delete:
+      'A prospecting action is named by its title, or "Opposée à la prospection" when its lead opted out (crm_search never returns such an action), and refused in that case: the owner erases the exchanges of a person who opted out from the admin.',
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -257,5 +271,27 @@ export const prospectingActionEntity = defineEntity({
       errorMessage: prospectingActionWriteErrorMessage,
       invalidate: revalidatePersonLists,
       ...byId,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "prospecting-action",
+      id,
+      label,
+      current: async () => {
+        const facts = await findProspectingActionDeletionFacts(id)
+        // Le titre d'une action d'une personne opposée peut porter ses coordonnées : un libellé erroné ne le renvoie pas.
+        return (
+          facts && {
+            label: facts.optedOut ? OPTED_OUT_HIT_LABEL : facts.title,
+            refusal: prospectingActionRefusal(facts),
+          }
+        )
+      },
+      run: () => deleteProspectingAction(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidatePersonLists,
     }),
 })

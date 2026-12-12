@@ -18,12 +18,16 @@ describe("tools/list", () => {
     const hints = Object.fromEntries(tools.map((tool) => [tool.name, tool.annotations]))
     expect(Object.keys(hints).sort()).toEqual([
       "crm_create",
+      "crm_delete",
       "crm_fetch",
       "crm_fetch_company_logo",
       "crm_query",
       "crm_search",
       "crm_update",
+      "crm_upload",
     ])
+    expect(hints["crm_delete"]?.destructiveHint).toBe(true)
+    expect(hints["crm_upload"]?.destructiveHint).toBe(true)
     expect(hints["crm_search"]?.readOnlyHint).toBe(true)
     expect(hints["crm_fetch"]).toMatchObject({ readOnlyHint: true, idempotentHint: true })
     expect(hints["crm_query"]?.readOnlyHint).toBe(true)
@@ -81,10 +85,16 @@ describe("tools/list", () => {
     expect(CRM_ENTITY_NAMES.filter((entity) => !instructions.includes(entity))).toEqual([])
   })
 
-  it("announces no upload tool, the CRM having no upload target", () => {
+  it("announces crm_delete in the server instructions", () => {
     const instructions = client().getInstructions() ?? ""
 
-    expect(instructions).not.toContain("upload")
+    expect(instructions).toContain("crm_delete")
+  })
+
+  it("announces crm_upload in the server instructions", () => {
+    const instructions = client().getInstructions() ?? ""
+
+    expect(instructions).toContain("crm_upload")
   })
 })
 

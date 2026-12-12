@@ -260,13 +260,4 @@ describe("portfolioUploads.check", () => {
 
     expect(message).toContain("cv-fr")
   })
-
-  it("refuses an entity other than project", async () => {
-    const message = await portfolioUploads.check(
-      { kind: "record", entity: "tag", id: "tag-1", slot: "cover" },
-      "image/png",
-    )
-
-    expect(message).toContain("project")
-  })
 })

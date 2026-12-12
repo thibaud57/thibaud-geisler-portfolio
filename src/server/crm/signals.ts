@@ -129,3 +129,15 @@ export async function updateSignal(
     throw err
   }
 }
+
+export interface SignalDeleteError {
+  code: "not_found"
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteSignal(
+  id: SignalId,
+): Promise<DomainResult<{ id: SignalId }, SignalDeleteError>> {
+  const { count } = await prisma.signal.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+}

@@ -22,6 +22,7 @@ import {
   writeTexts,
 } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
+import type { Refusable } from "@/server/result"
 import {
   createTag,
   deleteTag,
@@ -156,19 +157,10 @@ function tagWriteErrorMessage(error: TagWriteError): string {
   }
 }
 
-function tagDeleteErrorMessage(error: TagDeleteError): string {
-  switch (error.code) {
-    case "tag_in_use": {
-      const carriers = error.projects
-        .map(({ titleFr, status }) => `"${titleFr}" (${status})`)
-        .join(", ")
-      return `This tag is carried by ${error.projects.length} ${error.projects.length === 1 ? "project" : "projects"}: ${carriers}. Detach it from each with portfolio_update (tagIds), then call portfolio_delete again.`
-    }
-    case "not_found":
-      return notFoundMessage("portfolio", "tag")
-    default:
-      return assertNever(error)
-  }
+// Un seul code restant : `projects` n'existe que sur lui, un code ajouté au domaine casse cette destructuration au typage.
+function tagDeleteErrorMessage({ projects }: Refusable<TagDeleteError>): string {
+  const carriers = projects.map(({ titleFr, status }) => `"${titleFr}" (${status})`).join(", ")
+  return `This tag is carried by ${projects.length} ${projects.length === 1 ? "project" : "projects"}: ${carriers}. Detach it from each with portfolio_update (tagIds), then call portfolio_delete again.`
 }
 
 const WRITES = writeTexts(
@@ -269,6 +261,5 @@ export const tagEntity = defineEntity({
       texts: WRITES.delete,
       errorMessage: tagDeleteErrorMessage,
       invalidate: TAG_WRITE.invalidate,
-      cascade: () => [],
     }),
 })

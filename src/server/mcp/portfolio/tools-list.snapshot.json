@@ -990,7 +990,9 @@
         "entity": {
           "description": "Type of record that takes the file, with id and slot. Leave out with file.",
           "type": "string",
-          "minLength": 1
+          "enum": [
+            "project"
+          ]
         },
         "id": {
           "description": "Id of the record. Get it from portfolio_search first. Leave out with file.",

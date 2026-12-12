@@ -27,12 +27,11 @@ interface UploadToolOptions {
 }
 
 // Construit une fois par domaine par l'appelant : le serveur MCP, lui, est neuf à chaque requête.
-export const uploadInputSchemaOf = (prefix: McpDomain) =>
+export const uploadInputSchemaOf = (prefix: McpDomain, entities: DomainUploads["entities"]) =>
   z
     .strictObject({
       entity: z
-        .string()
-        .min(1)
+        .enum(entities)
         .optional()
         .describe("Type of record that takes the file, with id and slot. Leave out with file."),
       id: z

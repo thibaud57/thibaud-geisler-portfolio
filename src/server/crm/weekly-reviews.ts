@@ -108,3 +108,15 @@ export async function updateWeeklyReview(
     throw err
   }
 }
+
+export interface WeeklyReviewDeleteError {
+  code: "not_found"
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteWeeklyReview(
+  id: WeeklyReviewId,
+): Promise<DomainResult<{ id: WeeklyReviewId }, WeeklyReviewDeleteError>> {
+  const { count } = await prisma.weeklyReview.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+}

@@ -63,6 +63,8 @@ export type UploadStoreError =
 export interface DomainUploads {
   // Lu par l'agent : les emplacements acceptés et ce que rend le dépôt.
   docs: string
+  // Entités qui portent un fichier : valeurs de `entity` de l'outil, que l'agent lit dans le schéma.
+  entities: readonly [string, ...string[]]
   // Types acceptés par emplacement d'une fiche, indexés par le nom du `slot`.
   slots: Record<string, readonly UploadContentType[]>
   // Type imposé de chaque fichier fixe, indexé par son nom.

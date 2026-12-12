@@ -181,7 +181,7 @@ export function domainToolsOf<E extends string>(
   }
   const uploadTool =
     uploads && texts.upload
-      ? { uploads, text: texts.upload, inputSchema: uploadInputSchemaOf(prefix) }
+      ? { uploads, text: texts.upload, inputSchema: uploadInputSchemaOf(prefix, uploads.entities) }
       : null
 
   // Sans garde le SDK rend l'exception sans log ; le contexte loggué exclut la requête de recherche, qui peut porter un email.

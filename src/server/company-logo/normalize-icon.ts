@@ -4,7 +4,7 @@ import sharp, { type Sharp } from "sharp"
 
 import { logger } from "@/lib/logger"
 
-const MIN_ICON_SIZE = 32
+export const MIN_ICON_SIZE = 32
 const MAX_ICON_SIZE = 256
 // Garde-fou contre une image aux dimensions démesurées, très au-delà de toute icône.
 const INPUT_OPTIONS = { limitInputPixels: 4096 * 4096 }

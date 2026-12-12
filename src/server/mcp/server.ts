@@ -26,7 +26,7 @@ const DOMAINS: Record<
 > = {
   crm: {
     // Tirée du registre : écrite à la main, elle ne citait que les entreprises après l'ajout des autres entités
-    instructions: `Freelance CRM of this app, entities: ${CRM_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a CRM record.`,
+    instructions: `Freelance CRM of this app, entities: ${CRM_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a CRM record.${deleteInstructions("crm", crmDomain)}${uploadInstructions("crm")}`,
     registerTools: domainToolsOf(crmDomain),
   },
   portfolio: {

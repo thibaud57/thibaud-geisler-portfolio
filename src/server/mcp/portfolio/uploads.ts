@@ -1,5 +1,4 @@
 import "server-only"
-import { createHash } from "node:crypto"
 
 import type { ProjectType } from "@/generated/prisma/client"
 import { normalizeForSearch } from "@/lib/admin/search"
@@ -9,6 +8,7 @@ import { buildAssetUrl, FIXED_ASSETS, type FixedAssetName } from "@/lib/assets"
 import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import { putAsset } from "@/server/assets/buckets"
+import { contentHash } from "@/server/assets/content-hash"
 import { discardOrphanAssets } from "@/server/assets/orphans"
 import { getContentType } from "@/server/assets/serve-asset"
 import { fileCascade } from "@/server/mcp/entity-definition"
@@ -27,7 +27,6 @@ import { invalidateProjectCaches, setProjectCover } from "@/server/portfolio/pro
 import { findProjectAssetFolder } from "@/server/queries/projects"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-const HASH_LENGTH = 12
 // Le nom entre dans la clé : borné, la clé entière ne dépasse pas 1 024 caractères.
 const NAME_MAX_LENGTH = 60
 
@@ -76,11 +75,7 @@ function projectTarget(rawId: string, build: (id: ProjectId) => PortfolioTarget)
 }
 
 function resolveRecord(target: Extract<UploadTarget, { kind: "record" }>): Resolution {
-  if (target.entity !== "project") {
-    return {
-      message: `Unknown entity "${target.entity}": only "project" takes a file here. Pass entity "project", or file for a fixed file of the site.`,
-    }
-  }
+  // `entity` est une énumération du schéma de l'outil : seul « project » arrive ici.
   switch (target.slot) {
     case "cover":
       return target.name === undefined
@@ -124,17 +119,15 @@ const stored = (key: string, removedFiles: readonly string[] = []): StoredUpload
   cascade: fileCascade(removedFiles),
 })
 
-// Le hash du contenu dans le nom : le cache d'un an reste juste, et un même fichier retombe sur la même clé.
 function contentKey(
   project: { slug: string; type: ProjectType },
   stem: string,
   { bytes, contentType }: UploadFile,
 ): string {
-  const hash = createHash("sha256").update(bytes).digest("hex").slice(0, HASH_LENGTH)
   return buildAssetKey({
     folder: projectAssetFolder(project.type),
     slug: project.slug,
-    filename: `${stem}-${hash}.${EXTENSION_OF_TYPE[contentType]}`,
+    filename: `${stem}-${contentHash(bytes)}.${EXTENSION_OF_TYPE[contentType]}`,
   })
 }
 
@@ -170,6 +163,7 @@ async function storeInProject(
 
 export const portfolioUploads: DomainUploads = {
   docs: DOCS,
+  entities: ["project"],
   slots: { cover: IMAGE_UPLOAD_TYPES, image: IMAGE_UPLOAD_TYPES },
   files: FIXED_FILE_TYPES,
   async check(target) {

@@ -9,8 +9,10 @@ import type { AttachContactInput, NewContactInput } from "@/lib/schemas/network-
 import { isPrismaError, rowExists, violatedConstraint } from "@/lib/server-utils"
 
 import type { DetailsSection } from "./details-section"
+import { personRoleDeleted, readPersonCascade, type PersonRoleDeleted } from "./person-delete"
 import {
   assertNewIdentity,
+  deletePersonIfRoleless,
   lockPerson,
   PersonConflictError,
   readRoleVersion,
@@ -24,7 +26,7 @@ import {
   type PersonWriteError,
 } from "./person-write"
 import { checkRecordVersion } from "@/server/record-version"
-import { ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult } from "@/server/result"
 
 export type ContactWriteData = NewContactInput
 
@@ -156,4 +158,27 @@ export function updateContact(
     writeFailure,
     () => rowExists(prisma.contact, { personId }),
   )
+}
+
+export interface ContactDeleteError {
+  code: "not_found"
+}
+
+// Le rôle part seul quand la personne est aussi un lead ; sinon la personne part avec ses signaux, actions et entretiens. Le contact est lu sous le verrou de la personne : un concurrent qui l'a supprimé avant rend `not_found`.
+export function deleteContact(
+  personId: PersonId,
+): Promise<DomainResult<PersonRoleDeleted, ContactDeleteError>> {
+  return prisma.$transaction(async (tx) => {
+    await lockPerson(tx, personId)
+    if (
+      (await tx.contact.findUnique({ where: { personId }, select: { personId: true } })) === null
+    ) {
+      return fail({ code: "not_found" as const })
+    }
+    const cascade = await readPersonCascade(tx, personId)
+
+    await tx.contact.delete({ where: { personId } })
+    const { count } = await deletePersonIfRoleless(tx, personId)
+    return ok(personRoleDeleted(personId, count > 0, cascade))
+  })
 }

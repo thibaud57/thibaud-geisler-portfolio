@@ -1,7 +1,7 @@
 import sharp from "sharp"
 import { vi, type Mock } from "vitest"
 
-import { r2 } from "@/lib/r2"
+import { adminR2, r2 } from "@/lib/r2"
 import type { UploadTarget } from "@/server/mcp/upload/targets"
 import { prisma } from "@/testing/prisma"
 
@@ -16,14 +16,28 @@ export const mockedR2Send = () =>
     (command: { input: { Key: string; ContentType?: string } }) => Promise<unknown>
   >
 
+// Le bucket du CRM (logos d'entreprise) a son propre client, mocké comme `r2`.
+export const mockedAdminR2Send = () =>
+  // eslint-disable-next-line @typescript-eslint/unbound-method -- `adminR2.send` est un mock `vi.fn()`, jamais appelé avec un `this`
+  vi.mocked(adminR2.send) as unknown as Mock<
+    (command: { input: { Key: string; ContentType?: string } }) => Promise<unknown>
+  >
+
 export const coverTarget = (id: string) =>
   ({ kind: "record", entity: "project", id, slot: "cover" }) as const satisfies UploadTarget
+
+export const logoTarget = (id: string) =>
+  ({ kind: "record", entity: "company", id, slot: "logo" }) as const satisfies UploadTarget
+
+export const logoOf = async (slug: string) =>
+  (await prisma.company.findUniqueOrThrow({ where: { slug } })).logoFilename
 
 export const coverOf = async (slug: string) =>
   (await prisma.project.findUniqueOrThrow({ where: { slug } })).coverFilename
 
-export const imageOf = (format: "png" | "jpeg" | "webp"): Promise<Bytes> =>
-  sharp({ create: { width: 8, height: 8, channels: 3, background: "#336699" } })
+// Image carrée de `size` px : 8 par défaut, sous le seuil d'un logo.
+export const imageOf = (format: "png" | "jpeg" | "webp", size = 8): Promise<Bytes> =>
+  sharp({ create: { width: size, height: size, channels: 3, background: "#336699" } })
     [format]()
     .toBuffer()
     .then((buffer) => new Uint8Array(buffer))

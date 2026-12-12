@@ -258,3 +258,15 @@ export async function updateInterview(
     throw err
   }
 }
+
+export interface InterviewDeleteError {
+  code: "not_found"
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteInterview(
+  id: InterviewId,
+): Promise<DomainResult<{ id: InterviewId }, InterviewDeleteError>> {
+  const { count } = await prisma.interview.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+}

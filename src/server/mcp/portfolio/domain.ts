@@ -1,6 +1,8 @@
 import "server-only"
 
+import { deleteTextOf } from "@/server/mcp/delete-text"
 import { docsOf, INSTANTS, type McpDomainConfig } from "@/server/mcp/domain-tools"
+import { uploadTextOf } from "@/server/mcp/upload-text"
 
 import { PORTFOLIO_ENTITIES, PORTFOLIO_ENTITY_BY_NAME, type PortfolioEntity } from "./registry"
 
@@ -13,11 +15,6 @@ const QUERY_DESCRIPTION = `List portfolio records of one entity, filtered, sorte
 const CREATE_DESCRIPTION = `Create a portfolio record. Call portfolio_search first to check it does not exist yet. ${docsOf(PORTFOLIO_ENTITIES, ({ create }) => create).join(" ")} Returns the id, the slug and, for a project, its French title.`
 
 const UPDATE_DESCRIPTION = `Update a portfolio record by id: fields (absent stays unchanged, null clears an optional field). Call portfolio_search first for the id, and portfolio_fetch to read the current values. ${docsOf(PORTFOLIO_ENTITIES, ({ update }) => update).join(" ")} Returns the id, the slug and, for a project, its French title.`
-
-const DELETE_DESCRIPTION = `Delete a portfolio record for good. Call portfolio_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). ${docsOf(PORTFOLIO_ENTITIES, ({ delete: remove }) => remove).join(" ")} Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).`
-
-const UPLOAD_DESCRIPTION =
-  "Upload a local file to the portfolio, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call portfolio_upload again. Only call it once the owner's proposal names the target and the local file. At most 8 MiB, png, jpeg, webp or pdf."
 
 export const portfolioDomain: McpDomainConfig<PortfolioEntity> = {
   prefix: "portfolio",
@@ -36,7 +33,15 @@ export const portfolioDomain: McpDomainConfig<PortfolioEntity> = {
     query: { title: "List portfolio records with filters", description: QUERY_DESCRIPTION },
     create: { title: "Create a portfolio record", description: CREATE_DESCRIPTION },
     update: { title: "Update a portfolio record", description: UPDATE_DESCRIPTION },
-    delete: { title: "Delete a portfolio record", description: DELETE_DESCRIPTION },
-    upload: { title: "Upload a file to the portfolio", description: UPLOAD_DESCRIPTION },
+    delete: deleteTextOf({
+      prefix: "portfolio",
+      recordNoun: "portfolio record",
+      entities: PORTFOLIO_ENTITIES,
+    }),
+    upload: uploadTextOf({
+      prefix: "portfolio",
+      subject: "the portfolio",
+      acceptedTypes: "png, jpeg, webp or pdf",
+    }),
   },
 }

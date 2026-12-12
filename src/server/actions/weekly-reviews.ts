@@ -4,8 +4,7 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { weeklyReviewIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { weeklyReviewIdSchema, type WeeklyReviewId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
 import { recordFromKeys } from "@/lib/record-from-keys"
 import {
@@ -13,12 +12,14 @@ import {
   weeklyReviewSchema,
   type WeeklyReviewInput,
 } from "@/lib/schemas/weekly-review"
-import { createActionLogger, rowExists, stringField } from "@/lib/server-utils"
+import { createActionLogger, stringField } from "@/lib/server-utils"
 import { REVIEW_COUNTER_KEYS, type ReviewCounts } from "@/lib/crm/weekly-reviews"
 import type { DomainResult } from "@/server/result"
 import {
   computeWeekCounts,
   createWeeklyReview as createWeeklyReviewRecord,
+  deleteWeeklyReview as deleteWeeklyReviewRecord,
+  type WeeklyReviewDeleteError,
   revalidateReviewLists,
   updateWeeklyReview as updateWeeklyReviewRecord,
   type WeeklyReviewWriteError,
@@ -73,8 +74,6 @@ function mapDomainError(
       return assertNever(error)
   }
 }
-
-const reviewExists = (id: string) => rowExists(prisma.weeklyReview, { id })
 
 function saveReview(
   actionName: string,
@@ -145,15 +144,16 @@ export async function updateWeeklyReview(
   )
 }
 
-export async function deleteWeeklyReview(id: string): Promise<WeeklyReviewDeleteState> {
+export async function deleteWeeklyReview(rawId: string): Promise<WeeklyReviewDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<WeeklyReviewDeleteState>({
+  return deleteEntity<WeeklyReviewDeleteState, WeeklyReviewId, WeeklyReviewDeleteError>({
     actionName: "deleteWeeklyReview",
     events: { success: "weekly_review:deleted", failure: "weekly_review:delete_failed" },
-    successLogFields: { id },
-    exists: () => reviewExists(id),
-    destroy: () => prisma.weeklyReview.delete({ where: { id } }),
+    rawId,
+    idSchema: weeklyReviewIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteWeeklyReviewRecord,
     invalidateCaches: revalidateReviewLists,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

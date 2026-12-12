@@ -31,6 +31,10 @@ export interface CascadeItem {
 export const fileCascade = (ids: readonly string[]): CascadeItem[] =>
   ids.length === 0 ? [] : [{ entity: "file", ids }]
 
+// Seules les entités emportées figurent dans la réponse : une liste vide n'apprend rien à l'agent.
+export const presentCascade = (items: readonly CascadeItem[]): CascadeItem[] =>
+  items.filter(({ ids }) => ids.length > 0)
+
 export interface ToolText {
   title: string
   description: string

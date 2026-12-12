@@ -3,21 +3,22 @@
 import "server-only"
 
 import { getCurrentUser } from "@/lib/get-current-user"
-import { personIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { personIdSchema, type PersonId } from "@/lib/ids"
 import {
   attachContactSchema,
   newContactSchema,
   type ContactFormFields,
   type NewContactInput,
 } from "@/lib/schemas/network-contact"
-import { createActionLogger, rowExists, stringField, stringValues } from "@/lib/server-utils"
+import { createActionLogger, stringField, stringValues } from "@/lib/server-utils"
 import {
   attachContact as attachContactRecord,
   createContact as createContactRecord,
+  deleteContact as deleteContactRecord,
+  type ContactDeleteError,
   updateContact as updateContactRecord,
 } from "@/server/crm/contacts"
-import { deletePersonIfRoleless, revalidatePersonLists } from "@/server/crm/person-guards"
+import { revalidatePersonLists } from "@/server/crm/person-guards"
 import type { PersonFieldsError } from "@/server/crm/person-write"
 import { findAttachableLead, type AttachableLead } from "@/server/queries/persons"
 
@@ -59,8 +60,6 @@ function collectValues(formData: FormData): ContactFormState["values"] {
     status: stringField(formData, "status"),
   }
 }
-
-const contactExists = (personId: string) => rowExists(prisma.contact, { personId })
 
 function contactHandlers(values: ContactFormState["values"], wording: DuplicateWording) {
   return {
@@ -143,21 +142,13 @@ export async function updateContact(
 export async function deleteContact(rawPersonId: string): Promise<ContactDeleteState> {
   await getCurrentUser()
 
-  const parsedId = personIdSchema.safeParse(rawPersonId)
-  // Un id invalide ne désigne aucune fiche : même réponse idempotente qu'une fiche déjà supprimée.
-  if (!parsedId.success) return { ok: true, errors: {}, message: null }
-  const personId = parsedId.data
-
-  return deleteEntity<ContactDeleteState>({
+  return deleteEntity<ContactDeleteState, PersonId, ContactDeleteError>({
     actionName: "deleteContact",
     events: { success: "contact:deleted", failure: "contact:delete_failed" },
-    successLogFields: { personId },
-    exists: () => contactExists(personId),
-    destroy: () =>
-      prisma.$transaction(async (tx) => {
-        await tx.contact.delete({ where: { personId } })
-        await deletePersonIfRoleless(tx, personId)
-      }),
+    rawId: rawPersonId,
+    idSchema: personIdSchema,
+    successLogFields: (personId) => ({ personId }),
+    run: deleteContactRecord,
     invalidateCaches: revalidatePersonLists,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

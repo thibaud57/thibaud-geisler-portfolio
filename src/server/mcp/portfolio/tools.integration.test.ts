@@ -652,6 +652,7 @@ describe("portfolio_upload", () => {
     ["a call with neither file nor record", { contentType: "image/png", size: 10 }, "file"],
     ["an empty file name", { ...CV_ARGS, file: "" }, "file"],
     ["an inherited file name", { ...CV_ARGS, file: "constructor" }, "cv-fr"],
+    ["an entity that takes no file", coverArgs("p1", { entity: "tag" }), "project"],
     ["an inherited slot name", coverArgs("p1", { slot: "constructor" }), "cover"],
     ["a slot named toString", coverArgs("p1", { slot: "toString" }), "cover"],
     ["a slot named __proto__", coverArgs("p1", { slot: "__proto__" }), "cover"],

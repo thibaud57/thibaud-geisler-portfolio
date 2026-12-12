@@ -16,7 +16,7 @@ import {
   storedSignal,
 } from "@/testing/prisma"
 
-import { createSignal, updateSignal, type SignalWriteData } from "./signals"
+import { createSignal, deleteSignal, updateSignal, type SignalWriteData } from "./signals"
 
 const SEPTEMBER_14 = new Date("2026-09-14T00:00:00.000Z")
 const UNKNOWN_SIGNAL = signalIdSchema.parse("missing-signal")
@@ -224,6 +224,40 @@ describe("updateSignal when the write reports a missing record", () => {
     })
 
     const result = await updateSignal(id, { content: "x" })
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("deleteSignal", () => {
+  it("removes a company signal and keeps the company and its other signals", async () => {
+    const companyId = await seedCompanyOwner()
+    const id = signalIdOf(await seedSignal({ companyId }))
+    const kept = await seedSignal({ companyId }, { content: "Autre signal" })
+
+    const result = await deleteSignal(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.signal.findMany({ select: { id: true } })).toEqual([{ id: kept.id }])
+    expect(await prisma.company.count()).toBe(1)
+  })
+
+  it("removes a lead signal and keeps the person", async () => {
+    const jane = await seedPerson({ name: "Jane Doe" })
+    const id = signalIdOf(await seedSignal({ personId: jane.id }))
+
+    const result = await deleteSignal(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.signal.count()).toBe(0)
+    expect(await prisma.person.count()).toBe(1)
+  })
+
+  it("answers not_found on a second call", async () => {
+    const id = signalIdOf(await seedSignal({ companyId: await seedCompanyOwner() }))
+    await deleteSignal(id)
+
+    const result = await deleteSignal(id)
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

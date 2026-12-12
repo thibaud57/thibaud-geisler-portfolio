@@ -248,6 +248,11 @@
                     "AUTRE"
                   ]
                 },
+                "retentionOver": {
+                  "description": "true: only the leads whose retention period is over (three years since the last contact, or since the creation when none), the ones the register requires to purge. Checked at the time of the call. Leave it out to list every lead.",
+                  "type": "boolean",
+                  "const": true
+                },
                 "companyId": {
                   "description": "Only the leads of this company.",
                   "type": "string",
@@ -3855,6 +3860,112 @@
     },
     "annotations": {
       "idempotentHint": true
+    }
+  },
+  {
+    "name": "crm_delete",
+    "title": "Delete a CRM record",
+    "description": "Delete a CRM record for good. Call crm_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) is purged only after the follow-up the processing register requires, once it has been left without a positive answer. A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it. A lead is named by its name, or \"Opposée à la prospection\" for a person who opted out (they have no name). Until the end of its retention (three years after the last contact, or after the opt-out) a lead is refused when it is PERDU or HORS_ICP, has prospecting actions or interviews, brought an opportunity or opted out: the answer gives the end day and the tool that detaches each cause. Once the retention is over none of these refusals applies: the lead goes with its signals, and its person with its prospecting actions unless it is also a contact. The interviews stay: the person is only removed from the interviews it attended. A contact is named by its name, and refused while it is a correspondent of an interview or brought an opportunity: the answer names the tool that detaches each. Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes. An opportunity is named by its title, and refused when its status is ACCEPTEE, REFUSEE, DECLINEE or ABANDONNEE (the record of a decision) or when it has interviews (delete each by crm_delete first). An interview is named by its label as crm_search returns it (\"Entretien N · type\", or \"Premier contact\"), and refused when its status is FAIT (a held interview sets the last contact of its correspondents) or when a correspondent opted out. A prospecting action is named by its title, or \"Opposée à la prospection\" when its lead opted out (crm_search never returns such an action), and refused in that case: the owner erases the exchanges of a person who opted out from the admin. A signal is named by the label of its type as crm_search returns it (several signals can share it: the id tells them apart), and is never refused. A weekly review is named by its week label as crm_search returns it (\"S44 · 2026\") and is never refused. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "company",
+            "lead",
+            "contact",
+            "opportunity",
+            "interview",
+            "prospecting-action",
+            "signal",
+            "weekly-review"
+          ],
+          "description": "Type of CRM record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from crm_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "crm_upload",
+    "title": "Upload a file to the CRM",
+    "description": "Upload a local file to the CRM, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call crm_upload again. Only call it once the owner's proposal names the target and the local file. At most 8 MiB, png, jpeg or webp. Targets: { entity: \"company\", id, slot: \"logo\" } replaces the logo of the company (png, jpeg or webp, at least 32 px on its longer side) and deletes the previous one when no other record references it. The image is converted to a PNG. The company needs no website. The answer of the upload gives the key of the new logo, which is the logoFilename of the company.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Type of record that takes the file, with id and slot. Leave out with file.",
+          "type": "string",
+          "enum": [
+            "company"
+          ]
+        },
+        "id": {
+          "description": "Id of the record. Get it from crm_search first. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slot": {
+          "description": "Which file of the record the upload replaces or adds. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "application/pdf"
+          ],
+          "description": "Type of the file you will send. The real content must match it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8388608,
+          "description": "Size of the file in bytes, at most 8388608 (8 MiB)."
+        }
+      },
+      "required": [
+        "contentType",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
     }
   },
   {

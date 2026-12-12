@@ -12,11 +12,22 @@ import {
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedAction,
+  seedInterview,
+  seedOpportunity,
   seedPerson,
+  seedSignal,
   storedContactVersion,
 } from "@/testing/prisma"
+import { findContactDeletionFacts } from "@/server/queries/contacts"
 
-import { attachContact, createContact, updateContact, type ContactWriteData } from "./contacts"
+import {
+  attachContact,
+  createContact,
+  deleteContact,
+  updateContact,
+  type ContactWriteData,
+} from "./contacts"
 
 function contactData(overrides: Partial<ContactWriteData> = {}): ContactWriteData {
   return {
@@ -332,5 +343,87 @@ describe("unique and foreign key violations", () => {
       ok: false,
       error: { code: "person_conflict", conflict: { reason: "person_missing", field: "personId" } },
     })
+  })
+})
+
+describe("deleteContact", () => {
+  it("removes a contact with no other role, naming its person, signals, actions and interviews", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const signal = await seedSignal({ personId: person.id })
+    const action = await seedAction(person.id)
+    const interview = await seedInterview(await seedOpportunity(), "CLIENT_FINAL", {
+      correspondents: { connect: { id: person.id } },
+    })
+
+    const result = await deleteContact(idOf(person))
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        personId: person.id,
+        personRemoved: true,
+        signalIds: [signal.id],
+        actionIds: [action.id],
+        interviewIds: [interview.id],
+      },
+    })
+    expect(await prisma.person.count()).toBe(0)
+    expect(await prisma.interview.count()).toBe(1)
+  })
+
+  it("keeps the person and everything attached to them when they remain a lead", async () => {
+    const person = await seedPerson({}, { lead: true, contact: true })
+    await seedSignal({ personId: person.id })
+    await seedAction(person.id)
+
+    const result = await deleteContact(idOf(person))
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        personId: person.id,
+        personRemoved: false,
+        signalIds: [],
+        actionIds: [],
+        interviewIds: [],
+      },
+    })
+    expect(await prisma.contact.count()).toBe(0)
+    expect(await prisma.lead.count()).toBe(1)
+    expect(await prisma.signal.count()).toBe(1)
+    expect(await prisma.prospectingAction.count()).toBe(1)
+  })
+
+  it.each([
+    ["an unknown person", () => Promise.resolve({ id: "missing" })],
+    ["a person without the contact role", () => seedPerson({}, { lead: true, contact: false })],
+  ])("returns not_found for %s", async (_label, seed) => {
+    const person = await seed()
+
+    const result = await deleteContact(personIdSchema.parse(person.id))
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("findContactDeletionFacts", () => {
+  it("names the contact and counts the interviews and opportunities it ties", async () => {
+    const person = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+    const opportunityId = await seedOpportunity({ referrerId: person.id })
+    await seedInterview(opportunityId, "CLIENT_FINAL", {
+      correspondents: { connect: { id: person.id } },
+    })
+
+    const facts = await findContactDeletionFacts(idOf(person))
+
+    expect(facts).toEqual({ label: "Jane Doe", interviewCount: 1, referredCount: 1 })
+  })
+
+  it("returns null for a person without the contact role", async () => {
+    const person = await seedPerson({}, { lead: true, contact: false })
+
+    const facts = await findContactDeletionFacts(idOf(person))
+
+    expect(facts).toBeNull()
   })
 })

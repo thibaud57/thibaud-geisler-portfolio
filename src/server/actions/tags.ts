@@ -11,8 +11,8 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import { idsOf, sameIdSet } from "@/lib/reorder"
 import { tagReorderSchema, tagSchema, type TagInput } from "@/lib/schemas/tag"
-import { createActionLogger, rowExists } from "@/lib/server-utils"
-import { fail, type DomainResult } from "@/server/result"
+import { createActionLogger } from "@/lib/server-utils"
+import { fail, type DomainResult, type Refusable } from "@/server/result"
 import {
   createTag as createTagRecord,
   deleteTag as deleteTagRecord,
@@ -21,6 +21,7 @@ import {
   renumberTags,
   updateTag as updateTagRecord,
   type TagSummary,
+  type TagDeleteError,
   type TagWriteError,
 } from "@/server/portfolio/tags"
 
@@ -38,24 +39,10 @@ function updateTagCaches(): void {
   invalidateTagCaches(updateCacheTag)
 }
 
-// Le refus du domaine remonte par exception : deleteEntity n'invalide les caches qu'après un destroy abouti.
-class TagInUseRefusal extends Error {}
-
-async function destroyTag(id: TagId): Promise<void> {
-  const result = await deleteTagRecord(id)
-  if (result.ok) return
-  switch (result.error.code) {
-    // Déjà supprimé ailleurs : succès idempotent.
-    case "not_found":
-      return
-    case "tag_in_use":
-      throw new TagInUseRefusal()
-    default:
-      return assertNever(result.error)
-  }
-}
-
-const tagExists = (id: string) => rowExists(prisma.tag, { id })
+// Un code ajouté au domaine manque à cette table au typage.
+const TAG_DELETE_REFUSALS = {
+  tag_in_use: { ok: false, message: "tag_in_use" },
+} as const satisfies Record<Refusable<TagDeleteError>["code"], TagDeleteState>
 
 function mapDomainError(error: TagWriteError): DomainFailure<TagFormState> {
   switch (error.code) {
@@ -134,21 +121,16 @@ export async function updateTag(
 export async function deleteTag(rawId: string): Promise<TagDeleteState> {
   await getCurrentUser()
 
-  const parsedId = tagIdSchema.safeParse(rawId)
-  // Un id invalide ne désigne aucun tag : même réponse idempotente qu'un tag déjà supprimé.
-  if (!parsedId.success) return { ok: true, message: null }
-  const id = parsedId.data
-
-  return deleteEntity<TagDeleteState>({
+  return deleteEntity<TagDeleteState, TagId, TagDeleteError>({
     actionName: "deleteTag",
     events: { success: "tag:deleted", failure: "tag:delete_failed" },
-    successLogFields: { id },
-    exists: () => tagExists(id),
-    destroy: () => destroyTag(id),
+    rawId,
+    idSchema: tagIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteTagRecord,
+    refuse: ({ code }) => TAG_DELETE_REFUSALS[code],
     invalidateCaches: updateTagCaches,
     onSuccess: () => ({ ok: true, message: null }),
-    mapError: (err) =>
-      err instanceof TagInUseRefusal ? { ok: false, message: "tag_in_use" } : null,
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })
 }

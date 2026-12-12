@@ -4,7 +4,8 @@ import { revalidateTag } from "next/cache"
 
 import { zonedIsoInstant } from "@/lib/date-time"
 import type { McpDomain } from "@/lib/mcp-domains"
-import type { DomainResult } from "@/server/result"
+import { assertNever } from "@/lib/assert-never"
+import type { DomainResult, NotFound, Refusable } from "@/server/result"
 import type { CascadeItem, WriteContext } from "@/server/mcp/entity-definition"
 import type { McpLogger } from "@/server/mcp/logger"
 
@@ -136,14 +137,20 @@ interface DeleteRecordOptions<V, E extends { code: string }> {
   run: () => Promise<DomainResult<V, E>>
   ctx: WriteContext
   texts: WriteTexts
-  errorMessage: (error: E) => string
   invalidate: () => void
-  cascade: (value: V) => readonly CascadeItem[]
+  cascade?: (value: V) => readonly CascadeItem[]
 }
 
 type DeleteOutcome<V, E extends { code: string }> =
   { refused: string } | { result: DomainResult<V, E> }
 
+// `not_found` se rend ici : `errorMessage` ne reçoit que les autres codes et n'est exigé que s'il en reste.
+export function deleteRecord<V, E extends NotFound>(
+  options: DeleteRecordOptions<V, E>,
+): Promise<CallToolResult>
+export function deleteRecord<V, E extends { code: string }>(
+  options: DeleteRecordOptions<V, E> & { errorMessage: (error: Refusable<E>) => string },
+): Promise<CallToolResult>
 // Le libellé se compare à la fiche avant tout appel de `run` : l'agent a lu ce qu'il supprime.
 export function deleteRecord<V, E extends { code: string }>({
   prefix,
@@ -154,10 +161,13 @@ export function deleteRecord<V, E extends { code: string }>({
   run,
   ctx,
   texts: { events, failureMessage },
-  errorMessage,
+  // Sans `errorMessage`, les surcharges garantissent que `not_found` est le seul code : `assertNever` n'y est jamais atteint.
+  errorMessage = (error: Refusable<E>): string => assertNever(error as never),
   invalidate,
-  cascade,
-}: DeleteRecordOptions<V, E>): Promise<CallToolResult> {
+  cascade = () => [],
+}: DeleteRecordOptions<V, E> & {
+  errorMessage?: (error: Refusable<E>) => string
+}): Promise<CallToolResult> {
   const attempt = async (): Promise<DeleteOutcome<V, E>> => {
     const record = await current()
     if (record === null) return { refused: notFoundMessage(prefix, entity) }
@@ -177,7 +187,11 @@ export function deleteRecord<V, E extends { code: string }>({
     attempt,
     (outcome) => {
       if ("refused" in outcome) return toolError(outcome.refused)
-      if (!outcome.result.ok) return toolError(errorMessage(outcome.result.error))
+      if (!outcome.result.ok) {
+        const { error } = outcome.result
+        if (error.code === "not_found") return toolError(notFoundMessage(prefix, entity))
+        return toolError(errorMessage(error as Refusable<E>))
+      }
 
       invalidate()
       ctx.log.info({ event: events.success, id })

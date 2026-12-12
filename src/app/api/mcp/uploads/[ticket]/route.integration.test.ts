@@ -1,4 +1,4 @@
-import { revalidateTag } from "next/cache"
+import { revalidatePath, revalidateTag } from "next/cache"
 import { NextRequest } from "next/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -27,8 +27,9 @@ vi.mock("@/lib/r2", () => ({
 }))
 
 import { env } from "@/env"
+import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { FIXED_ASSETS } from "@/lib/assets"
-import { r2 } from "@/lib/r2"
+import { adminR2, r2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { portfolioUploads } from "@/server/mcp/portfolio/uploads"
 import {
@@ -40,7 +41,16 @@ import type { UploadContentType, UploadTarget } from "@/server/mcp/upload/target
 import { fail } from "@/server/result"
 import { objectMatch } from "@/testing/matchers"
 import { prisma, resetDatabase, seedCompany, seedProject } from "@/testing/prisma"
-import { coverOf, coverTarget, imageOf, mockedR2Send, type Bytes } from "@/testing/upload"
+import {
+  coverOf,
+  coverTarget,
+  imageOf,
+  logoOf,
+  logoTarget,
+  mockedAdminR2Send,
+  mockedR2Send,
+  type Bytes,
+} from "@/testing/upload"
 
 import { DELETE, GET, POST, PUT } from "./route"
 
@@ -357,6 +367,94 @@ describe("PUT /api/mcp/uploads/[ticket], outcome of the domain", () => {
     await expect(putFile(token, pdfOf(1024))).rejects.toThrow("bucket unreachable")
 
     expect(await unusedTickets()).toHaveLength(0)
+  })
+})
+
+describe("PUT /api/mcp/uploads/[ticket], logo of a company", () => {
+  const OLD_LOGO = "freelance/crm/entreprises/acme/logo-000000000000.png"
+  const adminSend = mockedAdminR2Send()
+  const adminCommands = () =>
+    adminSend.mock.calls.map(([command]) => [command.constructor.name, command.input.Key] as const)
+
+  const issueLogo = async (id: string, contentType: UploadContentType = "image/png") =>
+    (
+      await issueUploadTicket({
+        domain: "crm",
+        target: logoTarget(id),
+        contentType,
+        maxBytes: MIB,
+        keyId: KEY_ID,
+      })
+    ).token
+
+  beforeEach(async () => {
+    await prisma.company.update({ where: { id: companyId }, data: { logoFilename: OLD_LOGO } })
+    vi.mocked(adminR2.send).mockResolvedValue({} as never)
+  })
+
+  it("writes the logo under the folder of the company, attaches it and removes the previous one", async () => {
+    const token = await issueLogo(companyId)
+
+    const { status, json } = await putFile(token, await imageOf("png", 64))
+
+    const key = await logoOf("acme")
+    expect(key).toMatch(/^freelance\/crm\/entreprises\/acme\/logo-[0-9a-f]{12}\.png$/)
+    expect(status).toBe(200)
+    expect(json).toEqual({ key, path: null, cascade: [{ entity: "file", ids: [OLD_LOGO] }] })
+    expect(adminCommands()).toEqual([
+      ["PutObjectCommand", key],
+      ["DeleteObjectCommand", OLD_LOGO],
+    ])
+    expect(r2.send).not.toHaveBeenCalled()
+    expect(revalidateTag).toHaveBeenCalledWith("projects", "max")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ASSETS_PATH)
+  })
+
+  it("converts a JPEG to a PNG logo", async () => {
+    const token = await issueLogo(companyId, "image/jpeg")
+
+    const { status } = await putFile(token, await imageOf("jpeg", 64))
+
+    expect(status).toBe(200)
+    expect(await logoOf("acme")).toMatch(/\/logo-[0-9a-f]{12}\.png$/)
+    expect(adminSend.mock.calls[0]?.[0].input.ContentType).toBe("image/png")
+  })
+
+  it("answers 422 with the minimal size for a 16 px image, writes nothing and burns the ticket", async () => {
+    const token = await issueLogo(companyId)
+
+    const refused = await putFile(token, await imageOf("png", 16))
+    const retry = await putFile(token, await imageOf("png", 64))
+
+    expect(refused.status).toBe(422)
+    expect(refused.json).toEqual({
+      error: containing("needs at least 32 px"),
+    })
+    expect(adminSend).not.toHaveBeenCalled()
+    expect(await logoOf("acme")).toBe(OLD_LOGO)
+    expect(retry.status).toBe(404)
+  })
+
+  it("answers 422 asking for a valid image when the logo is beyond what can be decoded", async () => {
+    const token = await issueLogo(companyId)
+    const oversized = await imageOf("png", 5000)
+
+    const { status, json } = await putFile(token, oversized)
+
+    expect(status).toBe(422)
+    expect(json).toEqual({ error: containing("valid png, jpeg or webp image") })
+    expect(adminSend).not.toHaveBeenCalled()
+  })
+
+  it("answers 404 and writes nothing when the company is gone before the upload", async () => {
+    const token = await issueLogo(companyId)
+    await prisma.company.delete({ where: { id: companyId } })
+
+    const { status, json } = await putFile(token, await imageOf("png", 64))
+
+    expect(status).toBe(404)
+    expect(json).toEqual({ error: containing("crm_upload") })
+    expect(adminSend).not.toHaveBeenCalled()
   })
 })
 

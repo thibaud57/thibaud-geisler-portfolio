@@ -20,6 +20,8 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { revalidatePersonLists } from "./person-guards"
+import { discardOrphanAssets } from "@/server/assets/orphans"
+import { findCompanyDeletionFacts, type CompanyDeletionFacts } from "@/server/queries/companies"
 import { checkRecordVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -390,4 +392,133 @@ export async function refreshCompanyLogo(
 
   await prisma.company.update({ where: { id }, data: { logoFilename: outcome.key } })
   return ok({ key: outcome.key })
+}
+
+export interface CompanyLogoSet {
+  readonly id: CompanyId
+  readonly slug: string
+  readonly removedFiles: readonly string[]
+}
+
+// Verrou de ligne : deux dépôts concurrents se suivent, le second voit le logo du premier et le remplace.
+async function swapLogo(id: CompanyId, key: string) {
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, "Company", id)
+    const current = await tx.company.findUnique({
+      where: { id },
+      select: { slug: true, logoFilename: true },
+    })
+    if (current === null) return null
+    await tx.company.update({ where: { id }, data: { logoFilename: key } })
+    return current
+  })
+}
+
+export async function setCompanyLogo(
+  id: CompanyId,
+  key: string,
+): Promise<DomainResult<CompanyLogoSet, { code: "not_found" }>> {
+  const previous = await swapLogo(id, key)
+  if (previous === null) return fail({ code: "not_found" })
+
+  // Après le commit, comme à la suppression : un même fichier redéposé reste référencé.
+  const replaced = previous.logoFilename
+  const removedFiles =
+    replaced === null || replaced === key ? [] : await discardOrphanAssets([replaced])
+  return ok({ id, slug: previous.slug, removedFiles })
+}
+
+type CompanyCauses = Pick<CompanyDeletionFacts, "opportunities" | "projects">
+
+export type CompanyDeleteError =
+  | { code: "not_found" }
+  | { code: "company_is_owner" }
+  | ({ code: "company_in_use" } & CompanyCauses)
+
+export interface CompanyDeleted {
+  readonly id: string
+  readonly name: string
+  readonly legalEntityId: string | null
+  readonly signalIds: readonly string[]
+  readonly jobRunIds: readonly string[]
+  readonly removedFiles: readonly string[]
+}
+
+const companyInUse = ({ opportunities, projects }: CompanyCauses) =>
+  fail({ code: "company_in_use" as const, opportunities, projects })
+
+// Les signaux et les runs partent par cascade : leurs identifiants se lisent avant la suppression, pour que l'appelant les nomme.
+// L'entité légale part avec l'entreprise, sauf si elle sert aux pages légales (éditeur, sous-traitant) : sa suppression les emporterait par cascade.
+async function removeCompanyRow(id: CompanyId) {
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, "Company", id)
+    const company = await tx.company.findUnique({
+      where: { id },
+      select: {
+        name: true,
+        logoFilename: true,
+        signals: { select: { id: true } },
+        jobRuns: { select: { id: true } },
+        legalEntity: {
+          select: {
+            id: true,
+            addressId: true,
+            publisher: { select: { id: true } },
+            _count: { select: { processings: true } },
+          },
+        },
+      },
+    })
+    if (company === null) return null
+
+    await tx.company.delete({ where: { id } })
+
+    const entity = company.legalEntity
+    const legalEntityRemoved =
+      entity !== null && entity.publisher === null && entity._count.processings === 0
+    if (legalEntityRemoved) {
+      await tx.legalEntity.delete({ where: { id: entity.id } })
+      if (entity.addressId) await tx.address.delete({ where: { id: entity.addressId } })
+    }
+
+    return {
+      name: company.name,
+      logoFilename: company.logoFilename,
+      legalEntityId: legalEntityRemoved ? entity.id : null,
+      signalIds: company.signals.map((signal) => signal.id),
+      jobRunIds: company.jobRuns.map((run) => run.id),
+    }
+  })
+}
+
+export async function deleteCompany(
+  id: CompanyId,
+): Promise<DomainResult<CompanyDeleted, CompanyDeleteError>> {
+  // Lecture avant la transaction : une entreprise retenue est refusée sans rien écrire. Les personnes ne comptent pas, la suppression les détache.
+  const facts = await findCompanyDeletionFacts(id)
+  if (facts === null) return fail({ code: "not_found" })
+  if (facts.isOwner) return fail({ code: "company_is_owner" })
+  if (facts.opportunities.length > 0 || facts.projects.length > 0) return companyInUse(facts)
+
+  try {
+    const removed = await removeCompanyRow(id)
+    if (removed === null) return fail({ code: "not_found" })
+
+    // Après le commit : un échec R2 ne défait pas la suppression, il laisse au pire un fichier orphelin.
+    const removedFiles =
+      removed.logoFilename === null ? [] : await discardOrphanAssets([removed.logoFilename])
+    return ok({
+      id,
+      name: removed.name,
+      legalEntityId: removed.legalEntityId,
+      signalIds: removed.signalIds,
+      jobRunIds: removed.jobRunIds,
+      removedFiles,
+    })
+  } catch (err) {
+    if (!isPrismaError(err, "P2003")) throw err
+    // Une opportunité ou un projet a pris l'entreprise entre la lecture et la suppression : on rend les causes actuelles. Sans cause lisible (données de mission, absentes de develop), les listes restent vides.
+    const current = await findCompanyDeletionFacts(id)
+    return current === null ? fail({ code: "not_found" }) : companyInUse(current)
+  }
 }

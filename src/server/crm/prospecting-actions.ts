@@ -194,3 +194,15 @@ export async function updateProspectingAction(
     throw err
   }
 }
+
+export interface ProspectingActionDeleteError {
+  code: "not_found"
+}
+
+// Une action d'une personne opposée se supprime aussi : seule la modification est refusée. Un seul DELETE, sans lecture préalable à protéger.
+export async function deleteProspectingAction(
+  id: ProspectingActionId,
+): Promise<DomainResult<{ id: ProspectingActionId }, ProspectingActionDeleteError>> {
+  const { count } = await prisma.prospectingAction.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+}

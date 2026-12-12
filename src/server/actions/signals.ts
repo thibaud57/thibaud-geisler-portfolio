@@ -4,14 +4,15 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { companyIdSchema, personIdSchema, signalIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { companyIdSchema, personIdSchema, signalIdSchema, type SignalId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
 import { signalSchema, type SignalInput } from "@/lib/schemas/signal"
-import { rowExists, stringField } from "@/lib/server-utils"
+import { stringField } from "@/lib/server-utils"
 import type { DomainResult } from "@/server/result"
 import {
   createSignal,
+  deleteSignal as deleteSignalRecord,
+  type SignalDeleteError,
   revalidateSignalLists,
   updateSignal as updateSignalRecord,
   type SignalWriteError,
@@ -60,8 +61,6 @@ function mapDomainError(
       return assertNever(error)
   }
 }
-
-const signalExists = (id: string) => rowExists(prisma.signal, { id })
 
 function saveSignal(
   actionName: string,
@@ -161,15 +160,16 @@ export async function updateSignal(
   )
 }
 
-export async function deleteSignal(id: string): Promise<SignalDeleteState> {
+export async function deleteSignal(rawId: string): Promise<SignalDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<SignalDeleteState>({
+  return deleteEntity<SignalDeleteState, SignalId, SignalDeleteError>({
     actionName: "deleteSignal",
     events: { success: "signal:deleted", failure: "signal:delete_failed" },
-    successLogFields: { id },
-    exists: () => signalExists(id),
-    destroy: () => prisma.signal.delete({ where: { id } }),
+    rawId,
+    idSchema: signalIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteSignalRecord,
     invalidateCaches: revalidateSignalLists,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

@@ -358,9 +358,6 @@ export const projectEntity = defineEntity({
       run: () => deleteProject(id),
       ctx,
       texts: WRITES.delete,
-      // Paramètre typé sur l'unique erreur du domaine : un code ajouté casse ici au typage.
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- lu par le seul typage
-      errorMessage: (_error: { code: "not_found" }) => notFoundMessage("portfolio", "project"),
       invalidate: PROJECT_WRITE.invalidate,
       cascade: ({ removedFiles }) => fileCascade(removedFiles),
     }),

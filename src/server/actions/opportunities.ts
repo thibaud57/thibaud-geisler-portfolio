@@ -4,14 +4,15 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { opportunityIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { opportunityIdSchema, type OpportunityId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
 import { opportunitySchema, type OpportunityInput } from "@/lib/schemas/opportunity"
-import { rowExists, stringField } from "@/lib/server-utils"
+import { stringField } from "@/lib/server-utils"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
 import {
   createOpportunity as createOpportunityRecord,
+  deleteOpportunity as deleteOpportunityRecord,
+  type OpportunityDeleteError,
   updateOpportunity as updateOpportunityRecord,
   type OpportunityFieldsError,
   type WrittenOpportunity,
@@ -104,8 +105,6 @@ function mapDomainError(
   }
 }
 
-const opportunityExists = (id: string) => rowExists(prisma.opportunity, { id })
-
 function saveOpportunity(
   actionName: string,
   events: ActionEvents,
@@ -176,15 +175,16 @@ export async function updateOpportunity(
   )
 }
 
-export async function deleteOpportunity(id: string): Promise<OpportunityDeleteState> {
+export async function deleteOpportunity(rawId: string): Promise<OpportunityDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<OpportunityDeleteState>({
+  return deleteEntity<OpportunityDeleteState, OpportunityId, OpportunityDeleteError>({
     actionName: "deleteOpportunity",
     events: { success: "opportunity:deleted", failure: "opportunity:delete_failed" },
-    successLogFields: { id },
-    exists: () => opportunityExists(id),
-    destroy: () => prisma.opportunity.delete({ where: { id } }),
+    rawId,
+    idSchema: opportunityIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteOpportunityRecord,
     invalidateCaches: invalidateOpportunityCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),
