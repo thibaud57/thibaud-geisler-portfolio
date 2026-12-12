@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.0...v2.13.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* la relance avant purge d'un lead échu se dit dans la proposition ([#329](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/329)) ([fa3fb41](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/fa3fb4110ef629d4bf3ac46f2ef0683f6d8f66d0))
+
 ## [2.13.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.12.3...v2.13.0) (2026-12-12)
 
 
