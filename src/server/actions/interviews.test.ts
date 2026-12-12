@@ -5,12 +5,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: { interview: { delete: vi.fn(), count: vi.fn() } },
-}))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/interviews", () => ({
   createInterview: vi.fn(),
+  deleteInterview: vi.fn(),
   updateInterview: vi.fn(),
 }))
 
@@ -19,10 +17,10 @@ import { revalidatePath } from "next/cache"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { interviewIdSchema } from "@/lib/ids"
 import { objectMatch } from "@/testing/matchers"
-import { prisma } from "@/lib/prisma"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   createInterview as createInterviewRecord,
+  deleteInterview as deleteInterviewRecord,
   updateInterview as updateInterviewRecord,
 } from "@/server/crm/interviews"
 import { fail, ok } from "@/server/result"
@@ -67,6 +65,7 @@ const WRITTEN = { id: interviewIdSchema.parse("i1") }
 beforeEach(() => {
   vi.mocked(createInterviewRecord).mockResolvedValue(ok(WRITTEN))
   vi.mocked(updateInterviewRecord).mockResolvedValue(ok(WRITTEN))
+  vi.mocked(deleteInterviewRecord).mockResolvedValue(ok(WRITTEN))
 })
 
 it.each([
@@ -81,7 +80,7 @@ it.each([
   await expect(result).rejects.toThrow()
   expect(createInterviewRecord).not.toHaveBeenCalled()
   expect(updateInterviewRecord).not.toHaveBeenCalled()
-  expect(prisma.interview.delete).not.toHaveBeenCalled()
+  expect(deleteInterviewRecord).not.toHaveBeenCalled()
 })
 
 describe("createInterview", () => {
@@ -354,22 +353,37 @@ describe("updateInterview", () => {
   })
 })
 
-describe("interview deleted since the screen loaded", () => {
-  it("answers a delete with success", async () => {
-    vi.mocked(prisma.interview.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.interview.count).mockResolvedValueOnce(0)
+describe("deleteInterview", () => {
+  it("hands the interview id to the domain and refreshes the lists", async () => {
+    const state = await deleteInterview("i1")
+
+    expect(deleteInterviewRecord).toHaveBeenCalledWith(interviewIdSchema.parse("i1"))
+    expect(state).toEqual({ ok: true, errors: {}, message: null })
+    expect(revalidatePath).toHaveBeenCalled()
+  })
+
+  it("treats an interview already deleted elsewhere as deleted", async () => {
+    vi.mocked(deleteInterviewRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteInterview("i1")
 
     expect(state.ok).toBe(true)
+    expect(revalidatePath).toHaveBeenCalled()
   })
 
-  it("answers a delete with unknown_error when the interview still exists", async () => {
-    vi.mocked(prisma.interview.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.interview.count).mockResolvedValueOnce(1)
+  it("answers ok without calling the domain for an empty id", async () => {
+    const state = await deleteInterview("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteInterviewRecord).not.toHaveBeenCalled()
+  })
+
+  it("answers unknown_error without refreshing the lists when the domain throws", async () => {
+    vi.mocked(deleteInterviewRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteInterview("i1")
 
     expect(state.message).toBe("unknown_error")
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

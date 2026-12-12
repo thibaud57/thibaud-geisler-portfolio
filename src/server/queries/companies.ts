@@ -1,7 +1,9 @@
 import "server-only"
 
 import {
+  companyDeletionCauses,
   countClientProjects,
+  isOwnerCompany,
   isWorkedCompany,
   joinedEndClients,
   type EndClient,
@@ -20,7 +22,9 @@ import {
   plannedCallWhere,
   SENT_STATUS_WHERE,
 } from "@/lib/crm/prospecting-action-status"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import { zonedDayStartOf } from "@/lib/date-time"
+import type { CompanyId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { companyVersion, withVersion } from "@/lib/record-version"
 import type { SignalItem } from "@/lib/crm/signals"
@@ -36,12 +40,6 @@ const adminCompanyInclude = {
   opportunitiesAsIntermediary: { select: opportunitySummarySelect, orderBy: { updatedAt: "desc" } },
   opportunitiesAsClient: { select: opportunitySummarySelect, orderBy: { updatedAt: "desc" } },
   signals: signalsInclude,
-} as const
-
-const companyCounts = {
-  _count: {
-    select: { clientMetas: true, opportunitiesAsIntermediary: true, opportunitiesAsClient: true },
-  },
 } as const
 
 const companyPersonSelect = {
@@ -84,7 +82,11 @@ const companyOpportunitySelect = {
 } as const
 
 const clientProjectSelect = {
-  select: { project: { select: { type: true, startedAt: true, endedAt: true } } },
+  select: {
+    project: {
+      select: { slug: true, titleFr: true, type: true, startedAt: true, endedAt: true },
+    },
+  },
 } as const
 
 const interactionPersonSelect = {
@@ -104,7 +106,6 @@ const companyInteractionSelect = {
 function companyListIncludeAt(now: Date) {
   return {
     ...adminCompanyInclude,
-    ...companyCounts,
     opportunitiesAsIntermediary: {
       select: companyOpportunitySelect,
       orderBy: { updatedAt: "desc" },
@@ -149,6 +150,8 @@ export type AdminCompany = Omit<AdminCompanyRaw, "clientMetas" | "persons" | "si
   worked: boolean
   clientProjectCount: number
   isProspect: boolean
+  // Les projets qui retiennent l'entreprise, nommés dans le refus de sa suppression.
+  linkedProjects: { slug: string; titleFr: string }[]
   leads: AdminCompanyLead[]
   contacts: AdminCompanyContact[]
   firstContactAt: Date | null
@@ -279,6 +282,7 @@ function toAdminCompany(
     worked,
     clientProjectCount,
     isProspect,
+    linkedProjects: clientMetas.map(({ project: { slug, titleFr } }) => ({ slug, titleFr })),
     leads,
     contacts,
     firstContactAt: firstContactAtOf(persons, heldInterviews),
@@ -352,6 +356,60 @@ export async function findCompanyWithLinks(id: string, now: Date) {
     lastInteractionAt,
     displayRelationStatus,
   }
+}
+
+export interface CompanyDeletionFacts {
+  readonly label: string
+  readonly isOwner: boolean
+  readonly persons: readonly { readonly id: string; readonly name: string }[]
+  readonly opportunities: readonly {
+    readonly id: string
+    readonly title: string
+    readonly role: "client" | "intermediary"
+  }[]
+  readonly projects: readonly {
+    readonly id: string
+    readonly slug: string
+    readonly titleFr: string
+  }[]
+}
+
+// Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
+export async function findCompanyDeletionFacts(
+  id: CompanyId,
+): Promise<CompanyDeletionFacts | null> {
+  const company = await prisma.company.findUnique({
+    where: { id },
+    select: {
+      name: true,
+      types: true,
+      persons: { select: { id: true, name: true }, orderBy: personNameOrder },
+      opportunitiesAsClient: { select: { id: true, title: true } },
+      opportunitiesAsIntermediary: { select: { id: true, title: true } },
+      clientMetas: { select: { project: { select: { id: true, slug: true, titleFr: true } } } },
+    },
+  })
+  if (!company) return null
+
+  return {
+    label: company.name,
+    isOwner: isOwnerCompany(company.types),
+    // Une personne opposée n'a plus de nom : le libellé générique évite d'exposer ce qui la reconnaît.
+    persons: company.persons.map(({ id: personId, name }) => ({
+      id: personId,
+      name: name ?? OPTED_OUT_HIT_LABEL,
+    })),
+    ...companyDeletionCauses({
+      client: company.opportunitiesAsClient,
+      intermediary: company.opportunitiesAsIntermediary,
+      projects: company.clientMetas.map(({ project }) => project),
+    }),
+  }
+}
+
+// Dossier R2 du logo d'une entreprise : son slug suffit à construire la clé.
+export function findCompanySlug(id: CompanyId) {
+  return prisma.company.findUnique({ where: { id }, select: { slug: true } })
 }
 
 export async function findCompanyNames() {

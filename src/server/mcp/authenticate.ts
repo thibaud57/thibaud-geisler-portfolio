@@ -2,10 +2,10 @@ import "server-only"
 import { type AuthInfo, originValidationResponse } from "@modelcontextprotocol/server"
 import { z } from "zod"
 
-import { env } from "@/env"
 import { auth } from "@/lib/auth"
 import { isMcpDomain, type McpDomain } from "@/lib/mcp-domains"
 import { rateLimiter } from "@/lib/rate-limiter"
+import { ALLOWED_ORIGIN_HOSTNAMES } from "@/server/mcp/allowed-origins"
 import { createMcpLogger, createMcpRequestContext, type McpLogger } from "@/server/mcp/logger"
 
 type McpAuthOutcome =
@@ -14,7 +14,6 @@ type McpAuthOutcome =
 type RejectionReason = "origin" | "unknown_domain" | "no_key" | "invalid_key" | "forbidden"
 
 const IP_RATE_LIMIT = { max: 120, windowMs: 60_000 }
-const ALLOWED_ORIGIN_HOSTNAMES = [new URL(env.NEXT_PUBLIC_SITE_URL).hostname]
 const BEARER_PATTERN = /^bearer\s+(\S+)$/i
 
 // Délai en ms que le plugin met dans `error.details` sans le typer (`@better-auth/api-key` 1.7.18, `evaluateRateLimit`)

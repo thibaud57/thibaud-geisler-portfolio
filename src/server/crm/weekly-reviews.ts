@@ -13,7 +13,7 @@ import { isPrismaError, isRowGone, rowExists } from "@/lib/server-utils"
 import { findWeekCounterSources } from "@/server/queries/weekly-reviews"
 
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 // Un compteur absent est calculé par l'app à la création, comme le préremplissage de l'admin.
 export type WeeklyReviewWriteData = Omit<WeeklyReviewInput, keyof ReviewCounts> &
@@ -107,4 +107,12 @@ export async function updateWeeklyReview(
     }
     throw err
   }
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteWeeklyReview(
+  id: WeeklyReviewId,
+): Promise<DomainResult<{ id: WeeklyReviewId }, NotFound>> {
+  const { count } = await prisma.weeklyReview.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }

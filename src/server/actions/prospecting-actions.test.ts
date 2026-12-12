@@ -10,7 +10,6 @@ vi.mock("@/lib/prisma", () => {
     prospectingAction: {
       update: vi.fn(),
       updateMany: vi.fn(),
-      delete: vi.fn(),
       count: vi.fn(),
     },
     $queryRaw: vi.fn(),
@@ -25,6 +24,7 @@ vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/prospecting-actions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/crm/prospecting-actions")>()),
   createProspectingAction: vi.fn(),
+  deleteProspectingAction: vi.fn(),
   updateProspectingAction: vi.fn(),
 }))
 
@@ -36,6 +36,7 @@ import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
 import {
   createProspectingAction as createProspectingActionRecord,
+  deleteProspectingAction as deleteProspectingActionRecord,
   updateProspectingAction as updateProspectingActionRecord,
   type ProspectingActionWriteError,
 } from "@/server/crm/prospecting-actions"
@@ -93,6 +94,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW)
   vi.mocked(createProspectingActionRecord).mockResolvedValue(ok(WRITTEN))
   vi.mocked(updateProspectingActionRecord).mockResolvedValue(ok(WRITTEN))
+  vi.mocked(deleteProspectingActionRecord).mockResolvedValue(ok(WRITTEN))
   vi.mocked(prisma.prospectingAction.update).mockResolvedValue({ id: "a1" } as never)
   vi.mocked(prisma.$queryRaw).mockResolvedValue(PROSPECTABLE_ROWS)
 })
@@ -124,7 +126,7 @@ it.each([
   expect(updateProspectingActionRecord).not.toHaveBeenCalled()
   expect(prisma.prospectingAction.update).not.toHaveBeenCalled()
   expect(prisma.prospectingAction.updateMany).not.toHaveBeenCalled()
-  expect(prisma.prospectingAction.delete).not.toHaveBeenCalled()
+  expect(deleteProspectingActionRecord).not.toHaveBeenCalled()
 })
 
 describe("createProspectingAction", () => {
@@ -334,22 +336,39 @@ describe("updateProspectingAction", () => {
 })
 
 describe("deleteProspectingAction", () => {
+  it("hands the action id to the domain and refreshes the lists", async () => {
+    const state = await deleteProspectingAction("a1")
+
+    expect(deleteProspectingActionRecord).toHaveBeenCalledWith(
+      prospectingActionIdSchema.parse("a1"),
+    )
+    expect(state).toEqual({ ok: true, errors: {}, message: null })
+    expect(revalidatePath).toHaveBeenCalled()
+  })
+
   it("treats an action already deleted elsewhere as deleted", async () => {
-    vi.mocked(prisma.prospectingAction.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.prospectingAction.count).mockResolvedValueOnce(0)
+    vi.mocked(deleteProspectingActionRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteProspectingAction("a1")
 
     expect(state.ok).toBe(true)
+    expect(revalidatePath).toHaveBeenCalled()
   })
 
-  it("answers unknown_error on a P2025 while the action still exists", async () => {
-    vi.mocked(prisma.prospectingAction.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.prospectingAction.count).mockResolvedValueOnce(1)
+  it("answers ok without calling the domain for an empty id", async () => {
+    const state = await deleteProspectingAction("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteProspectingActionRecord).not.toHaveBeenCalled()
+  })
+
+  it("answers unknown_error without refreshing the lists when the domain throws", async () => {
+    vi.mocked(deleteProspectingActionRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteProspectingAction("a1")
 
     expect(state.message).toBe("unknown_error")
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 })
 

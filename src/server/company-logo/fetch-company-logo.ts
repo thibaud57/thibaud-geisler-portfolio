@@ -1,10 +1,9 @@
 import "server-only"
-import { createHash } from "node:crypto"
-import { PutObjectCommand } from "@aws-sdk/client-s3"
 
 import { assertNever } from "@/lib/assert-never"
 import { buildAssetKey, COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
-import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
+import { putAsset } from "@/server/assets/buckets"
+import { contentHash } from "@/server/assets/content-hash"
 import { validateAssetPath } from "@/server/assets/serve-asset"
 
 import { findIconCandidates, type IconCandidate, type IconSource } from "./icon-candidates"
@@ -13,7 +12,6 @@ import { type FetchFailure, safeFetch } from "./safe-fetch"
 
 const PAGE_MAX_BYTES = 1024 * 1024
 const ICON_MAX_BYTES = 1024 * 1024
-const HASH_LENGTH = 12
 // Une page peut déclarer des milliers d'icônes, chacune pouvant coûter jusqu'à 10 s de timeout.
 const MAX_CANDIDATES = 8
 // L'écran attend la réponse sans retour d'avancement : de quoi lire une page lente (capture d'archive) puis quelques icônes.
@@ -95,20 +93,16 @@ export async function fetchCompanyIcon(
 
 // Nom tiré du contenu : le logo en place n'est jamais écrasé avant l'enregistrement ; une nouvelle adresse contourne le cache de next/image.
 export async function storeCompanyLogo(slug: string, png: Buffer): Promise<string> {
-  const hash = createHash("sha256").update(png).digest("hex").slice(0, HASH_LENGTH)
-  const key = buildAssetKey({ folder: COMPANY_LOGO_FOLDER, slug, filename: `logo-${hash}.png` })
+  const key = buildAssetKey({
+    folder: COMPANY_LOGO_FOLDER,
+    slug,
+    filename: `logo-${contentHash(png)}.png`,
+  })
 
   const validation = validateAssetPath(key.split("/"))
   if (!validation.ok) throw new Error(validation.error)
 
-  await adminR2.send(
-    new PutObjectCommand({
-      Bucket: R2_ADMIN_BUCKET,
-      Key: key,
-      Body: png,
-      ContentType: "image/png",
-    }),
-  )
+  await putAsset(key, png, "image/png")
   return key
 }
 

@@ -10,23 +10,33 @@ import { tagIdSchema } from "@/lib/ids"
 import { SLUG_PATTERN } from "@/lib/schemas/slug"
 import { TAG_NAME_MAX_LENGTH, TAG_SLUG_MAX_LENGTH } from "@/lib/schemas/tag"
 import { KIND_ORDER } from "@/lib/tags"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageQueryShape, type SortKey, type SortOrder } from "@/server/mcp/query-page"
 import {
   byId,
+  deleteRecord,
   notFoundMessage,
   revalidateTagMax,
   writeRecord,
   writeTexts,
 } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
+import type { Refusable } from "@/server/result"
 import {
   createTag,
+  deleteTag,
   invalidateTagCaches,
   updateTag,
+  type TagDeleteError,
   type TagWriteError,
 } from "@/server/portfolio/tags"
-import { findTagForTool, findTagSearchRows, findTagsForTool } from "@/server/queries/tags"
+import {
+  findTagForTool,
+  findTagName,
+  findTagSearchRows,
+  findTagsForTool,
+} from "@/server/queries/tags"
 
 const entityField = z.literal("tag").describe('Type of portfolio record: always "tag" here.')
 
@@ -115,6 +125,11 @@ const updateSchema = updateSchemaWithoutDetailsOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  tagIdSchema.describe("Id of the tag to delete. Get it from portfolio_search first."),
+)
+
 type SortableTag = Pick<Tag, "id" | "kind" | "displayOrder" | "createdAt" | "updatedAt">
 
 const comparators = {
@@ -140,6 +155,12 @@ function tagWriteErrorMessage(error: TagWriteError): string {
     default:
       return assertNever(error)
   }
+}
+
+// Un seul code restant : `projects` n'existe que sur lui, un code ajouté au domaine casse cette destructuration au typage.
+function tagDeleteErrorMessage({ projects }: Refusable<TagDeleteError>): string {
+  const carriers = projects.map(({ titleFr, status }) => `"${titleFr}" (${status})`).join(", ")
+  return `This tag is carried by ${projects.length} ${projects.length === 1 ? "project" : "projects"}: ${carriers}. Detach it from each with portfolio_update (tagIds), then call portfolio_delete again.`
 }
 
 const WRITES = writeTexts(
@@ -169,6 +190,8 @@ export const tagEntity = defineEntity({
       "For a tag, slug, nameFr, nameEn and kind are required, and the tag goes last in its category.",
     update:
       "A tag takes nameFr, nameEn, kind and icon: its slug is fixed at creation, and a new kind puts it last in that category.",
+    delete:
+      "A tag is named by its French name, and refused when a project carries it (the answer lists those projects): detach it from each by portfolio_update first.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -221,5 +244,22 @@ export const tagEntity = defineEntity({
       logContext: { id: input.id },
       errorMessage: tagWriteErrorMessage,
       ...TAG_WRITE,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "portfolio",
+      entity: "tag",
+      id,
+      label,
+      current: async () => {
+        const tag = await findTagName(id)
+        return tag ? { label: tag.nameFr, refusal: null } : null
+      },
+      run: () => deleteTag(id),
+      ctx,
+      texts: WRITES.delete,
+      errorMessage: tagDeleteErrorMessage,
+      invalidate: TAG_WRITE.invalidate,
     }),
 })

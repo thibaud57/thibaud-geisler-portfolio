@@ -3,7 +3,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
-import { prospectingActionIdSchema } from "@/lib/ids"
+import { prospectingActionIdSchema, type ProspectingActionId } from "@/lib/ids"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
@@ -20,11 +20,12 @@ import { PersonConflictError, revalidatePersonLists } from "@/server/crm/person-
 import {
   assertProspectionAllowed,
   createProspectingAction as createProspectingActionRecord,
+  deleteProspectingAction as deleteProspectingActionRecord,
   updateProspectingAction as updateProspectingActionRecord,
   type ProspectingActionWriteError,
   type WrittenProspectingAction,
 } from "@/server/crm/prospecting-actions"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { conflictErrors, personConflictMessage } from "./_support/person-form"
 import { withFormVersion } from "./_support/record-version"
@@ -273,15 +274,18 @@ export async function rescheduleProspectingAction(
   })
 }
 
-export async function deleteProspectingAction(id: string): Promise<ProspectingActionDeleteState> {
+export async function deleteProspectingAction(
+  rawId: string,
+): Promise<ProspectingActionDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<ProspectingActionDeleteState>({
+  return deleteEntity<ProspectingActionDeleteState, ProspectingActionId, NotFound>({
     actionName: "deleteProspectingAction",
     events: { success: "prospecting_action:deleted", failure: "prospecting_action:delete_failed" },
-    successLogFields: { id },
-    exists: () => prospectingActionExists(id),
-    destroy: () => prisma.prospectingAction.delete({ where: { id } }),
+    rawId,
+    idSchema: prospectingActionIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteProspectingActionRecord,
     invalidateCaches: revalidatePersonLists,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

@@ -29,6 +29,8 @@ const SCENARIOS = [
   "revue-hebdo",
   "agents-crm",
   "agents-portfolio",
+  "agents-portfolio-suppression-depot",
+  "agents-crm-suppression-depot",
 ]
 const here = dirname(fileURLToPath(import.meta.url))
 

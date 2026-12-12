@@ -4,19 +4,18 @@ import "server-only"
 
 import type { StaleError } from "@/lib/record-version"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { personIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { personIdSchema, type PersonId } from "@/lib/ids"
 import { leadSchema, type LeadInput } from "@/lib/schemas/lead"
-import { rowExists, stringField } from "@/lib/server-utils"
-import { createLead as createLeadRecord, updateLead as updateLeadRecord } from "@/server/crm/leads"
+import { stringField } from "@/lib/server-utils"
 import {
-  assertOptOutOver,
-  deletePersonIfRoleless,
-  PersonLockedError,
-  revalidatePersonLists,
-} from "@/server/crm/person-guards"
+  createLead as createLeadRecord,
+  deleteLead as deleteLeadRecord,
+  type LeadDeleteError,
+  updateLead as updateLeadRecord,
+} from "@/server/crm/leads"
+import { revalidatePersonLists } from "@/server/crm/person-guards"
 import type { PersonFieldsError } from "@/server/crm/person-write"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, Refusable } from "@/server/result"
 
 import {
   collectPersonValues,
@@ -53,8 +52,6 @@ function collectValues(formData: FormData): LeadFormState["values"] {
     fitPoints: stringField(formData, "fitPoints"),
   }
 }
-
-const leadExists = (personId: string) => rowExists(prisma.lead, { personId })
 
 function saveLead(
   actionName: string,
@@ -119,34 +116,24 @@ export async function updateLead(
   )
 }
 
+// Un code ajouté au domaine manque à cette table au typage.
+const LEAD_DELETE_REFUSALS = {
+  opted_out_locked: { ok: false, errors: {}, message: "lead_opted_out_locked" },
+} as const satisfies Record<Refusable<LeadDeleteError>["code"], LeadDeleteState>
+
 export async function deleteLead(rawPersonId: string): Promise<LeadDeleteState> {
   await getCurrentUser()
 
-  const parsedId = personIdSchema.safeParse(rawPersonId)
-  // Un id invalide ne désigne aucune fiche : même réponse idempotente qu'une fiche déjà supprimée.
-  if (!parsedId.success) return { ok: true, errors: {}, message: null }
-  const personId = parsedId.data
-
-  return deleteEntity<LeadDeleteState>({
+  return deleteEntity<LeadDeleteState, PersonId, LeadDeleteError>({
     actionName: "deleteLead",
     events: { success: "lead:deleted", failure: "lead:delete_failed" },
-    successLogFields: { personId },
-    exists: () => leadExists(personId),
-    destroy: () =>
-      prisma.$transaction(async (tx) => {
-        await assertOptOutOver(tx, personId)
-        await tx.lead.delete({ where: { personId } })
-        await tx.signal.deleteMany({ where: { personId } })
-        await deletePersonIfRoleless(tx, personId)
-      }),
+    rawId: rawPersonId,
+    idSchema: personIdSchema,
+    successLogFields: (personId) => ({ personId }),
+    run: deleteLeadRecord,
+    refuse: ({ code }) => LEAD_DELETE_REFUSALS[code],
     invalidateCaches: revalidatePersonLists,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
-    mapError: (err) => {
-      if (err instanceof PersonLockedError) {
-        return { ok: false, errors: {}, message: "lead_opted_out_locked" }
-      }
-      return null
-    },
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),
   })
 }

@@ -23,11 +23,21 @@ export function isGuardedAssetKey(key: string): boolean {
 
 const PROJECT_FOLDERS = ["projets/client", "projets/personal"] as const
 
+// Un segment de clé : premier caractère alphanumérique, ce qui exclut `.` et `..`, aucun séparateur.
+export const ASSET_SEGMENT_PATTERN = /^[a-z0-9][a-z0-9._-]*$/i
+
+// Forme exacte `projets/{client,personal}/<slug>/<fichier>` : un préfixe seul laisserait passer `..`.
 export function isProjectAssetKey(key: string): boolean {
-  return PROJECT_FOLDERS.some((folder) => key.startsWith(`${folder}/`))
+  const [root, kind, ...rest] = key.split("/")
+  return (
+    PROJECT_FOLDERS.some((folder) => folder === `${root}/${kind}`) &&
+    rest.length === 2 &&
+    rest.every((segment) => ASSET_SEGMENT_PATTERN.test(segment))
+  )
 }
 
-export const MAX_ASSET_BYTES = 8 * 1024 * 1024
+export const MAX_ASSET_MEBIBYTES = 8
+export const MAX_ASSET_BYTES = MAX_ASSET_MEBIBYTES * 1024 * 1024
 
 // Arborescence ADR-011, deux buckets :
 //   branding/<fichier>                              → logos et portrait (portfolio-assets)
@@ -54,6 +64,11 @@ export function projectAssetFolder(type: ProjectType): FolderWithSlug {
 // (logo navbar, portrait à propos, JSON-LD, liens de CV), donc rien ne peut vérifier leur usage.
 export function isHardcodedAssetKey(key: string): boolean {
   return (FOLDERS_WITHOUT_SLUG as readonly string[]).some((folder) => key.startsWith(`${folder}/`))
+}
+
+// Seules les clés servies sans le cache d'un an s'écrasent : clés fixes (revalidées par ETag) et logos d'entreprise (jamais en cache).
+export function isOverwritableAssetKey(key: string): boolean {
+  return isHardcodedAssetKey(key) || isCompanyLogoKey(key)
 }
 
 export type AssetKeyInput =

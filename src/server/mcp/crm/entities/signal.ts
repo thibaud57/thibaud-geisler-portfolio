@@ -18,15 +18,17 @@ import { isValidWebsiteUrl } from "@/lib/schemas/company"
 import { SIGNAL_CONTENT_MAX_LENGTH, SIGNAL_SOURCE_URL_MAX_LENGTH } from "@/lib/schemas/signal"
 import {
   createSignal,
+  deleteSignal,
   revalidateSignalLists,
   updateSignal,
   type SignalOwnerRef,
   type SignalWriteError,
 } from "@/server/crm/signals"
 import { dateColumnDay } from "@/server/mcp/day-fields"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
-import { byId, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import {
   findSignalById,
@@ -127,6 +129,11 @@ const updateSchema = updateSchemaWithoutDetailsOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  signalIdSchema.describe("Id of the signal to delete. Get it from crm_search first."),
+)
+
 type QueryInput = z.output<typeof querySchema>
 
 // Le lead opposé n'est connu que par son identifiant : ni email ni LinkedIn ne sortent d'un outil.
@@ -198,6 +205,8 @@ export const signalEntity = defineEntity({
     create:
       "For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out.",
     update: "For a signal, the target never changes and the type must keep fitting it.",
+    delete:
+      "A signal is named by the label of its type as crm_search returns it (several signals can share it: the id tells them apart), and is never refused.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -250,5 +259,21 @@ export const signalEntity = defineEntity({
       errorMessage: signalWriteErrorMessage,
       invalidate: revalidateSignalLists,
       ...byId,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "signal",
+      id,
+      label,
+      current: async () => {
+        const signal = await findSignalById(id)
+        return signal && { label: SIGNAL_TYPE_LABELS[signal.type], refusal: null }
+      },
+      run: () => deleteSignal(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidateSignalLists,
     }),
 })

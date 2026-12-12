@@ -7,9 +7,11 @@ import type {
   LeadStatus,
   Prisma,
 } from "@/generated/prisma/client"
-import type { CompanyId, PersonId } from "@/lib/ids"
+import { personIdSchema, type CompanyId, type PersonId } from "@/lib/ids"
 import { pointsOf, type QualificationPoints } from "@/lib/crm/lead-qualification"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import { lastContactAtOf } from "@/lib/crm/person-last-contact"
+import { isRetentionOver, retentionEndOf } from "@/lib/crm/person-retention"
 import {
   HELD_CALL_WHERE,
   isPlannedCall,
@@ -144,8 +146,7 @@ function toAdminLead(row: LeadWithPerson, now: Date): AdminLead {
 }
 
 // Sans `use cache`, comme les autres lectures admin : elle relit la base juste après ses propres mutations.
-export async function findAllLeadsForAdmin(): Promise<AdminLead[]> {
-  const now = new Date()
+export async function findAllLeadsForAdmin(now = new Date()): Promise<AdminLead[]> {
   const rows = await prisma.lead.findMany({
     include: adminLeadIncludeAt(now),
     orderBy: { person: personNameOrder },
@@ -162,6 +163,52 @@ export async function findLeadByIdForAdmin(
     include: adminLeadIncludeAt(now),
   })
   return row ? toAdminLead(row, now) : null
+}
+
+function deletionLabelOf(lead: Pick<AdminLead, "id" | "name" | "optedOutAt">): string {
+  if (lead.optedOutAt !== null) return OPTED_OUT_HIT_LABEL
+  // Le nom n'est nul que sur une personne opposée : le reste serait une fiche corrompue, à ne pas masquer par un nom vide.
+  if (lead.name === null) throw new Error(`Person ${lead.id} has neither a name nor an opt-out`)
+  return lead.name
+}
+
+export interface LeadDeletionFacts {
+  readonly label: string
+  readonly optedOut: boolean
+  readonly status: LeadStatus
+  readonly retentionEnd: Date
+  readonly retentionOver: boolean
+  readonly actionCount: number
+  readonly interviewCount: number
+  readonly referredCount: number
+}
+
+// Même ligne `AdminLead` que la facette « Échéance : Dépassée » : les refus d'un agent et le filtre de l'admin ne peuvent pas diverger.
+export async function findLeadDeletionFacts(
+  personId: PersonId,
+  now: Date,
+): Promise<LeadDeletionFacts | null> {
+  const lead = await findLeadByIdForAdmin(personId, now)
+  if (lead === null) return null
+
+  return {
+    label: deletionLabelOf(lead),
+    optedOut: lead.optedOutAt !== null,
+    status: lead.status,
+    retentionEnd: retentionEndOf(lead),
+    retentionOver: isRetentionOver(lead, now),
+    actionCount: lead.actionsCount,
+    interviewCount: lead.interviews.length,
+    referredCount: lead.opportunities.length,
+  }
+}
+
+// La conservation n'a pas d'équivalent SQL : les identifiants se calculent en mémoire sur les mêmes lignes que l'admin.
+export async function findRetentionOverLeadIds(now: Date): Promise<PersonId[]> {
+  const leads = await findAllLeadsForAdmin(now)
+  return leads
+    .filter((lead) => isRetentionOver(lead, now))
+    .map((lead) => personIdSchema.parse(lead.id))
 }
 
 // Lecture légère de la personne d'un lead, pour décider de la lecture complète.

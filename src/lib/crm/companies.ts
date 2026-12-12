@@ -217,3 +217,81 @@ export function companyLinksLabel(projects: number, opportunities: number): stri
     .filter((part): part is string => part !== null)
     .join(" et ")
 }
+
+interface CompanyCauses {
+  opportunities: readonly { title: string; role: "client" | "intermediary" }[]
+  projects: readonly { titleFr: string }[]
+}
+
+const IN_USE_ROLE_LABELS = {
+  client: OPPORTUNITY_FIELD_LABELS.clientId,
+  intermediary: OPPORTUNITY_FIELD_LABELS.intermediaryId,
+} as const
+
+// Refus d'une suppression : nomme les opportunités et les projets qui retiennent l'entreprise. Sans cause lisible (contrainte hors des liens nommés), une phrase générique.
+export function companyInUseReason({ opportunities, projects }: CompanyCauses): string {
+  const links = companyLinksLabel(projects.length, opportunities.length)
+  if (links === "") {
+    return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
+  }
+
+  const details = [
+    opportunities.length > 0
+      ? `Opportunités : ${opportunities.map(({ title, role }) => `${title} (${IN_USE_ROLE_LABELS[role]})`).join(", ")}.`
+      : null,
+    projects.length > 0 ? `Projets : ${projects.map(({ titleFr }) => titleFr).join(", ")}.` : null,
+  ].filter((part): part is string => part !== null)
+
+  return [
+    `Cette entreprise est rattachée à ${links} et ne peut pas être supprimée.`,
+    ...details,
+  ].join(" ")
+}
+
+const byTitle = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title)
+
+// Seul assemblage des causes d'une suppression, lu par l'écran et par les agents : le client puis l'intermédiaire, chacun par titre, les projets par slug.
+export function companyDeletionCauses<O extends { title: string }, P extends { slug: string }>({
+  client,
+  intermediary,
+  projects,
+}: {
+  client: readonly O[]
+  intermediary: readonly O[]
+  projects: readonly P[]
+}): {
+  opportunities: (O & { role: "client" | "intermediary" })[]
+  projects: P[]
+} {
+  return {
+    opportunities: [
+      ...client
+        .toSorted(byTitle)
+        .map((opportunity) => ({ ...opportunity, role: "client" as const })),
+      ...intermediary
+        .toSorted(byTitle)
+        .map((opportunity) => ({ ...opportunity, role: "intermediary" as const })),
+    ],
+    projects: projects.toSorted((a, b) => a.slug.localeCompare(b.slug)),
+  }
+}
+
+export const OWNER_COMPANY_DENIAL = "Ta propre entreprise ne se supprime pas."
+
+// Refus préalable de l'écran : même texte que le refus tardif, composé depuis la ligne de l'entreprise. Nul quand rien ne la retient.
+export function companyDeletionDenial(company: {
+  types: readonly CompanyType[]
+  opportunitiesAsClient: readonly { title: string }[]
+  opportunitiesAsIntermediary: readonly { title: string }[]
+  linkedProjects: readonly { slug: string; titleFr: string }[]
+}): string | null {
+  if (isOwnerCompany(company.types)) return OWNER_COMPANY_DENIAL
+  const causes = companyDeletionCauses({
+    client: company.opportunitiesAsClient,
+    intermediary: company.opportunitiesAsIntermediary,
+    projects: company.linkedProjects,
+  })
+  return causes.opportunities.length === 0 && causes.projects.length === 0
+    ? null
+    : companyInUseReason(causes)
+}

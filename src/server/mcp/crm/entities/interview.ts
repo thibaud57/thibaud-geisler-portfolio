@@ -18,22 +18,26 @@ import { zonedIsoInstant } from "@/lib/date-time"
 import { interviewIdSchema, opportunityIdSchema, personIdSchema } from "@/lib/ids"
 import {
   createInterview,
+  deleteInterview,
   updateInterview,
   type CorrespondentExists,
   type InterviewPatchWithoutNewCorrespondents,
   type InterviewWriteError,
 } from "@/server/crm/interviews"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
-import { byId, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
 import {
   findInterviewByIdForAdmin,
+  findInterviewDeletionFacts,
   findInterviewSearchRows,
   findInterviewsPage,
 } from "@/server/queries/interviews"
 
+import { interviewRefusal } from "../delete-refusals"
 import { dateRange } from "../date-range"
 import { instantDate } from "../day-fields"
 import { details, detailsErrorMessage, notes } from "../fields"
@@ -146,6 +150,11 @@ const updateSchema = updateSchemaOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  interviewIdSchema.describe("Id of the interview to delete. Get it from crm_search first."),
+)
+
 type QueryInput = z.output<typeof querySchema>
 type UpdateInput = z.output<typeof updateSchema>
 
@@ -210,6 +219,8 @@ export const interviewEntity = defineEntity({
       "For an interview, opportunityId, side, type and scheduledAt (ISO 8601 with its offset) are required: side ESN needs an intermediary on the opportunity, correspondentIds must be existing persons who did not opt out (create a new one with crm_create first), and the Details get the template of its type unless you send your own. An interview is a meeting tied to an opportunity; calls are CALL prospecting actions (see the prospecting action rule).",
     update:
       "For an interview, correspondentIds replaces the whole list (omit it to keep it) and outcome is cleared unless the status is FAIT.",
+    delete:
+      'An interview is named by its label as crm_search returns it ("Entretien N · type", or "Premier contact"), and refused when its status is FAIT (a held interview sets the last contact of its correspondents) or when a correspondent opted out.',
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -284,5 +295,21 @@ export const interviewEntity = defineEntity({
       errorMessage: interviewWriteErrorMessage,
       invalidate: revalidatePersonLists,
       ...byId,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "interview",
+      id,
+      label,
+      current: async () => {
+        const facts = await findInterviewDeletionFacts(id)
+        return facts && { label: facts.title, refusal: interviewRefusal(facts) }
+      },
+      run: () => deleteInterview(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidatePersonLists,
     }),
 })

@@ -11,7 +11,7 @@ import type { SignalInput } from "@/lib/schemas/signal"
 import { isPrismaError, isRowGone, rowExists, violatedConstraint } from "@/lib/server-utils"
 
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export type SignalWriteData = SignalInput
 
@@ -128,4 +128,12 @@ export async function updateSignal(
     }
     throw err
   }
+}
+
+// Un seul DELETE : il attend le verrou d'une écriture en cours sur la ligne, aucune lecture préalable à protéger.
+export async function deleteSignal(
+  id: SignalId,
+): Promise<DomainResult<{ id: SignalId }, NotFound>> {
+  const { count } = await prisma.signal.deleteMany({ where: { id } })
+  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }

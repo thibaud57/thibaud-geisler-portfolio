@@ -1,29 +1,25 @@
 "use server"
 
 import "server-only"
-import { updateTag } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 
+import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { companyIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
+import { companyIdSchema, type CompanyId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
 import { companySchema, type CompanyInput } from "@/lib/schemas/company"
-import {
-  isPrismaError,
-  optionalStringField,
-  rowExists,
-  stringField,
-  stringValues,
-} from "@/lib/server-utils"
+import { optionalStringField, stringField, stringValues } from "@/lib/server-utils"
 import {
   createCompany as createCompanyRecord,
+  deleteCompany as deleteCompanyRecord,
   invalidateCompanyCaches,
   updateCompany as updateCompanyRecord,
+  type CompanyDeleteError,
   type CompanyFieldsError,
   type CompanySummary,
 } from "@/server/crm/companies"
-import { fail, type DomainResult } from "@/server/result"
+import { fail, type DomainResult, type Refusable } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -108,7 +104,11 @@ function updateCompanyCaches(): void {
   invalidateCompanyCaches(updateTag)
 }
 
-const companyExists = (id: string) => rowExists(prisma.company, { id })
+// La suppression retire aussi le logo du bucket admin : l'écran des assets le liste encore sinon.
+function updateDeletedCompanyCaches(): void {
+  updateCompanyCaches()
+  revalidatePath(ADMIN_ASSETS_PATH)
+}
 
 function saveCompany(
   actionName: string,
@@ -174,42 +174,36 @@ export async function updateCompany(
   )
 }
 
-export async function deleteCompany(id: string): Promise<CompanyDeleteState> {
+function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDeleteState {
+  switch (error.code) {
+    case "company_is_owner":
+      return { ok: false, errors: {}, message: "company_is_owner" }
+    case "company_in_use":
+      return {
+        ok: false,
+        errors: {},
+        message: "company_in_use",
+        opportunities: error.opportunities,
+        projects: error.projects,
+      }
+    default:
+      return assertNever(error)
+  }
+}
+
+export async function deleteCompany(rawId: string): Promise<CompanyDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<CompanyDeleteState>({
+  return deleteEntity<CompanyDeleteState, CompanyId, CompanyDeleteError>({
     actionName: "deleteCompany",
     events: { success: "company:deleted", failure: "company:delete_failed" },
-    successLogFields: { id },
-    exists: () => companyExists(id),
-    // L'entité part avec l'entreprise, sauf si elle sert aux pages légales (éditeur, sous-traitant) : sa suppression les emporterait par cascade.
-    destroy: () =>
-      prisma.$transaction(async (tx) => {
-        const company = await tx.company.findUnique({
-          where: { id },
-          select: {
-            legalEntity: {
-              select: {
-                id: true,
-                addressId: true,
-                publisher: { select: { id: true } },
-                _count: { select: { processings: true } },
-              },
-            },
-          },
-        })
-        await tx.company.delete({ where: { id } })
-
-        const entity = company?.legalEntity
-        if (entity && !entity.publisher && entity._count.processings === 0) {
-          await tx.legalEntity.delete({ where: { id: entity.id } })
-          if (entity.addressId) await tx.address.delete({ where: { id: entity.addressId } })
-        }
-      }),
-    invalidateCaches: updateCompanyCaches,
+    rawId,
+    idSchema: companyIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteCompanyRecord,
+    refuse: refuseCompanyDeletion,
+    invalidateCaches: updateDeletedCompanyCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
-    mapError: (err) =>
-      isPrismaError(err, "P2003") ? { ok: false, errors: {}, message: "company_in_use" } : null,
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),
   })
 }

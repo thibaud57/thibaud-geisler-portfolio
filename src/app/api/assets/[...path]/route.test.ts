@@ -1,4 +1,4 @@
-import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3"
+import { GetObjectCommand, NoSuchKey, S3ServiceException } from "@aws-sdk/client-s3"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { GET } from "@/app/api/assets/[...path]/route"
@@ -39,9 +39,20 @@ function mockObject(client: typeof r2, data: Uint8Array) {
   } as never)
 }
 
-async function callRoute(segments: string[]): Promise<Response> {
+function notModified(etag?: string): S3ServiceException {
+  const error = new S3ServiceException({
+    name: "NotModified",
+    $fault: "client",
+    $metadata: { httpStatusCode: 304 },
+  })
+  // Le constructeur ignore `$response` : le SDK le pose après coup en désérialisant la réponse.
+  error.$response = { statusCode: 304, headers: etag === undefined ? {} : { etag } }
+  return error
+}
+
+async function callRoute(segments: string[], headers?: HeadersInit): Promise<Response> {
   const url = `http://localhost:3000/api/assets/${segments.join("/")}`
-  const request = new Request(url)
+  const request = new Request(url, { headers })
   return GET(request, { params: Promise.resolve({ path: segments }) })
 }
 
@@ -90,13 +101,97 @@ describe("GET /api/assets/[...path]", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-cache, no-store, must-revalidate")
   })
 
-  it("sends Cache-Control immutable in production", async () => {
+  it("sends Cache-Control immutable on a project key in production", async () => {
     mockObject(r2, PNG_1X1)
     vi.stubEnv("NODE_ENV", "production")
 
-    const response = await callRoute(["test.png"])
+    const response = await callRoute(["projets", "client", "acme", "cover.png"])
 
     expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable")
+  })
+
+  it("sends Cache-Control no-cache and the R2 ETag on a fixed key in production", async () => {
+    vi.mocked(r2.send).mockResolvedValueOnce({
+      Body: { transformToWebStream: () => toReadableStream(PNG_1X1) },
+      ETag: '"cv-v1"',
+    } as never)
+    vi.stubEnv("NODE_ENV", "production")
+
+    const response = await callRoute(["documents", "cv", "cv-acme-fr.pdf"])
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Cache-Control")).toBe("no-cache")
+    expect(response.headers.get("ETag")).toBe('"cv-v1"')
+  })
+
+  it("answers 304 with the ETag when a fixed key matches If-None-Match", async () => {
+    vi.mocked(r2.send).mockRejectedValueOnce(notModified('"cv-v1"'))
+    vi.stubEnv("NODE_ENV", "production")
+
+    const response = await callRoute(["documents", "cv", "cv-acme-fr.pdf"], {
+      "If-None-Match": '"cv-v1"',
+    })
+
+    expect(response.status).toBe(304)
+    expect(response.headers.get("ETag")).toBe('"cv-v1"')
+    expect(response.headers.get("Cache-Control")).toBe("no-cache")
+    const command = vi.mocked(r2.send).mock.calls[0]?.[0] as GetObjectCommand
+    expect(command.input).toEqual({
+      Bucket: "test-bucket",
+      Key: "documents/cv/cv-acme-fr.pdf",
+      IfNoneMatch: '"cv-v1"',
+    })
+  })
+
+  it("answers 304 with the ETag of R2 when the request sent a list of validators", async () => {
+    vi.mocked(r2.send).mockRejectedValueOnce(notModified('"v2"'))
+    vi.stubEnv("NODE_ENV", "production")
+
+    const response = await callRoute(["documents", "cv", "cv-acme-fr.pdf"], {
+      "If-None-Match": '"v1", "v2"',
+    })
+
+    expect(response.status).toBe(304)
+    expect(response.headers.get("ETag")).toBe('"v2"')
+  })
+
+  it("answers 304 without ETag when R2 sent none", async () => {
+    vi.mocked(r2.send).mockRejectedValueOnce(notModified())
+    vi.stubEnv("NODE_ENV", "production")
+
+    const response = await callRoute(["documents", "cv", "cv-acme-fr.pdf"], {
+      "If-None-Match": "*",
+    })
+
+    expect(response.status).toBe(304)
+    expect(response.headers.has("ETag")).toBe(false)
+    expect(response.headers.get("Cache-Control")).toBe("no-cache")
+  })
+
+  it("keeps a 200 with the one-year cache for a project key sent with If-None-Match", async () => {
+    mockObject(r2, PNG_1X1)
+    vi.stubEnv("NODE_ENV", "production")
+
+    const response = await callRoute(["projets", "client", "acme", "cover.png"], {
+      "If-None-Match": '"cover-v1"',
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable")
+    const command = vi.mocked(r2.send).mock.calls[0]?.[0] as GetObjectCommand
+    expect(command.input).toEqual({ Bucket: "test-bucket", Key: "projets/client/acme/cover.png" })
+  })
+
+  it("rethrows an S3 error that is not a 304", async () => {
+    vi.mocked(r2.send).mockRejectedValueOnce(
+      new S3ServiceException({
+        name: "InternalError",
+        $fault: "server",
+        $metadata: { httpStatusCode: 500 },
+      }),
+    )
+
+    await expect(callRoute(["documents", "cv", "cv-acme-fr.pdf"])).rejects.toThrow()
   })
 
   it("serves the logo of a company with a published project from the admin bucket, uncached", async () => {

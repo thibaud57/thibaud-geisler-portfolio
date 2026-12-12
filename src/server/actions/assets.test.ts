@@ -1,3 +1,4 @@
+import { HeadObjectCommand, NotFound, PutObjectCommand } from "@aws-sdk/client-s3"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("next/headers", () => ({ headers: vi.fn(() => new Headers()) }))
@@ -36,10 +37,24 @@ function buildUpload(overrides: Record<string, string> = {}, fileBytes = 1024): 
   return data
 }
 
+// Par défaut la clé visée est absente : HeadObject lève NotFound, le reste réussit.
+function sendWithAbsentKey(command: unknown): Promise<never> {
+  return command instanceof HeadObjectCommand
+    ? Promise.reject(new NotFound({ message: "Not Found", $metadata: {} }))
+    : Promise.resolve({} as never)
+}
+
+function putCommands(client: typeof r2): unknown[] {
+  return vi
+    .mocked(client.send)
+    .mock.calls.map(([command]) => command)
+    .filter((command) => command instanceof PutObjectCommand)
+}
+
 describe("uploadAsset", () => {
   beforeEach(() => {
-    vi.mocked(r2.send).mockResolvedValue({} as never)
-    vi.mocked(adminR2.send).mockResolvedValue({} as never)
+    vi.mocked(r2.send).mockImplementation(sendWithAbsentKey as never)
+    vi.mocked(adminR2.send).mockImplementation(sendWithAbsentKey as never)
   })
 
   it("rejects an extension outside the allow-list without calling R2", async () => {
@@ -178,6 +193,62 @@ describe("uploadAsset", () => {
       }),
     )
     expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("refuses to overwrite an existing project key without writing", async () => {
+    vi.mocked(r2.send).mockResolvedValue({} as never)
+
+    const state = await uploadAsset(initialAssetFormState, buildUpload())
+
+    expect(state).toEqual({ ok: false, errors: {}, message: "file_exists" })
+    expect(r2.send).toHaveBeenCalledWith(
+      objectMatch({
+        input: { Bucket: "test-bucket", Key: "projets/client/acme/cover.webp" },
+      }),
+    )
+    expect(putCommands(r2)).toHaveLength(0)
+  })
+
+  it("overwrites an existing company logo, served without the one-year cache", async () => {
+    vi.mocked(adminR2.send).mockResolvedValue({} as never)
+
+    const state = await uploadAsset(
+      initialAssetFormState,
+      buildUpload({ folder: "freelance/crm/entreprises", slug: "acme", filename: "logo.png" }),
+    )
+
+    expect(state.ok).toBe(true)
+    expect(putCommands(adminR2)).toHaveLength(1)
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("writes a project key that does not exist yet", async () => {
+    const state = await uploadAsset(initialAssetFormState, buildUpload())
+
+    expect(state.ok).toBe(true)
+    expect(putCommands(r2)).toHaveLength(1)
+  })
+
+  it("overwrites an existing fixed key", async () => {
+    vi.mocked(r2.send).mockResolvedValue({} as never)
+    const data = new FormData()
+    data.set("folder", "documents/cv")
+    data.set("filename", "cv-acme-fr.pdf")
+    data.set("file", new File([new Uint8Array(1024)], "cv.pdf"))
+
+    const state = await uploadAsset(initialAssetFormState, data)
+
+    expect(state.ok).toBe(true)
+    expect(putCommands(r2)).toHaveLength(1)
+  })
+
+  it("reports an unknown error without writing when the existence check fails", async () => {
+    vi.mocked(r2.send).mockRejectedValue(new Error("network down"))
+
+    const state = await uploadAsset(initialAssetFormState, buildUpload())
+
+    expect(state).toEqual({ ok: false, errors: {}, message: "unknown_error" })
+    expect(putCommands(r2)).toHaveLength(0)
   })
 
   it("rejects a call without a session, before any validation", async () => {

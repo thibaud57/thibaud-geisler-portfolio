@@ -10,7 +10,7 @@ import {
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
 } from "@/lib/admin/routes"
-import { isOptOutOver } from "@/lib/crm/person-retention"
+import { isOptOutOver, optOutEndOf } from "@/lib/crm/person-retention"
 import type { PersonId } from "@/lib/ids"
 import { personRoleVersion } from "@/lib/record-version"
 
@@ -42,6 +42,16 @@ export class PersonConflictError extends Error {
 
 // Une personne opposée ne se modifie pas et ne se supprime qu'au terme de sa rétention.
 export class PersonLockedError extends Error {}
+
+// Le verrou de suppression porte la fin des 3 ans : l'adaptateur la rend à l'admin et à l'agent.
+export class PersonRetentionLockedError extends PersonLockedError {
+  readonly until: Date
+
+  constructor(until: Date) {
+    super("Person locked until the end of the opt-out retention")
+    this.until = until
+  }
+}
 
 interface IdentityConflict {
   field: IdentityField
@@ -163,7 +173,9 @@ export async function assertOptOutOver(
   personId: PersonId,
 ): Promise<void> {
   const optedOutAt = await findOptedOutAt(tx, personId)
-  if (optedOutAt && !isOptOutOver(optedOutAt, new Date())) throw new PersonLockedError()
+  if (optedOutAt && !isOptOutOver(optedOutAt, new Date())) {
+    throw new PersonRetentionLockedError(optOutEndOf(optedOutAt))
+  }
 }
 
 // Une seule instruction conditionnelle : lire l'autre rôle puis supprimer laisserait une fenêtre où un rôle posé entre-temps ferait disparaître la personne avec lui.

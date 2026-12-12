@@ -18,21 +18,25 @@ import {
 import { mapDefined } from "@/lib/utils"
 import {
   createOpportunity,
+  deleteOpportunity,
   updateOpportunity,
   type OpportunityPatch,
   type OpportunityWriteError,
 } from "@/server/crm/opportunities"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
-import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
+import { defineEntity, joinHint, presentCascade } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
-import { byId, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
 import {
   findOpportunitiesPage,
   findOpportunityByIdForAdmin,
+  findOpportunityDeletionFacts,
   findOpportunitySearchRows,
 } from "@/server/queries/opportunities"
 
+import { opportunityRefusal } from "../delete-refusals"
 import { withMonth } from "../day-fields"
 import { details, detailsErrorMessage, notes } from "../fields"
 import { personRef } from "../person-ref"
@@ -177,6 +181,11 @@ const updateSchema = updateSchemaOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  opportunityIdSchema.describe("Id of the opportunity to delete. Get it from crm_search first."),
+)
+
 type QueryInput = z.output<typeof querySchema>
 type UpdateInput = z.output<typeof updateSchema>
 
@@ -252,6 +261,8 @@ export const opportunityEntity = defineEntity({
       "For an opportunity, only title is required: the referrer must not have opted out, the intermediary must be a company of type ESN_RECRUTEMENT, the client must differ from the intermediary, onSiteDays cannot exceed daysPerWeek, and the Details get the standard template unless you send your own.",
     update:
       "The same rules as at creation apply to an opportunity, checked against its stored values when you send one field only.",
+    delete:
+      "An opportunity is named by its title, and refused when its status is ACCEPTEE, REFUSEE, DECLINEE or ABANDONNEE (the record of a decision) or when it has interviews (delete each by crm_delete first).",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -316,5 +327,22 @@ export const opportunityEntity = defineEntity({
       errorMessage: opportunityWriteErrorMessage,
       invalidate: revalidatePersonLists,
       ...byId,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "opportunity",
+      id,
+      label,
+      current: async () => {
+        const facts = await findOpportunityDeletionFacts(id)
+        return facts && { label: facts.title, refusal: opportunityRefusal(facts) }
+      },
+      run: () => deleteOpportunity(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidatePersonLists,
+      cascade: ({ interviewIds }) => presentCascade([{ entity: "interview", ids: interviewIds }]),
     }),
 })
