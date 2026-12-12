@@ -23,9 +23,9 @@ const CREATE_DESCRIPTION = `Create a CRM record. Call crm_search first to check 
 
 const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
 
-// Un lead échu ne se purge que par la relance que le registre (Traitement 7) demande avant la fin de la conservation.
+// La relance du registre (Traitement 7) avant la purge d'un lead échu n'est pas contrôlée par l'app : la Proposition acceptée du propriétaire en répond.
 const DELETE_RULE =
-  "A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) is purged only after the follow-up the processing register requires, once it has been left without a positive answer. "
+  "A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) can be deleted. The processing register asks for a follow-up before the purge, and the app does not check it: in your proposal, say whether crm_query with the entity prospecting-action and the filter personId shows an action sent after the end of the retention, still without a response. The owner decides on that basis. "
 
 const fetchCompanyLogoInputSchema = z.strictObject({
   id: companyIdSchema.describe("Id of the company. Get it from crm_search first."),
