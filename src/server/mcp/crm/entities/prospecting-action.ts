@@ -69,7 +69,7 @@ const fieldShape = {
   status: z
     .enum(ACTION_STATUSES)
     .describe(
-      "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted in the admin space, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date.",
+      "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted with crm_delete, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date.",
     ),
   occurredAt: actionDay(
     "Day of the action, YYYY-MM-DD: the planned day while the status is A_FAIRE, the sending day after.",
@@ -176,7 +176,7 @@ function prospectingActionWriteErrorMessage(error: ProspectingActionWriteError):
     case "status_not_allowed":
       return `${STATUS_NOT_ALLOWED_MESSAGE}. This channel does not take this status. Read the status allowed per channel in the crm_create or crm_update description, then call the tool again.`
     case "unsent_action_ignored":
-      return `${UNSENT_ACTION_IGNORED_MESSAGE}. Only a planned call can go from A_FAIRE to IGNORE. Delete a message that was never sent in the admin space instead.`
+      return `${UNSENT_ACTION_IGNORED_MESSAGE}. Only a planned call can go from A_FAIRE to IGNORE. Delete a message that was never sent with crm_delete instead.`
     default:
       return assertNever(error)
   }

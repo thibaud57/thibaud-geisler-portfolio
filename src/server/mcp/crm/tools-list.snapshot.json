@@ -2000,7 +2000,7 @@
                     "REFUSE",
                     "IGNORE"
                   ],
-                  "description": "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted in the admin space, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date."
+                  "description": "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted with crm_delete, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date."
                 },
                 "respondedAt": {
                   "anyOf": [
@@ -3568,7 +3568,7 @@
                     "REFUSE",
                     "IGNORE"
                   ],
-                  "description": "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted in the admin space, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date."
+                  "description": "Status: A_FAIRE, FAIT, REPONDU, CONVERTI, REFUSE (the person declined) or IGNORE. Allowed per channel: CONNEXION_LINKEDIN takes A_FAIRE, FAIT, REPONDU (accepted) and IGNORE; CALL takes A_FAIRE, FAIT, CONVERTI and IGNORE; every other channel takes all six. A_FAIRE to IGNORE is reserved for a call that did not take place: a message never sent is deleted with crm_delete, not ignored. Changing the status sets the dates by the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day), REPONDU, CONVERTI and REFUSE on a channel other than CALL set the reply date, any other status clears the reply and its date."
                 },
                 "occurredAt": {
                   "type": "string",
