@@ -54,7 +54,7 @@ const uploadedKeys = () => objectKeys(PutObjectCommand)
 
 const deletedKeys = () => objectKeys(DeleteObjectCommand)
 
-const NO_FILE = { fileKey: null, fileName: null, contentType: null, size: null }
+const NO_FILE = { fileKey: null, fileName: null, size: null }
 
 async function seedDeliverable(
   data: Partial<Prisma.WorkstreamDeliverableUncheckedCreateInput> = {},
@@ -66,7 +66,6 @@ async function seedDeliverable(
 const storedFile = (id: WorkstreamDeliverableId) => ({
   fileKey: `freelance/missions/livrables/ws/${id}.pdf`,
   fileName: "old.pdf",
-  contentType: "application/pdf",
   size: 10,
 })
 
@@ -252,7 +251,6 @@ describe("attachDeliverableFile", () => {
     )
     expect(row).toMatchObject({
       fileName: "Plan d'archi.pptx",
-      contentType: PPTX_TYPE,
       size: 2048,
       url: null,
       reference: null,
@@ -426,7 +424,6 @@ describe("deleteDeliverable", () => {
         data: {
           fileKey: attachedKey,
           fileName: "n2.pdf",
-          contentType: "application/pdf",
           size: 10,
         },
       })

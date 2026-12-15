@@ -81,7 +81,6 @@ describe("depositActivityReportDocument", () => {
       toolId: clientToolId,
       toolName: "Timesheet",
       fileName: "timesheet.png",
-      contentType: "image/png",
       size: (await imageOf("png")).byteLength,
     })
     expect(adminR2.send).toHaveBeenCalledWith(

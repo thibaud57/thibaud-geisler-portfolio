@@ -51,10 +51,7 @@ describe("checkMissionFile", () => {
 
     const result = await checkMissionFile(fileOf("capture.PNG", png))
 
-    expect(result).toEqual({
-      ok: true,
-      value: { extension: "png", contentType: "image/png", bytes: png },
-    })
+    expect(result).toEqual({ ok: true, value: { extension: "png", bytes: png } })
   })
 })
 
@@ -91,22 +88,14 @@ describe("checkDeliverableFile", () => {
   })
 
   it.each([
-    [
-      "Plan.PPTX",
-      ooxmlOf("pptx"),
-      "pptx",
-      "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    ],
-    ["notes.md", textBytes("# Notes\n"), "md", "text/markdown"],
-    ["export.csv", textBytes(), "csv", "text/csv"],
-  ] as const)(
-    "accepts %s and types it from its proven bytes",
-    async (name, bytes, extension, contentType) => {
-      const result = await checkDeliverableFile(fileOf(name, bytes, "application/octet-stream"))
+    ["Plan.PPTX", ooxmlOf("pptx"), "pptx"],
+    ["notes.md", textBytes("# Notes\n"), "md"],
+    ["export.csv", textBytes(), "csv"],
+  ] as const)("accepts %s and returns its proven extension", async (name, bytes, extension) => {
+    const result = await checkDeliverableFile(fileOf(name, bytes, "application/octet-stream"))
 
-      expect(result).toEqual({ ok: true, value: { extension, contentType, bytes } })
-    },
-  )
+    expect(result).toEqual({ ok: true, value: { extension, bytes } })
+  })
 })
 
 describe("putMissionFile", () => {

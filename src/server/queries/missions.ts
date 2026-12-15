@@ -96,7 +96,6 @@ export interface ClientMissionReport {
     readonly toolName: string
     readonly fileKey: string
     readonly fileName: string
-    readonly contentType: string
     readonly size: number
   }[]
   readonly expectedTools: readonly ExpectedTool[]
@@ -184,7 +183,6 @@ const missionSelect = {
           toolName: true,
           fileKey: true,
           fileName: true,
-          contentType: true,
           size: true,
         },
       },

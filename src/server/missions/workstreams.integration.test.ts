@@ -245,7 +245,6 @@ describe("deleteWorkstream", () => {
           statusChangedOn: TODAY,
           fileKey: "freelance/missions/livrables/a.pdf",
           fileName: "a.pdf",
-          contentType: "application/pdf",
           size: 10,
         },
         { workstreamId: id, label: "Lien", statusChangedOn: TODAY, url: "https://example.com" },
@@ -268,7 +267,6 @@ describe("deleteWorkstream", () => {
       statusChangedOn: TODAY,
       fileKey: "freelance/missions/livrables/b.pdf",
       fileName: "b.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
     vi.mocked(adminR2.send).mockRejectedValue(new Error("r2 down"))
@@ -303,7 +301,6 @@ describe("deleteWorkstream", () => {
         data: {
           fileKey: attachedKey,
           fileName: "n2.pdf",
-          contentType: "application/pdf",
           size: 10,
         },
       })

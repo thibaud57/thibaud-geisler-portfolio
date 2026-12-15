@@ -211,7 +211,6 @@ export async function seedActivityReportDocument(
       toolName: "Timesheet",
       fileKey: `freelance/missions/cra/${reportId}/${crypto.randomUUID()}.png`,
       fileName: "capture.png",
-      contentType: "image/png",
       size: 1024,
       ...data,
     },

@@ -274,17 +274,15 @@ export async function findMissionWorkstreamDetailsForAdmin(
 
 export async function findDeliverableFileForAdmin(
   id: WorkstreamDeliverableId,
-): Promise<{ fileKey: string; fileName: string; contentType: string } | null> {
+): Promise<{ fileKey: string; fileName: string } | null> {
   const row = await prisma.workstreamDeliverable.findUnique({
     where: { id },
-    select: { fileKey: true, fileName: true, contentType: true },
+    select: { fileKey: true, fileName: true },
   })
   if (!row) return null
 
-  const { fileKey, fileName, contentType } = row
-  return fileKey !== null && fileName !== null && contentType !== null
-    ? { fileKey, fileName, contentType }
-    : null
+  const { fileKey, fileName } = row
+  return fileKey !== null && fileName !== null ? { fileKey, fileName } : null
 }
 
 // Notes, livrables et points ouverts filtrés par les règles pures (`notesInPeriod`, `deliverablesAdvancedInPeriod`, `openPointsInPeriod`) : une seule définition de « dans la période ».

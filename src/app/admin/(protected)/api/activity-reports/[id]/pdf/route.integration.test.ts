@@ -10,7 +10,6 @@ vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 
 import { GetObjectCommand } from "@aws-sdk/client-s3"
 
-import { mimeOf } from "@/lib/file-types"
 import { getCurrentUser } from "@/lib/get-current-user"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 import { adminR2 } from "@/lib/r2"
@@ -107,7 +106,7 @@ const corruptedPdf = (): StoredFile => ({
 function storeObject({ reportId }: SeededReport, name: string, file: StoredFile) {
   const fileKey = `freelance/missions/cra/${reportId}/${name}.${file.extension}`
   objects.set(fileKey, file.bytes)
-  return { toolName: name, fileKey, contentType: mimeOf(file.extension) }
+  return { toolName: name, fileKey }
 }
 
 // Les outils se rangent par `position` : leur ordre est celui des pages de l'export.

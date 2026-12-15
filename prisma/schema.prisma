@@ -606,10 +606,9 @@ model ContractDocument {
   kind        ContractDocumentKind
   reference   String?
   signedAt    DateTime?            @db.Date
-  // Le domaine écrit les quatre champs du fichier ensemble (aucun CHECK ne l'impose) : un CHECK de la migration borne seulement la taille.
+  // Le domaine écrit les trois champs du fichier ensemble (aucun CHECK ne l'impose) : un CHECK de la migration borne seulement la taille.
   fileKey     String?              @unique
   fileName    String?
-  contentType String?
   size        Int?
 
   companyId String
@@ -695,7 +694,6 @@ model ActivityReportDocument {
   toolName    String
   fileKey     String @unique
   fileName    String
-  contentType String
   size        Int
 
   reportId String
@@ -799,7 +797,7 @@ model WorkstreamTask {
   @@schema("freelance")
 }
 
-// Au plus un emplacement (fichier, lien ou référence texte) : borné par un CHECK de la migration. Les quatre champs du fichier s'écrivent ensemble côté domaine.
+// Au plus un emplacement (fichier, lien ou référence texte) : borné par un CHECK de la migration. Les trois champs du fichier s'écrivent ensemble côté domaine.
 model WorkstreamDeliverable {
   id              String            @id @default(uuid(7))
   label           String
@@ -810,7 +808,6 @@ model WorkstreamDeliverable {
   reference       String?
   fileKey         String?           @unique
   fileName        String?
-  contentType     String?
   size            Int?
 
   workstreamId String

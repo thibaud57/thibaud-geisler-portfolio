@@ -476,7 +476,6 @@ describe("depositedToolRows", () => {
     fileKey: "key-1",
     fileName: "timesheet.png",
     size: 1200,
-    contentType: "image/png",
   }
 
   it("pairs each deposited row with its own document, removed tools last", () => {
@@ -484,9 +483,9 @@ describe("depositedToolRows", () => {
 
     const rows = depositedToolRows([timesheet], [removed, document])
 
-    expect(rows.map(({ row, document: source }) => [row.label, source.contentType])).toEqual([
-      ["Timesheet", "image/png"],
-      ["Ancien outil", "image/png"],
+    expect(rows.map(({ row, document: source }) => [row.label, source.id])).toEqual([
+      ["Timesheet", "document-1"],
+      ["Ancien outil", "document-2"],
     ])
   })
 })

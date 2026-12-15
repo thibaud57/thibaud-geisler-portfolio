@@ -2,6 +2,7 @@ import "server-only"
 
 import type { DeliverableStatus, Prisma } from "@/generated/prisma/client"
 import { deliverableFileKey } from "@/lib/asset-keys"
+import { mimeOf } from "@/lib/file-types"
 import {
   workstreamDeliverableIdSchema,
   workstreamIdSchema,
@@ -29,8 +30,8 @@ const ORPHAN_EVENT = "workstream_deliverable:orphan_file"
 export const discardDeliverableFile = (fileKey: string): Promise<void> =>
   discardMissionFile(fileKey, ORPHAN_EVENT)
 
-// Les quatre colonnes du fichier s'écrivent ensemble ou pas du tout : un livrable n'en porte jamais un jeu partiel.
-const NO_FILE = { fileKey: null, fileName: null, contentType: null, size: null } as const
+// Les trois colonnes du fichier s'écrivent ensemble ou pas du tout : un livrable n'en porte jamais un jeu partiel.
+const NO_FILE = { fileKey: null, fileName: null, size: null } as const
 
 // Un livrable n'a qu'un emplacement (`CHECK` de la base) : en poser un efface les deux autres, fichier compris.
 const NO_LOCATION = { url: null, reference: null, ...NO_FILE } as const
@@ -153,17 +154,21 @@ export async function attachDeliverableFile(
       checked.value.extension,
     ),
     fileName: file.name,
-    contentType: checked.value.contentType,
     size: file.size,
   }
-  const result = await withStoredObject(stored, checked.value.bytes, ORPHAN_EVENT, (written) =>
-    withLockedDeliverable(id, async (tx, current) => {
-      await tx.workstreamDeliverable.update({
-        where: { id },
-        data: { ...NO_LOCATION, ...written },
-      })
-      return current.fileKey
-    }),
+  const result = await withStoredObject(
+    stored,
+    checked.value.bytes,
+    mimeOf(checked.value.extension),
+    ORPHAN_EVENT,
+    (written) =>
+      withLockedDeliverable(id, async (tx, current) => {
+        await tx.workstreamDeliverable.update({
+          where: { id },
+          data: { ...NO_LOCATION, ...written },
+        })
+        return current.fileKey
+      }),
   )
   if (!result.ok) return result
 

@@ -77,7 +77,6 @@ describe("mission phase and activity report constraints", () => {
       kind: "BON_DE_COMMANDE",
       fileKey: "contracts/bdc.pdf",
       fileName: "bdc.pdf",
-      contentType: "application/pdf",
       size: 0,
     })
 

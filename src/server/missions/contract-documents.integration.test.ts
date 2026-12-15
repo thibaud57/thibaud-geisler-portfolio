@@ -87,7 +87,6 @@ describe("createContractDocument", () => {
     expect(stored.fileKey).toMatch(new RegExp(`^${PIECES_PREFIX}.+\\.pdf$`))
     expect(stored).toMatchObject({
       fileName: "contrat-cadre.pdf",
-      contentType: "application/pdf",
       size: pdfBytes().byteLength,
     })
     expect(adminR2.send).toHaveBeenCalledWith(
@@ -142,7 +141,6 @@ describe("updateContractDocument", () => {
     const id = await seedContractDocument(companyId, {
       fileKey: `${PIECES_PREFIX}old.pdf`,
       fileName: "old.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
 
@@ -166,7 +164,6 @@ describe("updateContractDocument", () => {
     const id = await seedContractDocument(companyId, {
       fileKey: previousKey,
       fileName: "old.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
 
@@ -184,7 +181,6 @@ describe("updateContractDocument", () => {
     const id = await seedContractDocument(companyId, {
       fileKey: previousKey,
       fileName: "old.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
     vi.mocked(adminR2.send)
@@ -236,7 +232,6 @@ describe("deleteContractDocument", () => {
     const id = await seedContractDocument(companyId, {
       fileKey,
       fileName: "used.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
     const opportunityId = await seedAcceptedOpportunity()
@@ -255,7 +250,6 @@ describe("deleteContractDocument", () => {
     const id = await seedContractDocument(companyId, {
       fileKey,
       fileName: "free.pdf",
-      contentType: "application/pdf",
       size: 10,
     })
 

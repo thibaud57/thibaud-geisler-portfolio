@@ -241,12 +241,11 @@ describe("findWorkstreamForAdmin", () => {
 })
 
 describe("findDeliverableFileForAdmin", () => {
-  it("returns the key, name and type of a deliverable with a file", async () => {
+  it("returns the key and name of a deliverable with a file", async () => {
     const id = await seedWorkstream(await seedAcceptedOpportunity())
     const deliverableId = await seedDeliverable(id, "Rapport", {
       fileKey: "missions/workstreams/rapport.pdf",
       fileName: "rapport.pdf",
-      contentType: "application/pdf",
       size: 1024,
     })
 
@@ -255,7 +254,6 @@ describe("findDeliverableFileForAdmin", () => {
     expect(file).toEqual({
       fileKey: "missions/workstreams/rapport.pdf",
       fileName: "rapport.pdf",
-      contentType: "application/pdf",
     })
   })
 

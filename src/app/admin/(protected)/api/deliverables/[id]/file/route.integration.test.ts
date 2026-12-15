@@ -55,7 +55,6 @@ const seedDeliverable = async (
 const withFile = {
   fileKey: "freelance/missions/livrables/ws/abc.pdf",
   fileName: FILE_NAME,
-  contentType: "application/pdf",
   size: CONTENT.length,
 }
 
@@ -98,7 +97,6 @@ describe("POST /admin/api/deliverables/[id]/file", () => {
     expect(await response.json()).toEqual({ ok: true })
     expect(await prisma.workstreamDeliverable.findUniqueOrThrow({ where: { id } })).toMatchObject({
       fileName: FILE_NAME,
-      contentType: "application/pdf",
       size: CONTENT.length,
     })
     expect(sent(PutObjectCommand)).toHaveLength(1)
@@ -241,7 +239,6 @@ describe("GET /admin/api/deliverables/[id]/file", () => {
       ...withFile,
       fileKey: "freelance/missions/livrables/ws/abc.docx",
       fileName: "note.docx",
-      contentType: "text/plain",
     })
 
     const response = await download(id)

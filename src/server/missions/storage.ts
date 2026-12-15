@@ -17,7 +17,6 @@ export type MissionFileError = DepositError | { code: "file_type_not_allowed" }
 
 export interface CheckedMissionFile<E extends Extension> {
   readonly extension: E
-  readonly contentType: string
   readonly bytes: Uint8Array
 }
 
@@ -34,7 +33,7 @@ async function checkFile<const S extends readonly Extension[]>(
   )
   if (!deposit.ok) return deposit
 
-  return ok({ extension, contentType: mimeOf(extension), bytes: deposit.value })
+  return ok({ extension, bytes: deposit.value })
 }
 
 export const checkMissionFile = (file: File) => checkFile(file, MISSION_DOCUMENT_EXTENSIONS)
@@ -74,7 +73,6 @@ export function newFileToken(): string {
 export interface StoredMissionFile {
   fileKey: string
   fileName: string
-  contentType: string
   size: number
 }
 
@@ -91,10 +89,11 @@ export async function discardMissionFile(fileKey: string, orphanEvent: string): 
 export async function withStoredObject<T, E extends { code: string }>(
   stored: StoredMissionFile,
   bytes: Uint8Array,
+  contentType: string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
 ): Promise<DomainResult<T, E>> {
-  await putMissionFile(stored.fileKey, bytes, stored.contentType)
+  await putMissionFile(stored.fileKey, bytes, contentType)
 
   try {
     const result = await write(stored)
@@ -118,8 +117,13 @@ export async function withStoredMissionFile<T, E extends { code: string }>(
   const stored: StoredMissionFile = {
     fileKey: keyOf(newFileToken(), checked.value.extension),
     fileName: file.name,
-    contentType: checked.value.contentType,
     size: file.size,
   }
-  return withStoredObject(stored, checked.value.bytes, orphanEvent, write)
+  return withStoredObject(
+    stored,
+    checked.value.bytes,
+    mimeOf(checked.value.extension),
+    orphanEvent,
+    write,
+  )
 }
