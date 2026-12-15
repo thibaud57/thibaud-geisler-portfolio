@@ -433,6 +433,7 @@
       "errors30Days": "30 jours (traces d'erreurs), suppression automatique",
       "telegramChat": "Jusqu'à la suppression du chat, ou 18 mois d'inactivité du compte",
       "noContentRetention": "Aucune conservation des contenus (journalisation désactivée)",
+      "apiContent30Days": "30 jours (entrées et sorties de l'API), suppression automatique",
       "session13Months": "Durée de la session, plus 13 mois (cookie de consentement)",
       "recipientTerms": "Selon les conditions du destinataire"
     },
