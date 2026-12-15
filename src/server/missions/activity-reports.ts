@@ -12,6 +12,11 @@ import {
 } from "@/lib/ids"
 import { recipientCandidateCompanyIds } from "@/lib/missions/activity-reports"
 import { coversMonth } from "@/lib/missions/phases"
+import {
+  replaceReportSection,
+  type ReportSection,
+  type ReportSectionError,
+} from "@/lib/missions/report-sections"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { ActivityReportInput } from "@/lib/schemas/activity-report"
@@ -249,6 +254,32 @@ export async function updateActivityReport(
   }
 }
 
+// Une écriture d'agent, sans version : lecture, remplacement et écriture sous le même verrou.
+export async function replaceActivityReportSection(
+  id: ActivityReportId,
+  section: ReportSection,
+): Promise<
+  DomainResult<true, Extract<ActivityReportError, { code: "not_found" }> | ReportSectionError>
+> {
+  const opportunityId = await readOwnerOpportunityId("ActivityReport", id)
+  if (!opportunityId) return fail({ code: "not_found" })
+
+  return prisma.$transaction(async (tx) => {
+    await lockOwnedRow(tx, opportunityId, "ActivityReport", id)
+    const stored = await tx.activityReport.findUnique({
+      where: { id },
+      select: { month: true, content: true },
+    })
+    if (!stored) return fail({ code: "not_found" as const })
+
+    const replaced = replaceReportSection(stored.content, section, stored.month)
+    if (!replaced.ok) return replaced
+
+    await tx.activityReport.update({ where: { id }, data: { content: replaced.value } })
+    return ok(true as const)
+  })
+}
+
 export async function setActivityReportRecipients(
   id: ActivityReportId,
   personIds: readonly PersonId[],
@@ -257,9 +288,15 @@ export async function setActivityReportRecipients(
   return result.ok ? ok(true) : result
 }
 
+// Les clés des fichiers retirés sont rendues : l'agent les lit dans la cascade de la suppression.
 export async function deleteActivityReport(
   id: ActivityReportId,
-): Promise<DomainResult<true, Extract<ActivityReportError, { code: "not_found" }>>> {
+): Promise<
+  DomainResult<
+    { removedFiles: readonly string[] },
+    Extract<ActivityReportError, { code: "not_found" }>
+  >
+> {
   const opportunityId = await readOwnerOpportunityId("ActivityReport", id)
   if (!opportunityId) return fail({ code: "not_found" })
 
@@ -272,13 +309,14 @@ export async function deleteActivityReport(
         select: { documents: { select: { fileKey: true } } },
       })
     })
+    const removedFiles = deleted.documents.map((document) => document.fileKey)
     // Après le commit seulement : une suppression annulée garde ses objets.
     await Promise.all(
-      deleted.documents.map((document) =>
-        discardMissionFile(document.fileKey, ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT),
+      removedFiles.map((fileKey) =>
+        discardMissionFile(fileKey, ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT),
       ),
     )
-    return ok(true)
+    return ok({ removedFiles })
   } catch (err) {
     if (isPrismaError(err, "P2025")) return fail({ code: "not_found" })
     throw err

@@ -79,7 +79,7 @@ beforeEach(() => {
   vi.mocked(createWorkstream).mockResolvedValue(ok({ id: WORKSTREAM_ID }))
   vi.mocked(updateWorkstream).mockResolvedValue(ok({ id: WORKSTREAM_ID }))
   vi.mocked(setWorkstreamStatus).mockResolvedValue(ok(true))
-  vi.mocked(deleteWorkstream).mockResolvedValue(ok(true))
+  vi.mocked(deleteWorkstream).mockResolvedValue(ok({ linkedWorkstreamIds: [], removedFiles: [] }))
   vi.mocked(linkWorkstreams).mockResolvedValue(ok(true))
   vi.mocked(unlinkWorkstreams).mockResolvedValue(ok(true))
 })

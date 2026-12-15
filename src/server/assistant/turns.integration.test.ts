@@ -96,6 +96,32 @@ describe("sendMessage", () => {
     })
   })
 
+  it("puts the published entity in the context line sent to agent-os", async () => {
+    const id = await seedLiveConversation([{ runId: "run-1", outcome: "DONE" }])
+    vi.mocked(sendConversationMessage).mockResolvedValueOnce(
+      ok(conversationRunOut({ run: agentOsRun({ id: "run-2" }), new_session: false })),
+    )
+
+    await sendMessage(
+      firstMessage({
+        conversationId: id,
+        text: "Résume ce chantier",
+        pathname: "/admin/missions/c-1",
+        detailId: DETAIL_ID,
+        detailEntity: "workstream",
+      }),
+    )
+
+    expect(sendConversationMessage).toHaveBeenCalledWith(
+      await agentConversationOf(id),
+      expect.objectContaining({
+        message: `Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche workstream ${DETAIL_ID}
+
+Résume ce chantier`,
+      }),
+    )
+  })
+
   it("sends a next message on the agent-os conversation and records the turn", async () => {
     const id = await seedLiveConversation([{ runId: "run-1", outcome: "DONE" }])
     vi.mocked(sendConversationMessage).mockResolvedValueOnce(

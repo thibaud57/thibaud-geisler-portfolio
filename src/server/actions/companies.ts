@@ -225,6 +225,8 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
         message: "company_in_use",
         opportunities: error.opportunities,
         projects: error.projects,
+        contractDocuments: error.contractDocuments,
+        phases: error.phases,
       }
     default:
       return assertNever(error)

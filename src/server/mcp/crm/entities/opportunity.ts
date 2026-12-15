@@ -226,7 +226,7 @@ function opportunityWriteErrorMessage(error: OpportunityWriteError): string {
     case "intermediary_has_esn_interviews":
       return "An interview of this opportunity is run by the ESN, so the intermediary cannot be removed yet. Move each of them to the end client first: call crm_update with the entity interview and side CLIENT_FINAL (crm_fetch the opportunity to list its interviews), then call the tool again."
     case "has_mission_data":
-      return "This opportunity carries mission data (phases or activity reports), so it must stay ACCEPTEE. Keep its status, then call the tool again."
+      return "This opportunity carries mission data (phases, activity reports or workstreams), so it must stay ACCEPTEE. Keep its status, then call the tool again."
     case "referrer_not_found":
       return "No person who did not opt out of prospecting has this referrerId. Call crm_search with the entity lead or contact to find the right id, then call the tool again."
     case "company_not_found":
@@ -346,7 +346,7 @@ export const opportunityEntity = defineEntity({
       texts: WRITES.delete,
       invalidate: revalidatePersonLists,
       errorMessage: () =>
-        "This opportunity carries mission data (phases or activity reports), so it cannot be deleted.",
+        "This opportunity carries mission data (phases, activity reports or workstreams), so it cannot be deleted.",
       cascade: ({ interviewIds }) => presentCascade([{ entity: "interview", ids: interviewIds }]),
     }),
 })

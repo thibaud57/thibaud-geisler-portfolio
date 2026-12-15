@@ -41,7 +41,15 @@ import {
 import type { UploadExtension, UploadTarget } from "@/server/mcp/upload/targets"
 import { fail } from "@/server/result"
 import { objectMatch } from "@/testing/matchers"
-import { prisma, resetDatabase, seedCompany, seedProject } from "@/testing/prisma"
+import {
+  prisma,
+  resetDatabase,
+  seedAcceptedOpportunity,
+  seedCompany,
+  seedProject,
+  seedWorkstream,
+  seedWorkstreamDeliverable,
+} from "@/testing/prisma"
 import {
   coverOf,
   coverTarget,
@@ -547,5 +555,46 @@ describe("/api/mcp/uploads/[ticket], other methods", () => {
 
     expect(response.status).toBe(405)
     expect(response.headers.get("Allow")).toBe("PUT")
+  })
+})
+
+describe("PUT /api/mcp/uploads/[ticket], file of a deliverable", () => {
+  const adminSend = mockedAdminR2Send()
+
+  beforeEach(async () => {
+    await resetDatabase(["Company", "McpUploadTicket", "Opportunity"])
+    vi.mocked(adminR2.send).mockResolvedValue({} as never)
+  })
+
+  it("stores the file of a deliverable through its ticket and burns the ticket", async () => {
+    const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    const deliverableId = await seedWorkstreamDeliverable(workstreamId, { reference: "DOC-1" })
+    const { token } = await issueUploadTicket({
+      domain: "missions",
+      target: {
+        kind: "record",
+        entity: "workstream-deliverable",
+        id: deliverableId,
+        slot: "file",
+      },
+      extension: "png",
+      maxBytes: MIB,
+      keyId: KEY_ID,
+    })
+
+    const first = await putFile(token, await imageOf("png", 64))
+    const second = await putFile(token, await imageOf("png", 64))
+
+    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({
+      where: { id: deliverableId },
+    })
+    expect(first.status).toBe(200)
+    expect(first.json).toEqual({ key: stored.fileKey, path: null, cascade: [] })
+    expect(stored.reference).toBeNull()
+    expect(adminSend.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+      "PutObjectCommand",
+    ])
+    expect(second.status).toBe(404)
+    expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
   })
 })

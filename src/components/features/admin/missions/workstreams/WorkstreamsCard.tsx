@@ -122,7 +122,11 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
       }),
     [clientName, via, workstreams, openForm],
   )
-  const { open: openDetail, dialog } = useRowDetail({ rows: workstreams, build })
+  const { open: openDetail, dialog } = useRowDetail({
+    rows: workstreams,
+    build,
+    entity: "workstream",
+  })
   const columns = useMemo(
     () =>
       workstreamColumns<WorkstreamDetail>({

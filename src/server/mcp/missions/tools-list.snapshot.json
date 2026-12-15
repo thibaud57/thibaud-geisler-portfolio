@@ -1,0 +1,1280 @@
+[
+  {
+    "name": "missions_search",
+    "title": "Search missions by name",
+    "description": "Find a mission by an approximate name of its client, its intermediary or its title, case and accents ignored. Call this first: missions_fetch and missions_query need the id it returns (the missionId of every other entity). Returns { results: [{ entity, id, label, hint }] }. Only the accepted opportunities that have a client or an intermediary are missions: A mission is labeled by its title, hint \"client · via intermediary\" (found by the name of its client, its intermediary or its title). \"mission client · status\" for a workstream (found by its title) The phases, reports and workstream items are not searched by name: read them with missions_fetch on their mission or workstream.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name or part of the name, case and accents ignored (e.g. \"societe acm\")."
+        },
+        "entities": {
+          "description": "Record types to search. All by default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "mission",
+              "phase",
+              "activity-report",
+              "workstream",
+              "workstream-task",
+              "workstream-deliverable",
+              "workstream-open-point",
+              "workstream-note"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum hits, 1 to 50. Defaults to 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "missions_fetch",
+    "title": "Fetch a mission follow-up record",
+    "description": "Fetch one record of the mission follow-up by id. For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days and sending day. The id of a mission is the id of its accepted opportunity. For a phase: label, dates, daily rate, sold and consumed days, amount, status, contracting company and its contract document (id, kind, reference, signing day, file name). For an activity report (CRA): month, phase, worked days, sending day, content, recipients and its report tools (deposited with their file name, or missing until the report is sent). For a workstream: status, priority, types, estimate, Details, task progress, its tasks, deliverables, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items. For a task: label, group, ticket, check day and the id of its workstream. For a deliverable: label, group, status and its day, address or reference, file name and size, and the id of its workstream. For an open point: text, opening day, resolution day and text, and the id of its workstream. For a note: day, text and the id of its workstream. Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "mission",
+            "phase",
+            "activity-report",
+            "workstream",
+            "workstream-task",
+            "workstream-deliverable",
+            "workstream-open-point",
+            "workstream-note"
+          ],
+          "description": "Type of mission follow-up record to fetch."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from missions_search first."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "missions_query",
+    "title": "List mission follow-up records",
+    "description": "List the records of one entity, filtered and paginated. for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing) for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document for a report (filter missionId, required) id, month, phase, worked days and sending day for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, advanced deliverables and open points of the period per workstream for a task (filter workstreamId, required) id, label, group, ticket and check day for a deliverable (filter workstreamId, required) id, label, group, status, address or reference and file name for an open point (filter workstreamId, required) id, text, opening and resolution days for a note (filter workstreamId, required) id, day and text Returns { rows, total }: summary rows and the total count before pagination. Page with offset. A mission is listed by the name of its client. The phases of a mission are listed by start date. The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent. The workstreams of a mission are listed by priority then take date. The tasks of a workstream are listed in creation order. The deliverables of a workstream are listed in creation order. The open points of a workstream are listed in creation order. The notes of a workstream are sorted by day: asc (default) from the oldest, desc from the latest.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "mission",
+            "phase",
+            "activity-report",
+            "workstream",
+            "workstream-task",
+            "workstream-deliverable",
+            "workstream-open-point",
+            "workstream-note"
+          ],
+          "description": "Type of mission follow-up record to list."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "mission",
+              "description": "For entity \"mission\".",
+              "type": "object",
+              "properties": {
+                "ongoing": {
+                  "description": "true: only the missions running today. false: only the finished or not started.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "phase",
+              "description": "Filters. missionId is required.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The mission whose phases to list. Required."
+                }
+              },
+              "required": [
+                "missionId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "activity-report",
+              "description": "Filters. missionId is required.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The mission whose reports to list. Required."
+                }
+              },
+              "required": [
+                "missionId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream",
+              "description": "Filters. missionId is required.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The mission whose workstreams to list. Required."
+                },
+                "status": {
+                  "description": "Only this status.",
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "EN_COURS",
+                    "FAIT",
+                    "EN_PAUSE",
+                    "ABANDONNE"
+                  ]
+                },
+                "period": {
+                  "description": "Instead of the workstreams, the notes, the deliverables advanced and the open points of each workstream within this period.",
+                  "type": "object",
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "First day of the period, YYYY-MM-DD."
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Last day of the period, YYYY-MM-DD, included."
+                    }
+                  },
+                  "required": [
+                    "from",
+                    "to"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "missionId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-task",
+              "description": "Filters. workstreamId is required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The workstream whose tasks to list. Required."
+                }
+              },
+              "required": [
+                "workstreamId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-deliverable",
+              "description": "Filters. workstreamId is required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The workstream whose deliverables to list. Required."
+                }
+              },
+              "required": [
+                "workstreamId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-open-point",
+              "description": "Filters. workstreamId is required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The workstream whose open points to list. Required."
+                }
+              },
+              "required": [
+                "workstreamId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-note",
+              "description": "Filters. workstreamId is required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The workstream whose notes to list. Required."
+                }
+              },
+              "required": [
+                "workstreamId"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
+        },
+        "sort": {
+          "description": "Sort key. Defaults to name.",
+          "type": "string",
+          "enum": [
+            "name",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "order": {
+          "description": "Sort direction. Defaults to asc.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Page size, 1 to 100. Defaults to 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of rows to skip. Defaults to 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "missions_create",
+    "title": "Create a mission follow-up record",
+    "description": "Create a record of the mission follow-up. A mission is never created here: it is an accepted opportunity, set with crm_update. For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload. For an activity report: missionId, month, phaseId and workedDays are required. The phase must cover the month, a month has one report per mission, and recipientIds defaults to the recipients of the previous report. Fill its content with missions_update. For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own. For a task: workstreamId and label are required, group and ticket are optional. For a deliverable: workstreamId and label are required, with at most one of url and reference. Its file is deposited with missions_upload. For an open point: workstreamId and text are required, openedOn defaults to today. For a note: workstreamId and text are required, date defaults to today. A mission itself is never created here: it is an accepted opportunity, set with crm_update. Returns the id of the new record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "mission",
+            "phase",
+            "activity-report",
+            "workstream",
+            "workstream-task",
+            "workstream-deliverable",
+            "workstream-open-point",
+            "workstream-note"
+          ],
+          "description": "Type of mission follow-up record to create."
+        },
+        "data": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "mission",
+              "description": "For entity \"mission\".",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            {
+              "title": "phase",
+              "description": "Fields of the phase to create. documentId is optional.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the mission (its accepted opportunity). Get it from missions_search."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the phase (e.g. \"BDC T1\")."
+                },
+                "contractorId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the company that contracts the phase (the client or its intermediary). Get it from crm_search with the entity company."
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "First day of the phase, YYYY-MM-DD."
+                },
+                "endDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Last day of the phase, YYYY-MM-DD, not before startDate."
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in euros, a positive integer."
+                },
+                "soldDays": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "description": "Sold days, by half day, at least 0.5."
+                },
+                "documentId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of an existing contract document of the contractor (its id is in the document of a phase read with missions_fetch). null for no document. A new document is created in the admin."
+                }
+              },
+              "required": [
+                "missionId",
+                "label",
+                "contractorId",
+                "startDate",
+                "endDate",
+                "dailyRate",
+                "soldDays"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "activity-report",
+              "description": "Fields of the report to create. recipientIds is optional.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the mission (its accepted opportunity). Get it from missions_search."
+                },
+                "month": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+                  "description": "Month of the report, YYYY-MM (e.g. 2027-03), covered by the phase."
+                },
+                "phaseId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the phase of the mission that covers the month."
+                },
+                "workedDays": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 31,
+                  "description": "Worked days of the month, by half day, 0 to 31."
+                },
+                "recipientIds": {
+                  "description": "Contacts the report goes to. Omit it to take those of the previous report of the mission.",
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              },
+              "required": [
+                "missionId",
+                "month",
+                "phaseId",
+                "workedDays"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream",
+              "description": "Fields of the workstream to create. Required: missionId, title, priority and types.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the mission (its accepted opportunity). Get it from missions_search."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Title of the workstream."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "BASSE"
+                  ],
+                  "description": "Priority of the workstream."
+                },
+                "types": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "ANALYSE",
+                      "ARCHITECTURE",
+                      "DEVELOPPEMENT",
+                      "CADRAGE",
+                      "MENTORAT",
+                      "OFFRES",
+                      "FORMATION",
+                      "SUPPORT",
+                      "INFRA"
+                    ]
+                  },
+                  "description": "Types of work of the workstream, at least one (e.g. ARCHITECTURE)."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "EN_COURS",
+                    "FAIT",
+                    "EN_PAUSE",
+                    "ABANDONNE"
+                  ],
+                  "description": "Status: BACKLOG (default at creation), EN_COURS, EN_PAUSE, TERMINE or ABANDONNE."
+                },
+                "estimatedDays": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Estimate in days, by half day. null clears it."
+                },
+                "takenOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the workstream was taken, YYYY-MM-DD. Today by default."
+                },
+                "details": {
+                  "description": "Whole Details text in markdown. Omit it to get the standard section template (Contexte, ...). null creates the workstream without Details.",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "missionId",
+                "title",
+                "priority",
+                "types"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-task",
+              "description": "Fields of the task to create. Only workstreamId and label are required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the task."
+                },
+                "group": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Group the task is listed under. null clears it."
+                },
+                "ticketRef": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Reference of the ticket (e.g. \"PROJ-12\"). null clears it."
+                },
+                "ticketUrl": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Address of the ticket, http or https. null clears it."
+                }
+              },
+              "required": [
+                "workstreamId",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-deliverable",
+              "description": "Fields of the deliverable to create. Only workstreamId and label are required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the deliverable."
+                },
+                "group": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Group the deliverable is listed under. null clears it."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PREVU",
+                    "EN_COURS",
+                    "EN_PAUSE",
+                    "FAIT"
+                  ],
+                  "description": "Status: PREVU (default at creation), EN_COURS or FAIT. Its day is set today."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference."
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text reference of the deliverable (document name, path). Replaces its address or its file. Send at most one of url and reference."
+                }
+              },
+              "required": [
+                "workstreamId",
+                "label"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-open-point",
+              "description": "Fields of the open point to create. Only workstreamId and text are required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the open point."
+                },
+                "openedOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the point was opened, YYYY-MM-DD, never in the future. Today by default."
+                }
+              },
+              "required": [
+                "workstreamId",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-note",
+              "description": "Fields of the note to create. Only workstreamId and text are required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the note."
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the note, YYYY-MM-DD. Today by default at creation."
+                }
+              },
+              "required": [
+                "workstreamId",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
+        }
+      },
+      "required": [
+        "entity",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "missions_update",
+    "title": "Update a mission follow-up record",
+    "description": "Update a record of the mission follow-up by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call missions_fetch first to read the current values. Only a workstream has Details: detailsSection replaces one of its sections and is refused for any other entity. A call writes one thing: fields that call a separate operation (reportSection, link, unlink, done, resolved) are sent alone. A mission is read-only here: change its opportunity with crm_update. For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them. For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. The file of a report tool is deposited with missions_upload. For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone. For a task: fields (label, group, ticketRef, ticketUrl), or done alone to check or uncheck it. For a deliverable: fields (label, group, status, url, reference). Sending url or reference replaces the previous location, a file included. For an open point: fields.text, or fields.resolved true (with an optional resolution) to resolve it today, or fields.resolved false to reopen it. For a note: fields (text, date). Returns the id of the record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "mission",
+            "phase",
+            "activity-report",
+            "workstream",
+            "workstream-task",
+            "workstream-deliverable",
+            "workstream-open-point",
+            "workstream-note"
+          ],
+          "description": "Type of mission follow-up record to update."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from missions_search first."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "mission",
+              "description": "For entity \"mission\".",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            {
+              "title": "phase",
+              "description": "Fields to change. A field left out stays unchanged, null clears documentId.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the phase (e.g. \"BDC T1\")."
+                },
+                "contractorId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the company that contracts the phase (the client or its intermediary). Get it from crm_search with the entity company."
+                },
+                "startDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "First day of the phase, YYYY-MM-DD."
+                },
+                "endDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Last day of the phase, YYYY-MM-DD, not before startDate."
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in euros, a positive integer."
+                },
+                "soldDays": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "description": "Sold days, by half day, at least 0.5."
+                },
+                "documentId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of an existing contract document of the contractor (its id is in the document of a phase read with missions_fetch). null for no document. A new document is created in the admin."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "activity-report",
+              "description": "Fields to change, or reportSection alone. A field left out stays unchanged, null clears sentAt and content.",
+              "type": "object",
+              "properties": {
+                "workedDays": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 31,
+                  "description": "Worked days of the month, by half day, 0 to 31."
+                },
+                "sentAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the report was sent, YYYY-MM-DD. null clears it (the report is unsent)."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "content": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole content of the report in markdown. null clears it."
+                },
+                "phaseId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the phase of the mission that covers the month."
+                },
+                "recipientIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Complete list of the contacts the report goes to: they replace the current ones. Each is a contact of the client, the intermediary or a contractor of the mission, who did not opt out."
+                },
+                "reportSection": {
+                  "type": "object",
+                  "properties": {
+                    "heading": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Title of the section, without the \"#\": a top-level section of the template (\"Présence\", \"Prestations réalisées\", \"Avancement\", \"Points & besoins\", the leading emoji is optional) or a week (\"Semaine 10\")."
+                    },
+                    "content": {
+                      "type": "string",
+                      "description": "New body of the section in markdown, without its heading."
+                    }
+                  },
+                  "required": [
+                    "heading",
+                    "content"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Replace the body of one section of the content, the others stay untouched. A week missing from the content is inserted in order. Send it alone, without any other field."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream",
+              "description": "Fields to change, or link alone, or unlink alone. A field left out stays unchanged, null clears estimatedDays and details.",
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Title of the workstream."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "EN_COURS",
+                    "FAIT",
+                    "EN_PAUSE",
+                    "ABANDONNE"
+                  ],
+                  "description": "Status: BACKLOG (default at creation), EN_COURS, EN_PAUSE, TERMINE or ABANDONNE."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "BASSE"
+                  ],
+                  "description": "Priority of the workstream."
+                },
+                "types": {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "ANALYSE",
+                      "ARCHITECTURE",
+                      "DEVELOPPEMENT",
+                      "CADRAGE",
+                      "MENTORAT",
+                      "OFFRES",
+                      "FORMATION",
+                      "SUPPORT",
+                      "INFRA"
+                    ]
+                  },
+                  "description": "Types of work of the workstream, at least one (e.g. ARCHITECTURE)."
+                },
+                "estimatedDays": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Estimate in days, by half day. null clears it."
+                },
+                "takenOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the workstream was taken, YYYY-MM-DD. Today by default."
+                },
+                "details": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole Details text in markdown, sections introduced by \"# \" headings. To change one section only, use detailsSection instead. null clears it."
+                },
+                "link": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of another workstream of the same mission to link to this one. Send it alone."
+                },
+                "unlink": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of a linked workstream to unlink from this one. Send it alone."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-task",
+              "description": "Fields to change, or done alone. A field left out stays unchanged.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the task."
+                },
+                "group": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Group the task is listed under. null clears it."
+                },
+                "ticketRef": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Reference of the ticket (e.g. \"PROJ-12\"). null clears it."
+                },
+                "ticketUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Address of the ticket, http or https. null clears it."
+                },
+                "done": {
+                  "type": "boolean",
+                  "description": "true checks the task (its date is today, kept if it was already checked), false unchecks it. Send it alone."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-deliverable",
+              "description": "Fields to change. A field left out stays unchanged, null clears group.",
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Label of the deliverable."
+                },
+                "group": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Group the deliverable is listed under. null clears it."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PREVU",
+                    "EN_COURS",
+                    "EN_PAUSE",
+                    "FAIT"
+                  ],
+                  "description": "Status: PREVU (default at creation), EN_COURS or FAIT. Its day is set today."
+                },
+                "url": {
+                  "type": "string",
+                  "format": "uri",
+                  "description": "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference."
+                },
+                "reference": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text reference of the deliverable (document name, path). Replaces its address or its file. Send at most one of url and reference."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-open-point",
+              "description": "Fields to change: text, or resolved (with an optional resolution), never both.",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the open point."
+                },
+                "resolved": {
+                  "type": "boolean",
+                  "description": "true resolves the point today, false reopens it. Send it without text."
+                },
+                "resolution": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "How the point was resolved. Only with resolved: true."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "workstream-note",
+              "description": "Fields to change. A field left out stays unchanged.",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the note."
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the note, YYYY-MM-DD. Today by default at creation."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
+        },
+        "detailsSection": {
+          "description": "Replace the body of one section of the Details of a workstream. Only a workstream has Details. Do not combine with fields.",
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Title of the existing section to fill, without the \"#\" (e.g. \"Chiffres clés\"). Case, accents and the leading emoji are ignored."
+            },
+            "content": {
+              "type": "string",
+              "description": "New body of the section in markdown, without its heading line. Replaces the previous body."
+            }
+          },
+          "required": [
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "missions_delete",
+    "title": "Delete a mission follow-up record",
+    "description": "Delete a mission follow-up record for good. Call missions_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A phase is named by its label, and refused while it has reports: move each one to another phase with missions_update (phaseId) or delete it first. A report is named by its month (YYYY-MM) and refused once it was sent (a sent report is kept for 10 years). An unsent report is deleted with its documents. A workstream is named by its title and refused when it holds tasks, deliverables, notes or open points: set it ABANDONNE with missions_update instead. An empty workstream is deleted with its links. A task is named by its label. A deliverable is named by its label, and its file is removed with it. An open point is named by its whole text. A note is named by its whole text. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "phase",
+            "activity-report",
+            "workstream",
+            "workstream-task",
+            "workstream-deliverable",
+            "workstream-open-point",
+            "workstream-note"
+          ],
+          "description": "Type of mission follow-up record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from missions_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "missions_upload",
+    "title": "Upload a file to the mission follow-up",
+    "description": "Upload a local file to the mission follow-up, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call missions_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"workstream-deliverable\", id, slot: \"file\" } gives the deliverable this file as its location (its address and its reference are cleared, the previous file is deleted). { entity: \"contract-document\", id, slot: \"file\" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: \"activity-report\", id, slot: \"document\", name } deposits the report tool \"name\", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Type of record that takes the file, with id and slot. Leave out with file.",
+          "type": "string",
+          "enum": [
+            "workstream-deliverable",
+            "contract-document",
+            "activity-report"
+          ]
+        },
+        "id": {
+          "description": "Id of the record. Get it from missions_search first. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slot": {
+          "description": "Which file of the record the upload replaces or adds. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "application/pdf"
+          ],
+          "description": "Type of the file you will send. The real content must match it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "description": "Size of the file in bytes, at most 33554432 (32 MiB)."
+        }
+      },
+      "required": [
+        "contentType",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  }
+]

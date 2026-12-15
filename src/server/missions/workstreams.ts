@@ -102,26 +102,43 @@ export function replaceWorkstreamDetailsSection(
   })
 }
 
-export async function deleteWorkstream(id: WorkstreamId): Promise<DomainResult<true, NotFound>> {
+interface DeletedWorkstream {
+  readonly linkedWorkstreamIds: readonly string[]
+  readonly removedFiles: readonly string[]
+}
+
+// Rend ce que la suppression emporte : les chantiers liés (leurs liens partent avec lui) et les clés des fichiers de ses livrables.
+export async function deleteWorkstream(
+  id: WorkstreamId,
+): Promise<DomainResult<DeletedWorkstream, NotFound>> {
   const result = await prisma.$transaction(
-    async (tx): Promise<DomainResult<readonly string[], NotFound>> => {
+    async (tx): Promise<DomainResult<DeletedWorkstream, NotFound>> => {
       await lockRow(tx, "Workstream", id)
       const stored = await tx.workstream.findUnique({ where: { id }, select: { id: true } })
       if (!stored) return fail({ code: "not_found" })
 
-      // Relues sous le verrou des livrables, avant la suppression : la cascade emporte les livrables et leurs clés avec.
+      // Relues sous le verrou des livrables, avant la suppression : la cascade emporte les livrables, leurs clés et les liens avec.
       await lockWorkstreamDeliverables(tx, id)
-      const files = await tx.workstreamDeliverable.findMany({
-        where: { workstreamId: id, fileKey: { not: null } },
-        select: { fileKey: true },
-      })
+      const [files, links] = await Promise.all([
+        tx.workstreamDeliverable.findMany({
+          where: { workstreamId: id, fileKey: { not: null } },
+          select: { fileKey: true },
+        }),
+        tx.workstreamLink.findMany({
+          where: { OR: [{ aId: id }, { bId: id }] },
+          select: { aId: true, bId: true },
+        }),
+      ])
       await tx.workstream.delete({ where: { id } })
-      return ok(files.flatMap((file) => (file.fileKey === null ? [] : [file.fileKey])))
+      return ok({
+        linkedWorkstreamIds: links.map((link) => (link.aId === id ? link.bId : link.aId)),
+        removedFiles: files.flatMap((file) => (file.fileKey === null ? [] : [file.fileKey])),
+      })
     },
   )
   if (!result.ok) return result
 
   // Après le commit : un objet retiré avant lui survivrait à une suppression annulée en base.
-  await Promise.all(result.value.map(discardDeliverableFile))
-  return ok(true)
+  await Promise.all(result.value.removedFiles.map(discardDeliverableFile))
+  return result
 }

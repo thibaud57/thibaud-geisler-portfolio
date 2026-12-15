@@ -1,6 +1,7 @@
 import { ContractDocumentsCard } from "@/components/features/admin/missions/ContractDocumentsCard"
 import { MissionFacts } from "@/components/features/admin/missions/MissionFacts"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
+import { MissionRecordPublisher } from "@/components/features/admin/missions/MissionRecordPublisher"
 import { PhasesCard } from "@/components/features/admin/missions/PhasesCard"
 import { WorkstreamsCard } from "@/components/features/admin/missions/workstreams/WorkstreamsCard"
 import { AdminFormPage } from "@/components/layout/admin/AdminFormPage"
@@ -46,6 +47,7 @@ async function MissionSection({
 
   return (
     <div className="flex flex-col gap-4">
+      <MissionRecordPublisher opportunityId={mission.id} />
       <MissionHeader
         {...missionHeaderProps(page, (id) => missionPagePath(page.client.id, id), today)}
       />

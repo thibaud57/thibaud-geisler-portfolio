@@ -48,7 +48,13 @@ import {
   REVIEW_DAY,
   seedAction,
   seedClosedWeek,
+  companyIdOf,
+  seedAcceptedOpportunity,
   seedCompany,
+  seedContractDocument,
+  seedMissionPhase,
+  seedReportWithRecipient,
+  seedWorkstream,
   seedCompanyWithLegalEntity,
   seedEsn,
   seedInterview,
@@ -4153,6 +4159,66 @@ describe("crm_delete", () => {
       expect(deletedSchema.parse(jsonOf(result)).deleted.label).toBe(weekLabel(REVIEW_DAY))
       expect(await prisma.weeklyReview.count()).toBe(0)
       expect(revalidatePath).toHaveBeenCalledWith("/admin/revues-hebdo", "layout")
+    })
+  })
+
+  describe("guards on mission data", () => {
+    it("refuses a contractor company and names its phase and its contract document", async () => {
+      const acme = await seedCompany({ slug: "acme", name: "Acme" })
+      const globex = await seedCompany({ slug: "globex", name: "Globex" })
+      const missionId = await seedAcceptedOpportunity({ clientId: acme.id })
+      await seedMissionPhase(missionId, companyIdOf(globex), { label: "BDC T1" })
+      await seedContractDocument(companyIdOf(globex), { reference: "BC-0001" })
+
+      const result = await call("crm_delete", deleteArgs("company", globex.id, "Globex"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain('1 mission phase ("BDC T1"')
+      expect(textOf(result)).toContain("missions_update (entity phase)")
+      expect(textOf(result)).toContain("1 contract document")
+      expect(textOf(result)).toContain("from the admin")
+      expect(await prisma.company.count()).toBe(2)
+    })
+
+    it("refuses a contact recipient of an unsent report and tells how to remove it", async () => {
+      const contact = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+      await seedReportWithRecipient(contact.id, null)
+
+      const result = await call("crm_delete", deleteArgs("contact", contact.id, "Jane Doe"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("recipientIds")
+      expect(await prisma.contact.count()).toBe(1)
+    })
+
+    it("deletes the lead role of a recipient of a sent report and keeps the person", async () => {
+      const lead = await expiredLead("John Roe")
+      await seedReportWithRecipient(lead.id, new Date("2027-02-02"))
+
+      const result = await call("crm_delete", deleteArgs("lead", lead.id, "John Roe"))
+
+      expect(result.isError).toBeFalsy()
+      expect(await prisma.lead.count()).toBe(0)
+      expect(await prisma.person.count()).toBe(1)
+    })
+
+    it("names the workstreams among the mission data of an accepted opportunity", async () => {
+      const missionId = await seedAcceptedOpportunity({ title: "Plateforme data" })
+      await seedWorkstream(missionId)
+
+      const deleted = await call(
+        "crm_delete",
+        deleteArgs("opportunity", missionId, "Plateforme data"),
+      )
+      const updated = await call("crm_update", {
+        entity: "opportunity",
+        id: missionId,
+        fields: { status: "EN_PROCESS" },
+      })
+
+      expect(deleted.isError).toBe(true)
+      expect(textOf(updated)).toContain("workstreams")
+      expect(textOf(updated)).toContain("ACCEPTEE")
     })
   })
 })

@@ -43,9 +43,27 @@ const personLinkCauses = (
     : []),
 ]
 
+// Un CRA non envoyé se détache par `recipientIds` ; un CRA envoyé garde sa liste, le contact y reste : seul l'admin tranche.
+function reportCauses(reports: ContactDeletionFacts["reports"]): string[] {
+  const unsent = reports.filter(({ sent }) => !sent)
+  const sent = reports.filter(({ sent: isSent }) => isSent)
+  return [
+    ...(unsent.length > 0
+      ? [
+          `it is a recipient of ${counted(unsent.length, "unsent activity report")} (${listed(unsent.map(({ id, month }) => `${month} (${id})`))}): remove it from recipientIds with missions_update (entity activity-report)`,
+        ]
+      : []),
+    ...(sent.length > 0
+      ? [
+          `it is a recipient of ${counted(sent.length, "sent activity report")} (${listed(sent.map(({ id, month }) => `${month} (${id})`))}): a sent report keeps its recipients, so only the owner can delete this contact, from the admin`,
+        ]
+      : []),
+  ]
+}
+
 export function contactRefusal(facts: ContactDeletionFacts): string | null {
   return refusalOf(
-    personLinkCauses(facts, true),
+    [...personLinkCauses(facts, true), ...reportCauses(facts.reports)],
     (causes) =>
       `This contact is still tied to other records: ${causes}. Then call crm_delete again.`,
   )
@@ -54,7 +72,10 @@ export function contactRefusal(facts: ContactDeletionFacts): string | null {
 export const OWNER_COMPANY_REFUSAL =
   "This is the company of the owner (type MA_SOCIETE): it is never deleted, by an agent or in the admin."
 
-type CompanyLinks = Pick<CompanyDeletionFacts, "persons" | "opportunities" | "projects">
+type CompanyLinks = Pick<
+  CompanyDeletionFacts,
+  "persons" | "opportunities" | "projects" | "contractDocuments" | "phases"
+>
 
 const listed = (items: readonly string[]): string => items.join(", ")
 
@@ -63,6 +84,8 @@ export function companyLinksRefusal({
   persons,
   opportunities,
   projects,
+  contractDocuments,
+  phases,
 }: CompanyLinks): string | null {
   const causes = [
     ...(persons.length > 0
@@ -78,6 +101,16 @@ export function companyLinksRefusal({
     ...(projects.length > 0
       ? [
           `${counted(projects.length, "project")} (${listed(projects.map(({ id, slug }) => `${slug} (${id})`))}): give each another company with portfolio_update (field companyId)`,
+        ]
+      : []),
+    ...(phases.length > 0
+      ? [
+          `${counted(phases.length, "mission phase")} (${listed(phases.map(({ id, label }) => `"${label}" (${id})`))}): give each another contractorId with missions_update (entity phase), or delete it with missions_delete`,
+        ]
+      : []),
+    ...(contractDocuments.length > 0
+      ? [
+          `${counted(contractDocuments.length, "contract document")} (${listed(contractDocuments.map(({ id, kind, reference }) => `${[kind, reference].filter((part) => part !== null).join(" ")} (${id})`))}): no tool deletes a contract document, so the owner removes it from the admin`,
         ]
       : []),
   ]

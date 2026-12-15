@@ -562,7 +562,13 @@ describe("deleteCompany", () => {
     const opportunities = [{ id: "o1", title: "Plateforme data", role: "client" as const }]
     const projects = [{ id: "p1", slug: "alpha", titleFr: "Alpha" }]
     vi.mocked(deleteCompanyRecord).mockResolvedValueOnce(
-      fail({ code: "company_in_use", opportunities, projects }),
+      fail({
+        code: "company_in_use",
+        opportunities,
+        projects,
+        contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+        phases: [{ id: "ph1", label: "BDC T1" }],
+      }),
     )
 
     const state = await deleteCompany("c1")
@@ -573,6 +579,8 @@ describe("deleteCompany", () => {
       message: "company_in_use",
       opportunities,
       projects,
+      contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+      phases: [{ id: "ph1", label: "BDC T1" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })

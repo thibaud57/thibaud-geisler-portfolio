@@ -194,7 +194,7 @@ export async function detachDeliverableFile(
 
 export async function deleteDeliverable(
   id: WorkstreamDeliverableId,
-): Promise<DomainResult<true, NotFound>> {
+): Promise<DomainResult<{ removedFiles: readonly string[] }, NotFound>> {
   const result = await withLockedDeliverable(id, async (tx, current) => {
     await tx.workstreamDeliverable.delete({ where: { id } })
     return current.fileKey
@@ -202,6 +202,7 @@ export async function deleteDeliverable(
   if (!result.ok) return result
 
   // Après le commit seulement : une suppression annulée garde son fichier.
-  if (result.value !== null) await discardDeliverableFile(result.value)
-  return ok(true)
+  if (result.value === null) return ok({ removedFiles: [] })
+  await discardDeliverableFile(result.value)
+  return ok({ removedFiles: [result.value] })
 }

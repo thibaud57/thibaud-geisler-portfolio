@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
+import { activityReportIdSchema, missionPhaseIdSchema } from "@/lib/ids"
 import { missingTools } from "@/lib/missions/activity-reports"
 import {
   companyIdOf,
@@ -26,6 +27,10 @@ import {
   findActiveClientsForAdmin,
   findClientMissionsForAdmin,
   findHomeMissionsForAdmin,
+  findMissionForAdmin,
+  findMissionPhaseForAdmin,
+  findMissionReportForAdmin,
+  findMissionRowsForAdmin,
   findRecipientCandidatesForAdmin,
   proposedContractorIdForAdmin,
 } from "./missions"
@@ -248,7 +253,7 @@ describe("findClientMissionsForAdmin", () => {
     const mission = only(await findClientMissionsForAdmin(acme, NOW))
 
     expect(only(mission.activityReports).recipients).toEqual([
-      { id: idOf(person), name: "Jane Doe", companyName: "Acme" },
+      { id: idOf(person), name: "Jane Doe", companyName: "Acme", optedOut: false },
     ])
   })
 })
@@ -270,8 +275,8 @@ describe("findRecipientCandidatesForAdmin", () => {
     const candidates = await findRecipientCandidatesForAdmin(opportunityId)
 
     expect(candidates).toEqual([
-      { id: idOf(clientContact), name: "Ann Client", companyName: "Acme" },
-      { id: idOf(contractorContact), name: "Bob Esn", companyName: "Globex" },
+      { id: idOf(clientContact), name: "Ann Client", companyName: "Acme", optedOut: false },
+      { id: idOf(contractorContact), name: "Bob Esn", companyName: "Globex", optedOut: false },
     ])
   })
 })
@@ -363,5 +368,66 @@ describe("findHomeMissionsForAdmin", () => {
     const missions = await findHomeMissionsForAdmin(NOW)
 
     expect(missions).toEqual([])
+  })
+})
+
+describe("findMissionRowsForAdmin", () => {
+  it("lists accepted missions with their ongoing flag", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const accepted = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+    await seedMissionPhase(accepted, globex)
+    await seedOpportunity({ clientId: initech, status: "EN_PROCESS" })
+    await seedAcceptedOpportunity({ title: "Sans entreprise" })
+
+    const rows = await findMissionRowsForAdmin(NOW)
+
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      id: accepted,
+      client: { id: acme, name: "Acme" },
+      intermediary: { id: globex, name: "Globex" },
+      ongoing: true,
+    })
+  })
+})
+
+describe("findMissionForAdmin", () => {
+  it("reads a mission by id and refuses an opportunity that is not accepted", async () => {
+    const acme = await seedAcme()
+    const initech = await seedInitech()
+    const accepted = await seedAcceptedOpportunity({ clientId: acme })
+    const process = await seedOpportunity({ clientId: initech, status: "EN_PROCESS" })
+
+    const mission = await findMissionForAdmin(accepted, NOW)
+    const refused = await findMissionForAdmin(process, NOW)
+
+    expect(mission).toMatchObject({ id: accepted, client: { id: acme } })
+    expect(refused).toBeNull()
+  })
+})
+
+describe("findMissionPhaseForAdmin and findMissionReportForAdmin", () => {
+  it("reads a phase and a report with the id of their mission", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    const phaseId = await seedMissionPhase(opportunityId, globex)
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+
+    const phase = await findMissionPhaseForAdmin(phaseId, NOW)
+    const report = await findMissionReportForAdmin(reportId, NOW)
+
+    expect(phase).toMatchObject({ id: phaseId, opportunityId })
+    expect(report).toMatchObject({ id: reportId, opportunityId })
+  })
+
+  it("returns null for an unknown phase or report", async () => {
+    const phase = await findMissionPhaseForAdmin(missionPhaseIdSchema.parse("missing"), NOW)
+    const report = await findMissionReportForAdmin(activityReportIdSchema.parse("missing"), NOW)
+
+    expect(phase).toBeNull()
+    expect(report).toBeNull()
   })
 })

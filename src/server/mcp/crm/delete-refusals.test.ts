@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import type { LeadDeletionFacts } from "@/server/queries/leads"
 
-import { contactRefusal, leadRefusal, prospectingActionRefusal } from "./delete-refusals"
+import {
+  companyLinksRefusal,
+  contactRefusal,
+  leadRefusal,
+  prospectingActionRefusal,
+} from "./delete-refusals"
 
 const leadFacts = (overrides: Partial<LeadDeletionFacts> = {}): LeadDeletionFacts => ({
   label: "Jane Doe",
@@ -66,10 +71,62 @@ describe("leadRefusal", () => {
 
 describe("contactRefusal", () => {
   it("keeps the instructions that detach the links of a contact", () => {
-    const refusal = contactRefusal({ label: "Jane Doe", interviewCount: 1, referredCount: 1 })
+    const refusal = contactRefusal({
+      label: "Jane Doe",
+      interviewCount: 1,
+      referredCount: 1,
+      reports: [],
+    })
 
     expect(refusal).toContain("crm_update (entity interview)")
     expect(refusal).toContain("crm_update (entity opportunity)")
+  })
+
+  it("tells to remove a recipient from an unsent report and keeps a sent report out of reach", () => {
+    const refusal = contactRefusal({
+      label: "Jane Doe",
+      interviewCount: 0,
+      referredCount: 0,
+      reports: [
+        { id: "r1", month: "2027-03", sent: false },
+        { id: "r2", month: "2027-02", sent: true },
+      ],
+    })
+
+    expect(refusal).toContain("1 unsent activity report (2027-03 (r1))")
+    expect(refusal).toContain("remove it from recipientIds with missions_update")
+    expect(refusal).toContain("1 sent activity report (2027-02 (r2))")
+    expect(refusal).toContain("only the owner can delete this contact")
+  })
+})
+
+describe("companyLinksRefusal", () => {
+  it("names the phases with the tools that detach them and the documents the admin removes", () => {
+    const refusal = companyLinksRefusal({
+      persons: [],
+      opportunities: [],
+      projects: [],
+      contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+      phases: [{ id: "ph1", label: "BDC T1" }],
+    })
+
+    expect(refusal).toContain('1 mission phase ("BDC T1" (ph1))')
+    expect(refusal).toContain("missions_update (entity phase)")
+    expect(refusal).toContain("missions_delete")
+    expect(refusal).toContain("1 contract document (BON_DE_COMMANDE BC-0001 (d1))")
+    expect(refusal).toContain("from the admin")
+  })
+
+  it("does not refuse a company nothing holds", () => {
+    const refusal = companyLinksRefusal({
+      persons: [],
+      opportunities: [],
+      projects: [],
+      contractDocuments: [],
+      phases: [],
+    })
+
+    expect(refusal).toBeNull()
   })
 })
 

@@ -7,7 +7,7 @@ vi.mock("@/lib/r2", () => ({
 }))
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
-import { companyIdSchema } from "@/lib/ids"
+import { companyIdSchema, contractDocumentIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import type { ContractDocumentInput } from "@/lib/schemas/contract-document"
@@ -24,6 +24,7 @@ import {
 } from "@/testing/prisma"
 
 import {
+  attachContractDocumentFile,
   createContractDocument,
   deleteContractDocument,
   updateContractDocument,
@@ -268,5 +269,36 @@ describe("deleteContractDocument", () => {
     const result = await deleteContractDocument(id)
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("attachContractDocumentFile", () => {
+  it("replaces the file of a contract document and removes the old object after the commit", async () => {
+    const companyId = await seedCompanyId()
+    const id = await seedContractDocument(companyId, {
+      fileKey: `${PIECES_PREFIX}old.pdf`,
+      fileName: "old.pdf",
+      size: 10,
+    })
+    const before = await storedVersion(id)
+
+    const result = await attachContractDocumentFile(id, pdf("nouveau.pdf"))
+
+    const stored = await prisma.contractDocument.findUniqueOrThrow({ where: { id } })
+    expect(result).toEqual({ ok: true, value: true })
+    expect(stored.fileName).toBe("nouveau.pdf")
+    expect(stored.fileKey).toBe(uploadedKeys()[0])
+    expect(deletedKeys()).toEqual([`${PIECES_PREFIX}old.pdf`])
+    expect(await storedVersion(id)).not.toBe(before)
+  })
+
+  it("reports a missing document without writing any object", async () => {
+    const result = await attachContractDocumentFile(
+      contractDocumentIdSchema.parse("missing"),
+      pdf(),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+    expect(uploadedKeys()).toEqual([])
   })
 })

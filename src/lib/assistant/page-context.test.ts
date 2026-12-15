@@ -25,6 +25,21 @@ describe("pageContextLine", () => {
       "Page ouverte dans l'admin : Projets (/admin/projets)",
     ],
     [
+      "prefers the published entity over the path one",
+      { pathname: "/admin/missions/c-1", detailId: "w-1", detailEntity: "workstream" as const },
+      "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche workstream w-1",
+    ],
+    [
+      "names a mission on a mission page without published entity",
+      { pathname: "/admin/missions/c-1", detailId: "m-1" },
+      "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission m-1",
+    ],
+    [
+      "names no record when none is published, whatever the entity",
+      { pathname: "/admin/missions/c-1", detailId: null, detailEntity: "workstream" as const },
+      "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1)",
+    ],
+    [
       "falls back to the admin space title with the path for an unknown page",
       { pathname: "/admin/inconnu", detailId: null },
       "Page ouverte dans l'admin : Espace admin (/admin/inconnu)",

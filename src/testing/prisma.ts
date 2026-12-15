@@ -251,6 +251,20 @@ export async function seedWorkstreamDeliverable(
   return workstreamDeliverableIdSchema.parse(row.id)
 }
 
+// Un CRA d'une mission acceptée dont la personne est destinataire, `sentAt` posé ou non.
+export async function seedReportWithRecipient(
+  personId: string,
+  sentAt: Date | null,
+): Promise<ActivityReportId> {
+  const contractor = await seedCompany({ slug: "contractor", name: "Globex" })
+  const opportunityId = await seedAcceptedOpportunity()
+  const phaseId = await seedMissionPhase(opportunityId, companyIdOf(contractor))
+  return seedActivityReport(opportunityId, phaseId, {
+    sentAt,
+    recipients: { connect: { id: personId } },
+  })
+}
+
 export async function seedCompanyTool(
   companyId: string,
   name: string,

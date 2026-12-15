@@ -135,7 +135,6 @@ beforeEach(() => {
     deleteTask,
     updateDeliverable,
     detachDeliverableFile,
-    deleteDeliverable,
     updateOpenPoint,
     resolveOpenPoint,
     reopenOpenPoint,
@@ -145,6 +144,7 @@ beforeEach(() => {
   ]) {
     vi.mocked(write).mockResolvedValue(ok(true))
   }
+  vi.mocked(deleteDeliverable).mockResolvedValue(ok({ removedFiles: [] }))
 })
 
 describe("authentication", () => {

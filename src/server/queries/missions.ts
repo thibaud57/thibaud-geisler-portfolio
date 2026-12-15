@@ -95,6 +95,8 @@ export interface ClientMissionReport {
     readonly id: PersonId
     readonly name: string
     readonly companyName: string | null
+    // Une personne opposée reste destinataire d'un CRA déjà envoyé : les outils des agents ne la connaissent que par son id.
+    readonly optedOut: boolean
   }[]
   readonly documents: readonly {
     readonly id: ActivityReportDocumentId
@@ -130,6 +132,8 @@ export interface ClientMission {
 }
 
 const companyRefSelect = { select: { id: true, name: true, logoFilename: true } } as const
+
+const recipientSelect = { ...personOptionSelect, optedOutAt: true } as const
 
 const missionSelect = {
   id: true,
@@ -180,7 +184,7 @@ const missionSelect = {
       content: true,
       updatedAt: true,
       phase: { select: { contractorId: true } },
-      recipients: { orderBy: personNameOrder, select: personOptionSelect },
+      recipients: { orderBy: personNameOrder, select: recipientSelect },
       documents: {
         orderBy: { createdAt: "asc" },
         select: {
@@ -196,7 +200,7 @@ const missionSelect = {
   },
 } as const
 
-type MissionRow = Prisma.OpportunityGetPayload<{ select: typeof missionSelect }>
+type MissionQueryRow = Prisma.OpportunityGetPayload<{ select: typeof missionSelect }>
 
 const contractDocumentSelect = {
   id: true,
@@ -225,7 +229,7 @@ const companyToolSelect = {
 type CompanyToolRow = Prisma.CompanyToolGetPayload<{ select: typeof companyToolSelect }>
 
 // Entreprises d'une mission : même ensemble pour ses pièces, ses outils et ses destinataires.
-const missionCompanyIds = (mission: MissionRow): string[] =>
+const missionCompanyIds = (mission: MissionQueryRow): string[] =>
   recipientCandidateCompanyIds({
     clientId: mission.clientId,
     intermediaryId: mission.intermediaryId,
@@ -256,11 +260,12 @@ const toMissionDocument = (row: ContractDocumentRow): ClientMissionDocument => (
 })
 
 const toRecipient = (
-  person: Prisma.PersonGetPayload<{ select: typeof personOptionSelect }>,
+  person: Prisma.PersonGetPayload<{ select: typeof recipientSelect }>,
 ): ClientMissionReport["recipients"][number] => ({
   id: personIdSchema.parse(person.id),
   name: personDisplayName(person),
   companyName: person.company?.name ?? null,
+  optedOut: person.optedOutAt !== null,
 })
 
 const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
@@ -271,8 +276,8 @@ const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
 })
 
 const toMissionPhase = (
-  row: MissionRow["phases"][number],
-  reports: MissionRow["activityReports"],
+  row: MissionQueryRow["phases"][number],
+  reports: MissionQueryRow["activityReports"],
   today: Date,
 ): ClientMissionPhase => ({
   id: missionPhaseIdSchema.parse(row.id),
@@ -294,15 +299,15 @@ const toMissionPhase = (
 
 const expectedToolsOf = (
   tools: readonly CompanyToolRow[],
-  mission: MissionRow,
+  mission: MissionQueryRow,
   contractorIds: readonly string[],
 ): ExpectedTool[] =>
   expectedToolsFor(tools, missionClientIdOf(mission), contractorIds).map(toExpectedTool)
 
 // Outils attendus d'un CRA : ceux du client de la mission, puis ceux du cocontractant de sa phase.
 const toMissionReport = (
-  row: MissionRow["activityReports"][number],
-  mission: MissionRow,
+  row: MissionQueryRow["activityReports"][number],
+  mission: MissionQueryRow,
   tools: readonly CompanyToolRow[],
 ): ClientMissionReport => {
   return {
@@ -324,7 +329,7 @@ const toMissionReport = (
 }
 
 const toClientMission = (
-  row: MissionRow,
+  row: MissionQueryRow,
   documents: readonly ContractDocumentRow[],
   tools: readonly CompanyToolRow[],
   today: Date,
@@ -395,20 +400,13 @@ export async function findActiveClientsForAdmin(
   return clients.map((client) => ({ ...client, id: companyIdSchema.parse(client.id) }))
 }
 
-// Le client d'une mission est son client, à défaut son intermédiaire (`missionClientIdOf`).
-export async function findClientMissionsForAdmin(
-  companyId: CompanyId,
-  now: Date,
+// Pièces et outils des entreprises de ces missions, lus une fois pour toutes.
+async function readMissions(
+  where: Prisma.OpportunityWhereInput,
+  orderBy: Prisma.OpportunityOrderByWithRelationInput[],
+  today: Date,
 ): Promise<ClientMission[]> {
-  const today = zonedToday(now)
-  const missions = await prisma.opportunity.findMany({
-    where: {
-      status: "ACCEPTEE",
-      OR: [{ clientId: companyId }, { clientId: null, intermediaryId: companyId }],
-    },
-    select: missionSelect,
-    orderBy: [{ startMonth: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
-  })
+  const missions = await prisma.opportunity.findMany({ where, select: missionSelect, orderBy })
   const companyIds = [...new Set(missions.flatMap(missionCompanyIds))]
 
   const [documents, tools] = await Promise.all([
@@ -424,6 +422,111 @@ export async function findClientMissionsForAdmin(
     }),
   ])
   return missions.map((mission) => toClientMission(mission, documents, tools, today))
+}
+
+// Le client d'une mission est son client, à défaut son intermédiaire (`missionClientIdOf`).
+export function findClientMissionsForAdmin(
+  companyId: CompanyId,
+  now: Date,
+): Promise<ClientMission[]> {
+  return readMissions(
+    {
+      status: "ACCEPTEE",
+      OR: [{ clientId: companyId }, { clientId: null, intermediaryId: companyId }],
+    },
+    [{ startMonth: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+    zonedToday(now),
+  )
+}
+
+export interface MissionRow {
+  readonly id: OpportunityId
+  readonly title: string
+  readonly client: { readonly id: CompanyId; readonly name: string } | null
+  readonly intermediary: { readonly id: CompanyId; readonly name: string } | null
+  readonly startMonth: Date | null
+  readonly durationMonths: number | null
+  readonly ongoing: boolean
+}
+
+const companyNameRef = { select: { id: true, name: true } } as const
+
+const toNameRef = (company: { id: string; name: string } | null) =>
+  company && { id: companyIdSchema.parse(company.id), name: company.name }
+
+// Les missions des agents : triées par nom de leur entreprise affichée, puis par titre.
+export async function findMissionRowsForAdmin(now: Date): Promise<MissionRow[]> {
+  const today = zonedToday(now)
+  const rows = await prisma.opportunity.findMany({
+    where: missionWithClientWhere,
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      startMonth: true,
+      durationMonths: true,
+      client: companyNameRef,
+      intermediary: companyNameRef,
+      phases: { select: { startDate: true, endDate: true } },
+    },
+  })
+  const displayName = (row: {
+    client: { name: string } | null
+    intermediary: { name: string } | null
+  }) => row.client?.name ?? row.intermediary?.name ?? ""
+  return rows
+    .toSorted(
+      (a, b) =>
+        displayName(a).localeCompare(displayName(b), "fr") || a.title.localeCompare(b.title, "fr"),
+    )
+    .map((row) => ({
+      id: opportunityIdSchema.parse(row.id),
+      title: row.title,
+      client: toNameRef(row.client),
+      intermediary: toNameRef(row.intermediary),
+      startMonth: row.startMonth,
+      durationMonths: row.durationMonths,
+      ongoing: isMissionOngoing(row, today),
+    }))
+}
+
+// `null` : opportunité absente, non acceptée, ou sans client ni intermédiaire.
+export async function findMissionForAdmin(
+  opportunityId: OpportunityId,
+  now: Date,
+): Promise<ClientMission | null> {
+  const [mission] = await readMissions(
+    { ...missionWithClientWhere, id: opportunityId },
+    [{ createdAt: "asc" }],
+    zonedToday(now),
+  )
+  return mission ?? null
+}
+
+export async function findMissionPhaseForAdmin(
+  id: MissionPhaseId,
+  now: Date,
+): Promise<(ClientMissionPhase & { readonly opportunityId: OpportunityId }) | null> {
+  const [mission] = await readMissions(
+    { ...missionWithClientWhere, phases: { some: { id } } },
+    [{ createdAt: "asc" }],
+    zonedToday(now),
+  )
+  const phase = mission?.phases.find((candidate) => candidate.id === id)
+  return mission && phase ? { ...phase, opportunityId: mission.id } : null
+}
+
+export async function findMissionReportForAdmin(
+  id: ActivityReportId,
+  now: Date,
+): Promise<(ClientMissionReport & { readonly opportunityId: OpportunityId }) | null> {
+  const [mission] = await readMissions(
+    { ...missionWithClientWhere, activityReports: { some: { id } } },
+    [{ createdAt: "asc" }],
+    zonedToday(now),
+  )
+  const report = mission?.activityReports.find((candidate) => candidate.id === id)
+  return mission && report ? { ...report, opportunityId: mission.id } : null
 }
 
 const homeMissionSelect = {
@@ -525,7 +628,7 @@ export async function findRecipientCandidatesForAdmin(
 
   const people = await prisma.person.findMany({
     where,
-    select: personOptionSelect,
+    select: recipientSelect,
     orderBy: personNameOrder,
   })
   return people.map(toRecipient)
@@ -559,4 +662,18 @@ export async function proposedContractorIdForAdmin(
   })
   const contractorId = opportunity && proposedContractorIdOf(opportunity)
   return contractorId ? companyIdSchema.parse(contractorId) : null
+}
+
+// Une pièce par id : le libellé et la clé du fichier que le dépôt d'un agent remplace.
+export async function findContractDocumentForAdmin(id: ContractDocumentId): Promise<{
+  id: ContractDocumentId
+  kind: ContractDocumentKind
+  reference: string | null
+  fileKey: string | null
+} | null> {
+  const row = await prisma.contractDocument.findUnique({
+    where: { id },
+    select: { id: true, kind: true, reference: true, fileKey: true },
+  })
+  return row && { ...row, id: contractDocumentIdSchema.parse(row.id) }
 }

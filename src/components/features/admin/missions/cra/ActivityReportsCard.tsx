@@ -55,7 +55,11 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
       }),
     [clientName, mission.phases],
   )
-  const { open: openDetail, dialog } = useRowDetail({ rows: reports, build })
+  const { open: openDetail, dialog } = useRowDetail({
+    rows: reports,
+    build,
+    entity: "activity-report",
+  })
   const columns = useMemo(
     () =>
       activityReportColumns({

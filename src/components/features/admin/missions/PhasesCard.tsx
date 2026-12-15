@@ -65,7 +65,12 @@ export function PhasesCard({
       }),
     [clientName],
   )
-  const { open, dialog } = useRowDetail({ rows: phases, build, inUrl: false })
+  const { open, dialog } = useRowDetail({
+    rows: phases,
+    build,
+    inUrl: false,
+    entity: "phase",
+  })
 
   const columns: readonly TableCardColumn<ClientMissionPhase>[] = [
     {

@@ -97,7 +97,7 @@ beforeEach(() => {
   vi.mocked(createActivityReport).mockResolvedValue(ok({ id: REPORT_ID }))
   vi.mocked(updateActivityReport).mockResolvedValue(ok({ id: REPORT_ID }))
   vi.mocked(setActivityReportRecipients).mockResolvedValue(ok(true))
-  vi.mocked(deleteActivityReport).mockResolvedValue(ok(true))
+  vi.mocked(deleteActivityReport).mockResolvedValue(ok({ removedFiles: [] }))
 })
 
 describe("authentication", () => {

@@ -4,6 +4,7 @@ import type {
   CompanySector,
   CompanySize,
   CompanyType,
+  ContractDocumentKind,
   OpportunityStatus,
   ProjectType,
 } from "@/generated/prisma/client"
@@ -11,6 +12,7 @@ import type { CompanyRelationDisplayStatus } from "@/lib/crm/company-relation-st
 import type { IconComponent } from "@/lib/icons"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
+import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
 
 export const COMPANY_SECTOR_LABELS: Record<CompanySector, string> = {
   ASSURANCE: "Assurance",
@@ -210,18 +212,28 @@ function counted(count: number, singular: string, plural: string): string | null
   return count === 0 ? null : `${count} ${count > 1 ? plural : singular}`
 }
 
-export function companyLinksLabel(projects: number, opportunities: number): string {
-  return [
+// « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
+export function companyLinksLabel(
+  projects: number,
+  opportunities: number,
+  documents: number,
+  phases: number,
+): string {
+  const parts = [
     counted(projects, "projet", "projets"),
     counted(opportunities, "opportunité", "opportunités"),
-  ]
-    .filter((part): part is string => part !== null)
-    .join(" et ")
+    counted(documents, "pièce contractuelle", "pièces contractuelles"),
+    counted(phases, "phase", "phases"),
+  ].filter((part): part is string => part !== null)
+  return new Intl.ListFormat("fr", { type: "conjunction" }).format(parts)
 }
 
+// Pièces et phases sont des données de mission : l'écran qui n'en lit pas les omet.
 interface CompanyCauses {
   opportunities: readonly { title: string; role: "client" | "intermediary" }[]
   projects: readonly { titleFr: string }[]
+  contractDocuments?: readonly { kind: ContractDocumentKind; reference: string | null }[]
+  phases?: readonly { label: string }[]
 }
 
 const IN_USE_ROLE_LABELS = {
@@ -230,8 +242,18 @@ const IN_USE_ROLE_LABELS = {
 } as const
 
 // Refus d'une suppression : nomme les opportunités et les projets qui retiennent l'entreprise. Sans cause lisible (contrainte hors des liens nommés), une phrase générique.
-export function companyInUseReason({ opportunities, projects }: CompanyCauses): string {
-  const links = companyLinksLabel(projects.length, opportunities.length)
+export function companyInUseReason({
+  opportunities,
+  projects,
+  contractDocuments = [],
+  phases = [],
+}: CompanyCauses): string {
+  const links = companyLinksLabel(
+    projects.length,
+    opportunities.length,
+    contractDocuments.length,
+    phases.length,
+  )
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
   }
@@ -241,6 +263,16 @@ export function companyInUseReason({ opportunities, projects }: CompanyCauses): 
       ? `Opportunités : ${opportunities.map(({ title, role }) => `${title} (${IN_USE_ROLE_LABELS[role]})`).join(", ")}.`
       : null,
     projects.length > 0 ? `Projets : ${projects.map(({ titleFr }) => titleFr).join(", ")}.` : null,
+    contractDocuments.length > 0
+      ? `Pièces contractuelles : ${contractDocuments
+          .map(({ kind, reference }) =>
+            [CONTRACT_DOCUMENT_KIND_LABELS[kind], reference]
+              .filter((part) => part !== null)
+              .join(" "),
+          )
+          .join(", ")}.`
+      : null,
+    phases.length > 0 ? `Phases : ${phases.map(({ label }) => label).join(", ")}.` : null,
   ].filter((part): part is string => part !== null)
 
   return [

@@ -405,7 +405,7 @@ describe("deleteDeliverable", () => {
 
     const result = await deleteDeliverable(created.id)
 
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({ ok: true, value: { removedFiles: [file.fileKey] } })
     expect(await prisma.workstreamDeliverable.count()).toBe(0)
     expect(deletedKeys()).toEqual([file.fileKey])
   })
@@ -431,7 +431,10 @@ describe("deleteDeliverable", () => {
       return { deletion }
     })
 
-    expect(await (await attach).deletion).toEqual({ ok: true, value: true })
+    expect(await (await attach).deletion).toEqual({
+      ok: true,
+      value: { removedFiles: [attachedKey] },
+    })
     expect(deletedKeys()).toEqual([attachedKey])
   })
 

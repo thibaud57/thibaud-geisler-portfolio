@@ -21,6 +21,7 @@ import {
   seedOpportunity,
   seedOptedOutLead,
   seedPerson,
+  seedReportWithRecipient,
   seedSignal,
   storedLead,
   storedLeadVersion,
@@ -59,7 +60,7 @@ function leadData(overrides: Partial<LeadWriteData> = {}): LeadWriteData {
 }
 
 beforeEach(async () => {
-  await resetDatabase(["Contact", "Lead", "Person"])
+  await resetDatabase(["Company", "Contact", "Lead", "Opportunity", "Person"])
 })
 
 afterEach(() => {
@@ -443,6 +444,37 @@ describe("findLeadJobFacts", () => {
 })
 
 describe("deleteLead", () => {
+  it("keeps a person who is a recipient of a sent report, without role", async () => {
+    const person = await seedPerson()
+    const reportId = await seedReportWithRecipient(person.id, new Date("2027-02-02"))
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { personId: person.id, personRemoved: false } })
+    expect(await prisma.lead.count()).toBe(0)
+    expect(await prisma.person.count()).toBe(1)
+    const report = await prisma.activityReport.findUniqueOrThrow({
+      where: { id: reportId },
+      select: { recipients: { select: { id: true } } },
+    })
+    expect(report.recipients).toEqual([{ id: person.id }])
+  })
+
+  it("removes a person who is a recipient of an unsent report only, with their recipient line", async () => {
+    const person = await seedPerson()
+    const reportId = await seedReportWithRecipient(person.id, null)
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { personRemoved: true } })
+    expect(await prisma.person.count()).toBe(0)
+    const report = await prisma.activityReport.findUniqueOrThrow({
+      where: { id: reportId },
+      select: { recipients: { select: { id: true } } },
+    })
+    expect(report.recipients).toEqual([])
+  })
+
   it("removes a lead with no other role, naming its person, signals and actions", async () => {
     const person = await seedPerson()
     const signal = await seedSignal({ personId: person.id })

@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { ContactStatus, ContactType, Prisma } from "@/generated/prisma/client"
+import { toMonthValue } from "@/lib/crm/opportunities"
 import type { PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { contactVersion } from "@/lib/record-version"
@@ -66,6 +67,12 @@ export interface ContactDeletionFacts {
   readonly label: string
   readonly interviewCount: number
   readonly referredCount: number
+  // Les CRA dont le contact est destinataire : un CRA envoyé garde sa liste, le contact ne s'en retire pas.
+  readonly reports: readonly {
+    readonly id: string
+    readonly month: string
+    readonly sent: boolean
+  }[]
 }
 
 // Un contact n'est jamais une personne opposée (l'opposition retire le rôle) : son nom existe toujours.
@@ -79,6 +86,10 @@ export async function findContactDeletionFacts(
         select: {
           name: true,
           _count: { select: { interviews: true, referredOpportunities: true } },
+          activityReports: {
+            select: { id: true, month: true, sentAt: true },
+            orderBy: { month: "asc" },
+          },
         },
       },
     },
@@ -91,6 +102,11 @@ export async function findContactDeletionFacts(
     label: name,
     interviewCount: _count.interviews,
     referredCount: _count.referredOpportunities,
+    reports: contact.person.activityReports.map(({ id, month, sentAt }) => ({
+      id,
+      month: toMonthValue(month),
+      sent: sentAt !== null,
+    })),
   }
 }
 

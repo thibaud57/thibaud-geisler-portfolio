@@ -89,10 +89,11 @@ async function continueConversation(
 export function sendMessage(
   input: AssistantMessage,
 ): Promise<DomainResult<SentTurn, ConversationError>> {
-  const { conversationId, text, pathname, detailId, attachments, idempotencyKey } = input
+  const { conversationId, text, pathname, detailId, detailEntity, attachments, idempotencyKey } =
+    input
   const attachmentNames = attachments.map(({ name }) => name)
   const message: MessageIn = {
-    message: messageForAgent(pageContextLine({ pathname, detailId }), text),
+    message: messageForAgent(pageContextLine({ pathname, detailId, detailEntity }), text),
     attachments: attachments.map(({ id }) => id),
     idempotency_key: idempotencyKey,
   }

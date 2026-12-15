@@ -38,6 +38,7 @@ import {
   createActivityReport,
   deleteActivityReport,
   detachPersonFromUnsentReports,
+  replaceActivityReportSection,
   setActivityReportRecipients,
   updateActivityReport,
 } from "./activity-reports"
@@ -442,7 +443,10 @@ describe("deleteActivityReport", () => {
 
     const result = await deleteActivityReport(reportId)
 
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({
+      ok: true,
+      value: { removedFiles: expect.arrayContaining(keys) as unknown },
+    })
     expect(await prisma.activityReport.count()).toBe(0)
     expect(await prisma.activityReportDocument.count()).toBe(0)
     expect(deletedKeys().sort()).toEqual(keys.sort())
@@ -456,7 +460,7 @@ describe("deleteActivityReport", () => {
 
     const result = await deleteActivityReport(reportId)
 
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({ ok: true, value: { removedFiles: [expect.any(String)] } })
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: "activity_report_document:orphan_file" }),
     )
@@ -487,6 +491,46 @@ describe("deleteActivityReport", () => {
     const missing = activityReportIdSchema.parse("0198a000-0000-7000-8000-000000000000")
 
     const result = await deleteActivityReport(missing)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("replaceActivityReportSection", () => {
+  it("replaces a section under lock without version", async () => {
+    const { opportunityId, phaseId } = await seedMission()
+    const reportId = await seedActivityReport(opportunityId, phaseId, { content: null })
+
+    const result = await replaceActivityReportSection(reportId, {
+      heading: "Semaine 2",
+      content: "- Cadrage",
+    })
+
+    const stored = await storedReport(reportId)
+    expect(result).toEqual({ ok: true, value: true })
+    expect(stored.content).toContain("## Semaine 2 : 11 au 15/01\n\n- Cadrage\n")
+  })
+
+  it("refuses an unknown section and writes nothing", async () => {
+    const { opportunityId, phaseId } = await seedMission()
+    const reportId = await seedActivityReport(opportunityId, phaseId, { content: "# Autre\n" })
+
+    const result = await replaceActivityReportSection(reportId, {
+      heading: "Inconnue",
+      content: "x",
+    })
+
+    expect(result).toEqual({ ok: false, error: { code: "section_not_found" } })
+    expect((await storedReport(reportId)).content).toBe("# Autre\n")
+  })
+
+  it("reports a missing report", async () => {
+    const missing = activityReportIdSchema.parse("missing-report")
+
+    const result = await replaceActivityReportSection(missing, {
+      heading: "Semaine 2",
+      content: "",
+    })
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

@@ -121,6 +121,28 @@ describe("POST /api/mcp/[domain]", () => {
     expect(res.status).toBe(403)
   })
 
+  it("rejects /api/mcp/missions without key with 401", async () => {
+    const res = await postMcp({ domain: "missions" })
+
+    expect(res.status).toBe(401)
+  })
+
+  it("rejects a key without the missions domain with 403", async () => {
+    const { key } = await createKey({ permissions: { crm: ["read", "write"] } })
+
+    const res = await postMcp({ domain: "missions", headers: { Authorization: `Bearer ${key}` } })
+
+    expect(res.status).toBe(403)
+  })
+
+  it("accepts a key of the missions domain", async () => {
+    const { key } = await createKey({ permissions: { missions: ["read", "write"] } })
+
+    const res = await postMcp({ domain: "missions", headers: { Authorization: `Bearer ${key}` } })
+
+    expect(res.status).toBe(200)
+  })
+
   it.each(["compta", "CRM"])("answers 404 for the domain %s", async (domain) => {
     const { key } = await createKey()
 

@@ -19,6 +19,8 @@ import {
   findMissionWorkstreamDetailsForAdmin,
   findMissionWorkstreamsForAdmin,
   findWorkstreamForAdmin,
+  findWorkstreamItemForAdmin,
+  findWorkstreamItemsForAdmin,
   findWorkstreamItemsInPeriod,
 } from "./workstreams"
 
@@ -356,5 +358,41 @@ describe("findWorkstreamItemsInPeriod", () => {
     const items = await findWorkstreamItemsInPeriod(opportunityId, period)
 
     expect(only(items).openPoints).toHaveLength(1)
+  })
+})
+
+describe("findWorkstreamItemForAdmin", () => {
+  it("reads an item with its workstream id", async () => {
+    const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    const task = await seedTask(workstreamId, "Cadrer le périmètre")
+    const note = await seedNote(workstreamId, "Point client", "2027-01-15")
+
+    const readTask = await findWorkstreamItemForAdmin("workstream-task", task.id)
+    const readNote = await findWorkstreamItemForAdmin("workstream-note", note.id)
+
+    expect(readTask).toMatchObject({ id: task.id, label: "Cadrer le périmètre", workstreamId })
+    expect(readNote).toMatchObject({ id: note.id, text: "Point client", workstreamId })
+  })
+
+  it("returns null for an unknown item", async () => {
+    const item = await findWorkstreamItemForAdmin("workstream-deliverable", "missing")
+
+    expect(item).toBeNull()
+  })
+})
+
+describe("findWorkstreamItemsForAdmin", () => {
+  it("lists the items of a workstream in display order", async () => {
+    const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    await seedTask(workstreamId, "Première")
+    await seedTask(workstreamId, "Seconde")
+    await seedNote(workstreamId, "Ancienne", "2027-01-05")
+    await seedNote(workstreamId, "Récente", "2027-01-15")
+
+    const tasks = await findWorkstreamItemsForAdmin("workstream-task", workstreamId)
+    const notes = await findWorkstreamItemsForAdmin("workstream-note", workstreamId)
+
+    expect(tasks.map((task) => task.label)).toEqual(["Première", "Seconde"])
+    expect(notes.map((note) => note.text)).toEqual(["Récente", "Ancienne"])
   })
 })

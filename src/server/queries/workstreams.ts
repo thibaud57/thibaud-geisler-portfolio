@@ -321,3 +321,172 @@ export async function findWorkstreamItemsInPeriod(
       (item) => item.notes.length > 0 || item.deliverables.length > 0 || item.openPoints.length > 0,
     )
 }
+
+export type WorkstreamItemEntity =
+  "workstream-task" | "workstream-deliverable" | "workstream-open-point" | "workstream-note"
+
+interface WorkstreamItemByEntity {
+  "workstream-task": WorkstreamTaskItem
+  "workstream-deliverable": WorkstreamDeliverableItem
+  "workstream-open-point": WorkstreamOpenPointItem
+  "workstream-note": WorkstreamNoteItem
+}
+
+export type WorkstreamItemRead<E extends WorkstreamItemEntity> = WorkstreamItemByEntity[E] & {
+  readonly workstreamId: WorkstreamId
+}
+
+interface ItemReader<E extends WorkstreamItemEntity> {
+  find(id: string): Promise<WorkstreamItemRead<E> | null>
+  list(workstreamId: WorkstreamId): Promise<WorkstreamItemRead<E>[]>
+}
+
+const withWorkstream = <T extends { id: string; workstreamId: string }>(row: T) => ({
+  ...row,
+  workstreamId: workstreamIdSchema.parse(row.workstreamId),
+})
+
+const taskSelect = {
+  id: true,
+  workstreamId: true,
+  label: true,
+  group: true,
+  ticketRef: true,
+  ticketUrl: true,
+  doneOn: true,
+} as const
+
+const deliverableSelect = {
+  id: true,
+  workstreamId: true,
+  label: true,
+  group: true,
+  status: true,
+  statusChangedOn: true,
+  url: true,
+  reference: true,
+  fileName: true,
+  size: true,
+} as const
+
+const openPointSelect = {
+  id: true,
+  workstreamId: true,
+  text: true,
+  openedOn: true,
+  resolvedOn: true,
+  resolution: true,
+} as const
+
+const noteSelect = { id: true, workstreamId: true, date: true, text: true } as const
+
+// Un lecteur par sorte d'élément : `select` et ordre d'affichage du `02`, l'id du chantier en plus.
+const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
+  "workstream-task": {
+    find: async (id) => {
+      const row = await prisma.workstreamTask.findUnique({ where: { id }, select: taskSelect })
+      return row && { ...withWorkstream(row), id: workstreamTaskIdSchema.parse(row.id) }
+    },
+    list: async (workstreamId) => {
+      const rows = await prisma.workstreamTask.findMany({
+        where: { workstreamId },
+        orderBy: { createdAt: "asc" },
+        select: taskSelect,
+      })
+      return rows.map((row) => ({
+        ...withWorkstream(row),
+        id: workstreamTaskIdSchema.parse(row.id),
+      }))
+    },
+  },
+  "workstream-deliverable": {
+    find: async (id) => {
+      const row = await prisma.workstreamDeliverable.findUnique({
+        where: { id },
+        select: deliverableSelect,
+      })
+      return row && { ...withWorkstream(row), id: workstreamDeliverableIdSchema.parse(row.id) }
+    },
+    list: async (workstreamId) => {
+      const rows = await prisma.workstreamDeliverable.findMany({
+        where: { workstreamId },
+        orderBy: { createdAt: "asc" },
+        select: deliverableSelect,
+      })
+      return rows.map((row) => ({
+        ...withWorkstream(row),
+        id: workstreamDeliverableIdSchema.parse(row.id),
+      }))
+    },
+  },
+  "workstream-open-point": {
+    find: async (id) => {
+      const row = await prisma.workstreamOpenPoint.findUnique({
+        where: { id },
+        select: openPointSelect,
+      })
+      return row && { ...withWorkstream(row), id: workstreamOpenPointIdSchema.parse(row.id) }
+    },
+    list: async (workstreamId) => {
+      const rows = await prisma.workstreamOpenPoint.findMany({
+        where: { workstreamId },
+        orderBy: openPointOrder,
+        select: openPointSelect,
+      })
+      return rows.map((row) => ({
+        ...withWorkstream(row),
+        id: workstreamOpenPointIdSchema.parse(row.id),
+      }))
+    },
+  },
+  "workstream-note": {
+    find: async (id) => {
+      const row = await prisma.workstreamNote.findUnique({ where: { id }, select: noteSelect })
+      return row && { ...withWorkstream(row), id: workstreamNoteIdSchema.parse(row.id) }
+    },
+    list: async (workstreamId) => {
+      const rows = await prisma.workstreamNote.findMany({
+        where: { workstreamId },
+        orderBy: noteOrder,
+        select: noteSelect,
+      })
+      return rows.map((row) => ({
+        ...withWorkstream(row),
+        id: workstreamNoteIdSchema.parse(row.id),
+      }))
+    },
+  },
+}
+
+const readerOf = <E extends WorkstreamItemEntity>(entity: E): ItemReader<E> => itemReaders[entity]
+
+export const findWorkstreamItemForAdmin = <E extends WorkstreamItemEntity>(
+  entity: E,
+  id: string,
+): Promise<WorkstreamItemRead<E> | null> => readerOf(entity).find(id)
+
+export const findWorkstreamItemsForAdmin = <E extends WorkstreamItemEntity>(
+  entity: E,
+  workstreamId: WorkstreamId,
+): Promise<WorkstreamItemRead<E>[]> => readerOf(entity).list(workstreamId)
+
+export interface WorkstreamSearchRow {
+  readonly id: WorkstreamId
+  readonly title: string
+  readonly status: WorkstreamStatus
+  readonly missionTitle: string
+}
+
+// Tous les chantiers des missions : la table est petite en usage mono-utilisateur, le filtre par nom se fait dans l'outil.
+export async function findWorkstreamSearchRows(): Promise<WorkstreamSearchRow[]> {
+  const rows = await prisma.workstream.findMany({
+    select: { id: true, title: true, status: true, opportunity: { select: { title: true } } },
+    orderBy: { createdAt: "asc" },
+  })
+  return rows.map((row) => ({
+    id: workstreamIdSchema.parse(row.id),
+    title: row.title,
+    status: row.status,
+    missionTitle: row.opportunity.title,
+  }))
+}

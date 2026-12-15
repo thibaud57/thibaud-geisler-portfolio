@@ -1,5 +1,6 @@
 import { ActivityReportsCard } from "@/components/features/admin/missions/cra/ActivityReportsCard"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
+import { MissionRecordPublisher } from "@/components/features/admin/missions/MissionRecordPublisher"
 import { AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { missionReportsPath } from "@/lib/admin/routes"
 import { firstParam } from "@/lib/admin/search-params"
@@ -34,6 +35,7 @@ async function ActivityReportsSection({
 
   return (
     <div className="flex flex-col gap-4">
+      <MissionRecordPublisher opportunityId={mission.id} />
       <MissionHeader
         {...missionHeaderProps(
           page,

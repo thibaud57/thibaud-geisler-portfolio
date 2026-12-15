@@ -179,11 +179,17 @@ export async function assertOptOutOver(
 }
 
 // Une seule instruction conditionnelle : lire l'autre rôle puis supprimer laisserait une fenêtre où un rôle posé entre-temps ferait disparaître la personne avec lui.
+// La personne destinataire d'un CRA envoyé reste, sans rôle : sa suppression retirerait sa ligne de la liste qui atteste à qui le CRA est parti (conservé 10 ans).
 export function deletePersonIfRoleless(
   tx: Prisma.TransactionClient,
   personId: PersonId,
 ): Promise<Prisma.BatchPayload> {
   return tx.person.deleteMany({
-    where: { id: personId, lead: { is: null }, contact: { is: null } },
+    where: {
+      id: personId,
+      lead: { is: null },
+      contact: { is: null },
+      activityReports: { none: { sentAt: { not: null } } },
+    },
   })
 }

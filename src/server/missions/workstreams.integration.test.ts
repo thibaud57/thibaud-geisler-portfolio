@@ -253,11 +253,30 @@ describe("deleteWorkstream", () => {
 
     const result = await deleteWorkstream(id)
 
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({
+      ok: true,
+      value: { linkedWorkstreamIds: [], removedFiles: ["freelance/missions/livrables/a.pdf"] },
+    })
     expect(await prisma.workstream.count()).toBe(0)
     expect(await prisma.workstreamTask.count()).toBe(0)
     expect(await prisma.workstreamDeliverable.count()).toBe(0)
     expect(deletedKeys()).toEqual(["freelance/missions/livrables/a.pdf"])
+  })
+
+  it("returns the linked workstreams that lose their link", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+    const first = await seedWorkstream(opportunityId)
+    const second = await seedWorkstream(opportunityId, { title: "Migration" })
+    const pair = first < second ? { aId: first, bId: second } : { aId: second, bId: first }
+    await prisma.workstreamLink.create({ data: pair })
+
+    const result = await deleteWorkstream(first)
+
+    expect(result).toEqual({
+      ok: true,
+      value: { linkedWorkstreamIds: [second], removedFiles: [] },
+    })
+    expect(await prisma.workstreamLink.count()).toBe(0)
   })
 
   it("keeps the deletion and logs an orphan file when the object removal fails", async () => {
@@ -273,7 +292,10 @@ describe("deleteWorkstream", () => {
 
     const result = await deleteWorkstream(id)
 
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({
+      ok: true,
+      value: { linkedWorkstreamIds: [], removedFiles: ["freelance/missions/livrables/b.pdf"] },
+    })
     expect(await prisma.workstream.count()).toBe(0)
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -308,7 +330,10 @@ describe("deleteWorkstream", () => {
       return { deletion }
     })
 
-    expect(await (await attach).deletion).toEqual({ ok: true, value: true })
+    expect(await (await attach).deletion).toEqual({
+      ok: true,
+      value: { linkedWorkstreamIds: [], removedFiles: [attachedKey] },
+    })
     expect(deletedKeys()).toEqual([attachedKey])
   })
 

@@ -91,6 +91,42 @@ export async function updateContractDocument(
   return ok({ id })
 }
 
+// Le fichier d'une pièce existante, sans version : l'écriture d'un agent gagne sur la précédente, comme les autres écritures de ses outils.
+export async function attachContractDocumentFile(
+  id: ContractDocumentId,
+  file: File,
+): Promise<
+  DomainResult<true, Extract<ContractDocumentError, { code: "not_found" }> | MissionFileError>
+> {
+  // Une pièce déjà disparue ne dépose rien : ni lecture du fichier ni objet écrit.
+  const existing = await prisma.contractDocument.findUnique({ where: { id }, select: { id: true } })
+  if (!existing) return fail({ code: "not_found" })
+
+  const result = await withStoredMissionFile(file, contractDocumentKey, ORPHAN_EVENT, (stored) =>
+    prisma.$transaction(
+      async (
+        tx,
+      ): Promise<DomainResult<{ previousFileKey: string | null }, { code: "not_found" }>> => {
+        await lockRow(tx, "ContractDocument", id)
+        const current = await tx.contractDocument.findUnique({
+          where: { id },
+          select: { fileKey: true },
+        })
+        if (!current) return fail({ code: "not_found" })
+
+        await tx.contractDocument.update({ where: { id }, data: stored })
+        return ok({ previousFileKey: current.fileKey })
+      },
+    ),
+  )
+  if (!result.ok) return result
+
+  // Après le commit seulement : un remplacement annulé garde son ancien fichier.
+  const { previousFileKey } = result.value
+  if (previousFileKey !== null) await discardFile(previousFileKey)
+  return ok(true)
+}
+
 export async function deleteContractDocument(
   id: ContractDocumentId,
 ): Promise<
