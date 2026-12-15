@@ -927,7 +927,7 @@ model DataProcessing {
   dataCategories     DataCategory[]
   retentionPolicyKey String
   legalBasis         LegalBasis
-  // TODO: retirer une fois les destinataires Cloudflare de l'epic missions migrés vers DataTransfer, seuls à l'écrire encore
+  // TODO: retirer par une migration de la branche missions, dont les migrations l'écrivent encore ; DataTransfer fait foi
   outsideEuFramework OutsideEuFramework?
   displayOrder       Int                 @default(0)
   transfers          DataTransfer[]
