@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "accueil-suivi-missions"
 goal: "Remplacer l'emplacement réservé « Suivi mission » de l'accueil admin par une carte par mission en cours et ajouter les événements de mission à l'agenda."
-status: "draft"
+status: "implemented"
 complexity: "M"
 tdd_scope: "partial"
 execution: "inline"
