@@ -25,7 +25,7 @@ const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unch
 
 // La relance du registre (Traitement 7) avant la purge d'un lead échu n'est pas contrôlée par l'app : la Proposition acceptée du propriétaire en répond.
 const DELETE_RULE =
-  "A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) can be deleted. The processing register asks for a follow-up before the purge, and the app does not check it: in your proposal, say whether crm_query with the entity prospecting-action and the filter personId shows an action sent after the end of the retention, still without a response. The owner decides on that basis. "
+  "A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) can be deleted. The processing register asks for a follow-up before the purge, and the app does not check it: in your proposal, say whether crm_query with the entity prospecting-action and the filter personId shows an action sent after the end of the retention, still without a response. A lead whose last exchange is a refusal (status REFUSE) is not followed up: say so in your proposal instead of checking for a follow-up. The owner decides on that basis. "
 
 const fetchCompanyLogoInputSchema = z.strictObject({
   id: companyIdSchema.describe("Id of the company. Get it from crm_search first."),
