@@ -15,6 +15,7 @@ import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import type { DeliverableInput } from "@/lib/schemas/workstream-items"
 import { lockRow } from "@/server/record-version"
+import { ooxmlOf, textBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import {
   prisma,
@@ -41,7 +42,8 @@ function deliverableInput(overrides: Partial<DeliverableInput> = {}): Deliverabl
   return { label: "Dossier d'architecture", group: null, location: { kind: "none" }, ...overrides }
 }
 
-const pptx = (name = "plan.pptx", size = 1024) => new File([new Uint8Array(size)], name)
+const pptx = (name = "plan.pptx", size = 1024) =>
+  new File([size === 0 ? new Uint8Array(0) : ooxmlOf("pptx", size)], name)
 
 const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
   vi
@@ -300,6 +302,11 @@ describe("attachDeliverableFile", () => {
   it.each([
     ["a zip", pptx("archive.zip"), "file_type_not_allowed"],
     ["a 33 MiB file", pptx("plan.pptx", 33 * 1024 * 1024), "file_too_large"],
+    [
+      "a pptx whose bytes are plain text",
+      new File([textBytes("simple texte")], "plan.pptx"),
+      "file_type_mismatch",
+    ],
     ["an empty file", pptx("plan.pptx", 0), "file_empty"],
   ] as const)("refuses %s without writing", async (_label, file, code) => {
     const { id } = await seedDeliverable()

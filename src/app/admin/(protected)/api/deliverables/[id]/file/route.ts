@@ -1,12 +1,14 @@
 import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3"
 
-import { contentDispositionOf } from "@/lib/assistant/attachments"
 import { MAX_REQUEST_BODY_BYTES } from "@/lib/file-limits"
+import { extensionIn } from "@/lib/file-types"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { workstreamDeliverableIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
+import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
 import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
 import { invalidateMissionCaches } from "@/server/actions/_support/mission-caches"
+import { servingHeadersOf } from "@/server/file-serving"
 import { attachDeliverableFile } from "@/server/missions/workstream-deliverables"
 import { findDeliverableFileForAdmin } from "@/server/queries/workstreams"
 
@@ -66,6 +68,10 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
     return notFound()
   }
 
+  // La clé est construite sur l'extension prouvée au dépôt : une autre est une incohérence, pas un cas à servir.
+  const extension = extensionIn(DELIVERABLE_EXTENSIONS, stored.fileKey)
+  if (extension === null) throw new Error(`Livrable ${id.data} : extension inconnue dans sa clé`)
+
   try {
     const object = await adminR2.send(
       new GetObjectCommand({ Bucket: R2_ADMIN_BUCKET, Key: stored.fileKey }),
@@ -74,12 +80,9 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
 
     return new Response(object.Body.transformToWebStream(), {
       headers: {
-        "Content-Type": stored.contentType,
-        "Content-Disposition": contentDispositionOf(stored.fileName),
+        ...servingHeadersOf(extension, stored.fileName),
         // Le fichier se remplace sous le même livrable : jamais servi depuis un cache
         "Cache-Control": "no-store",
-        // Le type vient de l'extension du dépôt : le navigateur ne doit pas le deviner autrement
-        "X-Content-Type-Options": "nosniff",
         ...(object.ContentLength !== undefined && {
           "Content-Length": String(object.ContentLength),
         }),

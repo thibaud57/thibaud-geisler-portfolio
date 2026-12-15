@@ -81,6 +81,10 @@ describe("deliverableUploadMessage", () => {
       { status: 400, code: "file_type_not_allowed" },
       "Format refusé : PDF, Office, CSV, texte ou image.",
     ],
+    [
+      { status: 400, code: "file_type_mismatch" },
+      "Le contenu du fichier ne correspond pas à son extension.",
+    ],
     [{ status: 404, code: "not_found" }, "Ce livrable n'existe plus."],
     [{ status: 401, code: null }, "Session expirée : reconnectez-vous."],
     [{ status: 400, code: "file_missing" }, "Une erreur est survenue, réessayez"],

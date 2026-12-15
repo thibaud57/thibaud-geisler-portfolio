@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react"
 import {
   attachmentUploadResponseSchema,
   checkAttachments,
-  contentDispositionOf,
   type PromptAttachment,
   type PromptAttachmentBase,
 } from "@/lib/assistant/attachments"
 import { isBrowserFetchFailure } from "@/lib/assistant/fetch-failure"
+import { contentDispositionOf } from "@/lib/content-disposition"
 
 const UPLOAD_PATH = "/admin/api/attachments"
 // Réseau coupé ou réponse illisible (session expirée, page d'erreur) : la route n'a pas pu dire pourquoi

@@ -19,7 +19,7 @@ import {
   discardMissionFile,
   newFileToken,
   withStoredObject,
-  type DeliverableFileError,
+  type MissionFileError,
   type StoredMissionFile,
 } from "./storage"
 import { createItem, type WorkstreamItemError } from "./workstream-writes"
@@ -134,16 +134,17 @@ export async function advanceDeliverable(
 export async function attachDeliverableFile(
   id: WorkstreamDeliverableId,
   file: File,
-): Promise<DomainResult<true, NotFound | DeliverableFileError>> {
-  const checked = checkDeliverableFile(file)
-  if (!checked.ok) return checked
-
-  // Lu hors verrou : le chantier d'un livrable ne change jamais. Un livrable déjà disparu ne dépose rien.
+): Promise<DomainResult<true, NotFound | MissionFileError>> {
+  // Lu hors verrou : le chantier d'un livrable ne change jamais. Un livrable déjà disparu ne dépose rien,
+  // et ne coûte ni la lecture du fichier ni la preuve de ses octets.
   const existing = await prisma.workstreamDeliverable.findUnique({
     where: { id },
     select: { workstreamId: true },
   })
   if (!existing) return fail({ code: "not_found" })
+
+  const checked = await checkDeliverableFile(file)
+  if (!checked.ok) return checked
 
   const stored: StoredMissionFile = {
     fileKey: deliverableFileKey(
@@ -155,7 +156,7 @@ export async function attachDeliverableFile(
     contentType: checked.value.contentType,
     size: file.size,
   }
-  const result = await withStoredObject(stored, file, ORPHAN_EVENT, (written) =>
+  const result = await withStoredObject(stored, checked.value.bytes, ORPHAN_EVENT, (written) =>
     withLockedDeliverable(id, async (tx, current) => {
       await tx.workstreamDeliverable.update({
         where: { id },

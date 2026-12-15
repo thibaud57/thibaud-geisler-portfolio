@@ -1,24 +1,17 @@
-import { keysOf } from "@/lib/keys-of"
-import { fileExtensionOf } from "@/lib/missions/document-files"
+import type { Extension } from "@/lib/file-types"
 
-// Table propre au livrable, distincte de CONTENT_TYPE_MAP (pièces contractuelles) : l'extension décide du type servi.
-export const DELIVERABLE_FILE_TYPES = {
-  pdf: "application/pdf",
-  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  csv: "text/csv",
-  txt: "text/plain",
-  md: "text/markdown",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  webp: "image/webp",
-} as const satisfies Record<string, string>
+export const DELIVERABLE_EXTENSIONS = [
+  "pdf",
+  "docx",
+  "xlsx",
+  "pptx",
+  "csv",
+  "txt",
+  "md",
+  "png",
+  "jpg",
+  "jpeg",
+  "webp",
+] as const satisfies readonly Extension[]
 
-export type DeliverableExtension = keyof typeof DELIVERABLE_FILE_TYPES
-
-export function deliverableExtensionOf(filename: string): DeliverableExtension | null {
-  const extension = fileExtensionOf(filename)
-  return keysOf(DELIVERABLE_FILE_TYPES).find((allowed) => allowed === extension) ?? null
-}
+export type DeliverableExtension = (typeof DELIVERABLE_EXTENSIONS)[number]

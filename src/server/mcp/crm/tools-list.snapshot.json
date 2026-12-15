@@ -3909,7 +3909,7 @@
   {
     "name": "crm_upload",
     "title": "Upload a file to the CRM",
-    "description": "Upload a local file to the CRM, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call crm_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, png, jpeg or webp. Targets: { entity: \"company\", id, slot: \"logo\" } replaces the logo of the company (png, jpeg or webp, at least 32 px on its longer side) and deletes the previous one when no other record references it. The image is converted to a PNG. The company needs no website. The answer of the upload gives the key of the new logo, which is the logoFilename of the company.",
+    "description": "Upload a local file to the CRM, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call crm_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP, GIF, SVG or ICO. Targets: { entity: \"company\", id, slot: \"logo\" } replaces the logo of the company (PNG, JPG, WebP, GIF, SVG or ICO, at least 32 px on its longer side) and deletes the previous one when no other record references it. The image is converted to a PNG: an svg is rendered without loading anything it points to, and only the PNG is kept. The company needs no website. The answer of the upload gives the key of the new logo, which is the logoFilename of the company.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3947,7 +3947,9 @@
             "image/png",
             "image/jpeg",
             "image/webp",
-            "application/pdf"
+            "image/gif",
+            "image/svg+xml",
+            "image/x-icon"
           ],
           "description": "Type of the file you will send. The real content must match it."
         },

@@ -1,18 +1,16 @@
 import "server-only"
-import path from "node:path"
 import { GetObjectCommand, NoSuchKey, S3ServiceException, type S3Client } from "@aws-sdk/client-s3"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import {
   ASSET_EXTENSION_ERROR_MESSAGE,
-  CONTENT_TYPE_MAP,
-  isAllowedExtension,
-} from "@/lib/asset-content-types"
+  type AssetExtension,
+  assetExtensionOf,
+} from "@/lib/asset-extensions"
 import { ASSET_SEGMENT_PATTERN } from "@/lib/asset-keys"
 import { logger } from "@/lib/logger"
-
-export { CONTENT_TYPE_MAP }
+import { servingHeadersOf } from "@/server/file-serving"
 
 const MAX_SEGMENTS = 5
 // Limite R2 d'une clé d'objet : au-delà, R2 répond InvalidObjectName et la route tomberait en 500.
@@ -24,32 +22,23 @@ export const AssetPathSchema = z
   .array(SegmentSchema)
   .min(1)
   .max(MAX_SEGMENTS)
-  .refine(
-    (segments) => {
-      const last = segments.at(-1) ?? ""
-      const ext = path.extname(last).slice(1).toLowerCase()
-      return isAllowedExtension(ext)
-    },
-    { error: ASSET_EXTENSION_ERROR_MESSAGE },
-  )
   .refine((segments) => segments.join("/").length <= MAX_KEY_LENGTH, {
     error: "Chemin trop long",
   })
 
 export type ValidateAssetPathResult =
-  { ok: true; segments: string[]; joined: string } | { ok: false; error: string }
+  | { ok: true; segments: string[]; joined: string; extension: AssetExtension }
+  | { ok: false; error: string }
 
 export function validateAssetPath(raw: readonly string[]): ValidateAssetPathResult {
   const parsed = AssetPathSchema.safeParse(raw)
   if (!parsed.success) {
     return { ok: false, error: parsed.error.issues[0]?.message ?? "Chemin invalide" }
   }
-  return { ok: true, segments: parsed.data, joined: parsed.data.join("/") }
-}
-
-export function getContentType(filename: string): string {
-  const ext = path.extname(filename).slice(1).toLowerCase()
-  return isAllowedExtension(ext) ? CONTENT_TYPE_MAP[ext] : "application/octet-stream"
+  const joined = parsed.data.join("/")
+  const extension = assetExtensionOf(joined)
+  if (extension === null) return { ok: false, error: ASSET_EXTENSION_ERROR_MESSAGE }
+  return { ok: true, segments: parsed.data, joined, extension }
 }
 
 interface ServeAssetOptions {
@@ -93,7 +82,7 @@ export async function serveAsset(
     return new Response(object.Body.transformToWebStream(), {
       status: 200,
       headers: {
-        "Content-Type": getContentType(validation.joined),
+        ...servingHeadersOf(validation.extension),
         ...(object.ContentLength !== undefined && {
           "Content-Length": String(object.ContentLength),
         }),

@@ -9,11 +9,12 @@ import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { prisma } from "@/lib/prisma"
 import { buildAssetKey, isHardcodedAssetKey, isOverwritableAssetKey } from "@/lib/asset-keys"
-import { MAX_FILE_BYTES } from "@/lib/file-limits"
+import { mimeOf } from "@/lib/file-types"
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
 import { putAsset, resolveBucket } from "@/server/assets/buckets"
-import { getContentType, validateAssetPath } from "@/server/assets/serve-asset"
+import { validateAssetPath } from "@/server/assets/serve-asset"
+import { checkDeposit, depositSizeError } from "@/server/file-proof"
 import {
   ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL,
   COMPANY_LOGO_FIELD,
@@ -56,12 +57,9 @@ export async function uploadAsset(
     }
 
     const file = formData.get("file")
-    if (!(file instanceof File) || file.size === 0) {
-      return { ok: false, errors: {}, message: "file_empty" }
-    }
-    if (file.size > MAX_FILE_BYTES) {
-      return { ok: false, errors: {}, message: "file_too_large" }
-    }
+    if (!(file instanceof File)) return { ok: false, errors: {}, message: "file_empty" }
+    const sizeError = depositSizeError(file.size)
+    if (sizeError !== null) return { ok: false, errors: {}, message: sizeError.code }
 
     const key = buildAssetKey(result.data)
 
@@ -72,23 +70,23 @@ export async function uploadAsset(
       return { ok: false, errors: { filename: [validation.error] }, message: null }
     }
 
-    // Un type vide est toléré : certains navigateurs ne le renseignent pas. Un type
-    // renseigné mais incohérent avec l'extension trahit un fichier renommé.
-    const expectedType = getContentType(key)
-    if (file.type && file.type !== expectedType) {
-      return { ok: false, errors: {}, message: "file_type_mismatch" }
-    }
-
     const { client, bucket } = resolveBucket(key)
 
     try {
       // Un fichier remplacé sous le même nom resterait un an dans le cache des visiteurs : seules
       // les clés servies sans ce cache (fixes, logos d'entreprise) s'écrasent.
+      // Avant la lecture du fichier : un nom déjà pris ne coûte pas la preuve de ses octets.
       if (!isOverwritableAssetKey(key) && (await keyExists(client, bucket, key))) {
         return { ok: false, errors: {}, message: "file_exists" }
       }
 
-      await putAsset(key, Buffer.from(await file.arrayBuffer()), expectedType)
+      const deposit = await checkDeposit(
+        { size: file.size, read: async () => new Uint8Array(await file.arrayBuffer()) },
+        validation.extension,
+      )
+      if (!deposit.ok) return { ok: false, errors: {}, message: deposit.error.code }
+
+      await putAsset(key, deposit.value, mimeOf(validation.extension))
       revalidatePath(ADMIN_ASSETS_PATH)
       log.info({ event: "asset:uploaded", key, size: file.size })
       return { ok: true, errors: {}, message: null }

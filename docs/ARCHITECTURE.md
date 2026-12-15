@@ -402,7 +402,7 @@ Optimisation images via `next/image` (built-in). Pas de pipeline dédié pour le
 
 Les documents PDF de l'app (CRA d'une mission d'abord) se fabriquent côté serveur à chaque demande, sans stockage : mise en page par `@react-pdf/renderer`, pièces jointes et pied de page par `@cantoo/pdf-lib` ([ADR-028](adrs/028-generation-pdf.md)).
 
-Le logo d'une entreprise est traité côté serveur avant son stockage dans R2 (`src/server/company-logo/normalize-icon.ts`) : `sharp`, avec `decode-ico` pour extraire la plus grande image d'un ICO que `sharp` ne lit pas. Formats acceptés : PNG, JPEG, WebP, GIF et SVG. Sortie en PNG, ramenée à 256 px de côté au plus sans agrandissement. Une icône raster dont le plus grand côté est sous 32 px est rejetée, un SVG est rendu à 256 px avant ce contrôle.
+Le logo d'une entreprise est traité côté serveur avant son stockage dans R2 (`src/server/company-logo/normalize-icon.ts`) : `sharp`, avec `decode-ico` pour extraire la plus grande image d'un ICO que `sharp` ne lit pas. Formats acceptés : PNG, JPEG, WebP, GIF, SVG et ICO, prouvés sur leurs octets (`src/server/file-proof.ts`). Un SVG est lu sans être exécuté et rendu sans charger de ressource externe : seul le PNG est conservé. Sortie en PNG, ramenée à 256 px de côté au plus sans agrandissement. Une icône raster dont le plus grand côté est sous 32 px est rejetée, un SVG est rendu à 256 px avant ce contrôle.
 
 ### Message Queue / Event Streaming
 

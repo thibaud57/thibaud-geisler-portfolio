@@ -29,7 +29,7 @@ import {
 import { GET, POST } from "./route"
 
 const FILE_NAME = "dossier d'architecture été.pdf"
-const CONTENT = "contenu du livrable"
+const CONTENT = "%PDF-1.7 contenu du livrable"
 
 const sent = (kind: typeof PutObjectCommand | typeof GetObjectCommand) =>
   vi.mocked(adminR2.send).mock.calls.filter(([command]) => command instanceof kind)
@@ -159,6 +159,7 @@ describe("POST /admin/api/deliverables/[id]/file", () => {
 
   it.each([
     ["a zip", new File(["x"], "archive.zip"), "file_type_not_allowed"],
+    ["a docx whose bytes are plain text", new File(["texte"], "note.docx"), "file_type_mismatch"],
     ["an empty file", new File([], "vide.pdf"), "file_empty"],
     ["no file field", null, "file_missing"],
   ] as const)("refuses %s with a 400 and its code", async (_label, file, code) => {
@@ -213,7 +214,7 @@ describe("GET /admin/api/deliverables/[id]/file", () => {
     expect(adminR2.send).not.toHaveBeenCalled()
   })
 
-  it("streams the stored object with its type, an encoded disposition and no cache", async () => {
+  it("streams the stored object with its type, an encoded inline disposition and no cache", async () => {
     const id = await seedDeliverable(withFile)
 
     const response = await download(id)
@@ -224,7 +225,7 @@ describe("GET /admin/api/deliverables/[id]/file", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store")
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff")
     const disposition = response.headers.get("Content-Disposition")
-    expect(disposition).toMatch(/^attachment; filename\*=UTF-8''[\x21-\x7e]+$/)
+    expect(disposition).toMatch(/^inline; filename\*=UTF-8''[\x21-\x7e]+$/)
     expect(fileNameOf(disposition)).toBe(FILE_NAME)
     expect(
       vi
@@ -233,6 +234,22 @@ describe("GET /admin/api/deliverables/[id]/file", () => {
           command instanceof GetObjectCommand ? [command.input] : [],
         ),
     ).toEqual([{ Bucket: "test-admin-bucket", Key: withFile.fileKey }])
+  })
+
+  it("serves an Office file as an attachment typed by the catalogue", async () => {
+    const id = await seedDeliverable({
+      ...withFile,
+      fileKey: "freelance/missions/livrables/ws/abc.docx",
+      fileName: "note.docx",
+      contentType: "text/plain",
+    })
+
+    const response = await download(id)
+
+    expect(response.headers.get("Content-Type")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+    expect(response.headers.get("Content-Disposition")).toMatch(/^attachment; /)
   })
 
   it("answers 404 for a deliverable without file, without reading R2", async () => {

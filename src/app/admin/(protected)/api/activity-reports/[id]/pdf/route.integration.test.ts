@@ -10,7 +10,9 @@ vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 
 import { GetObjectCommand } from "@aws-sdk/client-s3"
 
+import { mimeOf } from "@/lib/file-types"
 import { getCurrentUser } from "@/lib/get-current-user"
+import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 import { adminR2 } from "@/lib/r2"
 import {
   fixtureJpeg,
@@ -82,30 +84,30 @@ async function seedIntermediaryReport() {
 type SeededReport = Awaited<ReturnType<typeof seedReport>>
 interface StoredFile {
   bytes: Uint8Array
-  contentType: string
+  extension: MissionDocumentExtension
 }
 
 const png = async (): Promise<StoredFile> => ({
   bytes: await fixturePng(),
-  contentType: "image/png",
+  extension: "png",
 })
 const pdf = async (pages: number): Promise<StoredFile> => ({
   bytes: await fixturePdf(pages),
-  contentType: "application/pdf",
+  extension: "pdf",
 })
 const corruptedPng = (): StoredFile => ({
   bytes: new TextEncoder().encode("ceci n'est pas une image"),
-  contentType: "image/png",
+  extension: "png",
 })
 const corruptedPdf = (): StoredFile => ({
   bytes: new TextEncoder().encode("ceci n'est pas un PDF"),
-  contentType: "application/pdf",
+  extension: "pdf",
 })
 
 function storeObject({ reportId }: SeededReport, name: string, file: StoredFile) {
-  const fileKey = `freelance/missions/cra/${reportId}/${name}`
+  const fileKey = `freelance/missions/cra/${reportId}/${name}.${file.extension}`
   objects.set(fileKey, file.bytes)
-  return { toolName: name, fileKey, contentType: file.contentType }
+  return { toolName: name, fileKey, contentType: mimeOf(file.extension) }
 }
 
 // Les outils se rangent par `position` : leur ordre est celui des pages de l'export.
@@ -170,6 +172,7 @@ describe("GET /admin/api/activity-reports/[id]/pdf", () => {
       'attachment; filename="2027-03_Acme_CRA.pdf"',
     )
     expect(response.headers.get("Cache-Control")).toBe("no-store")
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff")
     expect(pages).toHaveLength(4)
     expect(pages[0]).toContain(`${CAPTION}\n${pageNumber(1, 4)}`)
     expect(pages.slice(1)).toEqual([
@@ -180,11 +183,11 @@ describe("GET /admin/api/activity-reports/[id]/pdf", () => {
   })
 
   it.each([
-    ["a WebP capture", fixtureWebp, "image/webp"],
-    ["a JPEG capture", fixtureJpeg, "image/jpeg"],
-  ] as const)("assembles %s on its own page", async (_label, fixture, contentType) => {
+    ["a WebP capture", fixtureWebp, "webp"],
+    ["a JPEG capture", fixtureJpeg, "jpg"],
+  ] as const)("assembles %s on its own page", async (_label, fixture, extension) => {
     const report = await seedReport()
-    await depositFile(report, "Timesheet", 0, { bytes: await fixture(), contentType })
+    await depositFile(report, "Timesheet", 0, { bytes: await fixture(), extension })
 
     const response = await download(report.reportId)
 
@@ -289,6 +292,33 @@ ${footer}`
       )
     },
   )
+
+  it("replaces a relevé whose key has an unexpected extension with a warning page", async () => {
+    const report = await seedReport()
+    const toolId = await seedCompanyTool(report.client.id, "Timesheet", 0)
+    await seedActivityReportDocument(report.reportId, toolId, {
+      toolName: "Timesheet",
+      fileKey: `freelance/missions/cra/${report.reportId}/Timesheet.exe`,
+    })
+    await depositFile(report, "Badge", 1, await png())
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response)
+
+    expect(response.status).toBe(200)
+    expect(pages.slice(1)).toEqual([
+      `Relevé Timesheet illisible : à joindre à part
+${attachmentFooter("Timesheet", 2, 3)}`,
+      attachmentFooter("Badge", 3, 3),
+    ])
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        event: "activity_report_pdf:attachment_unreadable",
+        reportId: report.reportId,
+        tool: "Timesheet",
+      }),
+    )
+  })
 
   it("renders italic and bold italic text in their own font", async () => {
     const report = await seedReport("*italique* puis **gras** puis ***les deux***\n")

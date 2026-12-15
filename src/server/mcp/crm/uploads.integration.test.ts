@@ -19,7 +19,7 @@ import { crmUploads } from "./uploads"
 const send = mockedAdminR2Send()
 
 const store = async (id: string, size = 64) =>
-  crmUploads.store(logoTarget(id), { bytes: await imageOf("png", size), contentType: "image/png" })
+  crmUploads.store(logoTarget(id), { bytes: await imageOf("png", size), extension: "png" })
 
 let companyId: string
 
@@ -32,7 +32,9 @@ beforeEach(async () => {
 describe("crmUploads targets", () => {
   it("takes the logo of a company as an image and no fixed file", () => {
     expect(crmUploads.entities).toEqual(["company"])
-    expect(crmUploads.slots).toEqual({ logo: ["image/png", "image/jpeg", "image/webp"] })
+    expect(crmUploads.slots).toEqual({
+      logo: ["png", "jpg", "webp", "gif", "svg", "ico"],
+    })
     expect(crmUploads.files).toEqual({})
   })
 })

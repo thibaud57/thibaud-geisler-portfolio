@@ -3,12 +3,13 @@ import type { NextRequest } from "next/server"
 
 import { assertNever } from "@/lib/assert-never"
 import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { mimeOf } from "@/lib/file-types"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { extractClientIp } from "@/lib/server-utils"
+import { checkDeposit } from "@/server/file-proof"
 import { ALLOWED_ORIGIN_HOSTNAMES } from "@/server/mcp/allowed-origins"
 import { createMcpLogger, createMcpRequestContext } from "@/server/mcp/logger"
-import { detectFileType } from "@/server/mcp/upload/file-check"
 import { uploadsOf } from "@/server/mcp/upload/registry"
 import { consumeUploadTicket } from "@/server/mcp/upload/tickets"
 
@@ -118,19 +119,26 @@ export async function PUT(
       return assertNever(body)
   }
 
-  // Le type annoncé par l'en-tête HTTP est ignoré : seuls les octets reçus décident.
-  const detected = await detectFileType(body.bytes)
-  if (detected !== ticket.contentType) {
-    return refuse(
-      "type_mismatch",
-      `The content is not ${ticket.contentType} (SVG and other types are refused).`,
-      415,
-    )
+  const deposit = await checkDeposit(
+    { size: body.bytes.byteLength, read: () => Promise.resolve(body.bytes) },
+    ticket.extension,
+  )
+  if (!deposit.ok) {
+    switch (deposit.error.code) {
+      case "file_too_large":
+        return refuse("too_large", `The file exceeds ${MAX_FILE_MEBIBYTES} MiB.`, 413)
+      // Un corps vide n'est jamais le fichier annoncé : même refus qu'un contenu d'un autre type.
+      case "file_empty":
+      case "file_type_mismatch":
+        return refuse("type_mismatch", `The content is not ${mimeOf(ticket.extension)}.`, 415)
+      default:
+        return assertNever(deposit.error)
+    }
   }
 
   const stored = await uploads.store(ticket.target, {
-    bytes: body.bytes,
-    contentType: ticket.contentType,
+    bytes: deposit.value,
+    extension: ticket.extension,
   })
   if (stored.ok) {
     ticketLog.info({ event: "mcp:upload_stored", key: stored.value.key })

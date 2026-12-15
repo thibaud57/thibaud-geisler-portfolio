@@ -17,11 +17,17 @@ import {
 } from "@react-pdf/renderer"
 import sharp from "sharp"
 
+import { assertNever } from "@/lib/assert-never"
+import { extensionIn } from "@/lib/file-types"
 import type { ActivityReportId } from "@/lib/ids"
 import { formatDayCount } from "@/lib/crm/opportunities"
 import { formatMonthYear } from "@/lib/date-time"
 import { logger } from "@/lib/logger"
 import { depositedToolRows } from "@/lib/missions/activity-report-content"
+import {
+  MISSION_DOCUMENT_EXTENSIONS,
+  type MissionDocumentExtension,
+} from "@/lib/missions/document-files"
 import {
   markdownToPdfBlocks,
   type PdfBlock,
@@ -34,11 +40,19 @@ import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
 
 const log = logger.child({ route: "/admin/api/activity-reports/[id]/pdf" })
 
-export interface PdfAttachment {
+interface ReadableAttachment {
   readonly label: string
-  readonly contentType: string
+  readonly extension: MissionDocumentExtension
   readonly bytes: Uint8Array
 }
+
+// La clé est construite sur l'extension prouvée au dépôt : une autre est une incohérence, rendue en page d'avertissement sans lire l'objet.
+interface UnreadableAttachment {
+  readonly label: string
+  readonly extension: null
+}
+
+export type PdfAttachment = ReadableAttachment | UnreadableAttachment
 
 export interface ActivityReportPdfData {
   readonly reportId: ActivityReportId
@@ -78,7 +92,6 @@ export async function loadActivityReportPdfData(
           toolName: true,
           fileKey: true,
           fileName: true,
-          contentType: true,
           size: true,
         },
       },
@@ -118,11 +131,11 @@ export async function loadActivityReportPdfData(
     report.documents,
   )
   const attachments = await Promise.all(
-    deposited.map(async ({ row, document }): Promise<PdfAttachment> => ({
-      label: row.label,
-      contentType: document.contentType,
-      bytes: await readObject(row.fileKey),
-    })),
+    deposited.map(async ({ row }): Promise<PdfAttachment> => {
+      const extension = extensionIn(MISSION_DOCUMENT_EXTENSIONS, row.fileKey)
+      if (extension === null) return { label: row.label, extension }
+      return { label: row.label, extension, bytes: await readObject(row.fileKey) }
+    }),
   )
 
   return {
@@ -308,6 +321,8 @@ const A4 = { width: 595.28, height: 841.89 } as const
 // Marge de l'image : assez haute pour ne jamais toucher le pied de page.
 const ATTACHMENT_MARGIN = 56
 
+const ATTACHMENT_UNREADABLE_EVENT = "activity_report_pdf:attachment_unreadable"
+
 // Un relevé chiffré ou corrompu ne doit pas faire échouer l'export : seul le décodage par sharp ou pdf-lib est rattrapé, sa page devient un avertissement.
 async function decodeOrWarn<T>(
   attachment: PdfAttachment,
@@ -319,7 +334,7 @@ async function decodeOrWarn<T>(
   } catch (err) {
     log.warn({
       err,
-      event: "activity_report_pdf:attachment_unreadable",
+      event: ATTACHMENT_UNREADABLE_EVENT,
       reportId,
       tool: attachment.label,
     })
@@ -361,27 +376,47 @@ function appendUnreadablePage(
   })
 }
 
-function imageEmbedder(target: PDFDocument, attachment: PdfAttachment): () => Promise<PDFImage> {
-  switch (attachment.contentType) {
-    case "image/png":
+// Image posée telle quelle, convertie par sharp, ou pages de PDF recopiées.
+type PdfEmbedding = "native-png" | "native-jpeg" | "via-sharp" | "pages"
+
+const PDF_EMBEDDING: Record<MissionDocumentExtension, PdfEmbedding> = {
+  png: "native-png",
+  jpg: "native-jpeg",
+  jpeg: "native-jpeg",
+  webp: "via-sharp",
+  pdf: "pages",
+}
+
+function imageEmbedder(
+  target: PDFDocument,
+  attachment: ReadableAttachment,
+  embedding: Exclude<PdfEmbedding, "pages">,
+): () => Promise<PDFImage> {
+  switch (embedding) {
+    case "native-png":
       return () => target.embedPng(attachment.bytes)
-    case "image/jpeg":
+    case "native-jpeg":
       return () => target.embedJpg(attachment.bytes)
     // pdf-lib n'embarque que PNG et JPEG.
-    case "image/webp":
+    case "via-sharp":
       return async () => target.embedPng(await sharp(attachment.bytes).png().toBuffer())
     default:
-      throw new Error(`Type de relevé non pris en charge : ${attachment.contentType}`)
+      return assertNever(embedding)
   }
 }
 
 async function appendImage(
   target: PDFDocument,
-  attachment: PdfAttachment,
+  attachment: ReadableAttachment,
+  embedding: Exclude<PdfEmbedding, "pages">,
   reportId: ActivityReportId,
   pageFont: PageFont,
 ): Promise<void> {
-  const image = await decodeOrWarn(attachment, reportId, imageEmbedder(target, attachment))
+  const image = await decodeOrWarn(
+    attachment,
+    reportId,
+    imageEmbedder(target, attachment, embedding),
+  )
   if (image === null) {
     appendUnreadablePage(target, attachment, pageFont)
     return
@@ -402,7 +437,7 @@ async function appendImage(
 
 async function appendPdf(
   target: PDFDocument,
-  attachment: PdfAttachment,
+  attachment: ReadableAttachment,
   reportId: ActivityReportId,
   pageFont: PageFont,
 ): Promise<void> {
@@ -460,10 +495,20 @@ export async function renderActivityReportPdf(data: ActivityReportPdfData): Prom
   const pageLabels: (string | null)[] = Array.from({ length: result.getPageCount() }, () => null)
   for (const attachment of data.attachments) {
     const pagesBefore = result.getPageCount()
-    if (attachment.contentType === "application/pdf") {
-      await appendPdf(result, attachment, data.reportId, pageFont)
+    if (attachment.extension === null) {
+      log.warn({
+        event: ATTACHMENT_UNREADABLE_EVENT,
+        reportId: data.reportId,
+        tool: attachment.label,
+      })
+      appendUnreadablePage(result, attachment, pageFont)
     } else {
-      await appendImage(result, attachment, data.reportId, pageFont)
+      const embedding = PDF_EMBEDDING[attachment.extension]
+      if (embedding === "pages") {
+        await appendPdf(result, attachment, data.reportId, pageFont)
+      } else {
+        await appendImage(result, attachment, embedding, data.reportId, pageFont)
+      }
     }
     pageLabels.push(
       ...Array.from({ length: result.getPageCount() - pagesBefore }, () => attachment.label),

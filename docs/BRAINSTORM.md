@@ -406,6 +406,8 @@ Recherche dans des documents privés (contrats, administratif). Deux chemins d'i
 
 Prérequis : `ai-kit` et le service `rag-documents`, dont le fournisseur d'embeddings reste à trancher ([ADR-016](adrs/016-acces-llm.md)).
 
+Word et Excel : convertis en texte au dépôt pour qu'un agent les lise (Claude ne les lit pas nativement), ici comme dans les pièces jointes de l'assistant (Feature 4).
+
 ### Feature 13 : Intégrations externes
 
 Capacités produit à étudier selon le besoin réel :

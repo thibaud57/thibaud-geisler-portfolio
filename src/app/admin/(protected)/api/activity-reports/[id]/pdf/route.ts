@@ -1,3 +1,4 @@
+import { mimeOf } from "@/lib/file-types"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { activityReportIdSchema } from "@/lib/ids"
 import { activityReportPdfFileName } from "@/lib/missions/activity-report-pdf-blocks"
@@ -23,9 +24,10 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
   const pdf = await renderActivityReportPdf(data)
   return new Response(Buffer.from(pdf), {
     headers: {
-      "Content-Type": "application/pdf",
+      "Content-Type": mimeOf("pdf"),
       "Content-Disposition": `attachment; filename="${activityReportPdfFileName(data.month, data.clientName)}"`,
       "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
     },
   })
 }

@@ -11,6 +11,7 @@ import { activityReportIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
+import { imageOf } from "@/testing/upload"
 import {
   prisma,
   resetDatabase,
@@ -28,7 +29,7 @@ import {
   removeActivityReportDocument,
 } from "./activity-report-documents"
 
-const capture = (name = "capture.png") => new File([new Uint8Array(1024)], name)
+const capture = async (name = "capture.png") => new File([await imageOf("png")], name)
 
 const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
   vi
@@ -69,7 +70,7 @@ describe("depositActivityReportDocument", () => {
     const result = await depositActivityReportDocument(
       reportId,
       clientToolId,
-      capture("timesheet.png"),
+      await capture("timesheet.png"),
     )
 
     const stored = await prisma.activityReportDocument.findFirstOrThrow()
@@ -81,7 +82,7 @@ describe("depositActivityReportDocument", () => {
       toolName: "Timesheet",
       fileName: "timesheet.png",
       contentType: "image/png",
-      size: 1024,
+      size: (await imageOf("png")).byteLength,
     })
     expect(adminR2.send).toHaveBeenCalledWith(
       objectMatch({ input: objectMatch({ Key: stored.fileKey }) }),
@@ -91,7 +92,7 @@ describe("depositActivityReportDocument", () => {
   it("accepts a tool expected by the phase contractor", async () => {
     const { reportId, contractorToolId } = await seedReport()
 
-    const result = await depositActivityReportDocument(reportId, contractorToolId, capture())
+    const result = await depositActivityReportDocument(reportId, contractorToolId, await capture())
 
     expect(result.ok).toBe(true)
     expect(await prisma.activityReportDocument.findFirstOrThrow()).toMatchObject({
@@ -103,7 +104,7 @@ describe("depositActivityReportDocument", () => {
   it("refuses a tool expected by neither company", async () => {
     const { reportId, foreignToolId } = await seedReport()
 
-    const result = await depositActivityReportDocument(reportId, foreignToolId, capture())
+    const result = await depositActivityReportDocument(reportId, foreignToolId, await capture())
 
     expect(result).toEqual({ ok: false, error: { code: "tool_not_expected" } })
     expect(adminR2.send).not.toHaveBeenCalled()
@@ -116,7 +117,7 @@ describe("depositActivityReportDocument", () => {
     const result = await depositActivityReportDocument(
       reportId,
       clientToolId,
-      capture("script.exe"),
+      await capture("script.exe"),
     )
 
     expect(result).toEqual({ ok: false, error: { code: "file_type_not_allowed" } })
@@ -127,7 +128,7 @@ describe("depositActivityReportDocument", () => {
     const { clientToolId } = await seedReport()
     const missing = activityReportIdSchema.parse("0198a000-0000-7000-8000-000000000000")
 
-    const result = await depositActivityReportDocument(missing, clientToolId, capture())
+    const result = await depositActivityReportDocument(missing, clientToolId, await capture())
 
     expect(result).toEqual({ ok: false, error: { code: "report_not_found" } })
     expect(adminR2.send).not.toHaveBeenCalled()
@@ -140,7 +141,11 @@ describe("depositActivityReportDocument", () => {
       fileKey: previousKey,
     })
 
-    const result = await depositActivityReportDocument(reportId, clientToolId, capture("new.png"))
+    const result = await depositActivityReportDocument(
+      reportId,
+      clientToolId,
+      await capture("new.png"),
+    )
 
     const stored = await prisma.activityReportDocument.findMany()
     expect(result).toEqual({ ok: true, value: { id: previousId } })
@@ -158,7 +163,7 @@ describe("depositActivityReportDocument", () => {
       .mockResolvedValueOnce({} as never)
       .mockRejectedValueOnce(new Error("r2 down"))
 
-    const result = await depositActivityReportDocument(reportId, clientToolId, capture())
+    const result = await depositActivityReportDocument(reportId, clientToolId, await capture())
 
     expect(result.ok).toBe(true)
     expect(logger.warn).toHaveBeenCalledWith(
@@ -173,7 +178,7 @@ describe("depositActivityReportDocument", () => {
     const vanish = () => prisma.activityReport.delete({ where: { id: reportId } }).then(() => ({}))
     vi.mocked(adminR2.send).mockImplementationOnce(vanish as never)
 
-    const result = await depositActivityReportDocument(reportId, clientToolId, capture())
+    const result = await depositActivityReportDocument(reportId, clientToolId, await capture())
 
     expect(result).toEqual({ ok: false, error: { code: "report_not_found" } })
     expect(uploadedKeys()).toHaveLength(1)

@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { ASSET_EXTENSION_ERROR_MESSAGE, isAllowedExtension } from "@/lib/asset-content-types"
+import { ASSET_EXTENSION_ERROR_MESSAGE, assetExtensionOf } from "@/lib/asset-extensions"
 import { FOLDERS_WITH_SLUG, FOLDERS_WITHOUT_SLUG } from "@/lib/asset-keys"
 import { SLUG_PATTERN } from "@/lib/schemas/slug"
 
@@ -17,7 +17,7 @@ const filenameSchema = z
     FILENAME_PATTERN,
     "Le nom ne peut contenir que des minuscules, chiffres, points, tirets et underscores",
   )
-  .refine((value) => isAllowedExtension(value.split(".").pop() ?? ""), {
+  .refine((value) => assetExtensionOf(value) !== null, {
     error: ASSET_EXTENSION_ERROR_MESSAGE,
   })
 

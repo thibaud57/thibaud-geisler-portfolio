@@ -22,6 +22,7 @@ import {
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { pdfBytes } from "@/testing/files"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import { savePhaseWithDocument, type PhaseTarget } from "./phase-with-document"
@@ -33,7 +34,7 @@ const documentFields = (overrides: Partial<ContractDocumentInput> = {}): Contrac
   ...overrides,
 })
 
-const pdf = (name = "bc-0002.pdf") => new File([new Uint8Array(1024)], name)
+const pdf = (name = "bc-0002.pdf") => new File([pdfBytes()], name)
 
 const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
   vi

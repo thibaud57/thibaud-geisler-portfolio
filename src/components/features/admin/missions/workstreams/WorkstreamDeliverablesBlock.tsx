@@ -34,9 +34,8 @@ import { GENERIC_ERROR_TOAST, WORKSTREAM_GONE_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
 import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
-import { keysOf } from "@/lib/keys-of"
 import { acceptAttribute } from "@/lib/accepted-files"
-import { DELIVERABLE_FILE_TYPES } from "@/lib/missions/deliverable-files"
+import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
 import { deliverableLocation, deliverableUploadMessage } from "@/lib/missions/workstream-view"
 import {
   DELIVERABLE_STATUS_ICONS,
@@ -58,7 +57,7 @@ import {
 } from "@/server/actions/workstream-items.types"
 import type { WorkstreamDeliverableItem, WorkstreamDetail } from "@/server/queries/workstreams"
 
-const ACCEPT = acceptAttribute(keysOf(DELIVERABLE_FILE_TYPES))
+const ACCEPT = acceptAttribute(DELIVERABLE_EXTENSIONS)
 
 const DELIVERABLE_GONE_TOAST = "Ce livrable a été supprimé"
 

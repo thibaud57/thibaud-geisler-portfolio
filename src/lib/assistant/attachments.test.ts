@@ -1,6 +1,18 @@
+import { zAttachmentKind } from "@/generated/agent-os/zod.gen"
 import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TYPES } from "@/lib/file-types"
 
 import { checkAttachment, checkAttachments } from "./attachments"
+
+describe("FILE_TYPES", () => {
+  it("names exactly the attachment kinds of the agent-os contract", () => {
+    const kinds = Object.values(FILE_TYPES)
+      .map(({ agentKind }) => agentKind)
+      .filter((kind) => kind !== null)
+
+    expect(new Set(kinds)).toEqual(new Set(zAttachmentKind.options))
+  })
+})
 
 describe("checkAttachment", () => {
   it.each([

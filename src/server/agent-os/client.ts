@@ -22,7 +22,7 @@ import {
   zStopOut,
   zTranscriptionOut,
 } from "@/generated/agent-os/zod.gen"
-import { contentDispositionOf } from "@/lib/assistant/attachments"
+import { contentDispositionOf } from "@/lib/content-disposition"
 import { TRANSCRIPTION_CONTENT_TYPE } from "@/lib/assistant/transcription"
 import { logger } from "@/lib/logger"
 import { fail, ok } from "@/server/result"

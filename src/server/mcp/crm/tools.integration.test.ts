@@ -912,12 +912,24 @@ describe("crm_upload", () => {
     ])
   })
 
+  it.each(["image/gif", "image/svg+xml", "image/x-icon"])(
+    "issues a ticket for a logo sent as %s",
+    async (contentType) => {
+      const company = await seedCompany()
+
+      const result = await call("crm_upload", logoArgs(company.id, { contentType }))
+
+      expect(result.isError).not.toBe(true)
+      expect(await ticketCount()).toBe(1)
+    },
+  )
+
   it.each([
     ["an unknown slot", { slot: "banner" }, "logo"],
     ["a name on the logo", { name: "Main" }, "name"],
     ["an entity the CRM takes no file for", { entity: "lead" }, "company"],
     ["a PDF", { contentType: "application/pdf" }, "image/png"],
-    ["an SVG", { contentType: "image/svg+xml" }, "contentType"],
+    ["a BMP", { contentType: "image/bmp" }, "contentType"],
     ["a fixed file", { file: "cv-fr", entity: undefined, id: undefined, slot: undefined }, "fixed"],
     ["an inherited slot name", { slot: "constructor" }, "logo"],
   ])("refuses %s without issuing a ticket", async (_label, overrides, hint) => {

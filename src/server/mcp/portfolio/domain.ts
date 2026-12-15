@@ -41,7 +41,6 @@ export const portfolioDomain: McpDomainConfig<PortfolioEntity> = {
     upload: uploadTextOf({
       prefix: "portfolio",
       subject: "the portfolio",
-      acceptedTypes: "png, jpeg, webp or pdf",
     }),
   },
 }

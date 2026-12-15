@@ -11,6 +11,7 @@ import { companyIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import type { ContractDocumentInput } from "@/lib/schemas/contract-document"
+import { pdfBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import {
   prisma,
@@ -34,7 +35,7 @@ function documentInput(overrides: Partial<ContractDocumentInput> = {}): Contract
   return { kind: "CONTRAT", reference: null, signedAt: null, ...overrides }
 }
 
-const pdf = (name = "contrat.pdf") => new File([new Uint8Array(1024)], name)
+const pdf = (name = "contrat.pdf") => new File([pdfBytes()], name)
 
 const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
   vi
@@ -87,7 +88,7 @@ describe("createContractDocument", () => {
     expect(stored).toMatchObject({
       fileName: "contrat-cadre.pdf",
       contentType: "application/pdf",
-      size: 1024,
+      size: pdfBytes().byteLength,
     })
     expect(adminR2.send).toHaveBeenCalledWith(
       objectMatch({ input: objectMatch({ Key: stored.fileKey }) }),
@@ -172,7 +173,7 @@ describe("updateContractDocument", () => {
     await updateContractDocument(id, documentInput(), pdf("new.pdf"), await storedVersion(id))
 
     const stored = await prisma.contractDocument.findUniqueOrThrow({ where: { id } })
-    expect(stored).toMatchObject({ fileName: "new.pdf", size: 1024 })
+    expect(stored).toMatchObject({ fileName: "new.pdf", size: pdfBytes().byteLength })
     expect(stored.fileKey).not.toBe(previousKey)
     expect(deletedKeys()).toEqual([previousKey])
   })

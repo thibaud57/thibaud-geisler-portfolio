@@ -46,7 +46,7 @@ describe("portfolioUploads.store, project cover", () => {
 
     const result = await portfolioUploads.store(coverTarget(alpha.id), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     const key = await coverOf("alpha")
@@ -68,7 +68,7 @@ describe("portfolioUploads.store, project cover", () => {
 
     await portfolioUploads.store(coverTarget(beta.id), {
       bytes: pngBytes(),
-      contentType: "image/jpeg",
+      extension: "jpg",
     })
 
     expect(await coverOf("beta")).toMatch(/^projets\/client\/beta\/cover-[0-9a-f]{12}\.jpg$/)
@@ -76,7 +76,7 @@ describe("portfolioUploads.store, project cover", () => {
 
   it("lands on the same key when the same file is sent twice", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
-    const file = { bytes: pngBytes(), contentType: "image/png" } as const
+    const file = { bytes: pngBytes(), extension: "png" } as const
 
     await portfolioUploads.store(coverTarget(alpha.id), file)
     const first = await coverOf("alpha")
@@ -94,13 +94,13 @@ describe("portfolioUploads.store, project cover", () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
     await portfolioUploads.store(coverTarget(alpha.id), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
     const first = await coverOf("alpha")
 
     await portfolioUploads.store(coverTarget(alpha.id), {
       bytes: otherPngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     expect(await coverOf("alpha")).not.toBe(first)
@@ -112,7 +112,7 @@ describe("portfolioUploads.store, project cover", () => {
   it("writes nothing when the project is gone", async () => {
     const result = await portfolioUploads.store(coverTarget("missing-project"), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     expect(result).toEqual({ ok: false, error: { code: "target_gone" } })
@@ -128,7 +128,7 @@ describe("portfolioUploads.store, project cover", () => {
 
     const result = await portfolioUploads.store(coverTarget(alpha.id), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     expect(result).toEqual({ ok: false, error: { code: "target_gone" } })
@@ -146,7 +146,7 @@ describe("portfolioUploads.store, case study image", () => {
 
     const result = await portfolioUploads.store(imageTarget(alpha.id, "Schéma d'architecture"), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     expect(result).toMatchObject({
@@ -164,7 +164,7 @@ describe("portfolioUploads.store, case study image", () => {
   it("writes nothing when the project is gone", async () => {
     const result = await portfolioUploads.store(imageTarget("missing-project", "schema"), {
       bytes: pngBytes(),
-      contentType: "image/png",
+      extension: "png",
     })
 
     expect(result).toEqual({ ok: false, error: { code: "target_gone" } })
@@ -176,7 +176,7 @@ describe("portfolioUploads.store, fixed file", () => {
   it("replaces the object on its fixed key", async () => {
     const result = await portfolioUploads.store(
       { kind: "file", file: "cv-fr" },
-      { bytes: pdfBytes(), contentType: "application/pdf" },
+      { bytes: pdfBytes(), extension: "pdf" },
     )
 
     expect(result).toEqual({
@@ -203,13 +203,13 @@ describe("portfolioUploads.store, fixed file", () => {
 describe("portfolioUploads targets", () => {
   it("imposes on each fixed file the type of its extension", () => {
     expect(portfolioUploads.files).toEqual({
-      "cv-fr": "application/pdf",
-      "cv-en": "application/pdf",
-      portrait: "image/jpeg",
-      "logo-light": "image/png",
-      "logo-dark": "image/png",
-      "favicon-light": "image/png",
-      "favicon-dark": "image/png",
+      "cv-fr": "pdf",
+      "cv-en": "pdf",
+      portrait: "jpg",
+      "logo-light": "png",
+      "logo-dark": "png",
+      "favicon-light": "png",
+      "favicon-dark": "png",
     })
   })
 })

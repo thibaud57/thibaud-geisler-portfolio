@@ -16,7 +16,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
-import { CONTENT_TYPE_MAP } from "@/lib/asset-content-types"
+import { ASSET_EXTENSIONS } from "@/lib/asset-extensions"
 import {
   type AssetKeyInput,
   buildAssetKey,
@@ -27,12 +27,12 @@ import {
   projectAssetFolder,
 } from "@/lib/asset-keys"
 import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { uploadAsset } from "@/server/actions/assets"
 import { initialAssetFormState } from "@/server/actions/assets.types"
 import type { AssetFormMessage } from "@/server/actions/assets.types"
 import type { ProjectAssetTarget } from "@/server/queries/projects"
 
-const ASSET_EXTENSIONS = Object.keys(CONTENT_TYPE_MAP)
 const FILE_ACCEPT = acceptAttribute(ASSET_EXTENSIONS)
 const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_FILE_BYTES)
 
@@ -43,7 +43,7 @@ const FILE_EXISTS_MESSAGE = "Un fichier porte déjà ce nom : renommez-le."
 const FILE_MESSAGE_LABELS: Record<Exclude<AssetFormMessage, "unknown_error">, string> = {
   file_too_large: OVERSIZED_MESSAGE,
   file_empty: "Choisissez un fichier à déposer.",
-  file_type_mismatch: "Le type du fichier ne correspond pas à son extension.",
+  file_type_mismatch: FILE_TYPE_MISMATCH_MESSAGE,
   file_exists: FILE_EXISTS_MESSAGE,
 }
 

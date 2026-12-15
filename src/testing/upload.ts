@@ -36,7 +36,7 @@ export const coverOf = async (slug: string) =>
   (await prisma.project.findUniqueOrThrow({ where: { slug } })).coverFilename
 
 // Image carrée de `size` px : 8 par défaut, sous le seuil d'un logo.
-export const imageOf = (format: "png" | "jpeg" | "webp", size = 8): Promise<Bytes> =>
+export const imageOf = (format: "png" | "jpeg" | "webp" | "gif", size = 8): Promise<Bytes> =>
   sharp({ create: { width: size, height: size, channels: 3, background: "#336699" } })
     [format]()
     .toBuffer()

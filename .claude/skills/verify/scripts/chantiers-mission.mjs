@@ -1,12 +1,13 @@
 // Parcours des chantiers d'une mission : sur la page d'un client actif (mission acceptée, phase du jour), on crée un chantier
 // (priorité Haute, types Architecture et Développement, gabarit des détails), on le glisse de Backlog à En cours sur le board,
 // puis dans son détail on ajoute deux tâches dont une cochée, on ajoute un livrable qu'on fait avancer et auquel on dépose un
-// fichier (un zip est refusé), on ouvre un point et on le résout avec sa phrase. Enfin on supprime le chantier : son livrable
+// fichier (un zip, puis un faux .docx aux octets de texte, sont refusés ; un vrai .docx est accepté et se télécharge en pièce jointe), on ouvre un point et on le résout avec sa phrase. Enfin on supprime le chantier : son livrable
 // part avec lui (et son objet du bucket R2 de dev, par l'app). Tout porte le préfixe du passage.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { crc32 } from "node:zlib"
 
 import {
   BASE, dayFromNow, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
@@ -26,15 +27,49 @@ const names = {
   resolution: "Accès ouvert par l'équipe infra de Globex",
   pptx: `${prefix}-rapport.pptx`,
   zip: `${prefix}-archive.zip`,
+  docx: `${prefix}-note.docx`,
+  fakeDocx: `${prefix}-faux.docx`,
 }
 // Ids lisibles sous le préfixe : le client se retrouve par son id dans l'adresse de sa page
 const ids = { client: `${prefix}-acme`, esn: `${prefix}-globex`, opportunity: `${prefix}-mission` }
 
-// Octets fictifs sous l'extension voulue : la route décide du type par l'extension
+// Un fichier Office doit être un ZIP dont [Content_Types].xml déclare la partie principale de son format : la route prouve les octets, pas le nom.
+const OFFICE = "application/vnd.openxmlformats-officedocument"
+
+function zipStored(entries) {
+  const u16 = (n) => { const b = Buffer.alloc(2); b.writeUInt16LE(n); return b }
+  const u32 = (n) => { const b = Buffer.alloc(4); b.writeUInt32LE(n); return b }
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const [name, content] of entries) {
+    const data = Buffer.from(content)
+    const nameBytes = Buffer.from(name)
+    const shared = [u16(20), u16(0), u16(0), u16(0), u16(0), u32(crc32(data)), u32(data.length), u32(data.length), u16(nameBytes.length), u16(0)]
+    const local = Buffer.concat([u32(0x04034b50), ...shared, nameBytes, data])
+    centrals.push(Buffer.concat([u32(0x02014b50), u16(20), ...shared, u16(0), u16(0), u16(0), u32(0), u32(offset), nameBytes]))
+    locals.push(local)
+    offset += local.length
+  }
+  const directory = Buffer.concat(centrals)
+  const end = Buffer.concat([u32(0x06054b50), u16(0), u16(0), u16(entries.length), u16(entries.length), u32(directory.length), u32(offset), u16(0)])
+  return Buffer.concat([...locals, directory, end])
+}
+
+const ooxml = (part, type) =>
+  zipStored([
+    ["[Content_Types].xml", `<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Override PartName="/${part}" ContentType="${OFFICE}.${type}.main+xml"/></Types>`],
+    [part, "<root/>"],
+  ])
+
 const files = mkdtempSync(join(tmpdir(), "portfolio-verify-"))
 const pptxPath = join(files, names.pptx)
 const zipPath = join(files, names.zip)
-writeFileSync(pptxPath, Buffer.from("PK\x03\x04 diaporama fictif\n", "latin1"))
+writeFileSync(pptxPath, ooxml("ppt/presentation.xml", "presentationml.presentation"))
+const docxPath = join(files, names.docx)
+const fakeDocxPath = join(files, names.fakeDocx)
+writeFileSync(docxPath, ooxml("word/document.xml", "wordprocessingml.document"))
+writeFileSync(fakeDocxPath, "simple texte renommé en docx")
 writeFileSync(zipPath, Buffer.from("PK\x03\x04 archive fictive\n", "latin1"))
 
 const session = await openAdmin({ timeout: 60_000 })
@@ -192,6 +227,21 @@ await play(
       await screens.toasts().filter({ hasText: "Format refusé" }).first().waitFor()
       const kept = one(`select "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
       report.check(kept === names.pptx, "un fichier zip est refusé avec le message des formats, le livrable garde son fichier", kept)
+      await dropFile(fakeDocxPath)
+      await screens.toasts().filter({ hasText: "ne correspond pas à son extension" }).first().waitFor()
+      const keptAfterFake = one(`select "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
+      report.check(keptAfterFake === names.pptx, "un .docx dont les octets sont du texte est refusé, le livrable garde son fichier", keptAfterFake)
+      await dropFile(docxPath)
+      const docxChip = deliverableRow().getByRole("link", { name: new RegExp(names.docx) })
+      await docxChip.waitFor()
+      const docxResponse = await context.request.get(`${BASE}${(await docxChip.getAttribute("href")) ?? ""}`)
+      const disposition = docxResponse.headers()["content-disposition"] ?? ""
+      const docxType = docxResponse.headers()["content-type"] ?? ""
+      report.check(
+        docxResponse.status() === 200 && disposition.startsWith("attachment") && docxType.includes("wordprocessingml.document") && docxResponse.headers()["x-content-type-options"] === "nosniff",
+        "un vrai .docx est accepté (il remplace le .pptx) et se télécharge en pièce jointe, typé par le catalogue",
+        `${docxResponse.status()} ${disposition.slice(0, 30)} ${docxType.slice(-40)}`,
+      )
     }],
     ["point ouvert", async (report) => {
       await openDetail()
@@ -236,11 +286,11 @@ await play(
       report.check(gone.status() === 404, "le lien du fichier du livrable ne répond plus", `${gone.status()} sur l'ancien lien`)
     }],
     ["console", async (report) => {
-      // Le refus du zip est un 400 voulu de la route de dépôt : le navigateur le journalise, une seule fois
+      // Les refus du zip et du faux .docx sont deux 400 voulus de la route de dépôt : le navigateur les journalise, une fois chacun
       const refusal = (error) => error.includes("status of 400") && error.includes("/admin/api/deliverables/")
       const unexpected = errors.filter((error) => !refusal(error))
       report.check(unexpected.length === 0, "aucune erreur de console émise par l'app", sampleErrors(unexpected))
-      report.check(errors.length - unexpected.length === 1, "le refus du zip est le seul 400 journalisé, une fois", `${errors.length - unexpected.length} refus journalisé(s)`)
+      report.check(errors.length - unexpected.length === 2, "les refus du zip et du faux .docx sont les seuls 400 journalisés, une fois chacun", `${errors.length - unexpected.length} refus journalisé(s)`)
     }],
   ],
   async (report) => {
