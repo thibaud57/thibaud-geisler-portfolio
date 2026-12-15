@@ -6,15 +6,24 @@ allowed-tools: Bash(just install), Bash(just setup), Bash(just check)
 
 # setup-ops - Installation et diagnostics d'environnement
 
-Ta mission est d'installer les dépendances, préparer l'environnement local, ou diagnostiquer son état.
+Ta mission est d'installer les dépendances, préparer l'environnement local, ou diagnostiquer son état. Sans précision, diagnostiquer.
 
-## Input
+## Recettes
 
-L'utilisateur précise : **install**, **setup**, ou **check**. Par défaut : `check`.
+Liste complète : `just --list`.
+
+- **`just check`** : diagnostic seul, jamais d'écriture ; une sortie vide veut dire rien à signaler
+- **`just install`** : dépendances seules, après un pull qui change `package.json` ou le lockfile
+- **`just setup`** : dépendances puis base prête, idempotent ; au premier clone, à la place de `install`. Les données de dev se restaurent ensuite par `db-restore` (côté infra)
+
+## Workflow
+
+1. Lancer `just check`
+2. Traiter chaque point signalé : dépendances absentes par `just install`, base inaccessible par `just db`
+3. Relancer `just check` jusqu'à une sortie vide
 
 ## Règles
 
-- `setup` safe à relancer (install idempotent, db readiness idempotent)
-- `check` diagnostique uniquement, jamais d'opération d'écriture
-- Sans `.env`, toute recette échoue avant d'atteindre `check` (`set dotenv-required`) : le hook SessionStart signale `⚠️  .env manquant`. Suggérer `cp .env.example .env` + remplir les secrets
-- Si `check` signale `⚠️  PostgreSQL non accessible` → suggérer `just db` (Postgres up + migrate deploy). NE PAS suggérer `just docker-up` (réservé validation image).
+- **Fichier d'env** : `check` ne le signale jamais (`set dotenv-required` fait échouer toute recette avant), le hook SessionStart le signale. Suggérer `cp .env.example .env` puis remplir les secrets
+- **Base** : pour un PostgreSQL inaccessible, `just db`, jamais `just docker-up` (réservé à la validation du compose)
+- **Prérequis du poste** : Node et pnpm aux versions de `devEngines` (`package.json`), Docker pour la base
