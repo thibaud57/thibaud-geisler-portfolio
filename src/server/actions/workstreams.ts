@@ -197,7 +197,7 @@ export async function deleteWorkstreamAction(id: string): Promise<DeleteState> {
 
   const parsedId = workstreamIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     actionName: "deleteWorkstream",
     events: { success: "workstream:deleted", failure: "workstream:delete_failed" },
     successLogFields: { id },
@@ -248,7 +248,7 @@ export async function unlinkWorkstreamsAction(rawA: string, rawB: string): Promi
   const a = workstreamIdSchema.safeParse(rawA)
   const b = workstreamIdSchema.safeParse(rawB)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     actionName: "unlinkWorkstreams",
     events: { success: "workstream_link:removed", failure: "workstream_link:remove_failed" },
     successLogFields: {

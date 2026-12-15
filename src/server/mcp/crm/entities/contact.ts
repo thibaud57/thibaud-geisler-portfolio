@@ -8,15 +8,24 @@ import { personIdSchema } from "@/lib/ids"
 import {
   attachContact,
   createContact,
+  deleteContact,
   updateContact,
   type ContactPatch,
 } from "@/server/crm/contacts"
+import { revalidatePersonLists } from "@/server/crm/person-guards"
 import { withDays } from "@/server/mcp/day-fields"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
+import { deleteRecord } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
-import { findContactByIdForAdmin, findContactsPage } from "@/server/queries/contacts"
+import {
+  findContactByIdForAdmin,
+  findContactDeletionFacts,
+  findContactsPage,
+} from "@/server/queries/contacts"
 
+import { contactRefusal } from "../delete-refusals"
 import {
   newPersonShape,
   PERSON_DOCS,
@@ -27,7 +36,7 @@ import {
 } from "../person-fields"
 import { rolesOf } from "../person-ref"
 import { searchPersons } from "../person-search"
-import { personWrites, writePerson } from "../person-write-tool"
+import { personCascade, personWrites, writePerson } from "../person-write-tool"
 
 const entityField = z.literal("contact").describe('Type of CRM record: always "contact" here.')
 
@@ -107,6 +116,11 @@ const updateSchema = updateSchemaOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  personIdSchema.describe("Id of the contact to delete. Get it from crm_search first."),
+)
+
 function toWhere(filters: z.output<typeof querySchema>["filters"]): Prisma.ContactWhereInput {
   return {
     types: filters?.types ? { hasSome: filters.types } : undefined,
@@ -123,6 +137,8 @@ export const contactEntity = defineEntity({
     ...PERSON_DOCS,
     create:
       "A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field.",
+    delete:
+      "A contact is named by its name, and refused while it is a correspondent of an interview or brought an opportunity: the answer names the tool that detaches each. Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes.",
   },
   search: (query) => searchPersons("contact", query),
   async fetch(id) {
@@ -169,4 +185,21 @@ export const contactEntity = defineEntity({
       personId: input.id,
     })
   },
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "contact",
+      id,
+      label,
+      current: async () => {
+        const facts = await findContactDeletionFacts(id)
+        return facts && { label: facts.label, refusal: contactRefusal(facts) }
+      },
+      run: () => deleteContact(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidatePersonLists,
+      cascade: personCascade,
+    }),
 })

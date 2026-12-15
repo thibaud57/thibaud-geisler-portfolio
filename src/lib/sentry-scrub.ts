@@ -50,22 +50,51 @@ function redactMessage(event: ErrorEvent): ErrorEvent {
   return event.message ? { ...event, message: redactEmails(event.message) } : event
 }
 
-export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
-  return redactExceptionMessages(redactMessage(dropUserIdentity(event)))
+// Le jeton de l'adresse de dépôt (`PUT /api/mcp/uploads/<jeton>`) est le seul justificatif de la route :
+// toute URL ou chemin qui le porte (log, requête, breadcrumb, span, message d'erreur) le masque.
+const UPLOAD_TICKET_PATTERN = /(\/api\/mcp\/uploads\/)[^/?#\s"']+/g
+
+export function redactUploadTicket(text: string): string {
+  return text.replace(UPLOAD_TICKET_PATTERN, "$1[ticket]")
 }
 
-function redactDeep(value: unknown): unknown {
-  if (typeof value === "string") return redactEmails(value)
-  if (Array.isArray(value)) return value.map(redactDeep)
-  if (value && typeof value === "object") {
+function isPlainObject(value: object): value is Record<string, unknown> {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+// Seuls les tableaux et les objets simples sont parcourus : reconstruire une `Date`, une `Map`
+// ou une instance de classe en objet simple en perdrait le contenu.
+function mapStrings(value: unknown, transform: (text: string) => string): unknown {
+  if (typeof value === "string") return transform(value)
+  if (Array.isArray(value)) return value.map((item) => mapStrings(item, transform))
+  if (value && typeof value === "object" && isPlainObject(value)) {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, nested]) => [
-        key,
-        redactDeep(nested),
-      ]),
+      Object.entries(value).map(([key, nested]) => [key, mapStrings(nested, transform)]),
     )
   }
   return value
+}
+
+// Un event ou un span est un objet JSON : l'URL peut se trouver dans `request`, les breadcrumbs,
+// les attributs d'un span, ou le texte d'une erreur, sans position fixe.
+function redactUploadTickets<T extends object>(event: T): T {
+  return mapStrings(event, redactUploadTicket) as T
+}
+
+// Le SDK 11 envoie des spans en flux par défaut : `beforeSendTransaction` n'a plus d'effet dans ce mode.
+type StreamedSpan = Parameters<NonNullable<Parameters<typeof init>[0]["beforeSendSpan"]>>[0]
+
+export function scrubSentryEvent(event: ErrorEvent): ErrorEvent {
+  return redactUploadTickets(redactExceptionMessages(redactMessage(dropUserIdentity(event))))
+}
+
+export function scrubSentrySpan(span: StreamedSpan): StreamedSpan {
+  return redactUploadTickets(span)
+}
+
+function redactDeep(value: unknown): unknown {
+  return mapStrings(value, (text) => redactUploadTicket(redactEmails(text)))
 }
 
 // `pinoIntegration` alimente deux pipelines : les issues (filtrées par `beforeSend`) et les
@@ -73,7 +102,7 @@ function redactDeep(value: unknown): unknown {
 // complet — `err` sérialisé compris — partirait en clair alors que l'issue correspondante
 // est masquée.
 export function scrubSentryLog(log: Log): Log {
-  const message = redactEmails(log.message) as Log["message"]
+  const message = redactUploadTicket(redactEmails(log.message)) as Log["message"]
 
   if (!log.attributes) return { ...log, message }
 

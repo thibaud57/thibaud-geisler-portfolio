@@ -219,41 +219,89 @@ describe("deleteEntity", () => {
 
     expect(state).toBe("unknown")
   })
-})
 
-describe("deleteEntity with a domain result", () => {
-  type DeleteError = { code: "not_found" } | { code: "in_use" }
+  describe("with a domain result", () => {
+    type ItemId = string & { readonly brand: "ItemId" }
+    type ItemDeleteError = { code: "not_found" } | { code: "in_use" }
 
-  function removeDomain(result: DomainResult<true, DeleteError>, invalidateCaches = vi.fn()) {
-    return deleteEntity<string, DeleteError>({
-      actionName: "deleteItem",
-      events: EVENTS,
-      successLogFields: {},
-      exists: () => Promise.resolve(false),
-      destroy: () => Promise.resolve(result),
-      invalidateCaches,
-      onSuccess: () => "deleted",
-      onRefusal: (error) => `refused:${error.code}`,
-      onUnknownError: () => "unknown",
+    const itemIdSchema = {
+      safeParse: (raw: unknown) =>
+        typeof raw === "string" && raw !== ""
+          ? { success: true as const, data: raw as ItemId }
+          : { success: false as const },
+    }
+
+    function removeByDomain(
+      run: (id: ItemId) => Promise<DomainResult<unknown, ItemDeleteError>>,
+      { rawId = "item-1", invalidateCaches = vi.fn() } = {},
+    ) {
+      return deleteEntity<string, ItemId, ItemDeleteError>({
+        actionName: "deleteItem",
+        events: EVENTS,
+        rawId,
+        idSchema: itemIdSchema,
+        successLogFields: (id) => ({ id }),
+        run,
+        refuse: (error) => `refused:${error.code}`,
+        invalidateCaches,
+        onSuccess: () => "deleted",
+        onUnknownError: () => "unknown",
+      })
+    }
+
+    it("calls the domain with the parsed id, refreshes the caches and logs the success", async () => {
+      const run = vi.fn(() => Promise.resolve(ok({})))
+      const invalidateCaches = vi.fn()
+
+      const state = await removeByDomain(run, { invalidateCaches })
+
+      expect(state).toBe("deleted")
+      expect(run).toHaveBeenCalledWith("item-1")
+      expect(invalidateCaches).toHaveBeenCalledTimes(1)
+      expect(log.info).toHaveBeenCalledWith({ event: EVENTS.success, id: "item-1" })
     })
-  }
 
-  it("answers the refusal state without refreshing the caches nor logging a success", async () => {
-    const invalidateCaches = vi.fn()
+    it("answers onSuccess and refreshes the caches without a success log when the domain says not_found", async () => {
+      const invalidateCaches = vi.fn()
 
-    const state = await removeDomain(fail({ code: "in_use" }), invalidateCaches)
+      const state = await removeByDomain(() => Promise.resolve(fail({ code: "not_found" })), {
+        invalidateCaches,
+      })
 
-    expect(state).toBe("refused:in_use")
-    expect(invalidateCaches).not.toHaveBeenCalled()
-    expect(log.info).not.toHaveBeenCalled()
-  })
+      expect(state).toBe("deleted")
+      expect(invalidateCaches).toHaveBeenCalledTimes(1)
+      expect(log.info).not.toHaveBeenCalled()
+    })
 
-  it("treats a not_found result as an idempotent delete", async () => {
-    const invalidateCaches = vi.fn()
+    it("returns the refusal of the domain error, without refreshing the caches", async () => {
+      const invalidateCaches = vi.fn()
 
-    const state = await removeDomain(fail({ code: "not_found" }), invalidateCaches)
+      const state = await removeByDomain(() => Promise.resolve(fail({ code: "in_use" })), {
+        invalidateCaches,
+      })
 
-    expect(state).toBe("deleted")
-    expect(invalidateCaches).toHaveBeenCalledTimes(1)
+      expect(state).toBe("refused:in_use")
+      expect(invalidateCaches).not.toHaveBeenCalled()
+    })
+
+    it("answers onSuccess without calling the domain when the id is unreadable", async () => {
+      const run = vi.fn(() => Promise.resolve(ok({})))
+
+      const state = await removeByDomain(run, { rawId: "" })
+
+      expect(state).toBe("deleted")
+      expect(run).not.toHaveBeenCalled()
+    })
+
+    it("answers onUnknownError without refreshing the caches when the domain throws", async () => {
+      const invalidateCaches = vi.fn()
+
+      const state = await removeByDomain(() => Promise.reject(new Error("boom")), {
+        invalidateCaches,
+      })
+
+      expect(state).toBe("unknown")
+      expect(invalidateCaches).not.toHaveBeenCalled()
+    })
   })
 })

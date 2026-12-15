@@ -19,7 +19,12 @@ import {
   storedRecordVersion,
 } from "@/testing/prisma"
 
-import { createOpportunity, updateOpportunity, type OpportunityWriteData } from "./opportunities"
+import {
+  createOpportunity,
+  deleteOpportunity,
+  updateOpportunity,
+  type OpportunityWriteData,
+} from "./opportunities"
 
 function opportunityData(overrides: Partial<OpportunityWriteData> = {}): OpportunityWriteData {
   return {
@@ -347,5 +352,52 @@ describe("opportunity carrying mission data", () => {
     const result = await updateOpportunity(id, { status: "ABANDONNEE" })
 
     expect(result.ok).toBe(true)
+  })
+})
+
+describe("deleteOpportunity", () => {
+  it("removes the opportunity and reports its title with the interviews it carried", async () => {
+    const id = await seedOpportunity({ title: "Plateforme data" })
+    const first = await seedInterview(id)
+    const second = await seedInterview(id)
+
+    const result = await deleteOpportunity(id)
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id, title: "Plateforme data", interviewIds: [first.id, second.id].sort() },
+    })
+    expect(await prisma.opportunity.count()).toBe(0)
+    expect(await prisma.interview.count()).toBe(0)
+  })
+
+  it("keeps the interviews of another opportunity", async () => {
+    const id = await seedOpportunity()
+    const otherId = await seedOpportunity({ title: "Refonte portail" })
+    const kept = await seedInterview(otherId)
+
+    await deleteOpportunity(id)
+
+    expect(await prisma.interview.findMany({ select: { id: true } })).toEqual([{ id: kept.id }])
+  })
+
+  it("answers not_found on a second call", async () => {
+    const id = await seedOpportunity()
+    await deleteOpportunity(id)
+
+    const result = await deleteOpportunity(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+
+  it("refuses deleting an opportunity carrying mission data", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    await seedMissionPhase(id, companyIdOf(acme))
+
+    const result = await deleteOpportunity(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+    expect(await prisma.opportunity.count({ where: { id } })).toBe(1)
   })
 })

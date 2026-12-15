@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { scrubSentryEvent, scrubSentryLog } from "./sentry-scrub"
+import {
+  redactUploadTicket,
+  scrubSentryEvent,
+  scrubSentryLog,
+  scrubSentrySpan,
+} from "./sentry-scrub"
+
+const TOKEN = "fictional-upload-ticket"
 
 describe("scrubSentryEvent", () => {
   it("removes the email and IP address from the user object", () => {
@@ -114,5 +121,123 @@ describe("scrubSentryLog", () => {
       has_company: false,
       event: "rate_limit:exceeded",
     })
+  })
+
+  it("removes the upload ticket from the message and the attributes", () => {
+    const log = {
+      level: "error" as const,
+      message: `unhandled on /api/mcp/uploads/${TOKEN}`,
+      attributes: { path: `/api/mcp/uploads/${TOKEN}` },
+    }
+
+    const result = scrubSentryLog(log)
+
+    expect(JSON.stringify(result)).not.toContain(TOKEN)
+  })
+})
+
+describe("redactUploadTicket", () => {
+  it.each([
+    [`/api/mcp/uploads/${TOKEN}`, "/api/mcp/uploads/[ticket]"],
+    [`/api/mcp/uploads/${TOKEN}?retry=1`, "/api/mcp/uploads/[ticket]?retry=1"],
+    [
+      `https://www.example.com/api/mcp/uploads/${TOKEN}`,
+      "https://www.example.com/api/mcp/uploads/[ticket]",
+    ],
+    [`PUT /api/mcp/uploads/${TOKEN} failed`, "PUT /api/mcp/uploads/[ticket] failed"],
+  ])("replaces the ticket segment of %s", (text, expected) => {
+    const result = redactUploadTicket(text)
+
+    expect(result).toBe(expected)
+  })
+
+  it.each(["/api/mcp/portfolio", "/api/assets/branding/portrait.jpg", "/api/mcp/uploads/"])(
+    "leaves %s unchanged",
+    (path) => {
+      const result = redactUploadTicket(path)
+
+      expect(result).toBe(path)
+    },
+  )
+})
+
+describe("scrubSentryEvent, upload ticket", () => {
+  it("removes the ticket from the request URL, breadcrumbs and exception messages", () => {
+    const event = {
+      type: undefined,
+      request: { url: `https://www.example.com/api/mcp/uploads/${TOKEN}`, method: "PUT" },
+      breadcrumbs: [{ category: "http", data: { url: `/api/mcp/uploads/${TOKEN}` } }],
+      exception: { values: [{ type: "Error", value: `failed on /api/mcp/uploads/${TOKEN}` }] },
+    }
+
+    const result = scrubSentryEvent(event)
+
+    expect(JSON.stringify(result)).not.toContain(TOKEN)
+    expect(result.request?.url).toBe("https://www.example.com/api/mcp/uploads/[ticket]")
+  })
+})
+
+class Fictional {
+  constructor(readonly label: string) {}
+}
+
+describe("scrubSentryLog, non-plain objects", () => {
+  it("keeps a Date, a Map and a class instance as they are while redacting a sibling ticket URL", () => {
+    const date = new Date("2026-01-02T03:04:05.000Z")
+    const map = new Map([["k", "v"]])
+    const instance = new Fictional("fictional")
+    const log = {
+      level: "info" as const,
+      message: "upload",
+      attributes: { date, map, instance, url: `/api/mcp/uploads/${TOKEN}` },
+    }
+
+    const result = scrubSentryLog(log)
+
+    expect(result.attributes?.["date"]).toBe(date)
+    expect(result.attributes?.["map"]).toBe(map)
+    expect(result.attributes?.["instance"]).toBe(instance)
+    expect(result.attributes?.["url"]).toBe("/api/mcp/uploads/[ticket]")
+  })
+})
+
+describe("scrubSentryEvent, non-plain objects", () => {
+  it("keeps a Date nested in the extra data while redacting a ticket URL in the request", () => {
+    const date = new Date("2026-01-02T03:04:05.000Z")
+    const event = {
+      type: undefined,
+      extra: { when: date, instance: new Fictional("fictional") },
+      request: { url: `/api/mcp/uploads/${TOKEN}` },
+    }
+
+    const result = scrubSentryEvent(event)
+
+    expect(result.extra?.["when"]).toBe(date)
+    expect(result.extra?.["instance"]).toBeInstanceOf(Fictional)
+    expect(result.request?.url).toBe("/api/mcp/uploads/[ticket]")
+  })
+})
+
+describe("scrubSentrySpan", () => {
+  it("removes the ticket from the name and the attributes of a span", () => {
+    const url = `https://www.example.com/api/mcp/uploads/${TOKEN}`
+    const span = {
+      trace_id: "t1",
+      span_id: "s1",
+      name: `PUT /api/mcp/uploads/${TOKEN}`,
+      start_timestamp: 1,
+      status: "ok" as const,
+      is_segment: true,
+      attributes: {
+        "url.full": url,
+        "http.target": `/api/mcp/uploads/${TOKEN}`,
+        "http.status_code": 200,
+      },
+    }
+
+    const result = scrubSentrySpan(span)
+
+    expect(JSON.stringify(result)).not.toContain(TOKEN)
+    expect(result.attributes["http.status_code"]).toBe(200)
   })
 })

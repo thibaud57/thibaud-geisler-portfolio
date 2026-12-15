@@ -1,4 +1,5 @@
 import "server-only"
+import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import {
@@ -10,6 +11,7 @@ import {
   Zone,
 } from "@/generated/prisma/browser"
 import type { Prisma } from "@/generated/prisma/client"
+import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { assertNever } from "@/lib/assert-never"
 import { COMPANY_LOGO_FOLDER, isCompanyLogoKey } from "@/lib/asset-keys"
@@ -35,18 +37,23 @@ import { SLUG_PATTERN } from "@/lib/schemas/slug"
 import {
   AGENT_WRITE,
   createCompany,
+  deleteCompany,
   invalidateCompanyCaches,
   updateCompany,
+  type CompanyDeleteError,
+  type CompanyDeleted,
   type CompanyLogoError,
   type CompanyPatch,
   type CompanyWriteError,
   type OwnerLegalEntityError,
 } from "@/server/crm/companies"
 import { withDays } from "@/server/mcp/day-fields"
-import { defineEntity } from "@/server/mcp/entity-definition"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
+import { defineEntity, fileCascade, presentCascade } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import {
   byId,
+  deleteRecord,
   notFoundMessage,
   revalidateTagMax,
   toolError,
@@ -54,12 +61,15 @@ import {
   writeTexts,
 } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
+import type { Refusable } from "@/server/result"
 import {
   findCompaniesPage,
+  findCompanyDeletionFacts,
   findCompanyNames,
   findCompanyWithLinks,
 } from "@/server/queries/companies"
 
+import { companyLinksRefusal, companyRefusal, OWNER_COMPANY_REFUSAL } from "../delete-refusals"
 import { withMonth, withSignalFacts, ZONED_DAY } from "../day-fields"
 import { details, detailsErrorMessage, notes } from "../fields"
 import { rolesOf } from "../person-ref"
@@ -296,6 +306,11 @@ const updateSchema = updateSchemaOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  companyIdSchema.describe("Id of the company to delete. Get it from crm_search first."),
+)
+
 type UpdateInput = z.output<typeof updateSchema>
 
 const INTERACTION_DAYS = ["lastInteractionAt"] as const
@@ -377,6 +392,35 @@ export function refreshCompanyCaches(): void {
   invalidateCompanyCaches(revalidateTagMax)
 }
 
+// Un logo posé s'affiche dans l'écran des assets de l'admin et, sous le tag projects, sur les pages publiques.
+export function refreshCompanyLogoCaches(): void {
+  revalidatePath(ADMIN_ASSETS_PATH)
+  refreshCompanyCaches()
+}
+
+function companyDeleteErrorMessage(error: Refusable<CompanyDeleteError>): string {
+  switch (error.code) {
+    case "company_is_owner":
+      return OWNER_COMPANY_REFUSAL
+    case "company_in_use":
+      // Sans cause lisible, une donnée de mission (absente de develop) retient l'entreprise.
+      return (
+        companyLinksRefusal({ persons: [], ...error }) ??
+        "This company is still referenced by other records. Detach them in the admin, then call crm_delete again."
+      )
+    default:
+      return assertNever(error)
+  }
+}
+
+const companyCascade = ({ signalIds, jobRunIds, legalEntityId, removedFiles }: CompanyDeleted) =>
+  presentCascade([
+    { entity: "signal", ids: signalIds },
+    { entity: "job-run", ids: jobRunIds },
+    { entity: "legal-entity", ids: legalEntityId === null ? [] : [legalEntityId] },
+    ...fileCascade(removedFiles),
+  ])
+
 const LEGAL_ENTITY_WITH_SECTION_MESSAGE =
   "fields.legalEntity and detailsSection cannot be sent in the same call. Call crm_update once with fields.legalEntity, then once with detailsSection."
 
@@ -395,6 +439,8 @@ export const companyEntity = defineEntity({
       "For a company, slug, name and types are required, and the Details get the standard section template unless you send your own. The optional legalEntity is written whole (name and address required).",
     update:
       "For a company, legalEntity is written whole (name and address required): another field left out stays unchanged, null clears it. It cannot be sent with detailsSection: make two calls.",
+    delete:
+      "A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -483,4 +529,22 @@ export const companyEntity = defineEntity({
           logged: ({ id, slug }) => ({ id, slug }),
           rendered: byId.rendered,
         }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "company",
+      id,
+      label,
+      current: async () => {
+        const facts = await findCompanyDeletionFacts(id)
+        return facts && { label: facts.label, refusal: companyRefusal(facts) }
+      },
+      run: () => deleteCompany(id),
+      ctx,
+      texts: WRITES.delete,
+      errorMessage: companyDeleteErrorMessage,
+      invalidate: refreshCompanyLogoCaches,
+      cascade: companyCascade,
+    }),
 })

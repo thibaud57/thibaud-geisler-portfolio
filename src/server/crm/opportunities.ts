@@ -17,7 +17,7 @@ import {
 import { findOptedOutAt } from "./person-guards"
 import { hasMissionData } from "@/server/missions/mission-data"
 import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export type OpportunityWriteData = OpportunityInput
 
@@ -232,4 +232,37 @@ export async function updateOpportunity(
     }
     throw err
   }
+}
+
+export interface OpportunityDeleted {
+  readonly id: OpportunityId
+  readonly title: string
+  readonly interviewIds: readonly string[]
+}
+
+export type OpportunityDeleteError = NotFound | { code: "has_mission_data" }
+
+// Les entretiens de l'opportunité partent avec elle (cascade) : leurs identifiants sont lus sous le verrou, que la création d'un entretien (sa clé étrangère) attend aussi, donc la liste rendue est celle qui disparaît.
+// Les phases et les CRA de la mission la retiennent : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet.
+export function deleteOpportunity(
+  id: OpportunityId,
+): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> {
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> => {
+      await lockRow(tx, "Opportunity", id)
+      const found = await tx.opportunity.findUnique({
+        where: { id },
+        select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
+      })
+      if (found === null) return fail({ code: "not_found" })
+      if (await hasMissionData(tx, id)) return fail({ code: "has_mission_data" })
+
+      await tx.opportunity.delete({ where: { id } })
+      return ok({
+        id,
+        title: found.title,
+        interviewIds: found.interviews.map((interview) => interview.id),
+      })
+    },
+  )
 }

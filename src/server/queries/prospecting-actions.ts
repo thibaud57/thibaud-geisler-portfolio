@@ -70,6 +70,22 @@ export async function findProspectingActionByIdForAdmin(
   return row && withVersion(row)
 }
 
+export interface ProspectingActionDeletionFacts {
+  readonly title: string
+  readonly optedOut: boolean
+}
+
+// Titre et opposition de la personne : ce que le refus d'un agent lit à l'appel.
+export async function findProspectingActionDeletionFacts(
+  id: string,
+): Promise<ProspectingActionDeletionFacts | null> {
+  const row = await prisma.prospectingAction.findUnique({
+    where: { id },
+    select: { title: true, person: { select: { optedOutAt: true } } },
+  })
+  return row && { title: row.title, optedOut: row.person.optedOutAt !== null }
+}
+
 // Titre et nom du lead suffisent à la recherche des outils.
 export async function findProspectingActionSearchRows() {
   return prisma.prospectingAction.findMany({

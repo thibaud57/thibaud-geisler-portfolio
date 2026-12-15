@@ -9,7 +9,15 @@ import type { LeadInput } from "@/lib/schemas/lead"
 import { isPrismaError, rowExists, violatedConstraint } from "@/lib/server-utils"
 
 import type { DetailsSection } from "./details-section"
-import { assertNewIdentity, readRoleVersion, type IdentityField } from "./person-guards"
+import { personRoleDeleted, readPersonCascade, type PersonRoleDeleted } from "./person-delete"
+import {
+  assertNewIdentity,
+  assertOptOutOver,
+  deletePersonIfRoleless,
+  PersonRetentionLockedError,
+  readRoleVersion,
+  type IdentityField,
+} from "./person-guards"
 import {
   guardFailure,
   updatePersonFields,
@@ -18,7 +26,7 @@ import {
   type PersonWriteError,
 } from "./person-write"
 import { checkRecordVersion } from "@/server/record-version"
-import { ok, type DomainResult } from "@/server/result"
+import { fail, ok, type DomainResult } from "@/server/result"
 
 export type LeadWriteData = LeadInput
 
@@ -150,4 +158,33 @@ export function updateLead(
     writeFailure,
     () => rowExists(prisma.lead, { personId }),
   )
+}
+
+export type LeadDeleteError = { code: "not_found" } | { code: "opted_out_locked"; until: Date }
+
+// Le lead part avec les signaux de la personne ; la personne part avec lui quand elle n'a pas d'autre rôle. Le lead lu sous le verrou de la personne : un concurrent qui l'a supprimé avant rend `not_found`.
+export async function deleteLead(
+  personId: PersonId,
+): Promise<DomainResult<PersonRoleDeleted, LeadDeleteError>> {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await assertOptOutOver(tx, personId)
+      if (
+        (await tx.lead.findUnique({ where: { personId }, select: { personId: true } })) === null
+      ) {
+        return fail({ code: "not_found" as const })
+      }
+      const cascade = await readPersonCascade(tx, personId)
+
+      await tx.lead.delete({ where: { personId } })
+      await tx.signal.deleteMany({ where: { personId } })
+      const { count } = await deletePersonIfRoleless(tx, personId)
+      return ok(personRoleDeleted(personId, count > 0, cascade, cascade.signalIds))
+    })
+  } catch (err) {
+    if (err instanceof PersonRetentionLockedError) {
+      return fail({ code: "opted_out_locked", until: err.until })
+    }
+    throw err
+  }
 }

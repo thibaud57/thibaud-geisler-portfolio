@@ -1,8 +1,14 @@
 "use client"
 
 import { ConfirmDeleteDialog } from "@/components/features/admin/form/ConfirmDeleteDialog"
-import { companyLinksLabel } from "@/lib/crm/companies"
+import type { DeleteOutcome } from "@/lib/admin/delete-outcome"
+import {
+  companyDeletionDenial,
+  companyInUseReason,
+  OWNER_COMPANY_DENIAL,
+} from "@/lib/crm/companies"
 import { deleteCompany } from "@/server/actions/companies"
+import type { CompanyDeleteState } from "@/server/actions/companies.types"
 import type { AdminCompany } from "@/server/queries/companies"
 
 interface Props {
@@ -10,23 +16,20 @@ interface Props {
 }
 
 export function DeleteCompanyDialog({ company }: Props) {
-  const opportunityCount =
-    company._count.opportunitiesAsIntermediary + company._count.opportunitiesAsClient
-  const links = companyLinksLabel(company._count.clientMetas, opportunityCount)
-
   return (
     <ConfirmDeleteDialog
       name={company.name}
       description="Ses signaux sont supprimés avec elle."
-      denied={
-        links ? `Cette entreprise est rattachée à ${links} et ne peut pas être supprimée.` : null
-      }
+      denied={companyDeletionDenial(company)}
       successMessage="Entreprise supprimée"
-      onDelete={() => deleteCompany(company.id)}
-      denials={{
-        company_in_use:
-          "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée.",
+      onDelete={async (): Promise<DeleteOutcome | CompanyDeleteState> => {
+        const state = await deleteCompany(company.id)
+        // Le refus nomme ses causes : la raison se compose depuis l'état, pas depuis une table fixe.
+        return state.message === "company_in_use"
+          ? { status: "denied", reason: companyInUseReason(state) }
+          : state
       }}
+      denials={{ company_is_owner: OWNER_COMPANY_DENIAL }}
     />
   )
 }

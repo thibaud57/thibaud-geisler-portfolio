@@ -1,7 +1,12 @@
 import * as Sentry from "@sentry/nextjs"
 
 import { env } from "@/env"
-import { SENTRY_DATA_COLLECTION, scrubSentryEvent, scrubSentryLog } from "@/lib/sentry-scrub"
+import {
+  SENTRY_DATA_COLLECTION,
+  scrubSentryEvent,
+  scrubSentryLog,
+  scrubSentrySpan,
+} from "@/lib/sentry-scrub"
 
 Sentry.init({
   dsn: env.NEXT_PUBLIC_SENTRY_DSN,
@@ -14,5 +19,6 @@ Sentry.init({
     }),
   ],
   beforeSend: scrubSentryEvent,
+  beforeSendSpan: scrubSentrySpan,
   beforeSendLog: scrubSentryLog,
 })

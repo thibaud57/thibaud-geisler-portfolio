@@ -2,6 +2,8 @@ import * as Sentry from "@sentry/nextjs"
 import type { Logger } from "pino"
 import type { Instrumentation } from "next"
 
+import { redactUploadTicket } from "./lib/sentry-scrub"
+
 let unhandledErrorLogger: Logger | undefined
 
 export async function register() {
@@ -29,7 +31,9 @@ function logUnhandledError(err: unknown, path: string) {
   unhandledErrorLogger.error({ err, event: "request:unhandled_error", path })
 }
 
+// Le chemin de la route de dépôt porte le jeton à usage unique : il ne sort ni en log ni vers Sentry.
 export const onRequestError: Instrumentation.onRequestError = (error, request, context) => {
-  Sentry.captureRequestError(error, request, context)
-  logUnhandledError(error, request.path)
+  const safeRequest = { ...request, path: redactUploadTicket(request.path) }
+  Sentry.captureRequestError(error, safeRequest, context)
+  logUnhandledError(error, safeRequest.path)
 }

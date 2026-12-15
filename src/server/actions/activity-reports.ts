@@ -213,14 +213,13 @@ export async function deleteActivityReportAction(id: string): Promise<DeleteStat
 
   const parsedId = activityReportIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     actionName: "deleteActivityReport",
     events: { success: "activity_report:deleted", failure: "activity_report:delete_failed" },
     successLogFields: { id },
     exists: () => rowExists(prisma.activityReport, { id }),
     destroy: () =>
       parsedId.success ? deleteActivityReport(parsedId.data) : Promise.resolve(ok(true)),
-    onRefusal: assertNever,
     invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
@@ -307,7 +306,7 @@ export async function removeActivityReportDocumentAction(id: string): Promise<De
 
   const parsedId = activityReportDocumentIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     actionName: "removeActivityReportDocument",
     events: {
       success: "activity_report_document:removed",
@@ -317,7 +316,6 @@ export async function removeActivityReportDocumentAction(id: string): Promise<De
     exists: () => rowExists(prisma.activityReportDocument, { id }),
     destroy: () =>
       parsedId.success ? removeActivityReportDocument(parsedId.data) : Promise.resolve(ok(true)),
-    onRefusal: assertNever,
     invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),

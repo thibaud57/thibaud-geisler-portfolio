@@ -10,14 +10,32 @@ import {
   type QualificationField,
 } from "@/lib/crm/lead-qualification"
 import { leadDisplayStatus } from "@/lib/crm/lead-display-status"
-import { personIdSchema } from "@/lib/ids"
-import { createLead, updateLead, type LeadPatch } from "@/server/crm/leads"
+import { personIdSchema, type PersonId } from "@/lib/ids"
+import { zonedIsoDay } from "@/lib/date-time"
+import {
+  createLead,
+  deleteLead,
+  updateLead,
+  type LeadDeleteError,
+  type LeadPatch,
+} from "@/server/crm/leads"
+import { revalidatePersonLists } from "@/server/crm/person-guards"
 import { withDays } from "@/server/mcp/day-fields"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
+import { deleteRecord } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
-import { findLeadByIdForAdmin, findLeadPerson, findLeadsPage } from "@/server/queries/leads"
+import type { Refusable } from "@/server/result"
+import {
+  findLeadByIdForAdmin,
+  findLeadDeletionFacts,
+  findLeadPerson,
+  findLeadsPage,
+  findRetentionOverLeadIds,
+} from "@/server/queries/leads"
 
+import { leadRefusal } from "../delete-refusals"
 import { withMonth, withSignalFacts, ZONED_DAY } from "../day-fields"
 import {
   newPersonShape,
@@ -29,7 +47,7 @@ import {
 } from "../person-fields"
 import { personRef, rolesOf } from "../person-ref"
 import { searchPersons } from "../person-search"
-import { personWrites, writePerson } from "../person-write-tool"
+import { personCascade, personWrites, writePerson } from "../person-write-tool"
 
 const entityField = z.literal("lead").describe('Type of CRM record: always "lead" here.')
 
@@ -103,6 +121,12 @@ const leadFilterSchema = z
     origin: z.enum(LeadOrigin).optional().describe("Only this origin."),
     interest: z.enum(LeadInterest).optional().describe("Only this level of interest."),
     channel: z.enum(LeadChannel).optional().describe("Only this channel."),
+    retentionOver: z
+      .literal(true)
+      .optional()
+      .describe(
+        "true: only the leads whose retention period is over (three years since the last contact, or since the creation when none), the ones the register requires to purge. Checked at the time of the call. Leave it out to list every lead.",
+      ),
     ...personFilterShape("leads"),
   })
   .describe("Filters, combined with AND.")
@@ -121,15 +145,31 @@ const updateSchema = updateSchemaOf(
   updateFieldsSchema,
 )
 
-function toWhere(filters: z.output<typeof querySchema>["filters"]): Prisma.LeadWhereInput {
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  personIdSchema.describe("Id of the lead to delete. Get it from crm_search first."),
+)
+
+// La conservation n'a pas d'équivalent SQL : les identifiants des leads échus arrivent calculés, `total` et la pagination s'appliquent après.
+function toWhere(
+  filters: z.output<typeof querySchema>["filters"],
+  retentionOverIds: readonly PersonId[] | undefined,
+): Prisma.LeadWhereInput {
   return {
     status: filters?.status,
     origin: filters?.origin,
     interest: filters?.interest,
     channel: filters?.channel,
-    person: personFilterWhere(filters),
+    person: {
+      ...personFilterWhere(filters),
+      id: retentionOverIds && { in: [...retentionOverIds] },
+    },
   }
 }
+
+// Un seul code restant : `until` n'existe que sur lui, un code ajouté au domaine casse cette destructuration au typage.
+const leadDeleteErrorMessage = ({ until }: Refusable<LeadDeleteError>): string =>
+  `This person opted out of prospecting: the record stays until ${zonedIsoDay(until)}, the end of the three years of the opt-out list.`
 
 const WRITES = personWrites("lead")
 
@@ -140,6 +180,8 @@ export const leadEntity = defineEntity({
     create:
       "For a lead, only name and origin are required; the score is computed by the app from budgetPoints, needPoints, authorityPoints and fitPoints.",
     queryRow: "for a lead its score",
+    delete:
+      'A lead is named by its name, or "Opposée à la prospection" for a person who opted out (they have no name). Until the end of its retention (three years after the last contact, or after the opt-out) a lead is refused when it is PERDU or HORS_ICP, has prospecting actions or interviews, brought an opportunity or opted out: the answer gives the end day and the tool that detaches each cause. Once the retention is over none of these refusals applies: the lead goes with its signals, and its person with its prospecting actions unless it is also a contact. The interviews stay: the person is only removed from the interviews it attended.',
   },
   search: (query) => searchPersons("lead", query),
   async fetch(id) {
@@ -170,13 +212,17 @@ export const leadEntity = defineEntity({
     }
   },
   querySchema,
-  query: ({ filters, sort, order, limit, offset }) =>
-    findLeadsPage({
-      where: toWhere(filters),
+  async query({ filters, sort, order, limit, offset }) {
+    const retentionOverIds = filters?.retentionOver
+      ? await findRetentionOverLeadIds(new Date())
+      : undefined
+    return findLeadsPage({
+      where: toWhere(filters, retentionOverIds),
       orderBy: personOrderBy(sort, order),
       take: limit,
       skip: offset,
-    }),
+    })
+  },
   createSchema,
   create: ({ data }, ctx) =>
     writePerson(
@@ -196,4 +242,23 @@ export const leadEntity = defineEntity({
       personId: input.id,
     })
   },
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "lead",
+      id,
+      label,
+      // Lu au moment de l'appel : la conservation peut échoir entre `crm_query` et `crm_delete`.
+      current: async () => {
+        const facts = await findLeadDeletionFacts(id, new Date())
+        return facts && { label: facts.label, refusal: leadRefusal(facts) }
+      },
+      run: () => deleteLead(id),
+      ctx,
+      texts: WRITES.delete,
+      errorMessage: leadDeleteErrorMessage,
+      invalidate: revalidatePersonLists,
+      cascade: personCascade,
+    }),
 })

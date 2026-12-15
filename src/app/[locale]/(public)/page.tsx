@@ -9,7 +9,7 @@ import { JsonLd } from "@/components/seo/json-ld"
 import { MotionItem } from "@/components/ui/motion-item"
 import { socialSameAs } from "@/config/social-links"
 import { setupLocalePage } from "@/i18n/locale-guard"
-import { buildAssetUrl } from "@/lib/assets"
+import { buildAssetUrl, FIXED_ASSETS } from "@/lib/assets"
 import { indexable } from "@/config/indexing"
 import { buildPageMetadata, resolveParentOgImages, setupLocaleMetadata, siteUrl } from "@/lib/seo"
 import { buildWebSiteGraph } from "@/lib/seo/json-ld"
@@ -50,7 +50,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     person: {
       name: "Thibaud Geisler",
       jobTitle: tMeta("jobTitle"),
-      image: `${siteUrl}${buildAssetUrl("branding/portrait.jpg")}`,
+      image: `${siteUrl}${buildAssetUrl(FIXED_ASSETS.portrait)}`,
       sameAs: socialSameAs,
     },
   })

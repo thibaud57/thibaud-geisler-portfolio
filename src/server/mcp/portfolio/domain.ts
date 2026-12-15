@@ -1,6 +1,8 @@
 import "server-only"
 
+import { deleteTextOf } from "@/server/mcp/delete-text"
 import { docsOf, INSTANTS, type McpDomainConfig } from "@/server/mcp/domain-tools"
+import { uploadTextOf } from "@/server/mcp/upload-text"
 
 import { PORTFOLIO_ENTITIES, PORTFOLIO_ENTITY_BY_NAME, type PortfolioEntity } from "./registry"
 
@@ -31,5 +33,15 @@ export const portfolioDomain: McpDomainConfig<PortfolioEntity> = {
     query: { title: "List portfolio records with filters", description: QUERY_DESCRIPTION },
     create: { title: "Create a portfolio record", description: CREATE_DESCRIPTION },
     update: { title: "Update a portfolio record", description: UPDATE_DESCRIPTION },
+    delete: deleteTextOf({
+      prefix: "portfolio",
+      recordNoun: "portfolio record",
+      entities: PORTFOLIO_ENTITIES,
+    }),
+    upload: uploadTextOf({
+      prefix: "portfolio",
+      subject: "the portfolio",
+      acceptedTypes: "png, jpeg, webp or pdf",
+    }),
   },
 }

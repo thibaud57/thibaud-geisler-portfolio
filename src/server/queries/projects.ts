@@ -98,6 +98,16 @@ export function findProjectSearchRows() {
   })
 }
 
+// Dossier R2 d'un projet : son type et son slug suffisent à construire la clé de ses fichiers.
+export function findProjectAssetFolder(id: string) {
+  return prisma.project.findUnique({ where: { id }, select: { slug: true, type: true } })
+}
+
+// Lecture étroite de la suppression : le libellé et le statut suffisent à comparer et à refuser.
+export function findProjectDeleteState(id: string) {
+  return prisma.project.findUnique({ where: { id }, select: { titleFr: true, status: true } })
+}
+
 // L'entreprise cliente sort par sa seule référence (id, nom, logo), jamais une autre donnée du CRM.
 export function findProjectForTool(id: string) {
   return prisma.project.findUnique({

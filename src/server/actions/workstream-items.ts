@@ -213,7 +213,7 @@ export async function deleteTaskAction(id: string): Promise<DeleteState> {
 
   const parsedId = workstreamTaskIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteTask",
     events: { success: "workstream_task:deleted", failure: "workstream_task:delete_failed" },
@@ -393,7 +393,7 @@ export async function deleteDeliverableAction(id: string): Promise<DeleteState> 
 
   const parsedId = workstreamDeliverableIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteDeliverable",
     events: {
@@ -565,7 +565,7 @@ export async function deleteOpenPointAction(id: string): Promise<DeleteState> {
 
   const parsedId = workstreamOpenPointIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteOpenPoint",
     events: {
@@ -663,7 +663,7 @@ export async function deleteNoteAction(id: string): Promise<DeleteState> {
 
   const parsedId = workstreamNoteIdSchema.safeParse(id)
 
-  return deleteEntity<DeleteState, { code: "not_found" }>({
+  return deleteEntity<DeleteState>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteNote",
     events: { success: "workstream_note:deleted", failure: "workstream_note:delete_failed" },

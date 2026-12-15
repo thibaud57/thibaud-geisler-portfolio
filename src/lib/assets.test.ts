@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { assetKeyMatchesQuery, buildAssetUrl } from "./assets"
+import { isHardcodedAssetKey } from "./asset-keys"
+import { assetKeyMatchesQuery, buildAssetUrl, buildCvUrl, FIXED_ASSETS } from "./assets"
 
 describe("buildAssetUrl", () => {
   it("serves a company logo through the public route despite its admin bucket", () => {
@@ -38,5 +39,31 @@ describe("assetKeyMatchesQuery", () => {
     const result = assetKeyMatchesQuery(key, "logo.png")
 
     expect(result).toBe(false)
+  })
+})
+
+describe("FIXED_ASSETS", () => {
+  it("names the seven files the site cites, all under the folders served without a name change", () => {
+    const keys = Object.values(FIXED_ASSETS)
+
+    expect(Object.keys(FIXED_ASSETS)).toEqual([
+      "cv-fr",
+      "cv-en",
+      "portrait",
+      "logo-light",
+      "logo-dark",
+      "favicon-light",
+      "favicon-dark",
+    ])
+    expect(keys.filter((key) => !isHardcodedAssetKey(key))).toEqual([])
+  })
+
+  it.each([
+    ["fr", FIXED_ASSETS["cv-fr"]],
+    ["en", FIXED_ASSETS["cv-en"]],
+  ] as const)("serves the %s CV from its fixed key", (locale, key) => {
+    const url = buildCvUrl(locale)
+
+    expect(url).toBe(`/api/assets/${key}`)
   })
 })

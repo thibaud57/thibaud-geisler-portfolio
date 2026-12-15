@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest"
 
 import {
+  companyDeletionCauses,
+  companyDeletionDenial,
+  OWNER_COMPANY_DENIAL,
+  companyInUseReason,
   companyLinksLabel,
   countClientProjects,
   hasAcceptedOpportunity,
@@ -91,5 +95,104 @@ describe("companyLinksLabel", () => {
     const label = companyLinksLabel(projects, opportunities)
 
     expect(label).toBe(expected)
+  })
+})
+
+describe("companyInUseReason", () => {
+  it("names each opportunity with its role and each project", () => {
+    const reason = companyInUseReason({
+      opportunities: [
+        { title: "Plateforme data", role: "client" },
+        { title: "Refonte portail", role: "intermediary" },
+      ],
+      projects: [{ titleFr: "Alpha" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 1 projet et 2 opportunités et ne peut pas être supprimée. Opportunités : Plateforme data (Client final), Refonte portail (ESN). Projets : Alpha.",
+    )
+  })
+
+  it("falls back to a generic sentence when no cause could be read", () => {
+    const reason = companyInUseReason({ opportunities: [], projects: [] })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée.",
+    )
+  })
+})
+
+describe("companyDeletionCauses", () => {
+  it("lists the client opportunities then the intermediary ones, each by title, and the projects by slug", () => {
+    const links = {
+      client: [{ title: "Plateforme data" }, { title: "Audit" }],
+      intermediary: [{ title: "Refonte portail" }, { title: "Migration" }],
+      projects: [{ slug: "beta" }, { slug: "alpha" }],
+    }
+
+    const causes = companyDeletionCauses(links)
+
+    expect(causes).toEqual({
+      opportunities: [
+        { title: "Audit", role: "client" },
+        { title: "Plateforme data", role: "client" },
+        { title: "Migration", role: "intermediary" },
+        { title: "Refonte portail", role: "intermediary" },
+      ],
+      projects: [{ slug: "alpha" }, { slug: "beta" }],
+    })
+  })
+})
+
+describe("companyDeletionDenial", () => {
+  it("lists the opportunities by role and the projects, in the wording of the late refusal", () => {
+    const company = {
+      types: ["CLIENT_FINAL" as const],
+      opportunitiesAsClient: [{ title: "Plateforme data" }],
+      opportunitiesAsIntermediary: [{ title: "Refonte portail" }],
+      linkedProjects: [{ slug: "alpha", titleFr: "Alpha" }],
+    }
+
+    const denial = companyDeletionDenial(company)
+
+    expect(denial).toBe(
+      companyInUseReason({
+        opportunities: [
+          { title: "Plateforme data", role: "client" },
+          { title: "Refonte portail", role: "intermediary" },
+        ],
+        projects: [{ titleFr: "Alpha" }],
+      }),
+    )
+    expect(denial).toContain(
+      "Plateforme data (Client final), Refonte portail (ESN). Projets : Alpha.",
+    )
+  })
+
+  it("allows the deletion of a company nothing holds", () => {
+    const company = {
+      types: ["CLIENT_FINAL" as const],
+      opportunitiesAsClient: [],
+      opportunitiesAsIntermediary: [],
+      linkedProjects: [],
+    }
+
+    const denial = companyDeletionDenial(company)
+
+    expect(denial).toBeNull()
+  })
+
+  it("denies the company of the owner ahead of the click, whatever holds it", () => {
+    const company = {
+      types: ["CLIENT_FINAL" as const, "MA_SOCIETE" as const],
+      opportunitiesAsClient: [{ title: "Plateforme data" }],
+      opportunitiesAsIntermediary: [],
+      linkedProjects: [],
+    }
+
+    const denial = companyDeletionDenial(company)
+
+    expect(denial).toBe(OWNER_COMPANY_DENIAL)
+    expect(denial).toBe("Ta propre entreprise ne se supprime pas.")
   })
 })

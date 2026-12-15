@@ -6,20 +6,19 @@ import { assertNever } from "@/lib/assert-never"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { companyIdSchema, contractDocumentIdSchema, type ContractDocumentId } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import {
   contractDocumentInputSchema,
   type ContractDocumentInput,
 } from "@/lib/schemas/contract-document"
-import { rowExists, stringField } from "@/lib/server-utils"
+import { stringField } from "@/lib/server-utils"
 import {
   createContractDocument,
   deleteContractDocument,
   updateContractDocument,
   type ContractDocumentError,
 } from "@/server/missions/contract-documents"
-import { ok, type DomainResult } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
@@ -168,16 +167,18 @@ export async function deleteContractDocumentAction(
 ): Promise<DeleteState<"document_in_use">> {
   await getCurrentUser()
 
-  const parsedId = contractDocumentIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState<"document_in_use">, { code: "not_found" | "document_in_use" }>({
+  return deleteEntity<
+    DeleteState<"document_in_use">,
+    ContractDocumentId,
+    { code: "not_found" | "document_in_use" }
+  >({
     actionName: "deleteContractDocument",
     events: { success: "contract_document:deleted", failure: "contract_document:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.contractDocument, { id }),
-    destroy: () =>
-      parsedId.success ? deleteContractDocument(parsedId.data) : Promise.resolve(ok(true)),
-    onRefusal: () => ({ ok: false, message: "document_in_use" }),
+    rawId: id,
+    idSchema: contractDocumentIdSchema,
+    successLogFields: (documentId) => ({ id: documentId }),
+    run: deleteContractDocument,
+    refuse: () => ({ ok: false, message: "document_in_use" }),
     invalidateCaches: invalidateMissionCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),

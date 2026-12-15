@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 
 import { DownloadCvButton } from "@/components/features/public/about/DownloadCvButton"
 import { LeadParagraph } from "@/components/ui/lead-paragraph"
-import { buildAssetUrl } from "@/lib/assets"
+import { buildAssetUrl, FIXED_ASSETS } from "@/lib/assets"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -21,7 +21,7 @@ export async function AboutHero({ locale, className, children }: Props) {
     <section className={cn("grid gap-6 lg:grid-cols-2 lg:items-center lg:px-4", className)}>
       <div className="order-1 mx-auto flex w-full max-w-sm flex-col gap-4 lg:order-2 lg:mx-0 lg:max-w-md lg:justify-self-end">
         <Image
-          src={buildAssetUrl("branding/portrait.jpg")}
+          src={buildAssetUrl(FIXED_ASSETS.portrait)}
           alt={t("portraitAlt")}
           width={480}
           height={480}

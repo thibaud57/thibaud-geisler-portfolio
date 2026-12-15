@@ -6,16 +6,15 @@ import { assertNever } from "@/lib/assert-never"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { missionPhaseIdSchema, opportunityIdSchema, type MissionPhaseId } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import { phaseFormSchema, type PhaseFormInput } from "@/lib/schemas/mission-phase"
-import { rowExists, stringField } from "@/lib/server-utils"
+import { stringField } from "@/lib/server-utils"
 import { deleteMissionPhase } from "@/server/missions/phases"
 import {
   savePhaseWithDocument,
   type PhaseTarget,
   type PhaseWithDocumentError,
 } from "@/server/missions/phase-with-document"
-import { ok, type DomainResult } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
 import { invalidateActiveClientCaches } from "./_support/mission-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
@@ -237,19 +236,18 @@ export async function deleteMissionPhaseAction(
 ): Promise<DeleteState<"has_activity_reports">> {
   await getCurrentUser()
 
-  const parsedId = missionPhaseIdSchema.safeParse(id)
-
   return deleteEntity<
     DeleteState<"has_activity_reports">,
+    MissionPhaseId,
     { code: "not_found" | "has_activity_reports" }
   >({
     actionName: "deleteMissionPhase",
     events: { success: "mission_phase:deleted", failure: "mission_phase:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.missionPhase, { id }),
-    destroy: () =>
-      parsedId.success ? deleteMissionPhase(parsedId.data) : Promise.resolve(ok(true)),
-    onRefusal: () => ({ ok: false, message: "has_activity_reports" }),
+    rawId: id,
+    idSchema: missionPhaseIdSchema,
+    successLogFields: (phaseId) => ({ id: phaseId }),
+    run: deleteMissionPhase,
+    refuse: () => ({ ok: false, message: "has_activity_reports" }),
     invalidateCaches: invalidateActiveClientCaches,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),

@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", async () => {
   const { mockPrismaClient } = await import("@/testing/prisma-mock")
   return {
     prisma: mockPrismaClient({
-      tag: { update: vi.fn(), delete: vi.fn(), count: vi.fn(), findMany: vi.fn() },
+      tag: { update: vi.fn(), count: vi.fn(), findMany: vi.fn() },
     }),
   }
 })
@@ -18,16 +18,21 @@ vi.mock("@/server/portfolio/tags", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/portfolio/tags")>()),
   createTag: vi.fn(),
   updateTag: vi.fn(),
+  deleteTag: vi.fn(),
 }))
 
 import { revalidatePath, updateTag as updateCacheTag } from "next/cache"
 import { ADMIN_TAGS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { tagIdSchema } from "@/lib/ids"
-import { constraintViolation, objectMatch } from "@/testing/matchers"
+import { projectIdSchema, tagIdSchema } from "@/lib/ids"
+import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
 import { fail, ok } from "@/server/result"
-import { createTag as createTagRecord, updateTag as updateTagRecord } from "@/server/portfolio/tags"
+import {
+  createTag as createTagRecord,
+  deleteTag as deleteTagRecord,
+  updateTag as updateTagRecord,
+} from "@/server/portfolio/tags"
 import { createTag, deleteTag, reorderTags, updateTag } from "./tags"
 import { initialTagFormState } from "./tags.types"
 
@@ -53,6 +58,13 @@ function buildFormData(overrides: Record<string, string> = {}): FormData {
 
 const TAG_ID = tagIdSchema.parse("tag-1")
 
+const PROJECT_CARRYING_TAG = {
+  id: projectIdSchema.parse("project-1"),
+  slug: "plateforme-data",
+  titleFr: "Plateforme data",
+  status: "DRAFT",
+} as const
+
 const expectTagsInvalidated = () => {
   expect(updateCacheTag).toHaveBeenCalledWith("tags")
   expect(updateCacheTag).toHaveBeenCalledWith("projects")
@@ -62,7 +74,7 @@ const expectTagsInvalidated = () => {
 beforeEach(() => {
   vi.mocked(prisma.tag.findMany).mockResolvedValue([] as never)
   vi.mocked(prisma.tag.update).mockResolvedValue({} as never)
-  vi.mocked(prisma.tag.delete).mockResolvedValue({ kind: "FRAMEWORK" } as never)
+  vi.mocked(deleteTagRecord).mockResolvedValue(ok({ id: TAG_ID, slug: "react", nameFr: "React" }))
   vi.mocked(createTagRecord).mockResolvedValue(ok({ id: TAG_ID, slug: "react" }))
   vi.mocked(updateTagRecord).mockResolvedValue(ok({ id: TAG_ID, slug: "react" }))
 })
@@ -198,6 +210,7 @@ describe("deleteTag", () => {
     const state = await deleteTag("tag-1")
 
     expect(state.ok).toBe(true)
+    expect(deleteTagRecord).toHaveBeenCalledWith("tag-1")
     expect(updateCacheTag).toHaveBeenCalledWith("tags")
     expect(updateCacheTag).toHaveBeenCalledWith("projects")
   })
@@ -208,47 +221,28 @@ describe("deleteTag", () => {
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_TAGS_PATH)
   })
 
-  it("renumbers the remaining category inside the same transaction after a deletion", async () => {
-    vi.mocked(prisma.tag.findMany).mockResolvedValue([
-      { id: "tag-1", displayOrder: 1 },
-      { id: "tag-2", displayOrder: 2 },
-      { id: "tag-3", displayOrder: 3 },
-    ] as never)
-
-    await deleteTag("tag-2")
-
-    expect(prisma.tag.update).toHaveBeenCalledExactlyOnceWith({
-      where: { id: "tag-3" },
-      data: { displayOrder: 2 },
-    })
-    expect(prisma.$transaction).toHaveBeenCalledTimes(1)
-  })
-
-  it("translates a foreign key violation into an explicit message without renumbering anything", async () => {
-    vi.mocked(prisma.tag.delete).mockRejectedValueOnce(
-      constraintViolation("P2003", "ProjectTag_tagId_fkey"),
+  it("answers tag_in_use without invalidating when projects carry the tag", async () => {
+    vi.mocked(deleteTagRecord).mockResolvedValueOnce(
+      fail({ code: "tag_in_use", projects: [PROJECT_CARRYING_TAG] }),
     )
 
     const state = await deleteTag("tag-1")
 
-    expect(state.ok).toBe(false)
-    expect(state.message).toBe("tag_in_use")
-    expect(prisma.tag.findMany).not.toHaveBeenCalled()
-    expect(prisma.tag.update).not.toHaveBeenCalled()
+    expect(state).toEqual({ ok: false, message: "tag_in_use" })
+    expect(updateCacheTag).not.toHaveBeenCalled()
   })
 
-  it("treats a tag already deleted elsewhere as deleted", async () => {
-    vi.mocked(prisma.tag.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.tag.count).mockResolvedValueOnce(0)
+  it("treats a tag already deleted elsewhere as deleted and invalidates the caches", async () => {
+    vi.mocked(deleteTagRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteTag("tag-1")
 
     expect(state.ok).toBe(true)
+    expectTagsInvalidated()
   })
 
-  it("answers unknown_error on a P2025 while the tag still exists", async () => {
-    vi.mocked(prisma.tag.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.tag.count).mockResolvedValueOnce(1)
+  it("answers unknown_error when the domain throws", async () => {
+    vi.mocked(deleteTagRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteTag("tag-1")
 
@@ -332,7 +326,7 @@ describe("session guard", () => {
   it.each([
     ["createTag", () => createTag(initialTagFormState, buildFormData()), createTagRecord],
     ["updateTag", () => updateTag("tag-1", initialTagFormState, buildFormData()), updateTagRecord],
-    ["deleteTag", () => deleteTag("tag-1"), prisma.tag.delete],
+    ["deleteTag", () => deleteTag("tag-1"), deleteTagRecord],
     ["reorderTags", () => reorderTags("FRAMEWORK", ["tag-1"]), prisma.tag.findMany],
   ])(
     "rejects a %s call without a session, before touching the domain or the database",

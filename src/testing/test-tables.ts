@@ -5,6 +5,7 @@ const TABLE_SCHEMAS = {
   Company: "freelance",
   Tag: "public",
   ProjectTag: "public",
+  McpUploadTicket: "public",
   DataProcessing: "public",
   Publisher: "public",
   LegalEntity: "public",

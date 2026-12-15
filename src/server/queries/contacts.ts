@@ -62,6 +62,38 @@ export async function findContactByIdForAdmin(personId: PersonId): Promise<Conta
   return row ? toContactRecord(row) : null
 }
 
+export interface ContactDeletionFacts {
+  readonly label: string
+  readonly interviewCount: number
+  readonly referredCount: number
+}
+
+// Un contact n'est jamais une personne opposée (l'opposition retire le rôle) : son nom existe toujours.
+export async function findContactDeletionFacts(
+  personId: PersonId,
+): Promise<ContactDeletionFacts | null> {
+  const contact = await prisma.contact.findUnique({
+    where: { personId },
+    select: {
+      person: {
+        select: {
+          name: true,
+          _count: { select: { interviews: true, referredOpportunities: true } },
+        },
+      },
+    },
+  })
+  if (contact === null) return null
+
+  const { name, _count } = contact.person
+  if (name === null) throw new Error(`Contact ${personId} has no name`)
+  return {
+    label: name,
+    interviewCount: _count.interviews,
+    referredCount: _count.referredOpportunities,
+  }
+}
+
 const contactRowSelect = {
   personId: true,
   types: true,

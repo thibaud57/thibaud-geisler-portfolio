@@ -11,7 +11,8 @@ import {
 } from "@/server/crm/person-guards"
 import type { PersonWriteError } from "@/server/crm/person-write"
 import type { DomainResult } from "@/server/result"
-import type { WriteContext } from "@/server/mcp/entity-definition"
+import type { PersonRoleDeleted } from "@/server/crm/person-delete"
+import { presentCascade, type CascadeItem, type WriteContext } from "@/server/mcp/entity-definition"
 import { writeRecord, writeTexts, type WriteTexts } from "@/server/mcp/results"
 
 import { detailsErrorMessage } from "./fields"
@@ -68,7 +69,11 @@ function personWriteErrorMessage(error: PersonWriteError): string {
   }
 }
 
-export function personWrites(role: PersonRole): { create: WriteTexts; update: WriteTexts } {
+export function personWrites(role: PersonRole): {
+  create: WriteTexts
+  update: WriteTexts
+  delete: WriteTexts
+} {
   return writeTexts(
     { prefix: "crm", key: role, noun: role, pronoun: "their" },
     "Call crm_search with their name or email to check whether the person was created before retrying.",
@@ -92,4 +97,20 @@ export function writePerson(
     logged: ({ personId }) => ({ personId }),
     rendered: ({ personId }) => ({ id: personId }),
   })
+}
+
+// Ce que la suppression d'un rôle a emporté : la personne n'apparaît que si elle n'avait pas d'autre rôle. Les entretiens listés restent : la personne en est seulement retirée.
+export function personCascade({
+  personId,
+  personRemoved,
+  signalIds,
+  actionIds,
+  interviewIds,
+}: PersonRoleDeleted): CascadeItem[] {
+  return presentCascade([
+    { entity: "person", ids: personRemoved ? [personId] : [] },
+    { entity: "signal", ids: signalIds },
+    { entity: "prospecting-action", ids: actionIds },
+    { entity: "interview", ids: interviewIds },
+  ])
 }

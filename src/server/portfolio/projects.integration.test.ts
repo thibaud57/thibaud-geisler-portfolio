@@ -1,6 +1,17 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
+vi.mock("@/lib/r2", () => ({
+  r2: { send: vi.fn() },
+  R2_BUCKET: "test-bucket",
+  adminR2: { send: vi.fn() },
+  R2_ADMIN_BUCKET: "test-admin-bucket",
+}))
 
 import { companyIdSchema, projectIdSchema, type CompanyId } from "@/lib/ids"
+import { logger } from "@/lib/logger"
+import { r2 } from "@/lib/r2"
+import { objectMatch } from "@/testing/matchers"
 import {
   companyIdOf,
   prisma,
@@ -16,7 +27,13 @@ import {
   stubNextTransactionCall,
 } from "@/testing/prisma"
 
-import { createProject, updateProject, type ProjectWriteData } from "./projects"
+import {
+  createProject,
+  deleteProject,
+  setProjectCover,
+  updateProject,
+  type ProjectWriteData,
+} from "./projects"
 
 function projectData(companyId: CompanyId, overrides: Partial<ProjectWriteData> = {}) {
   return {
@@ -64,6 +81,7 @@ let companyId: CompanyId
 beforeEach(async () => {
   await resetDatabase(["ClientMeta", "Company", "Project", "ProjectTag", "Tag"])
   companyId = companyIdOf(await seedCompany())
+  vi.mocked(r2.send).mockResolvedValue({} as never)
 })
 
 describe("createProject", () => {
@@ -317,6 +335,166 @@ describe("updateProject with an expected version", () => {
 
   it("answers not_found for a project deleted since the form opened", async () => {
     const result = await updateProject(UNKNOWN_PROJECT, {}, undefined, "2026-01-01T00:00:00.000Z")
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("deleteProject", () => {
+  const COVER = "projets/personal/alpha/cover.webp"
+  const OWN_SHOT = "projets/personal/alpha/shot-1.webp"
+  const SHARED_SHOT = "projets/personal/beta/shot-2.webp"
+
+  it("deletes a project of any status and renumbers the others", async () => {
+    await seedProject(companyId, { slug: "alpha", status: "DRAFT", displayOrder: 1 })
+    const beta = await seedProject(companyId, {
+      slug: "beta",
+      titleFr: "Bêta",
+      status: "PUBLISHED",
+      displayOrder: 2,
+    })
+    await seedProject(companyId, { slug: "gamma", status: "ARCHIVED", displayOrder: 3 })
+
+    const result = await deleteProject(projectIdOf(beta))
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: beta.id, slug: "beta", titleFr: "Bêta", status: "PUBLISHED", removedFiles: [] },
+    })
+    expect(await storedOrder()).toEqual({ slugs: ["alpha", "gamma"], orders: sequence(2) })
+  })
+
+  it("removes the files only the deleted project referenced", async () => {
+    const alpha = await seedProject(companyId, {
+      slug: "alpha",
+      coverFilename: COVER,
+      caseStudyMarkdownFr: `![](/api/assets/${OWN_SHOT}) et ![](/api/assets/${SHARED_SHOT})`,
+      displayOrder: 1,
+    })
+    await seedProject(companyId, {
+      slug: "beta",
+      caseStudyMarkdownEn: `![](/api/assets/${SHARED_SHOT})`,
+      displayOrder: 2,
+    })
+
+    const result = await deleteProject(projectIdOf(alpha))
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [COVER, OWN_SHOT] } })
+    expect(r2.send).toHaveBeenCalledTimes(2)
+    expect(r2.send).toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-bucket", Key: COVER } }),
+    )
+    expect(r2.send).toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-bucket", Key: OWN_SHOT } }),
+    )
+  })
+
+  it("keeps the deletion when R2 refuses a file", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: COVER })
+    const failure = new Error("R2 unavailable")
+    vi.mocked(r2.send).mockRejectedValueOnce(failure)
+
+    const result = await deleteProject(projectIdOf(alpha))
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(await prisma.project.count({ where: { id: alpha.id } })).toBe(0)
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "asset:orphan_delete_failed",
+        key: COVER,
+        err: failure,
+      }),
+    )
+  })
+
+  it("never deletes a stored cover key that is not a strict asset key", async () => {
+    const traversal = "projets/client/../../branding/portrait.jpg"
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: traversal })
+
+    const result = await deleteProject(projectIdOf(alpha))
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(await prisma.project.count({ where: { id: alpha.id } })).toBe(0)
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("keeps the deletion when the references cannot be loaded afterwards", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: COVER })
+    const failure = new Error("references unavailable")
+    vi.spyOn(prisma.company, "findMany").mockRejectedValueOnce(failure)
+
+    const result = await deleteProject(projectIdOf(alpha))
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(await prisma.project.count({ where: { id: alpha.id } })).toBe(0)
+    expect(r2.send).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ event: "asset:orphan_delete_failed", err: failure }),
+    )
+  })
+
+  it("returns not_found for an unknown id", async () => {
+    const result = await deleteProject(UNKNOWN_PROJECT)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+})
+
+describe("setProjectCover", () => {
+  const OLD_COVER = "projets/personal/alpha/cover-aaaaaaaaaaaa.webp"
+  const NEW_COVER = "projets/personal/alpha/cover-bbbbbbbbbbbb.jpg"
+
+  it("points the project at the new cover and removes the old one when no record references it", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: OLD_COVER })
+
+    const result = await setProjectCover(projectIdOf(alpha), NEW_COVER)
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: alpha.id, slug: "alpha", removedFiles: [OLD_COVER] },
+    })
+    expect((await projectBySlug("alpha")).coverFilename).toBe(NEW_COVER)
+    expect(r2.send).toHaveBeenCalledWith(
+      objectMatch({ input: { Bucket: "test-bucket", Key: OLD_COVER } }),
+    )
+  })
+
+  it("keeps the old cover another project still references", async () => {
+    const alpha = await seedProject(companyId, {
+      slug: "alpha",
+      coverFilename: OLD_COVER,
+      displayOrder: 1,
+    })
+    await seedProject(companyId, { slug: "beta", coverFilename: OLD_COVER, displayOrder: 2 })
+
+    const result = await setProjectCover(projectIdOf(alpha), NEW_COVER)
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("removes nothing when the project had no cover", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: null })
+
+    const result = await setProjectCover(projectIdOf(alpha), NEW_COVER)
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("keeps the cover when the same file is attached again", async () => {
+    const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: NEW_COVER })
+
+    const result = await setProjectCover(projectIdOf(alpha), NEW_COVER)
+
+    expect(result).toMatchObject({ ok: true, value: { removedFiles: [] } })
+    expect((await projectBySlug("alpha")).coverFilename).toBe(NEW_COVER)
+    expect(r2.send).not.toHaveBeenCalled()
+  })
+
+  it("returns not_found for an unknown id", async () => {
+    const result = await setProjectCover(UNKNOWN_PROJECT, NEW_COVER)
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

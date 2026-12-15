@@ -4,7 +4,9 @@ import { revalidateTag } from "next/cache"
 
 import { zonedIsoInstant } from "@/lib/date-time"
 import type { McpDomain } from "@/lib/mcp-domains"
-import type { DomainResult } from "@/server/result"
+import { assertNever } from "@/lib/assert-never"
+import type { DomainResult, NotFound, Refusable } from "@/server/result"
+import type { CascadeItem, WriteContext } from "@/server/mcp/entity-definition"
 import type { McpLogger } from "@/server/mcp/logger"
 
 // `this[key]` garde la `Date`, que `toJSON` a déjà changée en chaîne UTC.
@@ -43,7 +45,7 @@ export function writeTexts(
     pronoun = "its",
   }: { prefix: McpDomain; key: string; noun: string; pronoun?: "its" | "their" },
   createCheck: string,
-): { create: WriteTexts; update: WriteTexts } {
+): { create: WriteTexts; update: WriteTexts; delete: WriteTexts } {
   const unsaved = `The ${noun} could not be saved because of an internal error.`
   return {
     create: {
@@ -53,6 +55,10 @@ export function writeTexts(
     update: {
       events: { success: `${key}:updated`, failure: `${key}:update_failed` },
       failureMessage: `${unsaved} Call ${prefix}_fetch to check ${pronoun} current state before retrying.`,
+    },
+    delete: {
+      events: { success: `${key}:deleted`, failure: `${key}:delete_failed` },
+      failureMessage: `The ${noun} could not be deleted because of an internal error. Call ${prefix}_fetch to check whether it still exists before retrying.`,
     },
   }
 }
@@ -117,6 +123,79 @@ export function writeRecord<V, E extends { code: string }>({
       invalidate()
       ctx.log.info({ event: events.success, ...logged(result.value) })
       return toolJson(rendered(result.value))
+    },
+  )
+}
+
+interface DeleteRecordOptions<V, E extends { code: string }> {
+  prefix: McpDomain
+  entity: string
+  id: string
+  label: string
+  // `refusal` : refus propre aux agents, que l'admin n'a pas.
+  current: () => Promise<{ label: string; refusal: string | null } | null>
+  run: () => Promise<DomainResult<V, E>>
+  ctx: WriteContext
+  texts: WriteTexts
+  invalidate: () => void
+  cascade?: (value: V) => readonly CascadeItem[]
+}
+
+type DeleteOutcome<V, E extends { code: string }> =
+  { refused: string } | { result: DomainResult<V, E> }
+
+// `not_found` se rend ici : `errorMessage` ne reçoit que les autres codes et n'est exigé que s'il en reste.
+export function deleteRecord<V, E extends NotFound>(
+  options: DeleteRecordOptions<V, E>,
+): Promise<CallToolResult>
+export function deleteRecord<V, E extends { code: string }>(
+  options: DeleteRecordOptions<V, E> & { errorMessage: (error: Refusable<E>) => string },
+): Promise<CallToolResult>
+// Le libellé se compare à la fiche avant tout appel de `run` : l'agent a lu ce qu'il supprime.
+export function deleteRecord<V, E extends { code: string }>({
+  prefix,
+  entity,
+  id,
+  label,
+  current,
+  run,
+  ctx,
+  texts: { events, failureMessage },
+  // Sans `errorMessage`, les surcharges garantissent que `not_found` est le seul code : `assertNever` n'y est jamais atteint.
+  errorMessage = (error: Refusable<E>): string => assertNever(error as never),
+  invalidate,
+  cascade = () => [],
+}: DeleteRecordOptions<V, E> & {
+  errorMessage?: (error: Refusable<E>) => string
+}): Promise<CallToolResult> {
+  const attempt = async (): Promise<DeleteOutcome<V, E>> => {
+    const record = await current()
+    if (record === null) return { refused: notFoundMessage(prefix, entity) }
+    // Le libellé de l'appel est rogné par le schéma : celui de la fiche l'est aussi, casse et accents restent exacts.
+    if (record.label.trim() !== label) {
+      return {
+        refused: `The ${entity} ${id} is named "${record.label}", not "${label}". Check the id with ${prefix}_search, then call ${prefix}_delete again with its exact name.`,
+      }
+    }
+    if (record.refusal !== null) return { refused: record.refusal }
+    return { result: await run() }
+  }
+
+  return guardTool(
+    ctx.log,
+    { event: events.failure, message: failureMessage, context: { id } },
+    attempt,
+    (outcome) => {
+      if ("refused" in outcome) return toolError(outcome.refused)
+      if (!outcome.result.ok) {
+        const { error } = outcome.result
+        if (error.code === "not_found") return toolError(notFoundMessage(prefix, entity))
+        return toolError(errorMessage(error as Refusable<E>))
+      }
+
+      invalidate()
+      ctx.log.info({ event: events.success, id })
+      return toolJson({ deleted: { entity, id, label }, cascade: cascade(outcome.result.value) })
     },
   )
 }

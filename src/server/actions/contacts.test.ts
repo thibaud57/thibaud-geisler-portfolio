@@ -7,9 +7,8 @@ vi.mock("@/lib/logger", () => ({
 }))
 vi.mock("@/lib/prisma", () => {
   const prisma = {
-    person: { deleteMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn() },
-    contact: { delete: vi.fn(), count: vi.fn() },
-    $queryRaw: vi.fn(),
+    person: { findUnique: vi.fn(), findFirst: vi.fn() },
+    contact: { count: vi.fn() },
     $transaction: vi.fn(),
   }
   prisma.$transaction.mockImplementation((callback: (tx: typeof prisma) => unknown) =>
@@ -21,6 +20,7 @@ vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/contacts", () => ({
   attachContact: vi.fn(),
   createContact: vi.fn(),
+  deleteContact: vi.fn(),
   updateContact: vi.fn(),
 }))
 
@@ -34,6 +34,7 @@ import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   attachContact as attachContactRecord,
   createContact as createContactRecord,
+  deleteContact as deleteContactRecord,
   updateContact as updateContactRecord,
 } from "@/server/crm/contacts"
 import type { PersonFieldsError } from "@/server/crm/person-write"
@@ -91,9 +92,15 @@ beforeEach(() => {
   vi.mocked(attachContactRecord).mockResolvedValue(ok({ personId: "p9" }))
   vi.mocked(updateContactRecord).mockResolvedValue(ok({ personId: "p1" }))
   vi.mocked(prisma.person.findFirst).mockResolvedValue(null)
-  vi.mocked(prisma.contact.delete).mockResolvedValue({ personId: "p1" } as never)
-  vi.mocked(prisma.person.deleteMany).mockResolvedValue({ count: 1 })
-  vi.mocked(prisma.$queryRaw).mockResolvedValue([{ "?column?": 1 }] as never)
+  vi.mocked(deleteContactRecord).mockResolvedValue(
+    ok({
+      personId: personIdSchema.parse("p1"),
+      personRemoved: true,
+      signalIds: [],
+      actionIds: [],
+      interviewIds: [],
+    }),
+  )
 })
 
 it.each([
@@ -111,6 +118,7 @@ it.each([
   expect(prisma.person.findFirst).not.toHaveBeenCalled()
   expect(createContactRecord).not.toHaveBeenCalled()
   expect(updateContactRecord).not.toHaveBeenCalled()
+  expect(deleteContactRecord).not.toHaveBeenCalled()
 })
 
 describe("createContact", () => {
@@ -393,31 +401,35 @@ describe("updateContact", () => {
 })
 
 describe("deleteContact", () => {
-  it("deletes the person through one conditional statement that spares any other role", async () => {
-    await deleteContact("p1")
+  it("hands the person id to the domain and refreshes the lists", async () => {
+    const state = await deleteContact("p1")
 
-    expect(prisma.contact.delete).toHaveBeenCalledWith({ where: { personId: "p1" } })
-    expect(prisma.person.deleteMany).toHaveBeenCalledWith({
-      where: { id: "p1", lead: { is: null }, contact: { is: null } },
-    })
+    expect(deleteContactRecord).toHaveBeenCalledWith(personIdSchema.parse("p1"))
+    expect(state).toEqual({ ok: true, errors: {}, message: null })
+    expect(revalidatePath).toHaveBeenCalled()
   })
 
-  it("treats a contact already deleted elsewhere as deleted, without touching the person", async () => {
-    vi.mocked(prisma.contact.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.contact.count).mockResolvedValueOnce(0)
+  it("treats a contact already deleted elsewhere as deleted", async () => {
+    vi.mocked(deleteContactRecord).mockResolvedValue(fail({ code: "not_found" }))
 
     const state = await deleteContact("p1")
 
     expect(state.ok).toBe(true)
-    expect(prisma.person.deleteMany).not.toHaveBeenCalled()
   })
 
-  it("reports an unknown error when a P2025 comes while the contact still exists", async () => {
-    vi.mocked(prisma.contact.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.contact.count).mockResolvedValueOnce(1)
+  it("answers ok without calling the domain for an empty person id", async () => {
+    const state = await deleteContact("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteContactRecord).not.toHaveBeenCalled()
+  })
+
+  it("reports an unknown error when the domain throws", async () => {
+    vi.mocked(deleteContactRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteContact("p1")
 
     expect(state.message).toBe("unknown_error")
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

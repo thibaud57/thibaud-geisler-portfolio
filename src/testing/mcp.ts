@@ -1,8 +1,10 @@
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client"
 import { createMcpHandler, type McpHttpHandler } from "@modelcontextprotocol/server"
 import { afterEach, beforeEach, expect } from "vitest"
+import { z } from "zod"
 
 import type { McpDomain } from "@/lib/mcp-domains"
+import { prisma } from "@/lib/prisma"
 import { buildServer } from "@/server/mcp/server"
 
 const authInfo = {
@@ -27,6 +29,15 @@ export const ISO_INSTANT: unknown = expect.stringMatching(
 export function jsonOf(result: ToolResult): unknown {
   return JSON.parse(textOf(result))
 }
+
+export const deleteArgs = (entity: string, id: string, label: string) => ({ entity, id, label })
+
+export const deletedSchema = z.object({
+  deleted: z.object({ entity: z.string(), id: z.string(), label: z.string() }),
+  cascade: z.array(z.object({ entity: z.string(), ids: z.array(z.string()) })),
+})
+
+export const ticketCount = () => prisma.mcpUploadTicket.count()
 
 // Client connecté au vrai handler du domaine, sans serveur ni port, avec l'authInfo que la route pose après la clé.
 export function setupMcpSession(domain: McpDomain) {

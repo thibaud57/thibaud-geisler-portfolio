@@ -17,6 +17,7 @@ import { findInterviewsPage } from "@/server/queries/interviews"
 
 import {
   createInterview,
+  deleteInterview,
   updateInterview,
   type InterviewPatch,
   type InterviewWriteData,
@@ -520,5 +521,41 @@ describe("interview numbering", () => {
 
     expect(filtered.total).toBe(1)
     expect(filtered.rows.map((row) => [row.id, row.number])).toEqual([[third, 3]])
+  })
+})
+
+describe("deleteInterview", () => {
+  it("removes the interview and keeps its opportunity and correspondents", async () => {
+    const opportunityId = await seedOpportunity()
+    const jane = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+    const id = await seedInterview(opportunityId, {
+      correspondents: { connect: [{ id: jane.id }] },
+    })
+
+    const result = await deleteInterview(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.interview.count()).toBe(0)
+    expect(await prisma.opportunity.count()).toBe(1)
+    expect(await prisma.person.count()).toBe(1)
+  })
+
+  it("keeps the other interviews of the opportunity", async () => {
+    const opportunityId = await seedOpportunity()
+    const id = await seedInterview(opportunityId)
+    const kept = await seedInterview(opportunityId)
+
+    await deleteInterview(id)
+
+    expect(await prisma.interview.findMany({ select: { id: true } })).toEqual([{ id: kept }])
+  })
+
+  it("answers not_found on a second call", async () => {
+    const id = await seedInterview(await seedOpportunity())
+    await deleteInterview(id)
+
+    const result = await deleteInterview(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })

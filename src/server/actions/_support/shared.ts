@@ -12,7 +12,7 @@ import type {
 } from "@/lib/form-state"
 import { createActionLogger, isRowGone, type ActionContext } from "@/lib/server-utils"
 import { isStale, type RecordStaleMessage, type StaleError } from "@/lib/record-version"
-import type { DomainResult, NotFound } from "@/server/result"
+import type { DomainResult, NotFound, Refusable } from "@/server/result"
 
 export interface ActionEvents {
   success: string
@@ -225,48 +225,84 @@ interface DeleteEntityConfig<TState> {
   events: ActionEvents
   successLogFields: Record<string, unknown>
   errorLogFields?: Record<string, unknown>
-  // Exécuté sous instrumentation avant `destroy` : peut court-circuiter avec un état dédié sans passer par `mapError`.
+  // Exécuté sous instrumentation avant la suppression : peut court-circuiter avec un état dédié.
   precondition?: (ctx: Pick<ActionContext, "log">) => Promise<TState | null>
   exists: () => Promise<boolean>
   destroy: () => Promise<unknown>
   invalidateCaches: () => void
   onSuccess: () => TState
-  mapError?: (err: unknown) => TState | null
   onUnknownError: (err: unknown) => TState
 }
 
-interface DeleteDomainEntityConfig<TState, E extends { code: string }> extends Omit<
-  DeleteEntityConfig<TState>,
-  "destroy"
-> {
-  destroy: () => Promise<DomainResult<unknown, E>>
-  // Refus du domaine rendu tel quel : ni invalidation ni log de succès. `not_found` vaut déjà supprimé (idempotence) et n'y passe pas.
-  onRefusal: (error: Exclude<E, NotFound>) => TState
+// Suppression par une fonction de domaine : son `not_found` (déjà supprimé ailleurs) vaut succès idempotent (invalidation, sans log de succès), tout autre code est un refus que `refuse` traduit en état, rendu sans invalidation ni log de succès.
+interface DeleteDomainEntityConfig<TState, TId, E extends { code: string }> {
+  actionName: string
+  events: ActionEvents
+  rawId: string
+  // Un id illisible ne désigne aucune cible : même réponse que l'échec de domaine équivalent, sans appeler le domaine.
+  idSchema: { safeParse: (raw: unknown) => { success: true; data: TId } | { success: false } }
+  successLogFields: (id: TId) => Record<string, unknown>
+  run: (id: TId) => Promise<DomainResult<unknown, E>>
+  invalidateCaches: () => void
+  onSuccess: () => TState
+  onUnknownError: (err: unknown) => TState
 }
 
-// `not_found` n'est pas retiré d'un `E` générique par une simple comparaison : le prédicat le dit au compilateur.
-const isRefusal = <E extends { code: string }>(error: E): error is Exclude<E, NotFound> =>
-  error.code !== "not_found"
-
-async function destroyOrRefuse<TState, E extends { code: string }>(
-  config: DeleteEntityConfig<TState> | DeleteDomainEntityConfig<TState, E>,
-): Promise<TState | null> {
-  if (!("onRefusal" in config)) {
-    await config.destroy()
-    return null
-  }
-
-  const result = await config.destroy()
-  return result.ok || !isRefusal(result.error) ? null : config.onRefusal(result.error)
-}
-
-export function deleteEntity<TState, E extends { code: string }>(
-  config: DeleteDomainEntityConfig<TState, E>,
-): Promise<TState>
+// `refuse` n'est exigé que s'il reste un code autre que `not_found` : un code ajouté au domaine casse chaque appelant au typage.
 export function deleteEntity<TState>(config: DeleteEntityConfig<TState>): Promise<TState>
-export function deleteEntity<TState, E extends { code: string }>(
-  config: DeleteEntityConfig<TState> | DeleteDomainEntityConfig<TState, E>,
+export function deleteEntity<TState, TId, E extends NotFound>(
+  config: DeleteDomainEntityConfig<TState, TId, E>,
+): Promise<TState>
+export function deleteEntity<TState, TId, E extends { code: string }>(
+  config: DeleteDomainEntityConfig<TState, TId, E> & { refuse: (error: Refusable<E>) => TState },
+): Promise<TState>
+export function deleteEntity<TState, TId, E extends { code: string }>(
+  config:
+    | DeleteEntityConfig<TState>
+    | (DeleteDomainEntityConfig<TState, TId, E> & { refuse?: (error: Refusable<E>) => TState }),
 ): Promise<TState> {
+  return "run" in config ? deleteByDomain(config) : deleteByDestroy(config)
+}
+
+async function deleteByDomain<TState, TId, E extends { code: string }>({
+  actionName,
+  events,
+  rawId,
+  idSchema,
+  successLogFields,
+  run,
+  invalidateCaches,
+  onSuccess,
+  onUnknownError,
+  // Sans `refuse`, les surcharges garantissent que `not_found` est le seul code : `assertNever` n'y est jamais atteint.
+  refuse = (error: Refusable<E>): TState => assertNever(error as never),
+}: DeleteDomainEntityConfig<TState, TId, E> & {
+  refuse?: (error: Refusable<E>) => TState
+}): Promise<TState> {
+  const parsedId = idSchema.safeParse(rawId)
+  if (!parsedId.success) return onSuccess()
+  const id = parsedId.data
+
+  return createActionLogger(actionName, async ({ log }) => {
+    try {
+      const result = await run(id)
+      if (!result.ok) {
+        if (result.error.code !== "not_found") return refuse(result.error as Refusable<E>)
+        // Déjà supprimée : réaligner l'écran sans logguer une suppression qui n'a pas eu lieu.
+        invalidateCaches()
+        return onSuccess()
+      }
+      invalidateCaches()
+      log.info({ event: events.success, ...successLogFields(id) })
+      return onSuccess()
+    } catch (err) {
+      log.error({ err, event: events.failure })
+      return onUnknownError(err)
+    }
+  })
+}
+
+function deleteByDestroy<TState>(config: DeleteEntityConfig<TState>): Promise<TState> {
   return createActionLogger(config.actionName, async ({ log }) => {
     if (config.precondition) {
       const shortCircuit = await config.precondition({ log })
@@ -274,8 +310,7 @@ export function deleteEntity<TState, E extends { code: string }>(
     }
 
     try {
-      const refused = await destroyOrRefuse(config)
-      if (refused) return refused
+      await config.destroy()
       config.invalidateCaches()
       log.info({ event: config.events.success, ...config.successLogFields })
       return config.onSuccess()
@@ -285,8 +320,6 @@ export function deleteEntity<TState, E extends { code: string }>(
         config.invalidateCaches()
         return config.onSuccess()
       }
-      const mapped = config.mapError?.(err)
-      if (mapped) return mapped
 
       log.error({ err, event: config.events.failure, ...config.errorLogFields })
       return config.onUnknownError(err)
@@ -296,9 +329,8 @@ export function deleteEntity<TState, E extends { code: string }>(
 
 const UNKNOWN_ERROR = { ok: false, message: "unknown_error" } as const
 
-// Suppression dont le seul refus du domaine est `not_found` (déjà supprimé) : tout autre refus casse au typage.
+// Suppression dont le seul refus du domaine est `not_found` (déjà supprimé) : le résultat de `destroy` n'est pas lu.
 export const deleteResult = (invalidateCaches: () => void) => ({
-  onRefusal: assertNever,
   invalidateCaches,
   onSuccess: () => ({ ok: true, message: null }) as const,
   onUnknownError: () => UNKNOWN_ERROR,

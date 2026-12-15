@@ -3,22 +3,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
 import { EMPTY_QUALIFICATION } from "@/lib/crm/lead-qualification"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
+import { optOutEndOf } from "@/lib/crm/person-retention"
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
 import { constraintViolation } from "@/testing/matchers"
 import {
   holdWrite,
   idOf,
   loadPerson,
+  OPTED_OUT_AT,
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedAction,
+  seedInterview,
+  seedLeadAt,
+  seedOpportunity,
   seedOptedOutLead,
   seedPerson,
+  seedSignal,
   storedLead,
   storedLeadVersion,
 } from "@/testing/prisma"
 
-import { createLead, findLeadJobFacts, updateLead, type LeadWriteData } from "./leads"
+import { findLeadDeletionFacts, findRetentionOverLeadIds } from "@/server/queries/leads"
+
+import { createLead, deleteLead, findLeadJobFacts, updateLead, type LeadWriteData } from "./leads"
 
 const FULL = { budgetPoints: 3, needPoints: 2, authorityPoints: 1, fitPoints: 2 } as const
 
@@ -429,5 +439,184 @@ describe("findLeadJobFacts", () => {
     const facts = await findLeadJobFacts(idOf(person))
 
     expect(facts).toEqual(expected)
+  })
+})
+
+describe("deleteLead", () => {
+  it("removes a lead with no other role, naming its person, signals and actions", async () => {
+    const person = await seedPerson()
+    const signal = await seedSignal({ personId: person.id })
+    const action = await seedAction(person.id)
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        personId: person.id,
+        personRemoved: true,
+        signalIds: [signal.id],
+        actionIds: [action.id],
+        interviewIds: [],
+      },
+    })
+    expect(await prisma.person.count()).toBe(0)
+    expect(await prisma.prospectingAction.count()).toBe(0)
+  })
+
+  it("keeps the person, their actions and interviews when they remain a contact", async () => {
+    const person = await seedPerson({}, { lead: true, contact: true })
+    await seedSignal({ personId: person.id })
+    await seedAction(person.id)
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        personRemoved: false,
+        signalIds: [expect.any(String)],
+        actionIds: [],
+        interviewIds: [],
+      },
+    })
+    expect(await prisma.lead.count()).toBe(0)
+    expect(await prisma.contact.count()).toBe(1)
+    expect(await prisma.signal.count()).toBe(0)
+    expect(await prisma.prospectingAction.count()).toBe(1)
+  })
+
+  it("detaches the interviews the removed person attended", async () => {
+    const person = await seedPerson()
+    const opportunityId = await seedOpportunity()
+    const interview = await seedInterview(opportunityId, "CLIENT_FINAL", {
+      correspondents: { connect: { id: person.id } },
+    })
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { interviewIds: [interview.id] } })
+    const kept = await prisma.interview.findUniqueOrThrow({
+      where: { id: interview.id },
+      include: { correspondents: true },
+    })
+    expect(kept.correspondents).toEqual([])
+  })
+
+  it("refuses a person who opted out a year ago, giving the end of the three years", async () => {
+    const optedOutAt = new Date(Date.now() - 365 * 24 * 3600 * 1000)
+    const person = await seedPerson({ name: null, optedOutAt, email: "john.roe@example.com" })
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "opted_out_locked", until: optOutEndOf(optedOutAt) },
+    })
+    expect(await prisma.lead.count()).toBe(1)
+  })
+
+  it("removes a person whose three years of opposition are over", async () => {
+    const person = await seedPerson({
+      name: null,
+      optedOutAt: new Date("2020-01-15T00:00:00Z"),
+      email: "john.roe@example.com",
+    })
+
+    const result = await deleteLead(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { personRemoved: true } })
+    expect(await prisma.person.count()).toBe(0)
+  })
+
+  it.each([
+    ["an unknown person", () => Promise.resolve({ id: "missing" })],
+    ["a person without the lead role", () => seedPerson({}, { lead: false, contact: true })],
+  ])("returns not_found for %s", async (_label, seed) => {
+    const person = await seed()
+
+    const result = await deleteLead(personIdSchema.parse(person.id))
+
+    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("findLeadDeletionFacts", () => {
+  const NOW = new Date("2026-12-12T00:00:00Z")
+
+  it("flags a lead whose last contact is more than three years old as over", async () => {
+    const person = await seedLeadAt({
+      status: "PERDU",
+      createdAt: new Date("2020-01-01T00:00:00Z"),
+    })
+    await seedAction(person.id, { respondedAt: new Date("2022-06-01T00:00:00Z") })
+    await seedInterview(await seedOpportunity(), "CLIENT_FINAL", {
+      correspondents: { connect: { id: person.id } },
+    })
+
+    const facts = await findLeadDeletionFacts(idOf(person), NOW)
+
+    expect(facts).toEqual({
+      label: "Jane Doe",
+      optedOut: false,
+      status: "PERDU",
+      retentionEnd: new Date("2025-06-01T00:00:00Z"),
+      retentionOver: true,
+      actionCount: 1,
+      interviewCount: 1,
+      referredCount: 0,
+    })
+  })
+
+  it("keeps a recent lead inside its retention and counts what it referred", async () => {
+    const person = await seedLeadAt({
+      status: "PERDU",
+      createdAt: new Date("2026-06-01T00:00:00Z"),
+    })
+    await seedOpportunity({ referrerId: person.id })
+
+    const facts = await findLeadDeletionFacts(idOf(person), NOW)
+
+    expect(facts).toMatchObject({
+      retentionEnd: new Date("2029-06-01T00:00:00Z"),
+      retentionOver: false,
+      referredCount: 1,
+    })
+  })
+
+  it("names a person who opted out by the generic label and ends at three years from the opposition", async () => {
+    const person = await seedOptedOutLead()
+
+    const facts = await findLeadDeletionFacts(idOf(person), NOW)
+
+    expect(facts).toMatchObject({
+      label: OPTED_OUT_HIT_LABEL,
+      optedOut: true,
+      retentionEnd: optOutEndOf(OPTED_OUT_AT),
+      retentionOver: false,
+    })
+  })
+
+  it("returns null for a person without the lead role", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+
+    const facts = await findLeadDeletionFacts(idOf(person), NOW)
+
+    expect(facts).toBeNull()
+  })
+})
+
+describe("findRetentionOverLeadIds", () => {
+  it("returns the lead past its retention and not the recent one", async () => {
+    const now = new Date("2026-12-12T00:00:00Z")
+    const old = await seedLeadAt(
+      { createdAt: new Date("2020-01-01T00:00:00Z") },
+      { name: "Old Lead" },
+    )
+    await seedLeadAt({ createdAt: new Date("2026-06-01T00:00:00Z") }, { name: "New Lead" })
+
+    const ids = await findRetentionOverLeadIds(now)
+
+    expect(ids).toEqual([old.id])
   })
 })

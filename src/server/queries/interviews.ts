@@ -1,7 +1,7 @@
 import "server-only"
 
-import type { Prisma } from "@/generated/prisma/client"
-import { interviewPlaces } from "@/lib/crm/interviews"
+import type { InterviewStatus, Prisma } from "@/generated/prisma/client"
+import { interviewPlaces, interviewTitle } from "@/lib/crm/interviews"
 import { prisma } from "@/lib/prisma"
 import { withVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
@@ -73,6 +73,35 @@ export async function findInterviewByIdForAdmin(
     include: adminInterviewByIdInclude,
   })
   return row && withVersion(row)
+}
+
+export interface InterviewDeletionFacts {
+  readonly title: string
+  readonly status: InterviewStatus
+  readonly hasOptedOutCorrespondent: boolean
+}
+
+// Titre (numéroté parmi les entretiens de l'opportunité), statut et opposition d'un correspondant : ce que le refus d'un agent lit à l'appel.
+export async function findInterviewDeletionFacts(
+  id: string,
+): Promise<InterviewDeletionFacts | null> {
+  const row = await prisma.interview.findUnique({
+    where: { id },
+    select: {
+      type: true,
+      status: true,
+      opportunity: { select: { interviews: { select: orderedInterviewSelect } } },
+      correspondents: { select: { optedOutAt: true } },
+    },
+  })
+  if (row === null) return null
+
+  const number = interviewPlaces(row.opportunity.interviews).get(id)?.number ?? null
+  return {
+    title: interviewTitle(row.type, number),
+    status: row.status,
+    hasOptedOutCorrespondent: row.correspondents.some(({ optedOutAt }) => optedOutAt !== null),
+  }
 }
 
 // Lecture légère pour la recherche des outils : tous les entretiens, pour que le numéro se déduise de l'opportunité entière.

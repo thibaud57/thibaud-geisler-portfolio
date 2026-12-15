@@ -24,8 +24,20 @@ import {
   leadDetailsTemplate,
   OPPORTUNITY_DETAILS_TEMPLATE,
 } from "@/lib/crm/details-templates"
-import { dateColumnIsoDay } from "@/lib/date-time"
-import { ISO_INSTANT, jsonOf, textOf, setupMcpSession } from "@/testing/mcp"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
+import { SIGNAL_TYPE_LABELS } from "@/lib/crm/signals"
+import { weekLabel } from "@/lib/crm/weekly-reviews"
+import { dateColumnIsoDay, zonedIsoDay } from "@/lib/date-time"
+import { objectMatch } from "@/testing/matchers"
+import {
+  deleteArgs,
+  deletedSchema,
+  ISO_INSTANT,
+  jsonOf,
+  textOf,
+  setupMcpSession,
+  ticketCount,
+} from "@/testing/mcp"
 import {
   CLOSED_WEEK_COUNTS,
   CLOSED_WEEK_FRIDAY,
@@ -40,8 +52,11 @@ import {
   seedCompanyWithLegalEntity,
   seedEsn,
   seedInterview,
+  seedLeadAt,
+  seedOpportunity,
   seedOptedOutLead,
   seedPerson,
+  seedProject,
   seedReview,
   seedSignal,
   seedSourcingCandidate,
@@ -58,7 +73,7 @@ import {
   type CompanyIconFailure,
 } from "@/server/company-logo/fetch-company-logo"
 
-const { call } = setupMcpSession("crm")
+const { call, client } = setupMcpSession("crm")
 
 beforeEach(async () => {
   await resetDatabase([
@@ -68,6 +83,7 @@ beforeEach(async () => {
     "Interview",
     "Lead",
     "LegalEntity",
+    "McpUploadTicket",
     "Opportunity",
     "Person",
     "ProspectingAction",
@@ -867,6 +883,60 @@ describe("crm_fetch_company_logo", () => {
       event: "company_logo:fetch_failed",
       id: company.id,
     })
+  })
+})
+
+describe("crm_upload", () => {
+  const logoArgs = (id: string, overrides: Record<string, unknown> = {}) => ({
+    entity: "company",
+    id,
+    slot: "logo",
+    contentType: "image/png",
+    size: 1_000,
+    ...overrides,
+  })
+
+  it("issues a ticket for the logo of an existing company", async () => {
+    const company = await seedCompany()
+
+    const result = await call("crm_upload", logoArgs(company.id, { contentType: "image/webp" }))
+
+    expect(result.isError).not.toBe(true)
+    expect(await prisma.mcpUploadTicket.findMany()).toEqual([
+      objectMatch({
+        domain: "crm",
+        target: { kind: "record", entity: "company", id: company.id, slot: "logo" },
+        contentType: "image/webp",
+        keyId: "key-1",
+      }),
+    ])
+  })
+
+  it.each([
+    ["an unknown slot", { slot: "banner" }, "logo"],
+    ["a name on the logo", { name: "Main" }, "name"],
+    ["an entity the CRM takes no file for", { entity: "lead" }, "company"],
+    ["a PDF", { contentType: "application/pdf" }, "image/png"],
+    ["an SVG", { contentType: "image/svg+xml" }, "contentType"],
+    ["a fixed file", { file: "cv-fr", entity: undefined, id: undefined, slot: undefined }, "fixed"],
+    ["an inherited slot name", { slot: "constructor" }, "logo"],
+  ])("refuses %s without issuing a ticket", async (_label, overrides, hint) => {
+    const company = await seedCompany()
+
+    const result = await call("crm_upload", logoArgs(company.id, overrides))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(hint)
+    expect(textOf(result)).not.toContain("internal error")
+    expect(await ticketCount()).toBe(0)
+  })
+
+  it("refuses an absent company and points to crm_search", async () => {
+    const result = await call("crm_upload", logoArgs("missing-company"))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("crm_search")
+    expect(await ticketCount()).toBe(0)
   })
 })
 
@@ -3532,4 +3602,545 @@ describe("detailsSection in crm_update of entities without Details", () => {
       expect(await read(id)).toEqual(before)
     },
   )
+})
+
+describe("crm_delete", () => {
+  const NOW = new Date("2026-12-12T10:00:00Z")
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: NOW })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const shifted = (from: Date, { years = 0, days = 0 }: { years?: number; days?: number }) => {
+    const date = new Date(from)
+    date.setUTCFullYear(date.getUTCFullYear() + years)
+    date.setUTCDate(date.getUTCDate() + days)
+    return date
+  }
+
+  // Un lead dont le dernier contact (une réponse) est daté de `contactedAt` : sa conservation finit trois ans plus tard.
+  const seedTracedLead = ({
+    status = "PERDU",
+    createdAt,
+    contactedAt,
+    name = "Jane Doe",
+  }: {
+    status?: "NOUVEAU" | "PERDU"
+    createdAt: Date
+    contactedAt: Date
+    name?: string
+  }) =>
+    seedLeadAt(
+      { status, createdAt },
+      {
+        name,
+        prospectingActions: {
+          create: {
+            title: "Relance proposition",
+            channel: "DM_LINKEDIN",
+            status: "REPONDU",
+            occurredAt: contactedAt,
+            respondedAt: contactedAt,
+          },
+        },
+      },
+    )
+
+  const expiredLead = (name = "Jane Doe", status: "NOUVEAU" | "PERDU" = "PERDU") =>
+    seedTracedLead({
+      name,
+      status,
+      createdAt: shifted(NOW, { years: -5 }),
+      contactedAt: shifted(NOW, { years: -4 }),
+    })
+
+  it("opens crm_delete to the eight entities, without the sourcing candidate", async () => {
+    const { tools } = await client().listTools()
+
+    const { entity } = z
+      .object({ properties: z.object({ entity: z.object({ enum: z.array(z.string()) }) }) })
+      .parse(tools.find(({ name }) => name === "crm_delete")?.inputSchema).properties
+
+    expect(entity.enum).toEqual([
+      "company",
+      "lead",
+      "contact",
+      "opportunity",
+      "interview",
+      "prospecting-action",
+      "signal",
+      "weekly-review",
+    ])
+  })
+
+  describe("lead", () => {
+    it("refuses a lost lead during its retention and gives the end day", async () => {
+      const lead = await seedTracedLead({
+        createdAt: shifted(NOW, { years: -2 }),
+        contactedAt: shifted(NOW, { years: -1 }),
+      })
+
+      const result = await call("crm_delete", deleteArgs("lead", lead.id, "Jane Doe"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(zonedIsoDay(shifted(NOW, { years: 2 })))
+      expect(await prisma.lead.count({ where: { personId: lead.id } })).toBe(1)
+    })
+
+    it.each([
+      ["a HORS_ICP status", "HORS_ICP", (id: string) => seedLeadAt({ status: "HORS_ICP" }, { id })],
+      [
+        "a prospecting action",
+        "1 prospecting action",
+        async (id: string) => {
+          await seedPerson({ id, name: "Jane Doe" })
+          await seedAction(id)
+        },
+      ],
+      [
+        "an interview",
+        "correspondent of 1 interview",
+        async (id: string) => {
+          await seedPerson({ id, name: "Jane Doe" })
+          const opportunityId = await seedOpportunity()
+          await seedInterview(opportunityId, "CLIENT_FINAL", {
+            correspondents: { connect: [{ id }] },
+          })
+        },
+      ],
+      [
+        "an opportunity it brought",
+        "it brought 1 opportunity",
+        async (id: string) => {
+          await seedPerson({ id, name: "Jane Doe" })
+          await seedOpportunity({ referrerId: id })
+        },
+      ],
+    ])(
+      "refuses a lead in retention for %s and gives no way to detach it",
+      async (_cause, mention, seed) => {
+        const id = crypto.randomUUID()
+        await seed(id)
+
+        const result = await call("crm_delete", deleteArgs("lead", id, "Jane Doe"))
+
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain(mention)
+        expect(textOf(result)).not.toMatch(/crm_delete|crm_update/)
+        expect(await prisma.lead.count({ where: { personId: id } })).toBe(1)
+      },
+    )
+
+    it("lists an expired lead by its status, then purges it with its person, signals and actions", async () => {
+      const expired = await expiredLead()
+      await expiredLead("John Roe", "NOUVEAU")
+      await seedPerson({ name: "Fresh Lead" })
+      const signal = await seedSignal({ personId: expired.id })
+
+      const listed = await call("crm_query", {
+        entity: "lead",
+        filters: { retentionOver: true, status: "PERDU" },
+      })
+      const result = await call("crm_delete", deleteArgs("lead", expired.id, "Jane Doe"))
+
+      expect(jsonOf(listed)).toMatchObject({ total: 1, rows: [{ id: expired.id }] })
+      const body = deletedSchema.parse(jsonOf(result))
+      expect(body.deleted).toEqual({ entity: "lead", id: expired.id, label: "Jane Doe" })
+      expect(body.cascade).toEqual(
+        expect.arrayContaining([
+          { entity: "person", ids: [expired.id] },
+          { entity: "signal", ids: [signal.id] },
+          { entity: "prospecting-action", ids: [expect.any(String)] },
+        ]),
+      )
+      expect(await prisma.person.count({ where: { id: expired.id } })).toBe(0)
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/leads", "layout")
+    })
+
+    it("deletes a lead once its retention ends, without listing again", async () => {
+      const lead = await seedTracedLead({
+        createdAt: shifted(NOW, { years: -4 }),
+        contactedAt: shifted(NOW, { years: -3, days: 10 }),
+      })
+
+      const before = await call("crm_delete", deleteArgs("lead", lead.id, "Jane Doe"))
+      vi.setSystemTime(shifted(NOW, { days: 11 }))
+      const after = await call("crm_delete", deleteArgs("lead", lead.id, "Jane Doe"))
+
+      expect(before.isError).toBe(true)
+      expect(after.isError).not.toBe(true)
+    })
+
+    it("counts the expired leads of the status before paginating", async () => {
+      await expiredLead("Anna Doe")
+      await expiredLead("Bob Doe")
+      await expiredLead("Cleo Doe", "NOUVEAU")
+
+      const result = await call("crm_query", {
+        entity: "lead",
+        filters: { status: "PERDU", retentionOver: true },
+        limit: 1,
+      })
+
+      expect(jsonOf(result)).toMatchObject({ total: 2, rows: [expect.anything()] })
+    })
+
+    it("refuses a person who opted out a year ago with the end of the three years", async () => {
+      const person = await seedPerson({
+        name: null,
+        email: "john.roe@example.com",
+        optedOutAt: shifted(NOW, { years: -1 }),
+      })
+
+      const result = await call("crm_delete", deleteArgs("lead", person.id, OPTED_OUT_HIT_LABEL))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(zonedIsoDay(shifted(NOW, { years: 2 })))
+      expect(await prisma.person.count({ where: { id: person.id } })).toBe(1)
+    })
+
+    it("deletes a person who opted out three years and a day ago under the generic label", async () => {
+      const person = await seedPerson({
+        name: null,
+        email: "john.roe@example.com",
+        optedOutAt: shifted(NOW, { years: -3, days: -1 }),
+      })
+
+      const result = await call("crm_delete", deleteArgs("lead", person.id, OPTED_OUT_HIT_LABEL))
+
+      expect(deletedSchema.parse(jsonOf(result)).deleted.label).toBe(OPTED_OUT_HIT_LABEL)
+      expect(await prisma.person.count({ where: { id: person.id } })).toBe(0)
+    })
+
+    it("deletes a new lead without trace and names its person in the cascade", async () => {
+      const lead = await seedPerson({ name: "Jane Doe" })
+
+      const result = await call("crm_delete", deleteArgs("lead", lead.id, "Jane Doe"))
+
+      expect(deletedSchema.parse(jsonOf(result)).cascade).toEqual([
+        { entity: "person", ids: [lead.id] },
+      ])
+    })
+
+    it("refuses a wrong label and an unknown id", async () => {
+      const lead = await seedPerson({ name: "Jane Doe" })
+
+      const wrongLabel = await call("crm_delete", deleteArgs("lead", lead.id, "Jane"))
+      const unknown = await call("crm_delete", deleteArgs("lead", "missing-id", "Jane Doe"))
+
+      expect(wrongLabel.isError).toBe(true)
+      expect(textOf(wrongLabel)).toContain("Jane Doe")
+      expect(unknown.isError).toBe(true)
+      expect(textOf(unknown)).toContain("crm_search")
+      expect(await prisma.lead.count({ where: { personId: lead.id } })).toBe(1)
+    })
+  })
+
+  describe("contact", () => {
+    it.each([
+      [
+        "an interview",
+        "interview",
+        async (id: string) => {
+          const opportunityId = await seedOpportunity()
+          await seedInterview(opportunityId, "CLIENT_FINAL", {
+            correspondents: { connect: [{ id }] },
+          })
+        },
+      ],
+      [
+        "an opportunity it brought",
+        "it brought 1 opportunity",
+        async (id: string) => {
+          await seedOpportunity({ referrerId: id })
+        },
+      ],
+    ])("refuses a contact tied to %s and names the tool to use", async (_cause, mention, seed) => {
+      const id = crypto.randomUUID()
+      await seedPerson({ id, name: "Jane Doe" }, { lead: false, contact: true })
+      await seed(id)
+
+      const result = await call("crm_delete", deleteArgs("contact", id, "Jane Doe"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(mention)
+      expect(textOf(result)).toContain("crm_update")
+      expect(await prisma.contact.count({ where: { personId: id } })).toBe(1)
+    })
+
+    it("deletes a free contact with its person", async () => {
+      const contact = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+
+      const result = await call("crm_delete", deleteArgs("contact", contact.id, "Jane Doe"))
+
+      expect(deletedSchema.parse(jsonOf(result))).toEqual({
+        deleted: { entity: "contact", id: contact.id, label: "Jane Doe" },
+        cascade: [{ entity: "person", ids: [contact.id] }],
+      })
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/contacts", "layout")
+    })
+
+    it("keeps the person of a contact that is also a lead", async () => {
+      const person = await seedPerson({ name: "Jane Doe" }, { lead: true, contact: true })
+
+      const result = await call("crm_delete", deleteArgs("contact", person.id, "Jane Doe"))
+
+      expect(deletedSchema.parse(jsonOf(result)).cascade).toEqual([])
+      expect(await prisma.lead.count({ where: { personId: person.id } })).toBe(1)
+    })
+
+    it("refuses an unknown id", async () => {
+      const result = await call("crm_delete", deleteArgs("contact", "missing-id", "Jane Doe"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("crm_search")
+    })
+  })
+
+  describe("company", () => {
+    it("refuses a linked company and lists its persons, opportunity and project with the tool that detaches each", async () => {
+      const acme = await seedCompany()
+      const jane = await seedPerson({ name: "Jane Doe", companyId: acme.id })
+      const john = await seedPerson(
+        { name: "John Roe", companyId: acme.id },
+        { lead: false, contact: true },
+      )
+      const opportunityId = await seedOpportunity({ clientId: acme.id, title: "Plateforme data" })
+      const project = await seedProject(acme.id)
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(`Jane Doe (${jane.id})`)
+      expect(textOf(result)).toContain(`John Roe (${john.id})`)
+      expect(textOf(result)).toContain(`"Plateforme data" (${opportunityId}, client)`)
+      expect(textOf(result)).toContain(`${project.slug} (${project.id})`)
+      expect(textOf(result)).toContain("crm_update")
+      expect(textOf(result)).toContain("clientId")
+      expect(textOf(result)).toContain("portfolio_update")
+      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
+    })
+
+    it("refuses a company that only has persons", async () => {
+      const acme = await seedCompany()
+      await seedPerson({ name: "Jane Doe", companyId: acme.id })
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("Jane Doe")
+    })
+
+    it("refuses the company of the owner", async () => {
+      const own = await seedCompany({ slug: "own", name: "Own SAS", types: ["MA_SOCIETE"] })
+
+      const result = await call("crm_delete", deleteArgs("company", own.id, "Own SAS"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("MA_SOCIETE")
+      expect(await prisma.company.count({ where: { id: own.id } })).toBe(1)
+    })
+
+    it("deletes a free company with its signals and legal entity, and refreshes the company caches", async () => {
+      const acme = await seedCompanyWithLegalEntity()
+      const signal = await seedSignal({ companyId: acme.id })
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(deletedSchema.parse(jsonOf(result))).toEqual({
+        deleted: { entity: "company", id: acme.id, label: "Acme" },
+        cascade: [
+          { entity: "signal", ids: [signal.id] },
+          { entity: "legal-entity", ids: [acme.legalEntityId] },
+        ],
+      })
+      expect(await prisma.company.count()).toBe(0)
+      expect(revalidateTag).toHaveBeenCalledWith(expect.any(String), "max")
+      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ASSETS_PATH)
+    })
+  })
+
+  describe("opportunity", () => {
+    it.each(["ACCEPTEE", "REFUSEE", "DECLINEE", "ABANDONNEE"] as const)(
+      "refuses a %s opportunity and names its status",
+      async (status) => {
+        const id = await seedOpportunity({ status })
+
+        const result = await call("crm_delete", deleteArgs("opportunity", id, "Plateforme data"))
+
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain(status)
+        expect(await prisma.opportunity.count({ where: { id } })).toBe(1)
+      },
+    )
+
+    it("refuses an opportunity with an interview and names the tool that deletes it", async () => {
+      const id = await seedOpportunity({ status: "EN_PROCESS" })
+      const interview = await seedInterview(id, "CLIENT_FINAL", { status: "PLANIFIE" })
+
+      const result = await call("crm_delete", deleteArgs("opportunity", id, "Plateforme data"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(interview.id)
+      expect(textOf(result)).toContain("crm_delete")
+    })
+
+    it("deletes a proposed opportunity and refreshes the admin lists", async () => {
+      const id = await seedOpportunity({ status: "PROPOSEE" })
+
+      const result = await call("crm_delete", deleteArgs("opportunity", id, "Plateforme data"))
+
+      expect(deletedSchema.parse(jsonOf(result))).toEqual({
+        deleted: { entity: "opportunity", id, label: "Plateforme data" },
+        cascade: [],
+      })
+      expect(await prisma.opportunity.count()).toBe(0)
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/opportunites", "layout")
+    })
+  })
+
+  describe("interview", () => {
+    it("refuses a held interview, which grounds the last contact", async () => {
+      const opportunityId = await seedOpportunity()
+      const interview = await seedInterview(opportunityId, "CLIENT_FINAL", { status: "FAIT" })
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("interview", interview.id, "Entretien 1 · Technique"),
+      )
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("FAIT")
+      expect(await prisma.interview.count({ where: { id: interview.id } })).toBe(1)
+    })
+
+    it("refuses an interview with a correspondent who opted out and points to the admin", async () => {
+      const opportunityId = await seedOpportunity()
+      const person = await seedOptedOutLead()
+      const interview = await seedInterview(opportunityId, "CLIENT_FINAL", {
+        status: "PLANIFIE",
+        correspondents: { connect: [{ id: person.id }] },
+      })
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("interview", interview.id, "Entretien 1 · Technique"),
+      )
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("Effacer les échanges")
+    })
+
+    it("deletes a planned interview under the label of crm_search", async () => {
+      const opportunityId = await seedOpportunity()
+      const interview = await seedInterview(opportunityId, "CLIENT_FINAL", { status: "PLANIFIE" })
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("interview", interview.id, "Entretien 1 · Technique"),
+      )
+
+      expect(deletedSchema.parse(jsonOf(result)).cascade).toEqual([])
+      expect(await prisma.interview.count()).toBe(0)
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/entretiens", "layout")
+    })
+  })
+
+  describe("prospecting action", () => {
+    it("deletes an action under its title", async () => {
+      const person = await seedPerson({ name: "Jane Doe" })
+      const action = await seedAction(person.id)
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("prospecting-action", action.id, "Relance proposition"),
+      )
+
+      expect(deletedSchema.parse(jsonOf(result)).deleted).toEqual({
+        entity: "prospecting-action",
+        id: action.id,
+        label: "Relance proposition",
+      })
+      expect(await prisma.prospectingAction.count()).toBe(0)
+    })
+
+    it("refuses the action of a person who opted out and points to the admin erasure", async () => {
+      const person = await seedOptedOutLead()
+      const action = await seedAction(person.id)
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("prospecting-action", action.id, OPTED_OUT_HIT_LABEL),
+      )
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("Effacer les échanges")
+      expect(await prisma.prospectingAction.count()).toBe(1)
+    })
+
+    it("does not echo the title of an action of an opted-out person on a wrong label", async () => {
+      const person = await seedOptedOutLead()
+      const action = await seedAction(person.id, { title: "Message à john.roe@example.com" })
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("prospecting-action", action.id, "Message"),
+      )
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).not.toContain("john.roe@example.com")
+    })
+  })
+
+  describe("signal", () => {
+    it("deletes a signal under the label of its type and refreshes the company and lead lists", async () => {
+      const company = await seedCompany()
+      const signal = await seedSignal({ companyId: company.id })
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("signal", signal.id, SIGNAL_TYPE_LABELS.OFFRE_POSTE),
+      )
+
+      expect(deletedSchema.parse(jsonOf(result))).toEqual({
+        deleted: { entity: "signal", id: signal.id, label: SIGNAL_TYPE_LABELS.OFFRE_POSTE },
+        cascade: [],
+      })
+      expect(await prisma.signal.count()).toBe(0)
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/entreprises", "layout")
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/leads", "layout")
+    })
+
+    it("refuses a wrong label and an unknown id", async () => {
+      const company = await seedCompany()
+      const signal = await seedSignal({ companyId: company.id })
+
+      const wrongLabel = await call("crm_delete", deleteArgs("signal", signal.id, "Levée de fonds"))
+      const unknown = await call("crm_delete", deleteArgs("signal", "missing-id", "Offre de poste"))
+
+      expect(wrongLabel.isError).toBe(true)
+      expect(unknown.isError).toBe(true)
+      expect(textOf(unknown)).toContain("crm_search")
+      expect(await prisma.signal.count()).toBe(1)
+    })
+  })
+
+  describe("weekly review", () => {
+    it("deletes a review under its week label and refreshes the review lists", async () => {
+      const review = await seedReview()
+
+      const result = await call(
+        "crm_delete",
+        deleteArgs("weekly-review", review.id, weekLabel(REVIEW_DAY)),
+      )
+
+      expect(deletedSchema.parse(jsonOf(result)).deleted.label).toBe(weekLabel(REVIEW_DAY))
+      expect(await prisma.weeklyReview.count()).toBe(0)
+      expect(revalidatePath).toHaveBeenCalledWith("/admin/revues-hebdo", "layout")
+    })
+  })
 })

@@ -2,12 +2,11 @@ import "server-only"
 
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { normalizeLinkedinProfileUrl } from "@/lib/crm/linkedin"
+import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import { findPersonsWithRole } from "@/server/queries/persons"
 
 import { joinHint, type SearchHit } from "@/server/mcp/entity-definition"
 import { personRef, rolesOf } from "./person-ref"
-
-const OPTED_OUT_HIT_LABEL = "Opposée à la prospection"
 
 // Une personne opposée ne se trouve que par son email ou son LinkedIn exacts : un fragment exposerait les identifiants de toutes.
 export async function searchPersons<E extends "lead" | "contact">(

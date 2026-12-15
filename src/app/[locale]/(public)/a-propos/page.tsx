@@ -15,7 +15,7 @@ import { StackedSkeleton } from "@/components/ui/stacked-skeleton"
 import { EXPERTISE } from "@/config/expertise"
 import { contactEmail, socialSameAs } from "@/config/social-links"
 import { setupLocalePage } from "@/i18n/locale-guard"
-import { buildAssetUrl } from "@/lib/assets"
+import { buildAssetUrl, FIXED_ASSETS } from "@/lib/assets"
 import { isVatLiable } from "@/lib/legal/vat-status"
 import { indexable } from "@/config/indexing"
 import { buildPageMetadata, resolveParentOgImages, setupLocaleMetadata, siteUrl } from "@/lib/seo"
@@ -119,7 +119,7 @@ async function ProfileJsonLdAsync({ locale }: { locale: Locale }) {
     // La bio, pas la meta description de la page : Person.description décrit la personne.
     description: tAbout("bio.intro"),
     email: contactEmail,
-    image: `${siteUrl}${buildAssetUrl("branding/portrait.jpg")}`,
+    image: `${siteUrl}${buildAssetUrl(FIXED_ASSETS.portrait)}`,
     sameAs: socialSameAs,
     expertise: EXPERTISE,
     legal:

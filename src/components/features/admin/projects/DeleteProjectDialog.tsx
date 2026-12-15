@@ -14,7 +14,9 @@ export function DeleteProjectDialog({ project }: Props) {
       description={
         <>
           Le projet, sa méta client et ses rattachements de tags partent en cascade. Rien n&apos;est
-          récupérable. Les tags et l&apos;entreprise, eux, restent en base.
+          récupérable. Les tags et l&apos;entreprise, eux, restent en base. La couverture et les
+          images de l&apos;étude de cas qu&apos;aucune autre fiche ne référence sont supprimées du
+          stockage.
         </>
       }
       successMessage="Projet supprimé"

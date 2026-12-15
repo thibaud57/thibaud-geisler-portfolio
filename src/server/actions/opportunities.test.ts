@@ -5,13 +5,10 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
-vi.mock("@/lib/prisma", () => ({
-  prisma: { opportunity: { delete: vi.fn(), count: vi.fn() } },
-}))
-vi.mock("@/server/missions/mission-data", () => ({ hasMissionData: vi.fn() }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/crm/opportunities", () => ({
   createOpportunity: vi.fn(),
+  deleteOpportunity: vi.fn(),
   updateOpportunity: vi.fn(),
 }))
 
@@ -19,15 +16,14 @@ import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   createOpportunity as createOpportunityRecord,
+  deleteOpportunity as deleteOpportunityRecord,
   updateOpportunity as updateOpportunityRecord,
 } from "@/server/crm/opportunities"
-import { hasMissionData } from "@/server/missions/mission-data"
 import { fail, ok } from "@/server/result"
-import { constraintViolation, objectMatch } from "@/testing/matchers"
+import { objectMatch } from "@/testing/matchers"
 
 import { createOpportunity, deleteOpportunity, updateOpportunity } from "./opportunities"
 import { initialOpportunityFormState } from "./opportunities.types"
@@ -67,7 +63,7 @@ const SUMMARY = { id: opportunityIdSchema.parse("o1"), title: "Refonte d'applica
 beforeEach(() => {
   vi.mocked(createOpportunityRecord).mockResolvedValue(ok(SUMMARY))
   vi.mocked(updateOpportunityRecord).mockResolvedValue(ok(SUMMARY))
-  vi.mocked(hasMissionData).mockResolvedValue(false)
+  vi.mocked(deleteOpportunityRecord).mockResolvedValue(ok({ ...SUMMARY, interviewIds: ["i1"] }))
 })
 
 it.each([
@@ -85,7 +81,7 @@ it.each([
   await expect(result).rejects.toThrow()
   expect(createOpportunityRecord).not.toHaveBeenCalled()
   expect(updateOpportunityRecord).not.toHaveBeenCalled()
-  expect(prisma.opportunity.delete).not.toHaveBeenCalled()
+  expect(deleteOpportunityRecord).not.toHaveBeenCalled()
 })
 
 describe("createOpportunity", () => {
@@ -312,41 +308,44 @@ describe("updateOpportunity", () => {
 
 describe("deleteOpportunity", () => {
   it("refuses deleting an opportunity carrying mission data", async () => {
-    vi.mocked(hasMissionData).mockResolvedValueOnce(true)
+    vi.mocked(deleteOpportunityRecord).mockResolvedValueOnce(fail({ code: "has_mission_data" }))
 
     const state = await deleteOpportunity("o1")
 
     expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
-    expect(prisma.opportunity.delete).not.toHaveBeenCalled()
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 
-  it("maps a foreign key violation raised after the precondition to has_mission_data", async () => {
-    vi.mocked(prisma.opportunity.delete).mockRejectedValueOnce(
-      constraintViolation("P2003", "MissionPhase_opportunityId_fkey"),
-    )
-
+  it("hands the opportunity id to the domain and refreshes the lists", async () => {
     const state = await deleteOpportunity("o1")
 
-    expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
+    expect(deleteOpportunityRecord).toHaveBeenCalledWith(opportunityIdSchema.parse("o1"))
+    expect(state).toEqual({ ok: true, errors: {}, message: null })
+    expect(revalidatePath).toHaveBeenCalled()
   })
-})
 
-describe("opportunity deleted since the screen loaded", () => {
-  it("answers a delete with success", async () => {
-    vi.mocked(prisma.opportunity.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.opportunity.count).mockResolvedValueOnce(0)
+  it("treats an opportunity already deleted elsewhere as deleted", async () => {
+    vi.mocked(deleteOpportunityRecord).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteOpportunity("o1")
 
     expect(state.ok).toBe(true)
+    expect(revalidatePath).toHaveBeenCalled()
   })
 
-  it("answers a delete with unknown_error when the opportunity still exists", async () => {
-    vi.mocked(prisma.opportunity.delete).mockRejectedValueOnce({ code: "P2025" })
-    vi.mocked(prisma.opportunity.count).mockResolvedValueOnce(1)
+  it("answers ok without calling the domain for an empty id", async () => {
+    const state = await deleteOpportunity("")
+
+    expect(state.ok).toBe(true)
+    expect(deleteOpportunityRecord).not.toHaveBeenCalled()
+  })
+
+  it("answers unknown_error without refreshing the lists when the domain throws", async () => {
+    vi.mocked(deleteOpportunityRecord).mockRejectedValueOnce(new Error("boom"))
 
     const state = await deleteOpportunity("o1")
 
     expect(state.message).toBe("unknown_error")
+    expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

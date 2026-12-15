@@ -6,20 +6,22 @@ import { updateTag as updateCacheTag } from "next/cache"
 import type { TagKind } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { tagIdSchema } from "@/lib/ids"
+import { tagIdSchema, type TagId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
-import { idsOf, removeId, sameIdSet } from "@/lib/reorder"
+import { idsOf, sameIdSet } from "@/lib/reorder"
 import { tagReorderSchema, tagSchema, type TagInput } from "@/lib/schemas/tag"
-import { createActionLogger, isPrismaError, rowExists } from "@/lib/server-utils"
-import { fail, type DomainResult } from "@/server/result"
+import { createActionLogger } from "@/lib/server-utils"
+import { fail, type DomainResult, type Refusable } from "@/server/result"
 import {
   createTag as createTagRecord,
+  deleteTag as deleteTagRecord,
   findCategoryOrders,
   invalidateTagCaches,
   renumberTags,
   updateTag as updateTagRecord,
   type TagSummary,
+  type TagDeleteError,
   type TagWriteError,
 } from "@/server/portfolio/tags"
 
@@ -37,20 +39,10 @@ function updateTagCaches(): void {
   invalidateTagCaches(updateCacheTag)
 }
 
-// Transaction interactive (et non un tableau) : si la suppression échoue (P2003), tx.tag.update
-// n'est jamais atteint, ce que l'appelant peut observer sans dépendre du rollback réel de la DB.
-async function deleteTagWithReorder(id: string) {
-  return prisma.$transaction(async (tx) => {
-    const deleted = await tx.tag.delete({ where: { id } })
-    const orders = await findCategoryOrders(deleted.kind, tx.tag)
-
-    await Promise.all(renumberTags(tx.tag, removeId(idsOf(orders), id), orders))
-
-    return deleted
-  })
-}
-
-const tagExists = (id: string) => rowExists(prisma.tag, { id })
+// Un code ajouté au domaine manque à cette table au typage.
+const TAG_DELETE_REFUSALS = {
+  tag_in_use: { ok: false, message: "tag_in_use" },
+} as const satisfies Record<Refusable<TagDeleteError>["code"], TagDeleteState>
 
 function mapDomainError(error: TagWriteError): DomainFailure<TagFormState> {
   switch (error.code) {
@@ -126,18 +118,19 @@ export async function updateTag(
   )
 }
 
-export async function deleteTag(id: string): Promise<TagDeleteState> {
+export async function deleteTag(rawId: string): Promise<TagDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<TagDeleteState>({
+  return deleteEntity<TagDeleteState, TagId, TagDeleteError>({
     actionName: "deleteTag",
     events: { success: "tag:deleted", failure: "tag:delete_failed" },
-    successLogFields: { id },
-    exists: () => tagExists(id),
-    destroy: () => deleteTagWithReorder(id),
+    rawId,
+    idSchema: tagIdSchema,
+    successLogFields: (id) => ({ id }),
+    run: deleteTagRecord,
+    refuse: ({ code }) => TAG_DELETE_REFUSALS[code],
     invalidateCaches: updateTagCaches,
     onSuccess: () => ({ ok: true, message: null }),
-    mapError: (err) => (isPrismaError(err, "P2003") ? { ok: false, message: "tag_in_use" } : null),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })
 }

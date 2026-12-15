@@ -15,7 +15,7 @@ import { FormField } from "@/components/ui/form-field"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { acceptAttribute, acceptedFilesHint, maxSizeMb } from "@/lib/accepted-files"
+import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
 import { CONTENT_TYPE_MAP } from "@/lib/asset-content-types"
 import {
   type AssetKeyInput,
@@ -23,7 +23,9 @@ import {
   COMPANY_LOGO_FOLDER,
   FOLDERS_WITHOUT_SLUG,
   type FolderWithoutSlug,
+  isOverwritableAssetKey,
   MAX_ASSET_BYTES,
+  MAX_ASSET_MEBIBYTES,
   projectAssetFolder,
 } from "@/lib/asset-keys"
 import { uploadAsset } from "@/server/actions/assets"
@@ -31,17 +33,19 @@ import { initialAssetFormState } from "@/server/actions/assets.types"
 import type { AssetFormMessage } from "@/server/actions/assets.types"
 import type { ProjectAssetTarget } from "@/server/queries/projects"
 
-const MAX_SIZE_MB = maxSizeMb(MAX_ASSET_BYTES)
 const ASSET_EXTENSIONS = Object.keys(CONTENT_TYPE_MAP)
 const FILE_ACCEPT = acceptAttribute(ASSET_EXTENSIONS)
 const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_ASSET_BYTES)
 
-const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_SIZE_MB} Mo maximum).`
+const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_ASSET_MEBIBYTES} Mo maximum).`
+
+const FILE_EXISTS_MESSAGE = "Un fichier porte déjà ce nom : renommez-le."
 
 const FILE_MESSAGE_LABELS: Record<Exclude<AssetFormMessage, "unknown_error">, string> = {
   file_too_large: OVERSIZED_MESSAGE,
   file_empty: "Choisissez un fichier à déposer.",
   file_type_mismatch: "Le type du fichier ne correspond pas à son extension.",
+  file_exists: FILE_EXISTS_MESSAGE,
 }
 
 type Target = "project" | "company" | "site"
@@ -120,11 +124,15 @@ function UploadForm({
   }
 
   const predictedKey = location && normalizedFilename !== "" ? buildAssetKey(location) : null
-  const isOverwrite = predictedKey !== null && existingKeys.includes(predictedKey)
+  const isExisting = predictedKey !== null && existingKeys.includes(predictedKey)
+  // Seule une clé servie sans le cache d'un an s'écrase : tout autre fichier existant se renomme.
+  const isOverwrite = isExisting && isOverwritableAssetKey(predictedKey)
+  const isNameTaken = isExisting && !isOverwrite
   // Ajustement pendant le rendu (pas un useEffect) : une confirmation ne doit pas survivre à un
   // changement de la clé visée (autre fiche ou nom de fichier).
   if (overwriteAckKey !== null && overwriteAckKey !== predictedKey) setOverwriteAckKey(null)
   const overwriteAcknowledged = predictedKey !== null && overwriteAckKey === predictedKey
+  const isBlocked = isNameTaken || (isOverwrite && !overwriteAcknowledged)
 
   const oversizedMessage = file && file.size > MAX_ASSET_BYTES ? OVERSIZED_MESSAGE : null
   const fileMessage =
@@ -138,7 +146,7 @@ function UploadForm({
 
   const handleSubmit = useFormActionSubmit(formAction, (formData) => {
     if (oversizedMessage) return false
-    if (isOverwrite && !overwriteAcknowledged) return false
+    if (isBlocked) return false
     // L'input file n'a pas de name : seul l'état React porte le fichier (drop ou dialogue), posé ici.
     if (file) formData.set("file", file)
     return true
@@ -147,14 +155,14 @@ function UploadForm({
   return (
     <FormDialogForm
       title="Déposer un fichier"
-      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_SIZE_MB} Mo maximum.`}
+      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_ASSET_MEBIBYTES} Mo maximum.`}
       pending={pending}
       onSubmit={handleSubmit}
       submit={{
         label: "Déposer",
         pendingLabel: "Envoi...",
         icon: Upload,
-        disabled: oversizedMessage !== null || (isOverwrite && !overwriteAcknowledged),
+        disabled: oversizedMessage !== null || isBlocked,
       }}
     >
       <input type="hidden" name="folder" value={location?.folder ?? ""} />
@@ -255,6 +263,10 @@ function UploadForm({
           errors={fileError ? [fileError] : []}
         />
       </div>
+
+      {isNameTaken ? (
+        <p className="text-sm text-destructive sm:col-span-2">{FILE_EXISTS_MESSAGE}</p>
+      ) : null}
 
       {isOverwrite ? (
         <div className="flex flex-col gap-2 sm:col-span-2">

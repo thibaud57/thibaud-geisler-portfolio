@@ -11,14 +11,16 @@ import { recordFromKeys } from "@/lib/record-from-keys"
 import { REVIEW_MOTIVATIONS, REVIEW_STATUSES } from "@/lib/schemas/weekly-review"
 import {
   createWeeklyReview,
+  deleteWeeklyReview,
   revalidateReviewLists,
   updateWeeklyReview,
   type WeeklyReviewWriteError,
 } from "@/server/crm/weekly-reviews"
 import { dateColumnDay, withDays } from "@/server/mcp/day-fields"
+import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
-import { byId, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import {
   findWeeklyReviewById,
@@ -116,6 +118,11 @@ const updateSchema = updateSchemaWithoutDetailsOf(
   updateFieldsSchema,
 )
 
+const deleteSchema = deleteSchemaOf(
+  entityField,
+  weeklyReviewIdSchema.describe("Id of the weekly review to delete. Get it from crm_search first."),
+)
+
 type QueryInput = z.output<typeof querySchema>
 const REVIEW_DAYS = ["closingFriday"] as const
 
@@ -160,6 +167,8 @@ export const weeklyReviewEntity = defineEntity({
       "For a weekly review, only closingFriday (a Friday, YYYY-MM-DD, unique: one review per week) is required: the eight counters left out are computed by the app for that week, never count them yourself, and a counter you send is kept. status (BONNE, MOYENNE, MAUVAISE), motivation (HAUTE, POSITIVE, NEUTRE, BASSE), wins, blockers, nextWeekPlan and notes are optional. No cadence check: to know the last review, call crm_query on weekly-review.",
     update:
       "For a weekly review, a counter left out stays unchanged and is never recomputed, and closingFriday must stay a Friday no other review holds.",
+    delete:
+      'A weekly review is named by its week label as crm_search returns it ("S44 · 2026") and is never refused.',
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -208,5 +217,21 @@ export const weeklyReviewEntity = defineEntity({
       errorMessage: weeklyReviewWriteErrorMessage,
       invalidate: revalidateReviewLists,
       ...byId,
+    }),
+  deleteSchema,
+  delete: ({ id, label }, ctx) =>
+    deleteRecord({
+      prefix: "crm",
+      entity: "weekly-review",
+      id,
+      label,
+      current: async () => {
+        const review = await findWeeklyReviewById(id)
+        return review && { label: weekLabel(review.closingFriday), refusal: null }
+      },
+      run: () => deleteWeeklyReview(id),
+      ctx,
+      texts: WRITES.delete,
+      invalidate: revalidateReviewLists,
     }),
 })
