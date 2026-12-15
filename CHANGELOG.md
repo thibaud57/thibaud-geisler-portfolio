@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.13.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.1...v2.13.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* un refus ne prolonge plus la conservation d'un lead ([#332](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/332)) ([2e6d92d](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/2e6d92d83532c8477e286932772e3fab9f04ee8c))
+
 ## [2.13.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.0...v2.13.1) (2026-12-12)
 
 
