@@ -6,42 +6,71 @@ describe("pageContextLine", () => {
   it.each([
     [
       "names the open lead record",
-      { pathname: "/admin/leads", detailId: "p-1" },
+      { pathname: "/admin/leads", detailId: "p-1", pageRecord: null },
       "Page ouverte dans l'admin : Leads (/admin/leads), fiche lead p-1",
     ],
     [
       "names the page alone when no record is open",
-      { pathname: "/admin/leads/chauds", detailId: null },
+      { pathname: "/admin/leads/chauds", detailId: null, pageRecord: null },
       "Page ouverte dans l'admin : Leads (/admin/leads/chauds)",
     ],
     [
       "names a sourcing candidate under the sourcing path rather than a lead",
-      { pathname: ADMIN_SOURCING_PATH, detailId: "c-1" },
+      { pathname: ADMIN_SOURCING_PATH, detailId: "c-1", pageRecord: null },
       `Page ouverte dans l'admin : Leads (${ADMIN_SOURCING_PATH}), fiche sourcing-candidate c-1`,
     ],
     [
       "omits the record on a page that is not a CRM list",
-      { pathname: "/admin/projets", detailId: "p-1" },
+      { pathname: "/admin/projets", detailId: "p-1", pageRecord: null },
       "Page ouverte dans l'admin : Projets (/admin/projets)",
     ],
     [
       "prefers the published entity over the path one",
-      { pathname: "/admin/missions/c-1", detailId: "w-1", detailEntity: "workstream" as const },
+      {
+        pathname: "/admin/missions/c-1",
+        detailId: "w-1",
+        detailEntity: "workstream" as const,
+        pageRecord: null,
+      },
       "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche workstream w-1",
     ],
     [
       "names a mission on a mission page without published entity",
-      { pathname: "/admin/missions/c-1", detailId: "m-1" },
+      { pathname: "/admin/missions/c-1", detailId: "m-1", pageRecord: null },
       "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission m-1",
     ],
     [
       "names no record when none is published, whatever the entity",
-      { pathname: "/admin/missions/c-1", detailId: null, detailEntity: "workstream" as const },
+      {
+        pathname: "/admin/missions/c-1",
+        detailId: null,
+        detailEntity: "workstream" as const,
+        pageRecord: null,
+      },
       "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1)",
     ],
     [
+      "names the page record alone when no detail is kept",
+      {
+        pathname: "/admin/missions/c-1",
+        detailId: null,
+        pageRecord: { id: "m-1", entity: "mission" as const },
+      },
+      "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission m-1",
+    ],
+    [
+      "names the page record then the detail record kept on the page",
+      {
+        pathname: "/admin/missions/c-1",
+        detailId: "w-1",
+        detailEntity: "workstream" as const,
+        pageRecord: { id: "m-1", entity: "mission" as const },
+      },
+      "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission m-1, fiche workstream w-1",
+    ],
+    [
       "falls back to the admin space title with the path for an unknown page",
-      { pathname: "/admin/inconnu", detailId: null },
+      { pathname: "/admin/inconnu", detailId: null, pageRecord: null },
       "Page ouverte dans l'admin : Espace admin (/admin/inconnu)",
     ],
   ])("%s", (_label, page, expected) => {

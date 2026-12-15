@@ -5,58 +5,56 @@ import { usePathname } from "next/navigation"
 
 import type { AssistantEntity } from "@/lib/schemas/assistant"
 
-export interface PageRecordRef {
+interface PageRecordRef {
   readonly id: string
   // `null` : la fiche d'une liste du CRM, dont l'entité se déduit du chemin.
   readonly entity: AssistantEntity | null
 }
 
-interface PageRecords {
-  readonly pathname: string
+export interface PageRecords {
   // La fiche que la page présente (la mission choisie) : elle reste tant que la page est ouverte.
-  readonly page: PageRecordRef | null
-  // La vue détail ouverte par-dessus : à sa fermeture la fiche de la page reprend, à défaut elle reste.
+  readonly page: { readonly id: string; readonly entity: AssistantEntity } | null
+  // La dernière vue détail ouverte : elle reste consultée après sa fermeture, la vue modale ne laissant pas écrire à l'assistant tant qu'elle est ouverte.
   readonly detail: PageRecordRef | null
 }
 
 interface PageRecordPublisher {
+  // Une autre fiche de page (changement de mission) oublie la fiche de détail, qui lui appartenait.
   readonly publishPage: (id: string, entity: AssistantEntity) => void
   readonly publish: (id: string, entity?: AssistantEntity) => void
-  // Fermeture de la vue détail nommée : la fiche de la page reprend, à défaut la fiche reste consultée jusqu'au changement de page (la vue modale ne laisse pas écrire à l'assistant). Une autre table de la page peut en avoir publié une plus récente : seule la fiche nommée est visée
-  readonly clear: (id: string) => void
-  // Ligne disparue (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus
+  // Ligne disparue (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus. Une autre table de la page peut en avoir publié une plus récente : seule la fiche nommée est visée
   readonly forget: (id: string) => void
 }
 
+const NO_RECORDS: PageRecords = { page: null, detail: null }
+
 // Deux contextes : la table qui publie ne se re-rend pas quand la fiche consultée change
 const PublishPageRecordContext = createContext<PageRecordPublisher | null>(null)
-const PageRecordContext = createContext<{ readonly record: PageRecordRef | null } | null>(null)
+const PageRecordContext = createContext<PageRecords | null>(null)
 
-/**
- * Fiche consultée sur la page : la vue détail ouverte, à défaut la fiche de la page. Une autre fiche ouverte la
- * remplace, un changement de page oublie les deux.
- */
+/** Fiches consultées sur la page : celle que la page présente et la dernière vue détail ouverte. Un changement de page oublie les deux. */
 export function PageRecordProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname()
-  const [records, setRecords] = useState<PageRecords>({ pathname, page: null, detail: null })
+  const [records, setRecords] = useState<PageRecords & { readonly pathname: string }>({
+    pathname,
+    ...NO_RECORDS,
+  })
 
   // Remise à zéro au rendu, avant les effets de la nouvelle page qui publient une vue détail ouverte par `?detail=`
-  if (records.pathname !== pathname) setRecords({ pathname, page: null, detail: null })
+  if (records.pathname !== pathname) setRecords({ pathname, ...NO_RECORDS })
 
   const publisher = useMemo<PageRecordPublisher>(
     () => ({
       publishPage: (id, entity) => {
-        setRecords((current) => ({ ...current, page: { id, entity } }))
+        setRecords((current) => ({
+          ...current,
+          page: { id, entity },
+          // Le détail publié avant la fiche de page au premier rendu (`?detail=`) reste : il est de cette mission
+          detail: current.page === null || current.page.id === id ? current.detail : null,
+        }))
       },
       publish: (id, entity) => {
         setRecords((current) => ({ ...current, detail: { id, entity: entity ?? null } }))
-      },
-      clear: (id) => {
-        setRecords((current) =>
-          current.detail?.id === id && current.page !== null
-            ? { ...current, detail: null }
-            : current,
-        )
       },
       forget: (id) => {
         setRecords((current) =>
@@ -68,10 +66,9 @@ export function PageRecordProvider({ children }: { children: ReactNode }) {
   )
 
   const sameIdentity = records.pathname === pathname
-  const record = sameIdentity ? (records.detail ?? records.page) : null
-  const id = record?.id ?? null
-  const entity = record?.entity ?? null
-  const current = useMemo(() => ({ record: id === null ? null : { id, entity } }), [id, entity])
+  const page = sameIdentity ? records.page : null
+  const detail = sameIdentity ? records.detail : null
+  const current = useMemo(() => ({ page, detail }), [page, detail])
 
   return (
     <PublishPageRecordContext value={publisher}>
@@ -86,9 +83,8 @@ export function usePublishPageRecord(): PageRecordPublisher {
   return publisher
 }
 
-/** Fiche consultée sur la page, `null` si aucune vue détail n'est ouverte et que la page n'en présente pas. */
-export function usePageRecord(): PageRecordRef | null {
+export function usePageRecord(): PageRecords {
   const current = useContext(PageRecordContext)
   if (!current) throw new Error("usePageRecord must be used within a PageRecordProvider.")
-  return current.record
+  return current
 }

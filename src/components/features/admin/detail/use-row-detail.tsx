@@ -86,7 +86,7 @@ export function useRowDetail<T extends { id: string }>({
     onClose?.()
   }, [inUrl, selected, selectedId, onClose])
 
-  // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; la fermeture rend la main à la fiche de la page, s'il y en a une
+  // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; elle le reste après la fermeture
   const pageRecord = usePublishPageRecord()
   const publishedIdRef = useRef<string | null>(null)
   const openId = selected?.id ?? null
@@ -94,9 +94,6 @@ export function useRowDetail<T extends { id: string }>({
     if (openId === null) return
     publishedIdRef.current = openId
     pageRecord.publish(openId, entity)
-    return () => {
-      pageRecord.clear(openId)
-    }
   }, [openId, entity, pageRecord])
 
   // Fiche publiée dont la ligne disparaît (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus

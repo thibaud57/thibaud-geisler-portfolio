@@ -207,7 +207,7 @@ function Turn({ turn, previousPage, first, live }: TurnProps) {
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const pathname = usePathname()
-  const pageRecord = usePageRecord()
+  const records = usePageRecord()
   const { conversation, startNew, attach } = useAssistant()
   const conversationId = conversation?.id ?? null
   const attachments = usePromptAttachments()
@@ -340,8 +340,9 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       conversationId,
       text,
       pathname,
-      detailId: pageRecord?.id ?? null,
-      detailEntity: pageRecord?.entity ?? undefined,
+      detailId: records.detail?.id ?? null,
+      detailEntity: records.detail?.entity ?? undefined,
+      pageRecord: records.page,
       attachments: sent.map(({ id, name }) => ({ id, name })),
       idempotencyKey: messageKeys.keyFor(scope),
     })

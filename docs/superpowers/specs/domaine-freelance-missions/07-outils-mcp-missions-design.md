@@ -73,11 +73,12 @@ Exclut :
 - **À modifier** : `src/server/mcp/server.ts` (domaine `missions`, ses instructions)
 - **À modifier** : `src/app/api/mcp/[domain]/route.integration.test.ts` (domaine `missions` refusé sans clé du domaine)
 - **À modifier** : `src/components/features/admin/detail/page-record.tsx` (la fiche publiée porte son entité)
+- **À modifier** : `src/components/features/admin/detail/page-record.tsx` et `src/components/features/admin/detail/page-record.test.tsx` (fiche de page et dernière fiche de détail)
 - **À modifier** : `src/components/features/admin/detail/use-row-detail.tsx` (entité passée à la publication)
-- **À modifier** : `src/components/features/admin/assistant/AssistantThread.tsx` (envoie l'entité de la fiche)
-- **À modifier** : `src/lib/schemas/assistant.ts` et `src/lib/schemas/assistant.test.ts` (`detailEntity`)
-- **À modifier** : `src/lib/assistant/page-context.ts` et `src/lib/assistant/page-context.test.ts` (entité publiée prioritaire, chemins « Suivi mission »)
-- **À modifier** : `src/server/assistant/turns.ts` (`sendMessage` lit `detailEntity` de l'entrée validée et le passe à `pageContextLine`) et `src/server/assistant/turns.integration.test.ts` (ajout)
+- **À modifier** : `src/components/features/admin/assistant/AssistantThread.tsx` (envoie la fiche de détail avec son entité et la fiche de page)
+- **À modifier** : `src/lib/schemas/assistant.ts` et `src/lib/schemas/assistant.test.ts` (`detailEntity`, `pageRecord`)
+- **À modifier** : `src/lib/assistant/page-context.ts` et `src/lib/assistant/page-context.test.ts` (fiche de page puis fiche de détail, entité publiée prioritaire, chemins « Suivi mission »)
+- **À modifier** : `src/server/assistant/turns.ts` (`sendMessage` lit `detailEntity` et `pageRecord` de l'entrée validée et les passe à `pageContextLine`) et `src/server/assistant/turns.integration.test.ts` (ajout)
 - **À créer** : `src/components/features/admin/missions/MissionRecordPublisher.tsx` (composant client sans rendu : publie la mission choisie en fiche de page)
 - **À modifier** : `src/app/admin/(protected)/missions/[companyId]/page.tsx` et `src/app/admin/(protected)/missions/[companyId]/cra/page.tsx` (chacune rend `MissionRecordPublisher` pour `page.mission.id`, que la mission soit seule ou non)
 - **À modifier** : `src/components/features/admin/missions/PhasesCard.tsx`, `src/components/features/admin/missions/workstreams/WorkstreamsCard.tsx`, `src/components/features/admin/missions/cra/ActivityReportsCard.tsx` (entité passée à `useRowDetail`)
@@ -169,10 +170,10 @@ Gardes que `crm_delete` attend du domaine missions :
 - **Lectures des éléments d'une période** : `missions_query` sur `workstream` accepte `filters.period` (`from`, `to` en « AAAA-MM-JJ »), qui s'ajoute au `missionId` requis. La réponse est alors `{ rows, total }` avec, par chantier, les notes, les livrables avancés et les points ouverts de la période (lignes de `findWorkstreamItemsInPeriod` du `02`). C'est la lecture de la revue de la semaine et du CRA.
 - **Clés d'API** : `missions` apparaît dans les domaines cochables de `/admin/cles-api` (`MCP_DOMAIN_OPTIONS`). Une clé sans ce domaine reçoit `403` sur `/api/mcp/missions` (`forbidden`), comme pour les autres domaines.
 - **Contexte de page de l'assistant** : aujourd'hui l'entité se déduit du seul chemin (`ENTITY_PATHS`). Une page de mission montre pourtant plusieurs sortes de fiches : la mission, un chantier, un CRA, une phase.
-  - La fiche publiée porte son entité, sur deux niveaux dans `page-record.tsx` : une fiche de page (`publishPage(id, entity)`, la mission choisie) et une fiche de détail par-dessus (`publish(id, entity?)` par `useRowDetail`, `entity` en option), effacée à la fermeture du détail. Le contexte rend la fiche de détail si elle existe, sinon la fiche de page.
-  - À la fermeture du détail, la fiche de page reprend le contexte. Sans fiche de page (listes du CRM), la fiche de détail reste consultée jusqu'au changement de page, comme avant : la vue modale ne laisse pas écrire à l'assistant, une fiche effacée à la fermeture ne serait jamais lue. Une ligne qui disparaît (supprimée, revalidée) est oubliée dans tous les cas.
-  - `AssistantThread` l'envoie en `detailEntity`, validé contre la liste fermée des entités MCP connues (`src/lib/schemas/assistant.ts`) puis lu par `sendMessage` (`src/server/assistant/turns.ts`), qui le passe à `pageContextLine` avec `pathname` et `detailId` : sans cette lecture, la ligne reçue par l'agent resterait celle du chemin seul.
-  - `pageContextLine` donne la priorité à l'entité publiée, à défaut celle du chemin.
+  - La fiche publiée porte son entité, sur deux niveaux dans `page-record.tsx` : une fiche de page (`publishPage(id, entity)`, la mission choisie) et une fiche de détail par-dessus (`publish(id, entity?)` par `useRowDetail`, `entity` en option). Le contexte rend les deux : la fiche de page puis la fiche de détail.
+  - La fiche de détail reste consultée après la fermeture du détail, comme sur les listes du CRM : la vue modale ne laisse pas écrire à l'assistant tant qu'elle est ouverte, une fiche effacée à la fermeture ne serait jamais lue. Une autre vue détail ouverte la remplace ; elle est oubliée quand sa ligne disparaît (supprimée, revalidée), quand la page publie une autre fiche de page (changement de mission) et au changement de page.
+  - `AssistantThread` envoie l'entité de la fiche de détail en `detailEntity` et la fiche de page en `pageRecord` (`id` en uuid, `entity`), validés contre la liste fermée des entités MCP connues (`src/lib/schemas/assistant.ts`) puis lus par `sendMessage` (`src/server/assistant/turns.ts`), qui les passe à `pageContextLine` avec `pathname` et `detailId` : sans cette lecture, la ligne reçue par l'agent resterait celle du chemin seul.
+  - `pageContextLine` nomme la fiche de page, puis la fiche de détail avec son entité publiée, à défaut celle du chemin.
   - Sur les pages « Suivi mission » : `MissionRecordPublisher`, rendu par la page Mission et par la page CRA, publie la mission choisie en fiche de page (`mission`, id de l'opportunité acceptée), qu'elle soit seule ou non : `MissionSelect` ne se rend que pour plusieurs missions et ne convient pas. Le détail d'un chantier publie `workstream`, celui d'un CRA `activity-report`, celui d'une phase `phase`.
   - L'assistant ne lit ces fiches qu'une fois le domaine `missions` ouvert à ses sessions (sub-project 08) ; avant, la ligne de contexte est juste, sans outil pour la suivre.
   - `ENTITY_PATHS` gagne `{ path: ADMIN_MISSIONS_PATH, entity: "mission" }`.
@@ -208,9 +209,10 @@ Gardes que `crm_delete` attend du domaine missions :
 **THEN** la réponse est `403`
 
 ### Scénario 6 : contexte de page
-**GIVEN** le détail du chantier ouvert sur la page Mission d'Acme
+**GIVEN** le détail du chantier ouvert puis fermé sur la page Mission d'Acme
 **WHEN** l'admin écrit à l'assistant
-**THEN** la ligne de contexte nomme « fiche workstream `<id>` » et « fiche mission `<id>` » une fois le détail fermé
+**THEN** la ligne de contexte nomme « fiche mission `<id>` » puis « fiche workstream `<id>` »
+**AND** sur la page CRA de la même mission, elle ne nomme que « fiche mission `<id>` »
 
 ### Scénario 7 : supprimer un élément de chantier
 **GIVEN** une tâche « Cadrer le périmètre » d'un chantier d'Acme
@@ -299,15 +301,17 @@ Gardes que `crm_delete` attend du domaine missions :
 - `src/server/mcp/crm/tools.integration.test.ts` (ajouts) :
   - `crm_delete` d'une entreprise cocontractante (scénario 13), d'un contact destinataire d'un CRA (scénario 14), d'une opportunité `ACCEPTEE` portant un chantier
 - `src/server/assistant/turns.integration.test.ts` (ajout) :
-  - la ligne de contexte envoyée à agent-os porte l'entité publiée (`detailEntity`) à la place de celle du chemin
+  - la ligne de contexte envoyée à agent-os nomme la fiche de page (`pageRecord`) puis la fiche de détail avec l'entité publiée (`detailEntity`) à la place de celle du chemin
 
 ### Unit
 - `src/lib/missions/report-sections.test.ts` :
   - sous-section d'une semaine remplacée seule, semaine absente insérée dans l'ordre, section `#` remplacée, titre `#` absent refusé, semaine hors du mois du CRA refusée
 - `src/lib/assistant/page-context.test.ts` (ajouts) :
-  - fiche de détail prioritaire sur la fiche de page, fiche de page après fermeture du détail ; entité publiée prioritaire sur celle du chemin ; fiche publiée sans entité sur `/admin/missions/<id entreprise>` : « fiche mission »
+  - fiche de page seule, fiche de page puis fiche de détail ; entité publiée prioritaire sur celle du chemin ; fiche publiée sans entité sur `/admin/missions/<id entreprise>` : « fiche mission »
 - `src/lib/schemas/assistant.test.ts` (ajouts) :
-  - `detailEntity` hors liste refusé, absent admis
+  - `detailEntity` hors liste refusé, absent admis ; `pageRecord` à id non uuid ou à entité hors liste refusé
+- `src/components/features/admin/detail/page-record.test.tsx` :
+  - fiche de détail gardée après fermeture et remplacée par la suivante ; oubliée quand sa ligne disparaît, quand une autre fiche de page est publiée et au changement de page ; gardée quand elle est publiée avant la fiche de page de la même mission
 - `src/lib/crm/companies.test.ts` (ajouts) :
   - `companyDeletionCauses` et `companyInUseReason` nomment pièces et phases
 - `src/server/mcp/crm/delete-refusals.test.ts` (ajouts) :

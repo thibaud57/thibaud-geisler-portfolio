@@ -65,6 +65,8 @@ export const assistantMessageSchema = z
       .or(z.uuid().nullable()),
     // L'entité de la fiche publiée par la page : absente, celle du chemin s'applique.
     detailEntity: z.enum(ASSISTANT_ENTITIES).optional(),
+    // La fiche que la page présente (la mission d'une page « Suivi mission »), nommée avec la vue détail ouverte en dernier.
+    pageRecord: z.object({ id: z.uuid(), entity: z.enum(ASSISTANT_ENTITIES) }).nullable(),
     attachments: z
       // 255 : plafond d'un nom de fichier sur les systèmes courants ; le nom est stocké et peut faire le titre
       .array(z.object({ id: z.uuid(), name: z.string().min(1).max(255) }))

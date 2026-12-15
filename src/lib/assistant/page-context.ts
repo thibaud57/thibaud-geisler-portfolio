@@ -10,7 +10,7 @@ import {
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
-import type { AssistantEntity } from "@/lib/schemas/assistant"
+import type { AssistantEntity, AssistantMessage } from "@/lib/schemas/assistant"
 
 const ENTITY_PATHS = [
   { path: ADMIN_SOURCING_PATH, entity: "sourcing-candidate" },
@@ -33,16 +33,22 @@ function entityOf(pathname: string): string | undefined {
   )?.entity
 }
 
-// L'entité publiée par la fiche prime : une page de mission montre plusieurs sortes de fiches, le chemin n'en nomme qu'une.
+const recordPart = (entity: string | undefined, id: string | null): string =>
+  entity === undefined || id === null ? "" : `, fiche ${entity} ${id}`
+
+// La fiche que la page présente, puis la vue détail ouverte en dernier. L'entité publiée prime : une page de mission
+// montre plusieurs sortes de fiches, le chemin n'en nomme qu'une.
 export function pageContextLine(page: {
   pathname: string
   detailId: string | null
   detailEntity?: AssistantEntity | undefined
+  pageRecord: AssistantMessage["pageRecord"]
 }): string {
   const line = `Page ouverte dans l'admin : ${adminPageTitleOf(page.pathname)} (${page.pathname})`
-  const entity = page.detailId === null ? undefined : (page.detailEntity ?? entityOf(page.pathname))
+  const pagePart = recordPart(page.pageRecord?.entity, page.pageRecord?.id ?? null)
+  const detailPart = recordPart(page.detailEntity ?? entityOf(page.pathname), page.detailId)
 
-  return entity === undefined ? line : `${line}, fiche ${entity} ${page.detailId}`
+  return `${line}${pagePart}${detailPart}`
 }
 
 export function messageForAgent(contextLine: string, text: string): string {

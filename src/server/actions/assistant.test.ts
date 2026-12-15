@@ -61,6 +61,7 @@ const firstMessage = (overrides: Partial<Parameters<typeof sendAssistantMessage>
   text: "Qualifie ce lead",
   pathname: "/admin/leads",
   detailId: DETAIL_ID,
+  pageRecord: null,
   attachments: [],
   idempotencyKey: "key-1",
   ...overrides,
