@@ -125,7 +125,7 @@ function contentTypeRefusal(
 }
 
 const uploadCommand = (uploadUrl: string): string =>
-  `curl --fail-with-body --upload-file "<path of the local file>" "${uploadUrl}"`
+  `curl -sS --fail-with-body --upload-file "<path of the local file>" "${uploadUrl}"`
 
 export function registerUploadTool(
   server: McpServer,
