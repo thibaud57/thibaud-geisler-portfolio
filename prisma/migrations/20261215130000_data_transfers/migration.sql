@@ -17,7 +17,8 @@ CREATE UNIQUE INDEX "DataTransfer_processingId_country_key" ON "public"."DataTra
 -- AddForeignKey
 ALTER TABLE "public"."DataTransfer" ADD CONSTRAINT "DataTransfer_processingId_fkey" FOREIGN KEY ("processingId") REFERENCES "public"."DataProcessing"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
--- Destinations relevées au registre. Calendly n'est posé par aucune migration : la ligne ne s'insère que s'il existe.
+-- Destinations relevées au registre. Une ligne ne s'insère que si son traitement existe : Calendly n'est posé par aucune
+-- migration, les deux traitements Cloudflare par celles de la branche missions, jouées avant celle-ci en production.
 -- Telegram : stockage aux Pays-Bas, partage possible avec les sociétés de son groupe (îles Vierges britanniques, Dubaï).
 -- Jina : le Data Privacy Framework ne couvre que les États-Unis, Singapour relève des clauses contractuelles types.
 INSERT INTO "public"."DataTransfer" ("id", "processingId", "country", "framework")
@@ -31,7 +32,9 @@ FROM (VALUES
   ('jina-web-search', 'US', 'DATA_PRIVACY_FRAMEWORK'),
   ('jina-web-search', 'SG', 'STANDARD_CONTRACTUAL_CLAUSES'),
   ('brightdata-web-search', 'IL', 'ADEQUACY_DECISION'),
-  ('anthropic-api-screening', 'US', 'STANDARD_CONTRACTUAL_CLAUSES')
+  ('anthropic-api-screening', 'US', 'STANDARD_CONTRACTUAL_CLAUSES'),
+  ('cloudflare-mission-documents', 'US', 'DATA_PRIVACY_FRAMEWORK'),
+  ('cloudflare-database-backups', 'US', 'DATA_PRIVACY_FRAMEWORK')
 ) AS t("slug", "country", "framework")
 JOIN "public"."DataProcessing" p ON p."slug" = t."slug"
 ON CONFLICT ("processingId", "country") DO NOTHING;
