@@ -191,8 +191,9 @@ vitest *ARGS:
 
 # Un scénario de la recette /verify contre l'app lancée par just dev (ex : just verify prospection)
 [group('quality')]
+[positional-arguments]
 verify parcours *ARGS:
-    node .claude/skills/verify/scripts/{{ parcours }}.mjs {{ ARGS }}
+    node .claude/skills/verify/scripts/{{ parcours }}.mjs "${@:2}"
 
 # Tous les scénarios de /verify à la suite (écrit dans la base de dev sous un préfixe de passage, puis nettoie)
 [group('quality')]
