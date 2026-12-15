@@ -12,8 +12,8 @@ set script-interpreter := ["bash", "-eu"]
 PORT := env("PORT", "3000")
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
-# Jamais le défaut de Vitest (cœurs moins un : 1 worker sur un runner à 2 vCPU)
-TEST_WORKERS := env("TEST_WORKERS", num_cpus())
+# Moitié des cœurs, au moins 2 : au-delà, les workers se disputent la base de test
+TEST_WORKERS := env("TEST_WORKERS", shell('n=$1; echo $(( n > 4 ? n / 2 : (n < 2 ? 1 : 2) ))', num_cpus()))
 
 # ── Dev ───────────────────────────────────────────────────────────────────────
 
