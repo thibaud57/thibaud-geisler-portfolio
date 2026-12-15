@@ -21,7 +21,10 @@ export async function getDataProcessors() {
   cacheTag("legal-entity")
   const processings = await prisma.dataProcessing.findMany({
     orderBy: { displayOrder: "asc" },
-    include: { processor: { include: { address: true } } },
+    include: {
+      processor: { include: { address: true } },
+      transfers: { orderBy: { country: "asc" } },
+    },
   })
   return processings.map(({ processor, ...processing }) => ({
     ...processor,
