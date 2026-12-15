@@ -602,14 +602,14 @@ enum ContractDocumentKind {
 
 // Pièce contractuelle d'une entreprise cocontractante. Sans fichier : un bon de commande passé sur la plateforme d'une ESN n'a qu'une référence.
 model ContractDocument {
-  id          String               @id @default(uuid(7))
-  kind        ContractDocumentKind
-  reference   String?
-  signedAt    DateTime?            @db.Date
+  id        String               @id @default(uuid(7))
+  kind      ContractDocumentKind
+  reference String?
+  signedAt  DateTime?            @db.Date
   // Le domaine écrit les trois champs du fichier ensemble (aucun CHECK ne l'impose) : un CHECK de la migration borne seulement la taille.
-  fileKey     String?              @unique
-  fileName    String?
-  size        Int?
+  fileKey   String?              @unique
+  fileName  String?
+  size      Int?
 
   companyId String
   company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
@@ -689,12 +689,12 @@ model CompanyTool {
 }
 
 model ActivityReportDocument {
-  id          String @id @default(uuid(7))
+  id       String @id @default(uuid(7))
   // Figé au dépôt : le document garde son libellé quand l'outil est retiré.
-  toolName    String
-  fileKey     String @unique
-  fileName    String
-  size        Int
+  toolName String
+  fileKey  String @unique
+  fileName String
+  size     Int
 
   reportId String
   report   ActivityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
@@ -1216,12 +1216,24 @@ model DataProcessing {
   dataCategories     DataCategory[]
   retentionPolicyKey String
   legalBasis         LegalBasis
-  outsideEuFramework OutsideEuFramework?
-  displayOrder       Int                 @default(0)
+  displayOrder       Int            @default(0)
+  transfers          DataTransfer[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
+  @@schema("public")
+}
+
+// Transfert hors UE d'un traitement : un pays de destination (ISO 3166-1 alpha-2) et sa garantie
+model DataTransfer {
+  id           String             @id @default(uuid(7))
+  processingId String
+  processing   DataProcessing     @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  country      String
+  framework    OutsideEuFramework
+
+  @@unique([processingId, country])
   @@schema("public")
 }
 
