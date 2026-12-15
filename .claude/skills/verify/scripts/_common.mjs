@@ -10,8 +10,8 @@ import { fileURLToPath } from "node:url"
 import { chromium } from "playwright-core"
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
-// L'origine est fixée par `BETTER_AUTH_URL` : sur un autre port, la déconnexion répond 403
-export const BASE = "http://localhost:3000"
+// Port du checkout (`PORT`, 3000 par défaut, comme `just dev`) ; l'origine doit égaler `BETTER_AUTH_URL`, sinon la déconnexion répond 403
+export const BASE = `http://localhost:${process.env.PORT ?? "3000"}`
 
 export class Report {
   failures = 0
