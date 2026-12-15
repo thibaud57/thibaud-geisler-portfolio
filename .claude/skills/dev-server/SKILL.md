@@ -6,7 +6,7 @@ allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(just agent
 
 # dev-server - Démarrage et arrêt du serveur Next.js
 
-Ta mission est de démarrer, arrêter ou relancer le serveur Next.js local selon l'intention de l'utilisateur. Si l'intention est ambiguë, demander.
+Ta mission est de démarrer, arrêter ou relancer le serveur Next.js local selon l'intention de l'utilisateur.
 
 ## Recettes
 
@@ -18,6 +18,8 @@ Ta mission est de démarrer, arrêter ou relancer le serveur Next.js local selon
 | `just agent-os-contract` | Resynchroniser le contrat OpenAPI d'agent-os sur le tag de la release visée |
 
 ## Workflow
+
+Choisir la section selon la demande ; si elle est ambiguë, demander.
 
 ### Démarrer ou relancer
 

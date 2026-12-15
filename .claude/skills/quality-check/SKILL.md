@@ -10,7 +10,7 @@ Ta mission est de lancer les vérifications qualité du projet et reporter les r
 
 ## Recettes
 
-Famille Quality de `just --list`, une seule zone. L'utilisateur peut préciser une recette ou un niveau ; sinon, jouer le niveau qui convient de § Niveaux de vérification.
+Famille Quality de `just --list`, une seule zone.
 
 - **Lint** : `lint-code` (ESLint, formatage, schéma Prisma) et `lint-workflows` (actionlint puis zizmor, qui demandent `actionlint`, `uv` et `gh` sur le poste) ; `lint` joue les deux
 - **`format`** : réécrit le code, `lint-code` ne fait que vérifier
@@ -42,7 +42,7 @@ Prérequis des tests d'intégration (`test`, `test-integration`, `vitest` sur un
 
 ## Workflow
 
-1. Déterminer la zone touchée (`git diff --stat`) et le niveau qui convient
+1. Si l'utilisateur précise une recette ou un niveau, s'y tenir ; sinon déterminer la zone touchée (`git diff --stat`) et le niveau qui convient de § Niveaux de vérification
 2. Jouer dans l'ordre : lint, typage, tests, puis build si le niveau l'exige
 3. Rapporter chaque échec avec sa sortie brute
 

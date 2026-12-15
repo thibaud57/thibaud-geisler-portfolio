@@ -6,7 +6,7 @@ allowed-tools: Bash(just install), Bash(just setup), Bash(just check)
 
 # setup-ops - Installation et diagnostics d'environnement
 
-Ta mission est d'installer les dépendances, préparer l'environnement local, ou diagnostiquer son état. Sans précision, diagnostiquer.
+Ta mission est d'installer les dépendances, préparer l'environnement local, ou diagnostiquer son état.
 
 ## Recettes
 
@@ -18,7 +18,7 @@ Liste complète : `just --list`.
 
 ## Workflow
 
-1. Lancer `just check`
+1. Lancer `just check` (action par défaut), sauf si l'utilisateur demande explicitement `install` ou `setup`
 2. Traiter chaque point signalé : dépendances absentes par `just install`, base inaccessible par `just db`
 3. Relancer `just check` jusqu'à une sortie vide
 
