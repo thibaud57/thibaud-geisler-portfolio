@@ -16,8 +16,8 @@ export const MAX_FILE_MEBIBYTES = Number(/MAX_FILE_MEBIBYTES = (\d+)/.exec(FILE_
 export const MAX_FILE_BYTES = MAX_FILE_MEBIBYTES * 1024 * 1024
 if (!Number.isInteger(MAX_FILE_MEBIBYTES)) throw new Error("MAX_FILE_MEBIBYTES introuvable dans src/lib/file-limits.ts")
 
-// L'origine est fixée par `BETTER_AUTH_URL` : sur un autre port, la déconnexion répond 403
-export const BASE = "http://localhost:3000"
+// Port du checkout (`PORT`, 3000 par défaut, comme `just dev`) ; l'origine doit égaler `BETTER_AUTH_URL`, sinon la déconnexion répond 403
+export const BASE = `http://localhost:${process.env.PORT ?? "3000"}`
 
 export class Report {
   failures = 0
