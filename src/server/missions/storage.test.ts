@@ -5,8 +5,7 @@ vi.mock("@/lib/r2", () => ({
   R2_ADMIN_BUCKET: "test-admin-bucket",
 }))
 
-import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
-import { DELIVERABLE_MAX_BYTES } from "@/lib/missions/deliverable-files"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
 
@@ -20,7 +19,7 @@ describe("checkMissionFile", () => {
   it.each([
     ["a spreadsheet", buildFile("budget.xlsx"), "file_type_not_allowed"],
     ["an svg", buildFile("logo.svg"), "file_type_not_allowed"],
-    ["a file over the size cap", buildFile("contrat.pdf", MAX_ASSET_BYTES + 1), "file_too_large"],
+    ["a file over the size cap", buildFile("contrat.pdf", MAX_FILE_BYTES + 1), "file_too_large"],
     ["an empty file", buildFile("contrat.pdf", 0), "file_empty"],
     ["a pdf announced as a png", buildFile("contrat.pdf", 1024, "image/png"), "file_type_mismatch"],
   ] as const)("refuses %s", (_label, file, code) => {
@@ -40,7 +39,7 @@ describe("checkDeliverableFile", () => {
   it.each([
     ["a zip", buildFile("archive.zip"), "file_type_not_allowed"],
     ["an executable", buildFile("setup.exe"), "file_type_not_allowed"],
-    ["a file over 32 MiB", buildFile("plan.pptx", DELIVERABLE_MAX_BYTES + 1), "file_too_large"],
+    ["a file over 32 MiB", buildFile("plan.pptx", MAX_FILE_BYTES + 1), "file_too_large"],
     ["an empty file", buildFile("plan.pptx", 0), "file_empty"],
   ] as const)("refuses %s", (_label, file, code) => {
     const result = checkDeliverableFile(file)
@@ -49,7 +48,7 @@ describe("checkDeliverableFile", () => {
   })
 
   it("accepts a 32 MiB pptx and types it from its extension", () => {
-    const result = checkDeliverableFile(buildFile("Plan.PPTX", DELIVERABLE_MAX_BYTES))
+    const result = checkDeliverableFile(buildFile("Plan.PPTX", MAX_FILE_BYTES))
 
     expect(result).toEqual({
       ok: true,

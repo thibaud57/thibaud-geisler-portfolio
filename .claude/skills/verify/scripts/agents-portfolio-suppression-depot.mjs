@@ -9,12 +9,10 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  apiKeyScreens, BASE, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin,
+  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin,
 } from "./_common.mjs"
 
 const CV_KEY = "documents/cv/cv-thibaud-geisler-fr.pdf"
-// Plafond d'un dépôt (MAX_ASSET_BYTES) : un CV d'origine plus lourd ne se rétablirait pas
-const MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 // PNG d'un pixel : un fichier réel pour la détection du type par les octets
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64")
 
@@ -232,11 +230,11 @@ await play(
       const original = await readAsset(CV_KEY)
       const isPdf = original.bytes.subarray(0, 5).toString() === "%PDF-"
       report.check(
-        original.status === 200 && isPdf && Boolean(original.etag) && original.bytes.length <= MAX_UPLOAD_BYTES,
-        "le CV français du bucket de dev se lit, en PDF d'au plus 8 Mio : il pourra être rétabli",
+        original.status === 200 && isPdf && Boolean(original.etag) && original.bytes.length <= MAX_FILE_BYTES,
+        `le CV français du bucket de dev se lit, en PDF d'au plus ${MAX_FILE_MEBIBYTES} Mio : il pourra être rétabli`,
         `${original.status}, ${original.bytes.length} octets`,
       )
-      if (!(original.status === 200 && isPdf && original.bytes.length <= MAX_UPLOAD_BYTES)) throw new Error("CV d'origine non rétablissable : dépôt non joué")
+      if (!(original.status === 200 && isPdf && original.bytes.length <= MAX_FILE_BYTES)) throw new Error("CV d'origine non rétablissable : dépôt non joué")
       state.cvOriginal = original
       const revalidated = await readAsset(CV_KEY, original.etag)
       report.check(

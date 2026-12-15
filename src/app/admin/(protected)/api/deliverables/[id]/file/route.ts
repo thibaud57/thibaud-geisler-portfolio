@@ -1,10 +1,10 @@
 import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3"
 
 import { contentDispositionOf } from "@/lib/assistant/attachments"
+import { MAX_REQUEST_BODY_BYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { workstreamDeliverableIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
-import { DELIVERABLE_MAX_BYTES } from "@/lib/missions/deliverable-files"
 import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
 import { invalidateMissionCaches } from "@/server/actions/_support/mission-caches"
 import { attachDeliverableFile } from "@/server/missions/workstream-deliverables"
@@ -14,16 +14,13 @@ const log = logger.child({ route: "/admin/api/deliverables/[id]/file" })
 
 type Context = RouteContext<"/admin/api/deliverables/[id]/file">
 
-// Marge du multipart autour du fichier : le garde écarte un corps manifestement trop gros avant de le mettre en mémoire.
-const MULTIPART_OVERHEAD_BYTES = 1024 * 1024
-
 const refusal = (code: string, status: number): Response => Response.json({ code }, { status })
 
 const notFound = (): Response => refusal("not_found", 404)
 
 /**
  * Dépose le fichier d'un livrable. Hors du matcher de `src/proxy.ts`, qui sinon mettrait le corps en tampon
- * et le tronquerait à 10 Mo : la route vérifie elle-même la session.
+ * en mémoire : la route vérifie elle-même la session.
  */
 export async function POST(request: Request, { params }: Context): Promise<Response> {
   await getCurrentUser()
@@ -32,7 +29,8 @@ export async function POST(request: Request, { params }: Context): Promise<Respo
   if (!id.success) return notFound()
 
   const announced = Number(request.headers.get("content-length"))
-  if (announced > DELIVERABLE_MAX_BYTES + MULTIPART_OVERHEAD_BYTES) {
+  // Le garde écarte un corps manifestement trop gros avant de le mettre en mémoire
+  if (announced > MAX_REQUEST_BODY_BYTES) {
     return refusal("file_too_large", 400)
   }
 

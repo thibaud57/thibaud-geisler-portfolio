@@ -14,9 +14,9 @@ import { revalidatePath } from "next/cache"
 
 import type { Prisma } from "@/generated/prisma/client"
 import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { fileNameOf } from "@/lib/assistant/attachments"
-import { DELIVERABLE_MAX_BYTES } from "@/lib/missions/deliverable-files"
 import { adminR2 } from "@/lib/r2"
 import {
   prisma,
@@ -118,7 +118,7 @@ describe("POST /admin/api/deliverables/[id]/file", () => {
     const id = await seedDeliverable()
     const request = new Request("http://localhost/x", {
       method: "POST",
-      headers: { "Content-Length": String(DELIVERABLE_MAX_BYTES + 1024 * 1024 + 1) },
+      headers: { "Content-Length": String(MAX_FILE_BYTES + 1024 * 1024 + 1) },
       body: "texte",
     })
     const formData = vi.spyOn(request, "formData")
@@ -139,7 +139,7 @@ describe("POST /admin/api/deliverables/[id]/file", () => {
     const atLimit = await POST(
       new Request("http://localhost/x", {
         method: "POST",
-        headers: { "Content-Length": String(DELIVERABLE_MAX_BYTES + 1024 * 1024) },
+        headers: { "Content-Length": String(MAX_FILE_BYTES + 1024 * 1024) },
         body: "texte brut",
       }),
       context(id),

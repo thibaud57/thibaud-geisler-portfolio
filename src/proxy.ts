@@ -46,8 +46,8 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Next met en tampon le corps d'une requête qui passe par le proxy, tronqué à 10 Mo (`proxyClientMaxBodySize`) :
-  // l'envoi d'une pièce jointe ou d'un fichier de livrable en sort (leurs plafonds dépassent cette limite) et sa route vérifie elle-même la session
+  // Next met en tampon le corps d'une requête qui passe par le proxy (`proxyClientMaxBodySize`, `next.config.ts`) :
+  // l'envoi d'une pièce jointe ou d'un fichier de livrable en sort pour être relayé en flux, sans tampon du fichier entier en mémoire, et sa route vérifie elle-même la session
   matcher: [
     "/((?!api|admin/api/attachments$|admin/api/deliverables/[^/]+/file$|_next|_vercel|.*\\..*).*)",
   ],

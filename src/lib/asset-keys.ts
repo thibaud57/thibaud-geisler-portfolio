@@ -39,9 +39,6 @@ export function isProjectAssetKey(key: string): boolean {
   )
 }
 
-export const MAX_ASSET_MEBIBYTES = 8
-export const MAX_ASSET_BYTES = MAX_ASSET_MEBIBYTES * 1024 * 1024
-
 // Arborescence ADR-011, deux buckets :
 //   branding/<fichier>                              → logos et portrait (portfolio-assets)
 //   documents/cv/<fichier>                          → CV par locale (portfolio-assets)

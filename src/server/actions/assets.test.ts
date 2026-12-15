@@ -23,6 +23,7 @@ vi.mock("@/lib/prisma", () => ({
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
@@ -128,7 +129,7 @@ describe("uploadAsset", () => {
   })
 
   it("rejects a file exceeding the maximum size", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload({}, 9 * 1024 * 1024))
+    const state = await uploadAsset(initialAssetFormState, buildUpload({}, MAX_FILE_BYTES + 1))
 
     expect(state.message).toBe("file_too_large")
     expect(r2.send).not.toHaveBeenCalled()

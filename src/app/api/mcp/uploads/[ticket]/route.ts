@@ -2,7 +2,7 @@ import { originValidationResponse } from "@modelcontextprotocol/server"
 import type { NextRequest } from "next/server"
 
 import { assertNever } from "@/lib/assert-never"
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { extractClientIp } from "@/lib/server-utils"
@@ -71,9 +71,9 @@ export async function PUT(
     log.warn({ event: "mcp:upload_rejected", reason: "length_required" })
     return reply("Content-Length is required: send the file with curl --upload-file.", 411)
   }
-  if (announced.data > MAX_ASSET_BYTES) {
+  if (announced.data > MAX_FILE_BYTES) {
     log.warn({ event: "mcp:upload_rejected", reason: "too_large" })
-    return reply(`The file exceeds ${MAX_ASSET_MEBIBYTES} MiB: send a smaller file.`, 413)
+    return reply(`The file exceeds ${MAX_FILE_MEBIBYTES} MiB: send a smaller file.`, 413)
   }
 
   // Le jeton ne sort jamais de cette ligne : ni log, ni message d'erreur.

@@ -51,15 +51,15 @@ const rowText = async () => ((await workstreamRow().textContent()) ?? "").replac
 
 async function openMission(query = "") {
   await screens.goto(`/admin/missions/${ids.client}${query}`)
-  await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+  // Le détail ouvert par `?detail=` rend la page `aria-hidden` : son titre n'est plus trouvable par rôle
+  await (query.includes("detail=")
+    ? detail().waitFor()
+    : page.getByRole("heading", { level: 1, name: names.client }).waitFor())
   // Hydratation avant le premier clic
   await page.waitForTimeout(1500)
 }
 
-const openDetail = async () => {
-  await openMission(`?detail=${state.id}`)
-  await detail().waitFor()
-}
+const openDetail = () => openMission(`?detail=${state.id}`)
 
 const showBoard = () => page.getByRole("tab", { name: "Board" }).click()
 

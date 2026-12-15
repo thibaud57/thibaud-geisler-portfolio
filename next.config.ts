@@ -3,6 +3,7 @@ import createNextIntlPlugin from "next-intl/plugin"
 import { withSentryConfig } from "@sentry/nextjs/config"
 
 import packageJson from "./package.json"
+import { MAX_REQUEST_BODY_BYTES } from "./src/lib/file-limits"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 
@@ -64,11 +65,10 @@ const nextConfig: NextConfig = {
     globalNotFound: true,
     authInterrupts: true,
     taint: true,
-    serverActions: {
-      // Porte sur le corps HTTP brut, overhead multipart compris : garder de la marge sur
-      // MAX_ASSET_BYTES (8 Mo, la limite annoncée et vérifiée côté client/serveur).
-      bodySizeLimit: "10mb",
-    },
+    // Les Server Actions de /admin traversent le proxy : chacune des deux limites porte sur le corps
+    // HTTP brut (multipart compris), donc au-dessus de MAX_FILE_BYTES de `src/lib/file-limits.ts`.
+    serverActions: { bodySizeLimit: MAX_REQUEST_BODY_BYTES },
+    proxyClientMaxBodySize: MAX_REQUEST_BODY_BYTES,
   },
   typedRoutes: true,
   poweredByHeader: false,

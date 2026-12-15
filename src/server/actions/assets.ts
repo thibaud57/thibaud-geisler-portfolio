@@ -8,12 +8,8 @@ import { z } from "zod"
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { prisma } from "@/lib/prisma"
-import {
-  buildAssetKey,
-  isHardcodedAssetKey,
-  isOverwritableAssetKey,
-  MAX_ASSET_BYTES,
-} from "@/lib/asset-keys"
+import { buildAssetKey, isHardcodedAssetKey, isOverwritableAssetKey } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
 import { putAsset, resolveBucket } from "@/server/assets/buckets"
@@ -63,7 +59,7 @@ export async function uploadAsset(
     if (!(file instanceof File) || file.size === 0) {
       return { ok: false, errors: {}, message: "file_empty" }
     }
-    if (file.size > MAX_ASSET_BYTES) {
+    if (file.size > MAX_FILE_BYTES) {
       return { ok: false, errors: {}, message: "file_too_large" }
     }
 

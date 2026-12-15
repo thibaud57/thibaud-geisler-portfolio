@@ -3,7 +3,7 @@ import type { McpServer, ServerContext } from "@modelcontextprotocol/server"
 import { z } from "zod"
 
 import { env } from "@/env"
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 import type { McpDomain } from "@/lib/mcp-domains"
 import type { ToolText } from "@/server/mcp/entity-definition"
 import type { McpLogger } from "@/server/mcp/logger"
@@ -67,11 +67,11 @@ export const uploadInputSchemaOf = (prefix: McpDomain, entities: DomainUploads["
         .number({ error: "size is the size of the file in bytes." })
         .int()
         .min(1, { error: "size is the size of the file in bytes, at least 1." })
-        .max(MAX_ASSET_BYTES, {
-          error: `size is at most ${MAX_ASSET_BYTES} bytes (${MAX_ASSET_MEBIBYTES} MiB): send a smaller file.`,
+        .max(MAX_FILE_BYTES, {
+          error: `size is at most ${MAX_FILE_BYTES} bytes (${MAX_FILE_MEBIBYTES} MiB): send a smaller file.`,
         })
         .describe(
-          `Size of the file in bytes, at most ${MAX_ASSET_BYTES} (${MAX_ASSET_MEBIBYTES} MiB).`,
+          `Size of the file in bytes, at most ${MAX_FILE_BYTES} (${MAX_FILE_MEBIBYTES} MiB).`,
         ),
     })
     // Racine plate : une union ne montrerait à Claude Code que sa première branche.

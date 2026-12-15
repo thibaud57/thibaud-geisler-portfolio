@@ -24,10 +24,9 @@ import {
   FOLDERS_WITHOUT_SLUG,
   type FolderWithoutSlug,
   isOverwritableAssetKey,
-  MAX_ASSET_BYTES,
-  MAX_ASSET_MEBIBYTES,
   projectAssetFolder,
 } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 import { uploadAsset } from "@/server/actions/assets"
 import { initialAssetFormState } from "@/server/actions/assets.types"
 import type { AssetFormMessage } from "@/server/actions/assets.types"
@@ -35,9 +34,9 @@ import type { ProjectAssetTarget } from "@/server/queries/projects"
 
 const ASSET_EXTENSIONS = Object.keys(CONTENT_TYPE_MAP)
 const FILE_ACCEPT = acceptAttribute(ASSET_EXTENSIONS)
-const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_ASSET_BYTES)
+const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_FILE_BYTES)
 
-const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_ASSET_MEBIBYTES} Mo maximum).`
+const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_FILE_MEBIBYTES} Mo maximum).`
 
 const FILE_EXISTS_MESSAGE = "Un fichier porte déjà ce nom : renommez-le."
 
@@ -134,7 +133,7 @@ function UploadForm({
   const overwriteAcknowledged = predictedKey !== null && overwriteAckKey === predictedKey
   const isBlocked = isNameTaken || (isOverwrite && !overwriteAcknowledged)
 
-  const oversizedMessage = file && file.size > MAX_ASSET_BYTES ? OVERSIZED_MESSAGE : null
+  const oversizedMessage = file && file.size > MAX_FILE_BYTES ? OVERSIZED_MESSAGE : null
   const fileMessage =
     state.ok === false && state.message !== null && state.message !== "unknown_error"
       ? FILE_MESSAGE_LABELS[state.message]
@@ -155,7 +154,7 @@ function UploadForm({
   return (
     <FormDialogForm
       title="Déposer un fichier"
-      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_ASSET_MEBIBYTES} Mo maximum.`}
+      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_FILE_MEBIBYTES} Mo maximum.`}
       pending={pending}
       onSubmit={handleSubmit}
       submit={{

@@ -1,8 +1,8 @@
 // Parcours du CRA d'une mission : on déclare deux outils sur la fiche du client (l'un validé par Entrée, l'autre saisi puis
 // enregistré sans Entrée), puis sur la page CRA de sa mission acceptée (phase qui couvre le mois précédent, un contact
 // destinataire, un chantier avec note, livrable et point ouvert semés) on crée le CRA de ce mois : phase proposée, destinataire,
-// pré-remplissage depuis les chantiers. Dans son détail on dépose une capture PNG et un PDF de deux pages, un fichier de plus de
-// 8 Mo est refusé. On exporte le PDF (nom du fichier, nombre de pages), on renseigne la date d'envoi, puis on supprime le CRA :
+// pré-remplissage depuis les chantiers. Dans son détail on dépose une capture PNG et un PDF de deux pages, un fichier
+// au-dessus du plafond de fichier de l'app est refusé. On exporte le PDF (nom du fichier, nombre de pages), on renseigne la date d'envoi, puis on supprime le CRA :
 // ses relevés partent avec lui (et leurs objets du bucket R2 de dev, par l'app). Tout porte le préfixe du passage.
 
 import { readFileSync } from "node:fs"
@@ -10,7 +10,7 @@ import { PDFDocument } from "@cantoo/pdf-lib"
 import sharp from "sharp"
 
 import {
-  BASE, dayFromNow, frDate, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, dayFromNow, frDate, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -49,7 +49,7 @@ const pdfDocument = await PDFDocument.create()
 pdfDocument.addPage(PDF_PAGE)
 pdfDocument.addPage(PDF_PAGE)
 const pdf = Buffer.from(await pdfDocument.save())
-const oversized = Buffer.alloc(8_500_000)
+const oversized = Buffer.alloc(MAX_FILE_BYTES + 1)
 const upload = {
   png: { name: `${prefix}-timesheet.png`, mimeType: "image/png", buffer: png },
   pdf: { name: `${prefix}-presence.pdf`, mimeType: "application/pdf", buffer: pdf },
@@ -72,7 +72,10 @@ const documentCount = () =>
 
 async function openReports(query = "") {
   await screens.goto(`/admin/missions/${ids.client}/cra${query}`)
-  await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+  // Le détail ouvert par `?detail=` rend la page `aria-hidden` : son titre n'est plus trouvable par rôle
+  await (query.includes("detail=")
+    ? detail().waitFor()
+    : page.getByRole("heading", { level: 1, name: names.client }).waitFor())
   // Hydratation avant le premier clic
   await page.waitForTimeout(1500)
 }
@@ -197,8 +200,8 @@ await play(
       const text = await detailText()
       report.check(text.includes(names.contact) && text.includes("Brouillon"), "le détail du CRA nomme son destinataire et son état", text.slice(0, 160))
       await depositFile(names.toolA, upload.oversized)
-      await screens.toasts().filter({ hasText: "Le fichier dépasse 8 Mo" }).first().waitFor()
-      report.check(documentCount() === 0, "un fichier de plus de 8 Mo est refusé avec le message du plafond, rien n'est déposé", `${documentCount()} relevé(s)`)
+      await screens.toasts().filter({ hasText: `Le fichier dépasse ${MAX_FILE_MEBIBYTES} Mo` }).first().waitFor()
+      report.check(documentCount() === 0, `un fichier de plus de ${MAX_FILE_MEBIBYTES} Mo est refusé avec le message du plafond, rien n'est déposé`, `${documentCount()} relevé(s)`)
       await depositFile(names.toolA, upload.png)
       await screens.eventually(() => documentCount() === 1)
       await detail().getByRole("link", { name: new RegExp(upload.png.name) }).waitFor()
@@ -215,7 +218,6 @@ await play(
     }],
     ["export du PDF", async (report) => {
       await openReports(`?detail=${state.id}`)
-      await detail().waitFor()
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         detail().getByRole("link", { name: "Exporter le PDF" }).click(),

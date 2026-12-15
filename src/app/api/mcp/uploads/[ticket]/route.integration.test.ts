@@ -29,6 +29,7 @@ vi.mock("@/lib/r2", () => ({
 import { env } from "@/env"
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { FIXED_ASSETS } from "@/lib/assets"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2, r2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { portfolioUploads } from "@/server/mcp/portfolio/uploads"
@@ -274,10 +275,10 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that keep the ticket", () => {
     expect(retry.status).toBe(200)
   })
 
-  it("answers 413 for 9 MiB announced and leaves the ticket usable", async () => {
+  it("answers 413 for a size above the cap announced and leaves the ticket usable", async () => {
     const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
 
-    const refused = await put(token, { length: 9 * MIB })
+    const refused = await put(token, { length: MAX_FILE_BYTES + 1 })
     const retry = await putFile(token, pdfOf(1024))
 
     expect(refused.status).toBe(413)

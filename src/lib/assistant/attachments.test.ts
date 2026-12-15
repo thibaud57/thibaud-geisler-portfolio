@@ -1,12 +1,14 @@
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+
 import { checkAttachment, checkAttachments } from "./attachments"
 
 describe("checkAttachment", () => {
   it.each([
-    [{ name: "fiche-acme.pdf", size: 32 * 1024 * 1024 }, 0, { ok: true }],
+    [{ name: "fiche-acme.pdf", size: MAX_FILE_BYTES }, 0, { ok: true }],
     [
-      { name: "fiche-acme.pdf", size: 32 * 1024 * 1024 + 1 },
+      { name: "fiche-acme.pdf", size: MAX_FILE_BYTES + 1 },
       0,
-      { ok: false, reason: "Fichier de plus de 32 Mio" },
+      { ok: false, reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio` },
     ],
     [
       { name: "notes-acme.docx", size: 1024 },

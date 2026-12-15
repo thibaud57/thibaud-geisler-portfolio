@@ -10,6 +10,12 @@ import { fileURLToPath } from "node:url"
 import { chromium } from "playwright-core"
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
+// Plafond d'un fichier de l'app, lu dans sa source (`src/lib/file-limits.ts`) : un scénario ne le recopie pas
+const FILE_LIMITS_SOURCE = readFileSync(join(ROOT, "src/lib/file-limits.ts"), "utf8")
+export const MAX_FILE_MEBIBYTES = Number(/MAX_FILE_MEBIBYTES = (\d+)/.exec(FILE_LIMITS_SOURCE)?.[1])
+export const MAX_FILE_BYTES = MAX_FILE_MEBIBYTES * 1024 * 1024
+if (!Number.isInteger(MAX_FILE_MEBIBYTES)) throw new Error("MAX_FILE_MEBIBYTES introuvable dans src/lib/file-limits.ts")
+
 // L'origine est fixée par `BETTER_AUTH_URL` : sur un autre port, la déconnexion répond 403
 export const BASE = "http://localhost:3000"
 

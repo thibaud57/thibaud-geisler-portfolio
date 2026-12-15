@@ -10,8 +10,8 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 import type { Prisma } from "@/generated/prisma/client"
 import type { WorkstreamDeliverableId } from "@/lib/ids"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { logger } from "@/lib/logger"
-import { DELIVERABLE_MAX_BYTES } from "@/lib/missions/deliverable-files"
 import { adminR2 } from "@/lib/r2"
 import type { DeliverableInput } from "@/lib/schemas/workstream-items"
 import { lockRow } from "@/server/record-version"
@@ -314,7 +314,7 @@ describe("attachDeliverableFile", () => {
   it("accepts a file of exactly 32 MiB", async () => {
     const { id } = await seedDeliverable()
 
-    const result = await attachDeliverableFile(id, pptx("plan.pptx", DELIVERABLE_MAX_BYTES))
+    const result = await attachDeliverableFile(id, pptx("plan.pptx", MAX_FILE_BYTES))
 
     expect(result.ok).toBe(true)
   })

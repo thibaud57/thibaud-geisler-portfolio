@@ -18,8 +18,6 @@ export const DELIVERABLE_FILE_TYPES = {
 
 export type DeliverableExtension = keyof typeof DELIVERABLE_FILE_TYPES
 
-export const DELIVERABLE_MAX_BYTES = 32 * 1024 * 1024
-
 export function deliverableExtensionOf(filename: string): DeliverableExtension | null {
   const extension = fileExtensionOf(filename)
   return keysOf(DELIVERABLE_FILE_TYPES).find((allowed) => allowed === extension) ?? null

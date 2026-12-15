@@ -4,8 +4,8 @@ import { OptionalDateField } from "@/components/features/admin/form/OptionalDate
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import type { ContractDocumentKind } from "@/generated/prisma/client"
 import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
-import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
 import { dateOnlyToLocal } from "@/lib/date-time"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import {
   CONTRACT_DOCUMENT_FIELD_LABELS as LABELS,
   CONTRACT_DOCUMENT_KIND_ICONS,
@@ -47,7 +47,7 @@ interface Props {
 }
 
 const FILE_ACCEPT = acceptAttribute(MISSION_DOCUMENT_EXTENSIONS)
-const FILE_HINT = acceptedFilesHint(MISSION_DOCUMENT_EXTENSIONS, MAX_ASSET_BYTES)
+const FILE_HINT = acceptedFilesHint(MISSION_DOCUMENT_EXTENSIONS, MAX_FILE_BYTES)
 
 // Champs d'une pièce, rendus dans la grille du formulaire qui les porte.
 export function ContractDocumentFields({

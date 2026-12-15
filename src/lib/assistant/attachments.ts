@@ -1,18 +1,17 @@
 import { z } from "zod"
 
 import { sizeLabel } from "@/lib/accepted-files"
-
-const MIB = 1024 * 1024
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 
 // Contrat de `POST /attachments` d'agent-os, qui refuse aussi au-delà : le contrôle d'ici évite un envoi perdu
-export const ATTACHMENT_LIMITS = { maxBytes: 32 * MIB, maxCount: 5 } as const
+export const ATTACHMENT_LIMITS = { maxBytes: MAX_FILE_BYTES, maxCount: 5 } as const
 
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp"] as const
 const DOCUMENT_EXTENSIONS = ["pdf", "md", "txt", "csv"] as const
 
 export const ATTACHMENT_EXTENSIONS = [...DOCUMENT_EXTENSIONS, ...IMAGE_EXTENSIONS] as const
 
-export const ATTACHMENT_TOO_LARGE_REASON = `Fichier de plus de ${ATTACHMENT_LIMITS.maxBytes / MIB} Mio`
+export const ATTACHMENT_TOO_LARGE_REASON = `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`
 export const ATTACHMENT_TYPE_REFUSED_REASON = "Format non pris en charge"
 const ATTACHMENT_COUNT_REASON = `${ATTACHMENT_LIMITS.maxCount} pièces au plus par message`
 

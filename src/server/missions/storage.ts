@@ -1,10 +1,10 @@
 import "server-only"
 import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 
-import { MAX_ASSET_BYTES, MISSION_FOLDER } from "@/lib/asset-keys"
+import { MISSION_FOLDER } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import {
   DELIVERABLE_FILE_TYPES,
-  DELIVERABLE_MAX_BYTES,
   type DeliverableExtension,
   deliverableExtensionOf,
 } from "@/lib/missions/deliverable-files"
@@ -31,7 +31,7 @@ export function checkMissionFile(
   const extension = missionDocumentExtensionOf(file.name)
   if (extension === null) return fail({ code: "file_type_not_allowed" })
   if (file.size === 0) return fail({ code: "file_empty" })
-  if (file.size > MAX_ASSET_BYTES) return fail({ code: "file_too_large" })
+  if (file.size > MAX_FILE_BYTES) return fail({ code: "file_too_large" })
 
   // Un type vide est toléré : certains navigateurs ne le renseignent pas. Un type renseigné
   // mais incohérent avec l'extension trahit un fichier renommé.
@@ -48,7 +48,7 @@ export function checkDeliverableFile(
   const extension = deliverableExtensionOf(file.name)
   if (extension === null) return fail({ code: "file_type_not_allowed" })
   if (file.size === 0) return fail({ code: "file_empty" })
-  if (file.size > DELIVERABLE_MAX_BYTES) return fail({ code: "file_too_large" })
+  if (file.size > MAX_FILE_BYTES) return fail({ code: "file_too_large" })
 
   return ok({ extension, contentType: DELIVERABLE_FILE_TYPES[extension] })
 }
