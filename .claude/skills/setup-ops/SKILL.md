@@ -1,6 +1,6 @@
 ---
 name: setup-ops
-description: Bootstrap et diagnostics de l'environnement local. Couvre `just install` (deps pnpm), `just setup` (install + DB readiness), `just check` (diagnostics Node, pnpm, Docker, .env, Postgres). À invoquer au premier clone, après un pull qui change les deps, ou pour diagnostiquer un problème d'env.
+description: Installe et diagnostique l'environnement local. À invoquer au premier clone, après un pull qui change les dépendances, ou pour diagnostiquer un problème d'environnement.
 allowed-tools: Bash(just install), Bash(just setup), Bash(just check)
 ---
 
@@ -12,17 +12,9 @@ Ta mission est d'installer les dépendances, préparer l'environnement local, ou
 
 L'utilisateur précise : **install**, **setup**, ou **check**. Par défaut : `check`.
 
-## Workflow
-
-| Action | Commande | Description |
-|---|---|---|
-| install | `just install` | `pnpm install` idempotent (réinstalle si lockfile changé) |
-| setup | `just setup` | install + db (Postgres up + migrate deploy). Les données : `just db-restore <dump>` |
-| check | `just check` | Diagnostics Node, pnpm, Docker, .env, Postgres |
-
 ## Règles
 
 - `setup` safe à relancer (install idempotent, db readiness idempotent)
 - `check` diagnostique uniquement, jamais d'opération d'écriture
-- Si `check` signale `⚠️  .env manquant` → suggérer `cp .env.example .env` + remplir les secrets
+- Sans `.env`, toute recette échoue avant d'atteindre `check` (`set dotenv-required`) : le hook SessionStart signale `⚠️  .env manquant`. Suggérer `cp .env.example .env` + remplir les secrets
 - Si `check` signale `⚠️  PostgreSQL non accessible` → suggérer `just db` (Postgres up + migrate deploy). NE PAS suggérer `just docker-up` (réservé validation image).

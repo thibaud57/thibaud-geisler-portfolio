@@ -11,30 +11,17 @@ Ta mission est d'exécuter des opérations Docker et Database selon la demande e
 
 ## Workflow
 
-### Docker
-
-| Action | Commande |
-|---|---|
-| Lancer tout le compose (validation image) | `just docker-up` |
-| Stopper et retirer les containers | `just docker-down` |
-
-### Database (dev)
-
-| Action | Commande | Notes |
-|---|---|---|
-| Readiness (Postgres up + migrate deploy) | `just db` | Idempotent, safe à relancer |
-| Créer une migration dev | `just db-migrate <LABEL>` | LABEL obligatoire (snake-case, ex: `add-project-slug`) |
-| Reset complet DB dev | `just db-reset` | ⚠️ DROP + recreate + migrate, sans données (`just db-seed` ou `just db-restore` ensuite). `[confirm]` Just demande confirmation |
-| Ouvrir Prisma Studio | `just db-studio` | Background (UI locale, http://localhost:5555) |
-| Remplir une base neuve de données de dev fictives | `just db-seed` | Refuse une base qui porte déjà des projets ; sans effet si déjà semée |
-| Dump des données de la DB de dev, sans le schéma `auth` | `just db-dump` | Non destructif, écrit dans `dumps/` |
-| Restaure un dump dans la DB de dev | `just db-restore <fichier>` | ⚠️ Sur une base vidée par `db-reset` seulement, `pg_restore` empile sinon |
+- **Docker** : `just docker-up` lance le compose complet pour valider l'image, pas pour le dev quotidien. `just docker-down` arrête le profil validation, sans supprimer le volume `portfolio_pgdata` : les données Postgres persistent
+- **Readiness** : `just db` est idempotent, safe à relancer
+- **Reset** : `just db-reset` drop, recrée et migre, sans données (`just db-seed` ou `just db-restore` ensuite) ; `[confirm]` de Just demande confirmation
+- **Seed** : `just db-seed` refuse une base qui porte déjà des projets
+- **Dump** : `just db-dump` est non destructif, écrit dans `dumps/`
+- **Restore** : `just db-restore <fichier>` sur une base vidée par `db-reset` seulement, `pg_restore` empile sinon
 
 ## Règles
 
 - **Jamais d'auto-invocation** : l'utilisateur doit l'avoir demandé explicitement
 - **Pas de recette pour la base de test** : la suite d'intégration la recrée et la migre à chaque run (`vitest.global-setup.ts`)
 - `db-reset` → confirmer que l'environnement est bien celui ciblé (jamais en prod), rappeler que ça drop tout
-- `db-migrate` sans LABEL → demander le label avant de lancer (Prisma bloque interactivement sinon)
+- `db-migrate` sans LABEL (snake-case, ex: `add-project-slug`) → demander le label avant de lancer (Prisma bloque interactivement sinon)
 - `db-studio` en background uniquement
-- `docker-down` ne supprime pas le volume `portfolio_pgdata`, les données Postgres persistent

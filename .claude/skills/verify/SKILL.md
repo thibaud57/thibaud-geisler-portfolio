@@ -1,8 +1,8 @@
 ---
 name: verify
 description: Recette de /verify pour le portfolio. Pilote l'application Next.js lancée, site public et espace admin, dans un navigateur et par requêtes HTTP. À lancer avant chaque commit qui touche du code exécutable.
-argument-hint: [complet]
-allowed-tools: Bash(just dev), Bash(curl -s http://localhost:3000/*), mcp__plugin_playwright_playwright__*
+argument-hint: "[complet]"
+allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(curl -s http://localhost:3000/*), mcp__plugin_playwright_playwright__*
 ---
 
 # verify - Recette du portfolio
@@ -38,7 +38,7 @@ Les scénarios de `verify-all` pilotent l'app lancée de l'extérieur : tous par
 just db       # Postgres et migrations de portfolio_dev
 just db-seed  # base neuve : données de dev fictives (sans effet si déjà semée)
 just dev      # serveur en fond, rend la main quand le port répond et annonce son log
-just logs   # dernières lignes du log (`-f` pour suivre)
+just logs     # dernières lignes du log (`-f` pour suivre)
 ```
 
 - **Prérequis** : `.env` complet et jamais lu, conteneur Postgres `healthy` (`docker ps`). Pour l'espace admin, un compte portant `ADMIN_EMAIL` : celui de la première connexion Google, ou celui de `just db-seed` sur une base neuve. Pour les scénarios : Chrome installé sur le poste, ou le Chromium de l'image quand `PLAYWRIGHT_BROWSERS_PATH` est posé (worker d'agent-os) ; ils lisent la base par `DATABASE_URL`, exportée par `just`. Données de la base de dev que les scénarios lisent sans les créer, fournies par `just db-seed` sauf le CV : `visiteur-projets` un projet client et un projet personnel publiés, `referencement` et `agents-portfolio` un projet publié, `visiteur-cv` et `agents-portfolio-suppression-depot` le CV français dans le bucket de dev
