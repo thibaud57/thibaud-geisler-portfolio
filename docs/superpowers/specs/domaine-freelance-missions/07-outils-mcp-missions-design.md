@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "outils-mcp-missions"
 goal: "Exposer aux agents le domaine missions (missions, phases, CRA, chantiers et leurs éléments) par les outils MCP génériques, suppression et dépôt de fichiers compris, et faire connaître à l'assistant la fiche de mission ouverte."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "inline"
@@ -170,7 +170,7 @@ Gardes que `crm_delete` attend du domaine missions :
 - **Clés d'API** : `missions` apparaît dans les domaines cochables de `/admin/cles-api` (`MCP_DOMAIN_OPTIONS`). Une clé sans ce domaine reçoit `403` sur `/api/mcp/missions` (`forbidden`), comme pour les autres domaines.
 - **Contexte de page de l'assistant** : aujourd'hui l'entité se déduit du seul chemin (`ENTITY_PATHS`). Une page de mission montre pourtant plusieurs sortes de fiches : la mission, un chantier, un CRA, une phase.
   - La fiche publiée porte son entité, sur deux niveaux dans `page-record.tsx` : une fiche de page (`publishPage(id, entity)`, la mission choisie) et une fiche de détail par-dessus (`publish(id, entity?)` par `useRowDetail`, `entity` en option), effacée à la fermeture du détail. Le contexte rend la fiche de détail si elle existe, sinon la fiche de page.
-  - Effacer la fiche de détail à sa fermeture vaut pour toutes les pages : une fiche du CRM fermée ne reste plus dans le contexte de l'assistant (aujourd'hui, elle y reste jusqu'au changement de page).
+  - À la fermeture du détail, la fiche de page reprend le contexte. Sans fiche de page (listes du CRM), la fiche de détail reste consultée jusqu'au changement de page, comme avant : la vue modale ne laisse pas écrire à l'assistant, une fiche effacée à la fermeture ne serait jamais lue. Une ligne qui disparaît (supprimée, revalidée) est oubliée dans tous les cas.
   - `AssistantThread` l'envoie en `detailEntity`, validé contre la liste fermée des entités MCP connues (`src/lib/schemas/assistant.ts`) puis lu par `sendMessage` (`src/server/assistant/turns.ts`), qui le passe à `pageContextLine` avec `pathname` et `detailId` : sans cette lecture, la ligne reçue par l'agent resterait celle du chemin seul.
   - `pageContextLine` donne la priorité à l'entité publiée, à défaut celle du chemin.
   - Sur les pages « Suivi mission » : `MissionRecordPublisher`, rendu par la page Mission et par la page CRA, publie la mission choisie en fiche de page (`mission`, id de l'opportunité acceptée), qu'elle soit seule ou non : `MissionSelect` ne se rend que pour plusieurs missions et ne convient pas. Le détail d'un chantier publie `workstream`, celui d'un CRA `activity-report`, celui d'une phase `phase`.
