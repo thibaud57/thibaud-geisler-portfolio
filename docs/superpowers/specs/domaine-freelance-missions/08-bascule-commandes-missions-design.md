@@ -9,7 +9,7 @@ execution: "subagent-driven"
 model: "opus"
 effort: "high"
 depends_on: ["04-ecran-chantiers-design.md", "05-onglet-cra-design.md", "07-outils-mcp-missions-design.md"]
-date: "2026-12-08"
+date: "2026-12-11"
 ---
 
 # Bascule des commandes de suivi de mission
@@ -22,9 +22,9 @@ Couvre :
   - la revue du matin, la clôture du soir et le CRA de la semaine réécrits sur les outils `missions_*`, avec leurs procédures dans `missions-doc` ;
   - les conventions d'écriture dans l'app sorties de `crm-doc` vers une rule commune ;
   - la lecture des chantiers par les commandes LinkedIn.
-- **Configuration globale de Claude Code** : la garde qui bloque toute écriture dans l'app sans proposition acceptée, pour tous ses domaines.
-- **`agent-os`** : le domaine `missions` donné aux jobs et à l'assistant, les écritures de tout domaine de l'app relevées.
-- **Ce dépôt** : les étapes d'outils et les fiches écrites des domaines de l'app dans le fil.
+- **Configuration globale de Claude Code** : la garde qui bloque toute écriture dans l'app sans proposition acceptée, suppression et dépôt de fichier compris, pour tous ses domaines, et son test.
+- **`agent-os`** : le domaine `missions` donné aux jobs et à l'assistant, les écritures et les suppressions de tout domaine de l'app relevées.
+- **Ce dépôt** : les étapes d'outils et les fiches écrites ou supprimées des domaines de l'app dans le fil.
 
 Exclut :
 - les jobs de mission et leur lancement depuis la page mission (09) ;
@@ -42,9 +42,13 @@ Exclut :
 
 - `04-ecran-chantiers-design.md` (statut: draft) : détail d'un chantier ouvert par `?detail=` sur la page Mission, cible du lien d'une fiche écrite.
 - `05-onglet-cra-design.md` (statut: draft) : gabarit du contenu d'un CRA, semaines d'un mois, détail d'un CRA par `?detail=` sur l'onglet CRA.
-- `07-outils-mcp-missions-design.md` (statut: draft) : outils `missions_*`, sections d'un CRA par `reportSection`, éléments d'une période, domaine `missions` cochable sur une clé.
+- `07-outils-mcp-missions-design.md` (statut: draft) : outils `missions_*` dont `missions_delete` et `missions_upload`, sections d'un CRA par `reportSection`, éléments d'une période, domaine `missions` cochable sur une clé.
 
 **Prérequis hors feature** (il ne figure pas dans `depends_on`, qui ne cite que des specs de cette feature) : la reprise finale du CRM de la feature Agents internes (`docs/superpowers/plans/agents-internes/09-reprise-finale-gel-notion.md`, pas encore jouée) retire du dépôt des skills la branche `notion` et son dossier voisin. Ce sub-project recrée cette branche pour le suivi de mission : une reprise du CRM jouée après lui supprimerait la branche du suivi de mission. La reprise du CRM se joue donc avant la création de la branche ; le plan contrôle l'état des branches avant de la créer.
+
+**Prérequis livré d'une autre feature** (même raison : absent de `depends_on`) :
+
+- `docs/superpowers/specs/outils-de-l-app-pour-les-agents/08-suppression-et-depot-portfolio-design.md` (statut: implemented) : logique du hook du dépôt des skills qui reconnaît un outil de l'app à son nom, exige une Proposition acceptée pour toute écriture, y ajoute le libellé et l'identifiant pour une suppression, et son test `tests/hooks/test_app_write_guard.py`. Ce sub-project les déplace tels quels vers la configuration globale.
 
 ## Files touched
 
@@ -54,7 +58,9 @@ Ce dépôt :
 - **À créer** : `src/lib/mcp-domains.test.ts`
 - **À modifier** : `src/lib/agent-jobs/tool-labels.ts` et `src/lib/agent-jobs/tool-labels.test.ts` (libellés par domaine et par verbe)
 - **À modifier** : `src/components/features/admin/agents/tool-icons.ts` (glyphe par domaine)
-- **À modifier** : `src/components/features/admin/agents/ThreadContentItem.tsx` (`entityHref` des entités du domaine `missions`)
+- **À modifier** : `src/components/features/admin/agents/ThreadContentItem.tsx` (`entityHref` des entités du domaine `missions` ; fiche supprimée sans lien)
+- **À modifier** : `src/lib/agent-jobs/thread.ts` et `src/lib/agent-jobs/thread.test.ts` (action `deleted` d'une entité du fil)
+- **À modifier** : `src/server/agent-os/openapi.json` et `src/generated/agent-os/` (contrat d'`agent-os` recopié par `just agent-os-contract`, action `deleted`)
 - **À créer** : `src/app/admin/(protected)/missions/fiche/[entity]/[id]/page.tsx` (redirection vers la fiche dans la page mission)
 - **À modifier** : `src/server/queries/missions.ts` (`findMissionRecordLocation`)
 - **À modifier** : `src/server/queries/missions.integration.test.ts` (ajouts)
@@ -64,7 +70,7 @@ Ce dépôt :
 Dépôt des skills freelance (chemins relatifs à sa racine) :
 
 - **Branche `notion` et dossier voisin `freelance-toolkit-notion`** : recréés depuis la branche principale avant toute modification
-- **À créer** : `.claude/rules/ecritures-app.md` (conventions communes d'écriture dans l'app)
+- **À créer** : `.claude/rules/ecritures-app.md` (conventions communes d'écriture dans l'app, lignes de suppression et de dépôt de la Proposition et procédure de dépôt comprises)
 - **À modifier** : `.claude/skills/crm-doc/SKILL.md` (procédures communes retirées, renvoi à la rule, règles propres au CRM gardées)
 - **À modifier** : `.claude/commands/crm-*.md` (neuf commandes, renvois et Phase 0) et `.claude/skills/entretiens-doc/SKILL.md` (renvois vers la rule)
 - **À modifier** : `.claude/skills/missions-doc/SKILL.md` (réécrit sur les entités de l'app : vocabulaire, procédures, règles des chantiers, conventions du CRA)
@@ -76,20 +82,22 @@ Dépôt des skills freelance (chemins relatifs à sa racine) :
 - **À modifier** : `.claude/commands/linkedin-scout.md`, `.claude/commands/linkedin-post.md` (chantiers lus par `missions_*`, plus de constante de base ni de relation `Chantier lié` écrite)
 - **À modifier** : `.claude/skills/linkedin-doc/SKILL.md`, `.claude/skills/linkedin-doc/references/posts-linkedin.json` (`Chantier lié` réservé aux posts passés, plus de renvoi à `missions-doc/references/chantier.json`)
 - **À modifier** : `index.yaml` (la description de la page des CRA du client ne cite plus le skill supprimé)
-- **À supprimer** : `.claude/hooks/app-write-guard.py` et son entrée dans `.claude/settings.json` (garde déplacée dans la configuration globale)
+- **À supprimer** : `.claude/hooks/app-write-guard.py`, `tests/hooks/test_app_write_guard.py` et l'entrée du hook dans `.claude/settings.json` (garde et test déplacés dans la configuration globale)
 - **À modifier** : `.claude/CLAUDE.md` (source du suivi de mission, table « Missions & Clients », dossier Notion, renvoi à la rule)
 
 Configuration globale de Claude Code (`~/.claude`) :
 
 - **À créer** : `hooks/PreToolUse/app_write_guard.py` (garde générique des écritures dans l'app)
+- **À créer** : `tests/hooks/test_app_write_guard.py` (test du script, déplacé du dépôt des skills)
 - **À modifier** : `settings.json` (hook `PreToolUse` de matcher `mcp__.*`, via le skill `update-config`)
 
 `agent-os` :
 
 - **À modifier** : `src/agent_os/profiles/catalog.py` (`ASSISTANT_MCP_DOMAINS` et `JOB_MCP_DOMAINS` valent `("crm", "missions")`)
-- **À modifier** : `src/agent_os/domain/entities.py` (écritures reconnues pour tout domaine de l'app, `is_app_write_tool` à la place de `WRITE_TOOLS`) et `src/agent_os/worker/entity_events.py` (son seul appelant)
+- **À modifier** : `src/agent_os/domain/entities.py` (écritures et suppressions reconnues pour tout domaine de l'app, `is_app_write_tool` à la place de `WRITE_TOOLS`, `EntityAction.DELETED`) et `src/agent_os/worker/entity_events.py` (son seul appelant)
+- **À modifier** : `src/agent_os/telegram/rendering.py` (libellé de l'action `DELETED` dans le décompte des entités)
 - **À modifier** : `src/agent_os/sessions/screening.py` (commentaire sur le MCP de l'app) et `src/agent_os/settings.py` (docstrings des settings du worker contenu et du worker assistant)
-- **À modifier** : `tests/domain/test_entities.py`, `tests/domain/test_profiles.py`, `tests/worker/test_startup_check.py`, `tests/sessions/test_config.py`, `tests/worker/test_entity_events.py`, `tests/runs/test_job_flow.py`, `tests/worker/test_assistant_turn.py` (`tests/worker/test_process.py` dérive déjà de `mcp_domains_for`)
+- **À modifier** : `tests/domain/test_entities.py`, `tests/domain/test_profiles.py`, `tests/worker/test_startup_check.py`, `tests/sessions/test_config.py`, `tests/worker/test_entity_events.py`, `tests/telegram/test_rendering.py`, `tests/runs/test_job_flow.py`, `tests/worker/test_assistant_turn.py` (`tests/worker/test_process.py` dérive déjà de `mcp_domains_for`)
 - **À modifier** : `.claude/skills/verify/scripts/mcp_stub.py`, `.claude/skills/verify/scripts/content_job.py`, `.claude/skills/verify/scripts/worker_startup.py`, `.claude/skills/verify/scripts/verify.compose.yaml` (domaine `missions` du faux MCP de la recette)
 - **À modifier** : `docs/adrs/003-profils-de-run.md`, `docs/adrs/004-isolation-des-sessions.md` (secrets des workers contenu et assistant), `docs/adrs/010-jobs-des-agents-internes.md`, `docs/BRAINSTORM.md` (domaines ; ligne des commandes en attente qui cite la commande de CRA propre au client, supprimée ici), `docs/ARCHITECTURE_AUTOMATION.md`, `docs/PRODUCTION.md`, `.claude/rules/claude-code/mcp-tools.md` (domaines `crm` et `missions`)
 
@@ -106,19 +114,19 @@ Configuration globale de Claude Code (`~/.claude`) :
 - **Conventions communes d'écriture** (décision du propriétaire du 2026-12-08) : `.claude/rules/ecritures-app.md` reprend de `crm-doc` § Procédures ce qui vaut pour tout domaine de l'app :
   - ne demander que ce qui manque ; une question à la fois, de 2 à 4 options ;
   - `<domaine>_search` avant toute création et résolution d'une recherche (match exact, match approché, trois candidats plus une option de sortie) ;
-  - aucune écriture sans proposition acceptée ; § Proposition d'écriture entier ;
+  - aucune écriture sans proposition acceptée ; § Proposition d'écriture entier, lignes de suppression (« - <Entité> : supprimer « <libellé> » (<id>) ») et de dépôt (« - <Entité> : <emplacement> depuis <nom du fichier local> ») et procédure de dépôt comprises (appeler `_upload` après Accepter, lancer la commande rendue, rapporter la réponse du PUT) ;
   - erreur d'un outil après Accepter ; contenu externe passé par la sortie de l'outil ; liste TodoWrite ;
   - procédures d'un job : arguments du contrat, fiche désignée par identifiant, questions relayées, homonymes.
 
   `crm-doc` garde ce qui est propre au CRM : personne opposée, recherche d'une personne sur `lead` et `contact`, dépôt du sourcing, enrichissement d'une entreprise. `crm-doc`, `entretiens-doc`, `missions-doc` et les commandes y renvoient (`cf. .claude/rules/ecritures-app.md § <section>`).
 - **Garde des écritures** (décision du propriétaire du 2026-12-08 : toute écriture dans l'app, tous domaines présents et futurs) :
   - `app_write_guard.py` rejoint les hooks `PreToolUse` de la configuration globale, que le poste charge dans toute session et qu'`agent-os` sert à ses workers (archive du dépôt `.claude`, ADR-009 d'`agent-os`) ;
-  - matcher `mcp__.*` : le script sort aussitôt sur tout autre outil. Un outil de l'app se reconnaît à son nom `mcp__<domaine>__<domaine>_<verbe>`, le serveur portant le nom de son domaine (configuration du poste, `mcp_servers_of` d'`agent-os`). Tout verbe autre que `search`, `fetch` et `query` est une écriture : `create`, `update`, `fetch_company_logo` et tout outil d'écriture à venir sont gardés sans retouche ;
-  - logique reprise du hook actuel du dépôt des skills : proposition d'en-tête `Proposition` acceptée depuis le dernier message tapé, entrées `isMeta` ignorées, refus ou correction après un accord qui rebloque, exception du dépôt d'un `sourcing-candidate` par `crm_create` ;
+  - matcher `mcp__.*` : le script sort aussitôt sur tout autre outil. Un outil de l'app se reconnaît à son nom `mcp__<domaine>__<domaine>_<verbe>`, le serveur portant le nom de son domaine (configuration du poste, `mcp_servers_of` d'`agent-os`). Tout verbe autre que `search`, `fetch` et `query` est une écriture : `create`, `update`, `delete`, `upload`, `fetch_company_logo` et tout outil d'écriture à venir sont gardés sans retouche ;
+  - logique reprise du hook actuel du dépôt des skills, livrée par la Feature 3 (08) : proposition d'en-tête `Proposition` acceptée depuis le dernier message tapé, entrées `isMeta` ignorées, refus ou correction après un accord qui rebloque, exception du dépôt d'un `sourcing-candidate` par `crm_create` ; le verbe `delete` exige en plus que le texte de la proposition acceptée contienne le label et l'id de l'appel ; `upload` est une écriture comme une autre ;
   - le message de blocage dit la forme de la proposition : une session hors du dépôt des skills sait quoi faire sans charger la rule ;
   - une entrée sans `transcript_path` est refusée explicitement (code `2`) : une garde qui ne peut pas lire le transcript ne laisse rien passer ;
   - l'entrée de `settings.json` garde le `timeout` de 30 et le `"onFailure": "block"` de celle du dépôt des skills : un script en échec bloque l'écriture ;
-  - l'entrée du `settings.json` du dépôt des skills et son script disparaissent, sinon la garde tournerait deux fois.
+  - l'entrée du `settings.json` du dépôt des skills, son script et son test disparaissent du dépôt, le test rejoignant la configuration globale avec le script : sinon la garde tournerait deux fois.
 - **Résoudre la mission** (`missions-doc` § Procédures) :
   - argument `"<id>"` : `missions_fetch` de l'entité `mission` (id de l'opportunité acceptée) ;
   - sur le poste, un nom tapé à la place se résout par `missions_search`, selon la rule ;
@@ -145,7 +153,7 @@ Configuration globale de Claude Code (`~/.claude`) :
     - point ouvert créé, ou résolu par `resolved: true` avec sa résolution, sans note en double puisque l'app garde la résolution ;
     - jalon en note du jour ;
     - transition du statut du chantier ;
-  - **sans outil de suppression** : une tâche ou un livrable à retirer est listé « à retirer dans l'admin », hors proposition ;
+  - **suppressions** : une tâche ou un livrable à retirer est une ligne de la proposition (`missions_delete`, « - <Entité> : supprimer « <libellé> » (<id>) »), son libellé relu par `missions_fetch` du chantier ;
   - **clôture** : un chantier ne passe `FAIT` ou `ABANDONNE` qu'une fois ses points ouverts résolus dans la même proposition (règle de `missions-doc`, l'app ne l'impose pas) ; l'avancement routinier ne crée pas de note ;
   - jamais de chantier créé ;
   - **une proposition** « Clôturer la journée du `<JJ/MM>` chez `<client>` ? », groupée par chantier, découpée par chantier au-delà d'une dizaine d'écritures.
@@ -172,7 +180,8 @@ Configuration globale de Claude Code (`~/.claude`) :
 - **Commandes LinkedIn** (décision du propriétaire du 2026-12-08) : `linkedin-scout` et `linkedin-post` perdent leur constante de base Notion des chantiers. Ils lisent les chantiers des missions en cours par `missions_query` et `missions_fetch` (lecture seule, ajoutés à leurs `allowed-tools`). La relation Notion `Chantier lié` ne vise plus que les posts passés : un post nouveau cite son chantier dans son corps. La garde de confidentialité d'un chantier client reste inchangée.
 - **`agent-os`** :
   - les deux tuples de domaines valent `("crm", "missions")`. La parité de démarrage exige alors le serveur `missions` connecté (`domain/parity.py`) : une clé sans ce domaine (`403`) bloque le worker ;
-  - `written_entity` reconnaît une écriture de tout domaine de l'app par le nom `mcp__<domaine>__<domaine>_create` ou `_update` (même règle que la garde), au lieu de deux constantes du CRM ;
+  - `written_entity` reconnaît une écriture de tout domaine de l'app par le nom `mcp__<domaine>__<domaine>_create`, `_update` ou `_delete` (même règle que la garde), au lieu de deux constantes du CRM. `EntityAction` gagne `DELETED` pour que les suppressions d'un job soient relevées, l'identifiant se lisant dans les arguments de l'appel (la réponse de `_delete` ne le porte pas à la racine) ; `merge_entities` garde une entité supprimée sur ses autres actions, sa fiche n'existant plus ;
+  - le décompte des entités du message Telegram nomme les entités supprimées (`rendering.py`) ;
   - ADR-003, ADR-004 (secrets des deux workers), ADR-010, la rule `mcp-tools.md`, le commentaire de `sessions/screening.py` et les docstrings de `settings.py` disent les deux domaines. La validation avant écriture vaut pour tout domaine de l'app et le renvoi de l'ADR-010 aux missions et CRA de la Feature 5 est retiré ;
   - le faux MCP de la recette sert `/missions` à côté de `/crm`, sans outil. Sa route de panne ne coupe que `crm` : l'assertion `set(statuses) == {"crm"}` de `worker_startup.py` (« le seul serveur `crm`, statut non connecté ») reste vraie. Couper aussi `missions` la ferait échouer.
 - **Fil de l'admin** :
@@ -187,7 +196,8 @@ Configuration globale de Claude Code (`~/.claude`) :
     - `entityHref` mène toute entité du domaine `missions` (`isMissionEntity`, `src/lib/missions/record-links.ts`, lisible côté client) à `missionRecordPath(entity, id)`, soit `/admin/missions/fiche/<entité>/<id>` ;
     - cette page serveur résout l'emplacement par `findMissionRecordLocation` et redirige : mission et phase vers la page Mission (le détail d'une phase n'a pas d'adresse) ; chantier et ses éléments vers la page Mission avec `?detail=<chantier>` ; CRA vers l'onglet CRA avec `?detail=<CRA>` ;
     - `missionRecordHref` joint `mission` et `detail` dans la même requête ;
-    - fiche introuvable : `notFound()`.
+    - fiche introuvable : `notFound()` ;
+  - **fiche supprimée** : l'action `deleted` du fil, que le contrat d'`agent-os` porte après `just agent-os-contract`, s'affiche « Fiche supprimée » sans lien, la page de la fiche n'existant plus.
 - **Clés et ordre de déploiement** (recette de bout en bout du sub-project 08 de la Feature 4). La session livre le code, les tests verts et les PR des quatre dépôts. La PR d'`agent-os` est fusionnée dans `develop` dès sa revue : sa release et son Deploy viennent à l'étape 7, selon son `docs/PRODUCTION.md` (Deploy lancé à la main dans Dokploy après le tag, Autodeploy coupé). Les étapes marquées « propriétaire » se font par lui, guidé par la session, comme les « points de reprise » des plans de la Feature 4 :
   1. release de ce dépôt avec les 07 et 08 (propriétaire) ;
   2. garde globale commitée et poussée dans la configuration globale (le script et son entrée de `settings.json` seulement, la configuration globale portant d'autres modifications en cours), selon sa convention (propriétaire) ;
@@ -200,7 +210,7 @@ Configuration globale de Claude Code (`~/.claude`) :
 
   `docs/PRODUCTION.md` de ce dépôt dit les domaines de chaque clé : `portfolio` sur la seule clé du poste, `missions` sur les deux.
 - **Essais** : après l'étape 3, sur l'app de production que visent les outils du poste, avec une mission d'essai fictive (Acme via Globex, une phase couvrant le mois, deux chantiers), supprimée depuis l'admin à la fin. Le propriétaire répond aux questions et aux propositions. Aucun essai n'écrit dans Notion.
-- **Tests** (`.claude/rules/nextjs/tests.md`, `.claude/rules/vitest/setup.md`) : règles pures et lecture d'emplacement dans ce dépôt, profils et relevé des écritures dans `agent-os`. La garde, sans socle de test dans la configuration globale, se prouve par des entrées JSON envoyées au script (Scénario 6).
+- **Tests** (`.claude/rules/nextjs/tests.md`, `.claude/rules/vitest/setup.md`) : règles pures et lecture d'emplacement dans ce dépôt, profils et relevé des écritures dans `agent-os`. La garde se prouve par `tests/hooks/test_app_write_guard.py` (Scénario 6), déplacé avec le script : pytest par `uv run --with pytest`, le script lancé en sous-processus sur une entrée JSON et un transcript construits dans `tmp_path`.
 
 ## Acceptance criteria
 
@@ -217,10 +227,10 @@ Configuration globale de Claude Code (`~/.claude`) :
 **AND** le chantier neuf existe dans l'admin, avec Contexte et livrable cible `PREVU` et le focus du jour n'est écrit nulle part
 
 ### Scénario 3 : clôture du soir
-**GIVEN** une tâche ouverte et un point ouvert sur un chantier `EN_COURS`
-**WHEN** le propriétaire lance `/mission-daily-wrap`, déclare la tâche faite et le chantier terminé
-**THEN** la proposition coche la tâche et ne passe le chantier `FAIT` qu'avec la résolution du point
-**AND** après Accepter, l'admin montre la tâche faite du jour, le point résolu et le chantier `FAIT`
+**GIVEN** une tâche ouverte, une tâche à retirer et un point ouvert sur un chantier `EN_COURS`
+**WHEN** le propriétaire lance `/mission-daily-wrap`, déclare la première tâche faite, la seconde à retirer et le chantier terminé
+**THEN** la proposition coche la tâche, porte la ligne « - Tâche : supprimer « <libellé> » (<id>) » pour la seconde et ne passe le chantier `FAIT` qu'avec la résolution du point
+**AND** après Accepter, l'admin montre la tâche faite du jour, le point résolu et le chantier `FAIT`, et la tâche retirée n'y figure plus
 
 ### Scénario 4 : CRA de la semaine
 **GIVEN** le CRA de mars à 8 jours, sans section « Semaine 11 »
@@ -235,10 +245,10 @@ Configuration globale de Claude Code (`~/.claude`) :
 
 ### Scénario 6 : garde de tout le MCP de l'app
 **GIVEN** une session ouverte hors du dépôt des skills, sans proposition acceptée
-**WHEN** elle appelle `missions_create`, `portfolio_update` ou un futur `foo_create` du serveur `foo`
+**WHEN** elle appelle `missions_create`, `portfolio_update`, `crm_upload`, `missions_delete` ou un futur `foo_create` du serveur `foo`
 **THEN** chaque appel est bloqué avec le message qui dit la forme de la proposition
 **AND** `missions_query`, un outil hors de l'app (`mcp__jina__search_web`) et le dépôt d'un `sourcing-candidate` passent
-**AND** après une proposition acceptée depuis le dernier message tapé, `missions_create` passe
+**AND** après une proposition acceptée depuis le dernier message tapé, `missions_create` passe, et `missions_delete` ne passe que si le texte de la proposition contient le label et l'id de l'appel
 
 ### Scénario 7 : sessions d'agent-os
 **GIVEN** `agent-os` déployé avec la clé `crm` et `missions`
@@ -257,6 +267,12 @@ Configuration globale de Claude Code (`~/.claude`) :
 **WHEN** le propriétaire lance `/linkedin-scout`
 **THEN** le chantier figure dans la matière croisée, lu par `missions_*`, sans relation `Chantier lié` écrite
 
+### Scénario 10 : suppression par un job
+**GIVEN** un fil où l'agent a supprimé une tâche d'Acme
+**WHEN** l'admin lit le fil, puis le message Telegram de fin de run
+**THEN** l'étape porte « Fiche supprimée » sans lien
+**AND** le décompte des entités du message nomme la tâche supprimée
+
 ## Tests à écrire
 
 ### Unit
@@ -265,16 +281,25 @@ Configuration globale de Claude Code (`~/.claude`) :
   - serveur et préfixe différents (`mcp__crm__missions_create`), domaine inconnu ou outil hors MCP : `null`
 - `src/lib/agent-jobs/tool-labels.test.ts` (ajouts) :
   - libellés des cinq verbes du domaine `missions`, logo du CRM inchangé, nom brut pour un outil inconnu
+- `src/lib/agent-jobs/thread.test.ts` (ajout) :
+  - une entité supprimée du flux entre dans le fil avec l'action `deleted`
 
 - `src/lib/missions/record-links.test.ts` :
   - `missionRecordHref` joint `mission` et `detail` ; sans détail, `mission` seul ; onglet CRA sur le chemin des CRA
+
+- `tests/hooks/test_app_write_guard.py` (configuration globale, déplacé du dépôt des skills) :
+  - lecture de l'app et outil MCP étranger passent sans proposition ; `mcp__crm__missions_create`, `mcp__claude_ai_Gmail__create_draft` et `mcp__crm__crm_create` d'un `sourcing-candidate` passent
+  - `missions_create`, `portfolio_update`, `crm_fetch_company_logo`, `crm_upload` et `foo_create` refusés sans proposition ; acceptée depuis le dernier message tapé, ils passent ; refusés après un message tapé ou un `Refuser` qui suit l'accord
+  - suppression refusée quand la proposition acceptée omet le label ou l'id, acceptée quand elle contient les deux
+  - entrée sans `transcript_path` refusée (code `2`) sans trace d'exception
 
 ### Integration
 - `src/server/queries/missions.integration.test.ts` (ajouts) :
   - emplacement d'une mission, d'une phase, d'un CRA, d'un chantier et d'une tâche (son chantier) ; id inconnu : `null`
 
 `agent-os` (pytest) :
-- `tests/domain/test_entities.py` : `missions_create` relevé avec son entité et son id ; `mcp__jina__x_create` et `mcp__crm__missions_create` ignorés
+- `tests/domain/test_entities.py` : `missions_create` relevé avec son entité et son id ; `missions_delete` relevé `DELETED` avec l'id de ses arguments ; `mcp__jina__x_create` et `mcp__crm__missions_create` ignorés ; une entité créée puis supprimée reste `DELETED` après `merge_entities`
+- `tests/telegram/test_rendering.py` : le décompte des entités nomme les entités supprimées
 - `tests/domain/test_profiles.py` : domaines `crm` et `missions` pour les jobs et l'assistant, aucun pour le dev
 - `tests/worker/test_startup_check.py`, `tests/sessions/test_config.py` : serveurs `crm` et `missions` déclarés et exigés
 - `tests/runs/test_job_flow.py`, `tests/worker/test_assistant_turn.py` : serveurs déclarés à la session `crm`, `missions` et `jina` (ils figent aujourd'hui `{"crm", "jina"}`)
@@ -285,7 +310,7 @@ Configuration globale de Claude Code (`~/.claude`) :
 - **Mission désignée par une opportunité non acceptée** : `missions_fetch` la refuse, la commande rend le message tel quel et s'arrête.
 - **CRA déjà envoyé** : aucune écriture sur ce mois, la commande le dit.
 - **Mois sans phase qui le couvre** : aucun CRA créé, la commande le dit.
-- **Tâche ou livrable à retirer** : aucun outil de suppression, la ligne « à retirer dans l'admin » figure dans le résumé.
+- **Tâche ou livrable à retirer** : une ligne de suppression de la proposition, son libellé relu par `missions_fetch` ; un refus de l'app est rendu tel quel dans le résumé.
 - **Chantier homonyme** : `missions_search` le trouve, la nouveauté s'y rattache au lieu de créer un doublon.
 - **Clé du poste sans le domaine `missions`** : `403` rendu tel quel, la commande s'arrête et nomme la clé à refaire.
 - **Correction tapée à la place d'Accepter** : appliquée aux brouillons, puis nouvelle proposition complète (rule).

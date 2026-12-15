@@ -13,7 +13,7 @@
 **Tech Stack:** TypeScript par `tsx`, Prisma 7, Zod 4, MCP Notion et connecteur Drive (session), PostgreSQL (`pg_dump`, `pg_restore`), Wrangler (R2), git.
 
 **Spec:** `docs/superpowers/specs/domaine-freelance-missions/10-reprise-gel-notion-missions-design.md`. Précédent direct : `docs/superpowers/plans/agents-internes/09-reprise-finale-gel-notion.md`. Il s'appuie sur les plans du même dossier :
-- `01` : schémas des phases, pièces, outils et CRA ; `contractDocumentKey`, `activityReportDocumentKey`, `putMissionFile`, `deleteMissionFile`, `MISSION_DOCUMENT_EXTENSIONS`, `MAX_ASSET_BYTES` ;
+- `01` : schémas des phases, pièces, outils et CRA ; `contractDocumentKey`, `activityReportDocumentKey`, `putMissionFile`, `deleteMissionFile`, `MISSION_DOCUMENT_EXTENSIONS` ;
 - `02` : schémas des chantiers et de leurs éléments ; `deliverableFileKey`, extensions et plafond des livrables ;
 - `05` : `ACTIVITY_REPORT_TEMPLATE`, `weekHeading`, `monthWorkWeeks` ;
 - `09` : `craWeeksToWrite`, le menu des semaines à écrire du CRA.
@@ -58,7 +58,7 @@
   - `importFileSchema` et `type ImportFile`. Listes `phases`, `contractDocuments`, `companyTools`, `activityReports`, `workstreams` (avec `tasks`, `deliverables`, `openPoints`, `notes`) et `workstreamLinks`. Chaque entrée porte sa `key`. Les fiches du CRM se désignent par leur identifiant de l'app (`opportunityId`, `companyId`, `personIds`), les fiches du fichier par leur clé (`phaseKey`, `documentKey`, `toolKey`, `workstreamKey`) et un fichier par `filePath` relatif à `~/reprise-missions/fichiers/`.
   - Chaque fiche passe par le schéma de son formulaire (liste du spec), étendu de `doneOn`, `statusChangedOn`, `resolvedOn` et `filePath`. Une pièce sans fichier porte sa nature et sa date de signature.
   - `type Issue = { key: string; message: string }`.
-  - `prepare(file: ImportFile, filesDir: string): Promise<{ prepared: Prepared; issues: Issue[] }>` : clés uniques, références internes résolues, un CRA par opportunité et par mois, fichiers présents, extensions (`MISSION_DOCUMENT_EXTENSIONS` pour pièces et relevés, extensions des livrables), plafonds (`MAX_ASSET_BYTES` pour pièces et relevés, 32 Mio pour un livrable).
+  - `prepare(file: ImportFile, filesDir: string): Promise<{ prepared: Prepared; issues: Issue[] }>` : clés uniques, références internes résolues, un CRA par opportunité et par mois, fichiers présents, extensions (`MISSION_DOCUMENT_EXTENSIONS` pour pièces et relevés, extensions des livrables), plafond (`MAX_FILE_BYTES` de `src/lib/file-limits.ts`, commun aux pièces, relevés et livrables).
 - Produces (`write.ts`) :
   - `checkReferences(p: Prepared): Promise<Issue[]>` : opportunités présentes et `ACCEPTEE`, entreprises et personnes présentes, chaque CRA couvert par sa phase ;
   - `assertMissionTablesEmpty(): Promise<void>` (lève en nommant la table) ;

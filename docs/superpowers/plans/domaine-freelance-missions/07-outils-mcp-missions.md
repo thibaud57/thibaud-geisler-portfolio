@@ -2,11 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** exposer aux agents le domaine missions (missions, phases, CRA, chantiers et leurs éléments) par les outils MCP génériques et faire connaître à l'assistant la fiche de mission ouverte.
+**Goal:** exposer aux agents le domaine missions (missions, phases, CRA, chantiers et leurs éléments) par les outils MCP génériques, suppression et dépôt de fichiers compris, et faire connaître à l'assistant la fiche de mission ouverte.
 
 **Architecture:**
 - **Serveur MCP** : le domaine `missions` rejoint le socle générique (ADR-025). Huit entités `defineEntity` appellent les fonctions de domaine du `01` et du `02`, dont les mises à jour prennent un patch à version facultative, avec les lectures de `src/server/queries/`, étendues pour lire une mission, une phase ou un CRA par id.
 - **Section de CRA** : un remplacement pur qui s'appuie sur `insertWeekSection` du `05`, puis une écriture sous verrou.
+- **Suppression et dépôt** : `missions_delete` et `missions_upload` viennent du socle de la Feature 3 (08, 09). Les suppressions appellent les fonctions de domaine existantes, derrière des refus propres aux agents ; les cibles de dépôt (`DomainUploads`) rangent un fichier de livrable, de pièce contractuelle ou de document de CRA par les fonctions de domaine.
+- **Gardes de `crm_delete`** : l'entreprise, le contact et la personne d'un lead ou d'un contact nomment ou conservent ce que portent les données de mission.
 - **Contexte de l'assistant** : la fiche publiée par la page passe sur deux niveaux (page et détail) et porte son entité, jusqu'à la ligne de contexte que `sendMessage` envoie à l'agent.
 
 **Tech Stack:** Next.js 16, `@modelcontextprotocol/server`, Prisma 7, Zod 4, Vitest.
@@ -17,16 +19,20 @@
 - **`03`** : `loadMissionPage`, pages Mission ;
 - **`05`** : `ACTIVITY_REPORT_TEMPLATE`, `monthWorkWeeks`, `weekHeading`, `insertWeekSection`, `reportToolRows`, page CRA.
 
+Et sur le code livré de la Feature 3 « Outils de l'app pour les agents » (08 et 09, `docs/superpowers/specs/outils-de-l-app-pour-les-agents/`) : `deleteRecord` (`src/server/mcp/results.ts`), `deleteSchemaOf` (`delete-input.ts`), `deleteTextOf` (`delete-text.ts`), `uploadTextOf` (`upload-text.ts`), `fileCascade` et `presentCascade` (`entity-definition.ts`), `DomainUploads` (`upload/targets.ts`), `attachOrDiscard` et `resolvedOrThrow` (`upload/attach.ts`), `uploadsOf` (`upload/registry.ts`), helpers de test `src/testing/upload.ts`.
+
 ## Global Constraints
 
-- **Outils** : `missions_search`, `missions_fetch`, `missions_query`, `missions_create`, `missions_update` ; aucune suppression ni aucun dépôt de fichier.
+- **Outils** : `missions_search`, `missions_fetch`, `missions_query`, `missions_create`, `missions_update`, `missions_delete`, `missions_upload`.
 - **Entités** : `mission` (lecture seule), `phase`, `activity-report`, `workstream`, `workstream-task`, `workstream-deliverable`, `workstream-open-point`, `workstream-note`.
 - **Instructions du serveur** : « Freelance missions of this app (an accepted opportunity and its follow-up), entities: `<liste>`. Use these tools when the user asks about a mission, its phases, its activity reports or its workstreams. »
 - **Libellé du domaine** : « Missions » (`MCP_DOMAIN_LABELS`).
 - **Textes des outils** : en anglais, au modèle de `src/server/mcp/crm/domain.ts`. Chaque erreur de domaine dit quoi faire ensuite (`.claude/rules/modelcontextprotocol-server/tool-results.md`).
 - **Écritures** : patch (champ absent inchangé, `null` efface), sans version, par les fonctions de domaine, jamais Prisma dans un outil. Le schéma `fields` d'une entité est `.partial()`, ses champs effaçables `.nullable()` et jamais `.nullish()` (comme `opportunityEntity` du CRM).
 - **Entrée de `missions_update`** : `updateInputSchema` du socle (`src/server/mcp/domain-tools.ts`) est un `strictObject` de `entity`, `id`, `fields` et `detailsSection` ; le socle n'est pas modifié. Le domaine pose `detailsSectionDescription` (seul `workstream` a des détails, les autres entités refusent `detailsSection` par `updateSchemaWithoutDetailsOf`). `recipientIds`, `reportSection`, `status`, `done`, `resolved`, `link` et `unlink` sont des champs de `fields` de leur entité ; un `fields` qui en porte un qui appelle une fonction de domaine à part n'en porte aucun autre (un appel, une écriture).
-- **Cache** : les lectures admin du domaine n'ont aucun `'use cache'`, donc aucun tag : ni `revalidateTag(tag, "max")` ni `updateTag` (réservé aux Server Actions). Toute écriture réussie appelle `revalidateMissionPages` (`revalidatePath(ADMIN_ROOT, "layout")`), passée à `writeRecord` comme `invalidate`.
+- **Suppression** : l'enum `entity` de `missions_delete` ne porte que les entités qui se suppriment (`mission` absente) ; le libellé est celui de `missions_search`, ou le champ lisible de `fetch` pour une entité sans recherche (`label` d'une phase, d'une tâche, d'un livrable ; mois « AAAA-MM » d'un CRA ; `text` d'un point ou d'une note), comparé avant toute suppression ; ligne de Proposition « - <Entité> : supprimer « <libellé> » (<id>) ». Les refus propres aux agents (CRA envoyé, chantier non vide) vivent dans `current` de l'entité, les gardes de structure dans le domaine.
+- **Dépôt** : types et taille du socle (png, jpeg, webp, pdf, plafond `MAX_FILE_BYTES` de `src/lib/file-limits.ts`) ; `entity` du dépôt : `workstream-deliverable`, `contract-document`, `activity-report` ; ligne de Proposition « - <Entité> : <emplacement> depuis <nom du fichier local> ».
+- **Cache** : les lectures admin du domaine n'ont aucun `'use cache'`, donc aucun tag : ni `revalidateTag(tag, "max")` ni `updateTag` (réservé aux Server Actions). Toute écriture réussie (création, mise à jour, suppression, dépôt) appelle `revalidateMissionPages` (`revalidatePath(ADMIN_ROOT, "layout")`), passée à `writeRecord` et à `deleteRecord` comme `invalidate`, et appelée par `store` de chaque cible de dépôt.
 - **Tests** : AAA, noms en anglais au présent, données fictives (Acme, Globex, Initech), helpers `src/testing/mcp.ts`.
 - **Commit** : aucun `git commit` pendant l'exécution.
 
@@ -36,9 +42,15 @@
 - **`period` sans `missionId`** : erreur de schéma lisible. Test en Task 5.
 - **Semaine absente du contenu d'un CRA** : insérée à sa place, jamais en fin de texte. Test en Task 1.
 - **`fields` qui mélange deux écritures** (`reportSection` avec `workedDays`, `done` avec `label`, `resolved` avec `text`) : refusé sans rien écrire. Tests en Tasks 4 et 5.
-- **Clé sans le domaine `missions`** : `403`. Test en Task 6.
-- **Fiche de détail fermée** : la fiche de page reprend le contexte, sur une page de mission (mission seule comprise) comme sur une fiche du CRM (aucune fiche restante). Test en Task 7.
-- **Entité publiée absente de la ligne reçue par l'agent** : `sendMessage` la lit. Test en Task 7.
+- **Clé sans le domaine `missions`** : `403`. Test en Task 9.
+- **Fiche de détail fermée** : la fiche de page reprend le contexte, sur une page de mission (mission seule comprise) comme sur une fiche du CRM (aucune fiche restante). Test en Task 10.
+- **Entité publiée absente de la ligne reçue par l'agent** : `sendMessage` la lit. Test en Task 10.
+- **Libellé qui diffère** : `missions_delete` ne supprime rien et rend le libellé attendu. Test en Task 6.
+- **CRA envoyé et chantier non vide** : refusés à l'agent avec leur consigne, l'admin gardant sa suppression. Test en Task 6.
+- **Fichier de livrable supprimé** : retiré de R2 après le commit, jamais avant. Test en Task 6.
+- **Dépôt sur une cible disparue** : rien d'écrit, ou l'objet écrit est retiré. Test en Task 7.
+- **Personne destinataire d'un CRA envoyé** : le rôle part, la personne et sa ligne de destinataire restent. Test en Task 8.
+- **Entreprise cocontractante** : refusée avec ses pièces et ses phases nommées, pour l'admin comme pour l'agent. Test en Task 8.
 
 ---
 
@@ -178,14 +190,15 @@
 - Modify: `src/server/mcp/missions/tools.integration.test.ts`
 
 **Interfaces:**
-- Consumes : fonctions du `02`, `detailsSectionSchema` (socle), `revalidateMissionPages` (Task 4), Task 2
+- Consumes : fonctions du `02`, `WORKSTREAM_DETAILS_TEMPLATE` (`src/lib/missions/workstreams.ts`), `detailsSectionSchema` (socle), `revalidateMissionPages` (Task 4), Task 2
 - Produces :
-  - `workstreamEntity` : `create` = `missionId` et `WorkstreamInput` ; `update` = `detailsSection` à la racine, `fields` en trois formes (champs de `WorkstreamInput` dont `status`, ou `{ link }` seul, ou `{ unlink }` seul, ids d'un chantier de la même mission) ; `query` = `filters` `missionId` requis, avec `status` ou `period` (`from`, `to`), qui rend les lignes de `findWorkstreamItemsInPeriod` ;
+  - `workstreamEntity` : `create` = `missionId` et `WorkstreamInput`, `details` posé au gabarit `WORKSTREAM_DETAILS_TEMPLATE` quand l'appel n'en envoie aucun (`data.details === undefined`), `null` sans détails ; `update` = `detailsSection` à la racine, `fields` en trois formes (champs de `WorkstreamInput` dont `status`, ou `{ link }` seul, ou `{ unlink }` seul, ids d'un chantier de la même mission) ; `query` = `filters` `missionId` requis, avec `status` ou `period` (`from`, `to`), qui rend les lignes de `findWorkstreamItemsInPeriod` ;
   - `workstreamTaskEntity` (`update` : champs, ou `{ done }` seul), `workstreamDeliverableEntity` (`status`, au plus un de `url` et `reference`), `workstreamOpenPointEntity` (`update` : `{ text }`, `{ resolved: true, resolution? }` ou `{ resolved: false }`), `workstreamNoteEntity` ;
   - pour ces quatre, `search` rend `[]`, `fetch` et `query` (`filters.workstreamId` requis) passent par la Task 2.
 
 - [ ] **Step 1 : écrire les tests**
-  - `it("creates a workstream with the details template and refuses one without type")`
+  - `it("creates a workstream with the details template and refuses one without type")` : gabarit posé par l'outil, `details` absent de l'appel
+  - `it("keeps the details sent with a workstream and creates one without details for null")`
   - `it("moves a workstream to another status without version")` : `fields` réduit à `status`
   - `it("fills one details section of a workstream")` : `detailsSection` à la racine ; refusé sur une phase
   - `it("links then unlinks two workstreams of a mission")` : `fields` = `{ link }` puis `{ unlink }`
@@ -197,12 +210,110 @@
   - `it("returns the items of a period for a mission")` : notes, livrables avancés et points ouverts ; `period` sans `missionId` refusé (Review Focus)
   - `it("matches the tools list snapshot")`
 - [ ] **Step 2 : lancer, constater l'échec** : même commande que la Task 4, FAIL
-- [ ] **Step 3 : implémenter** les entités et leurs `docs` ; chaque `update` appelle une seule fonction de domaine, le mélange de champs est refusé par un `superRefine` du schéma `fields` ; générer l'instantané au premier passage, puis le relire
+- [ ] **Step 3 : implémenter** les entités et leurs `docs` (le gabarit des détails se pose dans `create` de `workstream`, comme `company.ts` du CRM) ; chaque `update` appelle une seule fonction de domaine, le mélange de champs est refusé par un `superRefine` du schéma `fields` ; générer l'instantané au premier passage, puis le relire
 - [ ] **Step 4 : lancer, constater le succès** : même commande, PASS
 
 ---
 
-### Task 6 : route, clés et documentation d'exploitation
+### Task 6 : suppression par les agents
+
+**Files:**
+- Create: `src/server/mcp/missions/delete-refusals.ts`
+- Modify: `src/server/mcp/missions/domain.ts` (`delete: deleteTextOf(...)`)
+- Modify: `src/server/mcp/missions/entities/phase.ts`, `activity-report.ts`, `workstream.ts`, `workstream-task.ts`, `workstream-deliverable.ts`, `workstream-open-point.ts`, `workstream-note.ts` (`docs.delete`, `deleteSchema`, `delete`)
+- Modify: `src/server/missions/activity-reports.ts`, `src/server/missions/workstream-deliverables.ts`, `src/server/missions/workstreams.ts`
+- Test: `src/server/missions/activity-reports.integration.test.ts`, `src/server/missions/workstream-deliverables.integration.test.ts`, `src/server/missions/workstreams.integration.test.ts` (ajouts)
+- Modify: `src/server/mcp/missions/tools.integration.test.ts`, `src/server/mcp/missions/tools-list.snapshot.json`
+
+**Interfaces:**
+- Consumes : `deleteRecord`, `deleteSchemaOf`, `deleteTextOf`, `presentCascade`, `fileCascade` (socle) ; `deleteMissionPhase`, `deleteActivityReport`, `deleteWorkstream`, `deleteTask`, `deleteDeliverable`, `deleteOpenPoint`, `deleteNote` (`01` et `02`) ; lectures des Tasks 2 et 3 pour le libellé et les faits du refus
+- Produces :
+  - `activityReportRefusal(facts: { sentAt: Date | null }): string | null` et `workstreamRefusal(facts: { taskCount: number; deliverableCount: number; openPointCount: number; noteCount: number }): string | null` (`delete-refusals.ts`) ; le refus d'un CRA envoyé dit qu'il se garde, celui d'un chantier non vide dit de le passer `ABANDONNE` par `missions_update` ;
+  - `deleteActivityReport(id)` rend `{ removedFiles: readonly string[] }`, `deleteDeliverable(id)` rend `{ removedFiles: readonly string[] }`, `deleteWorkstream(id)` rend `{ linkIds: readonly string[]; removedFiles: readonly string[] }` (lus sous le verrou, avant la suppression, rendus en cascade `file` et `workstream-link`) ; `src/server/actions/` les appelle sans lire la valeur ;
+  - `delete` des sept entités supprimables (`mission` n'en a pas) ; la phase s'appuie sur `has_activity_reports` de `deleteMissionPhase`, dont le message renvoie à `missions_update` (`phaseId`) et à `missions_delete`.
+
+- [ ] **Step 1 : écrire les tests**
+  - `tools.integration.test.ts` :
+    - `it("does not offer to delete a mission")` : `mission` absente de l'enum de `missions_delete`
+    - `it("deletes a task with its exact label and refuses another label")` : libellé différent, rien supprimé, libellé attendu rendu (Review Focus)
+    - `it("deletes an open point and a note")`
+    - `it("deletes a deliverable and its file after the commit")` : cascade `file`, R2 simulé (Review Focus)
+    - `it("refuses a phase that has reports")` : `has_activity_reports`, renvoi à `missions_update` et `missions_delete`
+    - `it("refuses a sent report and deletes an unsent one with its documents")` (Review Focus)
+    - `it("refuses a workstream that has items and deletes an empty one with its links")` : consigne `ABANDONNE` (Review Focus)
+  - `activity-reports.integration.test.ts` : `it("returns the files removed with a report")` ; `workstream-deliverables.integration.test.ts` : `it("returns the file removed with a deliverable")` ; `workstreams.integration.test.ts` : `it("returns the links and files removed with a workstream")`
+- [ ] **Step 2 : lancer, constater l'échec** : `pnpm vitest run --project integration src/server/mcp/missions/tools.integration.test.ts src/server/missions`, FAIL
+- [ ] **Step 3 : implémenter** : `deleteSchemaOf(entity, idSchema)` et `delete` par `deleteRecord` pour chaque entité, son `current` rendant le libellé et le refus propre aux agents (`null` sans refus) ; `docs.delete` dit le libellé de l'entité ; `revalidateMissionPages` en `invalidate` ; régénérer l'instantané (`missions_delete` ajouté)
+- [ ] **Step 4 : lancer, constater le succès** : mêmes commandes, PASS
+
+---
+
+### Task 7 : dépôt de fichiers par les agents
+
+**Files:**
+- Create: `src/server/mcp/missions/uploads.ts`, `src/server/mcp/missions/uploads.integration.test.ts`
+- Modify: `src/server/mcp/upload/registry.ts` (`uploadsOf` couvre `missions`)
+- Modify: `src/server/mcp/missions/domain.ts` (`upload: uploadTextOf(...)`)
+- Modify: `src/server/missions/contract-documents.ts`, `src/server/missions/contract-documents.integration.test.ts` (ajout)
+- Modify: `src/app/api/mcp/uploads/[ticket]/route.integration.test.ts` (ajout)
+- Modify: `src/server/mcp/missions/tools-list.snapshot.json`
+
+**Interfaces:**
+- Consumes : `DomainUploads`, `attachOrDiscard`, `resolvedOrThrow`, `fileCascade`, `uploadTextOf` (socle) ; `attachDeliverableFile` (`02`), `depositActivityReportDocument` et `expectedTool` (`01`) ; `revalidateMissionPages` (Task 4) ; helpers de `src/testing/upload.ts`
+- Produces :
+  - `attachContractDocumentFile(id: ContractDocumentId, file: File): Promise<DomainResult<true, NotFound | MissionFileError>>` : fichier d'une pièce existante, sans version, l'ancien objet retiré après le commit ;
+  - `missionsUploads: DomainUploads` : `entities` = `workstream-deliverable`, `contract-document`, `activity-report` ; `slots` = `file` et `document`, acceptant les quatre types du socle ; `files` vide ; `check` valide la cible (fiche, outil attendu par son nom, nom unique parmi les outils du client et du cocontractant), `store` la relit (`target_gone`), reconstitue un `File` de nom construit depuis la fiche et l'extension du type, appelle la fonction de domaine, puis `revalidateMissionPages`.
+
+- [ ] **Step 1 : écrire les tests**
+  - `uploads.integration.test.ts` (R2 admin simulé) :
+    - `it("exposes the three targets and no fixed file")`
+    - `it("replaces the location of a deliverable with the file")` : référence effacée, ancien fichier retiré
+    - `it("replaces the file of a contract document")`
+    - `it("deposits the document of an expected report tool")` ; `it("refuses a tool the report does not expect")` et `it("refuses an ambiguous tool name")`
+    - `it("writes nothing when the target is gone")` ; `it("deletes the object it wrote when the target disappears before the attachment")` (Review Focus)
+    - `it("refuses an unknown deliverable and an SVG at the ticket")`
+  - `contract-documents.integration.test.ts` : `it("replaces the file of a contract document and removes the old object after the commit")`
+  - `route.integration.test.ts` : `it("stores the file of a deliverable through its ticket")` : ticket consommé au premier PUT, second PUT `404`
+- [ ] **Step 2 : lancer, constater l'échec** : `pnpm vitest run --project integration src/server/mcp/missions/uploads.integration.test.ts src/server/missions/contract-documents.integration.test.ts "src/app/api/mcp/uploads/[ticket]/route.integration.test.ts"`, FAIL
+- [ ] **Step 3 : implémenter** : cibles sur le modèle de `src/server/mcp/crm/uploads.ts` (`resolveTarget`, `check`, `store`, `attachOrDiscard`) ; `DOCS` de la cible dit les trois emplacements et l'origine de l'id d'une pièce (`document` de la phase par `missions_fetch`) ; instantané régénéré (`missions_upload` ajouté)
+- [ ] **Step 4 : lancer, constater le succès** : mêmes commandes, PASS
+
+---
+
+### Task 8 : gardes que `crm_delete` attend du domaine missions
+
+**Files:**
+- Modify: `src/server/queries/companies.ts`, `src/server/queries/companies.integration.test.ts`
+- Modify: `src/server/crm/companies.ts`, `src/server/crm/companies.integration.test.ts`
+- Modify: `src/lib/crm/companies.ts`, `src/lib/crm/companies.test.ts`
+- Modify: `src/server/actions/companies.ts`, `src/server/actions/companies.types.ts`, `src/server/actions/companies.test.ts`, `src/components/features/admin/companies/DeleteCompanyDialog.tsx`
+- Modify: `src/server/queries/contacts.ts`
+- Modify: `src/server/crm/person-guards.ts`, `src/server/crm/leads.integration.test.ts`, `src/server/crm/contacts.integration.test.ts`
+- Modify: `src/server/mcp/crm/delete-refusals.ts`, `src/server/mcp/crm/delete-refusals.test.ts`
+- Modify: `src/server/mcp/crm/entities/company.ts`, `contact.ts`, `opportunity.ts`
+- Modify: `src/server/mcp/crm/tools-list.snapshot.json`, `src/server/mcp/crm/tools.integration.test.ts`
+
+**Interfaces:**
+- Consumes : `findCompanyDeletionFacts`, `companyLinksRefusal`, `contactRefusal`, `deletePersonIfRoleless`, `hasMissionData` (Feature 3, 09 et `01`) ; modèles `ContractDocument` (relation `contractDocuments` de `Company`), `MissionPhase` (relation `phasesAsContractor`), `ActivityReport` (`recipients`, `sentAt`)
+- Produces :
+  - `CompanyDeletionFacts` gagne `contractDocuments: readonly { id: string; kind: ContractDocumentKind; reference: string | null }[]` et `phases: readonly { id: string; label: string }[]` ; l'erreur `company_in_use` les porte ; `companyLinksRefusal` les nomme, avec `missions_update` (`contractorId`) ou `missions_delete` pour une phase et « à retirer dans l'admin » pour une pièce ; `companyInUseReason` et `DeleteCompanyDialog` les nomment aussi ;
+  - `ContactDeletionFacts` gagne `reports: readonly { id: string; month: string; sent: boolean }[]` (CRA dont la personne est destinataire) ; `contactRefusal` les liste, avec `recipientIds` de `missions_update` pour un CRA non envoyé ;
+  - `deletePersonIfRoleless` ne supprime pas la personne tant qu'un CRA envoyé la compte parmi ses destinataires (`activityReports: { none: { sentAt: { not: null } } }` dans son `where` unique) ;
+  - messages de `has_mission_data` de `crm_delete` et de `crm_update` : chantiers nommés avec les phases et les CRA ; message de repli de `company_in_use` sans cause lisible retiré.
+
+- [ ] **Step 1 : écrire les tests**
+  - `companies.integration.test.ts` (queries et domaine) : `it("names the contract documents and the phases of a contractor company")` ; `deleteCompany` refuse `company_in_use` avec pièces et phases (Review Focus)
+  - `leads.integration.test.ts`, `contacts.integration.test.ts` : `it("keeps a person who is a recipient of a sent report, without role")` : ligne de `_ActivityReportRecipients` conservée, `personRemoved` faux ; `it("removes a person who is a recipient of an unsent report only")` : ses lignes partent avec elle (Review Focus)
+  - `delete-refusals.test.ts` : entreprise (pièces et phases avec l'outil qui détache) ; contact destinataire (CRA envoyé et non envoyé distingués)
+  - `companies.test.ts` (lib) : `companyInUseReason` nomme pièces et phases ; `actions/companies.test.ts` : l'état du refus les porte
+  - `tools.integration.test.ts` (CRM) : `crm_delete` d'une entreprise cocontractante, d'un contact destinataire d'un CRA et d'une opportunité `ACCEPTEE` qui porte un chantier ; `has_mission_data` nomme les chantiers
+- [ ] **Step 2 : lancer, constater l'échec** : `pnpm vitest run --project unit src/lib/crm/companies.test.ts src/server/mcp/crm/delete-refusals.test.ts` et `pnpm vitest run --project integration src/server/crm src/server/queries/companies.integration.test.ts src/server/mcp/crm/tools.integration.test.ts src/server/actions/companies.test.ts`, FAIL
+- [ ] **Step 3 : implémenter** : lectures des pièces et des phases dans `findCompanyDeletionFacts` (avant la transaction, comme opportunités et projets) ; destinataires par la relation `activityReports` de `Person` ; instantané du CRM régénéré (descriptions de `delete` des trois entités)
+- [ ] **Step 4 : lancer, constater le succès** : mêmes commandes, PASS
+
+---
+
+### Task 9 : route, clés et documentation d'exploitation
 
 **Files:**
 - Modify: `src/app/api/mcp/[domain]/route.integration.test.ts`
@@ -215,12 +326,12 @@
 - [ ] **Step 1 : écrire les tests** : `it("rejects /api/mcp/missions without key")` (`401`) ; `it("rejects a key without the missions domain")` (`403`, `forbidden`) (Review Focus)
 - [ ] **Step 2 : lancer, constater l'échec puis le succès** : `pnpm vitest run --project integration "src/app/api/mcp/[domain]/route.integration.test.ts"`. Le refus `403` passe dès la Task 4 ; constater le vert.
 - [ ] **Step 3 : écrire les docs** :
-  - **registre**, Traitement 7, ligne Destinataires (à sa densité, sans skill) : les sessions d'`agent-os` et l'assistant lisent et mettent à jour les fiches du suivi de mission par les outils `missions_*`, dont les contacts destinataires des CRA, les notes et points des chantiers ;
-  - **`docs/PRODUCTION.md`** par le skill `production-doc` : smoke test `POST /api/mcp/missions` sans clé `401` et appels authentifiés sans écriture (`tools/list`, puis `missions_query`), `missions_*` dans la rotation de clé. Ce smoke test sert aussi à contrôler une clé neuve avant de la poser (08).
+  - **registre**, Traitement 7, ligne Destinataires (à sa densité, sans skill) : les sessions d'`agent-os` et l'assistant lisent, mettent à jour et suppriment les fiches du suivi de mission, et y déposent des fichiers (livrables, pièces, documents de CRA), par les outils `missions_*`, dont les contacts destinataires des CRA, les notes et points des chantiers ;
+  - **`docs/PRODUCTION.md`** par le skill `production-doc` : smoke test `POST /api/mcp/missions` sans clé `401` et appels authentifiés sans écriture (`tools/list`, puis `missions_query`), `missions_*` dans la rotation de clé, dépôt de fichiers du domaine `missions` (route de dépôt et bucket admin). Ce smoke test sert aussi à contrôler une clé neuve avant de la poser (08).
 
 ---
 
-### Task 7 : contexte de page de l'assistant
+### Task 10 : contexte de page de l'assistant
 
 **Files:**
 - Modify: `src/components/features/admin/detail/page-record.tsx`
@@ -261,10 +372,14 @@
 
 ---
 
-### Task 8 : gate qualité et état livré
+### Task 11 : gate qualité et état livré
+
+**Files:**
+- Modify: `.claude/skills/verify/SKILL.md` (flux `missions_delete` et `missions_upload`, par `Skill[verify-creator]`)
 
 - [ ] **Step 1 : quality gate** : `just lint`, `just typecheck`, `just test`, tout vert
 - [ ] **Step 2 : `/verify`**, selon la recette `.claude/skills/verify/SKILL.md` :
   1. `POST /api/mcp/missions` sans clé : `401`.
   2. Avec une clé du domaine `missions` : `tools/list`, puis `missions_search`, `missions_fetch` et `missions_query` en lecture.
-  3. Sur la page Mission, le détail d'un chantier ouvert, la ligne de contexte de l'assistant nomme le chantier, puis la mission une fois le détail fermé ; même contrôle sur la page CRA et sur une mission seule.
+  3. Sur une mission d'essai fictive : `missions_delete` d'une tâche d'essai avec son libellé exact, puis `missions_upload` d'un PDF fictif sur un livrable d'essai par la commande rendue (le dépôt écrit dans le bucket R2 admin de dev : retirer le fichier après la recette).
+  4. Sur la page Mission, le détail d'un chantier ouvert, la ligne de contexte de l'assistant nomme le chantier, puis la mission une fois le détail fermé ; même contrôle sur la page CRA et sur une mission seule.
