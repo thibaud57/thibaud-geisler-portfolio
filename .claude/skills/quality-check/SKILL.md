@@ -1,6 +1,6 @@
 ---
 name: quality-check
-description: Lance les vérifications qualité du code (lint, format, typecheck, tests, build, audit des dépendances). Appelle `just lint`, `just lint-workflows` pour les seuls workflows GitHub Actions, `just format` en cas d'échec de formatage, `just typecheck`, `just test` (ou granulaires `just test-unit`, `just test-integration`, `just test-watch`, ou ciblé `just vitest <chemin>`), `just build` pour vérifier que le bundle Next.js compile, et `just audit` pour les vulnérabilités des dépendances. À invoquer après modification de code, avant commit/PR, ou sur demande ("lance les tests", "check le code", "valide le build", "audit les deps").
+description: Lance les gates qualité du code (lint, typage, tests, build, audit des dépendances) et rapporte les résultats. À invoquer après modification de code, avant commit/PR, ou sur demande ("lance les tests", "check le code", "valide le build", "audit les deps").
 allowed-tools: Bash(just lint), Bash(just lint-workflows), Bash(just format), Bash(just typecheck), Bash(just test), Bash(just test-unit), Bash(just test-integration), Bash(just test-watch), Bash(just vitest *), Bash(just build), Bash(just audit)
 ---
 
@@ -10,33 +10,7 @@ Ta mission est de lancer les vérifications qualité du projet et reporter les r
 
 ## Input
 
-Optionnel : l'utilisateur peut préciser quel check (`lint`, `lint-workflows`, `format`, `typecheck`, `test`, `test-unit`, `test-integration`, `test-watch`, `vitest <chemin>`, `build`, `audit`). Sinon, enchaîner les 3 principaux (`lint` + `typecheck` + `test`). `format`, `build` et `audit` ne font PAS partie du workflow par défaut : à lancer à la demande ou avant PR sur `main`.
-
-## Workflow
-
-### Par défaut (tout enchaîner)
-
-1. `just lint` : ESLint sur `src/`, Prettier en vérification, `prisma validate` sur le schéma, `actionlint` et zizmor sur `.github/`
-2. `just typecheck` : `tsc --noEmit`
-3. `just test` : unit + server + integration avec le plancher de couverture
-
-Stopper au premier échec, afficher l'erreur brute sans troncature.
-
-### Check ciblé
-
-| Commande | Recette |
-|---|---|
-| lint | `just lint` (ESLint, Prettier en vérification, `prisma validate`, `actionlint`, zizmor ; ne corrige rien) |
-| lint-workflows | `just lint-workflows` (`actionlint` puis zizmor sur `.github/`, déjà inclus dans `lint`) |
-| format | `just format` (Prettier et `prisma format` réécrivent, à lancer si `lint` échoue sur le formatage) |
-| typecheck | `just typecheck` |
-| test | `just test` |
-| test-unit | `just test-unit` (exclut `.integration.test.*`) |
-| test-integration | `just test-integration` (uniquement `.integration.test.*`) |
-| test-watch | `just test-watch` (background) |
-| vitest | `just vitest <fichier, dossier ou option Vitest>` (`--project <nom>`, `-t <motif>`), sans couverture |
-| build | `just build` (pas enchaîné par défaut, lourd) |
-| audit | `just audit` (`pnpm audit --audit-level=high`, pas enchaîné par défaut) |
+Optionnel : l'utilisateur précise un check (une recette Quality de `just --list`) ou un niveau. Sinon, jouer le niveau qui convient de § Niveaux de vérification.
 
 ## Niveaux de vérification
 
@@ -45,8 +19,10 @@ Niveaux définis dans le CLAUDE.md user § Tests. Recettes de ce projet :
 | Niveau | Recettes |
 |--------|----------|
 | Ciblé | `just vitest <fichier, dossier ou -t motif>` |
-| Léger | `just lint`, `just typecheck`, puis `just vitest` sur les dossiers `src/` des domaines modifiés ; `just build` si une page, un layout ou la config Next change ; `just db` avant tout test d'intégration (PostgreSQL requis) |
+| Léger | `just lint`, `just typecheck`, puis `just vitest` sur les dossiers `src/` des domaines modifiés ; `just build` si une page, un layout ou la config Next change |
 | Complet | `just lint`, `just typecheck`, `just test`, `just build` |
+
+Prérequis des tests d'intégration (`test`, `test-integration`, `vitest` sur un fichier `.integration.test.*`) : `just db` (PostgreSQL et migrations). Il n'est pas dans les `allowed-tools` : il applique les migrations à la base de dev.
 
 ## Surfaces partagées
 
@@ -62,9 +38,7 @@ Niveaux définis dans le CLAUDE.md user § Tests. Recettes de ce projet :
 
 ## Règles
 
-- Stopper au premier échec, afficher l'output brut
+- Stopper au premier échec, afficher l'output brut sans troncature
 - `test-watch` toujours en background
-- `build` à ne pas enchaîner automatiquement dans le workflow par défaut (lourd, utile avant PR `main` ou pour vérifier un bundle)
-- `audit` à ne pas enchaîner automatiquement non plus : il **sort en code 1 dès qu'une vulnérabilité est trouvée**, ce qui déclencherait le « stopper au premier échec » sur des CVE que la CI elle-même ne bloque pas (`continue-on-error`). Le rapporter comme une information à lire, pas comme un échec : préciser la sévérité, le paquet concerné, et si ce paquet est une dépendance de développement ou un transitif jamais chargé en production
-- Si `typecheck` échoue sur `PageProps` / `LayoutProps` → suggérer `pnpm exec next typegen` pour régénérer les types Next
-- Si `lint` échoue sur le formatage (`pnpm format:check`) → suggérer `just format` pour corriger, puis relancer `lint`
+- `audit` hors de l'enchaînement par défaut : il **sort en code 1 dès qu'une vulnérabilité est trouvée**, ce qui déclencherait le « stopper au premier échec » sur des CVE que la CI elle-même ne bloque pas (`continue-on-error`). Le rapporter comme une information à lire, pas comme un échec : préciser la sévérité, le paquet concerné, et si ce paquet est une dépendance de développement ou un transitif jamais chargé en production
+- Si `lint` échoue sur le formatage (`pnpm format:check`) → `just format` pour corriger, puis relancer `lint`

@@ -30,15 +30,14 @@ stop: (_stop "dev" PORT)
 [group('dev')]
 dev-login FILE:
     # react-server : auth.ts importe server-only, qui lève hors d'un Server Component et se résout en module vide sous cette condition
-    pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
-
-# Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée
-# Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
+    pnpm exec tsx --conditions=react-server scripts/dev-login.ts "{{ FILE }}"
 
 # Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
 [group('dev')]
 [script]
 agent-os-contract AGENT_OS_DIR="../agent-os":
+    # Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée
+    # Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
     set -o pipefail
     trap 'rm -f src/server/agent-os/openapi.json.tmp' EXIT
     echo "agent-os : $(git -C "{{ AGENT_OS_DIR }}" describe --tags --always --dirty)"
@@ -197,8 +196,9 @@ verify parcours *ARGS:
 
 # Tous les scénarios de /verify à la suite (écrit dans la base de dev sous un préfixe de passage, puis nettoie)
 [group('quality')]
-verify-all:
-    node .claude/skills/verify/scripts/run_all.mjs
+[positional-arguments]
+verify-all *ARGS:
+    node .claude/skills/verify/scripts/run_all.mjs "$@"
 
 # ── Infrastructure ────────────────────────────────────────────────────────────
 
@@ -210,7 +210,7 @@ docker-up:
 # Arrête les services Docker
 [group('infra')]
 docker-down:
-    docker compose down
+    docker compose --profile validation down
 
 # ── DB ────────────────────────────────────────────────────────────────────────
 
@@ -223,7 +223,7 @@ db:
 # Crée et applique une migration Prisma
 [group('db')]
 db-migrate LABEL:
-    pnpm prisma migrate dev --name {{ LABEL }}
+    pnpm prisma migrate dev --name "{{ LABEL }}"
 
 # Remplit une base neuve de données de dev fictives (refuse une base qui porte déjà des projets)
 [group('db')]
