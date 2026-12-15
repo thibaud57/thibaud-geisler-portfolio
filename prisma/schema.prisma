@@ -927,12 +927,26 @@ model DataProcessing {
   dataCategories     DataCategory[]
   retentionPolicyKey String
   legalBasis         LegalBasis
+  // TODO: retirer une fois les destinataires Cloudflare de l'epic missions migrés vers DataTransfer, seuls à l'écrire encore
   outsideEuFramework OutsideEuFramework?
   displayOrder       Int                 @default(0)
+  transfers          DataTransfer[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
+  @@schema("public")
+}
+
+// Transfert hors UE d'un traitement : un pays de destination (ISO 3166-1 alpha-2) et sa garantie
+model DataTransfer {
+  id           String             @id @default(uuid(7))
+  processingId String
+  processing   DataProcessing     @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  country      String
+  framework    OutsideEuFramework
+
+  @@unique([processingId, country])
   @@schema("public")
 }
 
