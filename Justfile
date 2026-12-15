@@ -183,6 +183,12 @@ test-integration:
 test-watch:
     pnpm test:watch
 
+# Tests ciblés : fichiers, dossiers ou options de Vitest (`--project <nom>`, `-t <motif>`), sans couverture ni workers
+[group('quality')]
+[positional-arguments]
+vitest *ARGS:
+    pnpm vitest run "$@"
+
 # Un scénario de la recette /verify contre l'app lancée par just dev (ex : just verify prospection)
 [group('quality')]
 verify parcours *ARGS:
