@@ -133,18 +133,22 @@ _stop name port:
 build:
     pnpm build
 
+# Lint ESLint sur src/, formatage et schéma Prisma
+[group('quality')]
+lint-code:
+    pnpm lint
+    pnpm format:check
+    pnpm prisma validate
+
 # Lint des workflows GitHub Actions (actionlint puis zizmor)
 [group('quality')]
 lint-workflows:
     actionlint
     GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" uvx zizmor@{{ ZIZMOR_VERSION }} .
 
-# Lint ESLint sur src/ + formatage + schéma Prisma + workflows
+# Lint complet : code et workflows
 [group('quality')]
-lint: lint-workflows
-    pnpm lint
-    pnpm format:check
-    pnpm prisma validate
+lint: lint-code lint-workflows
 
 # Reformate tout le depot
 [group('quality')]
@@ -271,8 +275,8 @@ setup: install db
 check:
     @command -v node >/dev/null 2>&1 || echo "⚠️ Node requis (voir devEngines de package.json)"
     @command -v pnpm >/dev/null 2>&1 || echo "⚠️ pnpm requis (voir devEngines de package.json)"
-    @command -v actionlint >/dev/null 2>&1 || echo "⚠️ actionlint requis pour just lint (winget install rhysd.actionlint)"
-    @command -v uv >/dev/null 2>&1 || echo "⚠️ uv requis pour just lint (zizmor via uvx, winget install astral-sh.uv)"
+    @command -v actionlint >/dev/null 2>&1 || echo "⚠️ actionlint requis pour just lint-workflows (winget install rhysd.actionlint)"
+    @command -v uv >/dev/null 2>&1 || echo "⚠️ uv requis pour just lint-workflows (zizmor via uvx, winget install astral-sh.uv)"
     @test -d node_modules || echo "⚠️ Dépendances absentes, lancer just install"
     @test -d .next/types || echo "⚠️ Types Next absents, lancer just install (postinstall les génère)"
     @[ -n "${DATABASE_URL:-}" ] || echo "⚠️ DATABASE_URL manquant dans .env"
