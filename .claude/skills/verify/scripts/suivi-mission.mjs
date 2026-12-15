@@ -2,7 +2,8 @@
 // par une ESN) s'ouvre depuis le menu. On y crée une phase avec un bon de commande non signé déposé en PDF, on ajoute sa
 // date de signature depuis le formulaire de la phase, on ouvre le fichier depuis la card Pièces, on essaie de supprimer la
 // pièce pointée, puis on supprime la phase et la pièce (et son objet du bucket R2 de dev). Le lien depuis l'opportunité
-// acceptée mène à la page du client. Tout porte le préfixe du passage.
+// acceptée mène à la page du client. L'accueil montre la carte de la mission et le CRA du mois à envoyer dans l'agenda.
+// Tout porte le préfixe du passage.
 
 import {
   BASE, dayFromNow, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
@@ -84,7 +85,8 @@ await play(
       await page.getByRole("link", { name: names.client }).first().click()
       await page.waitForURL(new RegExp(`/admin/missions/${ids.client}`))
       await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
-      const via = await page.getByText(`via ${names.esn}`, { exact: true }).count()
+      // Next garde la page quittée dans le DOM, masquée : seul le badge visible compte (la carte de l'accueil porte le même)
+      const via = await page.getByText(`via ${names.esn}`, { exact: true }).filter({ visible: true }).count()
       report.check(via === 1, "le menu Suivi mission ouvre la page du client : h1 à son nom, badge « via » son intermédiaire", page.url().replace(BASE, ""))
     }],
     ["nouvelle phase", async (report) => {
@@ -179,6 +181,35 @@ await play(
       await page.waitForURL(new RegExp(`/admin/missions/${ids.client}\\?mission=${ids.opportunity}$`))
       await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
       report.check(href === `/admin/missions/${ids.client}?mission=${ids.opportunity}`, "le bouton « Suivi de mission » de l'opportunité acceptée mène à la page du client, mission choisie", href)
+    }],
+    ["accueil", async (report) => {
+      await screens.goto("/admin")
+      const card = page.locator('[data-slot="mission-card"]').filter({ hasText: names.client, visible: true })
+      await card.waitFor()
+      // Hydratation avant le premier clic
+      await page.waitForTimeout(1500)
+      const text = (await card.innerText()).replace(/\s+/g, " ")
+      const month = new Date().toLocaleDateString("fr-FR", { month: "long", timeZone: "Europe/Paris" })
+      report.check(
+        text.includes(`via ${names.esn}`) && text.includes(names.seedPhase) && text.includes("0 / 40 j consommés") &&
+          text.includes("0 chantier en cours") && text.includes(`CRA ${month} : à créer`),
+        "la carte de la mission : badge via l'ESN, phase du jour, jours consommés, chantiers et CRA du mois à créer",
+        text,
+      )
+      const missionUrl = `/admin/missions/${ids.client}?mission=${ids.opportunity}`
+      await card.click()
+      await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+      report.check(page.url().endsWith(missionUrl), "un clic sur la carte ouvre la page de la mission", page.url().replace(BASE, ""))
+      await screens.goto("/admin")
+      const chip = page
+        .locator('[data-slot="event-calendar-event"]')
+        .filter({ hasText: `CRA ${month} à envoyer · ${names.client}`, visible: true })
+      await chip.first().waitFor()
+      await page.waitForTimeout(1500)
+      await chip.first().click()
+      const reportsUrl = `/admin/missions/${ids.client}/cra?mission=${ids.opportunity}`
+      await page.waitForURL((url) => url.href.endsWith(reportsUrl))
+      report.check(page.url().endsWith(reportsUrl), "l'agenda porte le CRA du mois à envoyer, qui ouvre l'onglet CRA de la mission", page.url().replace(BASE, ""))
     }],
     ["console", async (report) => {
       report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))

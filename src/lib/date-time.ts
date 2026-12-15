@@ -124,6 +124,12 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
+const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: TIME_ZONE })
+
+export function formatMonth(date: Date): string {
+  return MONTH.format(date)
+}
+
 // Minuit UTC : la colonne `@db.Date` garde ce jour-là, quel que soit le fuseau du navigateur ou du runtime.
 // L'aller-retour refuse aussi un jour impossible, que `Date` reporterait sans erreur (2026-02-31 → 3 mars).
 export function isoDayToDate(isoDay: string): Date {

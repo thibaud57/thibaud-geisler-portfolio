@@ -21,13 +21,19 @@ import {
   type OpportunityId,
   type PersonId,
 } from "@/lib/ids"
-import { expectedToolsFor, recipientCandidateCompanyIds } from "@/lib/missions/activity-reports"
+import {
+  expectedToolsFor,
+  missingTools,
+  recipientCandidateCompanyIds,
+} from "@/lib/missions/activity-reports"
+import type { HomeMission } from "@/lib/missions/home"
 import {
   isMissionOngoing,
   missionClientIdOf,
   proposedContractorIdOf,
   type MissionCompany,
 } from "@/lib/missions/missions"
+import { viaLabel } from "@/lib/missions/mission-view"
 import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
@@ -352,15 +358,17 @@ const toClientMission = (
 }
 
 // Une opportunité acceptée sans client ni intermédiaire n'a pas de client de mission : elle ne compte pour aucun client actif.
+const missionWithClientWhere = {
+  status: "ACCEPTEE",
+  OR: [{ clientId: { not: null } }, { intermediaryId: { not: null } }],
+} satisfies Prisma.OpportunityWhereInput
+
 export async function findActiveClientsForAdmin(
   now: Date,
 ): Promise<(MissionCompany & { readonly slug: string })[]> {
   const today = zonedToday(now)
   const missions = await prisma.opportunity.findMany({
-    where: {
-      status: "ACCEPTEE",
-      OR: [{ clientId: { not: null } }, { intermediaryId: { not: null } }],
-    },
+    where: missionWithClientWhere,
     select: {
       status: true,
       startMonth: true,
@@ -416,6 +424,96 @@ export async function findClientMissionsForAdmin(
     }),
   ])
   return missions.map((mission) => toClientMission(mission, documents, tools, today))
+}
+
+const homeMissionSelect = {
+  id: true,
+  title: true,
+  role: true,
+  status: true,
+  workMode: true,
+  daysPerWeek: true,
+  startMonth: true,
+  durationMonths: true,
+  clientId: true,
+  intermediaryId: true,
+  client: companyRefSelect,
+  intermediary: companyRefSelect,
+  phases: {
+    orderBy: { startDate: "asc" },
+    select: { id: true, label: true, startDate: true, endDate: true, soldDays: true },
+  },
+  activityReports: {
+    orderBy: { month: "asc" },
+    select: {
+      month: true,
+      phaseId: true,
+      workedDays: true,
+      sentAt: true,
+      phase: { select: { contractorId: true } },
+      documents: { select: { toolId: true } },
+    },
+  },
+  workstreams: {
+    select: {
+      status: true,
+      _count: { select: { openPoints: { where: { resolvedOn: null } } } },
+    },
+  },
+} as const
+
+type HomeMissionRow = Prisma.OpportunityGetPayload<{ select: typeof homeMissionSelect }>
+
+// Le filtre de la lecture garantit un client ou un intermédiaire : l'entreprise affichée existe toujours.
+const toHomeMission = (
+  row: HomeMissionRow,
+  tools: readonly { id: string; companyId: string }[],
+  today: Date,
+): HomeMission => {
+  const company = row.client ?? row.intermediary
+  if (company === null) throw new Error(`Mission ${row.id} sans client ni intermédiaire`)
+  return {
+    opportunityId: opportunityIdSchema.parse(row.id),
+    title: row.title,
+    role: row.role,
+    daysPerWeek: row.daysPerWeek,
+    workMode: row.workMode,
+    ongoing: isMissionOngoing(row, today),
+    company: toCompanyRef(company),
+    via: viaLabel(row),
+    phases: row.phases.map((phase) => ({
+      ...phase,
+      id: missionPhaseIdSchema.parse(phase.id),
+      consumedDays: consumedDays(row.activityReports.filter((r) => r.phaseId === phase.id)),
+    })),
+    inProgressWorkstreams: row.workstreams.filter((w) => w.status === "EN_COURS").length,
+    openPoints: row.workstreams.reduce((total, w) => total + w._count.openPoints, 0),
+    reports: row.activityReports.map((report) => ({
+      month: report.month,
+      sentAt: report.sentAt,
+      missing: missingTools(
+        expectedToolsFor(tools, company.id, [report.phase.contractorId]),
+        report.documents,
+      ).length,
+    })),
+  }
+}
+
+// Missions en cours ou non : l'agenda garde l'historique des terminées. Outils lus en entier, en parallèle : la table
+// est petite en usage mono-utilisateur, `expectedToolsFor` filtre par entreprise.
+export async function findHomeMissionsForAdmin(now: Date): Promise<HomeMission[]> {
+  const today = zonedToday(now)
+  const [missions, tools] = await Promise.all([
+    prisma.opportunity.findMany({
+      where: missionWithClientWhere,
+      select: homeMissionSelect,
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.companyTool.findMany({ select: { id: true, companyId: true } }),
+  ])
+  return missions
+    .map((mission) => toHomeMission(mission, tools, today))
+    .sort((a, b) => a.company.name.localeCompare(b.company.name, "fr"))
 }
 
 // La règle des candidats vit avec l'écriture des destinataires : une règle recopiée ici proposerait des personnes que l'écriture refuse.

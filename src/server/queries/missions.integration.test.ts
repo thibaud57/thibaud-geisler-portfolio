@@ -17,6 +17,7 @@ import {
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
+  seedWorkstream,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
@@ -24,6 +25,7 @@ import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import {
   findActiveClientsForAdmin,
   findClientMissionsForAdmin,
+  findHomeMissionsForAdmin,
   findRecipientCandidatesForAdmin,
   proposedContractorIdForAdmin,
 } from "./missions"
@@ -300,5 +302,66 @@ describe("proposedContractorIdForAdmin", () => {
     const contractorId = await proposedContractorIdForAdmin(opportunityId)
 
     expect(contractorId).toBeNull()
+  })
+})
+
+describe("findHomeMissionsForAdmin", () => {
+  it("returns accepted missions with their home aggregates", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+    const phaseId = await seedMissionPhase(opportunityId, globex)
+    await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-01-01") })
+    await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-02-01"),
+      workedDays: 20,
+    })
+    const running = await seedWorkstream(opportunityId, { status: "EN_COURS" })
+    await seedWorkstream(opportunityId, { status: "BACKLOG" })
+    await prisma.workstreamOpenPoint.createMany({
+      data: [
+        { workstreamId: running, text: "Accès au dépôt", openedOn: isoDayToDate("2027-01-10") },
+        {
+          workstreamId: running,
+          text: "Choix du moteur",
+          openedOn: isoDayToDate("2027-01-11"),
+          resolvedOn: isoDayToDate("2027-01-20"),
+        },
+      ],
+    })
+
+    const missions = await findHomeMissionsForAdmin(NOW)
+
+    const mission = only(missions)
+    expect(mission).toMatchObject({
+      opportunityId,
+      ongoing: true,
+      company: { id: acme, name: "Acme" },
+      via: "via Globex",
+      inProgressWorkstreams: 1,
+      openPoints: 1,
+    })
+    expect(mission.phases.map((phase) => phase.consumedDays)).toEqual([39.5])
+    expect(mission.reports).toHaveLength(2)
+  })
+
+  it("shows the intermediary as company when it stands alone", async () => {
+    const globex = await seedGlobex()
+    await seedAcceptedOpportunity({ intermediaryId: globex })
+
+    const missions = await findHomeMissionsForAdmin(NOW)
+
+    expect(only(missions)).toMatchObject({
+      company: { id: globex, name: "Globex" },
+      via: null,
+    })
+  })
+
+  it("leaves out a mission without client nor intermediary", async () => {
+    await seedAcceptedOpportunity({ startMonth: isoDayToDate("2027-01-01") })
+
+    const missions = await findHomeMissionsForAdmin(NOW)
+
+    expect(missions).toEqual([])
   })
 })

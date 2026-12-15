@@ -18,16 +18,20 @@ import { StatusDot } from "@/components/ui/status-dot"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_INTERVIEWS_PATH, ADMIN_PROSPECTING_ACTIONS_PATH } from "@/lib/admin/routes"
+import { assertNever } from "@/lib/assert-never"
 import { ACTION_CALENDAR_I18N, actionEvents } from "@/lib/crm/action-calendar"
 import { dueLabel, interviewEvents, overdueDays, todayActionsOf } from "@/lib/crm/home"
 import { personDisplayName } from "@/lib/crm/persons"
+import type { MissionEvent } from "@/lib/missions/home"
 import { cn } from "@/lib/utils"
 import type { AdminInterview } from "@/server/queries/interviews"
 import type { PersonOption } from "@/server/queries/persons"
 import type { AdminProspectingAction } from "@/server/queries/prospecting-actions"
 
 type HomeEvent = CalendarEvent<
-  { kind: "action"; action: AdminProspectingAction } | { kind: "interview"; id: string }
+  | { kind: "action"; action: AdminProspectingAction }
+  | { kind: "interview"; id: string }
+  | NonNullable<MissionEvent["data"]>
 >
 
 const READ_ONLY = { drag: false, resize: false, selectSlot: false } as const
@@ -38,9 +42,17 @@ interface Props {
   interviews: readonly AdminInterview[]
   personOptions: readonly PersonOption[]
   missions: ReactNode
+  missionEvents: readonly MissionEvent[]
 }
 
-export function HomeBoard({ now, actions, interviews, personOptions, missions }: Props) {
+export function HomeBoard({
+  now,
+  actions,
+  interviews,
+  personOptions,
+  missions,
+  missionEvents,
+}: Props) {
   const router = useRouter()
   // Une seule vue détail pour la card et le calendrier : deux instances ouvriraient la même fiche deux fois.
   const { openDetail, dialogs } = useProspectingActionDetail({ actions, personOptions })
@@ -52,8 +64,9 @@ export function HomeBoard({ now, actions, interviews, personOptions, missions }:
         event.data ? [{ ...event, data: { kind: "action" as const, action: event.data } }] : [],
       ),
       ...interviewEvents(interviews),
+      ...missionEvents,
     ],
-    [actions, interviews],
+    [actions, interviews, missionEvents],
   )
 
   return (
@@ -126,8 +139,20 @@ export function HomeBoard({ now, actions, interviews, personOptions, missions }:
         events={events}
         onEventClick={(occurrence) => {
           const data = occurrence.event.data
-          if (data?.kind === "action") openDetail(data.action)
-          if (data?.kind === "interview") router.push(detailHref(ADMIN_INTERVIEWS_PATH, data.id))
+          if (data === undefined) return
+          switch (data.kind) {
+            case "action":
+              openDetail(data.action)
+              break
+            case "interview":
+              router.push(detailHref(ADMIN_INTERVIEWS_PATH, data.id))
+              break
+            case "mission":
+              router.push(data.href)
+              break
+            default:
+              assertNever(data)
+          }
         }}
         i18n={ACTION_CALENDAR_I18N}
         interactions={READ_ONLY}
