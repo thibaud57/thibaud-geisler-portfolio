@@ -13,7 +13,7 @@ PORT := env("PORT", "3000")
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
 # Jamais le défaut de Vitest (cœurs moins un : 1 worker sur un runner à 2 vCPU)
-TEST_WORKERS := env("TEST_WORKERS", "2")
+TEST_WORKERS := env("TEST_WORKERS", num_cpus())
 
 # ── Dev ───────────────────────────────────────────────────────────────────────
 
