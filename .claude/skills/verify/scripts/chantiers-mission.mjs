@@ -1,8 +1,6 @@
-// Parcours des chantiers d'une mission : sur la page d'un client actif (mission acceptée, phase du jour), on crée un chantier
-// (priorité Haute, types Architecture et Développement, gabarit des détails), on le glisse de Backlog à En cours sur le board,
-// puis dans son détail on ajoute deux tâches dont une cochée, on ajoute un livrable qu'on fait avancer et auquel on dépose un
-// fichier (un zip, puis un faux .docx aux octets de texte, sont refusés ; un vrai .docx est accepté et se télécharge en pièce jointe), on ouvre un point et on le résout avec sa phrase. Enfin on supprime le chantier : son livrable
-// part avec lui (et son objet du bucket R2 de dev, par l'app). Tout porte le préfixe du passage.
+// Parcours des chantiers d'un client actif : création, glisser de Backlog à En cours, puis dans le détail tâches, livrable
+// (dépôt d'un zip et d'un faux .docx refusés, d'un vrai .docx accepté) et point ouvert résolu. La suppression du chantier
+// emporte son livrable et son objet du bucket R2 de dev. Tout porte le préfixe du passage.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
@@ -98,7 +96,6 @@ const openDetail = () => openMission(`?detail=${state.id}`)
 
 const showBoard = () => page.getByRole("tab", { name: "Board" }).click()
 
-// Ajoute un élément par la saisie du pied de bloc : Entrée valide
 async function addItem(label, text) {
   const field = detail().getByRole("textbox", { name: label, exact: true })
   await field.fill(text)
@@ -109,7 +106,6 @@ async function confirmDelete() {
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
 }
 
-// Supprime le chantier du passage par la ligne de la table, jusqu'au toast de confirmation
 async function deleteWorkstream() {
   await workstreamRow().getByRole("button", { name: `Supprimer ${names.workstream}` }).click()
   await confirmDelete()

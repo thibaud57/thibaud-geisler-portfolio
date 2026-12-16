@@ -1,11 +1,13 @@
 import type { ReactNode } from "react"
 import { CircleAlert, ExternalLink, FileDown } from "lucide-react"
 
-import type { TableCardColumn } from "@/components/features/admin/detail/TableCard"
+import {
+  rowActionsColumn,
+  type TableCardColumn,
+} from "@/components/features/admin/detail/TableCard"
 import { DeleteActivityReportDialog } from "@/components/features/admin/missions/cra/DeleteActivityReportDialog"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { cn } from "@/lib/utils"
-import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { activityReportPdfPath } from "@/lib/admin/routes"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatDays } from "@/lib/crm/opportunities"
@@ -112,25 +114,18 @@ export function activityReportColumns({
       width: WIDTHS.documents,
       cell: reportDocumentsCell,
     },
-    {
-      key: "actions",
-      header: "Actions",
-      width: ACTIONS_COLUMN_WIDTH,
-      align: "end",
-      rowActions: true,
-      cell: (report) => (
-        <span className="inline-flex">
-          <EditRowButton
-            label={`Modifier ${formatMonthYear(report.month)}`}
-            onClick={() => {
-              onEdit(report)
-            }}
-          />
-          <DeleteActivityReportDialog
-            report={{ id: report.id, name: formatMonthYear(report.month) }}
-          />
-        </span>
-      ),
-    },
+    rowActionsColumn((report) => (
+      <>
+        <EditRowButton
+          label={`Modifier ${formatMonthYear(report.month)}`}
+          onClick={() => {
+            onEdit(report)
+          }}
+        />
+        <DeleteActivityReportDialog
+          report={{ id: report.id, name: formatMonthYear(report.month) }}
+        />
+      </>
+    )),
   ]
 }

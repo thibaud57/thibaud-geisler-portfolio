@@ -15,9 +15,9 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     project: { findMany: vi.fn(() => []) },
     company: { findMany: vi.fn(() => []) },
-    contractDocument: { findFirst: vi.fn(() => null) },
-    activityReportDocument: { findFirst: vi.fn(() => null) },
-    workstreamDeliverable: { findFirst: vi.fn(() => null) },
+    contractDocument: { findMany: vi.fn(() => []) },
+    activityReportDocument: { findMany: vi.fn(() => []) },
+    workstreamDeliverable: { findMany: vi.fn(() => []) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
@@ -315,15 +315,23 @@ describe("uploadAsset", () => {
   })
 })
 
+const projectRecord = (overrides: Record<string, string | null> = {}) => ({
+  slug: "projet-exemple",
+  coverFilename: null,
+  caseStudyMarkdownFr: null,
+  caseStudyMarkdownEn: null,
+  ...overrides,
+})
+
 describe("deleteAsset", () => {
   beforeEach(() => {
     vi.mocked(r2.send).mockResolvedValue({} as never)
     vi.mocked(adminR2.send).mockResolvedValue({} as never)
     vi.mocked(prisma.project.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
-    vi.mocked(prisma.contractDocument.findFirst).mockResolvedValue(null)
-    vi.mocked(prisma.activityReportDocument.findFirst).mockResolvedValue(null)
-    vi.mocked(prisma.workstreamDeliverable.findFirst).mockResolvedValue(null)
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([])
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([])
+    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([])
   })
 
   it("deletes an unreferenced asset", async () => {
@@ -344,7 +352,9 @@ describe("deleteAsset", () => {
   })
 
   it("rejects the deletion and names the project using the cover", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ slug: "projet-exemple" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      projectRecord({ coverFilename: "projets/client/projet-exemple/cover.webp" }),
+    ] as never)
 
     const state = await deleteAsset("projets/client/projet-exemple/cover.webp")
 
@@ -359,32 +369,23 @@ describe("deleteAsset", () => {
   })
 
   it("rejects the deletion and names the project citing the asset in its case study markdown", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ slug: "projet-exemple" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      projectRecord({
+        caseStudyMarkdownEn: "![shot](projets/client/projet-exemple/screenshot-1.webp)",
+      }),
+    ] as never)
 
     const state = await deleteAsset("projets/client/projet-exemple/screenshot-1.webp")
 
     expect(state).toEqual(
       objectMatch({ message: "asset_in_use", usedBy: expect.arrayContaining(["projet-exemple"]) }),
     )
-    expect(prisma.project.findMany).toHaveBeenCalledWith(
-      objectMatch({
-        where: objectMatch({
-          OR: [
-            { coverFilename: "projets/client/projet-exemple/screenshot-1.webp" },
-            {
-              caseStudyMarkdownFr: { contains: "projets/client/projet-exemple/screenshot-1.webp" },
-            },
-            {
-              caseStudyMarkdownEn: { contains: "projets/client/projet-exemple/screenshot-1.webp" },
-            },
-          ],
-        }),
-      }),
-    )
   })
 
   it("rejects the deletion and names the company using the logo", async () => {
-    vi.mocked(prisma.company.findMany).mockResolvedValue([{ slug: "acme" }] as never)
+    vi.mocked(prisma.company.findMany).mockResolvedValue([
+      { slug: "acme", logoFilename: "freelance/crm/entreprises/acme/logo.png" },
+    ] as never)
 
     const state = await deleteAsset("freelance/crm/entreprises/acme/logo.png")
 
@@ -401,11 +402,11 @@ describe("deleteAsset", () => {
       "freelance/missions/cra/report-1/0192f3a0-bbbb-7000-8000-000000000002.png",
     ],
   ])("refuses deleting a key used by a mission document (%s)", async (label, key) => {
-    vi.mocked(prisma.contractDocument.findFirst).mockResolvedValue(
-      label === "a contract document" ? ({ id: "d1" } as never) : null,
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue(
+      label === "a contract document" ? ([{ fileKey: key }] as never) : [],
     )
-    vi.mocked(prisma.activityReportDocument.findFirst).mockResolvedValue(
-      label === "a contract document" ? null : ({ id: "d2" } as never),
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue(
+      label === "a contract document" ? [] : ([{ fileKey: key }] as never),
     )
 
     const state = await deleteAsset(key)
@@ -415,11 +416,10 @@ describe("deleteAsset", () => {
   })
 
   it("refuses deleting a key used by a deliverable", async () => {
-    vi.mocked(prisma.workstreamDeliverable.findFirst).mockResolvedValue({ id: "d3" } as never)
+    const key = "freelance/missions/livrables/workstream-1/0192f3a0-cccc-7000-8000-000000000003.pdf"
+    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([{ fileKey: key }] as never)
 
-    const state = await deleteAsset(
-      "freelance/missions/livrables/workstream-1/0192f3a0-cccc-7000-8000-000000000003.pdf",
-    )
+    const state = await deleteAsset(key)
 
     expect(state).toEqual(
       objectMatch({ ok: false, message: "asset_in_use", usedBy: [DELIVERABLE_USAGE_LABEL] }),

@@ -14,7 +14,7 @@ interface PageRecordRef {
 export interface PageRecords {
   // La fiche que la page présente (la mission choisie) : elle reste tant que la page est ouverte.
   readonly page: { readonly id: string; readonly entity: AssistantEntity } | null
-  // La dernière vue détail ouverte : elle reste consultée après sa fermeture, la vue modale ne laissant pas écrire à l'assistant tant qu'elle est ouverte.
+  // La dernière vue détail ouverte : consultée après sa fermeture, la modale empêchant d'écrire à l'assistant tant qu'elle est ouverte.
   readonly detail: PageRecordRef | null
 }
 
@@ -22,7 +22,7 @@ interface PageRecordPublisher {
   // Une autre fiche de page (changement de mission) oublie la fiche de détail, qui lui appartenait.
   readonly publishPage: (id: string, entity: AssistantEntity) => void
   readonly publish: (id: string, entity?: AssistantEntity) => void
-  // Ligne disparue (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus. Une autre table de la page peut en avoir publié une plus récente : seule la fiche nommée est visée
+  // Ligne disparue (supprimée, revalidée) : seule la fiche nommée est oubliée, une autre table a pu en publier une plus récente.
   readonly forget: (id: string) => void
 }
 

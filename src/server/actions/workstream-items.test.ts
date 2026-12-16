@@ -20,7 +20,6 @@ vi.mock("@/server/missions/workstream-deliverables", () => ({
   addDeliverable: vi.fn(),
   updateDeliverable: vi.fn(),
   advanceDeliverable: vi.fn(),
-  detachDeliverableFile: vi.fn(),
   deleteDeliverable: vi.fn(),
 }))
 vi.mock("@/server/missions/workstream-open-points", () => ({
@@ -50,7 +49,6 @@ import {
   addDeliverable,
   advanceDeliverable,
   deleteDeliverable,
-  detachDeliverableFile,
   updateDeliverable,
 } from "@/server/missions/workstream-deliverables"
 import { addNote, deleteNote, updateNote } from "@/server/missions/workstream-notes"
@@ -75,9 +73,9 @@ import {
   deleteNoteAction,
   deleteOpenPointAction,
   deleteTaskAction,
-  detachDeliverableFileAction,
   reopenOpenPointAction,
   resolveOpenPointAction,
+  setDeliverableStatusAction,
   setTaskDoneAction,
   updateDeliverableAction,
   updateNoteAction,
@@ -111,7 +109,6 @@ const everyDomainMock = () => [
   addDeliverable,
   updateDeliverable,
   advanceDeliverable,
-  detachDeliverableFile,
   deleteDeliverable,
   addOpenPoint,
   updateOpenPoint,
@@ -134,7 +131,6 @@ beforeEach(() => {
     setTaskDone,
     deleteTask,
     updateDeliverable,
-    detachDeliverableFile,
     updateOpenPoint,
     resolveOpenPoint,
     reopenOpenPoint,
@@ -170,7 +166,7 @@ describe("authentication", () => {
       () => updateDeliverableAction("d1", initialState.deliverable, form(DELIVERABLE_FIELDS)),
     ],
     ["advanceDeliverableAction", () => advanceDeliverableAction("d1")],
-    ["detachDeliverableFileAction", () => detachDeliverableFileAction("d1")],
+    ["setDeliverableStatusAction", () => setDeliverableStatusAction("d1", "EN_PAUSE")],
     ["deleteDeliverableAction", () => deleteDeliverableAction("d1")],
     [
       "addOpenPointAction",
@@ -263,14 +259,6 @@ describe("tasks", () => {
     expect(state).toEqual({ ok: false, message: "task_not_found" })
   })
 
-  it("treats an already deleted task as deleted", async () => {
-    vi.mocked(deleteTask).mockResolvedValueOnce(fail({ code: "not_found" }))
-
-    const state = await deleteTaskAction("t1")
-
-    expect(state.ok).toBe(true)
-  })
-
   it("answers an unexpected failure with an unknown error", async () => {
     vi.mocked(addTask).mockRejectedValueOnce(new Error("database down"))
 
@@ -351,20 +339,27 @@ describe("deliverables", () => {
     expect(advanceDeliverable).toHaveBeenCalledWith("d1", expect.any(Date))
   })
 
-  it("answers a vanished deliverable when detaching its file", async () => {
-    vi.mocked(detachDeliverableFile).mockResolvedValueOnce(fail({ code: "not_found" }))
+  it("hands the status alone to the domain with today", async () => {
+    const state = await setDeliverableStatusAction("d1", "EN_PAUSE")
 
-    const state = await detachDeliverableFileAction("d1")
+    expect(state.ok).toBe(true)
+    expect(updateDeliverable).toHaveBeenCalledWith("d1", { status: "EN_PAUSE" }, expect.any(Date))
+  })
+
+  it("answers a vanished deliverable when setting its status", async () => {
+    vi.mocked(updateDeliverable).mockResolvedValueOnce(fail({ code: "not_found" }))
+
+    const state = await setDeliverableStatusAction("d1", "EN_COURS")
 
     expect(state).toEqual({ ok: false, message: "deliverable_not_found" })
   })
 
-  it("treats an already deleted deliverable as deleted", async () => {
-    vi.mocked(deleteDeliverable).mockResolvedValueOnce(fail({ code: "not_found" }))
+  it("refuses an unknown status without calling the domain", async () => {
+    // @ts-expect-error appel forgé : le type interdit un statut inconnu
+    const state = await setDeliverableStatusAction("d1", "ARCHIVE")
 
-    const state = await deleteDeliverableAction("d1")
-
-    expect(state.ok).toBe(true)
+    expect(state).toEqual({ ok: false, message: "unknown_error" })
+    expect(updateDeliverable).not.toHaveBeenCalled()
   })
 })
 
@@ -412,14 +407,6 @@ describe("open points", () => {
 
     expect(state).toEqual({ ok: false, message: "open_point_not_found" })
   })
-
-  it("treats an already deleted point as deleted", async () => {
-    vi.mocked(deleteOpenPoint).mockResolvedValueOnce(fail({ code: "not_found" }))
-
-    const state = await deleteOpenPointAction("p1")
-
-    expect(state.ok).toBe(true)
-  })
 })
 
 describe("notes", () => {
@@ -443,11 +430,34 @@ describe("notes", () => {
     expect(state.errors.text).toBeDefined()
     expect(updateNote).not.toHaveBeenCalled()
   })
+})
 
-  it("treats an already deleted note as deleted", async () => {
-    vi.mocked(deleteNote).mockResolvedValueOnce(fail({ code: "not_found" }))
+describe("deletions", () => {
+  it.each([
+    [
+      "task",
+      () => vi.mocked(deleteTask).mockResolvedValueOnce(fail({ code: "not_found" })),
+      () => deleteTaskAction("t1"),
+    ],
+    [
+      "deliverable",
+      () => vi.mocked(deleteDeliverable).mockResolvedValueOnce(fail({ code: "not_found" })),
+      () => deleteDeliverableAction("d1"),
+    ],
+    [
+      "open point",
+      () => vi.mocked(deleteOpenPoint).mockResolvedValueOnce(fail({ code: "not_found" })),
+      () => deleteOpenPointAction("p1"),
+    ],
+    [
+      "note",
+      () => vi.mocked(deleteNote).mockResolvedValueOnce(fail({ code: "not_found" })),
+      () => deleteNoteAction("n1"),
+    ],
+  ])("treats an already deleted %s as deleted", async (_label, vanish, run) => {
+    vanish()
 
-    const state = await deleteNoteAction("n1")
+    const state = await run()
 
     expect(state.ok).toBe(true)
   })

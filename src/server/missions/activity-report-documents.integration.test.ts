@@ -1,4 +1,3 @@
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/r2", () => ({
@@ -11,7 +10,7 @@ import { activityReportIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
-import { imageOf } from "@/testing/upload"
+import { deletedKeys, imageOf, uploadedKeys } from "@/testing/upload"
 import {
   prisma,
   resetDatabase,
@@ -30,15 +29,6 @@ import {
 } from "./activity-report-documents"
 
 const capture = async (name = "capture.png") => new File([await imageOf("png")], name)
-
-const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) => (command instanceof kind ? [command.input.Key] : []))
-
-const uploadedKeys = () => objectKeys(PutObjectCommand)
-
-const deletedKeys = () => objectKeys(DeleteObjectCommand)
 
 // Acme client, Globex prestataire de la phase, Initech étrangère à la mission.
 async function seedReport() {
@@ -74,7 +64,10 @@ describe("depositActivityReportDocument", () => {
     )
 
     const stored = await prisma.activityReportDocument.findFirstOrThrow()
-    expect(result).toEqual({ ok: true, value: { id: stored.id } })
+    expect(result).toEqual({
+      ok: true,
+      value: { id: stored.id, fileKey: stored.fileKey, previousFileKey: null },
+    })
     expect(stored.fileKey).toMatch(new RegExp(`^freelance/missions/cra/${reportId}/.+\\.png$`))
     expect(stored).toMatchObject({
       reportId,
@@ -147,7 +140,10 @@ describe("depositActivityReportDocument", () => {
     )
 
     const stored = await prisma.activityReportDocument.findMany()
-    expect(result).toEqual({ ok: true, value: { id: previousId } })
+    expect(result).toEqual({
+      ok: true,
+      value: { id: previousId, fileKey: stored[0]?.fileKey, previousFileKey: previousKey },
+    })
     expect(stored).toHaveLength(1)
     expect(stored[0]).toMatchObject({ fileName: "new.png" })
     expect(stored[0]?.fileKey).not.toBe(previousKey)

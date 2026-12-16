@@ -1,4 +1,3 @@
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import { setTimeout as sleep } from "node:timers/promises"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -24,13 +23,13 @@ import {
   seedWorkstream,
   seedWorkstreamDeliverable,
 } from "@/testing/prisma"
+import { deletedKeys, uploadedKeys } from "@/testing/upload"
 
 import {
   addDeliverable,
   advanceDeliverable,
   attachDeliverableFile,
   deleteDeliverable,
-  detachDeliverableFile,
   updateDeliverable,
 } from "./workstream-deliverables"
 
@@ -44,15 +43,6 @@ function deliverableInput(overrides: Partial<DeliverableInput> = {}): Deliverabl
 
 const pptx = (name = "plan.pptx", size = 1024) =>
   new File([size === 0 ? new Uint8Array(0) : ooxmlOf("pptx", size)], name)
-
-const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) => (command instanceof kind ? [command.input.Key] : []))
-
-const uploadedKeys = () => objectKeys(PutObjectCommand)
-
-const deletedKeys = () => objectKeys(DeleteObjectCommand)
 
 const NO_FILE = { fileKey: null, fileName: null, size: null }
 
@@ -245,7 +235,7 @@ describe("attachDeliverableFile", () => {
     const result = await attachDeliverableFile(id, pptx("Plan d'archi.pptx", 2048))
 
     const row = await stored(id)
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({ ok: true, value: { fileKey: row.fileKey, previousFileKey: null } })
     expect(row.fileKey).toMatch(
       new RegExp(`^freelance/missions/livrables/${workstreamId}/.+\\.pptx$`),
     )
@@ -362,38 +352,6 @@ describe("attachDeliverableFile", () => {
     expect(uploadedKeys()).toHaveLength(1)
     expect(deletedKeys()).toEqual(uploadedKeys())
     expect(await stored(id)).toMatchObject(NO_FILE)
-  })
-})
-
-describe("detachDeliverableFile", () => {
-  it("clears the file columns together and deletes the object", async () => {
-    const created = await seedDeliverable()
-    const file = storedFile(created.id)
-    await prisma.workstreamDeliverable.update({ where: { id: created.id }, data: file })
-
-    const result = await detachDeliverableFile(created.id)
-
-    expect(result).toEqual({ ok: true, value: true })
-    expect(await stored(created.id)).toMatchObject(NO_FILE)
-    expect(deletedKeys()).toEqual([file.fileKey])
-  })
-
-  it("does nothing for a deliverable without file", async () => {
-    const { id } = await seedDeliverable()
-
-    const result = await detachDeliverableFile(id)
-
-    expect(result).toEqual({ ok: true, value: true })
-    expect(adminR2.send).not.toHaveBeenCalled()
-  })
-
-  it("answers not_found for a vanished deliverable", async () => {
-    const { id } = await seedDeliverable()
-    await prisma.workstreamDeliverable.delete({ where: { id } })
-
-    const result = await detachDeliverableFile(id)
-
-    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })
 })
 

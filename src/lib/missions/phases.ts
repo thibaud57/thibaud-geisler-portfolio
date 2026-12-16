@@ -35,7 +35,6 @@ export const PHASE_FIELD_LABELS = {
   contract: "Contrat",
   document: "Pièce",
   status: "Statut",
-  actions: "Actions",
 } as const
 
 // Jours calendaires (colonnes `@db.Date`, minuit UTC), bornes incluses.

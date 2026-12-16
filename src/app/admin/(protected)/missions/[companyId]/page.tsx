@@ -24,7 +24,6 @@ import { findCompanyOptions } from "@/server/queries/companies"
 import { findContractDocumentOptionsForAdmin } from "@/server/queries/missions"
 import { findMissionWorkstreamDetailsForAdmin } from "@/server/queries/workstreams"
 
-// En-tête, tuiles de faits, cards Phases, Chantiers et Pièces.
 const MISSION_PAGE_SKELETON: readonly string[] = ["h-12", "h-16", "h-64", "h-64", "h-64"]
 
 async function MissionSection({
@@ -36,15 +35,16 @@ async function MissionSection({
   missionParam: string | undefined
   now: Date
 }) {
-  const [page, documents, companies] = await Promise.all([
-    loadMissionPage(companyId, missionParam, now),
+  const pageRead = loadMissionPage(companyId, missionParam, now)
+  // Les chantiers ne dépendent que de la mission : ils partent dès qu'elle est lue.
+  const [page, documents, companies, workstreams] = await Promise.all([
+    pageRead,
     findContractDocumentOptionsForAdmin(),
     findCompanyOptions(),
+    pageRead.then(({ mission }) => findMissionWorkstreamDetailsForAdmin(mission.id)),
   ])
   const today = zonedToday(now)
   const { mission } = page
-  // Dépend de la mission choisie par `loadMissionPage` : lu après elle.
-  const workstreams = await findMissionWorkstreamDetailsForAdmin(mission.id)
 
   return (
     <div className="flex flex-col gap-4">

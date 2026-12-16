@@ -172,5 +172,5 @@ export const FILE_TYPE_MISMATCH_MESSAGE = "Le contenu du fichier ne correspond p
 
 export const labelOf = (extension: Extension): string => FILE_TYPES[extension].label
 
-// Mode de service d'un fichier : affiché (`inline`) ou téléchargé (`attachment`), selon le catalogue. L'en-tête est construit dans `src/server/file-serving.ts`.
+// L'en-tête est construit dans `src/server/file-serving.ts`.
 export const servingOf = (extension: Extension): FileServing => FILE_TYPES[extension].serving

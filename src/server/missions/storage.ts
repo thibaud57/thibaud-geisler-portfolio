@@ -1,6 +1,4 @@
 import "server-only"
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
-
 import { MISSION_FOLDER } from "@/lib/asset-keys"
 import { type Extension, extensionIn, mimeOf } from "@/lib/file-types"
 import { logger } from "@/lib/logger"
@@ -9,7 +7,7 @@ import {
   MISSION_DOCUMENT_EXTENSIONS,
   type MissionDocumentExtension,
 } from "@/lib/missions/document-files"
-import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
+import { deleteAssetObject, putAsset } from "@/server/assets/buckets"
 import { checkDeposit, type DepositError } from "@/server/file-proof"
 import { type DomainResult, fail, ok } from "@/server/result"
 
@@ -51,19 +49,7 @@ export async function putMissionFile(
     throw new Error(`Clé hors de ${MISSION_FOLDER} : ${key}`)
   }
 
-  await adminR2.send(
-    new PutObjectCommand({
-      Bucket: R2_ADMIN_BUCKET,
-      Key: key,
-      Body: bytes,
-      ContentType: contentType,
-      ContentLength: bytes.byteLength,
-    }),
-  )
-}
-
-export async function deleteMissionFile(key: string): Promise<void> {
-  await adminR2.send(new DeleteObjectCommand({ Bucket: R2_ADMIN_BUCKET, Key: key }))
+  await putAsset(key, bytes, contentType)
 }
 
 export function newFileToken(): string {
@@ -76,17 +62,27 @@ export interface StoredMissionFile {
   size: number
 }
 
+export interface StoredFileChange {
+  fileKey: string
+  previousFileKey: string | null
+}
+
 // Un objet que R2 refuse de supprimer reste orphelin : il se signale sans défaire l'écriture déjà validée.
-export async function discardMissionFile(fileKey: string, orphanEvent: string): Promise<void> {
+async function discardMissionFile(fileKey: string, orphanEvent: string): Promise<void> {
   try {
-    await deleteMissionFile(fileKey)
+    await deleteAssetObject(fileKey)
   } catch (err) {
     logger.warn({ err, event: orphanEvent, key: fileKey })
   }
 }
 
+export const discarderOf =
+  (orphanEvent: string) =>
+  (fileKey: string): Promise<void> =>
+    discardMissionFile(fileKey, orphanEvent)
+
 // Le dépôt précède l'écriture en base : un objet déposé dont l'écriture lève ou échoue est retiré.
-export async function withStoredObject<T, E extends { code: string }>(
+async function withStoredObject<T, E extends { code: string }>(
   stored: StoredMissionFile,
   bytes: Uint8Array,
   contentType: string,
@@ -105,13 +101,19 @@ export async function withStoredObject<T, E extends { code: string }>(
   }
 }
 
-export async function withStoredMissionFile<T, E extends { code: string }>(
+type MissionFileCheck<X extends Extension> = (
   file: File,
-  keyOf: (token: string, extension: MissionDocumentExtension) => string,
+) => Promise<DomainResult<CheckedMissionFile<X>, MissionFileError>>
+
+// `check` fixe les extensions acceptées, que `keyOf` reçoit : les pièces de mission ou les livrables.
+export async function withCheckedStoredFile<T, E extends { code: string }, X extends Extension>(
+  file: File,
+  check: MissionFileCheck<X>,
+  keyOf: (token: string, extension: X) => string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
 ): Promise<DomainResult<T, E | MissionFileError>> {
-  const checked = await checkMissionFile(file)
+  const checked = await check(file)
   if (!checked.ok) return checked
 
   const stored: StoredMissionFile = {
@@ -127,3 +129,10 @@ export async function withStoredMissionFile<T, E extends { code: string }>(
     write,
   )
 }
+
+export const withStoredMissionFile = <T, E extends { code: string }>(
+  file: File,
+  keyOf: (token: string, extension: MissionDocumentExtension) => string,
+  orphanEvent: string,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+) => withCheckedStoredFile(file, checkMissionFile, keyOf, orphanEvent, write)

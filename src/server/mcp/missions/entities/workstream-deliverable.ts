@@ -21,7 +21,8 @@ import {
   findWorkstreamItemsForAdmin,
 } from "@/server/queries/workstreams"
 
-import { revalidateMissionPages } from "../invalidate"
+import { httpUrl } from "../../crm/fields"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { deliverableView } from "../views"
 import { itemErrorMessage } from "../item-errors"
@@ -47,14 +48,9 @@ const fieldShape = {
     .describe(
       `Status: ${Object.values(DeliverableStatus).join(", ")}. Default at creation: PREVU. Its day is set today.`,
     ),
-  url: z
-    .url({
-      protocol: /^https?$/,
-      error: "Expected a web address starting with http:// or https://.",
-    })
-    .describe(
-      "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference.",
-    ),
+  url: httpUrl.describe(
+    "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference.",
+  ),
   reference: z
     .string()
     .trim()
@@ -182,7 +178,7 @@ export const workstreamDeliverableEntity = defineEntity({
       texts: WRITES.create,
       logContext: { workstreamId },
       errorMessage: (error) => itemErrorMessage(error, "deliverable"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -208,7 +204,7 @@ export const workstreamDeliverableEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: (error) => itemErrorMessage(error, "deliverable"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -226,7 +222,7 @@ export const workstreamDeliverableEntity = defineEntity({
       run: () => deleteDeliverable(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       cascade: ({ removedFiles }) => fileCascade(removedFiles),
     }),
 })

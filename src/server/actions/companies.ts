@@ -22,7 +22,7 @@ import {
 import { setCompanyTools, type CompanyToolsError } from "@/server/missions/company-tools"
 import { fail, type DomainResult, type Refusable } from "@/server/result"
 
-import { invalidateActiveClientCaches } from "./_support/mission-caches"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
@@ -124,7 +124,7 @@ function mapDomainError(
 // Nom et logo d'un client actif s'affichent dans le menu du layout admin.
 function updateCompanyCaches(): void {
   invalidateCompanyCaches(updateTag)
-  invalidateActiveClientCaches()
+  revalidateAdminPages()
 }
 
 // La suppression retire aussi le logo du bucket admin : l'écran des assets le liste encore sinon.

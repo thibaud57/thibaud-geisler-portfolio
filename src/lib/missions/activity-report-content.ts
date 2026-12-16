@@ -95,7 +95,6 @@ function findSection(lines: readonly string[], title: string): Section | null {
   return { lines, start, end: next === -1 ? lines.length : next }
 }
 
-// Le titre manquant est ajouté en fin de contenu.
 function locateSection(content: string, title: string): Section {
   const lines = content.split("\n")
   const found = findSection(lines, title)

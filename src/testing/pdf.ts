@@ -44,11 +44,7 @@ function pageContents(context: PDFContext, contents: PDFObject | undefined): Uin
   return contents instanceof PDFStream ? [streamBytes(contents)] : []
 }
 
-/**
- * Textes de chaque page posés par `drawText` en police standard (pied de page, page d'avertissement) :
- * les chaînes hexadécimales `<…> Tj` du flux, lues en Latin-1. Le corps rendu par react-pdf, en police
- * embarquée, y apparaît en codes de glyphes illisibles : on y cherche une chaîne, on ne le lit pas.
- */
+/** Textes posés par `drawText` en police standard (chaînes `<…> Tj`, Latin-1) ; le corps react-pdf, en glyphes, y est illisible. */
 export async function pdfPageTexts(bytes: Uint8Array): Promise<string[]> {
   const document = await PDFDocument.load(bytes)
   return document.getPages().map((page) => {

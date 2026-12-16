@@ -10,7 +10,7 @@ export type PhaseFormMessage =
   | RecordStaleMessage
   | "unknown_error"
 
-// Les champs du `FormData` : ceux de la phase, ceux de la pièce (mêmes noms que `ContractDocumentFields`) et le bloc `document`.
+// Champs du `FormData` : phase, pièce (noms de `ContractDocumentFields`) et bloc `document`.
 export type PhaseFormValueKey =
   | keyof PhaseFormInput["phase"]
   | keyof ContractDocumentInput

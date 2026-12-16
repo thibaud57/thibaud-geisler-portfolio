@@ -76,7 +76,6 @@ export const WORKSTREAM_FIELD_LABELS = {
   deliverables: "Livrables",
   openPoints: "Points ouverts",
   notes: "Notes",
-  actions: "Actions",
 } as const
 
 // Le formulaire précise l'unité que la colonne et la vue détail portent dans leurs valeurs (« 8 j »).

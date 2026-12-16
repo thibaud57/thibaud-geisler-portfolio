@@ -13,6 +13,12 @@ export const optionalText = (description: string) =>
     .nullable()
     .describe(`${description} null clears it.`)
 
+// Adresse web http(s) : le schéma est nu, chaque champ y ajoute `.describe()` et `.nullable()` au besoin.
+export const httpUrl = z.url({
+  protocol: /^https?$/,
+  error: "Expected a web address starting with http:// or https://.",
+})
+
 // Le message et le pronom varient : une personne, un entretien ou une opportunité parlent « des notes », une revue « du champ ».
 export const notes = (clearMessage = "Pass null to clear the notes.", pronoun = "them") =>
   z

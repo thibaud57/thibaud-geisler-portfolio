@@ -2,6 +2,7 @@ import { Lexer, type Token, type Tokens } from "marked"
 
 import { toMonthValue } from "@/lib/crm/opportunities"
 import { decodeHtmlEntities } from "@/lib/markdown-text"
+import { safeExternalUrl } from "@/lib/url"
 
 export interface PdfInline {
   readonly text: string
@@ -29,11 +30,11 @@ function inlinesOf(tokens: readonly Token[], style: InlineStyle = {}): PdfInline
         return inlinesOf((token as Tokens.Strong).tokens, { ...style, bold: true })
       case "em":
         return inlinesOf((token as Tokens.Em).tokens, { ...style, italic: true })
-      case "link":
-        return inlinesOf((token as Tokens.Link).tokens, {
-          ...style,
-          href: (token as Tokens.Link).href,
-        })
+      case "link": {
+        // Le contenu vient aussi d'un agent : un `javascript:` ou un `file:` deviendrait une action du PDF envoyé au client.
+        const href = safeExternalUrl((token as Tokens.Link).href)
+        return inlinesOf((token as Tokens.Link).tokens, href === null ? style : { ...style, href })
+      }
       case "del":
         return inlinesOf((token as Tokens.Del).tokens, style)
       case "codespan":

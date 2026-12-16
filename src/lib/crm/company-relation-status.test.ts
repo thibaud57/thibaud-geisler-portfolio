@@ -113,7 +113,7 @@ describe("lastInteractionAtOf", () => {
     )
 
     expect([finished, withoutDuration]).toEqual([
-      new Date("2025-07-01T00:00:00Z"),
+      new Date("2025-06-30T00:00:00Z"),
       new Date("2025-03-01T00:00:00Z"),
     ])
   })

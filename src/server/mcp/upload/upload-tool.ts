@@ -28,7 +28,6 @@ interface UploadToolOptions {
   logger: (ctx: ServerContext) => McpLogger
 }
 
-// Types que le domaine accepte, tous emplacements confondus : ceux que l'agent lit dans le schéma.
 const extensionsOf = ({ slots, files }: DomainUploads): readonly UploadExtension[] => [
   ...new Set([...Object.values(slots).flat(), ...Object.values(files)]),
 ]

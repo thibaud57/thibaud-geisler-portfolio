@@ -19,7 +19,7 @@ import {
 } from "@/server/crm/opportunities"
 import type { DomainResult } from "@/server/result"
 
-import { invalidateActiveClientCaches } from "./_support/mission-caches"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
@@ -42,7 +42,7 @@ import type {
 // Le statut et les parties d'une opportunité acceptée décident aussi des clients actifs du menu admin.
 function invalidateOpportunityCaches(): void {
   revalidatePersonLists()
-  invalidateActiveClientCaches()
+  revalidateAdminPages()
 }
 
 function collectValues(formData: FormData): OpportunityFormState["values"] {

@@ -2,7 +2,6 @@ import "server-only"
 
 import type { DeliverableStatus, Prisma } from "@/generated/prisma/client"
 import { deliverableFileKey } from "@/lib/asset-keys"
-import { mimeOf } from "@/lib/file-types"
 import {
   workstreamDeliverableIdSchema,
   workstreamIdSchema,
@@ -17,18 +16,16 @@ import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import {
   checkDeliverableFile,
-  discardMissionFile,
-  newFileToken,
-  withStoredObject,
+  discarderOf,
+  withCheckedStoredFile,
   type MissionFileError,
-  type StoredMissionFile,
+  type StoredFileChange,
 } from "./storage"
 import { createItem, type WorkstreamItemError } from "./workstream-writes"
 
 const ORPHAN_EVENT = "workstream_deliverable:orphan_file"
 
-export const discardDeliverableFile = (fileKey: string): Promise<void> =>
-  discardMissionFile(fileKey, ORPHAN_EVENT)
+export const discardDeliverableFile = discarderOf(ORPHAN_EVENT)
 
 // Les trois colonnes du fichier s'écrivent ensemble ou pas du tout : un livrable n'en porte jamais un jeu partiel.
 const NO_FILE = { fileKey: null, fileName: null, size: null } as const
@@ -135,7 +132,7 @@ export async function advanceDeliverable(
 export async function attachDeliverableFile(
   id: WorkstreamDeliverableId,
   file: File,
-): Promise<DomainResult<true, NotFound | MissionFileError>> {
+): Promise<DomainResult<StoredFileChange, NotFound | MissionFileError>> {
   // Lu hors verrou : le chantier d'un livrable ne change jamais. Un livrable déjà disparu ne dépose rien,
   // et ne coûte ni la lecture du fichier ni la preuve de ses octets.
   const existing = await prisma.workstreamDeliverable.findUnique({
@@ -144,52 +141,27 @@ export async function attachDeliverableFile(
   })
   if (!existing) return fail({ code: "not_found" })
 
-  const checked = await checkDeliverableFile(file)
-  if (!checked.ok) return checked
-
-  const stored: StoredMissionFile = {
-    fileKey: deliverableFileKey(
-      workstreamIdSchema.parse(existing.workstreamId),
-      newFileToken(),
-      checked.value.extension,
-    ),
-    fileName: file.name,
-    size: file.size,
-  }
-  const result = await withStoredObject(
-    stored,
-    checked.value.bytes,
-    mimeOf(checked.value.extension),
+  const workstreamId = workstreamIdSchema.parse(existing.workstreamId)
+  const result = await withCheckedStoredFile(
+    file,
+    checkDeliverableFile,
+    (token, extension) => deliverableFileKey(workstreamId, token, extension),
     ORPHAN_EVENT,
-    (written) =>
+    (stored) =>
       withLockedDeliverable(id, async (tx, current) => {
         await tx.workstreamDeliverable.update({
           where: { id },
-          data: { ...NO_LOCATION, ...written },
+          data: { ...NO_LOCATION, ...stored },
         })
-        return current.fileKey
+        return { fileKey: stored.fileKey, previousFileKey: current.fileKey }
       }),
   )
   if (!result.ok) return result
 
   // Après le commit seulement : un dépôt annulé garde l'ancien fichier.
-  if (result.value !== null) await discardDeliverableFile(result.value)
-  return ok(true)
-}
-
-export async function detachDeliverableFile(
-  id: WorkstreamDeliverableId,
-): Promise<DomainResult<true, NotFound>> {
-  const result = await withLockedDeliverable(id, async (tx, current) => {
-    if (current.fileKey !== null) {
-      await tx.workstreamDeliverable.update({ where: { id }, data: NO_FILE })
-    }
-    return current.fileKey
-  })
-  if (!result.ok) return result
-
-  if (result.value !== null) await discardDeliverableFile(result.value)
-  return ok(true)
+  const { previousFileKey } = result.value
+  if (previousFileKey !== null) await discardDeliverableFile(previousFileKey)
+  return result
 }
 
 export async function deleteDeliverable(

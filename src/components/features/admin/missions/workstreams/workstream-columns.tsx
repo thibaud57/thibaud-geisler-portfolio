@@ -1,8 +1,11 @@
 import type { ComponentProps } from "react"
 
-import type { TableCardColumn } from "@/components/features/admin/detail/TableCard"
+import {
+  rowActionsColumn,
+  type TableCardColumn,
+} from "@/components/features/admin/detail/TableCard"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { enumBadge } from "@/components/features/admin/display/badges"
 import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { DeleteWorkstreamDialog } from "@/components/features/admin/missions/workstreams/DeleteWorkstreamDialog"
@@ -10,7 +13,6 @@ import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { iconsByLabel } from "@/components/features/admin/table/table-cells"
 import { Badge } from "@/components/ui/badge"
 import { WorkstreamType } from "@/generated/prisma/browser"
-import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatDateOnly } from "@/lib/date-time"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
@@ -94,23 +96,13 @@ export function workstreamColumns<T extends WorkstreamRow>({
       key: "status",
       header: LABELS.status,
       width: WIDTHS.status,
-      cell: (row) => (
-        <EnumBadge
-          label={WORKSTREAM_STATUS_LABELS[row.status]}
-          icon={WORKSTREAM_STATUS_ICONS[row.status]}
-        />
-      ),
+      cell: (row) => enumBadge(row.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS),
     },
     {
       key: "priority",
       header: LABELS.priority,
       width: WIDTHS.priority,
-      cell: (row) => (
-        <EnumBadge
-          label={WORKSTREAM_PRIORITY_LABELS[row.priority]}
-          icon={WORKSTREAM_PRIORITY_ICONS[row.priority]}
-        />
-      ),
+      cell: (row) => enumBadge(row.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),
     },
     {
       key: "types",
@@ -151,23 +143,16 @@ export function workstreamColumns<T extends WorkstreamRow>({
         <span className="text-muted-foreground tabular-nums">{formatDateOnly(row.takenOn)}</span>
       ),
     },
-    {
-      key: "actions",
-      header: LABELS.actions,
-      width: ACTIONS_COLUMN_WIDTH,
-      align: "end",
-      rowActions: true,
-      cell: (row) => (
-        <span className="inline-flex">
-          <EditRowButton
-            label={`Modifier ${row.title}`}
-            onClick={() => {
-              onEdit(row)
-            }}
-          />
-          <DeleteWorkstreamDialog workstream={row} />
-        </span>
-      ),
-    },
+    rowActionsColumn((row) => (
+      <>
+        <EditRowButton
+          label={`Modifier ${row.title}`}
+          onClick={() => {
+            onEdit(row)
+          }}
+        />
+        <DeleteWorkstreamDialog workstream={row} />
+      </>
+    )),
   ]
 }

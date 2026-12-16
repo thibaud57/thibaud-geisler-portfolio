@@ -85,8 +85,7 @@ const TARGET_COLUMNS = {
 /**
  * Sérialise les lancements d'une même cible jusqu'à la fin de la transaction : « dernier run actif ? »
  * puis « créer le run » ne forment une décision atomique que sous ce verrou (deux onglets, liste et détail).
- * `scope` nomme la cible : une fiche (`company:<id>`, `person:<id>`), une mission (`mission:<id>`) ou un job de
- * page (`page:<job>`).
+ * `scope` nomme la cible : `company:<id>`, `person:<id>`, `mission:<id>` ou `page:<job>`.
  * Premier ordre de la transaction : le verrou pris, les lectures suivantes voient le run de l'autre lancement.
  */
 export async function lockLaunches(db: Prisma.TransactionClient, scope: string): Promise<void> {

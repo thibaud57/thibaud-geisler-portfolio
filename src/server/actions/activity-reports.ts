@@ -14,19 +14,16 @@ import {
   type ActivityReportDocumentId,
   type ActivityReportId,
 } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import {
   activityReportFormSchema,
-  activityReportRecipientsFormSchema,
   type ActivityReportFormInput,
-  type ActivityReportRecipientsFormInput,
 } from "@/lib/schemas/activity-report"
 import {
   activityReportDocumentFormSchema,
   type ActivityReportDocumentFormInput,
 } from "@/lib/schemas/activity-report-document"
-import { rowExists, stringField, stringValues } from "@/lib/server-utils"
+import { stringField, stringValues } from "@/lib/server-utils"
 import {
   depositActivityReportDocument,
   removeActivityReportDocument,
@@ -35,11 +32,10 @@ import {
 import {
   createActivityReport,
   deleteActivityReport,
-  setActivityReportRecipients,
   updateActivityReport,
   type ActivityReportError,
 } from "@/server/missions/activity-reports"
-import { ok, type DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
@@ -47,6 +43,7 @@ import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
   deleteEntity,
+  deleteResult,
   domainFailure,
   type DomainFailure,
   formStateHandlers,
@@ -186,43 +183,17 @@ export async function updateActivityReportAction(
   )
 }
 
-export async function setActivityReportRecipientsAction(
-  id: string,
-  _prevState: ActivityReportFormState,
-  formData: FormData,
-): Promise<ActivityReportFormState> {
-  await getCurrentUser()
-
-  const parsedId = parseReportTargetId(activityReportIdSchema, id, formData)
-  if (!parsedId.ok) return parsedId.state
-  const reportId = parsedId.id
-
-  return saveActivityReport(
-    "setActivityReportRecipients",
-    { success: "activity_report:recipients_set", failure: "activity_report:recipients_set_failed" },
-    activityReportRecipientsFormSchema,
-    formData,
-    ({ recipientIds }: ActivityReportRecipientsFormInput) =>
-      setActivityReportRecipients(reportId, recipientIds),
-    (data) => ({ id: reportId, recipients: data.recipientIds.length }),
-  )
-}
-
 export async function deleteActivityReportAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = activityReportIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, ActivityReportId, NotFound>({
+    ...deleteResult(invalidateMissionCaches),
     actionName: "deleteActivityReport",
     events: { success: "activity_report:deleted", failure: "activity_report:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.activityReport, { id }),
-    destroy: () =>
-      parsedId.success ? deleteActivityReport(parsedId.data) : Promise.resolve(ok(true)),
-    invalidateCaches: invalidateMissionCaches,
-    onSuccess: () => ({ ok: true, message: null }),
-    onUnknownError: () => ({ ok: false, message: "unknown_error" }),
+    rawId: id,
+    idSchema: activityReportIdSchema,
+    successLogFields: (reportId) => ({ id: reportId }),
+    run: deleteActivityReport,
   })
 }
 
@@ -304,20 +275,16 @@ export async function depositActivityReportDocumentAction(
 export async function removeActivityReportDocumentAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = activityReportDocumentIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, ActivityReportDocumentId, NotFound>({
+    ...deleteResult(invalidateMissionCaches),
     actionName: "removeActivityReportDocument",
     events: {
       success: "activity_report_document:removed",
       failure: "activity_report_document:remove_failed",
     },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.activityReportDocument, { id }),
-    destroy: () =>
-      parsedId.success ? removeActivityReportDocument(parsedId.data) : Promise.resolve(ok(true)),
-    invalidateCaches: invalidateMissionCaches,
-    onSuccess: () => ({ ok: true, message: null }),
-    onUnknownError: () => ({ ok: false, message: "unknown_error" }),
+    rawId: id,
+    idSchema: activityReportDocumentIdSchema,
+    successLogFields: (documentId) => ({ id: documentId }),
+    run: removeActivityReportDocument,
   })
 }

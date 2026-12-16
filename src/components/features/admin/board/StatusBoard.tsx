@@ -132,7 +132,6 @@ export function StatusBoard<S extends string, T extends { id: string }>({
     setPreview(previewOf(columns))
   }
 
-  // La colonne qui porte la carte pendant le geste est la cible.
   const dropTarget = drag ? columnHolding(columns, preview, drag.id) : undefined
   const highlightedStatus = dropTarget !== drag?.origin ? dropTarget : undefined
 

@@ -10,11 +10,16 @@ import {
 } from "@/lib/ids"
 import { missionClientIdOf } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
-import { isPrismaError } from "@/lib/server-utils"
 import { lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { discardMissionFile, withStoredMissionFile, type MissionFileError } from "./storage"
+import {
+  discarderOf,
+  withStoredMissionFile,
+  type MissionFileError,
+  type StoredFileChange,
+} from "./storage"
+import { notFoundOnMissing } from "./workstream-writes"
 
 export type ActivityReportDocumentError =
   | { code: "report_not_found" }
@@ -29,10 +34,8 @@ type DepositRefusal = Extract<
 
 export const ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT = "activity_report_document:orphan_file"
 
-const discardFile = (fileKey: string) =>
-  discardMissionFile(fileKey, ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT)
+const discardFile = discarderOf(ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT)
 
-// Outils attendus d'un CRA : ceux du client de la mission et ceux du prestataire de la phase.
 async function expectedTool(
   db: Prisma.TransactionClient,
   reportId: ActivityReportId,
@@ -60,7 +63,9 @@ export async function depositActivityReportDocument(
   reportId: ActivityReportId,
   toolId: CompanyToolId,
   file: File,
-): Promise<DomainResult<{ id: ActivityReportDocumentId }, ActivityReportDocumentError>> {
+): Promise<
+  DomainResult<StoredFileChange & { id: ActivityReportDocumentId }, ActivityReportDocumentError>
+> {
   // Hors transaction : un refus évident ne téléverse rien. L'écriture revérifie sous verrou, un CRA ou un outil ayant pu disparaître entre-temps.
   const early = await expectedTool(prisma, reportId, toolId)
   if (!early.ok) return early
@@ -75,7 +80,7 @@ export async function depositActivityReportDocument(
           tx,
         ): Promise<
           DomainResult<
-            { id: ActivityReportDocumentId; previousFileKey: string | null },
+            StoredFileChange & { id: ActivityReportDocumentId },
             ActivityReportDocumentError
           >
         > => {
@@ -100,6 +105,7 @@ export async function depositActivityReportDocument(
               })
           return ok({
             id: activityReportDocumentIdSchema.parse(written.id),
+            fileKey: stored.fileKey,
             previousFileKey: current?.fileKey ?? null,
           })
         },
@@ -108,23 +114,19 @@ export async function depositActivityReportDocument(
   if (!result.ok) return result
 
   // Après le commit seulement : un remplacement annulé garde son ancien objet.
-  const { id, previousFileKey } = result.value
+  const { previousFileKey } = result.value
   if (previousFileKey !== null) await discardFile(previousFileKey)
-  return ok({ id })
+  return result
 }
 
 export async function removeActivityReportDocument(
   id: ActivityReportDocumentId,
 ): Promise<DomainResult<true, Extract<ActivityReportDocumentError, { code: "not_found" }>>> {
-  try {
-    const deleted = await prisma.activityReportDocument.delete({
-      where: { id },
-      select: { fileKey: true },
-    })
-    await discardFile(deleted.fileKey)
-    return ok(true)
-  } catch (err) {
-    if (isPrismaError(err, "P2025")) return fail({ code: "not_found" })
-    throw err
-  }
+  const deleted = await notFoundOnMissing(() =>
+    prisma.activityReportDocument.delete({ where: { id }, select: { fileKey: true } }),
+  )
+  if (!deleted.ok) return deleted
+
+  await discardFile(deleted.value.fileKey)
+  return ok(true)
 }

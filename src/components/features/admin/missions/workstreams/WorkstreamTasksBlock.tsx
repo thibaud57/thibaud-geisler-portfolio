@@ -1,9 +1,10 @@
 "use client"
 
-import { useActionState, useId, useOptimistic, useState, useTransition } from "react"
+import { useActionState, useId, useOptimistic, useTransition } from "react"
 import { toast } from "sonner"
 
 import {
+  AddGroupedItemForm,
   EditableRow,
   InlineForm,
   ITEM_ROW_CLASS,
@@ -17,7 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { FormField } from "@/components/ui/form-field"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { GENERIC_ERROR_TOAST, WORKSTREAM_GONE_TOAST } from "@/lib/admin/toasts"
+import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
@@ -67,7 +68,18 @@ export function WorkstreamTasksBlock({ workstreamId, groups, taskGroups }: Props
           </ul>
         </div>
       ))}
-      <AddTaskForm workstreamId={workstreamId} groups={groups} />
+      <AddGroupedItemForm
+        workstreamId={workstreamId}
+        groups={groups}
+        action={addTaskAction}
+        initialState={initialTaskFormState}
+        copy={{
+          ariaLabel: "Nouvelle tâche",
+          placeholder: "Ajouter une tâche, Entrée pour valider",
+          submitLabel: "Ajouter la tâche",
+          saved: "Tâche ajoutée",
+        }}
+      />
     </div>
   )
 }
@@ -204,54 +216,5 @@ function EditTaskForm({
         </FormField>
       </div>
     </InlineForm>
-  )
-}
-
-function AddTaskForm({
-  workstreamId,
-  groups,
-}: {
-  workstreamId: WorkstreamId
-  groups: readonly string[]
-}) {
-  const formId = useId()
-  const [state, formAction, pending] = useActionState(
-    addTaskAction.bind(null, workstreamId),
-    initialTaskFormState,
-  )
-  const handleSubmit = useFormActionSubmit(formAction)
-  // Contrôlé : sans reset du formulaire, le libellé ne se vide qu'une fois la tâche enregistrée.
-  const [label, setLabel] = useState("")
-
-  useSaveFeedback(state, {
-    saved: "Tâche ajoutée",
-    onSaved: () => {
-      setLabel("")
-    },
-    gone: { code: "workstream_not_found", toast: WORKSTREAM_GONE_TOAST },
-  })
-
-  return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-2 sm:grid-cols-2">
-      <FieldInput
-        id={`${formId}-label`}
-        name="label"
-        aria-label="Nouvelle tâche"
-        value={label}
-        onChange={(event) => {
-          setLabel(event.target.value)
-        }}
-        placeholder="Ajouter une tâche, Entrée pour valider"
-        autoComplete="off"
-        errors={state.errors.label}
-      />
-      <FormField id={`${formId}-group`} errors={state.errors.group}>
-        <GroupField id={`${formId}-group`} name="group" groups={groups} />
-      </FormField>
-      {/* Deux champs texte : sans bouton d'envoi, Entrée ne soumettrait pas le formulaire. */}
-      <button type="submit" tabIndex={-1} className="sr-only" disabled={pending}>
-        Ajouter la tâche
-      </button>
-    </form>
   )
 }

@@ -1,4 +1,3 @@
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/r2", () => ({
@@ -22,6 +21,7 @@ import {
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { deletedKeys, uploadedKeys } from "@/testing/upload"
 
 import {
   attachContractDocumentFile,
@@ -37,15 +37,6 @@ function documentInput(overrides: Partial<ContractDocumentInput> = {}): Contract
 }
 
 const pdf = (name = "contrat.pdf") => new File([pdfBytes()], name)
-
-const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) => (command instanceof kind ? [command.input.Key] : []))
-
-const uploadedKeys = () => objectKeys(PutObjectCommand)
-
-const deletedKeys = () => objectKeys(DeleteObjectCommand)
 
 const storedVersion = (id: string) =>
   storedRecordVersion(prisma.contractDocument.findUniqueOrThrow({ where: { id } }))
@@ -285,7 +276,10 @@ describe("attachContractDocumentFile", () => {
     const result = await attachContractDocumentFile(id, pdf("nouveau.pdf"))
 
     const stored = await prisma.contractDocument.findUniqueOrThrow({ where: { id } })
-    expect(result).toEqual({ ok: true, value: true })
+    expect(result).toEqual({
+      ok: true,
+      value: { fileKey: stored.fileKey, previousFileKey: `${PIECES_PREFIX}old.pdf` },
+    })
     expect(stored.fileName).toBe("nouveau.pdf")
     expect(stored.fileKey).toBe(uploadedKeys()[0])
     expect(deletedKeys()).toEqual([`${PIECES_PREFIX}old.pdf`])

@@ -34,7 +34,6 @@ import {
   findMissionReportForAdmin,
   findMissionRowsForAdmin,
   findRecipientCandidatesForAdmin,
-  proposedContractorIdForAdmin,
 } from "./missions"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -285,35 +284,6 @@ describe("findRecipientCandidatesForAdmin", () => {
       { id: idOf(clientContact), name: "Ann Client", companyName: "Acme", optedOut: false },
       { id: idOf(contractorContact), name: "Bob Esn", companyName: "Globex", optedOut: false },
     ])
-  })
-})
-
-describe("proposedContractorIdForAdmin", () => {
-  it("proposes the intermediary as contractor", async () => {
-    const acme = await seedAcme()
-    const globex = await seedGlobex()
-    const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
-
-    const contractorId = await proposedContractorIdForAdmin(opportunityId)
-
-    expect(contractorId).toBe(globex)
-  })
-
-  it("proposes the client without intermediary", async () => {
-    const acme = await seedAcme()
-    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
-
-    const contractorId = await proposedContractorIdForAdmin(opportunityId)
-
-    expect(contractorId).toBe(acme)
-  })
-
-  it("proposes nobody without client nor intermediary", async () => {
-    const opportunityId = await seedAcceptedOpportunity()
-
-    const contractorId = await proposedContractorIdForAdmin(opportunityId)
-
-    expect(contractorId).toBeNull()
   })
 })
 

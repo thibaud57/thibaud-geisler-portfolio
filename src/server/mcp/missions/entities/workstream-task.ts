@@ -14,7 +14,8 @@ import {
   findWorkstreamItemsForAdmin,
 } from "@/server/queries/workstreams"
 
-import { revalidateMissionPages } from "../invalidate"
+import { httpUrl, optionalText } from "../../crm/fields"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { taskView } from "../views"
 import { itemErrorMessage } from "../item-errors"
@@ -24,21 +25,12 @@ const entityField = z
   .literal("workstream-task")
   .describe('Type of mission follow-up record: always "workstream-task" here.')
 
-const optionalText = (description: string) =>
-  z.string().trim().min(1, "Pass null to clear this field.").nullable().describe(description)
-
 // Les `.describe()` arrivent au modèle.
 const fieldShape = {
   label: z.string().trim().min(1).describe("Label of the task."),
-  group: optionalText("Group the task is listed under. null clears it."),
-  ticketRef: optionalText('Reference of the ticket (e.g. "PROJ-12"). null clears it.'),
-  ticketUrl: z
-    .url({
-      protocol: /^https?$/,
-      error: "Expected a web address starting with http:// or https://.",
-    })
-    .nullable()
-    .describe("Address of the ticket, http or https. null clears it."),
+  group: optionalText("Group the task is listed under."),
+  ticketRef: optionalText('Reference of the ticket (e.g. "PROJ-12").'),
+  ticketUrl: httpUrl.nullable().describe("Address of the ticket, http or https. null clears it."),
   done: z
     .boolean()
     .describe(
@@ -131,7 +123,7 @@ export const workstreamTaskEntity = defineEntity({
       texts: WRITES.create,
       logContext: { workstreamId },
       errorMessage: (error) => itemErrorMessage(error, "task"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -150,7 +142,7 @@ export const workstreamTaskEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: (error) => itemErrorMessage(error, "task"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -168,6 +160,6 @@ export const workstreamTaskEntity = defineEntity({
       run: () => deleteTask(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
     }),
 })

@@ -1,5 +1,5 @@
 import { tz } from "@date-fns/tz"
-import { addMonths, min, subMonths } from "date-fns"
+import { subMonths } from "date-fns"
 
 import type {
   ActionChannel,
@@ -11,7 +11,8 @@ import type {
 } from "@/generated/prisma/client"
 import { isContactMade } from "@/lib/crm/prospecting-action-status"
 import { latestPastDate, TIME_ZONE, zonedDayStartOf, zonedToday } from "@/lib/date-time"
-import { phasesSpan, type PhasePeriod } from "@/lib/missions/phases"
+import { missionPeriod } from "@/lib/missions/missions"
+import type { PhasePeriod } from "@/lib/missions/phases"
 
 // Dormante se déduit : seul le statut saisi (Active, Archivée) vit en base.
 export type CompanyRelationDisplayStatus = RelationStatus | "DORMANTE"
@@ -42,30 +43,20 @@ export interface InteractionSources {
   }[]
 }
 
-// Mois civils lus en UTC, comme la colonne `@db.Date` de `startMonth`.
-const UTC = tz("UTC")
-
-// Fin de la période d'une mission bornée : début plus durée, en mois civils.
-export function missionPeriodEnd(startMonth: Date, durationMonths: number): Date {
-  return new Date(addMonths(startMonth, durationMonths, { in: UTC }).getTime())
-}
-
 // Les phases datent la mission quand elles existent : le mois de début et la durée de l'opportunité ne sont alors qu'une saisie de cadrage.
 function missionInteractionAt(
   mission: InteractionSources["opportunities"][number],
   now: Date,
 ): Date | null {
-  const span = phasesSpan(mission.phases)
-  if (span) {
-    // Les dates de phase sont des jours (minuit UTC) : elles se comparent au jour courant, jamais à l'instant.
-    const today = zonedToday(now)
-    if (span.startDate > today) return null
-    return span.endDate >= today ? now : span.endDate
+  const period = missionPeriod(mission)
+  // Sans durée, la mission ouverte ne date que de son début.
+  if (period === null) {
+    return mission.startMonth !== null && mission.startMonth <= now ? mission.startMonth : null
   }
-  if (mission.startMonth === null || mission.startMonth > now) return null
-  if (mission.durationMonths === null) return mission.startMonth
-  const end = missionPeriodEnd(mission.startMonth, mission.durationMonths)
-  return min([end, now])
+  // Les dates de période sont des jours (minuit UTC) : elles se comparent au jour courant, jamais à l'instant.
+  const today = zonedToday(now)
+  if (period.startDate > today) return null
+  return period.endDate >= today ? now : period.endDate
 }
 
 // Un projet client en cours et une mission qui court comptent pour aujourd'hui ; une date future est une saisie erronée.

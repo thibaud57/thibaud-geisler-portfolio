@@ -31,8 +31,8 @@ import type { HomeMission } from "@/lib/missions/home"
 import {
   isMissionOngoing,
   missionClientIdOf,
+  missionClientOf,
   missionTrackingCompanyIdOf,
-  proposedContractorIdOf,
   type MissionCompany,
 } from "@/lib/missions/missions"
 import { viaLabel } from "@/lib/missions/mission-view"
@@ -41,6 +41,7 @@ import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
+import { companyRefSelect } from "@/server/queries/company-ref"
 import { personNameOrder, personOptionSelect, personRefSelect } from "@/server/queries/persons"
 
 export interface ClientMissionDocument {
@@ -127,16 +128,12 @@ export interface ClientMission {
   readonly client: MissionCompany | null
   readonly intermediary: MissionCompany | null
   readonly ongoing: boolean
-  // Client, intermédiaire et cocontractants : les entreprises dont `documents` est tiré.
   readonly companyIds: readonly string[]
   readonly phases: readonly ClientMissionPhase[]
   readonly documents: readonly ClientMissionDocument[]
   readonly activityReports: readonly ClientMissionReport[]
-  // Outils du client puis de ses cocontractants de phase : les relevés que la mission attend, CRA ou non.
   readonly expectedTools: readonly ExpectedTool[]
 }
-
-const companyRefSelect = { select: { id: true, name: true, logoFilename: true } } as const
 
 // Ses rôles et le logo de son entreprise : le détail d'un CRA rend chaque destinataire en lien vers sa fiche.
 const recipientSelect = {
@@ -164,8 +161,8 @@ const missionSelect = {
   durationMonths: true,
   clientId: true,
   intermediaryId: true,
-  client: companyRefSelect,
-  intermediary: companyRefSelect,
+  client: { select: companyRefSelect },
+  intermediary: { select: companyRefSelect },
   phases: {
     orderBy: { startDate: "asc" },
     select: {
@@ -176,7 +173,7 @@ const missionSelect = {
       dailyRate: true,
       soldDays: true,
       updatedAt: true,
-      contractor: companyRefSelect,
+      contractor: { select: companyRefSelect },
       document: {
         select: {
           id: true,
@@ -392,6 +389,8 @@ const missionWithClientWhere = {
   OR: [{ clientId: { not: null } }, { intermediaryId: { not: null } }],
 } satisfies Prisma.OpportunityWhereInput
 
+const activeClientSelect = { select: { ...companyRefSelect, slug: true } } as const
+
 export async function findActiveClientsForAdmin(
   now: Date,
 ): Promise<(MissionCompany & { readonly slug: string })[]> {
@@ -402,29 +401,20 @@ export async function findActiveClientsForAdmin(
       status: true,
       startMonth: true,
       durationMonths: true,
-      clientId: true,
-      intermediaryId: true,
+      client: activeClientSelect,
+      intermediary: activeClientSelect,
       phases: { select: { startDate: true, endDate: true } },
     },
   })
-  const clientIds = [
-    ...new Set(
-      missions
-        .filter((mission) => isMissionOngoing(mission, today))
-        .map(missionClientIdOf)
-        .filter((id) => id !== null),
-    ),
-  ]
-
-  const clients = await prisma.company.findMany({
-    where: { id: { in: clientIds } },
-    select: { id: true, name: true, slug: true, logoFilename: true },
-    orderBy: { name: "asc" },
-  })
-  return clients.map((client) => ({ ...client, id: companyIdSchema.parse(client.id) }))
+  const clients = missions
+    .filter((mission) => isMissionOngoing(mission, today))
+    .flatMap((mission) => missionClientOf(mission) ?? [])
+  return [...new Map(clients.map((client) => [client.id, client])).values()]
+    .toSorted((a, b) => a.name.localeCompare(b.name, "fr"))
+    .map((client) => ({ ...client, id: companyIdSchema.parse(client.id) }))
 }
 
-// Pièces et outils des entreprises de ces missions, lus une fois pour toutes.
+// Pièces et outils lus en une fois pour toutes les missions.
 async function readMissions(
   where: Prisma.OpportunityWhereInput,
   orderBy: Prisma.OpportunityOrderByWithRelationInput[],
@@ -497,7 +487,7 @@ export async function findMissionRowsForAdmin(now: Date): Promise<MissionRow[]> 
   const displayName = (row: {
     client: { name: string } | null
     intermediary: { name: string } | null
-  }) => row.client?.name ?? row.intermediary?.name ?? ""
+  }) => missionClientOf(row)?.name ?? ""
   return rows
     .toSorted(
       (a, b) =>
@@ -564,8 +554,8 @@ const homeMissionSelect = {
   durationMonths: true,
   clientId: true,
   intermediaryId: true,
-  client: companyRefSelect,
-  intermediary: companyRefSelect,
+  client: { select: companyRefSelect },
+  intermediary: { select: companyRefSelect },
   phases: {
     orderBy: { startDate: "asc" },
     select: { id: true, label: true, startDate: true, endDate: true, soldDays: true },
@@ -597,7 +587,7 @@ const toHomeMission = (
   tools: readonly { id: string; companyId: string }[],
   today: Date,
 ): HomeMission => {
-  const company = row.client ?? row.intermediary
+  const company = missionClientOf(row)
   if (company === null) throw new Error(`Mission ${row.id} sans client ni intermédiaire`)
   return {
     opportunityId: opportunityIdSchema.parse(row.id),
@@ -672,20 +662,9 @@ export async function findMissionClientForAdmin(
 ): Promise<MissionCompany | null> {
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { id: true, name: true, logoFilename: true },
+    select: companyRefSelect,
   })
   return company && { ...company, id: companyIdSchema.parse(company.id) }
-}
-
-export async function proposedContractorIdForAdmin(
-  opportunityId: OpportunityId,
-): Promise<CompanyId | null> {
-  const opportunity = await prisma.opportunity.findUnique({
-    where: { id: opportunityId },
-    select: { clientId: true, intermediaryId: true },
-  })
-  const contractorId = opportunity && proposedContractorIdOf(opportunity)
-  return contractorId ? companyIdSchema.parse(contractorId) : null
 }
 
 // Une pièce par id : le libellé et la clé du fichier que le dépôt d'un agent remplace.
@@ -702,7 +681,7 @@ export async function findContractDocumentForAdmin(id: ContractDocumentId): Prom
   return row && { ...row, id: contractDocumentIdSchema.parse(row.id) }
 }
 
-// Chaque entité remonte à son opportunité par un `select` à elle : le chantier, le CRA et la mission portent l'opportunité, ses éléments passent par leur chantier.
+// Chaque entité remonte à son opportunité par son propre `select` : les éléments passent par leur chantier.
 const opportunityPartiesSelect = {
   id: true,
   status: true,

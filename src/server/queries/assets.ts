@@ -1,7 +1,6 @@
 import "server-only"
 import { ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3"
 
-import type { Prisma } from "@/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 import { adminR2, r2, R2_ADMIN_BUCKET, R2_BUCKET } from "@/lib/r2"
 
@@ -62,31 +61,14 @@ interface ProjectAssetRecord {
   caseStudyMarkdownEn: string | null
 }
 
-interface ProjectAssetReference {
-  matches: (project: ProjectAssetRecord, key: string) => boolean
-  whereCondition: (key: string) => Prisma.ProjectWhereInput
-}
-
 // Les trois façons dont un projet peut référencer un asset (une correspondance exacte pour la
-// couverture, une sous-chaîne pour le markdown de chaque locale du case study) : deleteAsset (filtre
-// SQL, une clé) et matchAssetUsage (filtre en mémoire, N clés) partagent cette définition pour ne
-// jamais diverger, tout en gardant chacun sa propre stratégie de requête.
-export const PROJECT_ASSET_REFERENCES: readonly ProjectAssetReference[] = [
-  {
-    matches: (project, key) => project.coverFilename === key,
-    whereCondition: (key) => ({ coverFilename: key }),
-  },
-  {
-    matches: (project, key) => (project.caseStudyMarkdownFr ?? "").includes(key),
-    whereCondition: (key) => ({ caseStudyMarkdownFr: { contains: key } }),
-  },
-  {
-    matches: (project, key) => (project.caseStudyMarkdownEn ?? "").includes(key),
-    whereCondition: (key) => ({ caseStudyMarkdownEn: { contains: key } }),
-  },
-]
-
-export const COMPANY_LOGO_FIELD = "logoFilename" as const
+// couverture, une sous-chaîne pour le markdown de chaque locale du case study).
+const PROJECT_ASSET_REFERENCES: readonly ((project: ProjectAssetRecord, key: string) => boolean)[] =
+  [
+    (project, key) => project.coverFilename === key,
+    (project, key) => (project.caseStudyMarkdownFr ?? "").includes(key),
+    (project, key) => (project.caseStudyMarkdownEn ?? "").includes(key),
+  ]
 
 // Un fichier de mission (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
 export const CONTRACT_DOCUMENT_USAGE_LABEL = "Pièce contractuelle"
@@ -132,15 +114,16 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
   }
 }
 
+// Registre unique des références d'une clé : écran Assets, suppression et ramassage des orphelins le parcourent tous.
 export function matchAssetUsage(references: AssetReferences, keys: readonly string[]): AssetUsage {
   return new Map(
     keys.map((key) => {
       const usedBy = [
         ...references.projects
-          .filter((project) => PROJECT_ASSET_REFERENCES.some((ref) => ref.matches(project, key)))
+          .filter((project) => PROJECT_ASSET_REFERENCES.some((matches) => matches(project, key)))
           .map((project) => project.slug),
         ...references.companies
-          .filter((company) => company[COMPANY_LOGO_FIELD] === key)
+          .filter((company) => company.logoFilename === key)
           .map((company) => company.slug),
         ...(references.contractDocumentKeys.has(key) ? [CONTRACT_DOCUMENT_USAGE_LABEL] : []),
         ...(references.activityReportDocumentKeys.has(key)

@@ -1,6 +1,6 @@
 import "server-only"
 
-// Pagination en mémoire des listes que les lectures rendent déjà ordonnées. `newestFirst` : la lecture rend du plus récent au plus ancien, `asc` (défaut de l'outil) remonte alors du plus ancien.
+// Pagination en mémoire de listes déjà ordonnées. `newestFirst` : la lecture rend du plus récent au plus ancien, `asc` (défaut de l'outil) remonte alors du plus ancien.
 export function pageOf<T, R>(
   items: readonly T[],
   { order, limit, offset }: { order: "asc" | "desc"; limit: number; offset: number },

@@ -10,6 +10,7 @@ import {
   personIdSchema,
 } from "@/lib/ids"
 import type { ReportSectionError } from "@/lib/missions/report-sections"
+import { isHalfDay, MAX_WORKED_DAYS } from "@/lib/schemas/fields"
 import { START_MONTH_PATTERN, startMonthToDate } from "@/lib/schemas/opportunity"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
@@ -34,7 +35,7 @@ import {
 import { findMissionForAdmin, findMissionReportForAdmin } from "@/server/queries/missions"
 
 import { activityReportRefusal } from "../delete-refusals"
-import { revalidateMissionPages } from "../invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { reportSummaryView, reportView } from "../views"
 import { withId } from "../with-id"
@@ -43,13 +44,11 @@ const entityField = z
   .literal("activity-report")
   .describe('Type of mission follow-up record: always "activity-report" here.')
 
-const MAX_WORKED_DAYS = 31
-
 const workedDays = z
   .number()
   .min(0)
   .max(MAX_WORKED_DAYS)
-  .refine((days) => Number.isInteger(days * 2), "Worked days count by half day.")
+  .refine(isHalfDay, "Worked days count by half day.")
   .describe(`Worked days of the month, by half day, 0 to ${MAX_WORKED_DAYS}.`)
 
 const recipientIds = z
@@ -225,14 +224,14 @@ export const activityReportEntity = defineEntity({
       texts: WRITES.create,
       logContext: { missionId },
       errorMessage: reportErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
   updateSchema,
   update: async ({ id, fields = {} }, ctx) => {
     const { reportSection, recipientIds: recipients, ...patch } = fields
-    // Un CRA envoyé garde sa date et ses destinataires, qui attestent à qui il est parti : effacer `sentAt` le rendrait supprimable en deux appels, retirer un destinataire lèverait la garde de sa personne. Le refus se lève dans l'admin, jamais par un agent.
+    // Un CRA envoyé garde sa date et ses destinataires, qui attestent à qui il est parti : effacer `sentAt` le rendrait supprimable, retirer un destinataire lèverait la garde de sa personne. Seul l'admin lève ce refus.
     const alters = patch.sentAt === null || recipients !== undefined
     if (alters && (await findMissionReportForAdmin(id, new Date()))?.sentAt) {
       return toolError(patch.sentAt === null ? UNSEND_REFUSAL : RECIPIENTS_REFUSAL)
@@ -248,7 +247,7 @@ export const activityReportEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: reportErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -271,7 +270,7 @@ export const activityReportEntity = defineEntity({
       run: () => deleteActivityReport(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       cascade: ({ removedFiles }) => fileCascade(removedFiles),
     }),
 })

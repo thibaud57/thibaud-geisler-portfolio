@@ -5,6 +5,9 @@ export const MAX_FILE_MEBIBYTES = 32
 export const BYTES_PER_MEBIBYTE = 1024 * 1024
 export const MAX_FILE_BYTES = MAX_FILE_MEBIBYTES * BYTES_PER_MEBIBYTE
 
+// Refus d'un fichier au-delà du plafond, affiché tel quel par l'admin.
+export const FILE_TOO_LARGE_MESSAGE = `Fichier trop volumineux (${MAX_FILE_MEBIBYTES} Mo maximum).`
+
 // Marge du multipart (bornes, noms et champs du formulaire) autour du fichier.
 export const MULTIPART_OVERHEAD_BYTES = BYTES_PER_MEBIBYTE
 

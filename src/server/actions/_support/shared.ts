@@ -336,8 +336,7 @@ export const deleteResult = (invalidateCaches: () => void) => ({
   onUnknownError: () => UNKNOWN_ERROR,
 })
 
-// Action sur une cible existante hors formulaire (cocher, avancer, lier) :
-// `DeleteState` porte son succès et ses refus nommés.
+// Action sur une cible existante hors formulaire (cocher, avancer, lier) : `DeleteState` porte succès et refus nommés.
 export interface ChangeEntityConfig<
   TInput extends object,
   TValue,

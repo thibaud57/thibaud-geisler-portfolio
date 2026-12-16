@@ -7,6 +7,7 @@ import { assertNever } from "@/lib/assert-never"
 import { dateColumnIsoDay, zonedToday } from "@/lib/date-time"
 import { opportunityIdSchema, workstreamIdSchema, type WorkstreamId } from "@/lib/ids"
 import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
+import { isHalfDay } from "@/lib/schemas/fields"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, fileCascade, joinHint, presentCascade } from "@/server/mcp/entity-definition"
@@ -34,9 +35,9 @@ import {
   findWorkstreamSearchRows,
 } from "@/server/queries/workstreams"
 
-import { detailsErrorMessage } from "../../crm/fields"
+import { details, detailsErrorMessage } from "../../crm/fields"
 import { workstreamRefusal } from "../delete-refusals"
-import { revalidateMissionPages } from "../invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { deliverableView, noteView, openPointView, workstreamView } from "../views"
 import { withId } from "../with-id"
@@ -63,18 +64,11 @@ const fieldShape = {
   estimatedDays: z
     .number()
     .min(0)
-    .refine((days) => Number.isInteger(days * 2), "Estimated days count by half day.")
+    .refine(isHalfDay, "Estimated days count by half day.")
     .nullable()
     .describe("Estimate in days, by half day. null clears it."),
   takenOn: workstreamDay("Day the workstream was taken, YYYY-MM-DD. Today by default."),
-  details: z
-    .string()
-    .trim()
-    .min(1, "Pass null to clear the details.")
-    .nullable()
-    .describe(
-      'Whole Details text in markdown, sections introduced by "# " headings. To change one section only, use detailsSection instead. null clears it.',
-    ),
+  details,
 } as const
 
 const createDataSchema = z
@@ -270,7 +264,7 @@ export const workstreamEntity = defineEntity({
       texts: WRITES.create,
       logContext: { missionId },
       errorMessage: workstreamErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -294,7 +288,7 @@ export const workstreamEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: workstreamErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -322,7 +316,7 @@ export const workstreamEntity = defineEntity({
       run: () => deleteWorkstream(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       cascade: ({ linkedWorkstreamIds, removedFiles }) =>
         presentCascade([
           { entity: "workstream-link", ids: linkedWorkstreamIds },

@@ -1,3 +1,4 @@
+import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import sharp from "sharp"
 import { vi, type Mock } from "vitest"
 
@@ -22,6 +23,16 @@ export const mockedAdminR2Send = () =>
   vi.mocked(adminR2.send) as unknown as Mock<
     (command: { input: { Key: string; ContentType?: string } }) => Promise<unknown>
   >
+
+const adminObjectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
+  mockedAdminR2Send().mock.calls.flatMap(([command]) =>
+    command instanceof kind ? [command.input.Key] : [],
+  )
+
+// Clés écrites et supprimées dans le bucket admin, relues sur le mock de `adminR2.send`.
+export const uploadedKeys = () => adminObjectKeys(PutObjectCommand)
+
+export const deletedKeys = () => adminObjectKeys(DeleteObjectCommand)
 
 export const coverTarget = (id: string) =>
   ({ kind: "record", entity: "project", id, slot: "cover" }) as const satisfies UploadTarget

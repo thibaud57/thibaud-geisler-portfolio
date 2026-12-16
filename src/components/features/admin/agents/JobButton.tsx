@@ -36,7 +36,6 @@ interface ActiveProps {
   job: CrmJob
   label: string
   size?: "sm"
-  /** Un run actif du job : `isActiveRunStatus(run.status)`. */
   run: LastRun
   target: string | null
 }

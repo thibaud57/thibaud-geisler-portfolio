@@ -1,9 +1,7 @@
-// Parcours du CRA d'une mission : on déclare deux outils sur la fiche du client (l'un validé par Entrée, l'autre saisi puis
-// enregistré sans Entrée), puis sur la page CRA de sa mission acceptée (phase qui couvre le mois précédent, un contact
-// destinataire, un chantier avec note, livrable et point ouvert semés) on crée le CRA de ce mois : phase proposée, destinataire,
-// pré-remplissage depuis les chantiers. Dans son détail on dépose une capture PNG et un PDF de deux pages, un fichier
-// au-dessus du plafond de fichier de l'app est refusé. On exporte le PDF (nom du fichier, nombre de pages), on renseigne la date d'envoi, puis on supprime le CRA :
-// ses relevés partent avec lui (et leurs objets du bucket R2 de dev, par l'app). Tout porte le préfixe du passage.
+// Parcours du CRA : deux outils déclarés sur la fiche du client (un validé par Entrée, un saisi sans Entrée), puis création
+// du CRA du mois (phase, destinataire, pré-remplissage depuis les chantiers), dépôt d'une capture PNG et d'un PDF (un fichier
+// au-dessus du plafond est refusé), export PDF et date d'envoi. La suppression du CRA emporte ses relevés et leurs
+// objets du bucket R2 de dev. Tout porte le préfixe du passage.
 
 import { readFileSync } from "node:fs"
 import { PDFDocument } from "@cantoo/pdf-lib"
@@ -41,7 +39,7 @@ const monthRegex = new RegExp(monthLabel, "i")
 const dayOfMonth = (day) => isoDay(new Date(monthStart.getFullYear(), monthStart.getMonth(), day))
 const expectedPdfName = `${monthKey}_Acme-${prefix}_CRA.pdf`
 
-// Fichiers générés en mémoire, rien n'est écrit dans le dépôt : une capture PNG réelle, un PDF de deux pages d'un format qui n'est pas l'A4, un fichier trop lourd
+// Fichiers générés en mémoire, rien n'est écrit dans le dépôt (le PDF n'est pas en A4)
 const PDF_PAGE = [300, 420]
 const A4 = [595, 842]
 const png = await sharp({ create: { width: 800, height: 500, channels: 3, background: "#336699" } }).png().toBuffer()
@@ -200,7 +198,7 @@ await play(
       const text = await detailText()
       report.check(text.includes(names.contact) && text.includes("Brouillon"), "le détail du CRA nomme son destinataire et son état", text.slice(0, 160))
       await depositFile(names.toolA, upload.oversized)
-      await screens.toasts().filter({ hasText: `Le fichier dépasse ${MAX_FILE_MEBIBYTES} Mo` }).first().waitFor()
+      await screens.toasts().filter({ hasText: `Fichier trop volumineux (${MAX_FILE_MEBIBYTES} Mo maximum)` }).first().waitFor()
       report.check(documentCount() === 0, `un fichier de plus de ${MAX_FILE_MEBIBYTES} Mo est refusé avec le message du plafond, rien n'est déposé`, `${documentCount()} relevé(s)`)
       await depositFile(names.toolA, upload.png)
       await screens.eventually(() => documentCount() === 1)

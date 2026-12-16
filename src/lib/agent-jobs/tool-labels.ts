@@ -1,7 +1,6 @@
 import { assertNever } from "@/lib/assert-never"
 import { type AppToolVerb, isAppToolVerb, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
 
-/** Un domaine futur n'ajoute que son lieu ici. */
 const MCP_DOMAIN_PLACES: Record<McpDomain, string> = {
   crm: "le CRM",
   portfolio: "le portfolio",

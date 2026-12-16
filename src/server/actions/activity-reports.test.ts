@@ -7,12 +7,7 @@ vi.mock("@/lib/logger", () => ({
 }))
 vi.mock("@/lib/prisma", async () => {
   const { mockPrismaClient } = await import("@/testing/prisma-mock")
-  return {
-    prisma: mockPrismaClient({
-      activityReport: { findUnique: vi.fn() },
-      activityReportDocument: { delete: vi.fn() },
-    }),
-  }
+  return { prisma: mockPrismaClient({}) }
 })
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/missions/activity-report-documents", () => ({
@@ -22,7 +17,6 @@ vi.mock("@/server/missions/activity-report-documents", () => ({
 vi.mock("@/server/missions/activity-reports", () => ({
   createActivityReport: vi.fn(),
   updateActivityReport: vi.fn(),
-  setActivityReportRecipients: vi.fn(),
   deleteActivityReport: vi.fn(),
 }))
 
@@ -30,7 +24,6 @@ import { revalidatePath } from "next/cache"
 
 import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { prisma } from "@/lib/prisma"
 import {
   activityReportDocumentIdSchema,
   activityReportIdSchema,
@@ -38,12 +31,12 @@ import {
 } from "@/lib/ids"
 import {
   depositActivityReportDocument,
+  removeActivityReportDocument,
   type ActivityReportDocumentError,
 } from "@/server/missions/activity-report-documents"
 import {
   createActivityReport,
   deleteActivityReport,
-  setActivityReportRecipients,
   updateActivityReport,
 } from "@/server/missions/activity-reports"
 import { fail, ok } from "@/server/result"
@@ -54,7 +47,6 @@ import {
   deleteActivityReportAction,
   depositActivityReportDocumentAction,
   removeActivityReportDocumentAction,
-  setActivityReportRecipientsAction,
   updateActivityReportAction,
 } from "./activity-reports"
 import {
@@ -96,7 +88,6 @@ const REPORT_ID = activityReportIdSchema.parse("report-1")
 beforeEach(() => {
   vi.mocked(createActivityReport).mockResolvedValue(ok({ id: REPORT_ID }))
   vi.mocked(updateActivityReport).mockResolvedValue(ok({ id: REPORT_ID }))
-  vi.mocked(setActivityReportRecipients).mockResolvedValue(ok(true))
   vi.mocked(deleteActivityReport).mockResolvedValue(ok({ removedFiles: [] }))
 })
 
@@ -109,11 +100,6 @@ describe("authentication", () => {
     [
       "updateActivityReportAction",
       () => updateActivityReportAction("r1", initialActivityReportFormState, buildFormData()),
-    ],
-    [
-      "setActivityReportRecipientsAction",
-      () =>
-        setActivityReportRecipientsAction("r1", initialActivityReportFormState, buildFormData()),
     ],
     ["deleteActivityReportAction", () => deleteActivityReportAction("r1")],
     [
@@ -135,10 +121,8 @@ describe("authentication", () => {
     await expect(result).rejects.toThrow()
     expect(createActivityReport).not.toHaveBeenCalled()
     expect(updateActivityReport).not.toHaveBeenCalled()
-    expect(setActivityReportRecipients).not.toHaveBeenCalled()
     expect(deleteActivityReport).not.toHaveBeenCalled()
-    expect(prisma.activityReport.findUnique).not.toHaveBeenCalled()
-    expect(prisma.activityReportDocument.delete).not.toHaveBeenCalled()
+    expect(removeActivityReportDocument).not.toHaveBeenCalled()
     expect(depositActivityReportDocument).not.toHaveBeenCalled()
   })
 })
@@ -247,18 +231,6 @@ describe("updateActivityReportAction", () => {
   })
 })
 
-describe("setActivityReportRecipientsAction", () => {
-  it("replaces the recipients with the checked people", async () => {
-    await setActivityReportRecipientsAction(
-      "r1",
-      initialActivityReportFormState,
-      buildFormData(["p1", "p2"]),
-    )
-
-    expect(setActivityReportRecipients).toHaveBeenCalledWith("r1", ["p1", "p2"])
-  })
-})
-
 describe("deleteActivityReportAction", () => {
   it("treats an already deleted report as deleted", async () => {
     vi.mocked(deleteActivityReport).mockResolvedValueOnce(fail({ code: "not_found" }))
@@ -277,7 +249,11 @@ describe("depositActivityReportDocumentAction", () => {
 
   beforeEach(() => {
     vi.mocked(depositActivityReportDocument).mockResolvedValue(
-      ok({ id: activityReportDocumentIdSchema.parse("d1") }),
+      ok({
+        id: activityReportDocumentIdSchema.parse("d1"),
+        fileKey: "documents/d1.pdf",
+        previousFileKey: null,
+      }),
     )
   })
 

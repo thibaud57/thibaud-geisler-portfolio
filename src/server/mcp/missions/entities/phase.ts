@@ -8,6 +8,7 @@ import {
   missionPhaseIdSchema,
   opportunityIdSchema,
 } from "@/lib/ids"
+import { isHalfDay } from "@/lib/schemas/fields"
 import { POSTGRES_INT_MAX } from "@/lib/schemas/opportunity"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
@@ -23,7 +24,7 @@ import {
 } from "@/server/missions/phases"
 import { findMissionForAdmin, findMissionPhaseForAdmin } from "@/server/queries/missions"
 
-import { revalidateMissionPages } from "../invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { phaseView } from "../views"
 
@@ -50,7 +51,7 @@ const fieldShape = {
   soldDays: z
     .number()
     .min(0.5)
-    .refine((days) => Number.isInteger(days * 2), "Sold days count by half day.")
+    .refine(isHalfDay, "Sold days count by half day.")
     .describe("Sold days, by half day, at least 0.5."),
   documentId: contractDocumentIdSchema
     .nullable()
@@ -162,7 +163,7 @@ export const phaseEntity = defineEntity({
       texts: WRITES.create,
       logContext: { missionId },
       errorMessage: phaseErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -174,7 +175,7 @@ export const phaseEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: phaseErrorMessage,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     }),
   deleteSchema,
@@ -191,7 +192,7 @@ export const phaseEntity = defineEntity({
       run: () => deleteMissionPhase(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       errorMessage: () =>
         "This phase still has reports. Move each one to another phase with missions_update (phaseId) or delete it first with missions_delete, then call the tool again.",
     }),

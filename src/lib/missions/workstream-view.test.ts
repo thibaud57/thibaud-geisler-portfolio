@@ -75,7 +75,7 @@ describe("deliverableLocation", () => {
 
 describe("deliverableUploadMessage", () => {
   it.each([
-    [{ status: 400, code: "file_too_large" }, "Fichier trop lourd : 32 Mo au plus."],
+    [{ status: 400, code: "file_too_large" }, "Fichier trop volumineux (32 Mo maximum)."],
     [
       { status: 400, code: "file_type_not_allowed" },
       "Format refusé : PDF, Office, CSV, texte ou image.",

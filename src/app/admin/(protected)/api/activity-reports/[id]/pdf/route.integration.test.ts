@@ -36,7 +36,6 @@ import { GET } from "./route"
 
 const CONTENT = "# 📅 Prestations réalisées\n\n## Semaine 9 : 01 au 05/03\n\n- Index déployé\n"
 
-// Les objets que `adminR2` rend, par clé de fichier.
 const objects = new Map<string, Uint8Array>()
 
 const context = (id: string) => ({ params: Promise.resolve({ id }) })
@@ -168,7 +167,7 @@ describe("GET /admin/api/activity-reports/[id]/pdf", () => {
     expect(response.status).toBe(200)
     expect(response.headers.get("Content-Type")).toBe("application/pdf")
     expect(response.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="2027-03_Acme_CRA.pdf"',
+      "attachment; filename*=UTF-8''2027-03_Acme_CRA.pdf",
     )
     expect(response.headers.get("Cache-Control")).toBe("no-store")
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff")

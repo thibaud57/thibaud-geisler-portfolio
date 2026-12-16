@@ -53,7 +53,6 @@ export const reportSummaryView = (report: ClientMissionReport) => ({
   month: toMonthValue(report.month),
 })
 
-// Les relevés attendus du CRA : déposés (avec leur fichier) ou manquants tant qu'il n'est pas envoyé.
 export function reportView(report: ClientMissionReport) {
   return {
     ...reportSummaryView(report),
@@ -87,7 +86,7 @@ export const openPointView = <T extends { openedOn: Date; resolvedOn: Date | nul
 
 export const noteView = <T extends { date: Date }>(note: T) => withDays(note, ["date"])
 
-// La fiche d'un chantier pour un agent : éléments à plat avec leur groupe, jours en AAAA-MM-JJ, sans version.
+// Éléments à plat avec leur groupe, jours en AAAA-MM-JJ, sans version.
 export function workstreamView(workstream: WorkstreamDetail) {
   return {
     ...withDays(

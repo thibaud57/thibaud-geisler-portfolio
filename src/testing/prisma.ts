@@ -462,6 +462,20 @@ export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(co
 export const seedCompanyId = (overrides: Parameters<typeof seedCompany>[0] = {}) =>
   seedCompany(overrides).then(companyIdOf)
 
+// Acme cliente, Globex intermédiaire et cocontractant d'une mission acceptée (`data` pour le statut, le titre, etc.).
+export async function seedClientMission(
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) {
+  const acme = await seedCompanyId()
+  const globex = await seedCompanyId({ slug: "globex", name: "Globex" })
+  const opportunityId = await seedAcceptedOpportunity({
+    clientId: acme,
+    intermediaryId: globex,
+    ...data,
+  })
+  return { acme, globex, opportunityId }
+}
+
 export const actionIdOf = (action: { id: string }) => prospectingActionIdSchema.parse(action.id)
 
 export const signalIdOf = (signal: { id: string }) => signalIdSchema.parse(signal.id)

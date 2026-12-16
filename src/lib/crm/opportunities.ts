@@ -4,6 +4,7 @@ import type { OpportunityStatus } from "@/generated/prisma/client"
 import type { RelatedHref } from "@/lib/admin/related-links"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { toLinkMarker } from "@/lib/crm/link-marker"
+import { formatEuros } from "@/lib/currency"
 import { formatMonthYear } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 
@@ -79,7 +80,7 @@ export const OPPORTUNITY_SECTION_TITLES = {
 } as const
 
 export function formatDailyRate(rate: number | null): string | null {
-  return rate === null ? null : `${rate} €`
+  return rate === null ? null : formatEuros(rate)
 }
 
 export function formatDuration(months: number | null): string | null {

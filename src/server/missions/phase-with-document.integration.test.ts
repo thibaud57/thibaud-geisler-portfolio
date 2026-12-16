@@ -1,4 +1,3 @@
-import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/r2", () => ({
@@ -7,7 +6,7 @@ vi.mock("@/lib/r2", () => ({
 }))
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
-import type { CompanyId, ContractDocumentId, OpportunityId } from "@/lib/ids"
+import type { CompanyId, ContractDocumentId } from "@/lib/ids"
 import { phaseStatus } from "@/lib/missions/phases"
 import { adminR2 } from "@/lib/r2"
 import type { ContractDocumentInput } from "@/lib/schemas/contract-document"
@@ -15,15 +14,15 @@ import type { PhaseDocumentInput, PhaseFormInput } from "@/lib/schemas/mission-p
 import {
   prisma,
   resetDatabase,
-  seedAcceptedOpportunity,
   seedActivityReport,
-  seedCompanyId,
+  seedClientMission,
   seedContractDocument,
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { pdfBytes } from "@/testing/files"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
+import { deletedKeys, uploadedKeys } from "@/testing/upload"
 
 import { savePhaseWithDocument, type PhaseTarget } from "./phase-with-document"
 
@@ -35,29 +34,6 @@ const documentFields = (overrides: Partial<ContractDocumentInput> = {}): Contrac
 })
 
 const pdf = (name = "bc-0002.pdf") => new File([pdfBytes()], name)
-
-const objectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) => (command instanceof kind ? [command.input.Key] : []))
-
-const uploadedKeys = () => objectKeys(PutObjectCommand)
-
-const deletedKeys = () => objectKeys(DeleteObjectCommand)
-
-interface Setup {
-  acme: CompanyId
-  globex: CompanyId
-  opportunityId: OpportunityId
-}
-
-// Acme est cliente, Globex intermédiaire et cocontractant.
-async function seedMission(): Promise<Setup> {
-  const acme = await seedCompanyId({ slug: "acme", name: "Acme" })
-  const globex = await seedCompanyId({ slug: "globex", name: "Globex" })
-  const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
-  return { acme, globex, opportunityId }
-}
 
 const formInput = (
   contractorId: CompanyId,
@@ -108,7 +84,7 @@ beforeEach(async () => {
 
 describe("savePhaseWithDocument", () => {
   it("creates the document then the phase that points to it", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
 
     const result = await savePhaseWithDocument(
       { kind: "create", opportunityId },
@@ -125,7 +101,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("removes the new document and its object when the phase is refused", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
     await seedMissionPhase(opportunityId, globex, {
       startDate: new Date("2027-01-04"),
       endDate: new Date("2027-03-31"),
@@ -148,7 +124,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("signs an existing document from the phase form", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
     const documentId = await seedContractDocument(globex, { reference: "BC-0002" })
     const phaseId = await seedMissionPhase(opportunityId, globex, { documentId })
     const signedAt = new Date("2027-01-02")
@@ -172,7 +148,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("refuses a stale document and leaves the phase untouched", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
     const documentId = await seedContractDocument(globex, { reference: "BC-0002" })
     const phaseId = await seedMissionPhase(opportunityId, globex, { documentId })
     const target = await updateTarget(phaseId)
@@ -195,7 +171,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("leaves an unchanged document untouched", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
     const documentId = await seedContractDocument(globex, { reference: "BC-0002" })
     const phaseId = await seedMissionPhase(opportunityId, globex, { documentId })
     const before = await prisma.contractDocument.findUniqueOrThrow({ where: { id: documentId } })
@@ -216,7 +192,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("refuses an existing document of another contractor without touching it", async () => {
-    const { acme, globex, opportunityId } = await seedMission()
+    const { acme, globex, opportunityId } = await seedClientMission()
     const documentId = await seedContractDocument(acme, { reference: "BC-0002" })
     const before = await prisma.contractDocument.findUniqueOrThrow({ where: { id: documentId } })
 
@@ -237,7 +213,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("refuses a spreadsheet as a new document without creating the phase", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
 
     const result = await savePhaseWithDocument(
       { kind: "create", opportunityId },
@@ -251,7 +227,7 @@ describe("savePhaseWithDocument", () => {
   })
 
   it("keeps the signed document when the phase update is refused", async () => {
-    const { globex, opportunityId } = await seedMission()
+    const { globex, opportunityId } = await seedClientMission()
     const documentId = await seedContractDocument(globex, { reference: "BC-0002" })
     const phaseId = await seedMissionPhase(opportunityId, globex, { documentId })
     await seedActivityReport(opportunityId, phaseId, { month: new Date("2027-01-01") })

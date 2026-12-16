@@ -5,7 +5,7 @@ import { X } from "lucide-react"
 import { toast } from "sonner"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
-import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { enumBadge } from "@/components/features/admin/display/badges"
 import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopover"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
@@ -71,10 +71,7 @@ export function WorkstreamLinksBlock({ workstreamId, links, candidates, onOpen }
               >
                 {linked.title}
               </button>
-              <EnumBadge
-                label={WORKSTREAM_STATUS_LABELS[linked.status]}
-                icon={WORKSTREAM_STATUS_ICONS[linked.status]}
-              />
+              {enumBadge(linked.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS)}
               <RowActionButton
                 aria-label={`Retirer le lien avec ${linked.title}`}
                 className="ml-auto"

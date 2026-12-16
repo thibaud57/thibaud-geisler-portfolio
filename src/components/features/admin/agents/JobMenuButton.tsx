@@ -35,7 +35,6 @@ interface Props {
   lastRun: LastRun | null
   target: string | null
   choices: readonly JobChoice[]
-  /** Infobulle du bouton désactivé quand il n'y a rien à choisir. */
   emptyLabel: string
 }
 

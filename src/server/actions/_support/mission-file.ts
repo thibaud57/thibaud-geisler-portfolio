@@ -1,5 +1,5 @@
 import { assertNever } from "@/lib/assert-never"
-import { MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TOO_LARGE_MESSAGE } from "@/lib/file-limits"
 import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import type { MissionFileError } from "@/server/missions/storage"
@@ -15,7 +15,7 @@ export function missionFileErrorText(error: MissionFileError): string {
     case "file_empty":
       return "Le fichier est vide"
     case "file_too_large":
-      return `Le fichier dépasse ${MAX_FILE_MEBIBYTES} Mo`
+      return FILE_TOO_LARGE_MESSAGE
     case "file_type_not_allowed":
       return `Formats acceptés : ${MISSION_DOCUMENT_EXTENSIONS.map((extension) => extension.toUpperCase()).join(", ")}`
     case "file_type_mismatch":

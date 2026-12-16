@@ -38,6 +38,9 @@ export const deliverableInputSchema = z.object({
 // Le formulaire de modification peut ne pas poser d'emplacement : le livrable garde alors le sien, fichier compris.
 export const deliverableUpdateSchema = deliverableInputSchema.partial({ location: true })
 
+// Le statut seul : le domaine laisse le reste du livrable en place, fichier compris.
+export const deliverableStatusSchema = deliverableUpdateSchema.pick({ status: true }).required()
+
 export const taskDoneSchema = z.object({ done: z.boolean() })
 
 export const openPointInputSchema = z.object({

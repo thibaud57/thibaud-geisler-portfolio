@@ -1,4 +1,3 @@
-import { DeleteObjectCommand } from "@aws-sdk/client-s3"
 import { setTimeout as sleep } from "node:timers/promises"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -21,25 +20,25 @@ import { adminR2 } from "@/lib/r2"
 import type { ActivityReportInput } from "@/lib/schemas/activity-report"
 import { lockRow } from "@/server/record-version"
 import {
-  companyIdOf,
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
   seedActivityReport,
   seedActivityReportDocument,
-  seedCompany,
+  seedClientMission,
+  seedCompanyId,
   seedMissionPhase,
   seedPerson,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { deletedKeys } from "@/testing/upload"
 
 import {
   createActivityReport,
   deleteActivityReport,
   detachPersonFromUnsentReports,
   replaceActivityReportSection,
-  setActivityReportRecipients,
   updateActivityReport,
 } from "./activity-reports"
 
@@ -78,23 +77,16 @@ async function seedContact(companyId: CompanyId, name: string): Promise<PersonId
 
 // Acme cliente, Globex intermédiaire et cocontractant, Initech étrangère à la mission.
 async function seedMission(status: "ACCEPTEE" | "PROPOSEE" = "ACCEPTEE") {
-  const acme = await seedCompany()
-  const globex = await seedCompany({ slug: "globex", name: "Globex" })
-  const initech = await seedCompany({ slug: "initech", name: "Initech" })
-  const contractorId = companyIdOf(globex)
-  const opportunityId = await seedAcceptedOpportunity({
-    status,
-    clientId: acme.id,
-    intermediaryId: globex.id,
-  })
-  const phaseId = await seedMissionPhase(opportunityId, contractorId)
+  const { acme, globex, opportunityId } = await seedClientMission({ status })
+  const initech = await seedCompanyId({ slug: "initech", name: "Initech" })
+  const phaseId = await seedMissionPhase(opportunityId, globex)
   return {
     opportunityId,
     phaseId,
-    contractorId,
-    acmeContact: await seedContact(companyIdOf(acme), "Jane Doe"),
-    globexContact: await seedContact(contractorId, "John Roe"),
-    outsider: await seedContact(companyIdOf(initech), "Alex Martin"),
+    contractorId: globex,
+    acmeContact: await seedContact(acme, "Jane Doe"),
+    globexContact: await seedContact(globex, "John Roe"),
+    outsider: await seedContact(initech, "Alex Martin"),
   }
 }
 
@@ -104,13 +96,6 @@ async function connectRecipients(reportId: string, ...personIds: PersonId[]) {
     data: { recipients: { connect: personIds.map((id) => ({ id })) } },
   })
 }
-
-const deletedKeys = () =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) =>
-      command instanceof DeleteObjectCommand ? [command.input.Key] : [],
-    )
 
 beforeEach(async () => {
   await resetDatabase()
@@ -274,6 +259,20 @@ describe("updateActivityReport", () => {
     expect(await recipientIdsOf(reportId)).toEqual([acmeContact])
   })
 
+  it("replaces the recipients of a report and moves its version so a form opened before is stale", async () => {
+    const { opportunityId, phaseId, acmeContact, globexContact } = await seedMission()
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+    await connectRecipients(reportId, acmeContact)
+    const opened = await storedVersion(reportId)
+
+    const replaced = await updateActivityReport(reportId, {}, undefined, [globexContact])
+    const stale = await updateActivityReport(reportId, { workedDays: 20 }, opened)
+
+    expect(replaced).toEqual({ ok: true, value: { id: reportId } })
+    expect(stale).toEqual({ ok: false, error: { code: "stale" } })
+    expect(await recipientIdsOf(reportId)).toEqual([globexContact])
+  })
+
   it("keeps the recipients when none is given", async () => {
     const { opportunityId, phaseId, acmeContact } = await seedMission()
     const reportId = await seedActivityReport(opportunityId, phaseId)
@@ -360,42 +359,6 @@ describe("updateActivityReport", () => {
 
     expect(result).toEqual({ ok: false, error: { code: "stale" } })
     expect((await storedReport(reportId)).workedDays).toBe(18)
-  })
-})
-
-describe("setActivityReportRecipients", () => {
-  it("replaces the recipients", async () => {
-    const { opportunityId, phaseId, acmeContact, globexContact } = await seedMission()
-    const reportId = await seedActivityReport(opportunityId, phaseId)
-    await connectRecipients(reportId, acmeContact)
-
-    const result = await setActivityReportRecipients(reportId, [globexContact])
-
-    expect(result).toEqual({ ok: true, value: true })
-    expect(await recipientIdsOf(reportId)).toEqual([globexContact])
-  })
-
-  it("moves the report version so a form opened before is stale", async () => {
-    const { opportunityId, phaseId, acmeContact } = await seedMission()
-    const reportId = await seedActivityReport(opportunityId, phaseId)
-    const opened = await storedVersion(reportId)
-    await setActivityReportRecipients(reportId, [acmeContact])
-
-    const result = await updateActivityReport(reportId, { workedDays: 20 }, opened)
-
-    expect(result).toEqual({ ok: false, error: { code: "stale" } })
-    expect(await recipientIdsOf(reportId)).toEqual([acmeContact])
-  })
-
-  it("refuses a recipient outside the mission companies and keeps the list", async () => {
-    const { opportunityId, phaseId, acmeContact, outsider } = await seedMission()
-    const reportId = await seedActivityReport(opportunityId, phaseId)
-    await connectRecipients(reportId, acmeContact)
-
-    const result = await setActivityReportRecipients(reportId, [outsider])
-
-    expect(result).toEqual({ ok: false, error: { code: "recipient_not_candidate" } })
-    expect(await recipientIdsOf(reportId)).toEqual([acmeContact])
   })
 })
 

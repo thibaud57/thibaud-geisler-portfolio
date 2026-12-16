@@ -13,7 +13,6 @@ import { loadMissionPage } from "@/server/missions/mission-page"
 import { findRecipientCandidatesForAdmin } from "@/server/queries/missions"
 import { findWorkstreamItemsInPeriod } from "@/server/queries/workstreams"
 
-// En-tête et card des comptes-rendus.
 const ACTIVITY_REPORTS_PAGE_SKELETON: readonly string[] = ["h-12", "h-64"]
 
 async function ActivityReportsSection({

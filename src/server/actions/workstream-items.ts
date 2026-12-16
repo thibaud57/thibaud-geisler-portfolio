@@ -2,6 +2,7 @@
 
 import "server-only"
 
+import type { DeliverableStatus } from "@/generated/prisma/browser"
 import { assertNever } from "@/lib/assert-never"
 import { zonedToday } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
@@ -17,9 +18,9 @@ import {
   type WorkstreamOpenPointId,
   type WorkstreamTaskId,
 } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import {
   deliverableInputSchema,
+  deliverableStatusSchema,
   deliverableUpdateSchema,
   noteInputSchema,
   openPointInputSchema,
@@ -33,12 +34,11 @@ import {
   type OpenPointResolution,
   type TaskInput,
 } from "@/lib/schemas/workstream-items"
-import { optionalStringField, rowExists, stringField } from "@/lib/server-utils"
+import { optionalStringField, stringField } from "@/lib/server-utils"
 import {
   addDeliverable,
   advanceDeliverable,
   deleteDeliverable,
-  detachDeliverableFile,
   updateDeliverable,
 } from "@/server/missions/workstream-deliverables"
 import { addNote, deleteNote, updateNote } from "@/server/missions/workstream-notes"
@@ -52,7 +52,7 @@ import {
 } from "@/server/missions/workstream-open-points"
 import { addTask, deleteTask, setTaskDone, updateTask } from "@/server/missions/workstream-tasks"
 import type { WorkstreamItemError } from "@/server/missions/workstream-writes"
-import { ok, type DomainResult } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
 import {
@@ -97,8 +97,6 @@ function itemMessage<TNotFound extends string>(
       return assertNever(error)
   }
 }
-
-// Tâches
 
 function collectTaskValues(formData: FormData): TaskFormState["values"] {
   return {
@@ -211,19 +209,16 @@ export async function setTaskDoneAction(id: string, done: boolean): Promise<Task
 export async function deleteTaskAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = workstreamTaskIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, WorkstreamTaskId, NotFound>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteTask",
     events: { success: "workstream_task:deleted", failure: "workstream_task:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.workstreamTask, { id }),
-    destroy: () => (parsedId.success ? deleteTask(parsedId.data) : Promise.resolve(ok(true))),
+    rawId: id,
+    idSchema: workstreamTaskIdSchema,
+    successLogFields: (itemId) => ({ id: itemId }),
+    run: deleteTask,
   })
 }
-
-// Livrables
 
 function collectDeliverableValues(formData: FormData): DeliverableFormState["values"] {
   return {
@@ -361,7 +356,10 @@ export async function advanceDeliverableAction(id: string): Promise<DeliverableC
   })
 }
 
-export async function detachDeliverableFileAction(id: string): Promise<DeliverableChangeState> {
+export async function setDeliverableStatusAction(
+  id: string,
+  status: DeliverableStatus,
+): Promise<DeliverableChangeState> {
   await getCurrentUser()
 
   const parsedId = parseIdOrNotFound(
@@ -374,15 +372,15 @@ export async function detachDeliverableFileAction(id: string): Promise<Deliverab
   const deliverableId = parsedId.id
 
   return changeEntity({
-    actionName: "detachDeliverableFile",
+    actionName: "setDeliverableStatus",
     events: {
-      success: "workstream_deliverable:file_detached",
-      failure: "workstream_deliverable:file_detach_failed",
+      success: "workstream_deliverable:status_set",
+      failure: "workstream_deliverable:status_set_failed",
     },
-    schema: NO_INPUT,
-    input: {},
-    persist: () => detachDeliverableFile(deliverableId),
-    successLogFields: () => ({ id: deliverableId }),
+    schema: deliverableStatusSchema,
+    input: { status },
+    persist: (data) => updateDeliverable(deliverableId, data, zonedToday(new Date())),
+    successLogFields: (data) => ({ id: deliverableId, status: data.status }),
     invalidateCaches: invalidateMissionCaches,
     onDomainError: () => changeFailure("deliverable_not_found", true),
   })
@@ -391,23 +389,19 @@ export async function detachDeliverableFileAction(id: string): Promise<Deliverab
 export async function deleteDeliverableAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = workstreamDeliverableIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, WorkstreamDeliverableId, NotFound>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteDeliverable",
     events: {
       success: "workstream_deliverable:deleted",
       failure: "workstream_deliverable:delete_failed",
     },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.workstreamDeliverable, { id }),
-    destroy: () =>
-      parsedId.success ? deleteDeliverable(parsedId.data) : Promise.resolve(ok(true)),
+    rawId: id,
+    idSchema: workstreamDeliverableIdSchema,
+    successLogFields: (itemId) => ({ id: itemId }),
+    run: deleteDeliverable,
   })
 }
-
-// Points ouverts
 
 function collectOpenPointValues(formData: FormData): OpenPointFormState["values"] {
   return { text: stringField(formData, "text"), openedOn: stringField(formData, "openedOn") }
@@ -563,22 +557,19 @@ export async function reopenOpenPointAction(id: string): Promise<OpenPointChange
 export async function deleteOpenPointAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = workstreamOpenPointIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, WorkstreamOpenPointId, NotFound>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteOpenPoint",
     events: {
       success: "workstream_open_point:deleted",
       failure: "workstream_open_point:delete_failed",
     },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.workstreamOpenPoint, { id }),
-    destroy: () => (parsedId.success ? deleteOpenPoint(parsedId.data) : Promise.resolve(ok(true))),
+    rawId: id,
+    idSchema: workstreamOpenPointIdSchema,
+    successLogFields: (itemId) => ({ id: itemId }),
+    run: deleteOpenPoint,
   })
 }
-
-// Notes
 
 function collectNoteValues(formData: FormData): NoteFormState["values"] {
   return { date: stringField(formData, "date"), text: stringField(formData, "text") }
@@ -661,14 +652,13 @@ export async function updateNoteAction(
 export async function deleteNoteAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = workstreamNoteIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, WorkstreamNoteId, NotFound>({
     ...deleteResult(invalidateMissionCaches),
     actionName: "deleteNote",
     events: { success: "workstream_note:deleted", failure: "workstream_note:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.workstreamNote, { id }),
-    destroy: () => (parsedId.success ? deleteNote(parsedId.data) : Promise.resolve(ok(true))),
+    rawId: id,
+    idSchema: workstreamNoteIdSchema,
+    successLogFields: (itemId) => ({ id: itemId }),
+    run: deleteNote,
   })
 }

@@ -1,8 +1,9 @@
+import { tz } from "@date-fns/tz"
+import { addMonths, subDays } from "date-fns"
 import type { Route } from "next"
 
 import type { OpportunityStatus } from "@/generated/prisma/client"
 import { missionPagePath } from "@/lib/admin/routes"
-import { missionPeriodEnd } from "@/lib/crm/company-relation-status"
 import { companyIdSchema, opportunityIdSchema, type CompanyId } from "@/lib/ids"
 
 import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
@@ -12,6 +13,14 @@ export interface MissionTimeline {
   readonly startMonth: Date | null
   readonly durationMonths: number | null
   readonly phases: readonly PhasePeriod[]
+}
+
+// Mois civils lus en UTC, comme la colonne `@db.Date` de `startMonth`.
+const UTC = tz("UTC")
+
+// Fin de la période d'une mission bornée : début plus durée, en mois civils.
+export function missionPeriodEnd(startMonth: Date, durationMonths: number): Date {
+  return new Date(addMonths(startMonth, durationMonths, { in: UTC }).getTime())
 }
 
 // Avec des phases, la mission court de la première à la dernière, trous compris ; sans phase, `startMonth` et la durée saisis en tiennent lieu.
@@ -26,7 +35,7 @@ export function isMissionOngoing(mission: MissionTimeline, today: Date): boolean
   )
 }
 
-// Période bornée d'une mission : ses phases, sinon le mois de début et la durée saisis ; `null` tant qu'elle n'a ni l'un ni l'autre.
+// Période bornée d'une mission, fin incluse comme celle des phases : ses phases, sinon le mois de début et la durée saisis ; `null` tant qu'elle n'a ni l'un ni l'autre.
 export function missionPeriod(
   mission: Pick<MissionTimeline, "startMonth" | "durationMonths" | "phases">,
 ): PhasePeriod | null {
@@ -35,7 +44,11 @@ export function missionPeriod(
   return mission.startMonth !== null && mission.durationMonths !== null
     ? {
         startDate: mission.startMonth,
-        endDate: missionPeriodEnd(mission.startMonth, mission.durationMonths),
+        endDate: new Date(
+          subDays(missionPeriodEnd(mission.startMonth, mission.durationMonths), 1, {
+            in: UTC,
+          }).getTime(),
+        ),
       }
     : null
 }
@@ -54,6 +67,14 @@ interface OpportunityParties<Id extends string = string> {
 
 export function missionClientIdOf(opportunity: OpportunityParties): string | null {
   return opportunity.clientId ?? opportunity.intermediaryId
+}
+
+// Même règle que `missionClientIdOf`, sur les entreprises chargées.
+export function missionClientOf<C>(opportunity: {
+  readonly client: C | null
+  readonly intermediary: C | null
+}): C | null {
+  return opportunity.client ?? opportunity.intermediary
 }
 
 export const MISSION_LINK_LABEL = "Suivi de mission"

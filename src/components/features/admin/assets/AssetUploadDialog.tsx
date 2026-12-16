@@ -26,7 +26,7 @@ import {
   isOverwritableAssetKey,
   projectAssetFolder,
 } from "@/lib/asset-keys"
-import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { uploadAsset } from "@/server/actions/assets"
 import { initialAssetFormState } from "@/server/actions/assets.types"
@@ -36,12 +36,10 @@ import type { ProjectAssetTarget } from "@/server/queries/projects"
 const FILE_ACCEPT = acceptAttribute(ASSET_EXTENSIONS)
 const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_FILE_BYTES)
 
-const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_FILE_MEBIBYTES} Mo maximum).`
-
 const FILE_EXISTS_MESSAGE = "Un fichier porte déjà ce nom : renommez-le."
 
 const FILE_MESSAGE_LABELS: Record<Exclude<AssetFormMessage, "unknown_error">, string> = {
-  file_too_large: OVERSIZED_MESSAGE,
+  file_too_large: FILE_TOO_LARGE_MESSAGE,
   file_empty: "Choisissez un fichier à déposer.",
   file_type_mismatch: FILE_TYPE_MISMATCH_MESSAGE,
   file_exists: FILE_EXISTS_MESSAGE,
@@ -133,7 +131,7 @@ function UploadForm({
   const overwriteAcknowledged = predictedKey !== null && overwriteAckKey === predictedKey
   const isBlocked = isNameTaken || (isOverwrite && !overwriteAcknowledged)
 
-  const oversizedMessage = file && file.size > MAX_FILE_BYTES ? OVERSIZED_MESSAGE : null
+  const oversizedMessage = file && file.size > MAX_FILE_BYTES ? FILE_TOO_LARGE_MESSAGE : null
   const fileMessage =
     state.ok === false && state.message !== null && state.message !== "unknown_error"
       ? FILE_MESSAGE_LABELS[state.message]

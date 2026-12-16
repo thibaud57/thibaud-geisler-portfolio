@@ -1,4 +1,3 @@
-import { DeleteObjectCommand } from "@aws-sdk/client-s3"
 import { setTimeout as sleep } from "node:timers/promises"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
@@ -23,6 +22,7 @@ import {
   seedWorkstreamDeliverable,
   storedRecordVersion,
 } from "@/testing/prisma"
+import { deletedKeys } from "@/testing/upload"
 
 import {
   createWorkstream,
@@ -48,13 +48,6 @@ function workstreamInput(overrides: Partial<WorkstreamInput> = {}): WorkstreamIn
 
 const storedVersion = (id: string) =>
   storedRecordVersion(prisma.workstream.findUniqueOrThrow({ where: { id } }))
-
-const deletedKeys = () =>
-  vi
-    .mocked(adminR2.send)
-    .mock.calls.flatMap(([command]) =>
-      command instanceof DeleteObjectCommand ? [command.input.Key] : [],
-    )
 
 beforeEach(async () => {
   await resetDatabase()

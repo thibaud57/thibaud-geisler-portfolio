@@ -4,7 +4,7 @@ import type { IconComponent } from "@/lib/icons"
 import { assertNever } from "@/lib/assert-never"
 import { type AppToolVerb, isAppToolVerb, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
 
-/** Un domaine futur n'ajoute que son glyphe ici : celui de son entrée de menu. */
+/** Glyphe de l'entrée de menu du domaine. */
 const DOMAIN_TOOL_ICONS: Record<McpDomain, IconComponent> = {
   crm: Building2,
   portfolio: FolderKanban,

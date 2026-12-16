@@ -26,7 +26,8 @@ import { fail, ok, type DomainResult } from "@/server/result"
 
 import { ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT } from "./activity-report-documents"
 import { lockAcceptedOpportunity, lockOwnedRow, readOwnerOpportunityId } from "./locks"
-import { discardMissionFile } from "./storage"
+import { discarderOf } from "./storage"
+import { notFoundOnMissing } from "./workstream-writes"
 
 export type ActivityReportError =
   | { code: "not_found" }
@@ -39,7 +40,7 @@ export type ActivityReportError =
 
 type ReportResult<T> = DomainResult<T, ActivityReportError>
 
-// Contacts des entreprises de la mission (client, intermédiaire, cocontractants des phases), hors opposés : un lead sans rôle contact n'est pas destinataire, et l'opposition retire la personne de toute liste d'envoi. `null` : la mission n'existe pas.
+// Contacts des entreprises de la mission, hors opposés : un lead sans rôle contact n'est pas destinataire. `null` : mission absente.
 export async function recipientCandidatesWhere(
   db: Prisma.TransactionClient | typeof prisma,
   opportunityId: OpportunityId,
@@ -79,7 +80,7 @@ export async function findRecipientCandidateIds(
 }
 
 // TODO (2026-12-10) : registre Traitement 7 (Conservation), les destinataires d'une mission terminée se purgent à sa fin ; pas encore automatisé.
-// Écriture des destinataires commune à la création, à la modification et au remplacement seul : `null` quand un destinataire ajouté n'est pas candidat, avant toute écriture de l'appelant. Un destinataire déjà dans la liste du CRA reste accepté même s'il n'est plus candidat : renvoyé tel quel, il ne change rien.
+// Écriture des destinataires commune à la création, à la modification et au remplacement seul : `null` quand un destinataire ajouté n'est pas candidat, avant toute écriture. Un destinataire déjà dans la liste reste accepté même s'il n'est plus candidat.
 async function recipientsWrite(
   tx: Prisma.TransactionClient,
   opportunityId: OpportunityId,
@@ -102,7 +103,7 @@ const replacingRecipients = (recipients: { id: PersonId }[]) => ({
   ...bumpedVersion(),
 })
 
-// Opposition : Opportunité puis CRA verrouillés dans l'ordre de l'écriture des destinataires, à poser AVANT `lockPerson` pour ne pas s'inter-bloquer avec elle. Un CRA déjà envoyé garde sa liste : elle atteste à qui il est parti.
+// Opposition : à poser AVANT `lockPerson` (ordre Opportunité, CRA, personne de l'écriture des destinataires) pour ne pas s'inter-bloquer. Un CRA envoyé garde sa liste : elle atteste à qui il est parti.
 export async function detachPersonFromUnsentReports(
   tx: Prisma.TransactionClient,
   personId: PersonId,
@@ -280,13 +281,7 @@ export async function replaceActivityReportSection(
   })
 }
 
-export async function setActivityReportRecipients(
-  id: ActivityReportId,
-  personIds: readonly PersonId[],
-): Promise<ReportResult<true>> {
-  const result = await updateActivityReport(id, {}, undefined, personIds)
-  return result.ok ? ok(true) : result
-}
+const discardActivityReportDocumentFile = discarderOf(ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT)
 
 // Les clés des fichiers retirés sont rendues : l'agent les lit dans la cascade de la suppression.
 export async function deleteActivityReport(
@@ -300,25 +295,20 @@ export async function deleteActivityReport(
   const opportunityId = await readOwnerOpportunityId("ActivityReport", id)
   if (!opportunityId) return fail({ code: "not_found" })
 
-  try {
-    const deleted = await prisma.$transaction(async (tx) => {
+  const deleted = await notFoundOnMissing(() =>
+    prisma.$transaction(async (tx) => {
       await lockOwnedRow(tx, opportunityId, "ActivityReport", id)
       // Les documents partent par cascade : leurs clés se lisent avant, dans la même suppression.
       return tx.activityReport.delete({
         where: { id },
         select: { documents: { select: { fileKey: true } } },
       })
-    })
-    const removedFiles = deleted.documents.map((document) => document.fileKey)
-    // Après le commit seulement : une suppression annulée garde ses objets.
-    await Promise.all(
-      removedFiles.map((fileKey) =>
-        discardMissionFile(fileKey, ACTIVITY_REPORT_DOCUMENT_ORPHAN_EVENT),
-      ),
-    )
-    return ok({ removedFiles })
-  } catch (err) {
-    if (isPrismaError(err, "P2025")) return fail({ code: "not_found" })
-    throw err
-  }
+    }),
+  )
+  if (!deleted.ok) return deleted
+
+  const removedFiles = deleted.value.documents.map((document) => document.fileKey)
+  // Après le commit seulement : une suppression annulée garde ses objets.
+  await Promise.all(removedFiles.map(discardActivityReportDocumentFile))
+  return ok({ removedFiles })
 }

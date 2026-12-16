@@ -2,10 +2,11 @@ import "server-only"
 import { z } from "zod"
 
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
-import { toMonthValue } from "@/lib/crm/opportunities"
 import { opportunityIdSchema } from "@/lib/ids"
 import { viaLabel } from "@/lib/missions/mission-view"
+import { missionClientOf } from "@/lib/missions/missions"
 import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
+import { withMonth } from "@/server/mcp/crm/day-fields"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { toolError } from "@/server/mcp/results"
 import {
@@ -48,15 +49,16 @@ const updateSchema = z.strictObject({
   fields: z.looseObject({}).optional(),
 })
 
-const rowView = (row: MissionRow) => ({
-  id: row.id,
-  title: row.title,
-  client: row.client,
-  intermediary: row.intermediary,
-  startMonth: row.startMonth && toMonthValue(row.startMonth),
-  durationMonths: row.durationMonths,
-  ongoing: row.ongoing,
-})
+const rowView = (row: MissionRow) =>
+  withMonth({
+    id: row.id,
+    title: row.title,
+    client: row.client,
+    intermediary: row.intermediary,
+    startMonth: row.startMonth,
+    durationMonths: row.durationMonths,
+    ongoing: row.ongoing,
+  })
 
 export const missionEntity = defineEntity({
   entity: "mission",
@@ -81,18 +83,20 @@ export const missionEntity = defineEntity({
         id: row.id,
         label: row.title,
         hint: joinHint(
-          row.client?.name ?? row.intermediary?.name,
+          missionClientOf(row)?.name,
           viaLabel({ client: row.client, intermediary: row.intermediary }),
         ),
       }))
   },
   async fetch(id) {
     const missionId = opportunityIdSchema.parse(id)
-    const mission = await findMissionForAdmin(missionId, new Date())
+    const [mission, workstreams] = await Promise.all([
+      findMissionForAdmin(missionId, new Date()),
+      findMissionWorkstreamsForAdmin(missionId),
+    ])
     if (!mission) return null
 
-    const workstreams = await findMissionWorkstreamsForAdmin(missionId)
-    return {
+    return withMonth({
       id: mission.id,
       title: mission.title,
       role: mission.role,
@@ -100,7 +104,7 @@ export const missionEntity = defineEntity({
       daysPerWeek: mission.daysPerWeek,
       onSiteDays: mission.onSiteDays,
       dailyRate: mission.dailyRate,
-      startMonth: mission.startMonth && toMonthValue(mission.startMonth),
+      startMonth: mission.startMonth,
       durationMonths: mission.durationMonths,
       ongoing: mission.ongoing,
       client: mission.client && { id: mission.client.id, name: mission.client.name },
@@ -119,7 +123,7 @@ export const missionEntity = defineEntity({
         }),
       ),
       reports: mission.activityReports.map(reportSummaryView),
-    }
+    })
   },
   querySchema,
   async query({ filters, order, limit, offset }) {

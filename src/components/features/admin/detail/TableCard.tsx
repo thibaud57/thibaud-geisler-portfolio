@@ -27,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { DEFAULT_PAGE_SIZE, paginate } from "@/lib/admin/pagination"
+import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { cn } from "@/lib/utils"
 
 export interface TableCardColumn<T> {
@@ -36,8 +37,19 @@ export interface TableCardColumn<T> {
   // Pixels, un multiple de 8 (shadcn-ui/admin.md) : minimum de la colonne, la table défile plutôt que de l'écraser.
   width?: number
   cell: (row: T) => ReactNode
-  // Colonne des boutons de ligne : un clic dedans n'ouvre pas la ligne.
   rowActions?: true
+}
+
+// Colonne des boutons de ligne : en-tête masqué, un clic dedans n'ouvre pas la ligne.
+export function rowActionsColumn<T>(cell: (row: T) => ReactNode): TableCardColumn<T> {
+  return {
+    key: "actions",
+    header: "Actions",
+    width: ACTIONS_COLUMN_WIDTH,
+    align: "end",
+    rowActions: true,
+    cell: (row) => <span className="inline-flex">{cell(row)}</span>,
+  }
 }
 
 // Pagination pilotée par l'appelant (useFacetedSearch) : elle revient à la page 1 quand la recherche ou un filtre change.
@@ -109,10 +121,8 @@ export function CardTable<T>({
   const setRowsPerPage = pagination?.onRowsPerPageChange ?? setOwnRowsPerPage
 
   const { currentPage, pageCount, pageItems } = paginate(rows, page, rowsPerPage)
-  // Une page devenue hors limite (ligne supprimée) se corrige pendant le rendu : un effet
-  // afficherait d'abord une tranche vide. Pilotée, la page appartient au parent : mettre son état à
-  // jour en plein rendu de la table est interdit, `paginate` borne déjà la page affichée et un effet
-  // ramène la page du parent.
+  // Page hors limite (ligne supprimée) corrigée pendant le rendu : un effet afficherait d'abord une tranche vide.
+  // Pilotée, la page est au parent (état non modifiable en plein rendu) : `paginate` borne l'affichage, un effet le réaligne.
   if (!pagination && page > pageCount) setPage(pageCount)
 
   const controlledPage = pagination?.page

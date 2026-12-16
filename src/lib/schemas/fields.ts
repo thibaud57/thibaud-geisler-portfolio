@@ -5,6 +5,12 @@ import { emptyToNull } from "@/lib/schemas/none-value"
 
 export const NOTES_MAX_LENGTH = 200
 
+// Un mois compte 31 jours au plus.
+export const MAX_WORKED_DAYS = 31
+
+// Les jours se comptent par demi-journée.
+export const isHalfDay = (days: number) => Number.isInteger(days * 2)
+
 export const optionalTextField = z.string().trim().transform(emptyToNull)
 
 // Le formulaire envoie un retour à la ligne en CRLF, que `maxlength` compte pour un : ramené à LF avant de mesurer.
@@ -44,7 +50,7 @@ export function requiredHalfDaysField(
     .trim()
     .min(1, requiredMessage)
     .pipe(z.coerce.number<string>())
-    .refine((value) => value >= minimum && Number.isInteger(value * 2), { error: halfDayMessage })
+    .refine((value) => value >= minimum && isHalfDay(value), { error: halfDayMessage })
 }
 
 // Vide pour effacer (`null`), sinon un décimal simple en demi-journées : `Number` accepterait « 0x10 » ou « 1e2 ».
@@ -52,11 +58,9 @@ export function optionalHalfDaysField(halfDayMessage: string) {
   return z
     .string()
     .trim()
-    .refine(
-      (value) =>
-        value === "" || (/^\d+(\.\d+)?$/.test(value) && Number.isInteger(Number(value) * 2)),
-      { error: halfDayMessage },
-    )
+    .refine((value) => value === "" || (/^\d+(\.\d+)?$/.test(value) && isHalfDay(Number(value))), {
+      error: halfDayMessage,
+    })
     .transform((value) => (value === "" ? null : Number(value)))
 }
 

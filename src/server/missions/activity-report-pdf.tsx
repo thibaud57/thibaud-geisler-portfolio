@@ -3,7 +3,6 @@ import "server-only"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 
-import { GetObjectCommand } from "@aws-sdk/client-s3"
 import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage } from "@cantoo/pdf-lib"
 import {
   Document,
@@ -34,9 +33,9 @@ import {
   type PdfInline,
 } from "@/lib/missions/activity-report-pdf-blocks"
 import { expectedToolsFor } from "@/lib/missions/activity-reports"
-import { missionClientIdOf } from "@/lib/missions/missions"
+import { missionClientIdOf, missionClientOf } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
-import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
+import { getAssetObject } from "@/server/assets/buckets"
 
 const log = logger.child({ route: "/admin/api/activity-reports/[id]/pdf" })
 
@@ -46,7 +45,7 @@ interface ReadableAttachment {
   readonly bytes: Uint8Array
 }
 
-// La clé est construite sur l'extension prouvée au dépôt : une autre est une incohérence, rendue en page d'avertissement sans lire l'objet.
+// La clé porte l'extension prouvée au dépôt : une autre est une incohérence, rendue en page d'avertissement sans lire l'objet.
 interface UnreadableAttachment {
   readonly label: string
   readonly extension: null
@@ -99,7 +98,7 @@ export async function loadActivityReportPdfData(
   })
   if (!report) return null
 
-  const clientName = (report.opportunity.client ?? report.opportunity.intermediary)?.name
+  const clientName = missionClientOf(report.opportunity)?.name
   if (clientName === undefined) throw new Error(`CRA ${id} sans client de mission`)
 
   const missionClientId = missionClientIdOf(report.opportunity)
@@ -152,7 +151,7 @@ export async function loadActivityReportPdfData(
 }
 
 async function readObject(fileKey: string): Promise<Uint8Array> {
-  const object = await adminR2.send(new GetObjectCommand({ Bucket: R2_ADMIN_BUCKET, Key: fileKey }))
+  const object = await getAssetObject(fileKey)
   if (!object.Body) throw new Error(`Objet R2 sans corps : ${fileKey}`)
   return object.Body.transformToByteArray()
 }
@@ -323,7 +322,7 @@ const ATTACHMENT_MARGIN = 56
 
 const ATTACHMENT_UNREADABLE_EVENT = "activity_report_pdf:attachment_unreadable"
 
-// Un relevé chiffré ou corrompu ne doit pas faire échouer l'export : seul le décodage par sharp ou pdf-lib est rattrapé, sa page devient un avertissement.
+// Un relevé chiffré ou corrompu ne fait pas échouer l'export : seul le décodage par sharp ou pdf-lib est rattrapé, sa page devient un avertissement.
 async function decodeOrWarn<T>(
   attachment: PdfAttachment,
   reportId: ActivityReportId,
@@ -376,7 +375,6 @@ function appendUnreadablePage(
   })
 }
 
-// Image posée telle quelle, convertie par sharp, ou pages de PDF recopiées.
 type PdfEmbedding = "native-png" | "native-jpeg" | "via-sharp" | "pages"
 
 const PDF_EMBEDDING: Record<MissionDocumentExtension, PdfEmbedding> = {
@@ -491,7 +489,6 @@ export async function renderActivityReportPdf(data: ActivityReportPdfData): Prom
   const result = await PDFDocument.load(await renderToBuffer(<ReportDocument data={data} />))
   const pageFont = await embedPageFont(result)
 
-  // Les relevés s'assemblent l'un après l'autre : chaque page ajoutée dépend de l'ordre des précédentes.
   const pageLabels: (string | null)[] = Array.from({ length: result.getPageCount() }, () => null)
   for (const attachment of data.attachments) {
     const pagesBefore = result.getPageCount()

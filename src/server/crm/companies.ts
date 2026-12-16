@@ -521,7 +521,7 @@ export async function deleteCompany(
     })
   } catch (err) {
     if (!isPrismaError(err, "P2003")) throw err
-    // Une opportunité ou un projet a pris l'entreprise entre la lecture et la suppression : on rend les causes actuelles. Sans cause lisible, les listes restent vides.
+    // Une opportunité ou un projet a pris l'entreprise entre la lecture et la suppression : on rend les causes actuelles.
     const current = await findCompanyDeletionFacts(id)
     return current === null ? fail({ code: "not_found" }) : companyInUse(current)
   }

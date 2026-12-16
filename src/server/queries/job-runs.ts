@@ -15,6 +15,7 @@ import {
   type LastRun,
 } from "@/lib/agent-jobs/jobs"
 import { personDisplayName } from "@/lib/crm/persons"
+import { missionClientOf } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import type { CrmJob, JobRunFinalStatus } from "@/generated/prisma/client"
 import { logger } from "@/lib/logger"
@@ -170,9 +171,8 @@ interface MissionParties {
   intermediary: { name: string } | null
 }
 
-// Le client de la mission, à défaut son intermédiaire (même règle que `missionClientIdOf`).
 const missionNameOf = (opportunity: MissionParties): string | null =>
-  (opportunity.client ?? opportunity.intermediary)?.name ?? null
+  missionClientOf(opportunity)?.name ?? null
 
 // `requestTarget` : la cible lue dans la requête du run, seul nom d'un ajout sans fiche ni candidat.
 function targetLabelOf(row: RunTargetNames, requestTarget: string | null): string | null {

@@ -13,7 +13,6 @@ import type { ClientMissionReport } from "@/server/queries/missions"
 
 interface Context {
   clientName: string
-  // Libellé de la phase du CRA, tiré des phases de la mission.
   phaseLabel: string
   onEdit: () => void
 }

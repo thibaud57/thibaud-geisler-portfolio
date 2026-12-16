@@ -23,4 +23,10 @@ describe("servingHeadersOf", () => {
 
     expect(headers["Content-Disposition"]).toBe("inline; filename*=UTF-8''contrat.pdf")
   })
+
+  it("forces the disposition when the route serves the type otherwise than the catalog", () => {
+    const headers = servingHeadersOf("pdf", "cra.pdf", "attachment")
+
+    expect(headers["Content-Disposition"]).toBe("attachment; filename*=UTF-8''cra.pdf")
+  })
 })

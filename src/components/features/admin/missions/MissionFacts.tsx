@@ -31,7 +31,6 @@ function TextValue({ children }: { children: string | null }) {
   return children === null ? <EmptyValue /> : <span className="text-sm">{children}</span>
 }
 
-// Jours par semaine, jours sur site, puis mode de travail, au même style que les autres valeurs.
 function RhythmValue({ rhythm, workMode }: Pick<Props, "rhythm" | "workMode">) {
   const lines = [
     rhythm?.primary ?? null,

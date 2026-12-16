@@ -10,13 +10,13 @@ import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 import {
-  discardMissionFile,
+  discarderOf,
   withStoredMissionFile,
   type MissionFileError,
+  type StoredFileChange,
   type StoredMissionFile,
 } from "./storage"
 
-// Erreurs d'une écriture (création ou modification) ; la suppression y ajoute son refus.
 export type ContractDocumentWriteError =
   { code: "company_not_found" } | { code: "not_found" } | StaleError | MissionFileError
 
@@ -24,7 +24,7 @@ export type ContractDocumentError = ContractDocumentWriteError | { code: "docume
 
 const ORPHAN_EVENT = "contract_document:orphan_file"
 
-const discardFile = (fileKey: string) => discardMissionFile(fileKey, ORPHAN_EVENT)
+const discardFile = discarderOf(ORPHAN_EVENT)
 
 // Une pièce sans fichier (bon de commande de plateforme) n'a rien à déposer.
 function withStoredFile<T, E extends { code: string }>(
@@ -96,7 +96,10 @@ export async function attachContractDocumentFile(
   id: ContractDocumentId,
   file: File,
 ): Promise<
-  DomainResult<true, Extract<ContractDocumentError, { code: "not_found" }> | MissionFileError>
+  DomainResult<
+    StoredFileChange,
+    Extract<ContractDocumentError, { code: "not_found" }> | MissionFileError
+  >
 > {
   // Une pièce déjà disparue ne dépose rien : ni lecture du fichier ni objet écrit.
   const existing = await prisma.contractDocument.findUnique({ where: { id }, select: { id: true } })
@@ -104,9 +107,7 @@ export async function attachContractDocumentFile(
 
   const result = await withStoredMissionFile(file, contractDocumentKey, ORPHAN_EVENT, (stored) =>
     prisma.$transaction(
-      async (
-        tx,
-      ): Promise<DomainResult<{ previousFileKey: string | null }, { code: "not_found" }>> => {
+      async (tx): Promise<DomainResult<StoredFileChange, { code: "not_found" }>> => {
         await lockRow(tx, "ContractDocument", id)
         const current = await tx.contractDocument.findUnique({
           where: { id },
@@ -115,7 +116,7 @@ export async function attachContractDocumentFile(
         if (!current) return fail({ code: "not_found" })
 
         await tx.contractDocument.update({ where: { id }, data: stored })
-        return ok({ previousFileKey: current.fileKey })
+        return ok({ fileKey: stored.fileKey, previousFileKey: current.fileKey })
       },
     ),
   )
@@ -124,7 +125,7 @@ export async function attachContractDocumentFile(
   // Après le commit seulement : un remplacement annulé garde son ancien fichier.
   const { previousFileKey } = result.value
   if (previousFileKey !== null) await discardFile(previousFileKey)
-  return ok(true)
+  return result
 }
 
 export async function deleteContractDocument(

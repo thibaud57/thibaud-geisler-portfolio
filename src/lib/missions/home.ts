@@ -136,7 +136,7 @@ function eventsOf(mission: HomeMission, color: string): MissionEvent[] {
   return [...sent, ...toSend, ...phaseEnds]
 }
 
-// Couleur de la mission en alternance, comme la maquette : deux missions voisines se distinguent dans une même case.
+// Couleur en alternance : deux missions voisines se distinguent dans une même case.
 export function missionAgendaEvents(missions: readonly HomeMission[]): MissionEvent[] {
   return missions.flatMap((mission, index) =>
     eventsOf(mission, index % 2 === 0 ? "var(--color-primary)" : "var(--color-info)"),

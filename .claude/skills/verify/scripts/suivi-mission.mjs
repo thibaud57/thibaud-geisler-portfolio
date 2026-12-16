@@ -1,8 +1,6 @@
-// Parcours de l'écran « Suivi mission » : un client actif (mission acceptée avec une phase qui couvre aujourd'hui, apportée
-// par une ESN) s'ouvre depuis le menu. On y crée une phase avec un bon de commande non signé déposé en PDF, on ajoute sa
-// date de signature depuis le formulaire de la phase, on ouvre le fichier depuis la card Pièces, on essaie de supprimer la
-// pièce pointée, puis on supprime la phase et la pièce (et son objet du bucket R2 de dev). Le lien depuis l'opportunité
-// acceptée mène à la page du client. L'accueil montre la carte de la mission et le CRA du mois à envoyer dans l'agenda.
+// Parcours de l'écran « Suivi mission » d'un client actif (mission apportée par une ESN) : phase avec bon de commande non
+// signé déposé en PDF, date de signature, ouverture du fichier, refus de supprimer la pièce pointée, puis suppression de la
+// phase et de la pièce (et de son objet R2 de dev). Vérifie aussi le lien depuis l'opportunité et la carte de l'accueil.
 // Tout porte le préfixe du passage.
 
 import {
@@ -54,7 +52,6 @@ async function confirmDelete() {
   await page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
 }
 
-// Supprime la pièce du passage par la card Pièces, jusqu'au toast de confirmation
 async function deleteDocument() {
   await documentRow().getByRole("button", { name: /^Supprimer/ }).click()
   await confirmDelete()

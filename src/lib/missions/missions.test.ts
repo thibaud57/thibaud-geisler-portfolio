@@ -151,7 +151,7 @@ describe("missionPeriod", () => {
       phases: [],
     })
 
-    expect(result).toEqual(period("2026-01-01", "2026-04-01"))
+    expect(result).toEqual(period("2026-01-01", "2026-03-31"))
   })
 
   it("has no period without phase nor duration", () => {

@@ -1,10 +1,13 @@
 import { z } from "zod"
 
 import { missionPhaseIdField, personIdSchema } from "@/lib/ids"
-import { optionalDateField, optionalTextField, requiredHalfDaysField } from "@/lib/schemas/fields"
+import {
+  MAX_WORKED_DAYS,
+  optionalDateField,
+  optionalTextField,
+  requiredHalfDaysField,
+} from "@/lib/schemas/fields"
 import { START_MONTH_PATTERN, startMonthToDate } from "@/lib/schemas/opportunity"
-
-const MAX_WORKED_DAYS = 31
 
 export const activityReportInputSchema = z.object({
   month: z
@@ -29,10 +32,5 @@ export const activityReportFormSchema = activityReportInputSchema.extend({
   recipientIds: z.array(personIdSchema),
 })
 
-export const activityReportRecipientsFormSchema = activityReportFormSchema.pick({
-  recipientIds: true,
-})
-
 export type ActivityReportInput = z.infer<typeof activityReportInputSchema>
 export type ActivityReportFormInput = z.infer<typeof activityReportFormSchema>
-export type ActivityReportRecipientsFormInput = z.infer<typeof activityReportRecipientsFormSchema>

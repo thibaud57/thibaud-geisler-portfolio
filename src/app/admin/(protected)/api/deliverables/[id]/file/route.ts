@@ -1,4 +1,4 @@
-import { GetObjectCommand, NoSuchKey } from "@aws-sdk/client-s3"
+import { NoSuchKey } from "@aws-sdk/client-s3"
 
 import { MAX_REQUEST_BODY_BYTES } from "@/lib/file-limits"
 import { extensionIn } from "@/lib/file-types"
@@ -6,8 +6,8 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { workstreamDeliverableIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
-import { adminR2, R2_ADMIN_BUCKET } from "@/lib/r2"
 import { invalidateMissionCaches } from "@/server/actions/_support/mission-caches"
+import { getAssetObject } from "@/server/assets/buckets"
 import { servingHeadersOf } from "@/server/file-serving"
 import { attachDeliverableFile } from "@/server/missions/workstream-deliverables"
 import { findDeliverableFileForAdmin } from "@/server/queries/workstreams"
@@ -20,10 +20,7 @@ const refusal = (code: string, status: number): Response => Response.json({ code
 
 const notFound = (): Response => refusal("not_found", 404)
 
-/**
- * Dépose le fichier d'un livrable. Hors du matcher de `src/proxy.ts`, qui sinon mettrait le corps en tampon
- * en mémoire : la route vérifie elle-même la session.
- */
+/** Hors du matcher de `src/proxy.ts` (qui mettrait le corps en tampon) : la route vérifie elle-même la session. */
 export async function POST(request: Request, { params }: Context): Promise<Response> {
   await getCurrentUser()
 
@@ -73,9 +70,7 @@ export async function GET(_request: Request, { params }: Context): Promise<Respo
   if (extension === null) throw new Error(`Livrable ${id.data} : extension inconnue dans sa clé`)
 
   try {
-    const object = await adminR2.send(
-      new GetObjectCommand({ Bucket: R2_ADMIN_BUCKET, Key: stored.fileKey }),
-    )
+    const object = await getAssetObject(stored.fileKey)
     if (!object.Body) return missingObject()
 
     return new Response(object.Body.transformToWebStream(), {

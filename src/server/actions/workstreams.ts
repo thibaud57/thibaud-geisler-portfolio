@@ -7,13 +7,12 @@ import { zonedToday } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema, workstreamIdSchema, type WorkstreamId } from "@/lib/ids"
-import { prisma } from "@/lib/prisma"
 import {
   workstreamInputSchema,
   workstreamStatusChangeSchema,
   type WorkstreamInput,
 } from "@/lib/schemas/workstream"
-import { optionalStringField, rowExists, stringField, stringValues } from "@/lib/server-utils"
+import { optionalStringField, stringField, stringValues } from "@/lib/server-utils"
 import { linkWorkstreams, unlinkWorkstreams } from "@/server/missions/workstream-links"
 import {
   createWorkstream,
@@ -22,7 +21,7 @@ import {
   updateWorkstream,
   type WorkstreamWriteError,
 } from "@/server/missions/workstreams"
-import { ok, type DomainResult } from "@/server/result"
+import { ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
 import { withFormVersion } from "./_support/record-version"
@@ -195,15 +194,14 @@ export async function setWorkstreamStatusAction(
 export async function deleteWorkstreamAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = workstreamIdSchema.safeParse(id)
-
-  return deleteEntity<DeleteState>({
+  return deleteEntity<DeleteState, WorkstreamId, NotFound>({
+    ...deleteResult(invalidateMissionCaches),
     actionName: "deleteWorkstream",
     events: { success: "workstream:deleted", failure: "workstream:delete_failed" },
-    successLogFields: { id },
-    exists: () => rowExists(prisma.workstream, { id }),
-    destroy: () => (parsedId.success ? deleteWorkstream(parsedId.data) : Promise.resolve(ok(true))),
-    ...deleteResult(invalidateMissionCaches),
+    rawId: id,
+    idSchema: workstreamIdSchema,
+    successLogFields: (workstreamId) => ({ id: workstreamId }),
+    run: deleteWorkstream,
   })
 }
 

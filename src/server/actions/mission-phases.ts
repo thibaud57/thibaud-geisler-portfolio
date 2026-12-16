@@ -16,7 +16,7 @@ import {
 } from "@/server/missions/phase-with-document"
 import type { DomainResult } from "@/server/result"
 
-import { invalidateActiveClientCaches } from "./_support/mission-caches"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -73,7 +73,7 @@ function toFormInput(values: PhaseFormValues): unknown {
   }
 }
 
-// Chemin d'une erreur du schéma imbriqué : `phase.<champ>` et `document.fields.<champ>` portent le nom du champ du formulaire, le reste du bloc revient sur `document`.
+// `phase.<champ>` et `document.fields.<champ>` portent le nom du champ du formulaire, le reste du bloc revient sur `document`.
 function validationErrors(values: PhaseFormValues): Partial<Record<PhaseFormField, string[]>> {
   const issues = phaseFormSchema.safeParse(toFormInput(values)).error?.issues ?? []
   const grouped = Object.groupBy(issues, ({ path }) =>
@@ -158,13 +158,13 @@ function savePhase(
       input: toFormInput(values),
       persist,
       successLogFields: (_data, written) => ({ id: written.id }),
-      invalidateCaches: invalidateActiveClientCaches,
-      // Tout refus de la phase invalide : la pièce existante a pu être modifiée avant, et le formulaire rouvert garderait sa version périmée.
+      invalidateCaches: revalidateAdminPages,
+      // Tout refus invalide : la pièce existante a pu être modifiée avant, le formulaire rouvert garderait sa version périmée.
       onDomainError: (error) => ({ ...mapDomainError(error, values, notFound), invalidate: true }),
       ...handlers,
-      // `stale` passe par `onStale`, qui n'invalide pas : la pièce existante a pu être mise à jour avant que la phase soit refusée.
+      // `stale` passe par `onStale`, qui n'invalide pas : même raison que ci-dessus.
       onStale: () => {
-        invalidateActiveClientCaches()
+        revalidateAdminPages()
         return handlers.onStale()
       },
       onValidationError: () => ({
@@ -188,7 +188,7 @@ export async function createMissionPhaseAction(
     opportunityIdSchema,
     rawOpportunityId,
     () => mapDomainError({ code: "not_found" }, collectValues(formData), "opportunity_not_found"),
-    invalidateActiveClientCaches,
+    revalidateAdminPages,
   )
   if (!parsedId.ok) return parsedId.state
   const target: PhaseTarget = { kind: "create", opportunityId: parsedId.id }
@@ -214,7 +214,7 @@ export async function updateMissionPhaseAction(
     missionPhaseIdSchema,
     id,
     () => mapDomainError({ code: "not_found" }, collectValues(formData), "mission_phase_not_found"),
-    invalidateActiveClientCaches,
+    revalidateAdminPages,
   )
   if (!parsedId.ok) return parsedId.state
   const phaseId = parsedId.id
@@ -248,7 +248,7 @@ export async function deleteMissionPhaseAction(
     successLogFields: (phaseId) => ({ id: phaseId }),
     run: deleteMissionPhase,
     refuse: () => ({ ok: false, message: "has_activity_reports" }),
-    invalidateCaches: invalidateActiveClientCaches,
+    invalidateCaches: revalidateAdminPages,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),
   })

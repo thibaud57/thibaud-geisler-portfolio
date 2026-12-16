@@ -21,7 +21,7 @@ import {
   findWorkstreamItemsForAdmin,
 } from "@/server/queries/workstreams"
 
-import { revalidateMissionPages } from "../invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { openPointView } from "../views"
 import { itemErrorMessage } from "../item-errors"
@@ -146,7 +146,7 @@ export const workstreamOpenPointEntity = defineEntity({
       texts: WRITES.create,
       logContext: { workstreamId },
       errorMessage: (error) => itemErrorMessage(error, "open point"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -166,7 +166,7 @@ export const workstreamOpenPointEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: (error) => itemErrorMessage(error, "open point"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -184,6 +184,6 @@ export const workstreamOpenPointEntity = defineEntity({
       run: () => deleteOpenPoint(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
     }),
 })

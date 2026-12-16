@@ -3,16 +3,19 @@
 import { useCallback, useState } from "react"
 import { CalendarRange } from "lucide-react"
 
-import { TableCard, type TableCardColumn } from "@/components/features/admin/detail/TableCard"
+import {
+  rowActionsColumn,
+  TableCard,
+  type TableCardColumn,
+} from "@/components/features/admin/detail/TableCard"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
+import { enumBadge } from "@/components/features/admin/display/badges"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
-import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { DeletePhaseDialog } from "@/components/features/admin/missions/DeletePhaseDialog"
 import { buildPhaseDetail } from "@/components/features/admin/missions/phase-detail"
 import { PhaseFormDialog } from "@/components/features/admin/missions/PhaseFormDialog"
 import { StackedCell } from "@/components/features/admin/table/StackedCell"
-import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { formatEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import type { CompanyId, OpportunityId } from "@/lib/ids"
@@ -139,26 +142,14 @@ export function PhasesCard({
       key: "status",
       header: LABELS.status,
       width: WIDTHS.status,
-      cell: (phase) => (
-        <EnumBadge
-          label={PHASE_STATUS_LABELS[phase.status]}
-          icon={PHASE_STATUS_ICONS[phase.status]}
-        />
-      ),
+      cell: (phase) => enumBadge(phase.status, PHASE_STATUS_LABELS, PHASE_STATUS_ICONS),
     },
-    {
-      key: "actions",
-      header: LABELS.actions,
-      width: ACTIONS_COLUMN_WIDTH,
-      align: "end",
-      rowActions: true,
-      cell: (phase) => (
-        <span className="inline-flex">
-          <PhaseFormDialog phase={phase} {...formProps} />
-          <DeletePhaseDialog phase={phase} />
-        </span>
-      ),
-    },
+    rowActionsColumn((phase) => (
+      <>
+        <PhaseFormDialog phase={phase} {...formProps} />
+        <DeletePhaseDialog phase={phase} />
+      </>
+    )),
   ]
 
   return (

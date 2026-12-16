@@ -38,6 +38,14 @@ describe("markdownToPdfBlocks", () => {
     ])
   })
 
+  it("keeps the text of a link whose address is not a web address", () => {
+    const blocks = markdownToPdfBlocks("Voir [le détail](javascript:alert(1))")
+
+    expect(blocks).toEqual([
+      { kind: "paragraph", inlines: [{ text: "Voir " }, { text: "le détail" }] },
+    ])
+  })
+
   it("converts italic text", () => {
     const blocks = markdownToPdfBlocks("Livré *en avance*")
 

@@ -1,4 +1,3 @@
-import { DeleteObjectCommand } from "@aws-sdk/client-s3"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 
@@ -23,16 +22,15 @@ import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
 import { adminR2 } from "@/lib/r2"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
-import { jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
+import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
 import {
-  companyIdOf,
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
-  seedAcceptedOpportunity,
   seedActivityReport,
   seedActivityReportDocument,
-  seedCompany,
+  seedClientMission,
+  seedCompanyId,
   seedContractDocument,
   seedMissionPhase,
   seedOpportunity,
@@ -40,6 +38,7 @@ import {
   seedWorkstream,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
+import { deletedKeys } from "@/testing/upload"
 
 import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 
@@ -57,18 +56,15 @@ beforeEach(async () => {
 
 // Acme cliente via Globex, avec une phase BDC T1 de janvier à mars 2027, et Initech en process.
 async function seedMission() {
-  const acme = await seedCompany({ slug: "acme", name: "Acme" })
-  const globex = await seedCompany({ slug: "globex", name: "Globex" })
-  const initech = await seedCompany({ slug: "initech", name: "Initech" })
-  const globexId = companyIdOf(globex)
-  const missionId = await seedAcceptedOpportunity({
-    clientId: acme.id,
-    intermediaryId: globex.id,
-    title: "Plateforme data",
-  })
+  const {
+    acme,
+    globex: globexId,
+    opportunityId: missionId,
+  } = await seedClientMission({ title: "Plateforme data" })
+  const initech = await seedCompanyId({ slug: "initech", name: "Initech" })
   const phaseId = await seedMissionPhase(missionId, globexId)
   const initechOpportunityId = await seedOpportunity({
-    clientId: initech.id,
+    clientId: initech,
     status: "EN_PROCESS",
     title: "Refonte du site",
   })
@@ -216,7 +212,7 @@ describe("activity reports", () => {
     const { acme, missionId, phaseId } = await seedMission()
     const reportId = await seedActivityReport(missionId, phaseId)
     const contact = await seedPerson(
-      { name: "Jane Doe", companyId: acme.id },
+      { name: "Jane Doe", companyId: acme },
       { lead: false, contact: true },
     )
 
@@ -297,7 +293,7 @@ describe("activity reports", () => {
       sentAt: isoDayToDate("2027-02-02"),
     })
     const contact = await seedPerson(
-      { name: "Jane Doe", companyId: acme.id },
+      { name: "Jane Doe", companyId: acme },
       { lead: false, contact: true },
     )
 
@@ -496,12 +492,12 @@ describe("workstreams", () => {
   })
 })
 
-describe("workstream items", () => {
-  async function seedWorkstreamOfMission() {
-    const mission = await seedMission()
-    return { ...mission, workstreamId: await seedWorkstream(mission.missionId) }
-  }
+async function seedWorkstreamOfMission() {
+  const mission = await seedMission()
+  return { ...mission, workstreamId: await seedWorkstream(mission.missionId) }
+}
 
+describe("workstream items", () => {
   it("checks then unchecks a task", async () => {
     const { workstreamId } = await seedWorkstreamOfMission()
     const created = await call("missions_create", {
@@ -678,20 +674,6 @@ describe("workstream items", () => {
 })
 
 describe("missions_delete", () => {
-  const deleteArgs = (entity: string, id: string, label: string) => ({ entity, id, label })
-
-  const deletedKeys = () =>
-    vi
-      .mocked(adminR2.send)
-      .mock.calls.flatMap(([command]) =>
-        command instanceof DeleteObjectCommand ? [command.input.Key] : [],
-      )
-
-  async function seedWorkstreamOfMission() {
-    const mission = await seedMission()
-    return { ...mission, workstreamId: await seedWorkstream(mission.missionId) }
-  }
-
   it("does not offer to delete a mission", async () => {
     const { tools } = await client().listTools()
 

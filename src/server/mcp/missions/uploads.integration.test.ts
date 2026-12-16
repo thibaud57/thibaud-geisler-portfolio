@@ -18,12 +18,10 @@ import { revalidatePath } from "next/cache"
 
 import { adminR2 } from "@/lib/r2"
 import {
-  companyIdOf,
   prisma,
   resetDatabase,
-  seedAcceptedOpportunity,
   seedActivityReport,
-  seedCompany,
+  seedClientMission,
   seedCompanyTool,
   seedContractDocument,
   seedMissionPhase,
@@ -49,13 +47,10 @@ const png = async () => ({ bytes: await imageOf("png", 64), extension: "png" as 
 
 // Acme cliente via Globex, un livrable, une pièce de Globex et un CRA dont le client attend « Tempo ».
 async function seedFixture() {
-  const acme = await seedCompany({ slug: "acme", name: "Acme" })
-  const globex = await seedCompany({ slug: "globex", name: "Globex" })
-  const globexId = companyIdOf(globex)
-  const missionId = await seedAcceptedOpportunity({ clientId: acme.id, intermediaryId: globex.id })
+  const { acme, globex: globexId, opportunityId: missionId } = await seedClientMission()
   const phaseId = await seedMissionPhase(missionId, globexId)
   const reportId = await seedActivityReport(missionId, phaseId)
-  const toolId = await seedCompanyTool(acme.id, "Tempo")
+  const toolId = await seedCompanyTool(acme, "Tempo")
   const workstreamId = await seedWorkstream(missionId)
   const deliverableId = await seedWorkstreamDeliverable(workstreamId, {
     label: "Dossier d'architecture",

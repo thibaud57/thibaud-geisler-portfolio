@@ -1,6 +1,6 @@
 import type { WorkstreamStatus } from "@/generated/prisma/client"
 import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
-import { MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TOO_LARGE_MESSAGE } from "@/lib/file-limits"
 import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { compareWorkstreams, type taskProgress } from "@/lib/missions/workstreams"
 import { safeExternalUrl } from "@/lib/url"
@@ -52,7 +52,7 @@ export function deliverableUploadMessage(refusal: { status: number; code: string
   if (refusal.status === 401) return "Session expirée : reconnectez-vous."
   if (refusal.status === 404) return "Ce livrable n'existe plus."
   if (refusal.status === 400 && refusal.code === "file_too_large") {
-    return `Fichier trop lourd : ${MAX_FILE_MEBIBYTES} Mo au plus.`
+    return FILE_TOO_LARGE_MESSAGE
   }
   if (refusal.status === 400 && refusal.code === "file_type_not_allowed") {
     return "Format refusé : PDF, Office, CSV, texte ou image."

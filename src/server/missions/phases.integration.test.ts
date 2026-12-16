@@ -10,6 +10,7 @@ import {
   resetDatabase,
   seedAcceptedOpportunity,
   seedActivityReport,
+  seedClientMission,
   seedCompany,
   seedContractDocument,
   seedMissionPhase,
@@ -41,15 +42,8 @@ const storedVersion = (id: string) => storedRecordVersion(storedPhase(id))
 
 // Acme cliente, Globex intermédiaire et cocontractant.
 async function seedMission(status: "ACCEPTEE" | "PROPOSEE" = "ACCEPTEE") {
-  const acme = await seedCompany()
-  const globex = await seedCompany({ slug: "globex", name: "Globex" })
-  const contractorId = companyIdOf(globex)
-  const opportunityId = await seedAcceptedOpportunity({
-    status,
-    clientId: acme.id,
-    intermediaryId: globex.id,
-  })
-  return { opportunityId, contractorId }
+  const { globex, opportunityId } = await seedClientMission({ status })
+  return { opportunityId, contractorId: globex }
 }
 
 beforeEach(() => resetDatabase(MISSION_TEST_TABLES))

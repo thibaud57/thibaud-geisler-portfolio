@@ -108,14 +108,11 @@ describe("setTaskDone", () => {
     )
   })
 
-  it("refuses a missing task", async () => {
-    const result = await setTaskDone(workstreamTaskIdSchema.parse("missing"), true, new Date())
-
-    expect(result).toEqual({ ok: false, error: { code: "not_found" } })
-  })
-
-  it("refuses a missing task when unchecking", async () => {
-    const result = await setTaskDone(workstreamTaskIdSchema.parse("missing"), false, new Date())
+  it.each([
+    ["checking", true],
+    ["unchecking", false],
+  ] as const)("refuses a missing task when %s", async (_label, done) => {
+    const result = await setTaskDone(workstreamTaskIdSchema.parse("missing"), done, new Date())
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
   })

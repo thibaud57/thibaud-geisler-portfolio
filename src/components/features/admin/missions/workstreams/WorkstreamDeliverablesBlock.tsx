@@ -10,6 +10,7 @@ import { FileInput } from "@/components/features/admin/missions/FileInput"
 import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
 import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
 import {
+  AddGroupedItemForm,
   EditableRow,
   InlineForm,
   ITEM_ROW_CLASS,
@@ -30,7 +31,7 @@ import { FormField } from "@/components/ui/form-field"
 import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { GENERIC_ERROR_TOAST, WORKSTREAM_GONE_TOAST } from "@/lib/admin/toasts"
+import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
 import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
@@ -49,6 +50,7 @@ import {
   addDeliverableAction,
   advanceDeliverableAction,
   deleteDeliverableAction,
+  setDeliverableStatusAction,
   updateDeliverableAction,
 } from "@/server/actions/workstream-items"
 import {
@@ -94,7 +96,18 @@ export function WorkstreamDeliverablesBlock({ workstreamId, groups, deliverableG
           </ul>
         </div>
       ))}
-      <AddDeliverableForm workstreamId={workstreamId} groups={groups} />
+      <AddGroupedItemForm
+        workstreamId={workstreamId}
+        groups={groups}
+        action={addDeliverableAction}
+        initialState={initialDeliverableFormState}
+        copy={{
+          ariaLabel: "Nouveau livrable",
+          placeholder: "Ajouter un livrable, Entrée pour valider",
+          submitLabel: "Ajouter le livrable",
+          saved: "Livrable ajouté",
+        }}
+      />
     </div>
   )
 }
@@ -153,51 +166,42 @@ function DeliverableItem({
 
   function togglePause() {
     startChange(async () => {
-      // Sans genre d'emplacement, la modification laisse l'emplacement en place, fichier compris.
-      const formData = new FormData()
-      formData.set("label", deliverable.label)
-      formData.set("group", deliverable.group ?? "")
-      formData.set("status", paused ? "EN_COURS" : "EN_PAUSE")
-      const result = await updateDeliverableAction(
+      const result = await setDeliverableStatusAction(
         deliverable.id,
-        initialDeliverableFormState,
-        formData,
+        paused ? "EN_COURS" : "EN_PAUSE",
       ).catch(() => null)
       if (result?.ok) toast.success(paused ? "Livrable repris" : "Livrable mis en pause")
-      else {
-        toast.error(
-          DELIVERABLE_CHANGE_ERROR_TOASTS[
-            result?.message === "deliverable_not_found" ? "deliverable_not_found" : "unknown_error"
-          ],
-        )
-      }
+      else toast.error(DELIVERABLE_CHANGE_ERROR_TOASTS[result?.message ?? "unknown_error"])
     })
   }
 
   async function upload(file: File) {
     setUploading(true)
-    try {
-      const body = new FormData()
-      body.set("file", file)
-      const response = await fetch(fileUrl(deliverable.id), { method: "POST", body })
-      if (response.ok) {
-        toast.success("Fichier déposé")
-        router.refresh()
-      } else {
-        const payload: unknown = await response.json().catch(() => null)
-        const refusal = uploadRefusalSchema.safeParse(payload)
-        toast.error(
-          deliverableUploadMessage({
-            status: response.status,
-            code: refusal.success ? refusal.data.code : null,
-          }),
-        )
-      }
-    } catch {
-      // Réseau coupé en cours d'envoi : le livrable garde son emplacement précédent.
+    const body = new FormData()
+    body.set("file", file)
+    // Réseau coupé en cours d'envoi (`fetch` rejette en `TypeError`) : le livrable garde son emplacement précédent.
+    const response = await fetch(fileUrl(deliverable.id), { method: "POST", body })
+      .catch((err: unknown) => {
+        if (err instanceof TypeError) return null
+        throw err
+      })
+      .finally(() => {
+        setUploading(false)
+      })
+    if (response === null) {
       toast.error(GENERIC_ERROR_TOAST)
-    } finally {
-      setUploading(false)
+    } else if (response.ok) {
+      toast.success("Fichier déposé")
+      router.refresh()
+    } else {
+      const payload: unknown = await response.json().catch(() => null)
+      const refusal = uploadRefusalSchema.safeParse(payload)
+      toast.error(
+        deliverableUploadMessage({
+          status: response.status,
+          code: refusal.success ? refusal.data.code : null,
+        }),
+      )
     }
   }
 
@@ -502,54 +506,5 @@ function EditDeliverableForm({
         </FormField>
       </div>
     </InlineForm>
-  )
-}
-
-function AddDeliverableForm({
-  workstreamId,
-  groups,
-}: {
-  workstreamId: WorkstreamId
-  groups: readonly string[]
-}) {
-  const formId = useId()
-  const [state, formAction, pending] = useActionState(
-    addDeliverableAction.bind(null, workstreamId),
-    initialDeliverableFormState,
-  )
-  const handleSubmit = useFormActionSubmit(formAction)
-  // Contrôlé : sans reset du formulaire, le libellé ne se vide qu'une fois le livrable enregistré.
-  const [label, setLabel] = useState("")
-
-  useSaveFeedback(state, {
-    saved: "Livrable ajouté",
-    onSaved: () => {
-      setLabel("")
-    },
-    gone: { code: "workstream_not_found", toast: WORKSTREAM_GONE_TOAST },
-  })
-
-  return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-2 sm:grid-cols-2">
-      <FieldInput
-        id={`${formId}-label`}
-        name="label"
-        aria-label="Nouveau livrable"
-        value={label}
-        onChange={(event) => {
-          setLabel(event.target.value)
-        }}
-        placeholder="Ajouter un livrable, Entrée pour valider"
-        autoComplete="off"
-        errors={state.errors.label}
-      />
-      <FormField id={`${formId}-group`} errors={state.errors.group}>
-        <GroupField id={`${formId}-group`} name="group" groups={groups} />
-      </FormField>
-      {/* Deux champs texte : sans bouton d'envoi, Entrée ne soumettrait pas le formulaire. */}
-      <button type="submit" tabIndex={-1} className="sr-only" disabled={pending}>
-        Ajouter le livrable
-      </button>
-    </form>
   )
 }

@@ -53,7 +53,6 @@ export function useLaunchJob(launchKeys: IdempotencyKeys) {
   )
 }
 
-/** Lancement depuis un bouton de job, désactivé le temps de la demande. */
 export function useJobButtonLaunch(job: CrmJob, target: string | null) {
   // Une clé par demande, gardée jusqu'à son succès : un délai dépassé rejoue le même run au prochain clic.
   const [launchKeys] = useState(createIdempotencyKeys)

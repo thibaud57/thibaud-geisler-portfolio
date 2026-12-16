@@ -16,7 +16,10 @@ import { ArrowDown, ArrowUp, ChevronsUpDown, Columns3 } from "lucide-react"
 import { toast } from "sonner"
 
 import { ORDER_COLUMN_WIDTH } from "@/lib/admin/table-widths"
-import { clickableRowProps } from "@/components/features/admin/table/clickable-row"
+import {
+  clickableRowProps,
+  ROW_ACTIONS_ATTRIBUTE,
+} from "@/components/features/admin/table/clickable-row"
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
@@ -569,6 +572,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
         {visibleColumns.map((column, index) => (
           <TableCell
             key={column.key}
+            {...{ [ROW_ACTIONS_ATTRIBUTE]: column.rowActions ? "" : undefined }}
             style={stickyStyle(index)}
             className={cn(
               column.align === "right" && "text-right",

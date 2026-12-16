@@ -24,16 +24,13 @@ import {
 } from "@/server/mcp/upload/targets"
 import { depositActivityReportDocument } from "@/server/missions/activity-report-documents"
 import { attachContractDocumentFile } from "@/server/missions/contract-documents"
-import type { MissionFileError } from "@/server/missions/storage"
+import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
 import { attachDeliverableFile } from "@/server/missions/workstream-deliverables"
 import { findContractDocumentForAdmin, findMissionReportForAdmin } from "@/server/queries/missions"
-import {
-  findDeliverableFileForAdmin,
-  findWorkstreamItemForAdmin,
-} from "@/server/queries/workstreams"
+import { findWorkstreamItemForAdmin } from "@/server/queries/workstreams"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { revalidateMissionPages } from "./invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 
 const EXTENSIONS = [...IMAGE_UPLOAD_EXTENSIONS, "pdf"] as const satisfies readonly UploadExtension[]
 
@@ -160,22 +157,19 @@ function rejection(error: { code: "not_found" } | MissionFileError): UploadStore
   }
 }
 
-// `previous` : la clé qu'un remplacement retire, lue avant le dépôt ; elle n'est rendue que si le fichier a changé.
-function stored(
-  key: string,
-  previous: string | null,
-): DomainResult<StoredUpload, UploadStoreError> {
-  revalidateMissionPages()
+// La clé retirée par un remplacement n'est rendue que si le fichier a changé.
+function stored({
+  fileKey,
+  previousFileKey,
+}: StoredFileChange): DomainResult<StoredUpload, UploadStoreError> {
+  revalidateAdminPages()
   return ok({
-    key,
+    key: fileKey,
     path: null,
-    cascade: fileCascade(previous === null || previous === key ? [] : [previous]),
+    cascade: fileCascade(
+      previousFileKey === null || previousFileKey === fileKey ? [] : [previousFileKey],
+    ),
   })
-}
-
-const keyOrThrow = (key: string | null | undefined): string => {
-  if (key === null || key === undefined) throw new Error("The stored file has no key")
-  return key
 }
 
 export const missionsUploads: DomainUploads = {
@@ -196,14 +190,12 @@ export const missionsUploads: DomainUploads = {
         const item = await findWorkstreamItemForAdmin("workstream-deliverable", resolution.id)
         if (item === null) return fail({ code: "target_gone" })
 
-        const previous = (await findDeliverableFileForAdmin(resolution.id))?.fileKey ?? null
         const attached = await attachDeliverableFile(
           resolution.id,
           fileOf(fileNameOf(item.label, extension), bytes),
         )
         if (!attached.ok) return fail(rejection(attached.error))
-        const current = await findDeliverableFileForAdmin(resolution.id)
-        return stored(keyOrThrow(current?.fileKey), previous)
+        return stored(attached.value)
       }
       case "document": {
         const document = await findContractDocumentForAdmin(resolution.id)
@@ -214,8 +206,7 @@ export const missionsUploads: DomainUploads = {
           fileOf(fileNameOf(contractDocumentLabel(document), extension), bytes),
         )
         if (!attached.ok) return fail(rejection(attached.error))
-        const current = await findContractDocumentForAdmin(resolution.id)
-        return stored(keyOrThrow(current?.fileKey), document.fileKey)
+        return stored(attached.value)
       }
       case "report-document": {
         const report = await findMissionReportForAdmin(resolution.id, new Date())
@@ -225,7 +216,6 @@ export const missionsUploads: DomainUploads = {
         if ("message" in named) return fail({ code: "target_gone" })
 
         const { tool } = named
-        const previous = report.documents.find((document) => document.toolId === tool.id)
         const deposited = await depositActivityReportDocument(
           resolution.id,
           tool.id,
@@ -239,9 +229,7 @@ export const missionsUploads: DomainUploads = {
               : rejection(error),
           )
         }
-        const after = await findMissionReportForAdmin(resolution.id, new Date())
-        const document = after?.documents.find((candidate) => candidate.id === deposited.value.id)
-        return stored(keyOrThrow(document?.fileKey), previous?.fileKey ?? null)
+        return stored(deposited.value)
       }
       default:
         return assertNever(resolution)

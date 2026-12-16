@@ -101,10 +101,7 @@ const ooxmlParts = (format: keyof typeof MAIN_PARTS): readonly ZipEntry[] => {
   ]
 }
 
-/**
- * Document Office minimal : un ZIP dont `[Content_Types].xml` déclare la partie principale de son format.
- * Avec `size`, une entrée de remplissage non compressée porte le fichier à cette taille exacte.
- */
+/** Document Office minimal ; avec `size`, une entrée de remplissage non compressée porte le fichier à cette taille exacte. */
 export function ooxmlOf(format: keyof typeof MAIN_PARTS, size?: number): Bytes {
   const parts = ooxmlParts(format)
   if (size === undefined) return zipOf(parts)

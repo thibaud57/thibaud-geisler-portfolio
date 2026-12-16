@@ -1,27 +1,20 @@
 "use server"
 
 import "server-only"
-import { DeleteObjectCommand, HeadObjectCommand, NotFound, type S3Client } from "@aws-sdk/client-s3"
+import { HeadObjectCommand, NotFound, type S3Client } from "@aws-sdk/client-s3"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { prisma } from "@/lib/prisma"
 import { buildAssetKey, isHardcodedAssetKey, isOverwritableAssetKey } from "@/lib/asset-keys"
 import { mimeOf } from "@/lib/file-types"
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
-import { putAsset, resolveBucket } from "@/server/assets/buckets"
+import { deleteAssetObject, putAsset, resolveBucket } from "@/server/assets/buckets"
 import { validateAssetPath } from "@/server/assets/serve-asset"
 import { checkDeposit, depositSizeError } from "@/server/file-proof"
-import {
-  ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL,
-  COMPANY_LOGO_FIELD,
-  CONTRACT_DOCUMENT_USAGE_LABEL,
-  DELIVERABLE_USAGE_LABEL,
-  PROJECT_ASSET_REFERENCES,
-} from "@/server/queries/assets"
+import { loadAssetReferences, matchAssetUsage } from "@/server/queries/assets"
 
 import { deleteEntity } from "./_support/shared"
 import { type AssetDeleteState, type AssetFormState } from "./assets.types"
@@ -113,41 +106,18 @@ export async function deleteAsset(rawKey: string): Promise<AssetDeleteState> {
 
   const key = validation.joined
 
-  const { client, bucket } = resolveBucket(key)
-
   return deleteEntity<AssetDeleteState>({
     actionName: "deleteAsset",
     events: { success: "asset:deleted", failure: "asset:delete_failed" },
     successLogFields: { key },
     errorLogFields: { key },
     precondition: async () => {
-      const [projects, companies, contractDocument, activityReportDocument, deliverable] =
-        await Promise.all([
-          prisma.project.findMany({
-            where: { OR: PROJECT_ASSET_REFERENCES.map((ref) => ref.whereCondition(key)) },
-            select: { slug: true },
-          }),
-          prisma.company.findMany({ where: { [COMPANY_LOGO_FIELD]: key }, select: { slug: true } }),
-          prisma.contractDocument.findFirst({ where: { fileKey: key }, select: { id: true } }),
-          prisma.activityReportDocument.findFirst({
-            where: { fileKey: key },
-            select: { id: true },
-          }),
-          prisma.workstreamDeliverable.findFirst({ where: { fileKey: key }, select: { id: true } }),
-        ])
-
-      const usedBy = [
-        ...projects.map((p) => p.slug),
-        ...companies.map((c) => c.slug),
-        ...(contractDocument ? [CONTRACT_DOCUMENT_USAGE_LABEL] : []),
-        ...(activityReportDocument ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL] : []),
-        ...(deliverable ? [DELIVERABLE_USAGE_LABEL] : []),
-      ]
+      const usedBy = matchAssetUsage(await loadAssetReferences(), [key]).get(key) ?? []
       return usedBy.length > 0 ? { ok: false, message: "asset_in_use", usedBy } : null
     },
     // La suppression R2 est idempotente et ne lève jamais de P2025 : l'état est toujours « absent ».
     exists: () => Promise.resolve(false),
-    destroy: () => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
+    destroy: () => deleteAssetObject(key),
     invalidateCaches: () => {
       revalidatePath(ADMIN_ASSETS_PATH)
     },

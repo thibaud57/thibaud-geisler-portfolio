@@ -20,7 +20,6 @@ import { fail, ok, type DomainResult } from "@/server/result"
 
 import { lockAcceptedOpportunity, lockOwnedRow, readOwnerOpportunityId } from "./locks"
 
-// Erreurs d'une écriture (création ou modification) ; la suppression y ajoute son refus.
 export type MissionPhaseWriteError =
   | { code: "not_found" }
   | { code: "opportunity_not_accepted" }

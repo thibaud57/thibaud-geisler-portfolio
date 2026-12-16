@@ -15,7 +15,7 @@ import {
   findWorkstreamItemsForAdmin,
 } from "@/server/queries/workstreams"
 
-import { revalidateMissionPages } from "../invalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "../paging"
 import { noteView } from "../views"
 import { itemErrorMessage } from "../item-errors"
@@ -107,7 +107,7 @@ export const workstreamNoteEntity = defineEntity({
       texts: WRITES.create,
       logContext: { workstreamId },
       errorMessage: (error) => itemErrorMessage(error, "note"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -119,7 +119,7 @@ export const workstreamNoteEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: (error) => itemErrorMessage(error, "note"),
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
       ...byId,
     }),
   deleteSchema,
@@ -136,6 +136,6 @@ export const workstreamNoteEntity = defineEntity({
       run: () => deleteNote(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: revalidateMissionPages,
+      invalidate: revalidateAdminPages,
     }),
 })

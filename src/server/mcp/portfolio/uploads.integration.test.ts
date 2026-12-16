@@ -57,7 +57,13 @@ describe("portfolioUploads.store, project cover", () => {
     })
     expect(r2.send).toHaveBeenCalledWith(
       objectMatch({
-        input: { Bucket: "test-bucket", Key: key, ContentType: "image/png", Body: pngBytes() },
+        input: {
+          Bucket: "test-bucket",
+          Key: key,
+          ContentType: "image/png",
+          ContentLength: pngBytes().byteLength,
+          Body: pngBytes(),
+        },
       }),
     )
     expect(revalidateTag).toHaveBeenCalledWith("projects", "max")
@@ -193,6 +199,7 @@ describe("portfolioUploads.store, fixed file", () => {
           Bucket: "test-bucket",
           Key: FIXED_ASSETS["cv-fr"],
           ContentType: "application/pdf",
+          ContentLength: pdfBytes().byteLength,
           Body: pdfBytes(),
         },
       }),

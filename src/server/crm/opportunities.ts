@@ -243,7 +243,7 @@ export interface OpportunityDeleted {
 export type OpportunityDeleteError = NotFound | { code: "has_mission_data" }
 
 // Les entretiens de l'opportunité partent avec elle (cascade) : leurs identifiants sont lus sous le verrou, que la création d'un entretien (sa clé étrangère) attend aussi, donc la liste rendue est celle qui disparaît.
-// Les phases et les CRA de la mission la retiennent : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet.
+// Les phases et les CRA retiennent la mission : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet.
 export function deleteOpportunity(
   id: OpportunityId,
 ): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> {

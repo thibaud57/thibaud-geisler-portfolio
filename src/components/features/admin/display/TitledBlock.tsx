@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils"
 
 interface Props {
   title?: string
-  // Compte discret à côté du titre (« 2 sur 5 »), tenu par l'écran qui connaît les données.
+  // Compte discret à côté du titre (« 2 sur 5 »).
   meta?: string
   // Nombre d'éléments de la grille : la seule règle de disposition de l'admin, deux colonnes dès
   // qu'il y en a plus d'un, vit ici et nulle part ailleurs (docs/DESIGN.md § Mapping Composants).
