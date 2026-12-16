@@ -18,7 +18,7 @@
 - `05` : `missionReportsPath` ;
 - `07` : `MCP_DOMAINS` avec `missions`, entités et outils `missions_*` dont `missions_delete` et `missions_upload` (champs d'écriture dans `fields`, un appel par écriture), `replaceReportSection`.
 
-Et sur le code livré de la Feature 3 « Outils de l'app pour les agents » (08, `docs/superpowers/specs/outils-de-l-app-pour-les-agents/`) : le hook `app-write-guard.py` du dépôt des skills (suppression exigeant le label et l'id dans la proposition, `upload` écriture comme une autre) et son test `tests/hooks/test_app_write_guard.py`.
+Et sur le code livré de la Feature 3 « Outils de l'app pour les agents » (08, `docs/superpowers/specs/outils-de-l-app-pour-les-agents/`) : le hook `app-write-guard.py` du dépôt des skills (suppression exigeant le label et l'id dans la proposition, `upload` écriture comme une autre). Son test a été retiré par le propriétaire le 2026-12-15 : la garde globale n'a pas de test persisté.
 
 Précédents : `docs/superpowers/plans/agents-internes/02-bascule-toolkit-socle.md` et `03-bascule-toolkit-commandes.md`.
 
@@ -293,12 +293,10 @@ Précédents : `docs/superpowers/plans/agents-internes/02-bascule-toolkit-socle.
 - Create: `~/.claude/hooks/PreToolUse/app_write_guard.py`
 - Modify: `~/.claude/settings.json`
 - Delete (dépôt des skills): `.claude/hooks/app-write-guard.py`, son entrée de `.claude/settings.json`
-- Create: `~/.claude/tests/hooks/test_app_write_guard.py` (déplacé du dépôt des skills)
-- Delete (dépôt des skills): `tests/hooks/test_app_write_guard.py`
 - Modify (dépôt des skills): `.claude/CLAUDE.md`
 
 **Interfaces:**
-- Produces : `is_app_write(tool_name: str) -> bool` dans le script : nom `^mcp__([a-z]+)__\1_([a-z_]+)$`, verbe hors `search`, `fetch`, `query`
+- Produces : `is_app_write(tool_name: str) -> bool` dans le script : nom `^mcp__([a-z0-9-]+)__\1_(.+)$`, tout verbe autre que `search`, `fetch` et `query` exacts (garde fermée par défaut : un domaine ou un verbe inattendu est gardé)
 
 - [ ] **Step 1 : écrire le script** : le hook du dépôt des skills tel que la Feature 3 (08) l'a livré, inchangé sauf son entrée (la suppression y exige le label et l'id dans le texte de la proposition acceptée, `upload` y est une écriture comme une autre) :
   - `proposal_answer`, `accepted_since_last_prompt`, `is_typed_prompt`, `is_sourcing_deposit`, `BLOCK_MESSAGE`, `stderr` en UTF-8, code de sortie `2` ;
@@ -306,7 +304,7 @@ Précédents : `docs/superpowers/plans/agents-internes/02-bascule-toolkit-socle.
   - `main` refuse explicitement (code `2`, message qui dit que le transcript est illisible) quand `payload["transcript_path"]` manque ou n'est pas une chaîne, au lieu d'un `KeyError` ;
   - la docstring dit « tout domaine de l'app », sans renvoi au dépôt des skills.
 - [ ] **Step 2 : déclarer le hook** par `Skill[update-config]` dans `~/.claude/settings.json` : `PreToolUse`, matcher `mcp__.*`, commande `python ~/.claude/hooks/PreToolUse/app_write_guard.py` (forme des hooks voisins), `timeout` 30 et `"onFailure": "block"` comme l'entrée du `settings.json` du dépôt des skills (relevé du 2026-12-09)
-- [ ] **Step 3 : déplacer et compléter le test** : `tests/hooks/test_app_write_guard.py` du dépôt des skills vers `~/.claude/tests/hooks/` (chemin du script adapté), puis `uv run --with pytest pytest ~/.claude/tests/hooks/test_app_write_guard.py`, PASS. Les cas qu'il ne couvre pas sont ajoutés (transcript construit dans `tmp_path`, qui ne porte qu'un message tapé). Code `2` et message pour :
+- [ ] **Step 3 : essai jetable de la garde** (décision du propriétaire du 2026-12-15 : aucun test persisté) : un script pytest écrit dans le scratchpad de la session, jamais dans un dépôt, lancé par `uv run --with pytest pytest <scratchpad>/test_app_write_guard.py`, le script de garde en sous-processus sur une entrée JSON et un transcript construits dans `tmp_path`. Code `2` et message pour :
   - `mcp__missions__missions_create` ;
   - `mcp__portfolio__portfolio_update` ;
   - `mcp__crm__crm_fetch_company_logo` ;
@@ -324,13 +322,13 @@ Précédents : `docs/superpowers/plans/agents-internes/02-bascule-toolkit-socle.
   - proposition acceptée depuis le dernier message tapé : `mcp__missions__missions_create` passe, code `0` ; `mcp__missions__missions_delete` passe quand le texte contient le label et l'id de l'appel ;
   - proposition acceptée puis message tapé (correction) : `missions_update` bloqué, code `2` (Review Focus) ;
   - entrée sans `transcript_path` pour `mcp__missions__missions_create` : code `2` et message, sans trace d'exception.
-- [ ] **Step 4 : retirer la garde locale** : script, test et entrée de `.claude/settings.json` du dépôt des skills ; fichier vide de hooks retiré s'il ne porte plus rien
+- [ ] **Step 4 : retirer la garde locale** : script et entrée de `.claude/settings.json` du dépôt des skills ; fichier vide de hooks retiré s'il ne porte plus rien
 - [ ] **Step 5 : `CLAUDE.md`** par `Skill[claude-md-doc]` :
   - standard « Notion-first hors CRM et suivi de mission », renvoi à la rule ;
   - table « Missions & Clients » : `missions-doc`, `/mission-daily-review`, `/mission-daily-wrap`, `/mission-cra`, sans le skill ni la commande du client ; ligne du skill `crm-doc` réduite à ce qui lui reste ;
   - dossier `freelance-toolkit-notion` : la version Notion du suivi de mission jusqu'au gel.
 - [ ] **Step 6 : point de reprise (propriétaire)** :
-  - configuration globale : le commit ne porte que le hook, son test et son entrée de `settings.json`. `git add hooks/PreToolUse/app_write_guard.py tests/hooks/test_app_write_guard.py`, puis `settings.json` sans ses autres modifications en cours (relevé du 2026-12-09 : `model` et `effortLevel`, étrangers à la garde) : soit le propriétaire les commite ou les met de côté avant, soit la session ne stage que le hunk du hook (`git apply --cached` d'un patch limité à ce hunk). `git diff --cached --stat` ne montre que ces trois chemins avant le commit, puis push ;
+  - configuration globale : le commit ne porte que le hook et son entrée de `settings.json`. `git add hooks/PreToolUse/app_write_guard.py`, puis `settings.json` sans ses autres modifications en cours (relevé du 2026-12-09 : `model` et `effortLevel`, étrangers à la garde) : soit le propriétaire les commite ou les met de côté avant, soit la session ne stage que le hunk du hook (`git apply --cached` d'un patch limité à ce hunk). `git diff --cached --stat` ne montre que ces deux chemins avant le commit, puis push ;
   - dépôt des skills : commit, push et PR de `feat/missions-app`, non fusionnée avant l'étape 4 de la Task 12
 
 ---

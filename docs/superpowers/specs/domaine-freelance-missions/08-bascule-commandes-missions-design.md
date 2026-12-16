@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "bascule-commandes-missions"
 goal: "Basculer les commandes de suivi de mission des skills freelance de Notion vers les outils missions_* de l'app, garder toute écriture dans l'app derrière une proposition acceptée et ouvrir le domaine missions aux sessions d'agent-os."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -48,7 +48,7 @@ Exclut :
 
 **Prérequis livré d'une autre feature** (même raison : absent de `depends_on`) :
 
-- `docs/superpowers/specs/outils-de-l-app-pour-les-agents/08-suppression-et-depot-portfolio-design.md` (statut: implemented) : logique du hook du dépôt des skills qui reconnaît un outil de l'app à son nom, exige une Proposition acceptée pour toute écriture, y ajoute le libellé et l'identifiant pour une suppression, et son test `tests/hooks/test_app_write_guard.py`. Ce sub-project les déplace tels quels vers la configuration globale.
+- `docs/superpowers/specs/outils-de-l-app-pour-les-agents/08-suppression-et-depot-portfolio-design.md` (statut: implemented) : logique du hook du dépôt des skills qui reconnaît un outil de l'app à son nom, exige une Proposition acceptée pour toute écriture, y ajoute le libellé et l'identifiant pour une suppression. Ce sub-project le déplace tel quel vers la configuration globale. Son test a été retiré du dépôt des skills par le propriétaire le 2026-12-15 : la garde globale n'a pas de test automatisé.
 
 ## Files touched
 
@@ -82,13 +82,12 @@ Dépôt des skills freelance (chemins relatifs à sa racine) :
 - **À modifier** : `.claude/commands/linkedin-scout.md`, `.claude/commands/linkedin-post.md` (chantiers lus par `missions_*`, plus de constante de base ni de relation `Chantier lié` écrite)
 - **À modifier** : `.claude/skills/linkedin-doc/SKILL.md`, `.claude/skills/linkedin-doc/references/posts-linkedin.json` (`Chantier lié` réservé aux posts passés, plus de renvoi à `missions-doc/references/chantier.json`)
 - **À modifier** : `index.yaml` (la description de la page des CRA du client ne cite plus le skill supprimé)
-- **À supprimer** : `.claude/hooks/app-write-guard.py`, `tests/hooks/test_app_write_guard.py` et l'entrée du hook dans `.claude/settings.json` (garde et test déplacés dans la configuration globale)
+- **À supprimer** : `.claude/hooks/app-write-guard.py` et l'entrée du hook dans `.claude/settings.json` (garde déplacée dans la configuration globale)
 - **À modifier** : `.claude/CLAUDE.md` (source du suivi de mission, table « Missions & Clients », dossier Notion, renvoi à la rule)
 
 Configuration globale de Claude Code (`~/.claude`) :
 
 - **À créer** : `hooks/PreToolUse/app_write_guard.py` (garde générique des écritures dans l'app)
-- **À créer** : `tests/hooks/test_app_write_guard.py` (test du script, déplacé du dépôt des skills)
 - **À modifier** : `settings.json` (hook `PreToolUse` de matcher `mcp__.*`, via le skill `update-config`)
 
 `agent-os` :
@@ -210,7 +209,7 @@ Configuration globale de Claude Code (`~/.claude`) :
 
   `docs/PRODUCTION.md` de ce dépôt dit les domaines de chaque clé : `portfolio` sur la seule clé du poste, `missions` sur les deux.
 - **Essais** : après l'étape 3, sur l'app de production que visent les outils du poste, avec une mission d'essai fictive (Acme via Globex, une phase couvrant le mois, deux chantiers), supprimée depuis l'admin à la fin. Le propriétaire répond aux questions et aux propositions. Aucun essai n'écrit dans Notion.
-- **Tests** (`.claude/rules/nextjs/tests.md`, `.claude/rules/vitest/setup.md`) : règles pures et lecture d'emplacement dans ce dépôt, profils et relevé des écritures dans `agent-os`. La garde se prouve par `tests/hooks/test_app_write_guard.py` (Scénario 6), déplacé avec le script : pytest par `uv run --with pytest`, le script lancé en sous-processus sur une entrée JSON et un transcript construits dans `tmp_path`.
+- **Tests** (`.claude/rules/nextjs/tests.md`, `.claude/rules/vitest/setup.md`) : règles pures et lecture d'emplacement dans ce dépôt, profils et relevé des écritures dans `agent-os`. La garde, sans test automatisé (décision du propriétaire du 2026-12-15), se prouve par le Scénario 6 : le script lancé à la main sur des entrées JSON et des transcripts construits dans un dossier temporaire.
 
 ## Acceptance criteria
 
@@ -286,12 +285,6 @@ Configuration globale de Claude Code (`~/.claude`) :
 
 - `src/lib/missions/record-links.test.ts` :
   - `missionRecordHref` joint `mission` et `detail` ; sans détail, `mission` seul ; onglet CRA sur le chemin des CRA
-
-- `tests/hooks/test_app_write_guard.py` (configuration globale, déplacé du dépôt des skills) :
-  - lecture de l'app et outil MCP étranger passent sans proposition ; `mcp__crm__missions_create`, `mcp__claude_ai_Gmail__create_draft` et `mcp__crm__crm_create` d'un `sourcing-candidate` passent
-  - `missions_create`, `portfolio_update`, `crm_fetch_company_logo`, `crm_upload` et `foo_create` refusés sans proposition ; acceptée depuis le dernier message tapé, ils passent ; refusés après un message tapé ou un `Refuser` qui suit l'accord
-  - suppression refusée quand la proposition acceptée omet le label ou l'id, acceptée quand elle contient les deux
-  - entrée sans `transcript_path` refusée (code `2`) sans trace d'exception
 
 ### Integration
 - `src/server/queries/missions.integration.test.ts` (ajouts) :
