@@ -16,8 +16,9 @@ export const ADMIN_PAGE_BLEED = "-mx-4 px-4 md:-mx-6 md:px-6"
 
 // Au téléphone, un libellé `data-compact-label` passe en sr-only : le bouton se réduit à son icône, carré à la hauteur de son palier.
 // Le sélecteur ne vise pas `data-slot=button` : un déclencheur de dialog ou de menu le remplace par le sien.
+// Un bouton qui garde une pastille de compteur (`data-slot=badge`) est exclu : il garde sa largeur.
 export const PHONE_COMPACT_BUTTONS =
-  "max-sm:[&_[data-compact-label]]:sr-only max-sm:[&_:is(button,a):has(>[data-compact-label])]:aspect-square max-sm:[&_:is(button,a):has(>[data-compact-label])]:px-0"
+  "max-sm:[&_[data-compact-label]]:sr-only max-sm:[&_:is(button,a):has(>[data-compact-label]):not(:has(>[data-slot=badge]))]:aspect-square max-sm:[&_:is(button,a):has(>[data-compact-label]):not(:has(>[data-slot=badge]))]:px-0"
 
 export function CompactLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (

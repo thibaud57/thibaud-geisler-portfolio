@@ -16,6 +16,7 @@ const activeJobRunSchema: z.ZodType<ActiveJobRun> = z.object({
     z.object({ kind: z.literal("company"), id: z.string() }),
     z.object({ kind: z.literal("person"), id: z.string() }),
     z.object({ kind: z.literal("candidate"), id: z.string() }),
+    z.object({ kind: z.literal("mission"), id: z.string() }),
     z.object({ kind: z.literal("page") }),
     z.object({ kind: z.literal("addition"), runId: z.string() }),
   ]),

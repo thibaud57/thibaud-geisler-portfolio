@@ -40,7 +40,7 @@ const twoDigits = (value: number): string => String(value).padStart(2, "0")
 
 const UTC = tz("UTC")
 
-const isoWeekOf = (day: Date): number => getISOWeek(day, { in: UTC })
+export const isoWeekOf = (day: Date): number => getISOWeek(day, { in: UTC })
 
 export function monthWorkWeeks(month: Date): WorkWeek[] {
   const { startDate, endDate } = monthBounds(month)
@@ -116,14 +116,17 @@ function weekBlocks({ lines, start, end }: Section): WeekBlock[] {
   const headings = Array.from({ length: end - start - 1 }, (_, index) => start + 1 + index).filter(
     (index) => lines[index]?.startsWith("## "),
   )
-  return headings.map((heading, position) => {
-    const number = /^## Semaine (\d+)\b/.exec(lines[heading] ?? "")?.[1]
-    return {
-      isoWeek: number === undefined ? null : Number(number),
-      start: heading,
-      end: headings[position + 1] ?? end,
-    }
-  })
+  return headings.map((heading, position) => ({
+    isoWeek: headingWeekOf(lines[heading] ?? ""),
+    start: heading,
+    end: headings[position + 1] ?? end,
+  }))
+}
+
+/** Numéro d'une ligne de titre `## Semaine <n>`, `null` pour toute autre ligne. */
+export function headingWeekOf(line: string): number | null {
+  const number = /^## Semaine (\d+)\b/.exec(line)?.[1]
+  return number === undefined ? null : Number(number)
 }
 
 function weekBlockLines(week: WorkWeek, body: string): string[] {

@@ -492,6 +492,15 @@ export async function seedCandidateTarget(
   } as const satisfies JobRunTarget
 }
 
+export async function seedMissionTarget(
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) {
+  return {
+    kind: "mission",
+    opportunityId: await seedAcceptedOpportunity(data),
+  } as const satisfies JobRunTarget
+}
+
 export const storedAction = (id: string) =>
   prisma.prospectingAction.findUniqueOrThrow({ where: { id } })
 

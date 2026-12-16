@@ -4,12 +4,13 @@ import type { RunCreate, RunStatus } from "@/generated/agent-os/types.gen"
 import type { CrmJob, Prisma } from "@/generated/prisma/client"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import type { CompanyId, PersonId, SourcingCandidateId } from "@/lib/ids"
+import type { CompanyId, OpportunityId, PersonId, SourcingCandidateId } from "@/lib/ids"
 import type { CompanyJob } from "@/lib/schemas/agent-job"
 import { prisma } from "@/lib/prisma"
 import { AGENT_OS_TIMEOUT_MS, createRun, getRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { getRunIfKept } from "@/server/agent-os/read-run"
+import { findMissionJobFacts } from "@/server/missions/mission-jobs"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 import { findCompanyJobFacts } from "./companies"
@@ -28,6 +29,7 @@ export type LaunchError =
   | { code: "own_company" }
   | { code: "lead_gone" }
   | { code: "opted_out" }
+  | { code: "mission_gone" }
   | { code: "run_active"; job: CrmJob }
   | { code: "agent_os"; error: AgentOsError }
 
@@ -37,6 +39,9 @@ export type JobLaunch =
   | { job: "ADD_LEAD"; company: string; name: string | null; candidateId?: SourcingCandidateId }
   | { job: "SOURCE_LEADS" | "DAILY_REVIEW" }
   | { job: "WEEKLY_REVIEW"; friday: string }
+  | { job: "MISSION_DAILY_REVIEW" | "MISSION_DAILY_WRAP"; opportunityId: OpportunityId }
+  /** `day` : le lundi de la semaine, en date ISO. */
+  | { job: "MISSION_CRA"; opportunityId: OpportunityId; day: string }
 
 interface LaunchPlan {
   job: CrmJob
@@ -109,10 +114,40 @@ const planOf = (launch: JobLaunch): LaunchPlan => {
         target: { kind: "page" },
         lockScope: `page:${launch.job}`,
       }
+    case "MISSION_DAILY_REVIEW":
+      return {
+        job: launch.job,
+        request: { type: "mission_daily_review", opportunity_id: launch.opportunityId },
+        ...missionScope(launch.opportunityId),
+      }
+    case "MISSION_DAILY_WRAP":
+      return {
+        job: launch.job,
+        request: { type: "mission_daily_wrap", opportunity_id: launch.opportunityId },
+        ...missionScope(launch.opportunityId),
+      }
+    case "MISSION_CRA":
+      return {
+        job: launch.job,
+        request: { type: "mission_cra", opportunity_id: launch.opportunityId, day: launch.day },
+        ...missionScope(launch.opportunityId),
+      }
     default:
       return assertNever(launch)
   }
 }
+
+// Une mission se garde comme une fiche : ses trois jobs écrivent dans les mêmes chantiers et le même CRA.
+const missionScope = (opportunityId: OpportunityId): Pick<LaunchPlan, "target" | "lockScope"> => ({
+  target: { kind: "mission", opportunityId },
+  lockScope: `mission:${opportunityId}`,
+})
+
+const missionRefusalOf = async (
+  opportunityId: OpportunityId,
+  db: Prisma.TransactionClient,
+): Promise<LaunchError | null> =>
+  (await findMissionJobFacts(opportunityId, db)) === null ? { code: "mission_gone" } : null
 
 // Ce que les faits de la fiche, lus sous le verrou, interdisent.
 async function refusalOf(
@@ -133,6 +168,10 @@ async function refusalOf(
       if (facts === null) return { code: "lead_gone" }
       return facts.optedOut ? { code: "opted_out" } : null
     }
+    case "MISSION_DAILY_REVIEW":
+    case "MISSION_DAILY_WRAP":
+    case "MISSION_CRA":
+      return missionRefusalOf(launch.opportunityId, db)
     case "ADD_LEAD":
     case "SOURCE_LEADS":
     case "DAILY_REVIEW":
@@ -184,6 +223,12 @@ const relaunchOf = ({ job, target }: FollowUpOrigin): JobLaunch | null => {
  * que depuis le fil d'un run terminé.
  */
 export async function followUpRefusalOf(origin: FollowUpOrigin): Promise<LaunchError | null> {
+  const gone =
+    origin.target.kind === "mission"
+      ? await missionRefusalOf(origin.target.opportunityId, prisma)
+      : null
+  if (gone !== null) return gone
+
   const relaunch = relaunchOf(origin)
   const refusal = relaunch === null ? null : await refusalOf(relaunch, prisma)
   if (refusal !== null) return refusal
@@ -220,7 +265,7 @@ async function createAndRecord(
 // commencer les siens : le délai couvre les deux séquences, sinon il expirerait en attendant le verrou.
 const LAUNCH_TRANSACTION_TIMEOUT_MS = 4 * AGENT_OS_TIMEOUT_MS + 5_000
 
-/** Lance un job : un seul run actif par fiche ou par job de page, même sous deux lancements simultanés. */
+/** Lance un job : un seul run actif par fiche, par mission ou par job de page, même sous deux lancements simultanés. */
 export function launchJob(
   launch: JobLaunch,
   idempotencyKey: string,

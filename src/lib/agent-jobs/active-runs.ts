@@ -2,11 +2,13 @@ import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
+import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
 
 export type RunTargetRef =
   | { kind: "company"; id: string }
   | { kind: "person"; id: string }
   | { kind: "candidate"; id: string }
+  | { kind: "mission"; id: string }
   | { kind: "page" }
   // Un ajout de lead sans fiche ni candidat : chacun est sa propre cible.
   | { kind: "addition"; runId: string }
@@ -46,6 +48,7 @@ function keyOf(job: CrmJob, target: RunTargetRef): string {
     case "company":
     case "person":
     case "candidate":
+    case "mission":
       return `${job}:${target.kind}:${target.id}`
     default:
       return assertNever(target)
@@ -56,9 +59,10 @@ export type Relaunch =
   | { kind: "company"; job: "ENRICH_COMPANY" | "PREFILL_LEGAL_ENTITY"; companyId: string }
   | { kind: "lead"; personId: string }
   | { kind: "page"; job: "DAILY_REVIEW" | "SOURCE_LEADS" }
+  | { kind: "mission"; job: MissionDailyJob; opportunityId: string }
 
-// Relancer rejoue le lancement de la fiche : la revue de la semaine (vendredi visé) et l'ajout de lead (saisie)
-// n'ont pas leur demande en base.
+// Relancer rejoue le lancement de la fiche : la revue de la semaine (vendredi visé), le CRA (semaine visée)
+// et l'ajout de lead (saisie) n'ont pas leur demande en base.
 export function relaunchOf({ job, target }: Pick<ActiveJobRun, "job" | "target">): Relaunch | null {
   switch (job) {
     case "ENRICH_COMPANY":
@@ -69,8 +73,12 @@ export function relaunchOf({ job, target }: Pick<ActiveJobRun, "job" | "target">
     case "DAILY_REVIEW":
     case "SOURCE_LEADS":
       return target.kind === "page" ? { kind: "page", job } : null
+    case "MISSION_DAILY_REVIEW":
+    case "MISSION_DAILY_WRAP":
+      return target.kind === "mission" ? { kind: "mission", job, opportunityId: target.id } : null
     case "WEEKLY_REVIEW":
     case "ADD_LEAD":
+    case "MISSION_CRA":
       return null
     default:
       return assertNever(job)

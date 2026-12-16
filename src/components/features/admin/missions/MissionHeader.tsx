@@ -1,9 +1,16 @@
+import type { ReactNode } from "react"
+
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { MissionSelect } from "@/components/features/admin/missions/MissionSelect"
-import { ADMIN_SCREEN_TITLE_CLASS } from "@/components/layout/admin/AdminPageShell"
+import {
+  ADMIN_SCREEN_TITLE_CLASS,
+  PHONE_COMPACT_BUTTONS,
+} from "@/components/layout/admin/AdminPageShell"
 import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
 import { StatusDot } from "@/components/ui/status-dot"
 import type { MissionHeaderProps } from "@/lib/missions/mission-view"
+import { cn } from "@/lib/utils"
 
 // Seul `h1` de la page : le nom du client.
 export function MissionHeader({
@@ -14,7 +21,11 @@ export function MissionHeader({
   dayPhaseLabel,
   ongoing,
   via,
-}: MissionHeaderProps) {
+  actions,
+}: MissionHeaderProps & { actions?: ReactNode }) {
+  // Une mission terminée en direct n'a ni phase du jour ni badge : ni groupe vide, ni séparateur orphelin.
+  const hasStatus = ongoing || via !== null
+
   return (
     <div className="flex flex-wrap items-start gap-4">
       <div className="flex min-w-60 flex-1 items-center gap-3">
@@ -28,14 +39,30 @@ export function MissionHeader({
           )}
         </div>
       </div>
-      <div className="flex items-center gap-2">
-        {ongoing ? (
-          <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
-            <StatusDot tone="success" />
-            {dayPhaseLabel ?? <span className="sr-only">En cours</span>}
-          </span>
+      <div
+        className={cn(
+          "flex max-w-full flex-wrap items-center gap-2 sm:justify-end",
+          PHONE_COMPACT_BUTTONS,
+        )}
+      >
+        {hasStatus ? (
+          <div className="flex items-center gap-2">
+            {ongoing ? (
+              <span className="inline-flex items-center gap-1.5 text-sm whitespace-nowrap text-muted-foreground">
+                <StatusDot tone="success" />
+                {dayPhaseLabel ?? <span className="sr-only">En cours</span>}
+              </span>
+            ) : null}
+            {via === null ? null : <Badge variant="secondary">{via}</Badge>}
+          </div>
         ) : null}
-        {via === null ? null : <Badge variant="secondary">{via}</Badge>}
+        {actions === undefined ? null : (
+          // Jamais coupé : le groupe passe entier à la ligne quand la place manque.
+          <div className="flex flex-nowrap items-center gap-2">
+            {hasStatus ? <Separator orientation="vertical" className="max-sm:hidden" /> : null}
+            {actions}
+          </div>
+        )}
       </div>
     </div>
   )

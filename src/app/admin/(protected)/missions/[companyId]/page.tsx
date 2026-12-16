@@ -1,6 +1,7 @@
 import { ContractDocumentsCard } from "@/components/features/admin/missions/ContractDocumentsCard"
 import { MissionFacts } from "@/components/features/admin/missions/MissionFacts"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
+import { MissionJobButtons } from "@/components/features/admin/missions/MissionJobButtons"
 import { MissionRecordPublisher } from "@/components/features/admin/missions/MissionRecordPublisher"
 import { PhasesCard } from "@/components/features/admin/missions/PhasesCard"
 import { WorkstreamsCard } from "@/components/features/admin/missions/workstreams/WorkstreamsCard"
@@ -50,6 +51,14 @@ async function MissionSection({
       <MissionRecordPublisher opportunityId={mission.id} />
       <MissionHeader
         {...missionHeaderProps(page, (id) => missionPagePath(page.client.id, id), today)}
+        actions={
+          <MissionJobButtons
+            key={mission.id}
+            mission={mission}
+            clientName={page.client.name}
+            today={today}
+          />
+        }
       />
       <MissionFacts
         role={mission.role}

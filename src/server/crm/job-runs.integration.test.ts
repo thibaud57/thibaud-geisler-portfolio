@@ -15,6 +15,7 @@ import {
   resetDatabase,
   seedCandidateTarget,
   seedCompanyTarget,
+  seedMissionTarget,
   seedPerson,
   seedPersonTarget,
 } from "@/testing/prisma"
@@ -41,7 +42,14 @@ const addedLead = (id: string) =>
   })
 
 beforeEach(async () => {
-  await resetDatabase(["Company", "CrmJobRun", "Lead", "Person", "SourcingCandidate"])
+  await resetDatabase([
+    "Company",
+    "CrmJobRun",
+    "Lead",
+    "Opportunity",
+    "Person",
+    "SourcingCandidate",
+  ])
 })
 
 describe("recordJobRun", () => {
@@ -123,6 +131,17 @@ describe("latestRunOfTarget", () => {
     const latest = await latestRunOfTarget(target)
 
     expect(latest).toEqual({ runId: "run-2", job: "QUALIFY_LEAD" })
+  })
+
+  it("reads back a mission target from a recorded run", async () => {
+    const target = await seedMissionTarget()
+    await recordJobRun({ runId: "run-1", job: "MISSION_DAILY_REVIEW", target })
+
+    const stored = await jobRunOf("run-1")
+    const latest = await latestRunOfTarget(target)
+
+    expect(stored).toEqual({ job: "MISSION_DAILY_REVIEW", target })
+    expect(latest).toEqual({ runId: "run-1", job: "MISSION_DAILY_REVIEW" })
   })
 
   it("returns null for a target without run", async () => {

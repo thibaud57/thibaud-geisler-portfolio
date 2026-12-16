@@ -1,5 +1,6 @@
 import { ActivityReportsCard } from "@/components/features/admin/missions/cra/ActivityReportsCard"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
+import { MissionJobButtons } from "@/components/features/admin/missions/MissionJobButtons"
 import { MissionRecordPublisher } from "@/components/features/admin/missions/MissionRecordPublisher"
 import { AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { missionReportsPath } from "@/lib/admin/routes"
@@ -26,6 +27,7 @@ async function ActivityReportsSection({
 }) {
   const page = await loadMissionPage(companyId, missionParam, now)
   const { mission } = page
+  const today = zonedToday(now)
   const period = missionPeriod(mission)
   // Dépendent de la mission choisie par `loadMissionPage` : lus après elle.
   const [candidates, periodItems] = await Promise.all([
@@ -37,11 +39,15 @@ async function ActivityReportsSection({
     <div className="flex flex-col gap-4">
       <MissionRecordPublisher opportunityId={mission.id} />
       <MissionHeader
-        {...missionHeaderProps(
-          page,
-          (id) => missionReportsPath(page.client.id, id),
-          zonedToday(now),
-        )}
+        {...missionHeaderProps(page, (id) => missionReportsPath(page.client.id, id), today)}
+        actions={
+          <MissionJobButtons
+            key={mission.id}
+            mission={mission}
+            clientName={page.client.name}
+            today={today}
+          />
+        }
       />
       <ActivityReportsCard
         clientName={page.client.name}

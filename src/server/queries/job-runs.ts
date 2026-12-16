@@ -143,6 +143,7 @@ const runTargetOf = (row: {
   companyId: string | null
   personId: string | null
   candidateId: string | null
+  opportunityId: string | null
   job: CrmJob
 }): RunTargetRef =>
   row.companyId !== null
@@ -151,21 +152,34 @@ const runTargetOf = (row: {
       ? { kind: "person", id: row.personId }
       : row.candidateId !== null
         ? { kind: "candidate", id: row.candidateId }
-        : row.job === "ADD_LEAD"
-          ? { kind: "addition", runId: row.runId }
-          : { kind: "page" }
+        : row.opportunityId !== null
+          ? { kind: "mission", id: row.opportunityId }
+          : row.job === "ADD_LEAD"
+            ? { kind: "addition", runId: row.runId }
+            : { kind: "page" }
 
 interface RunTargetNames {
   company: { name: string } | null
   person: Parameters<typeof personDisplayName>[0] | null
   candidate: { companyName: string; contactName: string | null } | null
+  opportunity: MissionParties | null
 }
+
+interface MissionParties {
+  client: { name: string } | null
+  intermediary: { name: string } | null
+}
+
+// Le client de la mission, à défaut son intermédiaire (même règle que `missionClientIdOf`).
+const missionNameOf = (opportunity: MissionParties): string | null =>
+  (opportunity.client ?? opportunity.intermediary)?.name ?? null
 
 // `requestTarget` : la cible lue dans la requête du run, seul nom d'un ajout sans fiche ni candidat.
 function targetLabelOf(row: RunTargetNames, requestTarget: string | null): string | null {
   if (row.company) return row.company.name
   if (row.person) return personDisplayName(row.person)
   if (row.candidate) return joinParts(row.candidate.contactName, row.candidate.companyName)
+  if (row.opportunity) return missionNameOf(row.opportunity)
   return requestTarget
 }
 
@@ -186,9 +200,16 @@ export async function findActiveJobRuns(
       companyId: true,
       personId: true,
       candidateId: true,
+      opportunityId: true,
       company: { select: { name: true } },
       person: { select: { name: true, email: true, linkedinUrl: true } },
       candidate: { select: { companyName: true, contactName: true } },
+      opportunity: {
+        select: {
+          client: { select: { name: true } },
+          intermediary: { select: { name: true } },
+        },
+      },
     },
   })
   const latest = latestPerJobTarget(rows.map((row) => ({ ...row, target: runTargetOf(row) })))
