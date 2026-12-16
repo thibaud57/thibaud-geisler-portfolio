@@ -10,11 +10,12 @@ import type { CrmJob } from "@/generated/prisma/client"
 import {
   ADMIN_COMPANIES_PATH,
   ADMIN_LEADS_PATH,
+  ADMIN_MISSIONS_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
-import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
+import { isMissionJob, JOB_LABELS } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import {
@@ -27,9 +28,11 @@ import {
   idempotencyKeySchema,
   launchLeadSchema,
   launchSchema,
+  missionJobSchema,
   pageJobSchema,
   REVIEW_DATE_INVALID_MESSAGE,
   runSchema,
+  WEEK_DATE_INVALID_MESSAGE,
   type AddLeadInput,
   type CompanyJob,
 } from "@/lib/schemas/agent-job"
@@ -57,12 +60,14 @@ import {
   INVALID_REQUEST_MESSAGE,
   type JobActionResult,
   type KeepFailure,
+  type MissionJobInput,
   type PageJobInput,
 } from "./agent-jobs.types"
 
 const NO_JOB_RECORD_MESSAGE = "Ce run n'est lié à aucune fiche"
 const COMPANY_DELETED_MESSAGE = "Cette entreprise a été supprimée"
 const LEAD_DELETED_MESSAGE = "Ce lead a été supprimé"
+const MISSION_GONE_MESSAGE = "Cette mission n'existe plus"
 const OWN_COMPANY_MESSAGE = "Votre société : son entité légale se saisit à la main"
 const OPTED_OUT_MESSAGE = "Ce lead est en opposition : aucun job ne le traite"
 const UNREADABLE_CANDIDATE_MESSAGE =
@@ -73,7 +78,7 @@ const ALREADY_DROPPED_MESSAGE = "Candidat déjà écarté"
 const CANDIDATE_GONE_MESSAGE = "Candidat introuvable"
 
 const runActiveMessage = (job: CrmJob) =>
-  `Un run « ${JOB_LABELS[job]} » est déjà en cours pour cette fiche`
+  `Un run « ${JOB_LABELS[job]} » est déjà en cours pour ${isMissionJob(job) ? "cette mission" : "cette fiche"}`
 
 // Les écrans dont le lancement change une colonne Run, un badge ou la liste des candidats.
 const REVALIDATED_PATHS: Readonly<Record<CrmJob, readonly string[]>> = {
@@ -84,6 +89,9 @@ const REVALIDATED_PATHS: Readonly<Record<CrmJob, readonly string[]>> = {
   PREFILL_LEGAL_ENTITY: [ADMIN_COMPANIES_PATH],
   DAILY_REVIEW: [ADMIN_PROSPECTING_ACTIONS_PATH],
   WEEKLY_REVIEW: [ADMIN_WEEKLY_REVIEWS_PATH],
+  MISSION_DAILY_REVIEW: [ADMIN_MISSIONS_PATH],
+  MISSION_DAILY_WRAP: [ADMIN_MISSIONS_PATH],
+  MISSION_CRA: [ADMIN_MISSIONS_PATH],
 }
 
 // Les écrans qui lisent le dernier run d'une cible. Un job de page n'en a pas : sa suite ne change aucune liste.
@@ -91,6 +99,7 @@ const FOLLOW_UP_REVALIDATED_PATHS: Readonly<Record<JobRunTarget["kind"], readonl
   company: [ADMIN_COMPANIES_PATH],
   person: [ADMIN_LEADS_PATH],
   candidate: [ADMIN_SOURCING_PATH],
+  mission: [ADMIN_MISSIONS_PATH],
   page: [],
 }
 
@@ -120,6 +129,8 @@ const launchErrorMessage = (error: LaunchError): string => {
       return LEAD_DELETED_MESSAGE
     case "opted_out":
       return OPTED_OUT_MESSAGE
+    case "mission_gone":
+      return MISSION_GONE_MESSAGE
     case "run_active":
       return runActiveMessage(error.job)
     case "agent_os":
@@ -224,6 +235,25 @@ export async function launchPageJob(
     if (!input.success) {
       const badFriday = input.error.issues.some((issue) => issue.path[0] === "friday")
       return refusal(badFriday ? REVIEW_DATE_INVALID_MESSAGE : INVALID_REQUEST_MESSAGE)
+    }
+    const key = idempotencyKeySchema.safeParse(rawIdempotencyKey)
+    if (!key.success) return refusal(INVALID_REQUEST_MESSAGE)
+
+    return launch(input.data, key.data, log)
+  })
+}
+
+export async function launchMissionJob(
+  rawInput: MissionJobInput,
+  rawIdempotencyKey: string,
+): Promise<JobActionResult<{ runId: string }>> {
+  await getCurrentUser()
+
+  return createActionLogger("launchMissionJob", async ({ log }) => {
+    const input = missionJobSchema.safeParse(rawInput)
+    if (!input.success) {
+      const badDay = input.error.issues.some((issue) => issue.path[0] === "day")
+      return refusal(badDay ? WEEK_DATE_INVALID_MESSAGE : INVALID_REQUEST_MESSAGE)
     }
     const key = idempotencyKeySchema.safeParse(rawIdempotencyKey)
     if (!key.success) return refusal(INVALID_REQUEST_MESSAGE)

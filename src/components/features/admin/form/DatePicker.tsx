@@ -23,6 +23,8 @@ interface Props {
   disabled?: Matcher | Matcher[]
   required?: boolean
   clearLabel?: string
+  // Nom du déclencheur quand le champ n'a pas de libellé visible.
+  "aria-label"?: string
   className?: string
 }
 
@@ -37,6 +39,7 @@ export function DatePicker({
   disabled,
   required = false,
   clearLabel,
+  "aria-label": ariaLabel,
   className,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -52,6 +55,7 @@ export function DatePicker({
           type="button"
           variant="outline"
           id={id}
+          aria-label={ariaLabel}
           aria-invalid={invalid}
           aria-describedby={`${id}-error`}
           className={cn(

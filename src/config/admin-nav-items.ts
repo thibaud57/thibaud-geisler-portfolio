@@ -1,7 +1,6 @@
 import type { Route } from "next"
 import type { ComponentType } from "react"
 import {
-  Briefcase,
   Building2,
   CalendarClock,
   ChartLine,
@@ -31,8 +30,11 @@ import {
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
+  missionPagePath,
+  missionReportsPath,
 } from "@/lib/admin/routes"
 import { LinkedinIcon } from "@/lib/icons"
+import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
 // large pour accepter aussi bien les icônes Lucide que ce composant SVG maison.
@@ -50,10 +52,19 @@ export interface AdminNavItem {
   subItems?: readonly AdminNavSubItem[]
 }
 
-export interface AdminNavGroup {
-  label?: string
-  items: readonly AdminNavItem[]
+// Le groupe « Suivi mission » n'a pas d'items statiques : une entrée par client actif, lue en base.
+export type AdminNavGroup =
+  { label?: string; items: readonly AdminNavItem[] } | { label: string; missionClients: true }
+
+export interface MissionNavItem {
+  label: string
+  logoFilename: string | null
+  href: Route
+  subItems: readonly AdminNavSubItem[]
 }
+
+export const MISSION_NAV_LABEL = "Suivi mission"
+export const NO_ACTIVE_CLIENT_LABEL = "Aucun client actif"
 
 export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   { items: [{ label: "Accueil", icon: House, href: "/admin" }] },
@@ -158,12 +169,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Contenu",
     items: [{ label: "Publications", icon: LinkedinIcon }],
   },
-  {
-    label: "Suivi mission",
-    // Une entrée par mission cliente demanderait une donnée absente du schéma :
-    // d'où une entrée générique unique, désactivée comme le reste du groupe.
-    items: [{ label: "Missions", icon: Briefcase }],
-  },
+  { label: MISSION_NAV_LABEL, missionClients: true },
   {
     label: "Comptabilité",
     items: [
@@ -188,6 +194,18 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     ],
   },
 ]
+
+export function missionNavItems(clients: readonly MissionCompany[]): MissionNavItem[] {
+  return clients.map(({ id, name, logoFilename }) => ({
+    label: name,
+    logoFilename,
+    href: missionPagePath(id),
+    subItems: [
+      { label: "Mission", href: missionPagePath(id) },
+      { label: "CRA", href: missionReportsPath(id) },
+    ],
+  }))
+}
 
 // La première sous-entrée est la vue d'arrivée : la racine reste la vue complète, seule cible des liens ?detail=.
 export function entryHref({

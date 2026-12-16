@@ -26,6 +26,7 @@ function createDomainHandler(domain: McpDomain): McpHttpHandler {
 const handlers = {
   crm: createDomainHandler("crm"),
   portfolio: createDomainHandler("portfolio"),
+  missions: createDomainHandler("missions"),
 } satisfies Record<McpDomain, McpHttpHandler>
 
 // Le matcher de src/proxy.ts exclut /api : la route porte seule son authentification

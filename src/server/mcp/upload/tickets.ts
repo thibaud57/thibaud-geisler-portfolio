@@ -7,11 +7,14 @@ import { z } from "zod"
 import { MCP_DOMAINS, type McpDomain } from "@/lib/mcp-domains"
 import { prisma } from "@/lib/prisma"
 
+import { mimeOf } from "@/lib/file-types"
+
 import {
   UPLOAD_CONTENT_TYPES,
-  type UploadContentType,
+  type UploadExtension,
   type UploadTarget,
   uploadTargetSchema,
+  uploadTypeCodec,
 } from "./targets"
 
 export const UPLOAD_TICKET_TTL_MS = 600_000
@@ -19,21 +22,23 @@ export const UPLOAD_TICKET_TTL_MS = 600_000
 export interface UploadTicketInput {
   readonly domain: McpDomain
   readonly target: UploadTarget
-  readonly contentType: UploadContentType
+  readonly extension: UploadExtension
   readonly maxBytes: number
   readonly keyId: string | undefined
 }
 
-// Lue de la base : reparsée à la frontière plutôt que castée.
-const consumedTicketSchema = z.object({
-  domain: z.enum(MCP_DOMAINS),
-  target: uploadTargetSchema,
-  contentType: z.enum(UPLOAD_CONTENT_TYPES),
-  maxBytes: z.number().int(),
-  keyId: z.string().nullable(),
-})
+// Lue de la base : reparsée à la frontière plutôt que castée. La colonne garde le type MIME, le ticket l'extension.
+const consumedTicketSchema = z
+  .object({
+    domain: z.enum(MCP_DOMAINS),
+    target: uploadTargetSchema,
+    contentType: uploadTypeCodec(z.enum(UPLOAD_CONTENT_TYPES)),
+    maxBytes: z.number().int(),
+    keyId: z.string().nullable(),
+  })
+  .transform(({ contentType, ...ticket }) => ({ ...ticket, extension: contentType }))
 
-export type ConsumedUploadTicket = Readonly<z.infer<typeof consumedTicketSchema>>
+export type ConsumedUploadTicket = Readonly<z.output<typeof consumedTicketSchema>>
 
 // Le jeton est un secret porteur : seule son empreinte touche la base.
 const hashToken = (token: string): string => createHash("sha256").update(token).digest("hex")
@@ -52,7 +57,7 @@ export async function issueUploadTicket(
       tokenHash: hashToken(token),
       domain: input.domain,
       target: input.target,
-      contentType: input.contentType,
+      contentType: mimeOf(input.extension),
       maxBytes: input.maxBytes,
       keyId: input.keyId,
       expiresAt,

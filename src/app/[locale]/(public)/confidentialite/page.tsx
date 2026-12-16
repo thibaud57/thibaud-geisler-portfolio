@@ -19,6 +19,7 @@ import {
 import { StackedSkeleton } from "@/components/ui/stacked-skeleton"
 import { setupLocalePage } from "@/i18n/locale-guard"
 import { countryName } from "@/lib/crm/legal-entities"
+import { groupByFramework } from "@/lib/legal/transfer-groups"
 import { loadLegalContent } from "@/lib/legal/load-legal-content"
 import { LINK_CLASS } from "@/lib/typography"
 import { indexable } from "@/config/indexing"
@@ -88,10 +89,7 @@ async function ConfidentialiteContentAsync({ locale }: { locale: Locale }) {
   if (!publisher?.publisher) notFound()
   const pub = publisher.publisher
 
-  const transfersOutsideEu = processors.flatMap((entry) => {
-    const framework = entry.processing.outsideEuFramework
-    return framework !== null ? [{ ...entry, framework }] : []
-  })
+  const transfersOutsideEu = processors.filter((entry) => entry.processing.transfers.length > 0)
 
   return (
     <div className="space-y-12">
@@ -107,7 +105,7 @@ async function ConfidentialiteContentAsync({ locale }: { locale: Locale }) {
               <TableHead>{t("recipients.tableHeaders.role")}</TableHead>
               <TableHead>{t("recipients.tableHeaders.purpose")}</TableHead>
               <TableHead>{t("recipients.tableHeaders.dataCategories")}</TableHead>
-              <TableHead>{t("recipients.tableHeaders.country")}</TableHead>
+              <TableHead>{t("recipients.tableHeaders.headquarters")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -146,7 +144,9 @@ async function ConfidentialiteContentAsync({ locale }: { locale: Locale }) {
           <TableBody>
             {processors.map((entry) => (
               <TableRow key={entry.processing.slug}>
-                <TableCell className="font-medium">{entry.name}</TableCell>
+                <TableCell className="font-medium">
+                  {entry.name} ({tLegal(`processingKind.${entry.processing.kind}`)})
+                </TableCell>
                 <TableCell className="whitespace-normal">
                   {tRetention(entry.processing.retentionPolicyKey)}
                 </TableCell>
@@ -184,16 +184,21 @@ async function ConfidentialiteContentAsync({ locale }: { locale: Locale }) {
           <h2>{t("transfers.title")}</h2>
           <p className="text-muted-foreground">{t("transfers.intro")}</p>
           <ul className="flex flex-col gap-2">
-            {transfersOutsideEu.map((entry) => {
-              const country = entry.address ? countryName(entry.address.country, locale) : null
-              return (
-                <li key={entry.processing.slug}>
-                  <span className="font-semibold">{entry.name}</span>
-                  {country ? ` (${country})` : null} -{" "}
-                  {tLegal(`outsideEuFramework.${entry.framework}`)}
-                </li>
-              )
-            })}
+            {transfersOutsideEu.map((entry) => (
+              <li key={entry.processing.slug}>
+                {t.rich("transfers.item", {
+                  entity: entry.name,
+                  role: tLegal(`processingKind.${entry.processing.kind}`),
+                  destinations: groupByFramework(entry.processing.transfers)
+                    .map(
+                      ({ framework, countries }) =>
+                        `${countries.map((code) => countryName(code, locale)).join(", ")} - ${tLegal(`outsideEuFramework.${framework}`)}`,
+                    )
+                    .join(t("transfers.groupSeparator")),
+                  name: (chunks) => <span className="font-semibold">{chunks}</span>,
+                })}
+              </li>
+            ))}
           </ul>
         </section>
       ) : null}

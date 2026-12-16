@@ -1,3 +1,5 @@
+import { fileExtensionOf } from "@/lib/file-types"
+
 export type IconSource = "apple-touch-icon" | "icon"
 
 export interface IconCandidate {
@@ -78,7 +80,7 @@ export function findIconCandidates(html: string, pageUrl: URL): IconCandidate[] 
     const url = resolveHref(attributes.get("href"), base)
     if (!url) continue
     const type = attributes.get("type")?.toLowerCase()
-    const isSvg = type === "image/svg+xml" || url.pathname.toLowerCase().endsWith(".svg")
+    const isSvg = type === "image/svg+xml" || fileExtensionOf(url.pathname) === "svg"
     const source: IconSource = isAppleTouch ? "apple-touch-icon" : "icon"
     const fallbackSize = isAppleTouch ? APPLE_TOUCH_DEFAULT_SIZE : 0
     const candidate = {

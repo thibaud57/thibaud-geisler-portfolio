@@ -5,6 +5,8 @@ import type { McpDomain } from "@/lib/mcp-domains"
 import { crmDomain } from "@/server/mcp/crm/domain"
 import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 import { domainToolsOf, type McpDomainConfig } from "@/server/mcp/domain-tools"
+import { missionsDomain } from "@/server/mcp/missions/domain"
+import { MISSIONS_ENTITY_NAMES } from "@/server/mcp/missions/registry"
 import { portfolioDomain } from "@/server/mcp/portfolio/domain"
 import { PORTFOLIO_ENTITY_NAMES } from "@/server/mcp/portfolio/registry"
 import { uploadsOf } from "@/server/mcp/upload/registry"
@@ -32,6 +34,10 @@ const DOMAINS: Record<
   portfolio: {
     instructions: `Portfolio of this app, entities: ${PORTFOLIO_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a portfolio record.${deleteInstructions("portfolio", portfolioDomain)}${uploadInstructions("portfolio")}`,
     registerTools: domainToolsOf(portfolioDomain),
+  },
+  missions: {
+    instructions: `Freelance missions of this app (an accepted opportunity and its follow-up), entities: ${MISSIONS_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a mission, its phases, its activity reports or its workstreams.${deleteInstructions("missions", missionsDomain)}${uploadInstructions("missions")}`,
+    registerTools: domainToolsOf(missionsDomain),
   },
 }
 

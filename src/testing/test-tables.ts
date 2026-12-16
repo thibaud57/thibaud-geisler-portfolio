@@ -22,6 +22,17 @@ const TABLE_SCHEMAS = {
   CrmJobRun: "freelance",
   AssistantConversation: "freelance",
   AssistantTurn: "freelance",
+  ContractDocument: "freelance",
+  MissionPhase: "freelance",
+  ActivityReport: "freelance",
+  CompanyTool: "freelance",
+  ActivityReportDocument: "freelance",
+  Workstream: "freelance",
+  WorkstreamTask: "freelance",
+  WorkstreamDeliverable: "freelance",
+  WorkstreamOpenPoint: "freelance",
+  WorkstreamNote: "freelance",
+  WorkstreamLink: "freelance",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -42,3 +53,6 @@ export function truncateStatement(tables: NonEmptyTables): string {
   const qualified = tables.map((table) => `"${TABLE_SCHEMAS[table]}"."${table}"`)
   return `TRUNCATE TABLE ${qualified.join(", ")} RESTART IDENTITY CASCADE`
 }
+
+// Racines des tables du suivi de mission : CASCADE vide aussi les phases, CRA, outils, pièces et chantiers qui les référencent.
+export const MISSION_TEST_TABLES: NonEmptyTables = ["Company", "Opportunity", "Person"]

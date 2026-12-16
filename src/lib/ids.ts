@@ -18,6 +18,18 @@ export const weeklyReviewIdSchema = nonEmptyId().brand<"WeeklyReviewId">()
 export const assistantConversationIdSchema = nonEmptyId().brand<"AssistantConversationId">()
 export const tagIdSchema = nonEmptyId().brand<"TagId">()
 export const projectIdSchema = nonEmptyId().brand<"ProjectId">()
+export const contractDocumentIdSchema = nonEmptyId().brand<"ContractDocumentId">()
+export const missionPhaseIdField = (message?: string) =>
+  nonEmptyId(message).brand<"MissionPhaseId">()
+export const missionPhaseIdSchema = missionPhaseIdField()
+export const activityReportIdSchema = nonEmptyId().brand<"ActivityReportId">()
+export const activityReportDocumentIdSchema = nonEmptyId().brand<"ActivityReportDocumentId">()
+export const companyToolIdSchema = nonEmptyId().brand<"CompanyToolId">()
+export const workstreamIdSchema = nonEmptyId().brand<"WorkstreamId">()
+export const workstreamTaskIdSchema = nonEmptyId().brand<"WorkstreamTaskId">()
+export const workstreamDeliverableIdSchema = nonEmptyId().brand<"WorkstreamDeliverableId">()
+export const workstreamOpenPointIdSchema = nonEmptyId().brand<"WorkstreamOpenPointId">()
+export const workstreamNoteIdSchema = nonEmptyId().brand<"WorkstreamNoteId">()
 
 export type PersonId = z.infer<typeof personIdSchema>
 export type CompanyId = z.infer<typeof companyIdSchema>
@@ -30,3 +42,13 @@ export type WeeklyReviewId = z.infer<typeof weeklyReviewIdSchema>
 export type AssistantConversationId = z.infer<typeof assistantConversationIdSchema>
 export type TagId = z.infer<typeof tagIdSchema>
 export type ProjectId = z.infer<typeof projectIdSchema>
+export type ContractDocumentId = z.infer<typeof contractDocumentIdSchema>
+export type MissionPhaseId = z.infer<typeof missionPhaseIdSchema>
+export type ActivityReportId = z.infer<typeof activityReportIdSchema>
+export type ActivityReportDocumentId = z.infer<typeof activityReportDocumentIdSchema>
+export type CompanyToolId = z.infer<typeof companyToolIdSchema>
+export type WorkstreamId = z.infer<typeof workstreamIdSchema>
+export type WorkstreamTaskId = z.infer<typeof workstreamTaskIdSchema>
+export type WorkstreamDeliverableId = z.infer<typeof workstreamDeliverableIdSchema>
+export type WorkstreamOpenPointId = z.infer<typeof workstreamOpenPointIdSchema>
+export type WorkstreamNoteId = z.infer<typeof workstreamNoteIdSchema>

@@ -4,6 +4,8 @@ export const GENERIC_ERROR_TOAST = "Une erreur est survenue, réessayez"
 
 export const PERSON_NOT_FOUND_TOAST = "Cette personne n'existe plus, recharge la page"
 
+export const WORKSTREAM_GONE_TOAST = "Ce chantier a été supprimé"
+
 export const STALE_RECORD_TOAST = "La fiche a changé depuis son ouverture : rechargez la page"
 
 type FailureCode<TState extends { ok: boolean; message: string | null }> = Extract<

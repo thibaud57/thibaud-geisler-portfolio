@@ -1,6 +1,6 @@
 ---
 name: setup-ops
-description: Bootstrap et diagnostics de l'environnement local. Couvre `just install` (deps pnpm), `just setup` (install + DB readiness), `just check` (diagnostics Node, pnpm, Docker, .env, Postgres). À invoquer au premier clone, après un pull qui change les deps, ou pour diagnostiquer un problème d'env.
+description: Installe et diagnostique l'environnement local. À invoquer au premier clone, après un pull qui change les dépendances, ou pour diagnostiquer un problème d'environnement.
 allowed-tools: Bash(just install), Bash(just setup), Bash(just check)
 ---
 
@@ -8,21 +8,22 @@ allowed-tools: Bash(just install), Bash(just setup), Bash(just check)
 
 Ta mission est d'installer les dépendances, préparer l'environnement local, ou diagnostiquer son état.
 
-## Input
+## Recettes
 
-L'utilisateur précise : **install**, **setup**, ou **check**. Par défaut : `check`.
+Liste complète : `just --list`.
+
+- **`just check`** : diagnostic seul, jamais d'écriture ; une sortie vide veut dire rien à signaler
+- **`just install`** : dépendances seules, après un pull qui change `package.json` ou le lockfile
+- **`just setup`** : dépendances puis base prête, idempotent ; au premier clone, à la place de `install`. Les données de dev se restaurent ensuite par `db-restore` (côté infra)
 
 ## Workflow
 
-| Action | Commande | Description |
-|---|---|---|
-| install | `just install` | `pnpm install` idempotent (réinstalle si lockfile changé) |
-| setup | `just setup` | install + db (Postgres up + migrate deploy). Les données : `just db-restore <dump>` |
-| check | `just check` | Diagnostics Node, pnpm, Docker, .env, Postgres |
+1. Lancer `just check` (action par défaut), sauf si l'utilisateur demande explicitement `install` ou `setup`
+2. Traiter chaque point signalé : dépendances absentes par `just install`, base inaccessible par `just db`
+3. Relancer `just check` jusqu'à une sortie vide
 
 ## Règles
 
-- `setup` safe à relancer (install idempotent, db readiness idempotent)
-- `check` diagnostique uniquement, jamais d'opération d'écriture
-- Si `check` signale `⚠️  .env manquant` → suggérer `cp .env.example .env` + remplir les secrets
-- Si `check` signale `⚠️  PostgreSQL non accessible` → suggérer `just db` (Postgres up + migrate deploy). NE PAS suggérer `just docker-up` (réservé validation image).
+- **Fichier d'env** : `check` ne le signale jamais (`set dotenv-required` fait échouer toute recette avant), le hook SessionStart le signale. Suggérer `cp .env.example .env` puis remplir les secrets
+- **Base** : pour un PostgreSQL inaccessible, `just db`, jamais `just docker-up` (réservé à la validation du compose)
+- **Prérequis du poste** : Node et pnpm aux versions de `devEngines` (`package.json`), Docker pour la base

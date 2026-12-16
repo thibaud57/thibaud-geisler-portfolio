@@ -18,8 +18,11 @@ import {
   holdWrite,
   prisma,
   resetDatabase,
+  seedAcceptedOpportunity,
   seedCompany,
   seedCompanyWithLegalEntity,
+  seedContractDocument,
+  seedMissionPhase,
   seedOpportunity,
   seedPerson,
   seedProject,
@@ -826,6 +829,8 @@ describe("deleteCompany", () => {
         code: "company_in_use",
         opportunities: [{ id: opportunityId, title: "Plateforme data", role: "client" }],
         projects: [{ id: project.id, slug: "alpha", titleFr: "Alpha" }],
+        contractDocuments: [],
+        phases: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -963,8 +968,34 @@ describe("deleteCompany", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { code: "company_in_use", opportunities: [], projects: [] },
+      error: {
+        code: "company_in_use",
+        opportunities: [],
+        projects: [],
+        contractDocuments: [],
+        phases: [],
+      },
     })
+  })
+
+  it("refuses a contractor company and names its contract documents and phases", async () => {
+    const acme = await seedCompany()
+    const globex = await seedCompany({ slug: "globex", name: "Globex" })
+    const missionId = await seedAcceptedOpportunity({ clientId: acme.id })
+    const documentId = await seedContractDocument(companyIdOf(globex), { reference: "BC-0001" })
+    const phaseId = await seedMissionPhase(missionId, companyIdOf(globex), { label: "BDC T1" })
+
+    const result = await deleteCompany(companyIdOf(globex))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "company_in_use",
+        contractDocuments: [{ id: documentId, reference: "BC-0001" }],
+        phases: [{ id: phaseId, label: "BDC T1" }],
+      },
+    })
+    expect(await prisma.company.count()).toBe(2)
   })
 })
 

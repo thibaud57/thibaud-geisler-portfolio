@@ -138,7 +138,7 @@ export const contactEntity = defineEntity({
     create:
       "A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field.",
     delete:
-      "A contact is named by its name, and refused while it is a correspondent of an interview or brought an opportunity: the answer names the tool that detaches each. Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes.",
+      "A contact is named by its name, and refused while it is a correspondent of an interview, brought an opportunity or is a recipient of an activity report: the answer names the tool that detaches each (a sent report keeps its recipients: only the owner deletes that contact). Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes.",
   },
   search: (query) => searchPersons("contact", query),
   async fetch(id) {

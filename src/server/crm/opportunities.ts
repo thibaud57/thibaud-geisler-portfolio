@@ -15,6 +15,7 @@ import {
   type DetailsSectionError,
 } from "./details-section"
 import { findOptedOutAt } from "./person-guards"
+import { hasMissionData } from "@/server/missions/mission-data"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
@@ -32,7 +33,10 @@ export type OpportunityCreateError =
   | { code: "company_not_found"; field: "intermediaryId" | "clientId" }
 
 export type OpportunityFieldsError =
-  OpportunityCreateError | { code: "not_found" } | { code: "intermediary_has_esn_interviews" }
+  | OpportunityCreateError
+  | { code: "not_found" }
+  | { code: "intermediary_has_esn_interviews" }
+  | { code: "has_mission_data" }
 
 export type OpportunityWriteError = OpportunityFieldsError | DetailsSectionError
 
@@ -162,6 +166,15 @@ export async function updateOpportunity(
         if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
 
+        // Lu sous le verrou de l'opportunité : une phase ou un CRA en cours de création attend ce verrou et se voit ici.
+        if (
+          fields.status !== undefined &&
+          fields.status !== "ACCEPTEE" &&
+          (await hasMissionData(tx, id))
+        ) {
+          return fail({ code: "has_mission_data" })
+        }
+
         // Le CHECK `Opportunity_intermediary_client_check` porte sur la ligne fusionnée : un patch d'un seul côté se compare à l'autre en base.
         const clientId = fields.clientId === undefined ? stored.clientId : fields.clientId
         const intermediaryId =
@@ -227,23 +240,29 @@ export interface OpportunityDeleted {
   readonly interviewIds: readonly string[]
 }
 
+export type OpportunityDeleteError = NotFound | { code: "has_mission_data" }
+
 // Les entretiens de l'opportunité partent avec elle (cascade) : leurs identifiants sont lus sous le verrou, que la création d'un entretien (sa clé étrangère) attend aussi, donc la liste rendue est celle qui disparaît.
+// Les phases et les CRA retiennent la mission : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet.
 export function deleteOpportunity(
   id: OpportunityId,
-): Promise<DomainResult<OpportunityDeleted, NotFound>> {
-  return prisma.$transaction(async (tx): Promise<DomainResult<OpportunityDeleted, NotFound>> => {
-    await lockRow(tx, "Opportunity", id)
-    const found = await tx.opportunity.findUnique({
-      where: { id },
-      select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
-    })
-    if (found === null) return fail({ code: "not_found" })
+): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> {
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> => {
+      await lockRow(tx, "Opportunity", id)
+      const found = await tx.opportunity.findUnique({
+        where: { id },
+        select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
+      })
+      if (found === null) return fail({ code: "not_found" })
+      if (await hasMissionData(tx, id)) return fail({ code: "has_mission_data" })
 
-    await tx.opportunity.delete({ where: { id } })
-    return ok({
-      id,
-      title: found.title,
-      interviewIds: found.interviews.map((interview) => interview.id),
-    })
-  })
+      await tx.opportunity.delete({ where: { id } })
+      return ok({
+        id,
+        title: found.title,
+        interviewIds: found.interviews.map((interview) => interview.id),
+      })
+    },
+  )
 }

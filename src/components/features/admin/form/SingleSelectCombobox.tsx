@@ -6,6 +6,7 @@ import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopove
 import { describedBy } from "@/components/features/admin/form/field-aria"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
 import { FormField } from "@/components/ui/form-field"
+import type { IconComponent } from "@/lib/icons"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 
 export interface SingleSelectOption {
@@ -13,6 +14,7 @@ export interface SingleSelectOption {
   label: string
   keywords?: readonly string[]
   secondary?: string
+  icon?: IconComponent
 }
 
 interface Props {
@@ -51,9 +53,10 @@ export function SingleSelectCombobox({
   help,
 }: Props) {
   const [open, setOpen] = useState(false)
+  const selectedOption = options.find((option) => option.value === value)
   const selectedLabel =
-    options.find((option) => option.value === value)?.label ??
-    (selectedFallback?.value === value ? selectedFallback.label : null)
+    selectedOption?.label ?? (selectedFallback?.value === value ? selectedFallback.label : null)
+  const SelectedIcon = selectedOption?.icon
 
   function select(next: string | null) {
     onChange(next)
@@ -69,7 +72,10 @@ export function SingleSelectCombobox({
         modal={modal}
         triggerContent={
           selectedLabel ? (
-            <span className="truncate">{selectedLabel}</span>
+            <span className="flex min-w-0 items-center gap-2">
+              {SelectedIcon ? <SelectedIcon aria-hidden /> : null}
+              <span className="truncate">{selectedLabel}</span>
+            </span>
           ) : (
             <span className="text-muted-foreground">{noneLabel ?? placeholder}</span>
           )
@@ -102,6 +108,7 @@ export function SingleSelectCombobox({
                 select(option.value)
               }}
             >
+              {option.icon ? <option.icon aria-hidden /> : null}
               {option.secondary ? (
                 <>
                   <span className="truncate">{option.label}</span>

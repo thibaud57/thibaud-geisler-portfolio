@@ -35,6 +35,7 @@ import type { AnswerIn } from "@/generated/agent-os/types.gen"
 import {
   ADMIN_COMPANIES_PATH,
   ADMIN_LEADS_PATH,
+  ADMIN_MISSIONS_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
@@ -42,7 +43,12 @@ import {
 import type { AddLeadInput } from "@/lib/schemas/agent-job"
 import { formatShortDateTime } from "@/lib/date-time"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { companyIdSchema, personIdSchema, sourcingCandidateIdSchema } from "@/lib/ids"
+import {
+  companyIdSchema,
+  opportunityIdSchema,
+  personIdSchema,
+  sourcingCandidateIdSchema,
+} from "@/lib/ids"
 import {
   FOLLOW_UP_CONTROL_MESSAGE,
   FOLLOW_UP_EMPTY_MESSAGE,
@@ -84,14 +90,16 @@ import {
   launchAddLead,
   launchCompanyJob,
   launchLeadJob,
+  launchMissionJob,
   launchPageJob,
   readJobRunChain,
   stopJobRun,
 } from "./agent-jobs"
-import type { PageJobInput } from "./agent-jobs.types"
+import type { MissionJobInput, PageJobInput } from "./agent-jobs.types"
 
 const COMPANY_ID = "company-1"
 const PERSON_ID = "person-1"
+const OPPORTUNITY_ID = "opportunity-1"
 const C1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c01"
 const C2 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c02"
 const C3 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9c03"
@@ -349,6 +357,104 @@ describe("launchPageJob", () => {
       expect(launchJob).not.toHaveBeenCalled()
     },
   )
+})
+
+describe("launchMissionJob", () => {
+  it("launches a mission job through the domain and revalidates the mission pages", async () => {
+    const result = await launchMissionJob(
+      { job: "MISSION_CRA", opportunityId: OPPORTUNITY_ID, day: "2027-03-01" },
+      "key-1",
+    )
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(launchJob).toHaveBeenCalledWith(
+      {
+        job: "MISSION_CRA",
+        opportunityId: opportunityIdSchema.parse(OPPORTUNITY_ID),
+        day: "2027-03-01",
+      },
+      "key-1",
+    )
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
+  })
+
+  it.each(["MISSION_DAILY_REVIEW", "MISSION_DAILY_WRAP"] as const)(
+    "launches %s on the mission only",
+    async (job) => {
+      const forged = { job, opportunityId: OPPORTUNITY_ID, day: "2027-03-03" }
+
+      const result = await launchMissionJob(forged, "key-1")
+
+      expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+      expect(launchJob).toHaveBeenCalledWith(
+        { job, opportunityId: opportunityIdSchema.parse(OPPORTUNITY_ID) },
+        "key-1",
+      )
+    },
+  )
+
+  it.each(["2027-03-03", "2027-02-29", "not-a-day"])(
+    "refuses a weekly report launch whose day %s is not a Monday",
+    async (day) => {
+      const result = await launchMissionJob(
+        { job: "MISSION_CRA", opportunityId: OPPORTUNITY_ID, day },
+        "key-1",
+      )
+
+      expect(result).toEqual({ ok: false, message: "Date de semaine invalide" })
+      expect(launchJob).not.toHaveBeenCalled()
+    },
+  )
+
+  it("names the mission when one of its runs is already active", async () => {
+    vi.mocked(launchJob).mockResolvedValueOnce(
+      refused({ code: "run_active", job: "MISSION_DAILY_REVIEW" }),
+    )
+
+    const result = await launchMissionJob(
+      { job: "MISSION_DAILY_WRAP", opportunityId: OPPORTUNITY_ID },
+      "key-1",
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      message: "Un run « Revue du matin » est déjà en cours pour cette mission",
+    })
+  })
+
+  it("tells that the mission no longer exists", async () => {
+    vi.mocked(launchJob).mockResolvedValueOnce(refused({ code: "mission_gone" }))
+
+    const result = await launchMissionJob(
+      { job: "MISSION_DAILY_REVIEW", opportunityId: OPPORTUNITY_ID },
+      "key-1",
+    )
+
+    expect(result).toEqual({ ok: false, message: "Cette mission n'existe plus" })
+  })
+
+  it.each([
+    ["a page job", { job: "DAILY_REVIEW" }],
+    ["a missing opportunity", { job: "MISSION_DAILY_REVIEW" }],
+    ["an empty opportunity", { job: "MISSION_DAILY_WRAP", opportunityId: "" }],
+    ["a weekly report without day", { job: "MISSION_CRA", opportunityId: OPPORTUNITY_ID }],
+    ["no input", null],
+  ])("refuses a forged input carrying %s, without launching", async (_label, forged) => {
+    const result = await launchMissionJob(forged as unknown as MissionJobInput, "key-1")
+
+    expect(result.ok).toBe(false)
+    expect(launchJob).not.toHaveBeenCalled()
+  })
+
+  it("refuses an invalid idempotency key without launching", async () => {
+    const result = await launchMissionJob(
+      { job: "MISSION_DAILY_REVIEW", opportunityId: OPPORTUNITY_ID },
+      "",
+    )
+
+    expect(result).toEqual({ ok: false, message: "Demande invalide" })
+    expect(launchJob).not.toHaveBeenCalled()
+  })
 })
 
 describe("answerJobRun", () => {

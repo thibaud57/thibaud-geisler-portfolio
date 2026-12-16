@@ -1,9 +1,8 @@
 import "server-only"
-import { DeleteObjectCommand } from "@aws-sdk/client-s3"
 
 import { isHardcodedAssetKey } from "@/lib/asset-keys"
 import { logger } from "@/lib/logger"
-import { resolveBucket } from "@/server/assets/buckets"
+import { deleteAssetObject } from "@/server/assets/buckets"
 import { validateAssetPath } from "@/server/assets/serve-asset"
 import { loadAssetReferences, matchAssetUsage } from "@/server/queries/assets"
 
@@ -48,9 +47,8 @@ export async function discardOrphanAssets(keys: readonly string[]): Promise<stri
 
   const outcomes = await Promise.all(
     (await findOrphans(candidates)).map(async (key) => {
-      const { client, bucket } = resolveBucket(key)
       try {
-        await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
+        await deleteAssetObject(key)
         return key
       } catch (err) {
         logger.warn({ err, event: "asset:orphan_delete_failed", key })

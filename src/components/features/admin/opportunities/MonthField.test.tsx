@@ -1,27 +1,32 @@
+import { useState } from "react"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it } from "vitest"
 
 import { MonthField } from "./MonthField"
 
-function renderField(defaultValue: string) {
-  return render(
+function StatefulMonthField({ initial }: { initial: string }) {
+  const [value, setValue] = useState(initial)
+  return (
     <MonthField
       id="m"
       name="startMonth"
       label="Démarrage"
       errors={undefined}
-      defaultValue={defaultValue}
-    />,
+      value={value}
+      onChange={setValue}
+    />
   )
 }
+
+const renderField = (initial: string) => render(<StatefulMonthField initial={initial} />)
 
 function hiddenValue(container: HTMLElement): string | undefined {
   return container.querySelector<HTMLInputElement>('input[type="hidden"][name="startMonth"]')?.value
 }
 
 describe("MonthField", () => {
-  it("keeps the default month as YYYY-MM", () => {
+  it("keeps the initial month as YYYY-MM", () => {
     const { container } = renderField("2026-04")
 
     expect(hiddenValue(container)).toBe("2026-04")

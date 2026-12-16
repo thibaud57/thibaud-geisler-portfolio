@@ -28,7 +28,7 @@ import type { CompanyId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { companyVersion, withVersion } from "@/lib/record-version"
 import type { SignalItem } from "@/lib/crm/signals"
-import type { Prisma, RelationStatus } from "@/generated/prisma/client"
+import type { ContractDocumentKind, Prisma, RelationStatus } from "@/generated/prisma/client"
 import { opportunitySummarySelect } from "@/server/queries/opportunities"
 import { personNameOrder } from "@/server/queries/persons"
 import { signalsInclude } from "@/server/queries/signals"
@@ -73,6 +73,7 @@ const interactionOpportunitySelect = {
   status: true,
   startMonth: true,
   durationMonths: true,
+  phases: { select: { startDate: true, endDate: true } },
   interviews: heldInterviewsSelect,
 } as const
 
@@ -173,6 +174,7 @@ interface InteractionRows {
 
 const toOpportunitySummary = ({
   durationMonths,
+  phases,
   interviews,
   ...summary
 }: AdminCompanyRaw["opportunitiesAsClient"][number]) => summary
@@ -307,7 +309,10 @@ export async function findAllCompaniesForAdmin(): Promise<AdminCompany[]> {
 export async function findCompanyByIdForAdmin(id: string) {
   const company = await prisma.company.findUnique({
     where: { id },
-    include: adminCompanyInclude,
+    include: {
+      ...adminCompanyInclude,
+      tools: { select: { id: true, name: true }, orderBy: { position: "asc" } },
+    },
   })
   return (
     company && {
@@ -372,6 +377,13 @@ export interface CompanyDeletionFacts {
     readonly slug: string
     readonly titleFr: string
   }[]
+  // Les pièces contractuelles de l'entreprise et les phases dont elle est cocontractante : données de mission, qui la retiennent aussi.
+  readonly contractDocuments: readonly {
+    readonly id: string
+    readonly kind: ContractDocumentKind
+    readonly reference: string | null
+  }[]
+  readonly phases: readonly { readonly id: string; readonly label: string }[]
 }
 
 // Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
@@ -387,6 +399,14 @@ export async function findCompanyDeletionFacts(
       opportunitiesAsClient: { select: { id: true, title: true } },
       opportunitiesAsIntermediary: { select: { id: true, title: true } },
       clientMetas: { select: { project: { select: { id: true, slug: true, titleFr: true } } } },
+      contractDocuments: {
+        select: { id: true, kind: true, reference: true },
+        orderBy: { createdAt: "asc" },
+      },
+      phasesAsContractor: {
+        select: { id: true, label: true },
+        orderBy: { startDate: "asc" },
+      },
     },
   })
   if (!company) return null
@@ -404,6 +424,8 @@ export async function findCompanyDeletionFacts(
       intermediary: company.opportunitiesAsIntermediary,
       projects: company.clientMetas.map(({ project }) => project),
     }),
+    contractDocuments: company.contractDocuments,
+    phases: company.phasesAsContractor,
   }
 }
 

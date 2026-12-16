@@ -9,7 +9,12 @@ import {
   recordVersion,
 } from "@/lib/record-version"
 import {
+  activityReportDocumentIdSchema,
+  activityReportIdSchema,
   companyIdSchema,
+  companyToolIdSchema,
+  contractDocumentIdSchema,
+  missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
@@ -18,6 +23,17 @@ import {
   sourcingCandidateIdSchema,
   tagIdSchema,
   weeklyReviewIdSchema,
+  workstreamDeliverableIdSchema,
+  workstreamIdSchema,
+  type ActivityReportDocumentId,
+  type ActivityReportId,
+  type CompanyId,
+  type CompanyToolId,
+  type ContractDocumentId,
+  type MissionPhaseId,
+  type OpportunityId,
+  type WorkstreamDeliverableId,
+  type WorkstreamId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
@@ -130,6 +146,132 @@ export const seedEsn = () =>
 export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
   const row = await prisma.opportunity.create({ data: { title: "Plateforme data", ...data } })
   return opportunityIdSchema.parse(row.id)
+}
+
+export const seedAcceptedOpportunity = (
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) => seedOpportunity({ status: "ACCEPTEE", ...data })
+
+export async function seedContractDocument(
+  companyId: CompanyId,
+  data: Partial<Prisma.ContractDocumentUncheckedCreateInput> = {},
+): Promise<ContractDocumentId> {
+  const row = await prisma.contractDocument.create({
+    data: { companyId, kind: "BON_DE_COMMANDE", ...data },
+  })
+  return contractDocumentIdSchema.parse(row.id)
+}
+
+export async function seedMissionPhase(
+  opportunityId: OpportunityId,
+  contractorId: CompanyId,
+  data: Partial<Prisma.MissionPhaseUncheckedCreateInput> = {},
+): Promise<MissionPhaseId> {
+  const row = await prisma.missionPhase.create({
+    data: {
+      opportunityId,
+      contractorId,
+      label: "BDC T1",
+      startDate: new Date("2027-01-04"),
+      endDate: new Date("2027-03-31"),
+      dailyRate: 600,
+      soldDays: 60,
+      ...data,
+    },
+  })
+  return missionPhaseIdSchema.parse(row.id)
+}
+
+export async function seedActivityReport(
+  opportunityId: OpportunityId,
+  phaseId: MissionPhaseId,
+  data: Partial<Prisma.ActivityReportUncheckedCreateInput> = {},
+): Promise<ActivityReportId> {
+  const row = await prisma.activityReport.create({
+    data: {
+      opportunityId,
+      phaseId,
+      month: new Date("2027-01-01"),
+      workedDays: 19.5,
+      ...data,
+    },
+  })
+  return activityReportIdSchema.parse(row.id)
+}
+
+export async function seedActivityReportDocument(
+  reportId: ActivityReportId,
+  toolId: CompanyToolId | null,
+  data: Partial<Prisma.ActivityReportDocumentUncheckedCreateInput> = {},
+): Promise<ActivityReportDocumentId> {
+  const row = await prisma.activityReportDocument.create({
+    data: {
+      reportId,
+      toolId,
+      toolName: "Timesheet",
+      fileKey: `freelance/missions/cra/${reportId}/${crypto.randomUUID()}.png`,
+      fileName: "capture.png",
+      size: 1024,
+      ...data,
+    },
+  })
+  return activityReportDocumentIdSchema.parse(row.id)
+}
+
+export async function seedWorkstream(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.WorkstreamUncheckedCreateInput> = {},
+): Promise<WorkstreamId> {
+  const row = await prisma.workstream.create({
+    data: {
+      opportunityId,
+      title: "Refonte du moteur de recherche",
+      priority: "HAUTE",
+      types: ["ARCHITECTURE"],
+      takenOn: new Date("2027-01-04"),
+      ...data,
+    },
+  })
+  return workstreamIdSchema.parse(row.id)
+}
+
+export async function seedWorkstreamDeliverable(
+  workstreamId: WorkstreamId,
+  data: Partial<Prisma.WorkstreamDeliverableUncheckedCreateInput> = {},
+): Promise<WorkstreamDeliverableId> {
+  const row = await prisma.workstreamDeliverable.create({
+    data: {
+      workstreamId,
+      label: "Dossier d'architecture",
+      status: "PREVU",
+      statusChangedOn: new Date("2027-01-04"),
+      ...data,
+    },
+  })
+  return workstreamDeliverableIdSchema.parse(row.id)
+}
+
+// Un CRA d'une mission acceptée dont la personne est destinataire, `sentAt` posé ou non.
+export async function seedReportWithRecipient(
+  personId: string,
+  sentAt: Date | null,
+): Promise<ActivityReportId> {
+  const contractor = await seedCompany({ slug: "contractor", name: "Globex" })
+  const opportunityId = await seedAcceptedOpportunity()
+  const phaseId = await seedMissionPhase(opportunityId, companyIdOf(contractor))
+  return seedActivityReport(opportunityId, phaseId, {
+    sentAt,
+    recipients: { connect: { id: personId } },
+  })
+}
+
+export async function seedCompanyTool(
+  companyId: string,
+  name: string,
+  position = 0,
+): Promise<CompanyToolId> {
+  const row = await prisma.companyTool.create({ data: { companyId, name, position } })
+  return companyToolIdSchema.parse(row.id)
 }
 
 export function seedInterview(
@@ -317,6 +459,23 @@ export const projectIdOf = (project: { id: string }) => projectIdSchema.parse(pr
 
 export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(company.id)
 
+export const seedCompanyId = (overrides: Parameters<typeof seedCompany>[0] = {}) =>
+  seedCompany(overrides).then(companyIdOf)
+
+// Acme cliente, Globex intermédiaire et cocontractant d'une mission acceptée (`data` pour le statut, le titre, etc.).
+export async function seedClientMission(
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) {
+  const acme = await seedCompanyId()
+  const globex = await seedCompanyId({ slug: "globex", name: "Globex" })
+  const opportunityId = await seedAcceptedOpportunity({
+    clientId: acme,
+    intermediaryId: globex,
+    ...data,
+  })
+  return { acme, globex, opportunityId }
+}
+
 export const actionIdOf = (action: { id: string }) => prospectingActionIdSchema.parse(action.id)
 
 export const signalIdOf = (signal: { id: string }) => signalIdSchema.parse(signal.id)
@@ -344,6 +503,15 @@ export async function seedCandidateTarget(
   return {
     kind: "candidate",
     candidateId: candidateIdOf(candidate),
+  } as const satisfies JobRunTarget
+}
+
+export async function seedMissionTarget(
+  data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
+) {
+  return {
+    kind: "mission",
+    opportunityId: await seedAcceptedOpportunity(data),
   } as const satisfies JobRunTarget
 }
 

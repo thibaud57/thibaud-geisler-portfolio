@@ -1,3 +1,6 @@
+import { Briefcase } from "lucide-react"
+
+import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { AdminNavDisabledItem } from "@/components/layout/admin/AdminNavDisabledItem"
 import { AdminNavLink } from "@/components/layout/admin/AdminNavLink"
 import { AdminSidebarBrand } from "@/components/layout/admin/AdminSidebarBrand"
@@ -13,10 +16,13 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { ADMIN_NAV_GROUPS } from "@/config/admin-nav-items"
+import { ADMIN_NAV_GROUPS, NO_ACTIVE_CLIENT_LABEL, missionNavItems } from "@/config/admin-nav-items"
+import type { MissionCompany } from "@/lib/missions/missions"
 import { LABEL_CLASS } from "@/lib/typography"
 
-export function AdminSidebar() {
+export function AdminSidebar({ missionClients }: { missionClients: readonly MissionCompany[] }) {
+  const clientItems = missionNavItems(missionClients)
+
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="h-14 justify-center border-b border-sidebar-border px-4 group-data-[collapsible=icon]:px-2">
@@ -31,18 +37,37 @@ export function AdminSidebar() {
               ) : null}
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {group.items.map((item) => (
-                    <SidebarMenuItem key={item.label}>
-                      {item.href ? (
+                  {"items" in group ? (
+                    group.items.map((item) => (
+                      <SidebarMenuItem key={item.label}>
+                        {item.href ? (
+                          <AdminNavLink
+                            href={item.href}
+                            label={item.label}
+                            subItems={item.subItems}
+                          >
+                            <item.icon />
+                            <span>{item.label}</span>
+                          </AdminNavLink>
+                        ) : (
+                          <AdminNavDisabledItem label={item.label} icon={item.icon} />
+                        )}
+                      </SidebarMenuItem>
+                    ))
+                  ) : clientItems.length > 0 ? (
+                    clientItems.map((item) => (
+                      <SidebarMenuItem key={item.href}>
                         <AdminNavLink href={item.href} label={item.label} subItems={item.subItems}>
-                          <item.icon />
+                          <CompanyLogoTile logoFilename={item.logoFilename} size="sm" />
                           <span>{item.label}</span>
                         </AdminNavLink>
-                      ) : (
-                        <AdminNavDisabledItem label={item.label} icon={item.icon} />
-                      )}
+                      </SidebarMenuItem>
+                    ))
+                  ) : (
+                    <SidebarMenuItem>
+                      <AdminNavDisabledItem label={NO_ACTIVE_CLIENT_LABEL} icon={Briefcase} />
                     </SidebarMenuItem>
-                  ))}
+                  )}
                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>

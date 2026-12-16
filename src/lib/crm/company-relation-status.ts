@@ -1,5 +1,5 @@
 import { tz } from "@date-fns/tz"
-import { addMonths, subMonths } from "date-fns"
+import { subMonths } from "date-fns"
 
 import type {
   ActionChannel,
@@ -10,7 +10,9 @@ import type {
   RelationStatus,
 } from "@/generated/prisma/client"
 import { isContactMade } from "@/lib/crm/prospecting-action-status"
-import { latestPastDate, TIME_ZONE, zonedDayStartOf } from "@/lib/date-time"
+import { latestPastDate, TIME_ZONE, zonedDayStartOf, zonedToday } from "@/lib/date-time"
+import { missionPeriod } from "@/lib/missions/missions"
+import type { PhasePeriod } from "@/lib/missions/phases"
 
 // Dormante se déduit : seul le statut saisi (Active, Archivée) vit en base.
 export type CompanyRelationDisplayStatus = RelationStatus | "DORMANTE"
@@ -37,20 +39,24 @@ export interface InteractionSources {
     status: OpportunityStatus
     startMonth: Date | null
     durationMonths: number | null
+    phases: readonly PhasePeriod[]
   }[]
 }
 
-// Mois civils lus en UTC, comme la colonne `@db.Date` de `startMonth`.
-const UTC = tz("UTC")
-
+// Les phases datent la mission quand elles existent : le mois de début et la durée de l'opportunité ne sont alors qu'une saisie de cadrage.
 function missionInteractionAt(
-  mission: { startMonth: Date | null; durationMonths: number | null },
+  mission: InteractionSources["opportunities"][number],
   now: Date,
 ): Date | null {
-  if (mission.startMonth === null || mission.startMonth > now) return null
-  if (mission.durationMonths === null) return mission.startMonth
-  const end = new Date(addMonths(mission.startMonth, mission.durationMonths, { in: UTC }).getTime())
-  return end > now ? now : end
+  const period = missionPeriod(mission)
+  // Sans durée, la mission ouverte ne date que de son début.
+  if (period === null) {
+    return mission.startMonth !== null && mission.startMonth <= now ? mission.startMonth : null
+  }
+  // Les dates de période sont des jours (minuit UTC) : elles se comparent au jour courant, jamais à l'instant.
+  const today = zonedToday(now)
+  if (period.startDate > today) return null
+  return period.endDate >= today ? now : period.endDate
 }
 
 // Un projet client en cours et une mission qui court comptent pour aujourd'hui ; une date future est une saisie erronée.

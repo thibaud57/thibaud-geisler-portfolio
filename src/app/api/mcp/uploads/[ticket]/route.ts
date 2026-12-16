@@ -2,13 +2,14 @@ import { originValidationResponse } from "@modelcontextprotocol/server"
 import type { NextRequest } from "next/server"
 
 import { assertNever } from "@/lib/assert-never"
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { mimeOf } from "@/lib/file-types"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { extractClientIp } from "@/lib/server-utils"
+import { checkDeposit } from "@/server/file-proof"
 import { ALLOWED_ORIGIN_HOSTNAMES } from "@/server/mcp/allowed-origins"
 import { createMcpLogger, createMcpRequestContext } from "@/server/mcp/logger"
-import { detectFileType } from "@/server/mcp/upload/file-check"
 import { uploadsOf } from "@/server/mcp/upload/registry"
 import { consumeUploadTicket } from "@/server/mcp/upload/tickets"
 
@@ -71,9 +72,9 @@ export async function PUT(
     log.warn({ event: "mcp:upload_rejected", reason: "length_required" })
     return reply("Content-Length is required: send the file with curl --upload-file.", 411)
   }
-  if (announced.data > MAX_ASSET_BYTES) {
+  if (announced.data > MAX_FILE_BYTES) {
     log.warn({ event: "mcp:upload_rejected", reason: "too_large" })
-    return reply(`The file exceeds ${MAX_ASSET_MEBIBYTES} MiB: send a smaller file.`, 413)
+    return reply(`The file exceeds ${MAX_FILE_MEBIBYTES} MiB: send a smaller file.`, 413)
   }
 
   // Le jeton ne sort jamais de cette ligne : ni log, ni message d'erreur.
@@ -118,19 +119,26 @@ export async function PUT(
       return assertNever(body)
   }
 
-  // Le type annoncé par l'en-tête HTTP est ignoré : seuls les octets reçus décident.
-  const detected = await detectFileType(body.bytes)
-  if (detected !== ticket.contentType) {
-    return refuse(
-      "type_mismatch",
-      `The content is not ${ticket.contentType} (SVG and other types are refused).`,
-      415,
-    )
+  const deposit = await checkDeposit(
+    { size: body.bytes.byteLength, read: () => Promise.resolve(body.bytes) },
+    ticket.extension,
+  )
+  if (!deposit.ok) {
+    switch (deposit.error.code) {
+      case "file_too_large":
+        return refuse("too_large", `The file exceeds ${MAX_FILE_MEBIBYTES} MiB.`, 413)
+      // Un corps vide n'est jamais le fichier annoncé : même refus qu'un contenu d'un autre type.
+      case "file_empty":
+      case "file_type_mismatch":
+        return refuse("type_mismatch", `The content is not ${mimeOf(ticket.extension)}.`, 415)
+      default:
+        return assertNever(deposit.error)
+    }
   }
 
   const stored = await uploads.store(ticket.target, {
-    bytes: body.bytes,
-    contentType: ticket.contentType,
+    bytes: deposit.value,
+    extension: ticket.extension,
   })
   if (stored.ok) {
     ticketLog.info({ event: "mcp:upload_stored", key: stored.value.key })

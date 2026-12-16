@@ -57,6 +57,25 @@ describe("latestPerJobTarget", () => {
       "r-page-new",
     ])
   })
+
+  it("keeps the latest run per job and per mission", () => {
+    const missionA: RunTargetRef = { kind: "mission", id: "m-acme" }
+    const missionB: RunTargetRef = { kind: "mission", id: "m-globex" }
+    const rows = [
+      row("review-old", "MISSION_DAILY_REVIEW", missionA, "2026-12-01T09:00:00Z"),
+      row("review-new", "MISSION_DAILY_REVIEW", missionA, "2026-12-02T09:00:00Z"),
+      row("review-other", "MISSION_DAILY_REVIEW", missionB, "2026-12-01T09:00:00Z"),
+      row("wrap", "MISSION_DAILY_WRAP", missionA, "2026-12-01T18:00:00Z"),
+    ]
+
+    const latest = latestPerJobTarget(rows)
+
+    expect(latest.map((entry) => entry.runId).sort()).toEqual([
+      "review-new",
+      "review-other",
+      "wrap",
+    ])
+  })
 })
 
 describe("panelRuns", () => {
@@ -158,6 +177,24 @@ describe("relaunchOf", () => {
     const relaunch = relaunchOf({ job, target })
 
     expect(relaunch).toEqual(expected)
+  })
+
+  it.each(["MISSION_DAILY_REVIEW", "MISSION_DAILY_WRAP"] as const)(
+    "relaunches a failed daily review or wrap on the same mission (%s)",
+    (job) => {
+      const relaunch = relaunchOf({ job, target: { kind: "mission", id: "opportunity-1" } })
+
+      expect(relaunch).toEqual({ kind: "mission", job, opportunityId: "opportunity-1" })
+    },
+  )
+
+  it("never relaunches a failed weekly report", () => {
+    const relaunch = relaunchOf({
+      job: "MISSION_CRA",
+      target: { kind: "mission", id: "opportunity-1" },
+    })
+
+    expect(relaunch).toBeNull()
   })
 })
 

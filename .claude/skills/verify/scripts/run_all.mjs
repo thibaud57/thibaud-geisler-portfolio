@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
+import { parseArgs } from "node:util"
 
 // Seul endroit à compléter pour ajouter un scénario à `verify-all`
 const SCENARIOS = [
@@ -23,6 +24,9 @@ const SCENARIOS = [
   "calendrier",
   "opportunites-entretiens",
   "opportunite-acceptee",
+  "suivi-mission",
+  "chantiers-mission",
+  "cra-mission",
   "signaux",
   "contacts",
   "opposition",
@@ -32,6 +36,12 @@ const SCENARIOS = [
   "agents-portfolio-suppression-depot",
   "agents-crm-suppression-depot",
 ]
+const { values } = parseArgs({ options: { help: { type: "boolean", short: "h" } }, strict: true })
+if (values.help) {
+  console.log(`Usage : just verify-all\nScénarios joués à la suite : ${SCENARIOS.join(", ")}`)
+  process.exit(0)
+}
+
 const here = dirname(fileURLToPath(import.meta.url))
 
 const results = SCENARIOS.map((name) => {

@@ -42,6 +42,9 @@ export const JOB_LABELS: Readonly<Record<CrmJob, string>> = {
   PREFILL_LEGAL_ENTITY: "Entité légale",
   DAILY_REVIEW: "Revue du jour",
   WEEKLY_REVIEW: "Revue de la semaine",
+  MISSION_DAILY_REVIEW: "Revue du matin",
+  MISSION_DAILY_WRAP: "Clôture du soir",
+  MISSION_CRA: "CRA de la semaine",
 }
 
 export const JOB_LAUNCHED_TOASTS: Readonly<Record<CrmJob, string>> = {
@@ -52,6 +55,9 @@ export const JOB_LAUNCHED_TOASTS: Readonly<Record<CrmJob, string>> = {
   PREFILL_LEGAL_ENTITY: "Pré-remplissage lancé",
   DAILY_REVIEW: "Revue du jour lancée",
   WEEKLY_REVIEW: "Revue de la semaine lancée",
+  MISSION_DAILY_REVIEW: "Revue du matin lancée",
+  MISSION_DAILY_WRAP: "Clôture du soir lancée",
+  MISSION_CRA: "CRA de la semaine lancé",
 }
 
 /** Origine d'un fil ouvert depuis la vue Sourcing, y compris celui d'un ajout de lead lancé depuis un candidat. */
@@ -66,7 +72,21 @@ export const JOB_DEFAULT_ORIGINS: Readonly<Record<CrmJob, string>> = {
   PREFILL_LEGAL_ENTITY: "l'entité légale",
   DAILY_REVIEW: "Actions",
   WEEKLY_REVIEW: "Revue hebdo",
+  MISSION_DAILY_REVIEW: "Suivi mission",
+  MISSION_DAILY_WRAP: "Suivi mission",
+  MISSION_CRA: "Suivi mission",
 }
+
+export const MISSION_DAILY_JOBS = [
+  "MISSION_DAILY_REVIEW",
+  "MISSION_DAILY_WRAP",
+] as const satisfies readonly CrmJob[]
+
+export type MissionDailyJob = (typeof MISSION_DAILY_JOBS)[number]
+
+const MISSION_JOBS: ReadonlySet<CrmJob> = new Set<CrmJob>([...MISSION_DAILY_JOBS, "MISSION_CRA"])
+
+export const isMissionJob = (job: CrmJob): boolean => MISSION_JOBS.has(job)
 
 // Le job que lance le bouton de la fiche entreprise ; la liste et le fil lisent le job du run (`run.job`).
 export const ENRICH_COMPANY_JOB = "ENRICH_COMPANY" as const satisfies CrmJob

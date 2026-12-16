@@ -16,6 +16,7 @@ import {
   seedInterview,
   seedOpportunity,
   seedPerson,
+  seedReportWithRecipient,
   seedSignal,
   storedContactVersion,
 } from "@/testing/prisma"
@@ -50,7 +51,7 @@ function contactData(overrides: Partial<ContactWriteData> = {}): ContactWriteDat
 const role = () => ({ types: ["COLLEGUE" as const], status: "ACTIF" as const })
 
 beforeEach(async () => {
-  await resetDatabase(["Contact", "Lead", "Person"])
+  await resetDatabase(["Company", "Contact", "Lead", "Opportunity", "Person"])
 })
 
 afterEach(() => {
@@ -347,6 +348,37 @@ describe("unique and foreign key violations", () => {
 })
 
 describe("deleteContact", () => {
+  it("keeps a person who is a recipient of a sent report, without role", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const reportId = await seedReportWithRecipient(person.id, new Date("2027-02-02"))
+
+    const result = await deleteContact(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { personId: person.id, personRemoved: false } })
+    expect(await prisma.contact.count()).toBe(0)
+    expect(await prisma.person.count()).toBe(1)
+    const report = await prisma.activityReport.findUniqueOrThrow({
+      where: { id: reportId },
+      select: { recipients: { select: { id: true } } },
+    })
+    expect(report.recipients).toEqual([{ id: person.id }])
+  })
+
+  it("removes a person who is a recipient of an unsent report only, with their recipient line", async () => {
+    const person = await seedPerson({}, { lead: false, contact: true })
+    const reportId = await seedReportWithRecipient(person.id, null)
+
+    const result = await deleteContact(idOf(person))
+
+    expect(result).toMatchObject({ ok: true, value: { personRemoved: true } })
+    expect(await prisma.person.count()).toBe(0)
+    const report = await prisma.activityReport.findUniqueOrThrow({
+      where: { id: reportId },
+      select: { recipients: { select: { id: true } } },
+    })
+    expect(report.recipients).toEqual([])
+  })
+
   it("removes a contact with no other role, naming its person, signals, actions and interviews", async () => {
     const person = await seedPerson({}, { lead: false, contact: true })
     const signal = await seedSignal({ personId: person.id })
@@ -416,7 +448,16 @@ describe("findContactDeletionFacts", () => {
 
     const facts = await findContactDeletionFacts(idOf(person))
 
-    expect(facts).toEqual({ label: "Jane Doe", interviewCount: 1, referredCount: 1 })
+    expect(facts).toEqual({ label: "Jane Doe", interviewCount: 1, referredCount: 1, reports: [] })
+  })
+
+  it("lists the reports the contact receives, sent or not", async () => {
+    const person = await seedPerson({ name: "Jane Doe" }, { lead: false, contact: true })
+    const sentId = await seedReportWithRecipient(person.id, new Date("2027-02-02"))
+
+    const facts = await findContactDeletionFacts(idOf(person))
+
+    expect(facts?.reports).toEqual([{ id: sentId, month: "2027-01", sent: true }])
   })
 
   it("returns null for a person without the contact role", async () => {

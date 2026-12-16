@@ -29,6 +29,7 @@ vi.mock("@/lib/r2", () => ({
 import { env } from "@/env"
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { FIXED_ASSETS } from "@/lib/assets"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2, r2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { portfolioUploads } from "@/server/mcp/portfolio/uploads"
@@ -37,10 +38,18 @@ import {
   UPLOAD_TICKET_TTL_MS,
   type UploadTicketInput,
 } from "@/server/mcp/upload/tickets"
-import type { UploadContentType, UploadTarget } from "@/server/mcp/upload/targets"
+import type { UploadExtension, UploadTarget } from "@/server/mcp/upload/targets"
 import { fail } from "@/server/result"
 import { objectMatch } from "@/testing/matchers"
-import { prisma, resetDatabase, seedCompany, seedProject } from "@/testing/prisma"
+import {
+  prisma,
+  resetDatabase,
+  seedAcceptedOpportunity,
+  seedCompany,
+  seedProject,
+  seedWorkstream,
+  seedWorkstreamDeliverable,
+} from "@/testing/prisma"
 import {
   coverOf,
   coverTarget,
@@ -76,14 +85,14 @@ const CV_TARGET = { kind: "file", file: "cv-fr" } as const satisfies UploadTarge
 
 const issue = async (
   target: UploadTarget,
-  contentType: UploadContentType,
+  extension: UploadExtension,
   maxBytes: number,
   now?: Date,
 ) => {
   const input: UploadTicketInput = {
     domain: "portfolio",
     target,
-    contentType,
+    extension,
     maxBytes,
     keyId: KEY_ID,
   }
@@ -131,7 +140,7 @@ beforeEach(async () => {
 
 describe("PUT /api/mcp/uploads/[ticket], accepted files", () => {
   it("replaces the fixed CV and refuses a second use of the address", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
     const pdf = pdfOf(2 * MIB)
 
     const first = await putFile(token, pdf)
@@ -150,7 +159,7 @@ describe("PUT /api/mcp/uploads/[ticket], accepted files", () => {
 
   it("writes a JPEG cover, attaches it, removes the previous cover and invalidates the cache", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: OLD_COVER })
-    const token = await issue(coverTarget(alpha.id), "image/jpeg", 10 * 1024)
+    const token = await issue(coverTarget(alpha.id), "jpg", 10 * 1024)
 
     const { status, json } = await putFile(token, await imageOf("jpeg"))
 
@@ -173,7 +182,7 @@ describe("PUT /api/mcp/uploads/[ticket], accepted files", () => {
     const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: OLD_COVER })
     const token = await issue(
       { kind: "record", entity: "project", id: alpha.id, slot: "image", name: "Architecture" },
-      "image/png",
+      "png",
       10 * 1024,
     )
 
@@ -189,7 +198,7 @@ describe("PUT /api/mcp/uploads/[ticket], accepted files", () => {
   })
 
   it("ignores the announced Content-Type header: only the bytes decide", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", MIB)
+    const token = await issue(CV_TARGET, "pdf", MIB)
     const pdf = pdfOf(1024)
 
     const { status } = await put(token, {
@@ -230,7 +239,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that burn the ticket", () => {
     "answers %s with %i, writes nothing and refuses a retry",
     async (_label, status, build) => {
       const alpha = await seedProject(companyId, { slug: "alpha", coverFilename: OLD_COVER })
-      const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+      const token = await issue(CV_TARGET, "pdf", 2 * MIB)
 
       const refused = await put(token, await build())
       const retry = await putFile(token, pdfOf(1024))
@@ -245,7 +254,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that burn the ticket", () => {
   )
 
   it("names the tool to call again in the body of a refusal after consumption", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
 
     const { json } = await putFile(token, await imageOf("png"))
 
@@ -253,7 +262,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that burn the ticket", () => {
   })
 
   it("refuses an SVG as a type the ticket does not announce", async () => {
-    const token = await issue(coverTarget("any"), "image/png", MIB)
+    const token = await issue(coverTarget("any"), "png", MIB)
     const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>')
 
     const { status } = await putFile(token, svg)
@@ -265,7 +274,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that burn the ticket", () => {
 
 describe("PUT /api/mcp/uploads/[ticket], refusals that keep the ticket", () => {
   it("answers 411 without Content-Length and leaves the ticket usable", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
 
     const refused = await put(token, { body: pdfOf(1024) })
     const retry = await putFile(token, pdfOf(1024))
@@ -274,10 +283,10 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that keep the ticket", () => {
     expect(retry.status).toBe(200)
   })
 
-  it("answers 413 for 9 MiB announced and leaves the ticket usable", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+  it("answers 413 for a size above the cap announced and leaves the ticket usable", async () => {
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
 
-    const refused = await put(token, { length: 9 * MIB })
+    const refused = await put(token, { length: MAX_FILE_BYTES + 1 })
     const retry = await putFile(token, pdfOf(1024))
 
     expect(refused.status).toBe(413)
@@ -286,7 +295,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that keep the ticket", () => {
   })
 
   it("answers 403 to a foreign Origin and leaves the ticket usable", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
     const pdf = pdfOf(1024)
 
     const refused = await put(token, {
@@ -305,7 +314,7 @@ describe("PUT /api/mcp/uploads/[ticket], refusals that keep the ticket", () => {
     for (let attempt = 0; attempt < 30; attempt += 1) {
       await put("unknown-ticket", { length: 1, body: new Uint8Array(1), headers })
     }
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB)
 
     const refused = await put(token, { length: 1, body: new Uint8Array(1), headers })
 
@@ -326,7 +335,7 @@ describe("PUT /api/mcp/uploads/[ticket], unusable tickets", () => {
 
   it("answers 404 for an expired ticket and writes nothing", async () => {
     const issuedAt = new Date(Date.now() - UPLOAD_TICKET_TTL_MS - 60_000)
-    const token = await issue(CV_TARGET, "application/pdf", 2 * MIB, issuedAt)
+    const token = await issue(CV_TARGET, "pdf", 2 * MIB, issuedAt)
 
     const { status } = await putFile(token, pdfOf(1024))
 
@@ -336,7 +345,7 @@ describe("PUT /api/mcp/uploads/[ticket], unusable tickets", () => {
 
   it("answers 404 when the project is gone and leaves no object", async () => {
     const alpha = await seedProject(companyId, { slug: "alpha" })
-    const token = await issue(coverTarget(alpha.id), "image/png", 10 * 1024)
+    const token = await issue(coverTarget(alpha.id), "png", 10 * 1024)
     await prisma.project.delete({ where: { id: alpha.id } })
 
     const { status, json } = await putFile(token, await imageOf("png"))
@@ -352,7 +361,7 @@ describe("PUT /api/mcp/uploads/[ticket], outcome of the domain", () => {
     vi.spyOn(portfolioUploads, "store").mockResolvedValueOnce(
       fail({ code: "file_rejected", reason: "The logo is not a readable image." }),
     )
-    const token = await issue(CV_TARGET, "application/pdf", MIB)
+    const token = await issue(CV_TARGET, "pdf", MIB)
 
     const { status, json } = await putFile(token, pdfOf(1024))
 
@@ -362,7 +371,7 @@ describe("PUT /api/mcp/uploads/[ticket], outcome of the domain", () => {
 
   it("lets an exception of the domain surface and keeps the ticket burnt", async () => {
     vi.mocked(r2.send).mockRejectedValueOnce(new Error("bucket unreachable"))
-    const token = await issue(CV_TARGET, "application/pdf", MIB)
+    const token = await issue(CV_TARGET, "pdf", MIB)
 
     await expect(putFile(token, pdfOf(1024))).rejects.toThrow("bucket unreachable")
 
@@ -376,12 +385,12 @@ describe("PUT /api/mcp/uploads/[ticket], logo of a company", () => {
   const adminCommands = () =>
     adminSend.mock.calls.map(([command]) => [command.constructor.name, command.input.Key] as const)
 
-  const issueLogo = async (id: string, contentType: UploadContentType = "image/png") =>
+  const issueLogo = async (id: string, extension: UploadExtension = "png") =>
     (
       await issueUploadTicket({
         domain: "crm",
         target: logoTarget(id),
-        contentType,
+        extension,
         maxBytes: MIB,
         keyId: KEY_ID,
       })
@@ -411,13 +420,45 @@ describe("PUT /api/mcp/uploads/[ticket], logo of a company", () => {
   })
 
   it("converts a JPEG to a PNG logo", async () => {
-    const token = await issueLogo(companyId, "image/jpeg")
+    const token = await issueLogo(companyId, "jpg")
 
     const { status } = await putFile(token, await imageOf("jpeg", 64))
 
     expect(status).toBe(200)
     expect(await logoOf("acme")).toMatch(/\/logo-[0-9a-f]{12}\.png$/)
     expect(adminSend.mock.calls[0]?.[0].input.ContentType).toBe("image/png")
+  })
+
+  it("renders an SVG logo to a PNG and keeps nothing of the SVG", async () => {
+    const token = await issueLogo(companyId, "svg")
+    const svg = new TextEncoder().encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><script>alert(1)</script><rect width="64" height="64" fill="#336699"/></svg>',
+    )
+
+    const { status } = await putFile(token, svg)
+
+    expect(status).toBe(200)
+    expect(await logoOf("acme")).toMatch(/\/logo-[0-9a-f]{12}\.png$/)
+    const put = adminSend.mock.calls[0]?.[0].input
+    expect(put?.ContentType).toBe("image/png")
+  })
+
+  it("converts a GIF logo to a PNG", async () => {
+    const token = await issueLogo(companyId, "gif")
+
+    const { status } = await putFile(token, await imageOf("gif", 64))
+
+    expect(status).toBe(200)
+    expect(adminSend.mock.calls[0]?.[0].input.ContentType).toBe("image/png")
+  })
+
+  it("refuses PNG bytes sent under an SVG ticket", async () => {
+    const token = await issueLogo(companyId, "svg")
+
+    const { status } = await putFile(token, await imageOf("png", 64))
+
+    expect(status).toBe(415)
+    expect(adminSend).not.toHaveBeenCalled()
   })
 
   it("answers 422 with the minimal size for a 16 px image, writes nothing and burns the ticket", async () => {
@@ -442,7 +483,7 @@ describe("PUT /api/mcp/uploads/[ticket], logo of a company", () => {
     const { status, json } = await putFile(token, oversized)
 
     expect(status).toBe(422)
-    expect(json).toEqual({ error: containing("valid png, jpeg or webp image") })
+    expect(json).toEqual({ error: containing("valid PNG, JPG, WebP, GIF, SVG or ICO image") })
     expect(adminSend).not.toHaveBeenCalled()
   })
 
@@ -460,7 +501,7 @@ describe("PUT /api/mcp/uploads/[ticket], logo of a company", () => {
 
 describe("PUT /api/mcp/uploads/[ticket], logs", () => {
   it("logs a stored file with the key id of the ticket", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", MIB)
+    const token = await issue(CV_TARGET, "pdf", MIB)
 
     await putFile(token, pdfOf(1024))
 
@@ -475,7 +516,7 @@ describe("PUT /api/mcp/uploads/[ticket], logs", () => {
   })
 
   it("logs a refusal after consumption with its reason and the key id", async () => {
-    const token = await issue(CV_TARGET, "application/pdf", MIB)
+    const token = await issue(CV_TARGET, "pdf", MIB)
 
     await putFile(token, await imageOf("png"))
 
@@ -491,8 +532,8 @@ describe("PUT /api/mcp/uploads/[ticket], logs", () => {
 
   it("never writes the ticket token in a log line", async () => {
     const unknown = "unknown-ticket-secret"
-    const refused = await issue(CV_TARGET, "application/pdf", MIB)
-    const accepted = await issue(CV_TARGET, "application/pdf", MIB)
+    const refused = await issue(CV_TARGET, "pdf", MIB)
+    const accepted = await issue(CV_TARGET, "pdf", MIB)
 
     await putFile(unknown, pdfOf(1024))
     await putFile(refused, await imageOf("png"))
@@ -514,5 +555,46 @@ describe("/api/mcp/uploads/[ticket], other methods", () => {
 
     expect(response.status).toBe(405)
     expect(response.headers.get("Allow")).toBe("PUT")
+  })
+})
+
+describe("PUT /api/mcp/uploads/[ticket], file of a deliverable", () => {
+  const adminSend = mockedAdminR2Send()
+
+  beforeEach(async () => {
+    await resetDatabase(["Company", "McpUploadTicket", "Opportunity"])
+    vi.mocked(adminR2.send).mockResolvedValue({} as never)
+  })
+
+  it("stores the file of a deliverable through its ticket and burns the ticket", async () => {
+    const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    const deliverableId = await seedWorkstreamDeliverable(workstreamId, { reference: "DOC-1" })
+    const { token } = await issueUploadTicket({
+      domain: "missions",
+      target: {
+        kind: "record",
+        entity: "workstream-deliverable",
+        id: deliverableId,
+        slot: "file",
+      },
+      extension: "png",
+      maxBytes: MIB,
+      keyId: KEY_ID,
+    })
+
+    const first = await putFile(token, await imageOf("png", 64))
+    const second = await putFile(token, await imageOf("png", 64))
+
+    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({
+      where: { id: deliverableId },
+    })
+    expect(first.status).toBe(200)
+    expect(first.json).toEqual({ key: stored.fileKey, path: null, cascade: [] })
+    expect(stored.reference).toBeNull()
+    expect(adminSend.mock.calls.map(([command]) => command.constructor.name)).toEqual([
+      "PutObjectCommand",
+    ])
+    expect(second.status).toBe(404)
+    expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
   })
 })

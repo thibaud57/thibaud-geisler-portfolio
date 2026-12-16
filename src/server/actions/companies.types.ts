@@ -11,13 +11,18 @@ import type { CompanyDeletionFacts } from "@/server/queries/companies"
 export type CompanyFormMessage =
   "slug_taken" | "siret_taken" | "company_not_found" | RecordStaleMessage | "unknown_error"
 
-export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage>
+// Les outils du client voyagent à part des champs de la fiche : leurs erreurs se rendent sur leur champ.
+export type CompanyFormField = keyof CompanyInput | "tools"
+
+export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage, CompanyFormField>
 
 // Le refus porte les causes que l'écran nomme : l'état seul ne dirait pas laquelle retient l'entreprise.
 export interface CompanyInUseState extends FormFailure<CompanyInput, "company_in_use"> {
   readonly message: "company_in_use"
   readonly opportunities: CompanyDeletionFacts["opportunities"]
   readonly projects: CompanyDeletionFacts["projects"]
+  readonly contractDocuments: CompanyDeletionFacts["contractDocuments"]
+  readonly phases: CompanyDeletionFacts["phases"]
 }
 
 export type CompanyDeleteState =

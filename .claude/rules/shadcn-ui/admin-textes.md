@@ -3,6 +3,7 @@ paths:
   - "src/app/admin/**/*.tsx"
   - "src/components/features/admin/**/*.{ts,tsx}"
   - "src/lib/crm/**/*.ts"
+  - "src/lib/missions/**/*.ts"
   - "messages/**/*.json"
 ---
 
@@ -18,5 +19,5 @@ paths:
 - **Apostrophe** : droite (`'`) dans tout texte d'interface
 
 ## À éviter
-- **« mission »** pour une opportunité
+- **« mission »** pour une opportunité du CRM : le mot ne désigne que l'opportunité acceptée suivie dans les écrans « Suivi mission »
 - **Apostrophe typographique** (`’`) dans un texte d'interface

@@ -33,12 +33,14 @@ interface Props {
   label: string
   errors: readonly string[] | undefined
   // « AAAA-MM », vide si aucun mois ; une valeur partielle (ex. "-04") passe telle quelle, la validation la refuse.
-  defaultValue: string
+  value: string
+  // Chaîne vide quand le mois est effacé.
+  onChange: (value: string) => void
 }
 
-export function MonthField({ id, name, label, errors, defaultValue }: Props) {
-  const [value, setValue] = useState(defaultValue)
+export function MonthField({ id, name, label, errors, value, onChange }: Props) {
   const [open, setOpen] = useState(false)
+
   const [now] = useState(() => new Date())
   const picked = parseValue(value)
   const pickedOrCurrentYear = picked?.year ?? now.getFullYear()
@@ -112,7 +114,7 @@ export function MonthField({ id, name, label, errors, defaultValue }: Props) {
                       "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground",
                   )}
                   onClick={() => {
-                    setValue(`${year}-${String(month).padStart(2, "0")}`)
+                    onChange(`${year}-${String(month).padStart(2, "0")}`)
                     setOpen(false)
                   }}
                 >
@@ -127,7 +129,7 @@ export function MonthField({ id, name, label, errors, defaultValue }: Props) {
               variant="ghost"
               size="sm"
               onClick={() => {
-                setValue("")
+                onChange("")
                 setOpen(false)
               }}
             >

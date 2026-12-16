@@ -8,6 +8,7 @@ import {
   Zone,
 } from "@/generated/prisma/browser"
 import { isCompanyLogoKey } from "@/lib/asset-keys"
+import { companyToolsInputSchema } from "@/lib/schemas/company-tool"
 import { notesField, optionalTextField } from "@/lib/schemas/fields"
 import { legalEntityFields, refineLegalEntity } from "@/lib/schemas/legal-entity"
 import { emptyToNull, NONE_VALUE, nullifyNoneValue } from "@/lib/schemas/none-value"
@@ -90,3 +91,8 @@ export const companySchema = z
   .superRefine(refineLegalEntity)
 
 export type CompanyInput = z.infer<typeof companySchema>
+
+// Les outils sont lus avec la fiche : une liste invalide refuse tout l'enregistrement, avant la moindre écriture.
+export const companyFormSchema = z.intersection(companySchema, companyToolsInputSchema)
+
+export type CompanyFormInput = z.infer<typeof companyFormSchema>

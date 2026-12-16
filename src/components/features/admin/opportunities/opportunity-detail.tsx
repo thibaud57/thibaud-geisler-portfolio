@@ -1,11 +1,19 @@
-import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
+import {
+  headerBadge,
+  type DetailContent,
+  type DetailRow,
+} from "@/components/features/admin/detail/DetailDialog"
 import {
   linksSection,
   markdownSection,
   textSection,
 } from "@/components/features/admin/detail/detail-sections"
 import { contractBadge, workModeBadge, zoneBadge } from "@/components/features/admin/display/badges"
-import { CompanyLink, PersonLink } from "@/components/features/admin/display/record-links"
+import {
+  CompanyLink,
+  PersonLink,
+  RecordLink,
+} from "@/components/features/admin/display/record-links"
 import { ADMIN_INTERVIEWS_PATH } from "@/lib/admin/routes"
 import { detailHref } from "@/lib/admin/detail-links"
 import { toOpportunityInterviewLinks } from "@/lib/crm/interviews"
@@ -19,7 +27,19 @@ import {
   OPPORTUNITY_STATUS_ICONS,
   OPPORTUNITY_STATUS_LABELS,
 } from "@/lib/crm/opportunities"
+import { MISSION_LINK_LABEL, missionClientIdOf, missionHrefOf } from "@/lib/missions/missions"
 import type { AdminOpportunity } from "@/server/queries/opportunities"
+
+// Absente (pas un `null`, que le détail rendrait en tiret) quand l'opportunité n'a pas de suivi.
+function missionRows(opportunity: AdminOpportunity): readonly DetailRow[] {
+  const href = missionHrefOf(opportunity)
+  const client = [opportunity.client, opportunity.intermediary].find(
+    (company) => company?.id === missionClientIdOf(opportunity),
+  )
+  return href && client
+    ? [{ label: MISSION_LINK_LABEL, value: <RecordLink href={href}>{client.name}</RecordLink> }]
+    : []
+}
 
 export function buildOpportunityDetail(
   opportunity: AdminOpportunity,
@@ -48,6 +68,7 @@ export function buildOpportunityDetail(
             label: LABELS.clientId,
             value: opportunity.client ? <CompanyLink company={opportunity.client} /> : null,
           },
+          ...missionRows(opportunity),
         ],
       },
       {

@@ -9,6 +9,9 @@ export const RetentionPolicyKey = z.enum([
   "errors30Days",
   "telegramChat",
   "noContentRetention",
+  "apiContent30Days",
   "session13Months",
   "recipientTerms",
+  "backups30Days",
+  "missionDocuments",
 ])

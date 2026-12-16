@@ -1,6 +1,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
+import { ICON_SOURCE_EXTENSIONS } from "@/lib/file-types"
 import { companyIdSchema, type CompanyId } from "@/lib/ids"
 import { setCompanyLogo } from "@/server/crm/companies"
 import { storeCompanyLogo } from "@/server/company-logo/fetch-company-logo"
@@ -13,8 +14,8 @@ import { fileCascade } from "@/server/mcp/entity-definition"
 import { notFoundMessage } from "@/server/mcp/results"
 import { attachOrDiscard, resolvedOrThrow } from "@/server/mcp/upload/attach"
 import {
-  IMAGE_UPLOAD_TYPES,
   type DomainUploads,
+  formatsProse,
   type StoredUpload,
   type UploadStoreError,
   type UploadTarget,
@@ -24,7 +25,7 @@ import { fail, ok, type DomainResult } from "@/server/result"
 
 import { refreshCompanyLogoCaches } from "./entities/company"
 
-const DOCS = `Targets: { entity: "company", id, slot: "logo" } replaces the logo of the company (png, jpeg or webp, at least ${MIN_ICON_SIZE} px on its longer side) and deletes the previous one when no other record references it. The image is converted to a PNG. The company needs no website. The answer of the upload gives the key of the new logo, which is the logoFilename of the company.`
+const DOCS = `Targets: { entity: "company", id, slot: "logo" } replaces the logo of the company (${formatsProse(ICON_SOURCE_EXTENSIONS)}, at least ${MIN_ICON_SIZE} px on its longer side) and deletes the previous one when no other record references it. The image is converted to a PNG: an svg is rendered without loading anything it points to, and only the PNG is kept. The company needs no website. The answer of the upload gives the key of the new logo, which is the logoFilename of the company.`
 
 type Resolution = { message: string } | { id: CompanyId }
 
@@ -50,7 +51,7 @@ function rejectionReason(failure: IconFailure): string {
     case "icon_too_small":
       return `The logo is too small: its longer side is ${failure.size} px and it needs at least ${MIN_ICON_SIZE} px. Send a larger image.`
     case "icon_unreadable":
-      return "The logo could not be read as an image. Send a valid png, jpeg or webp image."
+      return `The logo could not be read as an image. Send a valid ${formatsProse(ICON_SOURCE_EXTENSIONS)} image.`
     default:
       return assertNever(failure)
   }
@@ -70,7 +71,7 @@ async function attachLogo(
 export const crmUploads: DomainUploads = {
   docs: DOCS,
   entities: ["company"],
-  slots: { logo: IMAGE_UPLOAD_TYPES },
+  slots: { logo: ICON_SOURCE_EXTENSIONS },
   files: {},
   async check(target) {
     const resolution = resolveTarget(target)
@@ -79,13 +80,17 @@ export const crmUploads: DomainUploads = {
     const company = await findCompanySlug(resolution.id)
     return company === null ? notFoundMessage("crm", "company") : null
   },
-  async store(target, { bytes }) {
+  async store(target, { bytes, extension }) {
     const { id } = resolvedOrThrow(resolveTarget(target))
+    // Le format est déjà prouvé par la route : l'outil a refusé tout autre type pour ce slot avant le ticket.
+    const source = ICON_SOURCE_EXTENSIONS.find((candidate) => candidate === extension)
+    if (source === undefined) throw new Error(`The logo takes no ${extension}`)
+
     // Relue au PUT : l'entreprise a pu disparaître depuis l'émission du ticket.
     const company = await findCompanySlug(id)
     if (company === null) return fail({ code: "target_gone" })
 
-    const normalized = await normalizeIcon(Buffer.from(bytes))
+    const normalized = await normalizeIcon(Buffer.from(bytes), source)
     if (!normalized.ok) return fail({ code: "file_rejected", reason: rejectionReason(normalized) })
 
     const key = await storeCompanyLogo(company.slug, normalized.icon.png)

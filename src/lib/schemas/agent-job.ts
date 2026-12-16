@@ -4,7 +4,14 @@ import { zAnswerIn, zDecision, zIdempotencyKeyIn } from "@/generated/agent-os/zo
 import { PAGE_SIZE_OPTIONS } from "@/lib/admin/pagination"
 import { runIdSchema } from "@/lib/agent-os/run-events"
 import { isFridayIso } from "@/lib/crm/weekly-reviews"
-import { companyIdSchema, personIdSchema, sourcingCandidateIdSchema } from "@/lib/ids"
+import {
+  companyIdSchema,
+  opportunityIdSchema,
+  personIdSchema,
+  sourcingCandidateIdSchema,
+} from "@/lib/ids"
+import { MISSION_DAILY_JOBS } from "@/lib/agent-jobs/jobs"
+import { isMondayIso } from "@/lib/missions/cra-weeks"
 
 export const FOLLOW_UP_MAX_LENGTH = 1500
 
@@ -40,6 +47,23 @@ export const pageJobSchema = z.discriminatedUnion("job", [
   z.object({ job: z.literal("SOURCE_LEADS") }),
   z.object({ job: z.literal("DAILY_REVIEW") }),
   z.object({ job: z.literal("WEEKLY_REVIEW"), friday: reviewFridaySchema }),
+])
+
+export const WEEK_DATE_INVALID_MESSAGE = "Date de semaine invalide"
+
+// `abort` : sans lui, `isMondayIso` lirait aussi un jour mal formé, que `isoDayToDate` refuse en levant.
+export const weekMondaySchema = z.iso
+  .date({ error: WEEK_DATE_INVALID_MESSAGE, abort: true })
+  .refine(isMondayIso, { error: WEEK_DATE_INVALID_MESSAGE })
+
+// Le client peut forger l'entrée : seul ce schéma décide des jobs de mission et de leurs champs.
+export const missionJobSchema = z.discriminatedUnion("job", [
+  z.object({ job: z.enum(MISSION_DAILY_JOBS), opportunityId: opportunityIdSchema }),
+  z.object({
+    job: z.literal("MISSION_CRA"),
+    opportunityId: opportunityIdSchema,
+    day: weekMondaySchema,
+  }),
 ])
 
 const JOB_TEXT_MAX_LENGTH = 200

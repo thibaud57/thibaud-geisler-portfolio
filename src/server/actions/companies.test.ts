@@ -6,6 +6,7 @@ vi.mock("@/lib/logger", () => ({
   logger: { child: vi.fn(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })) },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
+vi.mock("@/server/missions/company-tools", () => ({ setCompanyTools: vi.fn() }))
 vi.mock("@/server/crm/companies", async (orig) => ({
   ...(await orig<typeof import("@/server/crm/companies")>()),
   createCompany: vi.fn(),
@@ -23,6 +24,7 @@ import {
   deleteCompany as deleteCompanyRecord,
   updateCompany as updateCompanyRecord,
 } from "@/server/crm/companies"
+import { setCompanyTools } from "@/server/missions/company-tools"
 import { fail, ok } from "@/server/result"
 import { createCompany, deleteCompany, updateCompany } from "./companies"
 import { initialCompanyFormState } from "./companies.types"
@@ -70,6 +72,7 @@ function withLegalEntity(overrides: Record<string, string> = {}): Record<string,
 beforeEach(() => {
   vi.mocked(createCompanyRecord).mockResolvedValue(ok(summary()))
   vi.mocked(updateCompanyRecord).mockResolvedValue(ok(summary()))
+  vi.mocked(setCompanyTools).mockResolvedValue(ok(true))
   vi.mocked(deleteCompanyRecord).mockResolvedValue(
     ok({
       id: "c1",
@@ -476,6 +479,69 @@ describe("updateCompany", () => {
   })
 })
 
+function withTools(tools: [id: string, name: string][]): FormData {
+  const data = buildFormData()
+  for (const [id, name] of tools) {
+    data.append("toolIds", id)
+    data.append("toolNames", name)
+  }
+  return data
+}
+
+describe("company tools", () => {
+  it("writes the tools in their submitted order once the company is written", async () => {
+    await updateCompany(
+      "c1",
+      initialCompanyFormState,
+      withTools([
+        ["t1", "Timesheet"],
+        ["", "Présence"],
+      ]),
+    )
+
+    expect(setCompanyTools).toHaveBeenCalledWith("c1", {
+      tools: [{ id: "t1", name: "Timesheet" }, { name: "Présence" }],
+    })
+    expect(vi.mocked(updateCompanyRecord).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(setCompanyTools).mock.invocationCallOrder[0] ?? 0,
+    )
+  })
+
+  it("writes the tools of a company just created under its new id", async () => {
+    await createCompany(initialCompanyFormState, withTools([["", "Timesheet"]]))
+
+    expect(setCompanyTools).toHaveBeenCalledWith("c1", { tools: [{ name: "Timesheet" }] })
+  })
+
+  it("refuses the whole save on a duplicate tool, without writing the company", async () => {
+    const state = await updateCompany(
+      "c1",
+      initialCompanyFormState,
+      withTools([
+        ["", "Timesheet"],
+        ["", "timesheet"],
+      ]),
+    )
+
+    expect(state.errors.tools).toEqual(["Cet outil figure déjà dans la liste"])
+    expect(updateCompanyRecord).not.toHaveBeenCalled()
+    expect(setCompanyTools).not.toHaveBeenCalled()
+  })
+
+  it("renders a vanished tool on the tools field and purges the caches", async () => {
+    vi.mocked(setCompanyTools).mockResolvedValueOnce(fail({ code: "tool_not_found" }))
+
+    const state = await updateCompany(
+      "c1",
+      initialCompanyFormState,
+      withTools([["t1", "Timesheet"]]),
+    )
+
+    expect(state.errors.tools).toBeDefined()
+    expect(updateTag).toHaveBeenCalledWith("projects")
+  })
+})
+
 describe("deleteCompany", () => {
   it("deletes the company through the domain and invalidates the caches", async () => {
     const state = await deleteCompany("c1")
@@ -496,7 +562,13 @@ describe("deleteCompany", () => {
     const opportunities = [{ id: "o1", title: "Plateforme data", role: "client" as const }]
     const projects = [{ id: "p1", slug: "alpha", titleFr: "Alpha" }]
     vi.mocked(deleteCompanyRecord).mockResolvedValueOnce(
-      fail({ code: "company_in_use", opportunities, projects }),
+      fail({
+        code: "company_in_use",
+        opportunities,
+        projects,
+        contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+        phases: [{ id: "ph1", label: "BDC T1" }],
+      }),
     )
 
     const state = await deleteCompany("c1")
@@ -507,6 +579,8 @@ describe("deleteCompany", () => {
       message: "company_in_use",
       opportunities,
       projects,
+      contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+      phases: [{ id: "ph1", label: "BDC T1" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })

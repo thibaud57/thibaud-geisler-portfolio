@@ -3,13 +3,12 @@
 import { useTransition } from "react"
 import { CheckIcon, CircleCheck, CircleX, Repeat, XIcon } from "lucide-react"
 
+import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemHeader, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import type { ApprovalOutcome, ProposalOutcome } from "@/lib/agent-jobs/thread"
 import type { IconComponent } from "@/lib/icons"
-
-import { FocusableTooltip } from "./FocusableTooltip"
 
 type Outcome = ProposalOutcome | ApprovalOutcome
 

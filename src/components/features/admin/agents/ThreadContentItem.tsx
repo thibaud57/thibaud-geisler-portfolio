@@ -1,11 +1,12 @@
 "use client"
 
 import { useState } from "react"
+import type { Route } from "next"
 import Link from "next/link"
-import { FilePen, ShieldCheck } from "lucide-react"
+import { FilePen, FileX, ShieldCheck } from "lucide-react"
 
 import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
-import type { AnswerIn, Decision } from "@/generated/agent-os/types.gen"
+import type { AnswerIn, Decision, EntityAction } from "@/generated/agent-os/types.gen"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_COMPANIES_PATH, ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
@@ -19,6 +20,7 @@ import {
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 import type { IconComponent } from "@/lib/icons"
+import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
@@ -100,7 +102,8 @@ function StepsTrace({ steps }: { steps: readonly Step[] }) {
   )
 }
 
-const entityHref = (entity: string, id: string) => {
+const entityHref = (entity: string, id: string): Route | null => {
+  if (isMissionEntity(entity)) return missionRecordPath(entity, id)
   switch (entity) {
     case "company":
       return detailHref(ADMIN_COMPANIES_PATH, id)
@@ -111,14 +114,27 @@ const entityHref = (entity: string, id: string) => {
   }
 }
 
-function EntityLine({ entity, id }: { entity: string; id: string }) {
-  const href = entityHref(entity, id)
+const entityLineView = (action: EntityAction, entity: string, id: string) => {
+  switch (action) {
+    case "created":
+    case "updated":
+      return { Icon: FilePen, title: "Fiche écrite", href: entityHref(entity, id) }
+    case "deleted":
+      // Une fiche supprimée n'a plus de page à ouvrir.
+      return { Icon: FileX, title: "Fiche supprimée", href: null }
+    default:
+      return assertNever(action)
+  }
+}
+
+function EntityLine({ entity, id, action }: { entity: string; id: string; action: EntityAction }) {
+  const { Icon, title, href } = entityLineView(action, entity, id)
   const line = (
     <TraceLine>
       <TraceIcon>
-        <FilePen />
+        <Icon />
       </TraceIcon>
-      <TraceTitle>Fiche écrite</TraceTitle>
+      <TraceTitle>{title}</TraceTitle>
     </TraceLine>
   )
 
@@ -215,7 +231,7 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
     case "text":
       return <StreamingMarkdown markdown={item.markdown} />
     case "entity":
-      return <EntityLine entity={item.entity} id={item.id} />
+      return <EntityLine entity={item.entity} id={item.id} action={item.action} />
     case "proposal":
       return <ProposalCard item={item} icon={proposalIcon} pending={pending} actions={actions} />
     case "approval":

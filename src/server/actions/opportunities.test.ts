@@ -16,7 +16,6 @@ import { revalidatePath } from "next/cache"
 
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema } from "@/lib/ids"
-import { objectMatch } from "@/testing/matchers"
 import { NONE_VALUE } from "@/lib/schemas/none-value"
 import {
   createOpportunity as createOpportunityRecord,
@@ -24,6 +23,7 @@ import {
   updateOpportunity as updateOpportunityRecord,
 } from "@/server/crm/opportunities"
 import { fail, ok } from "@/server/result"
+import { objectMatch } from "@/testing/matchers"
 
 import { createOpportunity, deleteOpportunity, updateOpportunity } from "./opportunities"
 import { initialOpportunityFormState } from "./opportunities.types"
@@ -226,6 +226,12 @@ describe("domain errors", () => {
       "onSiteDays",
       "Pas plus de jours sur site que de jours travaillés",
     ],
+    [
+      { code: "has_mission_data" },
+      "has_mission_data",
+      "status",
+      "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée",
+    ],
   ] as const)("maps %j to its message and field", async (error, message, field, text) => {
     vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail(error))
 
@@ -301,6 +307,15 @@ describe("updateOpportunity", () => {
 })
 
 describe("deleteOpportunity", () => {
+  it("refuses deleting an opportunity carrying mission data", async () => {
+    vi.mocked(deleteOpportunityRecord).mockResolvedValueOnce(fail({ code: "has_mission_data" }))
+
+    const state = await deleteOpportunity("o1")
+
+    expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
   it("hands the opportunity id to the domain and refreshes the lists", async () => {
     const state = await deleteOpportunity("o1")
 

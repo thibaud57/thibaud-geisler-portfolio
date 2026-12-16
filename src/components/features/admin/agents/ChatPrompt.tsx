@@ -3,6 +3,7 @@
 import { useRef, useState, type ChangeEvent, type KeyboardEvent } from "react"
 import { ArrowUpIcon, Loader2Icon, MicIcon, OctagonX, PaperclipIcon, XIcon } from "lucide-react"
 
+import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import {
   Attachment,
   AttachmentAction,
@@ -27,7 +28,6 @@ import {
 import { cn } from "@/lib/utils"
 
 import { AttachmentIcon } from "./AttachmentIcon"
-import { FocusableTooltip } from "./FocusableTooltip"
 import { useDictation, type DictationState } from "./use-dictation"
 
 interface PromptAttachments {

@@ -7,6 +7,7 @@ vi.mock("@/server/agent-os/client", async (original) => ({
 }))
 
 import { createRun, getRun, type AgentOsRun } from "@/server/agent-os/client"
+import { opportunityIdSchema } from "@/lib/ids"
 import { ok } from "@/server/result"
 import {
   agentOsRun,
@@ -23,6 +24,7 @@ import {
   resetDatabase,
   seedCandidateTarget,
   seedCompanyTarget,
+  seedMissionTarget,
   seedOptedOutLead,
   seedPerson,
   seedPersonTarget,
@@ -54,7 +56,15 @@ function useSlowAgentOs() {
 }
 
 beforeEach(async () => {
-  await resetDatabase(["Company", "Contact", "CrmJobRun", "Lead", "Person", "SourcingCandidate"])
+  await resetDatabase([
+    "Company",
+    "Contact",
+    "CrmJobRun",
+    "Lead",
+    "Opportunity",
+    "Person",
+    "SourcingCandidate",
+  ])
 })
 
 describe("launchJob on a company", () => {
@@ -271,6 +281,86 @@ describe("launchJob on a lead", () => {
 
     expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ADD_LEAD" } })
     expect(createRun).not.toHaveBeenCalled()
+  })
+})
+
+describe("launchJob on a mission", () => {
+  it("records a mission job run on its opportunity with the request sent to agent-os", async () => {
+    const target = await seedMissionTarget()
+    vi.mocked(createRun).mockResolvedValueOnce(created(RUN_1))
+
+    const launched = await launchJob(
+      { job: "MISSION_CRA", opportunityId: target.opportunityId, day: "2027-03-01" },
+      "key-1",
+    )
+
+    expect(launched).toEqual({ ok: true, value: { runId: RUN_1, targetKind: "mission" } })
+    expect(createRun).toHaveBeenCalledWith(
+      { type: "mission_cra", opportunity_id: target.opportunityId, day: "2027-03-01" },
+      "key-1",
+    )
+    expect(await latestRunOfTarget(target)).toEqual({ runId: RUN_1, job: "MISSION_CRA" })
+  })
+
+  it("refuses any mission job while another run of the same mission is active", async () => {
+    const target = await seedMissionTarget()
+    await recordJobRun({ runId: "run-1", job: "MISSION_DAILY_REVIEW", target })
+    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
+
+    const launched = await launchJob(
+      { job: "MISSION_DAILY_WRAP", opportunityId: target.opportunityId },
+      "key-1",
+    )
+
+    expect(launched).toEqual({
+      ok: false,
+      error: { code: "run_active", job: "MISSION_DAILY_REVIEW" },
+    })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["paused", () => seedMissionTarget({ status: "EN_PAUSE" }).then((t) => t.opportunityId)],
+    ["deleted", () => Promise.resolve(opportunityIdSchema.parse("missing-opportunity"))],
+  ])(
+    "refuses a mission job on an opportunity no longer accepted or deleted (%s)",
+    async (_label, opportunityIdOf) => {
+      const opportunityId = await opportunityIdOf()
+
+      const launched = await launchJob({ job: "MISSION_DAILY_REVIEW", opportunityId }, "key-1")
+
+      expect(launched).toEqual({ ok: false, error: { code: "mission_gone" } })
+      expect(createRun).not.toHaveBeenCalled()
+    },
+  )
+
+  it("launches a single run under two simultaneous launches on the same mission", async () => {
+    const { opportunityId } = await seedMissionTarget()
+    useSlowAgentOs()
+
+    const launches = await Promise.all([
+      launchJob({ job: "MISSION_DAILY_REVIEW", opportunityId }, "key-tab-1"),
+      launchJob({ job: "MISSION_CRA", opportunityId, day: "2027-03-01" }, "key-tab-2"),
+    ])
+
+    expect(launches.filter((launched) => launched.ok)).toHaveLength(1)
+    expect(launches.flatMap((launched) => (launched.ok ? [] : [launched.error.code]))).toEqual([
+      "run_active",
+    ])
+    expect(await countRuns()).toBe(1)
+  })
+
+  it("refuses a follow-up of a mission run once the opportunity is no longer accepted", async () => {
+    const target = await seedMissionTarget()
+    await recordJobRun({ runId: RUN_1, job: "MISSION_DAILY_REVIEW", target })
+    await prisma.opportunity.update({
+      where: { id: target.opportunityId },
+      data: { status: "EN_PAUSE" },
+    })
+
+    const refusal = await followUpRefusalOf({ job: "MISSION_DAILY_REVIEW", target })
+
+    expect(refusal).toEqual({ code: "mission_gone" })
   })
 })
 

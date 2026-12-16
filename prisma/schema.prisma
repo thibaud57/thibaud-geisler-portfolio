@@ -338,6 +338,7 @@ enum ProcessingKind {
   MESSAGING
   WEB_SEARCH
   AI_SCREENING
+  STORAGE
 
   @@schema("public")
 }
@@ -370,6 +371,7 @@ enum DataCategory {
   TECHNICAL_LOGS
   COOKIE_DATA
   PROFESSIONAL_INFO
+  MISSION_DOCUMENTS
 
   @@schema("public")
 }
@@ -442,6 +444,10 @@ model Company {
   signals Signal[]
   jobRuns CrmJobRun[]
 
+  contractDocuments  ContractDocument[]
+  phasesAsContractor MissionPhase[]     @relation("MissionPhaseContractor")
+  tools              CompanyTool[]
+
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
@@ -476,6 +482,7 @@ model Person {
   interviews            Interview[]         @relation("InterviewCorrespondents")
   signals               Signal[]
   jobRuns               CrmJobRun[]
+  activityReports       ActivityReport[]    @relation("ActivityReportRecipients")
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -536,14 +543,18 @@ model Opportunity {
   details        String?
 
   // Qui a apporté l'opportunité : un fait de l'opportunité, qui survit au retrait d'un rôle.
-  referrerId     String?
-  referrer       Person?     @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  referrerId      String?
+  referrer        Person?          @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   // Vide pour un client direct.
-  intermediaryId String?
-  intermediary   Company?    @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
-  clientId       String?
-  client         Company?    @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
-  interviews     Interview[]
+  intermediaryId  String?
+  intermediary    Company?         @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
+  clientId        String?
+  client          Company?         @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
+  interviews      Interview[]
+  phases          MissionPhase[]
+  activityReports ActivityReport[]
+  workstreams     Workstream[]
+  jobRuns         CrmJobRun[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -576,6 +587,285 @@ model Interview {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([opportunityId, scheduledAt])
+  @@schema("freelance")
+}
+
+enum ContractDocumentKind {
+  CONTRAT_CADRE
+  CONTRAT
+  BON_DE_COMMANDE
+  AVENANT
+  FEUILLE_DE_MISSION
+  ACCORD_CONFIDENTIALITE
+
+  @@schema("freelance")
+}
+
+// Pièce contractuelle d'une entreprise cocontractante. Sans fichier : un bon de commande passé sur la plateforme d'une ESN n'a qu'une référence.
+model ContractDocument {
+  id        String               @id @default(uuid(7))
+  kind      ContractDocumentKind
+  reference String?
+  signedAt  DateTime?            @db.Date
+  // Le domaine écrit les trois champs du fichier ensemble (aucun CHECK ne l'impose) : un CHECK de la migration borne seulement la taille.
+  fileKey   String?              @unique
+  fileName  String?
+  size      Int?
+
+  companyId String
+  company   Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  phases    MissionPhase[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("freelance")
+}
+
+// Un bon de commande, un avenant ou un trimestre d'une mission : le cocontractant est celui du contrat, pas forcément celui de l'opportunité.
+model MissionPhase {
+  id        String   @id @default(uuid(7))
+  label     String
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  // Euros entiers. Demi-journées vendues : multiples de 0,5, bornés par un CHECK de la migration.
+  dailyRate Int
+  soldDays  Float
+
+  opportunityId   String
+  opportunity     Opportunity       @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  contractorId    String
+  contractor      Company           @relation("MissionPhaseContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  // Doit appartenir au cocontractant : contrôle côté domaine, une clé étrangère ne l'exprime pas.
+  documentId      String?
+  document        ContractDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  activityReports ActivityReport[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([opportunityId, startDate])
+  @@index([contractorId])
+  @@index([documentId])
+  @@schema("freelance")
+}
+
+// Compte rendu d'activité mensuel d'une mission. À 0 jour, c'est un brouillon.
+model ActivityReport {
+  id         String    @id @default(uuid(7))
+  // Toujours le premier du mois, comme `Opportunity.startMonth`.
+  month      DateTime  @db.Date
+  workedDays Float
+  sentAt     DateTime? @db.Date
+  content    String?
+
+  opportunityId String
+  opportunity   Opportunity              @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  phaseId       String
+  phase         MissionPhase             @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  recipients    Person[]                 @relation("ActivityReportRecipients")
+  documents     ActivityReportDocument[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([opportunityId, month])
+  @@index([phaseId])
+  @@schema("freelance")
+}
+
+// Outil de suivi d'activité imposé par une entreprise : le CRA y est aussi déposé.
+model CompanyTool {
+  id       String @id @default(uuid(7))
+  name     String
+  position Int
+
+  companyId String
+  company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  documents ActivityReportDocument[]
+
+  @@unique([companyId, name])
+  @@schema("freelance")
+}
+
+model ActivityReportDocument {
+  id       String @id @default(uuid(7))
+  // Figé au dépôt : le document garde son libellé quand l'outil est retiré.
+  toolName String
+  fileKey  String @unique
+  fileName String
+  size     Int
+
+  reportId String
+  report   ActivityReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  toolId   String?
+  tool     CompanyTool?   @relation(fields: [toolId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([reportId, toolId])
+  @@index([toolId])
+  @@schema("freelance")
+}
+
+enum WorkstreamStatus {
+  BACKLOG
+  EN_COURS
+  FAIT
+  EN_PAUSE
+  ABANDONNE
+
+  @@schema("freelance")
+}
+
+enum WorkstreamPriority {
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("freelance")
+}
+
+enum WorkstreamType {
+  ANALYSE
+  ARCHITECTURE
+  DEVELOPPEMENT
+  CADRAGE
+  MENTORAT
+  OFFRES
+  FORMATION
+  SUPPORT
+  INFRA
+
+  @@schema("freelance")
+}
+
+enum DeliverableStatus {
+  PREVU
+  EN_COURS
+  EN_PAUSE
+  FAIT
+
+  @@schema("freelance")
+}
+
+// Un epic du client rattaché à la mission, pas à une phase.
+model Workstream {
+  id            String             @id @default(uuid(7))
+  title         String
+  status        WorkstreamStatus   @default(BACKLOG)
+  priority      WorkstreamPriority
+  // Au moins un type : borné par un CHECK de la migration.
+  types         WorkstreamType[]
+  // Demi-journées : multiples de 0,5, bornés par un CHECK de la migration.
+  estimatedDays Float?
+  takenOn       DateTime           @db.Date
+  details       String?
+
+  opportunityId String
+  opportunity   Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  tasks         WorkstreamTask[]
+  deliverables  WorkstreamDeliverable[]
+  openPoints    WorkstreamOpenPoint[]
+  notes         WorkstreamNote[]
+  linksAsA      WorkstreamLink[]        @relation("WorkstreamLinkA")
+  linksAsB      WorkstreamLink[]        @relation("WorkstreamLinkB")
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([opportunityId])
+  @@schema("freelance")
+}
+
+// Un ticket de l'epic : la référence reste lisible sans accès à l'outil du client.
+model WorkstreamTask {
+  id        String    @id @default(uuid(7))
+  label     String
+  group     String?
+  ticketRef String?
+  ticketUrl String?
+  doneOn    DateTime? @db.Date
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Au plus un emplacement (fichier, lien ou référence texte) : borné par un CHECK de la migration. Les trois champs du fichier s'écrivent ensemble côté domaine.
+model WorkstreamDeliverable {
+  id              String            @id @default(uuid(7))
+  label           String
+  group           String?
+  status          DeliverableStatus @default(PREVU)
+  statusChangedOn DateTime          @db.Date
+  url             String?
+  reference       String?
+  fileKey         String?           @unique
+  fileName        String?
+  size            Int?
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Un point résolu garde sa résolution : `resolution` est nulle tant que le point est ouvert (CHECK de la migration).
+model WorkstreamOpenPoint {
+  id         String    @id @default(uuid(7))
+  text       String
+  openedOn   DateTime  @db.Date
+  resolvedOn DateTime? @db.Date
+  resolution String?
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+model WorkstreamNote {
+  id   String   @id @default(uuid(7))
+  date DateTime @db.Date
+  text String
+
+  workstreamId String
+  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Couple non ordonné : `aId` précède `bId` (CHECK de la migration), un doublon inversé est donc impossible.
+model WorkstreamLink {
+  id String @id @default(uuid(7))
+
+  aId String
+  a   Workstream @relation("WorkstreamLinkA", fields: [aId], references: [id], onDelete: Cascade)
+  bId String
+  b   Workstream @relation("WorkstreamLinkB", fields: [bId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@unique([aId, bId])
   @@schema("freelance")
 }
 
@@ -636,6 +926,9 @@ enum CrmJob {
   PREFILL_LEGAL_ENTITY
   DAILY_REVIEW
   WEEKLY_REVIEW
+  MISSION_DAILY_REVIEW
+  MISSION_DAILY_WRAP
+  MISSION_CRA
 
   @@schema("freelance")
 }
@@ -650,25 +943,29 @@ enum JobRunFinalStatus {
 }
 
 // Référence d'un run lancé dans agent-os : le run lui-même y vit, ici ce qui le rattache à une fiche et son état final.
-// Ni entreprise, ni personne, ni candidat : un job de page (sourcing, revues, ajout avant la création du lead).
+// Ni entreprise, ni personne, ni candidat, ni mission : un job de page (sourcing, revues, ajout avant la création du lead).
 model CrmJobRun {
-  id          String             @id @default(uuid(7))
-  runId       String             @unique
-  job         CrmJob
-  companyId   String?
-  company     Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  personId    String?
-  person      Person?            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  id            String             @id @default(uuid(7))
+  runId         String             @unique
+  job           CrmJob
+  companyId     String?
+  company       Company?           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  personId      String?
+  person        Person?            @relation(fields: [personId], references: [id], onDelete: Cascade)
   // Run lancé sur une ouverture du sourcing.
-  candidateId String?
-  candidate   SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  candidateId   String?
+  candidate     SourcingCandidate? @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  // Run lancé sur une mission : l'opportunité acceptée.
+  opportunityId String?
+  opportunity   Opportunity?       @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   // Posé à la première lecture du run terminé : `null` tant qu'il est actif ou jamais relu, seul cas où agent-os est interrogé.
-  finalStatus JobRunFinalStatus?
+  finalStatus   JobRunFinalStatus?
 
   createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([job, companyId, createdAt])
   @@index([candidateId, createdAt])
+  @@index([opportunityId, createdAt])
   @@schema("freelance")
 }
 
@@ -927,12 +1224,24 @@ model DataProcessing {
   dataCategories     DataCategory[]
   retentionPolicyKey String
   legalBasis         LegalBasis
-  outsideEuFramework OutsideEuFramework?
-  displayOrder       Int                 @default(0)
+  displayOrder       Int            @default(0)
+  transfers          DataTransfer[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
+  @@schema("public")
+}
+
+// Transfert hors UE d'un traitement : un pays de destination (ISO 3166-1 alpha-2) et sa garantie
+model DataTransfer {
+  id           String             @id @default(uuid(7))
+  processingId String
+  processing   DataProcessing     @relation(fields: [processingId], references: [id], onDelete: Cascade)
+  country      String
+  framework    OutsideEuFramework
+
+  @@unique([processingId, country])
   @@schema("public")
 }
 

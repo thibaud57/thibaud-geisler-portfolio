@@ -1,0 +1,138 @@
+import "server-only"
+import { MISSION_FOLDER } from "@/lib/asset-keys"
+import { type Extension, extensionIn, mimeOf } from "@/lib/file-types"
+import { logger } from "@/lib/logger"
+import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
+import {
+  MISSION_DOCUMENT_EXTENSIONS,
+  type MissionDocumentExtension,
+} from "@/lib/missions/document-files"
+import { deleteAssetObject, putAsset } from "@/server/assets/buckets"
+import { checkDeposit, type DepositError } from "@/server/file-proof"
+import { type DomainResult, fail, ok } from "@/server/result"
+
+export type MissionFileError = DepositError | { code: "file_type_not_allowed" }
+
+export interface CheckedMissionFile<E extends Extension> {
+  readonly extension: E
+  readonly bytes: Uint8Array
+}
+
+async function checkFile<const S extends readonly Extension[]>(
+  file: File,
+  allowed: S,
+): Promise<DomainResult<CheckedMissionFile<S[number]>, MissionFileError>> {
+  const extension = extensionIn(allowed, file.name)
+  if (extension === null) return fail({ code: "file_type_not_allowed" })
+
+  const deposit = await checkDeposit(
+    { size: file.size, read: async () => new Uint8Array(await file.arrayBuffer()) },
+    extension,
+  )
+  if (!deposit.ok) return deposit
+
+  return ok({ extension, bytes: deposit.value })
+}
+
+export const checkMissionFile = (file: File) => checkFile(file, MISSION_DOCUMENT_EXTENSIONS)
+
+export const checkDeliverableFile = (file: File) => checkFile(file, DELIVERABLE_EXTENSIONS)
+
+// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier. Les clés des livrables (docx, xlsx, pptx, csv, txt, md)
+// sortent volontairement de `validateAssetPath` : leur route les sert et l'écran Assets ne peut pas les supprimer.
+export async function putMissionFile(
+  key: string,
+  bytes: Uint8Array,
+  contentType: string,
+): Promise<void> {
+  if (!key.startsWith(`${MISSION_FOLDER}/`)) {
+    throw new Error(`Clé hors de ${MISSION_FOLDER} : ${key}`)
+  }
+
+  await putAsset(key, bytes, contentType)
+}
+
+export function newFileToken(): string {
+  return crypto.randomUUID()
+}
+
+export interface StoredMissionFile {
+  fileKey: string
+  fileName: string
+  size: number
+}
+
+export interface StoredFileChange {
+  fileKey: string
+  previousFileKey: string | null
+}
+
+// Un objet que R2 refuse de supprimer reste orphelin : il se signale sans défaire l'écriture déjà validée.
+async function discardMissionFile(fileKey: string, orphanEvent: string): Promise<void> {
+  try {
+    await deleteAssetObject(fileKey)
+  } catch (err) {
+    logger.warn({ err, event: orphanEvent, key: fileKey })
+  }
+}
+
+export const discarderOf =
+  (orphanEvent: string) =>
+  (fileKey: string): Promise<void> =>
+    discardMissionFile(fileKey, orphanEvent)
+
+// Le dépôt précède l'écriture en base : un objet déposé dont l'écriture lève ou échoue est retiré.
+async function withStoredObject<T, E extends { code: string }>(
+  stored: StoredMissionFile,
+  bytes: Uint8Array,
+  contentType: string,
+  orphanEvent: string,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+): Promise<DomainResult<T, E>> {
+  await putMissionFile(stored.fileKey, bytes, contentType)
+
+  try {
+    const result = await write(stored)
+    if (!result.ok) await discardMissionFile(stored.fileKey, orphanEvent)
+    return result
+  } catch (err) {
+    await discardMissionFile(stored.fileKey, orphanEvent)
+    throw err
+  }
+}
+
+type MissionFileCheck<X extends Extension> = (
+  file: File,
+) => Promise<DomainResult<CheckedMissionFile<X>, MissionFileError>>
+
+// `check` fixe les extensions acceptées, que `keyOf` reçoit : les pièces de mission ou les livrables.
+export async function withCheckedStoredFile<T, E extends { code: string }, X extends Extension>(
+  file: File,
+  check: MissionFileCheck<X>,
+  keyOf: (token: string, extension: X) => string,
+  orphanEvent: string,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+): Promise<DomainResult<T, E | MissionFileError>> {
+  const checked = await check(file)
+  if (!checked.ok) return checked
+
+  const stored: StoredMissionFile = {
+    fileKey: keyOf(newFileToken(), checked.value.extension),
+    fileName: file.name,
+    size: file.size,
+  }
+  return withStoredObject(
+    stored,
+    checked.value.bytes,
+    mimeOf(checked.value.extension),
+    orphanEvent,
+    write,
+  )
+}
+
+export const withStoredMissionFile = <T, E extends { code: string }>(
+  file: File,
+  keyOf: (token: string, extension: MissionDocumentExtension) => string,
+  orphanEvent: string,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+) => withCheckedStoredFile(file, checkMissionFile, keyOf, orphanEvent, write)

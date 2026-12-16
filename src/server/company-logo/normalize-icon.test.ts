@@ -1,14 +1,20 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { createServer, type Server } from "node:http"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { pathToFileURL } from "node:url"
+
 import sharp from "sharp"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 import { logger } from "@/lib/logger"
 
-import { type NormalizedIcon, normalizeIcon } from "./normalize-icon"
+import { type NormalizedIcon, normalizeFetchedIcon } from "./normalize-icon"
 
 async function normalized(icon: Buffer): Promise<NormalizedIcon> {
-  const outcome = await normalizeIcon(icon)
+  const outcome = await normalizeFetchedIcon(icon)
   if (!outcome.ok) throw new Error(`Icône rejetée : ${outcome.message}`)
   return outcome.icon
 }
@@ -60,11 +66,11 @@ function bmpEntryOf(width: number): Buffer {
   return Buffer.concat([info, pixels])
 }
 
-describe("normalizeIcon", () => {
+describe("normalizeFetchedIcon", () => {
   it("rejects an icon smaller than 32 px", async () => {
     const icon = await pngOf(16)
 
-    const result = normalizeIcon(icon)
+    const result = normalizeFetchedIcon(icon)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_too_small", size: 16 })
   })
@@ -118,7 +124,7 @@ describe("normalizeIcon", () => {
   it("rejects an ico whose largest image is too small", async () => {
     const ico = icoOf([{ width: 16, data: await pngOf(16) }])
 
-    const result = normalizeIcon(ico)
+    const result = normalizeFetchedIcon(ico)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_too_small", size: 16 })
   })
@@ -126,7 +132,7 @@ describe("normalizeIcon", () => {
   it("rejects a file that is not an image", async () => {
     const html = Buffer.from("<html><body>Not found</body></html>")
 
-    const result = normalizeIcon(html)
+    const result = normalizeFetchedIcon(html)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_unreadable" })
   })
@@ -134,7 +140,7 @@ describe("normalizeIcon", () => {
   it("rejects an ico that cannot be decoded", async () => {
     const ico = Buffer.concat([Buffer.from([0, 0, 1, 0, 1, 0, 0]), Buffer.alloc(8)])
 
-    const result = normalizeIcon(ico)
+    const result = normalizeFetchedIcon(ico)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_unreadable" })
   })
@@ -142,7 +148,7 @@ describe("normalizeIcon", () => {
   it("logs the cause of an image it cannot read", async () => {
     const html = Buffer.from("<html><body>Not found</body></html>")
 
-    await normalizeIcon(html)
+    await normalizeFetchedIcon(html)
 
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ event: "company_logo:icon_unreadable" }),
@@ -153,7 +159,7 @@ describe("normalizeIcon", () => {
     const png = await pngOf(64)
     const truncated = png.subarray(0, 100)
 
-    const result = normalizeIcon(truncated)
+    const result = normalizeFetchedIcon(truncated)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_unreadable" })
   })
@@ -163,8 +169,99 @@ describe("normalizeIcon", () => {
       '<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="10"><rect width="20000" height="10" fill="#123456"/></svg>',
     )
 
-    const result = normalizeIcon(svg)
+    const result = normalizeFetchedIcon(svg)
 
     await expect(result).resolves.toEqual({ ok: false, message: "icon_unreadable" })
+  })
+})
+
+describe("normalizeFetchedIcon on an svg that points outside itself", () => {
+  const RED = { r: 255, g: 0, b: 0, alpha: 1 }
+  const cleanups: (() => Promise<void>)[] = []
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()))
+  })
+
+  const redPng = () =>
+    sharp({ create: { width: 64, height: 64, channels: 4, background: RED } })
+      .png()
+      .toBuffer()
+
+  // Rouge franc et opaque : seul le chargement de l'image référencée en laisse dans le rendu.
+  async function hasRedPixel(png: Buffer): Promise<boolean> {
+    const { data } = await sharp(png).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+    return data.some(
+      (value, index) =>
+        index % 4 === 0 &&
+        value > 200 &&
+        (data[index + 1] ?? 255) < 60 &&
+        (data[index + 2] ?? 255) < 60 &&
+        (data[index + 3] ?? 0) > 200,
+    )
+  }
+
+  const svgPointingTo = (href: string, attribute: "href" | "xlink:href") =>
+    Buffer.from(
+      `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64"><image ${attribute}="${href}" width="64" height="64"/></svg>`,
+    )
+
+  it("sees the red of an svg that draws it itself", async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#ff0000"/></svg>',
+    )
+
+    const icon = await normalized(svg)
+
+    expect(await hasRedPixel(icon.png)).toBe(true)
+  })
+
+  it.each(["href", "xlink:href"] as const)("loads no local file through %s", async (attribute) => {
+    const directory = await mkdtemp(join(tmpdir(), "logo-svg-"))
+    cleanups.push(() => rm(directory, { recursive: true, force: true }))
+    const file = join(directory, "secret.png")
+    await writeFile(file, await redPng())
+
+    const icon = await normalized(svgPointingTo(pathToFileURL(file).href, attribute))
+
+    expect(await hasRedPixel(icon.png)).toBe(false)
+  })
+
+  it.each(["href", "xlink:href"] as const)("requests no URL through %s", async (attribute) => {
+    const image = await redPng()
+    const requests: string[] = []
+    const server: Server = createServer((request, response) => {
+      requests.push(request.url ?? "")
+      response.setHeader("Content-Type", "image/png").end(image)
+    })
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
+    cleanups.push(
+      () =>
+        new Promise<void>((resolve) => {
+          server.close(() => {
+            resolve()
+          })
+        }),
+    )
+    const address = server.address()
+    if (address === null || typeof address === "string") throw new Error("Port introuvable")
+
+    const icon = await normalized(
+      svgPointingTo(`http://127.0.0.1:${address.port}/logo.png`, attribute),
+    )
+
+    expect(requests).toEqual([])
+    expect(await hasRedPixel(icon.png)).toBe(false)
+  })
+
+  it("keeps only the rendered png of an svg that carries a script", async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><script>alert(1)</script><rect width="64" height="64" fill="#123456"/></svg>',
+    )
+
+    const icon = await normalized(svg)
+
+    expect(await sharp(icon.png).metadata()).toMatchObject({ format: "png" })
+    expect(icon.png.includes(Buffer.from("alert"))).toBe(false)
   })
 })

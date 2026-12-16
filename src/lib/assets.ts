@@ -1,6 +1,7 @@
 import type { Locale } from "next-intl"
 
 import { isGuardedAssetKey } from "@/lib/asset-keys"
+import { fileExtensionOf } from "@/lib/file-types"
 
 // Route gardée par la session admin : tout le bucket admin s'y lit, logos compris.
 export function buildGuardedAssetUrl(key: string): string {
@@ -28,7 +29,7 @@ export function folderLabelOfAssetKey(key: string): string {
 }
 
 export function isPdfAssetKey(key: string): boolean {
-  return key.toLowerCase().endsWith(".pdf")
+  return fileExtensionOf(key) === "pdf"
 }
 
 export function assetKeyMatchesQuery(key: string, query: string): boolean {

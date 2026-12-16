@@ -2,7 +2,7 @@ import type { z } from "zod"
 
 import { assertNever } from "@/lib/assert-never"
 import { formatShortDateTime } from "@/lib/date-time"
-import type { pageJobSchema } from "@/lib/schemas/agent-job"
+import type { missionJobSchema, pageJobSchema } from "@/lib/schemas/agent-job"
 import { isRunConflict, type AgentOsError } from "@/server/agent-os/errors"
 
 // `conflict` : le run a avancé pendant que l'admin lisait le fil, le client recharge la chaîne
@@ -10,6 +10,9 @@ export type JobActionResult<T> =
   { ok: true; value: T } | { ok: false; message: string; conflict?: true }
 
 export type PageJobInput = z.infer<typeof pageJobSchema>
+
+// `input` : le client envoie un identifiant brut, la marque `OpportunityId` naît au parse.
+export type MissionJobInput = z.input<typeof missionJobSchema>
 
 export interface KeepFailure {
   readonly candidateId: string

@@ -7,6 +7,7 @@ import { findLastRun } from "@/server/queries/job-runs"
 
 import { DisabledJobButton } from "./DisabledJobButton"
 import { JobButton } from "./JobButton"
+import { JobMenuButton } from "./JobMenuButton"
 import { PageJobButton } from "./PageJobButton"
 
 interface SlotProps {
@@ -53,6 +54,18 @@ export function JobButtonSlot({ runTarget, ...button }: FicheButtonProps) {
       size={button.size}
     >
       {(lastRun) => <JobButton {...button} lastRun={lastRun} />}
+    </Slot>
+  )
+}
+
+type MenuButtonProps = Omit<ComponentProps<typeof JobMenuButton>, "lastRun"> & {
+  runTarget: Exclude<JobRunTarget, { kind: "page" }>
+}
+
+export function JobMenuButtonSlot({ runTarget, ...button }: MenuButtonProps) {
+  return (
+    <Slot job={button.job} runTarget={runTarget} label={button.label} size={button.size}>
+      {(lastRun) => <JobMenuButton {...button} lastRun={lastRun} />}
     </Slot>
   )
 }

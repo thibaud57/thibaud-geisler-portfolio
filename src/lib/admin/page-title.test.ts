@@ -1,0 +1,22 @@
+import { describe, expect, it } from "vitest"
+
+import { adminPageTitleOf } from "@/lib/admin/page-title"
+
+const MISSION_ID = "0193c0de-0000-7000-8000-000000000001"
+
+describe("adminPageTitleOf", () => {
+  it.each([`/admin/missions/${MISSION_ID}`, `/admin/missions/${MISSION_ID}/cra`])(
+    "titles the mission pages Suivi mission (%s)",
+    (pathname) => {
+      const title = adminPageTitleOf(pathname)
+
+      expect(title).toBe("Suivi mission")
+    },
+  )
+
+  it("keeps the title of a static entry", () => {
+    const title = adminPageTitleOf("/admin/opportunites/en-cours")
+
+    expect(title).toBe("Opportunités")
+  })
+})

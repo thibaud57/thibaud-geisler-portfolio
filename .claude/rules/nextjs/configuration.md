@@ -28,7 +28,6 @@ paths:
 - Next 16 : `serverComponentsExternalPackages` renommé `serverExternalPackages`, l'ancien nom provoque un warning
 - Next 16 : `next lint` supprimé (ESLint s'appelle par les scripts de `package.json`), AMP retiré, `legacyBehavior` sur `<Link>` supprimé
 - **`next build` lance le `tsc` local** depuis Next 16.3 (`experimental.useTypeScriptCli`, actif par défaut) : tout le projet du `tsconfig.json` est vérifié au build, tests compris. C'est aussi ce qui rendra le build compatible avec TypeScript 7
-- Next 16.4 affiche des rappels de mise à jour pendant `next dev` et `next build` (`experimental.agentUpgrade`, politique `security` par défaut). Laissés actifs : un rappel ne modifie jamais l'app
 - `.env.local` n'est pas chargé en `NODE_ENV=test` (reproductibilité des tests en CI)
 - Déclaration des schémas Zod passés à `createEnv` (`server` / `client`) : voir `zod/schemas.md`
 

@@ -12,8 +12,8 @@ set script-interpreter := ["bash", "-eu"]
 PORT := env("PORT", "3000")
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
-# Jamais le défaut de Vitest (cœurs moins un : 1 worker sur un runner à 2 vCPU)
-TEST_WORKERS := env("TEST_WORKERS", "2")
+# Moitié des cœurs, au moins 2 : au-delà, les workers se disputent la base de test
+TEST_WORKERS := env("TEST_WORKERS", shell('n=$1; echo $(( n > 4 ? n / 2 : (n < 2 ? 1 : 2) ))', num_cpus()))
 
 # ── Dev ───────────────────────────────────────────────────────────────────────
 
@@ -30,15 +30,14 @@ stop: (_stop "dev" PORT)
 [group('dev')]
 dev-login FILE:
     # react-server : auth.ts importe server-only, qui lève hors d'un Server Component et se résout en module vide sous cette condition
-    pnpm exec tsx --conditions=react-server scripts/dev-login.ts {{ FILE }}
-
-# Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée : l'api locale lirait le bot Telegram de production
-# Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
+    pnpm exec tsx --conditions=react-server scripts/dev-login.ts "{{ FILE }}"
 
 # Copie le contrat OpenAPI d'agent-os dans le dépôt, puis régénère les types et schémas Zod
 [group('dev')]
 [script]
 agent-os-contract AGENT_OS_DIR="../agent-os":
+    # Généré hors ligne depuis le clone d'agent-os, sur le tag de la release visée
+    # Prettier réindente la copie : elle passe ainsi pnpm format:check sans entrée dans .prettierignore
     set -o pipefail
     trap 'rm -f src/server/agent-os/openapi.json.tmp' EXIT
     echo "agent-os : $(git -C "{{ AGENT_OS_DIR }}" describe --tags --always --dirty)"
@@ -134,18 +133,22 @@ _stop name port:
 build:
     pnpm build
 
+# Lint ESLint sur src/, formatage et schéma Prisma
+[group('quality')]
+lint-code:
+    pnpm lint
+    pnpm format:check
+    pnpm prisma validate
+
 # Lint des workflows GitHub Actions (actionlint puis zizmor)
 [group('quality')]
 lint-workflows:
     actionlint
     GH_TOKEN="${GH_TOKEN:-$(gh auth token)}" uvx zizmor@{{ ZIZMOR_VERSION }} .
 
-# Lint ESLint sur src/ + formatage + schéma Prisma + workflows
+# Lint complet : code et workflows
 [group('quality')]
-lint: lint-workflows
-    pnpm lint
-    pnpm format:check
-    pnpm prisma validate
+lint: lint-code lint-workflows
 
 # Reformate tout le depot
 [group('quality')]
@@ -183,15 +186,23 @@ test-integration:
 test-watch:
     pnpm test:watch
 
+# Tests ciblés : fichiers, dossiers ou options de Vitest (`--project <nom>`, `-t <motif>`), sans couverture ni workers
+[group('quality')]
+[positional-arguments]
+vitest *ARGS:
+    pnpm vitest run "$@"
+
 # Un scénario de la recette /verify contre l'app lancée par just dev (ex : just verify prospection)
 [group('quality')]
+[positional-arguments]
 verify parcours *ARGS:
-    node .claude/skills/verify/scripts/{{ parcours }}.mjs {{ ARGS }}
+    node .claude/skills/verify/scripts/{{ parcours }}.mjs "${@:2}"
 
 # Tous les scénarios de /verify à la suite (écrit dans la base de dev sous un préfixe de passage, puis nettoie)
 [group('quality')]
-verify-all:
-    node .claude/skills/verify/scripts/run_all.mjs
+[positional-arguments]
+verify-all *ARGS:
+    node .claude/skills/verify/scripts/run_all.mjs "$@"
 
 # ── Infrastructure ────────────────────────────────────────────────────────────
 
@@ -203,7 +214,7 @@ docker-up:
 # Arrête les services Docker
 [group('infra')]
 docker-down:
-    docker compose down
+    docker compose --profile validation down
 
 # ── DB ────────────────────────────────────────────────────────────────────────
 
@@ -216,7 +227,7 @@ db:
 # Crée et applique une migration Prisma
 [group('db')]
 db-migrate LABEL:
-    pnpm prisma migrate dev --name {{ LABEL }}
+    pnpm prisma migrate dev --name "{{ LABEL }}"
 
 # Remplit une base neuve de données de dev fictives (refuse une base qui porte déjà des projets)
 [group('db')]
@@ -264,8 +275,8 @@ setup: install db
 check:
     @command -v node >/dev/null 2>&1 || echo "⚠️ Node requis (voir devEngines de package.json)"
     @command -v pnpm >/dev/null 2>&1 || echo "⚠️ pnpm requis (voir devEngines de package.json)"
-    @command -v actionlint >/dev/null 2>&1 || echo "⚠️ actionlint requis pour just lint (winget install rhysd.actionlint)"
-    @command -v uv >/dev/null 2>&1 || echo "⚠️ uv requis pour just lint (zizmor via uvx, winget install astral-sh.uv)"
+    @command -v actionlint >/dev/null 2>&1 || echo "⚠️ actionlint requis pour just lint-workflows (winget install rhysd.actionlint)"
+    @command -v uv >/dev/null 2>&1 || echo "⚠️ uv requis pour just lint-workflows (zizmor via uvx, winget install astral-sh.uv)"
     @test -d node_modules || echo "⚠️ Dépendances absentes, lancer just install"
     @test -d .next/types || echo "⚠️ Types Next absents, lancer just install (postinstall les génère)"
     @[ -n "${DATABASE_URL:-}" ] || echo "⚠️ DATABASE_URL manquant dans .env"

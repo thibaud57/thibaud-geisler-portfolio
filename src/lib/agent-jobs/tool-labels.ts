@@ -1,10 +1,14 @@
+import { assertNever } from "@/lib/assert-never"
+import { type AppToolVerb, isAppToolVerb, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
+
+const MCP_DOMAIN_PLACES: Record<McpDomain, string> = {
+  crm: "le CRM",
+  portfolio: "le portfolio",
+  missions: "le suivi de mission",
+}
+
 const TOOL_LABELS: ReadonlyMap<string, string> = new Map(
   Object.entries({
-    mcp__crm__crm_search: "Recherche dans le CRM",
-    mcp__crm__crm_fetch: "Lecture d'une fiche",
-    mcp__crm__crm_create: "Écriture dans le CRM",
-    mcp__crm__crm_update: "Écriture dans le CRM",
-    mcp__crm__crm_query: "Liste de fiches",
     mcp__crm__crm_fetch_company_logo: "Logo de l'entreprise",
     mcp__jina__search_web: "Recherche web",
     mcp__jina__read_url: "Lecture d'une page",
@@ -13,5 +17,33 @@ const TOOL_LABELS: ReadonlyMap<string, string> = new Map(
   } as const),
 )
 
-/** Le nom brut s'affiche tel quel pour un outil encore inconnu : l'étape reste visible dans le fil. */
-export const toolLabel = (name: string): string => TOOL_LABELS.get(name) ?? name
+const verbLabel = (verb: AppToolVerb, place: string): string => {
+  switch (verb) {
+    case "search":
+      return `Recherche dans ${place}`
+    case "fetch":
+      return "Lecture d'une fiche"
+    case "query":
+      return "Liste de fiches"
+    case "create":
+    case "update":
+      return `Écriture dans ${place}`
+    case "delete":
+      return `Suppression dans ${place}`
+    case "upload":
+      return `Dépôt dans ${place}`
+    default:
+      return assertNever(verb)
+  }
+}
+
+const appLabel = (name: string): string | undefined => {
+  const tool = parseAppTool(name)
+
+  return tool !== null && isAppToolVerb(tool.verb)
+    ? verbLabel(tool.verb, MCP_DOMAIN_PLACES[tool.domain])
+    : undefined
+}
+
+/** Le nom brut s'affiche tel quel pour un outil ou un verbe encore inconnu : l'étape reste visible dans le fil. */
+export const toolLabel = (name: string): string => TOOL_LABELS.get(name) ?? appLabel(name) ?? name

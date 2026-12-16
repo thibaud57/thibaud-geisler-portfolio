@@ -6,20 +6,20 @@ import { assertNever } from "@/lib/assert-never"
 import { buildAssetKey, projectAssetFolder } from "@/lib/asset-keys"
 import { buildAssetUrl, FIXED_ASSETS, type FixedAssetName } from "@/lib/assets"
 import { projectIdSchema, type ProjectId } from "@/lib/ids"
+import { extensionIn, mimeOf } from "@/lib/file-types"
 import { keysOf } from "@/lib/keys-of"
 import { putAsset } from "@/server/assets/buckets"
 import { contentHash } from "@/server/assets/content-hash"
-import { getContentType } from "@/server/assets/serve-asset"
 import { fileCascade } from "@/server/mcp/entity-definition"
 import { notFoundMessage, revalidateTagMax } from "@/server/mcp/results"
 import { attachOrDiscard, resolvedOrThrow } from "@/server/mcp/upload/attach"
 import {
-  EXTENSION_OF_TYPE,
-  IMAGE_UPLOAD_TYPES,
-  uploadContentTypeOf,
+  formatsProse,
+  IMAGE_UPLOAD_EXTENSIONS,
+  UPLOAD_EXTENSIONS,
   type DomainUploads,
   type StoredUpload,
-  type UploadContentType,
+  type UploadExtension,
   type UploadStoreError,
   type UploadTarget,
 } from "@/server/mcp/upload/targets"
@@ -30,11 +30,12 @@ import { fail, ok, type DomainResult } from "@/server/result"
 // Le nom entre dans la clé : borné, la clé entière ne dépasse pas 1 024 caractères.
 const NAME_MAX_LENGTH = 60
 
-const FIXED_FILE_TYPES: Record<string, UploadContentType> = Object.fromEntries(
+// Le type d'un fichier fixe est celui de son extension : le catalogue le dit, l'agent le lit dans la doc.
+const FIXED_FILE_EXTENSIONS: Record<string, UploadExtension> = Object.fromEntries(
   keysOf(FIXED_ASSETS).map((name) => {
-    const type = uploadContentTypeOf(getContentType(FIXED_ASSETS[name]))
-    if (type === undefined) throw new Error(`The fixed asset ${name} has no uploadable type`)
-    return [name, type]
+    const extension = extensionIn(UPLOAD_EXTENSIONS, FIXED_ASSETS[name])
+    if (extension === null) throw new Error(`The fixed asset ${name} has no uploadable type`)
+    return [name, extension]
   }),
 )
 
@@ -42,15 +43,17 @@ const isFixedAsset = (file: string): file is FixedAssetName => Object.hasOwn(FIX
 
 const FIXED_FILE_NAMES = keysOf(FIXED_ASSETS)
 
-const DOCS = `Targets: { entity: "project", id, slot: "cover" } replaces the cover of the project (png, jpeg or webp) and deletes the previous one when no other record references it; a published project changes online at once. { entity: "project", id, slot: "image", name } adds an image (png, jpeg or webp) to the folder of the project and writes no field: name is a short label that becomes part of the file name, and the answer of the upload gives the path to cite in a case study with portfolio_update. { file } replaces a fixed file of the site, whose type its extension sets: ${Object.entries(
-  FIXED_FILE_TYPES,
+const IMAGE_FORMATS = formatsProse(IMAGE_UPLOAD_EXTENSIONS)
+
+const DOCS = `Targets: { entity: "project", id, slot: "cover" } replaces the cover of the project (${IMAGE_FORMATS}) and deletes the previous one when no other record references it; a published project changes online at once. { entity: "project", id, slot: "image", name } adds an image (${IMAGE_FORMATS}) to the folder of the project and writes no field: name is a short label that becomes part of the file name, and the answer of the upload gives the path to cite in a case study with portfolio_update. { file } replaces a fixed file of the site, whose type its extension sets: ${Object.entries(
+  FIXED_FILE_EXTENSIONS,
 )
-  .map(([name, type]) => `${name} (${EXTENSION_OF_TYPE[type]})`)
+  .map(([name, extension]) => `${name} (${extension})`)
   .join(", ")}.`
 
 interface UploadFile {
-  bytes: Uint8Array
-  contentType: UploadContentType
+  readonly bytes: Uint8Array
+  readonly extension: UploadExtension
 }
 
 type PortfolioTarget =
@@ -115,12 +118,12 @@ const stored = (key: string, removedFiles: readonly string[] = []): StoredUpload
 function contentKey(
   project: { slug: string; type: ProjectType },
   stem: string,
-  { bytes, contentType }: UploadFile,
+  { bytes, extension }: UploadFile,
 ): string {
   return buildAssetKey({
     folder: projectAssetFolder(project.type),
     slug: project.slug,
-    filename: `${stem}-${contentHash(bytes)}.${EXTENSION_OF_TYPE[contentType]}`,
+    filename: `${stem}-${contentHash(bytes)}.${extension}`,
   })
 }
 
@@ -146,15 +149,15 @@ async function storeInProject(
   if (project === null) return fail({ code: "target_gone" })
 
   const key = contentKey(project, stem, file)
-  await putAsset(key, file.bytes, file.contentType)
+  await putAsset(key, file.bytes, mimeOf(file.extension))
   return attach(key)
 }
 
 export const portfolioUploads: DomainUploads = {
   docs: DOCS,
   entities: ["project"],
-  slots: { cover: IMAGE_UPLOAD_TYPES, image: IMAGE_UPLOAD_TYPES },
-  files: FIXED_FILE_TYPES,
+  slots: { cover: IMAGE_UPLOAD_EXTENSIONS, image: IMAGE_UPLOAD_EXTENSIONS },
+  files: FIXED_FILE_EXTENSIONS,
   async check(target) {
     const resolution = resolveTarget(target)
     if ("message" in resolution) return resolution.message
@@ -168,7 +171,7 @@ export const portfolioUploads: DomainUploads = {
     switch (resolved.kind) {
       case "file": {
         const key = FIXED_ASSETS[resolved.file]
-        await putAsset(key, file.bytes, file.contentType)
+        await putAsset(key, file.bytes, mimeOf(file.extension))
         return ok(stored(key))
       }
       case "cover":

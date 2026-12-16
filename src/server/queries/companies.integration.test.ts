@@ -6,14 +6,17 @@ import {
   companyIdOf,
   OPTED_OUT_AT,
   resetDatabase,
+  seedAcceptedOpportunity,
   seedCompany,
+  seedContractDocument,
+  seedMissionPhase,
   seedPerson,
   seedProject,
 } from "@/testing/prisma"
 
 describe("findCompanyDeletionFacts", () => {
   beforeEach(async () => {
-    await resetDatabase(["Company", "Contact", "Lead", "Person"])
+    await resetDatabase(["Company", "Contact", "Lead", "Opportunity", "Person"])
   })
 
   it("returns the label, the owner flag and the attached persons by name", async () => {
@@ -47,6 +50,23 @@ describe("findCompanyDeletionFacts", () => {
     expect(facts).toMatchObject({
       isOwner: false,
       persons: [{ id: person.id, name: OPTED_OUT_HIT_LABEL }],
+    })
+  })
+
+  it("names the contract documents and the phases of a contractor company", async () => {
+    const acme = await seedCompany()
+    const globex = await seedCompany({ slug: "globex", name: "Globex" })
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme.id })
+    const documentId = await seedContractDocument(companyIdOf(globex), { reference: "BC-0001" })
+    const phaseId = await seedMissionPhase(opportunityId, companyIdOf(globex), {
+      label: "BDC T1",
+    })
+
+    const facts = await findCompanyDeletionFacts(companyIdOf(globex))
+
+    expect(facts).toMatchObject({
+      contractDocuments: [{ id: documentId, kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+      phases: [{ id: phaseId, label: "BDC T1" }],
     })
   })
 

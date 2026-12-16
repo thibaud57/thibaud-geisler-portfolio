@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { actionsInPeriod, boardColumns, statusMoveFrom, type BoardRow } from "./action-board"
+import { actionsInPeriod, boardColumns, type BoardRow } from "./action-board"
 
 function action(overrides: Partial<BoardRow> = {}): BoardRow {
   return {
@@ -78,43 +78,5 @@ describe("actionsInPeriod", () => {
     const rows = actionsInPeriod(actions, "7", now)
 
     expect(rows.map(({ id }) => id)).toEqual(["seven-days-ago"])
-  })
-})
-
-describe("statusMoveFrom", () => {
-  const previousValue = boardColumns([
-    action({ id: "first", occurredAt: new Date(2026, 8, 21, 9, 0) }),
-    action({ id: "second", occurredAt: new Date(2026, 8, 20, 9, 0) }),
-  ])
-
-  it.each([
-    {
-      label: "reads a move to another column as a status change",
-      kind: "item",
-      overContainer: "FAIT",
-      expected: { id: "second", status: "FAIT" },
-    },
-    {
-      label: "ignores a move within the same column",
-      kind: "item",
-      overContainer: "A_FAIRE",
-      expected: null,
-    },
-    {
-      label: "never saves a column move",
-      kind: "column",
-      overContainer: "FAIT",
-      expected: null,
-    },
-  ] as const)("$label", ({ kind, overContainer, expected }) => {
-    const move = statusMoveFrom({
-      kind,
-      activeContainer: "A_FAIRE",
-      activeIndex: 1,
-      overContainer,
-      previousValue,
-    })
-
-    expect(move).toEqual(expected)
   })
 })

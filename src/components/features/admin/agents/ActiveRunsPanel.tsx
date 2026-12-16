@@ -18,7 +18,12 @@ import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
-import { launchCompanyJob, launchLeadJob, launchPageJob } from "@/server/actions/agent-jobs"
+import {
+  launchCompanyJob,
+  launchLeadJob,
+  launchMissionJob,
+  launchPageJob,
+} from "@/server/actions/agent-jobs"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 type Launch = (idempotencyKey: string) => Promise<JobActionResult<{ runId: string }>>
@@ -31,6 +36,9 @@ function launcherOf(relaunch: Relaunch): Launch {
       return (key) => launchLeadJob(relaunch.personId, key)
     case "page":
       return (key) => launchPageJob({ job: relaunch.job }, key)
+    case "mission":
+      return (key) =>
+        launchMissionJob({ job: relaunch.job, opportunityId: relaunch.opportunityId }, key)
     default:
       return assertNever(relaunch)
   }

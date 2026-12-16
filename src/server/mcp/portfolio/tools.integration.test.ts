@@ -19,7 +19,7 @@ vi.mock("@/lib/r2", () => ({
 
 import { env } from "@/env"
 import { ADMIN_PROJECTS_PATH, ADMIN_TAGS_PATH } from "@/lib/admin/routes"
-import { MAX_ASSET_BYTES } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import type { TagIconKey } from "@/lib/icons"
 import { r2 } from "@/lib/r2"
 import { objectMatch } from "@/testing/matchers"
@@ -619,7 +619,7 @@ describe("portfolio_upload", () => {
     ["an unknown file", { ...CV_ARGS, file: "cv-de" }, "cv-fr"],
     ["a type the file does not take", { ...CV_ARGS, contentType: "image/png" }, "application/pdf"],
     ["a file given with an entity", { ...CV_ARGS, entity: "project" }, "not both"],
-    ["a size over the maximum", { ...CV_ARGS, size: MAX_ASSET_BYTES + 1 }, "size"],
+    ["a size over the maximum", { ...CV_ARGS, size: MAX_FILE_BYTES + 1 }, "size"],
     ["a size of zero", { ...CV_ARGS, size: 0 }, "size"],
     ["an SVG", { ...CV_ARGS, contentType: "image/svg+xml" }, "contentType"],
     ["a call with neither file nor record", { contentType: "image/png", size: 10 }, "file"],

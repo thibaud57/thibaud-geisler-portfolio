@@ -3,7 +3,13 @@ import { z } from "zod"
 
 import { PERSON_NOT_FOUND_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
-import type { FieldErrors, FormFailure, FormSuccess, FormValues } from "@/lib/form-state"
+import type {
+  DeleteState,
+  FieldErrors,
+  FormFailure,
+  FormSuccess,
+  FormValues,
+} from "@/lib/form-state"
 import { createActionLogger, isRowGone, type ActionContext } from "@/lib/server-utils"
 import { isStale, type RecordStaleMessage, type StaleError } from "@/lib/record-version"
 import type { DomainResult, NotFound, Refusable } from "@/server/result"
@@ -115,13 +121,25 @@ export interface DomainFailure<TState> {
   invalidate: boolean
 }
 
-// Un id illisible ne désigne aucune cible : même réponse que l'échec de domaine équivalent, invalidation comprise.
 export function failureState<TState>(
   { state, invalidate }: DomainFailure<TState>,
   invalidateCaches: () => void,
 ): TState {
   if (invalidate) invalidateCaches()
   return state
+}
+
+// Un id illisible ne désigne aucune cible : même réponse que le `not_found` du domaine, invalidation comprise.
+export function parseIdOrNotFound<TSchema extends z.ZodType, TState>(
+  schema: TSchema,
+  raw: string,
+  notFound: () => DomainFailure<TState>,
+  invalidateCaches: () => void,
+): { ok: true; id: z.output<TSchema> } | { ok: false; state: TState } {
+  const parsed = schema.safeParse(raw)
+  return parsed.success
+    ? { ok: true, id: parsed.data }
+    : { ok: false, state: failureState(notFound(), invalidateCaches) }
 }
 
 export function domainFailure<
@@ -306,5 +324,57 @@ function deleteByDestroy<TState>(config: DeleteEntityConfig<TState>): Promise<TS
       log.error({ err, event: config.events.failure, ...config.errorLogFields })
       return config.onUnknownError(err)
     }
+  })
+}
+
+const UNKNOWN_ERROR = { ok: false, message: "unknown_error" } as const
+
+// Suppression dont le seul refus du domaine est `not_found` (déjà supprimé) : le résultat de `destroy` n'est pas lu.
+export const deleteResult = (invalidateCaches: () => void) => ({
+  invalidateCaches,
+  onSuccess: () => ({ ok: true, message: null }) as const,
+  onUnknownError: () => UNKNOWN_ERROR,
+})
+
+// Action sur une cible existante hors formulaire (cocher, avancer, lier) : `DeleteState` porte succès et refus nommés.
+export interface ChangeEntityConfig<
+  TInput extends object,
+  TValue,
+  E extends { code: string },
+  TRefusal extends string,
+> {
+  actionName: string
+  events: ActionEvents
+  schema: z.ZodType<TInput>
+  input: unknown
+  persist: (data: TInput) => Promise<DomainResult<TValue, E>>
+  successLogFields: (data: TInput, value: TValue) => Record<string, unknown>
+  invalidateCaches: () => void
+  onDomainError: (error: E) => DomainFailure<DeleteState<TRefusal>>
+}
+
+export const NO_INPUT = z.object({})
+
+export function changeFailure<TRefusal extends string>(
+  message: TRefusal,
+  invalidate = false,
+): DomainFailure<DeleteState<TRefusal>> {
+  return { state: { ok: false, message }, invalidate }
+}
+
+export function changeEntity<
+  TInput extends object,
+  TValue,
+  E extends { code: string },
+  TRefusal extends string,
+>(config: ChangeEntityConfig<TInput, TValue, E, TRefusal>): Promise<DeleteState<TRefusal>> {
+  return saveEntity<TInput, DeleteState<TRefusal>, TValue, E>({
+    ...config,
+    // Une valeur refusée par le schéma vient d'un appel forgé : l'écran n'en propose aucune.
+    onValidationError: () => UNKNOWN_ERROR,
+    onSuccess: () => ({ ok: true, message: null }),
+    onUnknownError: () => UNKNOWN_ERROR,
+    // Sans version : `E` ne porte pas `stale`, `saveEntity` exige pourtant ce rendu.
+    onStale: () => UNKNOWN_ERROR,
   })
 }

@@ -5,6 +5,7 @@ const { log } = vi.hoisted(() => ({ log: { error: vi.fn() } }))
 vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 vi.mock("@/server/agent-os/client", () => ({ uploadAttachment: vi.fn() }))
 
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { uploadAttachment } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
@@ -58,7 +59,7 @@ describe("POST /admin/api/attachments", () => {
   })
 
   it.each([
-    ["attachment_too_large", 413, "Fichier de plus de 32 Mio"],
+    ["attachment_too_large", 413, `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`],
     ["attachment_type_refused", 415, "Format non pris en charge"],
   ] as const)("renders a %s refusal with its reason", async (reason, status, message) => {
     vi.mocked(uploadAttachment).mockResolvedValueOnce(rejected(reason, status))
@@ -81,11 +82,14 @@ describe("POST /admin/api/attachments", () => {
     })
   })
 
-  it("refuses a declared size above 32 MiB with its reason, without calling agent-os", async () => {
-    const response = await POST(upload({ "Content-Length": String(32 * 1024 * 1024 + 1) }))
+  it("refuses a declared size above the cap with its reason, without calling agent-os", async () => {
+    const response = await POST(upload({ "Content-Length": String(MAX_FILE_BYTES + 1) }))
 
     expect(response.status).toBe(413)
-    expect(await response.json()).toEqual({ ok: false, reason: "Fichier de plus de 32 Mio" })
+    expect(await response.json()).toEqual({
+      ok: false,
+      reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`,
+    })
     expect(uploadAttachment).not.toHaveBeenCalled()
   })
 
