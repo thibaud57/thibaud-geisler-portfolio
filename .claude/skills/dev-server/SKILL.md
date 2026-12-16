@@ -1,6 +1,6 @@
 ---
 name: dev-server
-description: "Démarre, arrête ou relit le log de l'application Next.js en local : `just dev` lance le serveur en fond et rend la main quand le port répond. À invoquer quand l'utilisateur demande de démarrer, tuer, relancer, ou voir l'app en local. Porte aussi `just agent-os-contract`, qui resynchronise le contrat OpenAPI d'agent-os."
+description: "Démarre, arrête ou relance l'application Next.js en local, relit son log et resynchronise le contrat OpenAPI d'agent-os. À invoquer quand l'utilisateur demande de lancer, tuer, relancer ou voir l'app en local, ou de mettre à jour le contrat agent-os."
 allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(just agent-os-contract)
 ---
 
@@ -8,30 +8,34 @@ allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(just agent
 
 Ta mission est de démarrer, arrêter ou relancer le serveur Next.js local selon l'intention de l'utilisateur.
 
-## Input
+## Recettes
 
-L'utilisateur précise : **démarrer** (dev), **arrêter** (stop), **voir le log** (logs) ou **resynchroniser le contrat agent-os** (agent-os-contract). Si ambigu, demander.
+| Recette | Quand la choisir |
+|---|---|
+| `just dev` | Démarrer ou relancer : arrête d'abord le serveur en cours, lance le nouveau en fond sur `PORT` et rend la main quand le port répond |
+| `just stop` | Arrêter le serveur |
+| `just logs` | Relire les 200 dernières lignes du log, jamais `just logs -f` qui suit sans fin |
+| `just agent-os-contract` | Resynchroniser le contrat OpenAPI d'agent-os sur le tag de la release visée |
 
 ## Workflow
 
+Choisir la section selon la demande ; si elle est ambiguë, demander.
+
 ### Démarrer ou relancer
 
-1. Lancer `just dev` au premier plan : il arrête d'abord le serveur déjà lancé, démarre le nouveau en fond et rend la main quand le port répond, avec le chemin du log
-2. En échec (port tenu par un autre process, serveur arrêté au démarrage, muet après 120 s), lire les lignes de log qu'il affiche et les rapporter
-3. Afficher l'URL du serveur (`http://localhost:<PORT>`) et rappeler `just stop`
+1. Lancer `just dev` au premier plan avec un timeout de 3 min : il rend la main seul avec le chemin du log
+2. En échec (port tenu par un autre process, serveur arrêté au démarrage, muet après 120 s), rapporter les lignes de log qu'il affiche
+3. Rendre l'URL `http://localhost:<PORT>` et rappeler `just stop`
 
 ### Arrêter
 
 1. Lancer `just stop`
-2. Confirmer que l'URL du serveur ne répond plus
-
-### Voir le log
-
-1. Lancer `just logs` (200 dernières lignes, rend la main), jamais `just logs -f` qui suit sans fin
+2. Confirmer que l'URL ne répond plus
 
 ### Resynchroniser le contrat agent-os
 
-1. Lancer `just agent-os-contract` et lister les fichiers modifiés (`git status --short`)
+1. Lancer `just agent-os-contract`
+2. Lister les fichiers modifiés (`git status --short`)
 
 ## Règles
 

@@ -1,6 +1,6 @@
 ---
 name: git-ops
-description: Opérations git conformes au workflow du projet (<type>/<slug> → develop → main, hotfix/<slug> → main, release-please). Crée des branches de travail, commits Conventional, PRs vers develop ou main, merge en squash. Jamais d'auto-invocation car effets de bord irréversibles (commit, push, PR, merge).
+description: Opérations git conformes au workflow du projet : branches de travail et hotfix, commits Conventional, PRs, merge en squash, release-please. Jamais d'auto-invocation car effets de bord irréversibles (commit, push, PR, merge).
 disable-model-invocation: true
 allowed-tools: Bash(git *), Bash(gh *)
 ---
@@ -9,7 +9,7 @@ allowed-tools: Bash(git *), Bash(gh *)
 
 Ta mission est d'effectuer des opérations git selon le workflow documenté (PRODUCTION.md). Types de commit et nommage des branches : convention Git commune (CLAUDE.md user § Git & intégration).
 
-## Workflow git du projet
+## Flux
 
 ```
 <type>/<slug> → develop → main   (flux normal, fin d'epic)
@@ -23,7 +23,7 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 
 ### Créer une branche de travail
 
-1. Vérifier branche courante : `git branch --show-current`
+1. Vérifier la branche courante : `git branch --show-current`
 2. Se positionner sur develop + pull : `git checkout develop && git pull origin develop`
 3. Créer : `git checkout -b <type>/<slug>`
 
@@ -37,7 +37,7 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 1. Lire `git diff --staged` pour comprendre les changements
 2. Proposer un message `type(scope): description` cohérent
 3. Demander validation avant `git commit -m`
-4. **Jamais `--amend` sans demande explicite**
+4. Jamais `--amend` sans demande explicite
 
 ### PR de travail vers develop
 
@@ -58,7 +58,6 @@ Seulement CI verte : `gh pr merge <n> --squash`, le commit prend le titre de la 
 - **PR de travail et hotfix** : ajouter `--delete-branch`
 - **Promotion `develop → main`** : jamais `--delete-branch` (`delete_branch_on_merge` est désactivé, GitHub supprimerait `develop`)
 - **Version forcée** : `gh pr merge <n> --squash --body "Release-As: X.Y.Z"`
-- **Après une PR de travail** : `/git-sync --base=develop`
 
 ### Revert d'un changement livré
 
@@ -72,10 +71,9 @@ Jamais de commit direct sur `main` : une branche et une PR titrée `fix:`. `hotf
 
 ## Règles
 
-- **Jamais force push sur main** (refuser + alerter)
-- **Jamais `--no-verify`** sans demande explicite
-- **Toujours NEW commit**, pas `--amend` par défaut
-- **Jamais de tag manuel** (`git tag`, `git push --tags`) : release-please les pose
-- Default branch GitHub = `main`, ne jamais la changer
+- Jamais force push sur `main` (refuser et alerter)
+- Jamais `--no-verify` sans demande explicite
+- Jamais de tag manuel (`git tag`, `git push --tags`) : release-please les pose
+- Branche par défaut GitHub = `main`, ne jamais la changer
 - PR body obligatoire : Summary + Test plan
 - Ne jamais committer `.env` ou fichiers de secrets
