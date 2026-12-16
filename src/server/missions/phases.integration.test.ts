@@ -78,6 +78,15 @@ describe("createMissionPhase", () => {
     expect(await prisma.missionPhase.count()).toBe(0)
   })
 
+  it("refuses a phase on an accepted opportunity under a CDI", async () => {
+    const { globex, opportunityId } = await seedClientMission({ contract: "CDI" })
+
+    const result = await createMissionPhase(opportunityId, phaseInput(globex))
+
+    expect(result).toEqual({ ok: false, error: { code: "opportunity_not_accepted" } })
+    expect(await prisma.missionPhase.count()).toBe(0)
+  })
+
   it("reads the status under the opportunity lock", async () => {
     const { opportunityId, contractorId } = await seedMission()
     const status = await holdWrite((tx) =>

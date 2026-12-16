@@ -321,9 +321,10 @@ describe("launchJob on a mission", () => {
 
   it.each([
     ["paused", () => seedMissionTarget({ status: "EN_PAUSE" }).then((t) => t.opportunityId)],
+    ["a CDI", () => seedMissionTarget({ contract: "CDI" }).then((t) => t.opportunityId)],
     ["deleted", () => Promise.resolve(opportunityIdSchema.parse("missing-opportunity"))],
   ])(
-    "refuses a mission job on an opportunity no longer accepted or deleted (%s)",
+    "refuses a mission job on an opportunity that is not or no longer a mission (%s)",
     async (_label, opportunityIdOf) => {
       const opportunityId = await opportunityIdOf()
 

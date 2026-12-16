@@ -320,6 +320,19 @@ describe("opportunity carrying mission data", () => {
     expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
   })
 
+  it("refuses leaving the freelance contract while a phase exists", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    await seedMissionPhase(id, companyIdOf(acme))
+
+    const result = await updateOpportunity(id, { contract: "CDI" })
+
+    expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      contract: "FREELANCE",
+    })
+  })
+
   it("refuses leaving accepted while a workstream exists", async () => {
     const id = await seedAcceptedOpportunity()
     await seedWorkstream(id)

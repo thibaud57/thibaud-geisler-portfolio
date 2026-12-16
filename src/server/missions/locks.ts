@@ -7,6 +7,7 @@ import {
   type MissionPhaseId,
   type OpportunityId,
 } from "@/lib/ids"
+import { isMissionOpportunity } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { lockRow } from "@/server/record-version"
 
@@ -14,6 +15,7 @@ import { lockRow } from "@/server/record-version"
 // jointure des destinataires). Un chantier précède ses livrables (`lockWorkstreamDeliverables`) ; seule sa création
 // prend le verrou de l'Opportunité.
 
+// `opportunity_not_accepted` : pas une mission, faute d'être acceptée ou en contrat freelance.
 export type OpportunityRefusal = { code: "not_found" } | { code: "opportunity_not_accepted" }
 
 // Création : l'opportunité est verrouillée en premier ordre, un changement de statut ou de phase en cours d'écriture est vu par les lectures qui suivent.
@@ -24,10 +26,10 @@ export async function lockAcceptedOpportunity(
   await lockRow(tx, "Opportunity", opportunityId)
   const opportunity = await tx.opportunity.findUnique({
     where: { id: opportunityId },
-    select: { status: true },
+    select: { status: true, contract: true },
   })
   if (!opportunity) return { code: "not_found" }
-  return opportunity.status === "ACCEPTEE" ? null : { code: "opportunity_not_accepted" }
+  return isMissionOpportunity(opportunity) ? null : { code: "opportunity_not_accepted" }
 }
 
 const OWNER_READS = {
