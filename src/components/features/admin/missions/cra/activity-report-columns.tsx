@@ -74,7 +74,7 @@ export function activityReportColumns({
       width: WIDTHS.sentAt,
       cell: (report) =>
         report.sentAt ? (
-          <span className="font-mono whitespace-nowrap text-muted-foreground">
+          <span className="whitespace-nowrap text-muted-foreground tabular-nums">
             {formatDateOnly(report.sentAt)}
           </span>
         ) : (
@@ -87,9 +87,7 @@ export function activityReportColumns({
       width: WIDTHS.workedDays,
       align: "end",
       cell: (report) => (
-        <span className="font-mono whitespace-nowrap tabular-nums">
-          {formatDays(report.workedDays)}
-        </span>
+        <span className="whitespace-nowrap tabular-nums">{formatDays(report.workedDays)}</span>
       ),
     },
     {

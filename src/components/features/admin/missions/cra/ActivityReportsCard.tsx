@@ -8,6 +8,7 @@ import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { buildActivityReportDetail } from "@/components/features/admin/missions/cra/activity-report-detail"
 import { activityReportColumns } from "@/components/features/admin/missions/cra/activity-report-columns"
 import { ActivityReportFormDialog } from "@/components/features/admin/missions/cra/ActivityReportFormDialog"
+import { WorkedDaysChart } from "@/components/features/admin/missions/cra/WorkedDaysChart"
 import { CompactLabel, PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -93,6 +94,7 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
 
   return (
     <>
+      {reports.length > 0 ? <WorkedDaysChart reports={reports} /> : null}
       <CardTable
         header={header}
         noun="CRA"

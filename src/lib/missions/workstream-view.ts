@@ -67,8 +67,6 @@ type TaskProgress = ReturnType<typeof taskProgress>
 
 export const taskProgressLabel = ({ done, total }: TaskProgress): string => `${done} sur ${total}`
 
-export const taskProgressRatio = ({ done, total }: TaskProgress): string => `${done}/${total}`
-
 // Seul un passage à « Fait » signale les tâches restées ouvertes.
 export function openTasksMessage(
   status: WorkstreamStatus,

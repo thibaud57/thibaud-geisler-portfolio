@@ -134,7 +134,7 @@ function TaskItem({ task, onEdit }: { task: WorkstreamTaskItem; onEdit: () => vo
           )
         ) : null}
         {done && task.doneOn ? (
-          <span className="py-0.5 font-mono text-xs text-muted-foreground">
+          <span className="py-0.5 text-xs text-muted-foreground tabular-nums">
             {formatDateOnly(task.doneOn)}
           </span>
         ) : null}

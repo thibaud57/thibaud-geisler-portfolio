@@ -65,7 +65,7 @@ function NoteItem({ note, onEdit }: { note: WorkstreamNoteItem; onEdit: () => vo
 
   return (
     <>
-      <span className="w-20 shrink-0 pt-0.5 font-mono text-xs text-muted-foreground">
+      <span className="w-20 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
         {formatDateOnly(note.date)}
       </span>
       <MarkdownContent markdown={note.text} variant="admin" className="min-w-0 flex-1" />
@@ -143,7 +143,18 @@ function AddNoteForm({ workstreamId }: { workstreamId: WorkstreamId }) {
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2">
-      <div className="grid gap-2 sm:grid-cols-3">
+      <TextareaField
+        id={`${formId}-text`}
+        name="text"
+        aria-label="Nouvelle note"
+        value={text}
+        onChange={(event) => {
+          setText(event.target.value)
+        }}
+        placeholder="Ajouter une note…"
+        errors={state.errors.text}
+      />
+      <div className="flex items-start justify-between gap-2">
         <DateField
           id={`${formId}-date`}
           name="date"
@@ -152,22 +163,8 @@ function AddNoteForm({ workstreamId }: { workstreamId: WorkstreamId }) {
           onChange={setDate}
           required
           errors={state.errors.date}
+          className="w-40"
         />
-        <div className="sm:col-span-2">
-          <TextareaField
-            id={`${formId}-text`}
-            name="text"
-            aria-label="Nouvelle note"
-            value={text}
-            onChange={(event) => {
-              setText(event.target.value)
-            }}
-            placeholder="Ajouter une note…"
-            errors={state.errors.text}
-          />
-        </div>
-      </div>
-      <div className="flex justify-end">
         <Button type="submit" size="sm" disabled={pending}>
           Ajouter
         </Button>

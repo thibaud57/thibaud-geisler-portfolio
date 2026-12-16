@@ -223,7 +223,7 @@ function DeliverableItem({
         ) : (
           <LocationChip deliverable={deliverable} />
         )}
-        <span className="shrink-0 font-mono text-xs text-muted-foreground">
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           {formatDateOnly(deliverable.statusChangedOn)}
         </span>
         <FileInput

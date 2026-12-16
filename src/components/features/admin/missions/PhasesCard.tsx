@@ -7,6 +7,7 @@ import { TableCard, type TableCardColumn } from "@/components/features/admin/det
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { DeletePhaseDialog } from "@/components/features/admin/missions/DeletePhaseDialog"
 import { buildPhaseDetail } from "@/components/features/admin/missions/phase-detail"
 import { PhaseFormDialog } from "@/components/features/admin/missions/PhaseFormDialog"
@@ -14,9 +15,12 @@ import { StackedCell } from "@/components/features/admin/table/StackedCell"
 import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { formatEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
-import { formatDayCount } from "@/lib/crm/opportunities"
 import type { CompanyId, OpportunityId } from "@/lib/ids"
-import { contractDocumentSummary } from "@/lib/missions/mission-view"
+import {
+  contractDocumentLabel,
+  contractSignatureLabel,
+  dayProgressLabel,
+} from "@/lib/missions/mission-view"
 import {
   PHASE_FIELD_LABELS as LABELS,
   PHASE_STATUS_ICONS,
@@ -30,7 +34,8 @@ const WIDTHS = {
   // La plage de dates en mono a besoin de cette largeur.
   period: 216,
   dailyRate: 104,
-  days: 120,
+  // L'anneau seul, le chiffre étant dans son infobulle.
+  days: 64,
   amount: 112,
   // Se tronque avec son infobulle : la table tient dans la card à 1280 px de fenêtre.
   contract: 160,
@@ -84,7 +89,7 @@ export function PhasesCard({
       header: LABELS.period,
       width: WIDTHS.period,
       cell: (phase) => (
-        <span className="font-mono text-muted-foreground">
+        <span className="text-muted-foreground tabular-nums">
           {formatDateOnly(phase.startDate)} → {formatDateOnly(phase.endDate)}
         </span>
       ),
@@ -94,9 +99,7 @@ export function PhasesCard({
       header: LABELS.dailyRate,
       width: WIDTHS.dailyRate,
       align: "end",
-      cell: (phase) => (
-        <span className="font-mono tabular-nums">{formatEuros(phase.dailyRate)}</span>
-      ),
+      cell: (phase) => <span className="tabular-nums">{formatEuros(phase.dailyRate)}</span>,
     },
     {
       key: "days",
@@ -104,9 +107,11 @@ export function PhasesCard({
       width: WIDTHS.days,
       align: "end",
       cell: (phase) => (
-        <span className="font-mono text-muted-foreground tabular-nums">
-          {formatDayCount(phase.consumedDays)} / {formatDayCount(phase.soldDays)} j
-        </span>
+        <ProgressCircle
+          value={phase.consumedDays}
+          max={phase.soldDays}
+          label={dayProgressLabel(phase.consumedDays, phase.soldDays)}
+        />
       ),
     },
     {
@@ -114,7 +119,7 @@ export function PhasesCard({
       header: LABELS.amount,
       width: WIDTHS.amount,
       align: "end",
-      cell: (phase) => <span className="font-mono tabular-nums">{formatEuros(phase.amount)}</span>,
+      cell: (phase) => <span className="tabular-nums">{formatEuros(phase.amount)}</span>,
     },
     {
       key: "contract",
@@ -122,9 +127,10 @@ export function PhasesCard({
       width: WIDTHS.contract,
       cell: (phase) => (
         <div className="text-muted-foreground" style={{ maxWidth: WIDTHS.contract }}>
+          {/* Le cocontractant se lit dans le détail de la phase : ici il répéterait le badge « via ». */}
           <StackedCell
-            primary={phase.document ? contractDocumentSummary(phase.document) : <EmptyValue />}
-            secondary={phase.contractor.name}
+            primary={phase.document ? contractDocumentLabel(phase.document) : <EmptyValue />}
+            secondary={phase.document ? contractSignatureLabel(phase.document) : null}
           />
         </div>
       ),

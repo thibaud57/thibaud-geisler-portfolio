@@ -1,6 +1,7 @@
 import type { Route } from "next"
 
 import type { ContractDocumentKind } from "@/generated/prisma/client"
+import { formatDayCount } from "@/lib/crm/opportunities"
 import { formatDateOnly, formatYear } from "@/lib/date-time"
 import type { OpportunityId } from "@/lib/ids"
 
@@ -80,14 +81,23 @@ export function contractDocumentLabel(d: {
   return d.reference === null ? label : `${label} ${d.reference}`
 }
 
-// La pièce et son état de signature, sur une ligne : colonne Contrat et options du formulaire de phase.
+// Jours consommés sur jours vendus d'une phase : nom de son anneau.
+export function dayProgressLabel(consumed: number, sold: number): string {
+  return `${formatDayCount(consumed)} / ${formatDayCount(sold)} j`
+}
+
+// L'état de signature d'une pièce : seconde ligne de la colonne Contrat.
+export function contractSignatureLabel(d: { signedAt: Date | null }): string {
+  return d.signedAt === null ? "à signer" : `signé le ${formatDateOnly(d.signedAt)}`
+}
+
+// La pièce et son état de signature, sur une ligne : options du formulaire de phase.
 export function contractDocumentSummary(d: {
   kind: ContractDocumentKind
   reference: string | null
   signedAt: Date | null
 }): string {
-  const state = d.signedAt === null ? "à signer" : `signé le ${formatDateOnly(d.signedAt)}`
-  return `${contractDocumentLabel(d)} · ${state}`
+  return `${contractDocumentLabel(d)} · ${contractSignatureLabel(d)}`
 }
 
 // Le contrat-cadre signé le plus récent du cocontractant d'abord, puis la pièce de la phase.

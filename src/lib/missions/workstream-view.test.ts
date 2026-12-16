@@ -8,7 +8,6 @@ import {
   deliverableUploadMessage,
   openTasksMessage,
   taskProgressLabel,
-  taskProgressRatio,
 } from "@/lib/missions/workstream-view"
 
 function row(status: WorkstreamStatus, priority: WorkstreamPriority, takenOn: string) {
@@ -95,9 +94,8 @@ describe("deliverableUploadMessage", () => {
 })
 
 describe("task progress wording", () => {
-  it("words done tasks over the total, spoken and compact", () => {
+  it("words done tasks over the total", () => {
     expect(taskProgressLabel({ done: 2, total: 5 })).toBe("2 sur 5")
-    expect(taskProgressRatio({ done: 2, total: 5 })).toBe("2/5")
   })
 })
 

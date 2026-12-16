@@ -3,10 +3,10 @@ import Link from "next/link"
 import { CalendarCheck, CircleAlert, CircleDashed } from "lucide-react"
 
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
+import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { StatusDot } from "@/components/ui/status-dot"
 import { missionPagePath } from "@/lib/admin/routes"
@@ -14,13 +14,8 @@ import { assertNever } from "@/lib/assert-never"
 import { WORK_MODE_LABELS } from "@/lib/contract-terms"
 import { formatDayCount } from "@/lib/crm/opportunities"
 import { formatDateOnly, formatMonth } from "@/lib/date-time"
-import {
-  monthReportState,
-  progressPercent,
-  type HomeMission,
-  type MonthReportState,
-} from "@/lib/missions/home"
-import { phaseOfDay } from "@/lib/missions/mission-view"
+import { monthReportState, type HomeMission, type MonthReportState } from "@/lib/missions/home"
+import { dayProgressLabel, phaseOfDay } from "@/lib/missions/mission-view"
 import { monthBounds } from "@/lib/missions/phases"
 
 // Marque du pluriel d'un nom et de son adjectif : « 2 points ouverts », « 1 relevé manquant ».
@@ -96,6 +91,15 @@ export function MissionCard({ mission, today, showTitle }: Props) {
             <CompanyLogoTile logoFilename={company.logoFilename} size="md" />
             <TruncateTooltip className="min-w-0 font-medium">{company.name}</TruncateTooltip>
             {via !== null && <Badge variant="secondary">{via}</Badge>}
+            {phase === null ? null : (
+              <ProgressCircle
+                value={phase.consumedDays}
+                max={phase.soldDays}
+                label={`${dayProgressLabel(phase.consumedDays, phase.soldDays)} consommés`}
+                className="ml-auto shrink-0"
+                focusable={false}
+              />
+            )}
           </div>
           {(rhythm !== null || showTitle) && (
             <div className="flex flex-col gap-0.5 text-xs text-muted-foreground">
@@ -112,17 +116,10 @@ export function MissionCard({ mission, today, showTitle }: Props) {
                   <StatusDot tone="success" />
                   {phase.label}
                 </span>
-                <span className="font-mono text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {`${formatDateOnly(phase.startDate)} → ${formatDateOnly(phase.endDate)}`}
                 </span>
               </div>
-              <Progress
-                value={progressPercent(phase.consumedDays, phase.soldDays)}
-                aria-label={`Jours consommés de ${phase.label}`}
-              />
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {`${formatDayCount(phase.consumedDays)} / ${formatDayCount(phase.soldDays)} j consommés`}
-              </span>
             </div>
           )}
           <Separator />

@@ -1,6 +1,9 @@
+import type { ComponentProps } from "react"
+
 import type { TableCardColumn } from "@/components/features/admin/detail/TableCard"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { DeleteWorkstreamDialog } from "@/components/features/admin/missions/workstreams/DeleteWorkstreamDialog"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
@@ -10,7 +13,7 @@ import { WorkstreamType } from "@/generated/prisma/browser"
 import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatDateOnly } from "@/lib/date-time"
-import { taskProgressRatio } from "@/lib/missions/workstream-view"
+import { taskProgressLabel } from "@/lib/missions/workstream-view"
 import {
   OPEN_POINT_ICON as OpenPointIcon,
   WORKSTREAM_FIELD_LABELS as LABELS,
@@ -48,6 +51,25 @@ export function OpenPointsBadge({ count }: { count: number }) {
       {count}
       <span className="sr-only">{count > 1 ? "points ouverts" : "point ouvert"}</span>
     </Badge>
+  )
+}
+
+// Sans tâche, aucun anneau : la cellule de table pose alors son `EmptyValue`.
+export function TaskProgressCircle({
+  progress,
+  size,
+}: {
+  progress: WorkstreamRow["taskProgress"]
+  size?: ComponentProps<typeof ProgressCircle>["size"]
+}) {
+  if (progress.total === 0) return null
+  return (
+    <ProgressCircle
+      value={progress.done}
+      max={progress.total}
+      label={`Tâches : ${taskProgressLabel(progress)}`}
+      size={size}
+    />
   )
 }
 
@@ -107,11 +129,7 @@ export function workstreamColumns<T extends WorkstreamRow>({
       header: LABELS.tasks,
       width: WIDTHS.tasks,
       align: "end",
-      cell: (row) => (
-        <span className="font-mono text-muted-foreground tabular-nums">
-          {taskProgressRatio(row.taskProgress)}
-        </span>
-      ),
+      cell: (row) => <TaskProgressCircle progress={row.taskProgress} />,
     },
     {
       key: "estimate",
@@ -120,7 +138,7 @@ export function workstreamColumns<T extends WorkstreamRow>({
       align: "end",
       cell: (row) =>
         row.estimatedDays === null ? null : (
-          <span className="font-mono text-muted-foreground tabular-nums">
+          <span className="text-muted-foreground tabular-nums">
             {formatDays(row.estimatedDays)}
           </span>
         ),
@@ -130,7 +148,7 @@ export function workstreamColumns<T extends WorkstreamRow>({
       header: LABELS.takenOn,
       width: WIDTHS.takenOn,
       cell: (row) => (
-        <span className="font-mono text-muted-foreground">{formatDateOnly(row.takenOn)}</span>
+        <span className="text-muted-foreground tabular-nums">{formatDateOnly(row.takenOn)}</span>
       ),
     },
     {

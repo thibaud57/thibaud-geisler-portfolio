@@ -2,6 +2,7 @@
 
 import { CalendarDays, ChevronDown, CircleAlert } from "lucide-react"
 
+import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import {
@@ -14,7 +15,6 @@ import type { CrmJob } from "@/generated/prisma/client"
 import type { LastRun } from "@/lib/agent-jobs/jobs"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
-import { FocusableTooltip } from "./FocusableTooltip"
 import { ActiveJobButton, activeRunForJob } from "./JobButton"
 import { JOB_ICONS } from "./job-icons"
 import { useJobButtonLaunch } from "./use-launch-job"
@@ -84,7 +84,7 @@ export function JobMenuButton({ job, label, size, lastRun, target, choices, empt
               <CircleAlert className="text-warning" />
             )}
             {choice.label}
-            <span className="ml-auto pl-3 font-mono text-xs text-muted-foreground">
+            <span className="ml-auto pl-3 text-xs text-muted-foreground tabular-nums">
               {choice.meta}
             </span>
           </DropdownMenuItem>

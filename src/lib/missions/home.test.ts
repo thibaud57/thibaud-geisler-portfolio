@@ -7,7 +7,6 @@ import {
   lastWorkingDayOfMonth,
   missionAgendaEvents,
   monthReportState,
-  progressPercent,
   type HomeMission,
   type HomeReport,
 } from "./home"
@@ -68,14 +67,6 @@ describe("monthReportState", () => {
       { kind: "sent", sentAt: day("2027-04-02") },
       null,
     ])
-  })
-})
-
-describe("progressPercent", () => {
-  it("caps the progress at 100", () => {
-    const values = [progressPercent(39.5, 60), progressPercent(62, 60)]
-
-    expect(values).toEqual([66, 100])
   })
 })
 

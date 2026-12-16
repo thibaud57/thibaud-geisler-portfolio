@@ -255,7 +255,12 @@ describe("findClientMissionsForAdmin", () => {
     const mission = only(await findClientMissionsForAdmin(acme, NOW))
 
     expect(only(mission.activityReports).recipients).toEqual([
-      { id: idOf(person), name: "Jane Doe", companyName: "Acme", optedOut: false },
+      expect.objectContaining({
+        id: idOf(person),
+        name: "Jane Doe",
+        companyName: "Acme",
+        optedOut: false,
+      }),
     ])
   })
 })

@@ -2,7 +2,7 @@ import { FileDown } from "lucide-react"
 
 import type { DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { markdownSection } from "@/components/features/admin/detail/detail-sections"
-import { BadgeList } from "@/components/features/admin/display/BadgeList"
+import { PersonLink } from "@/components/features/admin/display/record-links"
 import { ActivityReportDocumentsBlock } from "@/components/features/admin/missions/cra/ActivityReportDocumentsBlock"
 import { activityReportPdfPath } from "@/lib/admin/routes"
 import { formatDayCount, formatDays } from "@/lib/crm/opportunities"
@@ -46,17 +46,11 @@ export function buildActivityReportDetail(
             label: LABELS.recipientIds,
             value:
               report.recipients.length === 0 ? null : (
-                <BadgeList
-                  labels={report.recipients.map((recipient) => ({
-                    key: recipient.id,
-                    label: recipient.companyName
-                      ? `${recipient.name} · ${recipient.companyName}`
-                      : recipient.name,
-                    href: null,
-                  }))}
-                  noun="destinataires"
-                  max={Infinity}
-                />
+                <span className="flex flex-wrap gap-2">
+                  {report.recipients.map((recipient) => (
+                    <PersonLink key={recipient.id} person={recipient.link} />
+                  ))}
+                </span>
               ),
             fullWidth: true,
           },

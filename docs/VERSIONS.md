@@ -1,10 +1,10 @@
 ---
 title: "VERSIONS : Thibaud Geisler Portfolio"
 description: "Matrice de compatibilité, versions recommandées et configuration pour la stack Next.js + Prisma + PostgreSQL du portfolio (MVP + post-MVP)."
-date: "2026-12-11"
+date: "2026-12-16"
 keywords: ["versions", "dependencies", "compatibility", "setup", "nextjs", "prisma", "postgresql", "docker", "dokploy"]
 scope: ["docs", "config", "setup"]
-technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "@react-pdf/renderer", "@cantoo/pdf-lib", "decode-ico", "Tiptap", "tippy.js", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
+technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "@react-pdf/renderer", "@cantoo/pdf-lib", "decode-ico", "Tiptap", "tippy.js", "recharts", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
 > **Périmètre : ce que le dépôt déclare.** Versions npm lues dans `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images et actions lues dans le `Dockerfile`, les compose et les workflows. Relevé le **2026-12-11**. Les technos post-MVP sont en annexe, hors tableaux.
@@ -51,6 +51,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | cmdk | `1.1.1` | ✅ | Composant shadcn `command`. |
 | react-day-picker | `10.0.2` | ✅ | Composant shadcn `calendar`. |
 | sonner | `2.0.8` | ✅ | Composant shadcn `sonner`. |
+| recharts | `3.11.3` | ✅ | Composant shadcn `chart`. `react-is` `19.3.1` déclaré en direct, à la version de React : § shadcn/ui et registries. |
 
 ## Librairies applicatives
 
@@ -167,6 +168,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 - ReUI : registre `@reui` déclaré dans `components.json`. Le code livré demande `Context.Provider` en `<Context value>` et des lectures indexées sûres pour `noUncheckedIndexedAccess`. Relire le fichier livré, lancer `just typecheck` et `just lint` après chaque ajout.
 - Magic UI : le CLI shadcn > 2.8.0 peut générer des imports sans alias `@/`, à vérifier après ajout. `magicui-cli` est dormant, ne pas l'utiliser.
 - Aceternity UI : `motion` v12+, jamais `framer-motion`. Le paquet npm `aceternity-ui` est abandonné, syntaxe `@aceternity/<component>`.
+- Chart : `add chart` épingle un `recharts` plus ancien que le dernier stable (3.8.0 relevé le 2026-12-16) et laisse pnpm résoudre son peer `react-is` en 16 ou 17, d'avant React 19. Remonter `recharts` après l'ajout et déclarer `react-is` à la version de React (doc shadcn « React 19 »). Le fichier livré échoue au lint du projet (payloads en `any`, `verticalAlign` déprécié depuis Recharts 3.10) : corrigé dans le fichier.
 - Chat (`message`, `bubble`, `message-scroller`, `marker`, `questionnaire`, `trace`, `item`) : `shadcn add` propose d'écraser `button` et `separator` : refuser. Son installation de `@shadcn/react` échoue sous Windows : faire `pnpm add -E @shadcn/react` avant. Réglage de l'échelle admin : DESIGN.md § Mapping Composants.
 
 ### 3. next-intl
@@ -285,6 +287,7 @@ Monitoring cloud, self-hosted exclu par [ADR-017](adrs/017-observabilite-cloud.m
 | pnpm 12.15.0 | TypeScript 6.0.3 | ⚠️ | Ne pas activer `preserveSymlinks: true` (résolution des types cassée) |
 | `postgres:18-alpine` | Volume Docker | ⚠️ | PG18+ : monter `/var/lib/postgresql` |
 | Vitest 5.1.2 | Vite 8.4.1 | ✅ | Peer obligatoire depuis Vitest 5 (>= 6.4) |
+| recharts 3.11.3 | React 19.3.1 | ✅ | Peer `react-is` déclaré en direct à la version de React, sans quoi pnpm en résout une d'avant React 19 |
 
 ---
 
@@ -427,7 +430,7 @@ Rien de ce qui suit n'existe dans le dépôt : recherche conservée pour ne pas 
 
 ### Framework & UI
 - [Next.js : Upgrade v16](https://nextjs.org/docs/app/guides/upgrading/version-16) · [Next.js 16.4](https://nextjs.org/blog/next-16-4) · [React 19.3](https://react.dev/blog/2026/09/09/react-19-3) · [Tailwind CSS : Upgrade v4](https://tailwindcss.com/docs/upgrade-guide)
-- [shadcn/ui : Installation Next.js](https://ui.shadcn.com/docs/installation/next) · [shadcn/ui : changelog `cn`](https://ui.shadcn.com/docs/changelog/2026-09-cn) · [cn](https://github.com/shadcn-ui/cn) · [Magic UI](https://magicui.design/docs) · [Aceternity UI](https://ui.aceternity.com/docs/install-nextjs) · [ReUI](https://reui.io)
+- [shadcn/ui : Installation Next.js](https://ui.shadcn.com/docs/installation/next) · [shadcn/ui : changelog `cn`](https://ui.shadcn.com/docs/changelog/2026-09-cn) · [cn](https://github.com/shadcn-ui/cn) · [Magic UI](https://magicui.design/docs) · [Aceternity UI](https://ui.aceternity.com/docs/install-nextjs) · [ReUI](https://reui.io) · [shadcn/ui : Chart](https://ui.shadcn.com/docs/components/radix/chart) · [shadcn/ui : React 19](https://ui.shadcn.com/docs/react-19) · [Recharts : releases](https://github.com/recharts/recharts/releases)
 - [Motion : migration](https://motion.dev/docs/react-upgrade-guide) · [dnd-kit](https://docs.dndkit.com) · [next-intl 4.0](https://next-intl.dev/blog/next-intl-4-0)
 
 ### Librairies applicatives

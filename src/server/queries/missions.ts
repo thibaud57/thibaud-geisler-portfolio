@@ -41,7 +41,7 @@ import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
-import { personNameOrder, personOptionSelect } from "@/server/queries/persons"
+import { personNameOrder, personOptionSelect, personRefSelect } from "@/server/queries/persons"
 
 export interface ClientMissionDocument {
   readonly id: ContractDocumentId
@@ -100,6 +100,8 @@ export interface ClientMissionReport {
     readonly companyName: string | null
     // Une personne opposée reste destinataire d'un CRA déjà envoyé : les outils des agents ne la connaissent que par son id.
     readonly optedOut: boolean
+    // La personne telle que `PersonLink` la rend : sans rôle Lead ni Contact, son nom reste en texte.
+    readonly link: RecipientRow
   }[]
   readonly documents: readonly {
     readonly id: ActivityReportDocumentId
@@ -136,7 +138,18 @@ export interface ClientMission {
 
 const companyRefSelect = { select: { id: true, name: true, logoFilename: true } } as const
 
-const recipientSelect = { ...personOptionSelect, optedOutAt: true } as const
+// Ses rôles et le logo de son entreprise : le détail d'un CRA rend chaque destinataire en lien vers sa fiche.
+const recipientSelect = {
+  ...personRefSelect,
+  company: { select: { name: true, logoFilename: true } },
+} as const
+
+type RecipientRow = Prisma.PersonGetPayload<{ select: typeof recipientSelect }>
+
+// Un candidat ne sert qu'au sélecteur du formulaire : ni rôles ni logo.
+const recipientCandidateSelect = { ...personOptionSelect, optedOutAt: true } as const
+
+export type RecipientCandidate = Omit<ClientMissionReport["recipients"][number], "link">
 
 const missionSelect = {
   id: true,
@@ -262,13 +275,21 @@ const toMissionDocument = (row: ContractDocumentRow): ClientMissionDocument => (
   version: recordVersion([row.updatedAt]),
 })
 
-const toRecipient = (
-  person: Prisma.PersonGetPayload<{ select: typeof recipientSelect }>,
-): ClientMissionReport["recipients"][number] => ({
+const toRecipientCandidate = (
+  person: Prisma.PersonGetPayload<{ select: typeof recipientCandidateSelect }>,
+): RecipientCandidate => ({
   id: personIdSchema.parse(person.id),
   name: personDisplayName(person),
   companyName: person.company?.name ?? null,
   optedOut: person.optedOutAt !== null,
+})
+
+const toRecipient = (person: RecipientRow): ClientMissionReport["recipients"][number] => ({
+  id: personIdSchema.parse(person.id),
+  name: personDisplayName(person),
+  companyName: person.company?.name ?? null,
+  optedOut: person.optedOutAt !== null,
+  link: person,
 })
 
 const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
@@ -625,16 +646,16 @@ export async function findHomeMissionsForAdmin(now: Date): Promise<HomeMission[]
 // La règle des candidats vit avec l'écriture des destinataires : une règle recopiée ici proposerait des personnes que l'écriture refuse.
 export async function findRecipientCandidatesForAdmin(
   opportunityId: OpportunityId,
-): Promise<ClientMissionReport["recipients"]> {
+): Promise<RecipientCandidate[]> {
   const where = await recipientCandidatesWhere(prisma, opportunityId)
   if (!where) return []
 
   const people = await prisma.person.findMany({
     where,
-    select: recipientSelect,
+    select: recipientCandidateSelect,
     orderBy: personNameOrder,
   })
-  return people.map(toRecipient)
+  return people.map(toRecipientCandidate)
 }
 
 // Toutes les pièces, filtrées par cocontractant dans le formulaire de phase : le volume d'un usage mono-utilisateur le permet.

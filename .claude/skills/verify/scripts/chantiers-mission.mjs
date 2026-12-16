@@ -174,7 +174,9 @@ await play(
         saved,
       )
       const row = await rowText()
-      report.check(/Backlog/.test(row) && /0\/0/.test(row), "la table le montre en Backlog avec « 0/0 » tâches", row.slice(0, 160))
+      // Sans tâche, la colonne Tâches ne montre aucun anneau.
+      const rings = await workstreamRow().getByRole("img", { name: /^Tâches/ }).count()
+      report.check(/Backlog/.test(row) && rings === 0, "la table le montre en Backlog, sans anneau de tâches", `${row.slice(0, 120)} · ${rings} anneau(x)`)
       await openDetail()
       const template = (await detail().getByRole("heading", { name: /Contexte/ }).count()) + (await detail().getByRole("heading", { name: /Ressources/ }).count())
       report.check(template === 2, "son détail montre les titres du gabarit : Contexte et Ressources", `${template} titre(s) sur 2`)
@@ -207,8 +209,8 @@ await play(
       const counterText = ((await counter.textContent()) ?? "").replace(/\s+/g, " ").trim()
       report.check(/\b1 sur 2\b/.test(counterText), "le compteur de la section Tâches dit « 1 sur 2 »", counterText)
       await openMission()
-      const row = await rowText()
-      report.check(/1\/2/.test(row), "la colonne Tâches de la table dit « 1/2 »", row.slice(0, 160))
+      const ring = workstreamRow().getByRole("img", { name: "Tâches : 1 sur 2" })
+      report.check((await ring.count()) === 1, "l'anneau de la colonne Tâches porte « Tâches : 1 sur 2 »", await workstreamRow().getByRole("img").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("aria-label")).join(", ")))
     }],
     ["livrable", async (report) => {
       await openDetail()

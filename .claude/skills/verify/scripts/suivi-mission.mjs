@@ -190,8 +190,10 @@ await play(
       await page.waitForTimeout(1500)
       const text = (await card.innerText()).replace(/\s+/g, " ")
       const month = new Date().toLocaleDateString("fr-FR", { month: "long", timeZone: "Europe/Paris" })
+      // Les jours consommés vivent dans l'anneau, nommé par son infobulle.
+      const ring = await card.getByRole("img", { name: "0 / 40 j consommés" }).count()
       report.check(
-        text.includes(`via ${names.esn}`) && text.includes(names.seedPhase) && text.includes("0 / 40 j consommés") &&
+        text.includes(`via ${names.esn}`) && text.includes(names.seedPhase) && ring === 1 &&
           text.includes("0 chantier en cours") && text.includes(`CRA ${month} : à créer`),
         "la carte de la mission : badge via l'ESN, phase du jour, jours consommés, chantiers et CRA du mois à créer",
         text,

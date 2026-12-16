@@ -102,7 +102,7 @@ function OpenPointItem({ point, onEdit }: { point: WorkstreamOpenPointItem; onEd
       <div className="ml-auto flex shrink-0 items-start gap-2">
         <ResolveButton point={point} />
         <span className="py-0.5 text-xs text-muted-foreground">
-          depuis <span className="font-mono">{formatDateOnly(point.openedOn)}</span>
+          depuis <span className="tabular-nums">{formatDateOnly(point.openedOn)}</span>
         </span>
         <RowActions subject={point.text} deleting={deleting} onEdit={onEdit} onDelete={remove} />
       </div>
@@ -246,7 +246,7 @@ function ResolvedPointItem({
         >
           Rouvrir
         </Button>
-        <span className="py-0.5 font-mono text-xs text-muted-foreground">
+        <span className="py-0.5 text-xs text-muted-foreground tabular-nums">
           {formatDateOnly(point.openedOn)} → {formatDateOnly(point.resolvedOn)}
         </span>
         <RowActions subject={point.text} deleting={deleting} onEdit={onEdit} onDelete={remove} />

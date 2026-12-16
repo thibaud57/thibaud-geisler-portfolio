@@ -58,11 +58,6 @@ export function monthReportState(
     : { kind: "sent", sentAt: report.sentAt }
 }
 
-// Jours vendus toujours positifs (CHECK de la migration) : la division ne tombe jamais sur zéro.
-export function progressPercent(consumed: number, sold: number): number {
-  return Math.min(100, Math.round((consumed / sold) * 100))
-}
-
 // Du lundi au vendredi, sans les jours fériés : l'échéance d'un CRA, pas un calendrier de paie.
 export function lastWorkingDayOfMonth(month: Date): Date {
   const lastWeek = monthWorkWeeks(month).at(-1)
