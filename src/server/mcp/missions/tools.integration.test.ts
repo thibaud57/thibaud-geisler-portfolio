@@ -19,6 +19,7 @@ import { revalidatePath } from "next/cache"
 
 import { dateColumnIsoDay, isoDayToDate, zonedIsoDay } from "@/lib/date-time"
 import { logger } from "@/lib/logger"
+import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
 import { adminR2 } from "@/lib/r2"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
@@ -313,6 +314,10 @@ describe("activity reports", () => {
       select: { recipients: { select: { id: true } } },
     })
     expect(stored.recipients).toEqual([])
+  })
+
+  it("keeps every registry entity openable from the admin thread", () => {
+    expect([...MISSIONS_ENTITY_NAMES].sort()).toEqual([...MISSION_ENTITIES].sort())
   })
 
   it("keeps every entity name publishable to the assistant", () => {

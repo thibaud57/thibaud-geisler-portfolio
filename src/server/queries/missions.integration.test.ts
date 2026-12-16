@@ -19,6 +19,7 @@ import {
   seedOpportunity,
   seedPerson,
   seedWorkstream,
+  seedWorkstreamDeliverable,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
@@ -27,6 +28,7 @@ import {
   findActiveClientsForAdmin,
   findClientMissionsForAdmin,
   findHomeMissionsForAdmin,
+  findMissionRecordLocation,
   findMissionForAdmin,
   findMissionPhaseForAdmin,
   findMissionReportForAdmin,
@@ -429,5 +431,84 @@ describe("findMissionPhaseForAdmin and findMissionReportForAdmin", () => {
 
     expect(phase).toBeNull()
     expect(report).toBeNull()
+  })
+})
+
+describe("findMissionRecordLocation", () => {
+  it("locates every mission record", async () => {
+    const acme = await seedAcme()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+    const phaseId = await seedMissionPhase(opportunityId, globex)
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+    const workstreamId = await seedWorkstream(opportunityId)
+    const task = await prisma.workstreamTask.create({ data: { workstreamId, label: "Indexer" } })
+    const deliverableId = await seedWorkstreamDeliverable(workstreamId)
+    const openPoint = await prisma.workstreamOpenPoint.create({
+      data: { workstreamId, text: "Quota ?", openedOn: isoDayToDate("2027-01-05") },
+    })
+    const note = await prisma.workstreamNote.create({
+      data: { workstreamId, text: "Point client", date: isoDayToDate("2027-01-06") },
+    })
+    const onMission = { companyId: acme, opportunityId, tab: "mission" } as const
+
+    const locations = await Promise.all([
+      findMissionRecordLocation("mission", opportunityId),
+      findMissionRecordLocation("phase", phaseId),
+      findMissionRecordLocation("activity-report", reportId),
+      findMissionRecordLocation("workstream", workstreamId),
+      findMissionRecordLocation("workstream-task", task.id),
+      findMissionRecordLocation("workstream-deliverable", deliverableId),
+      findMissionRecordLocation("workstream-open-point", openPoint.id),
+      findMissionRecordLocation("workstream-note", note.id),
+    ])
+
+    expect(locations).toEqual([
+      { ...onMission, detailId: null },
+      { ...onMission, detailId: null },
+      { ...onMission, tab: "reports", detailId: reportId },
+      { ...onMission, detailId: workstreamId },
+      { ...onMission, detailId: workstreamId },
+      { ...onMission, detailId: workstreamId },
+      { ...onMission, detailId: workstreamId },
+      { ...onMission, detailId: workstreamId },
+    ])
+  })
+
+  it("locates a mission without client through its intermediary", async () => {
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ intermediaryId: globex })
+
+    const location = await findMissionRecordLocation("mission", opportunityId)
+
+    expect(location).toEqual({
+      companyId: globex,
+      opportunityId,
+      tab: "mission",
+      detailId: null,
+    })
+  })
+
+  it("returns null for an unknown record", async () => {
+    const location = await findMissionRecordLocation("workstream", "missing")
+
+    expect(location).toBeNull()
+  })
+
+  it("returns null for a record of a non-accepted opportunity", async () => {
+    const acme = await seedAcme()
+    const opportunityId = await seedOpportunity({ clientId: acme })
+
+    const location = await findMissionRecordLocation("mission", opportunityId)
+
+    expect(location).toBeNull()
+  })
+
+  it("returns null for a record of a mission without client nor intermediary", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+
+    const location = await findMissionRecordLocation("mission", opportunityId)
+
+    expect(location).toBeNull()
   })
 })

@@ -1,15 +1,18 @@
-import { Building2, Globe, Search, Wrench } from "lucide-react"
+import { Briefcase, Building2, FolderKanban, Globe, Search, Wrench } from "lucide-react"
 
 import type { IconComponent } from "@/lib/icons"
+import { assertNever } from "@/lib/assert-never"
+import { type AppToolVerb, isAppToolVerb, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
+
+/** Un domaine futur n'ajoute que son glyphe ici : celui de son entrée de menu. */
+const DOMAIN_TOOL_ICONS: Record<McpDomain, IconComponent> = {
+  crm: Building2,
+  portfolio: FolderKanban,
+  missions: Briefcase,
+}
 
 const TOOL_ICONS: ReadonlyMap<string, IconComponent> = new Map(
   Object.entries({
-    mcp__crm__crm_search: Search,
-    mcp__crm__crm_fetch: Building2,
-    mcp__crm__crm_create: Building2,
-    mcp__crm__crm_update: Building2,
-    mcp__crm__crm_query: Search,
-    mcp__crm__crm_fetch_company_logo: Building2,
     mcp__jina__search_web: Globe,
     mcp__jina__read_url: Globe,
     WebSearch: Globe,
@@ -17,5 +20,31 @@ const TOOL_ICONS: ReadonlyMap<string, IconComponent> = new Map(
   } as const satisfies Record<string, IconComponent>),
 )
 
+const verbIcon = (verb: AppToolVerb, domain: McpDomain): IconComponent => {
+  switch (verb) {
+    case "search":
+    case "query":
+      return Search
+    case "fetch":
+    case "create":
+    case "update":
+    case "delete":
+    case "upload":
+      return DOMAIN_TOOL_ICONS[domain]
+    default:
+      return assertNever(verb)
+  }
+}
+
+const appToolIcon = (name: string): IconComponent | undefined => {
+  const tool = parseAppTool(name)
+  if (tool === null) return undefined
+
+  return isAppToolVerb(tool.verb)
+    ? verbIcon(tool.verb, tool.domain)
+    : DOMAIN_TOOL_ICONS[tool.domain]
+}
+
 /** Glyphes de la maquette (`traceLine`). */
-export const toolIcon = (name: string): IconComponent => TOOL_ICONS.get(name) ?? Wrench
+export const toolIcon = (name: string): IconComponent =>
+  TOOL_ICONS.get(name) ?? appToolIcon(name) ?? Wrench

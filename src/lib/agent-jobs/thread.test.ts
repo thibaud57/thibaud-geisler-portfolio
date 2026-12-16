@@ -431,6 +431,24 @@ describe("reduceThread", () => {
     ])
   })
 
+  it("lists a deleted entity", () => {
+    const entries = [
+      entry("run-1", {
+        type: "entity",
+        entity: "workstream-task",
+        id: "task-1",
+        action: "deleted",
+        at: AT,
+      }),
+    ]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items).toEqual([
+      { kind: "entity", entity: "workstream-task", id: "task-1", action: "deleted" },
+    ])
+  })
+
   it("ends the thread without adding content on the end event", () => {
     const entries = [text("run-1", "Fini"), entry("run-1", { type: "end" })]
 

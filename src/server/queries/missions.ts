@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { ContractDocumentKind, Prisma, WorkMode } from "@/generated/prisma/client"
+import { assertNever } from "@/lib/assert-never"
 import { personDisplayName } from "@/lib/crm/persons"
 import { zonedToday } from "@/lib/date-time"
 import {
@@ -30,10 +31,12 @@ import type { HomeMission } from "@/lib/missions/home"
 import {
   isMissionOngoing,
   missionClientIdOf,
+  missionTrackingCompanyIdOf,
   proposedContractorIdOf,
   type MissionCompany,
 } from "@/lib/missions/missions"
 import { viaLabel } from "@/lib/missions/mission-view"
+import type { MissionEntity, MissionRecordLocation } from "@/lib/missions/record-links"
 import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
@@ -676,4 +679,109 @@ export async function findContractDocumentForAdmin(id: ContractDocumentId): Prom
     select: { id: true, kind: true, reference: true, fileKey: true },
   })
   return row && { ...row, id: contractDocumentIdSchema.parse(row.id) }
+}
+
+// Chaque entité remonte à son opportunité par un `select` à elle : le chantier, le CRA et la mission portent l'opportunité, ses éléments passent par leur chantier.
+const opportunityPartiesSelect = {
+  id: true,
+  status: true,
+  clientId: true,
+  intermediaryId: true,
+} as const
+
+const parentOpportunity = { select: opportunityPartiesSelect } as const
+
+const viaWorkstream = {
+  select: { workstream: { select: { id: true, opportunity: parentOpportunity } } },
+} as const
+
+type OpportunityParties = Prisma.OpportunityGetPayload<{ select: typeof opportunityPartiesSelect }>
+
+interface RecordParents {
+  readonly opportunity: OpportunityParties | null
+  readonly tab: MissionRecordLocation["tab"]
+  readonly detailId: string | null
+}
+
+const onWorkstream = (
+  child: { workstream: { id: string; opportunity: OpportunityParties } } | null,
+): RecordParents => ({
+  opportunity: child?.workstream.opportunity ?? null,
+  tab: "mission",
+  detailId: child?.workstream.id ?? null,
+})
+
+async function readRecordParents(entity: MissionEntity, id: string): Promise<RecordParents> {
+  switch (entity) {
+    case "mission":
+      return {
+        opportunity: await prisma.opportunity.findUnique({
+          where: { id },
+          select: opportunityPartiesSelect,
+        }),
+        tab: "mission",
+        detailId: null,
+      }
+    case "phase": {
+      const phase = await prisma.missionPhase.findUnique({
+        where: { id },
+        select: { opportunity: parentOpportunity },
+      })
+      return { opportunity: phase?.opportunity ?? null, tab: "mission", detailId: null }
+    }
+    case "activity-report": {
+      const report = await prisma.activityReport.findUnique({
+        where: { id },
+        select: { id: true, opportunity: parentOpportunity },
+      })
+      return {
+        opportunity: report?.opportunity ?? null,
+        tab: "reports",
+        detailId: report?.id ?? null,
+      }
+    }
+    case "workstream": {
+      const workstream = await prisma.workstream.findUnique({
+        where: { id },
+        select: { id: true, opportunity: parentOpportunity },
+      })
+      return onWorkstream(workstream && { workstream })
+    }
+    case "workstream-task":
+      return onWorkstream(
+        await prisma.workstreamTask.findUnique({ where: { id }, ...viaWorkstream }),
+      )
+    case "workstream-deliverable":
+      return onWorkstream(
+        await prisma.workstreamDeliverable.findUnique({ where: { id }, ...viaWorkstream }),
+      )
+    case "workstream-open-point":
+      return onWorkstream(
+        await prisma.workstreamOpenPoint.findUnique({ where: { id }, ...viaWorkstream }),
+      )
+    case "workstream-note":
+      return onWorkstream(
+        await prisma.workstreamNote.findUnique({ where: { id }, ...viaWorkstream }),
+      )
+    default:
+      return assertNever(entity)
+  }
+}
+
+// `null` : fiche absente, ou opportunité sans page de suivi (non acceptée, sans client ni intermédiaire). Une phase n'a pas d'adresse : on ouvre sa mission.
+export async function findMissionRecordLocation(
+  entity: MissionEntity,
+  id: string,
+): Promise<MissionRecordLocation | null> {
+  const { opportunity, tab, detailId } = await readRecordParents(entity, id)
+  if (!opportunity) return null
+  const companyId = missionTrackingCompanyIdOf(opportunity)
+  return companyId === null
+    ? null
+    : {
+        companyId: companyIdSchema.parse(companyId),
+        opportunityId: opportunityIdSchema.parse(opportunity.id),
+        tab,
+        detailId,
+      }
 }

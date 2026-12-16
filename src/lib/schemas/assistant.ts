@@ -4,6 +4,7 @@ import { zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
 import { isAdminPath } from "@/lib/admin/routes"
 import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
 import { assistantConversationIdSchema } from "@/lib/ids"
+import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 
 // Entités des domaines MCP que l'admin sait publier en fiche ouverte : une liste fermée, l'entité entre dans la ligne de contexte de l'agent.
 export const ASSISTANT_ENTITIES = [
@@ -16,14 +17,7 @@ export const ASSISTANT_ENTITIES = [
   "signal",
   "weekly-review",
   "sourcing-candidate",
-  "mission",
-  "phase",
-  "activity-report",
-  "workstream",
-  "workstream-task",
-  "workstream-deliverable",
-  "workstream-open-point",
-  "workstream-note",
+  ...MISSION_ENTITIES,
 ] as const
 
 export type AssistantEntity = (typeof ASSISTANT_ENTITIES)[number]

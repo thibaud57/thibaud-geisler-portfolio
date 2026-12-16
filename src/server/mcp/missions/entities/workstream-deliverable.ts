@@ -44,7 +44,9 @@ const fieldShape = {
     .describe("Group the deliverable is listed under. null clears it."),
   status: z
     .enum(DeliverableStatus)
-    .describe("Status: PREVU (default at creation), EN_COURS or FAIT. Its day is set today."),
+    .describe(
+      `Status: ${Object.values(DeliverableStatus).join(", ")}. Default at creation: PREVU. Its day is set today.`,
+    ),
   url: z
     .url({
       protocol: /^https?$/,

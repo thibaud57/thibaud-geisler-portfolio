@@ -52,7 +52,9 @@ const fieldShape = {
   title: z.string().trim().min(1).describe("Title of the workstream."),
   status: z
     .enum(WorkstreamStatus)
-    .describe("Status: BACKLOG (default at creation), EN_COURS, EN_PAUSE, TERMINE or ABANDONNE."),
+    .describe(
+      `Status: ${Object.values(WorkstreamStatus).join(", ")}. Default at creation: BACKLOG.`,
+    ),
   priority: z.enum(WorkstreamPriority).describe("Priority of the workstream."),
   types: z
     .array(z.enum(WorkstreamType))

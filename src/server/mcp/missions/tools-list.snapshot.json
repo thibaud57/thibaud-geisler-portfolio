@@ -509,7 +509,7 @@
                     "EN_PAUSE",
                     "ABANDONNE"
                   ],
-                  "description": "Status: BACKLOG (default at creation), EN_COURS, EN_PAUSE, TERMINE or ABANDONNE."
+                  "description": "Status: BACKLOG, EN_COURS, FAIT, EN_PAUSE, ABANDONNE. Default at creation: BACKLOG."
                 },
                 "estimatedDays": {
                   "default": null,
@@ -648,7 +648,7 @@
                     "EN_PAUSE",
                     "FAIT"
                   ],
-                  "description": "Status: PREVU (default at creation), EN_COURS or FAIT. Its day is set today."
+                  "description": "Status: PREVU, EN_COURS, EN_PAUSE, FAIT. Default at creation: PREVU. Its day is set today."
                 },
                 "url": {
                   "type": "string",
@@ -917,7 +917,7 @@
                     "EN_PAUSE",
                     "ABANDONNE"
                   ],
-                  "description": "Status: BACKLOG (default at creation), EN_COURS, EN_PAUSE, TERMINE or ABANDONNE."
+                  "description": "Status: BACKLOG, EN_COURS, FAIT, EN_PAUSE, ABANDONNE. Default at creation: BACKLOG."
                 },
                 "priority": {
                   "type": "string",
@@ -1073,7 +1073,7 @@
                     "EN_PAUSE",
                     "FAIT"
                   ],
-                  "description": "Status: PREVU (default at creation), EN_COURS or FAIT. Its day is set today."
+                  "description": "Status: PREVU, EN_COURS, EN_PAUSE, FAIT. Default at creation: PREVU. Its day is set today."
                 },
                 "url": {
                   "type": "string",

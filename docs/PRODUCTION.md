@@ -395,7 +395,16 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | `GOOGLE_CLIENT_SECRET` | En cas de compromission | Google Cloud Console → Credentials → régénérer le secret du client OAuth → recopier dans Dokploy → Redeploy |
 | `ADMIN_EMAIL` | En cas de changement du compte administrateur | Mettre à jour dans Dokploy → Redeploy. Le hook de whitelist n'autorise plus le précédent compte qu'à la prochaine tentative de création |
 | `AGENT_OS_SERVICE_TOKEN` | En cas de compromission | Générer la nouvelle valeur, la poser des deux côtés (Environment du Compose `Portfolio-app` et `SERVICE_TOKEN` d'`agent-os`), puis redéployer les deux : l'appariement n'est vérifié qu'à l'appel, un seul côté changé fait refuser les appels |
-| Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Le domaine `portfolio` ne se coche que sur la clé du poste, jamais sur celle des jobs d'`agent-os`. Le domaine `missions` (outils `missions_*`, dont la suppression et le dépôt de fichiers vers le bucket admin par la route de dépôt) se coche comme les autres, sur la clé du poste |
+| Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Domaines par clé : `crm`, `portfolio` et `missions` sur la clé du poste. La clé d'`agent-os` porte les domaines que ses workers déclarent (`crm`, puis `missions` une fois ouvert selon l'ordre ci-dessous), `portfolio` jamais. Le domaine `missions` (outils `missions_*`, dont la suppression et le dépôt de fichiers vers le bucket admin par la route de dépôt) ne s'ouvre aux jobs d'`agent-os` que par cet ordre |
+
+> ℹ️ **Ouvrir un domaine à `agent-os`** : les workers se connectent à chaque domaine de leur clé, sans ce domaine côté portfolio ils resteraient vivants sans écouter. Ordre :
+> 1. Garde globale des écritures (hook `app_write_guard.py` et son entrée de `settings.json` dans la configuration globale de Claude Code) commitée et servie aux workers d'`agent-os` (ADR-009 d'`agent-os`) avant que le domaine leur soit ouvert et avant le merge de la PR du dépôt des skills : les jobs tournent sans demande de permission, sans la garde une écriture passe sans proposition.
+> 2. Release du portfolio qui porte le domaine, smoke test MCP authentifié vert (§ Checklist Release).
+> 3. Serveur MCP du domaine ajouté sur le poste, nommé comme son domaine (`mcp__<domaine>__<domaine>_*`) : sous un autre nom la garde ne reconnaît pas ses outils.
+> 4. Nouvelle clé d'`agent-os` avec le domaine créée dans `/admin/cles-api`, essayée par ce smoke test sur chaque domaine qu'elle porte avant d'être posée.
+> 5. `APP_MCP_API_KEY` mise à jour dans l'Environment Dokploy d'`agent-os` avant la release : le worker déjà déployé accepte une clé qui porte plus de domaines que ceux qu'il déclare.
+> 6. Release d'`agent-os` selon le `docs/PRODUCTION.md` d'`agent-os` : workers recréés et à l'écoute.
+> 7. Ancienne clé d'`agent-os` supprimée.
 
 ## Demandes RGPD
 

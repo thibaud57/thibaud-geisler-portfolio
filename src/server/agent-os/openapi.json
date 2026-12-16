@@ -1649,7 +1649,11 @@
         "required": ["company_id"],
         "title": "EnrichCompanyJob"
       },
-      "EntityAction": { "type": "string", "enum": ["created", "updated"], "title": "EntityAction" },
+      "EntityAction": {
+        "type": "string",
+        "enum": ["created", "updated", "deleted"],
+        "title": "EntityAction"
+      },
       "EntityEventOut": {
         "properties": {
           "entity": { "type": "string", "title": "Entity" },

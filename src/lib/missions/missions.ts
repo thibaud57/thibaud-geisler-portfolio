@@ -63,12 +63,19 @@ interface MissionLinkSource extends OpportunityParties {
   readonly status: OpportunityStatus
 }
 
-// Seule une opportunité acceptée, avec un client ou un intermédiaire, a une page de suivi.
+// Seule une opportunité acceptée, avec un client ou un intermédiaire, se range dans le suivi, sous cette entreprise.
+export function missionTrackingCompanyIdOf(
+  opportunity: Pick<MissionLinkSource, "status" | "clientId" | "intermediaryId">,
+): string | null {
+  return opportunity.status === "ACCEPTEE" ? missionClientIdOf(opportunity) : null
+}
+
+// La page de suivi de l'opportunité, ouverte sur sa mission.
 export function missionHrefOf(opportunity: MissionLinkSource): Route | null {
-  const clientId = missionClientIdOf(opportunity)
-  return opportunity.status === "ACCEPTEE" && clientId !== null
-    ? missionPagePath(companyIdSchema.parse(clientId), opportunityIdSchema.parse(opportunity.id))
-    : null
+  const companyId = missionTrackingCompanyIdOf(opportunity)
+  return companyId === null
+    ? null
+    : missionPagePath(companyIdSchema.parse(companyId), opportunityIdSchema.parse(opportunity.id))
 }
 
 // Avec un intermédiaire, c'est lui qui contracte ; sinon le client.
