@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.2...v2.14.0) (2026-12-16)
+
+
+### Features
+
+* suivi des missions freelance (phases, chantiers, CRA, outils MCP missions et jobs de mission) ([#348](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/348)) ([121c05c](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/121c05c5eb0d4dd343f5b2f719f8bbd0dfc83c33))
+
 ## [2.13.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.1...v2.13.2) (2026-12-15)
 
 
