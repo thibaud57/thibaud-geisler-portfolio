@@ -1,6 +1,6 @@
 "use client"
 
-import { FocusableTooltip } from "@/components/features/admin/agents/FocusableTooltip"
+import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import {
   RUN_STATUS_ICONS,
   RUN_STATUS_TONES,

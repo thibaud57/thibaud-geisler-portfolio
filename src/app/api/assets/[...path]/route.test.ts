@@ -85,6 +85,7 @@ describe("GET /api/assets/[...path]", () => {
 
     expect(response.status).toBe(200)
     expect(response.headers.get("Content-Type")).toBe("image/png")
+    expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff")
     const body = Buffer.from(await response.arrayBuffer())
     expect(body.equals(PNG_1X1)).toBe(true)
     const command = vi.mocked(r2.send).mock.calls[0]?.[0] as GetObjectCommand

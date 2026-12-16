@@ -2,12 +2,13 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { buildAssetKey, COMPANY_LOGO_FOLDER } from "@/lib/asset-keys"
+import { mimeOf } from "@/lib/file-types"
 import { putAsset } from "@/server/assets/buckets"
 import { contentHash } from "@/server/assets/content-hash"
 import { validateAssetPath } from "@/server/assets/serve-asset"
 
 import { findIconCandidates, type IconCandidate, type IconSource } from "./icon-candidates"
-import { type IconFailure, normalizeIcon, type NormalizedIcon } from "./normalize-icon"
+import { type IconFailure, normalizeFetchedIcon, type NormalizedIcon } from "./normalize-icon"
 import { type FetchFailure, safeFetch } from "./safe-fetch"
 
 const PAGE_MAX_BYTES = 1024 * 1024
@@ -43,7 +44,7 @@ async function tryCandidate(
 ): Promise<CandidateOutcome> {
   const fetched = await safeFetch(candidate.url, { maxBytes: ICON_MAX_BYTES, deadline })
   if (!fetched.ok) return fetched
-  const normalized = await normalizeIcon(fetched.resource.body)
+  const normalized = await normalizeFetchedIcon(fetched.resource.body)
   return normalized.ok ? { ok: true, icon: normalized.icon, source: candidate.source } : normalized
 }
 
@@ -102,7 +103,7 @@ export async function storeCompanyLogo(slug: string, png: Buffer): Promise<strin
   const validation = validateAssetPath(key.split("/"))
   if (!validation.ok) throw new Error(validation.error)
 
-  await putAsset(key, png, "image/png")
+  await putAsset(key, png, mimeOf("png"))
   return key
 }
 

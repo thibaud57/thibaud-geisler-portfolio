@@ -6,6 +6,7 @@ import { X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopover"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
+import type { IconComponent } from "@/lib/icons"
 
 export interface ComboboxOption<T extends string = string> {
   value: T
@@ -17,6 +18,7 @@ interface Props<T extends string> {
   id: string
   name: string
   options: readonly ComboboxOption<T>[]
+  icons?: Partial<Record<T, IconComponent | null>>
   selected: readonly T[]
   onChange: (next: readonly T[]) => void
   placeholder: string
@@ -30,6 +32,7 @@ export function MultiSelectCombobox<T extends string>({
   id,
   name,
   options,
+  icons,
   selected,
   onChange,
   placeholder,
@@ -40,10 +43,12 @@ export function MultiSelectCombobox<T extends string>({
 }: Props<T>) {
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const labelByValue = useMemo(
-    () => new Map(options.map((option) => [option.value, option.label])),
+  const optionByValue = useMemo(
+    () => new Map(options.map((option) => [option.value, option])),
     [options],
   )
+
+  const iconOf = (value: T): IconComponent | null | undefined => icons?.[value]
 
   function toggle(value: T) {
     onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value])
@@ -69,45 +74,54 @@ export function MultiSelectCombobox<T extends string>({
         emptyMessage={emptyMessage}
       >
         <CommandGroup>
-          {options.map((option) => (
-            <CommandItem
-              key={option.value}
-              value={option.value}
-              keywords={option.hint ? [option.label, option.hint] : [option.label]}
-              data-checked={selected.includes(option.value)}
-              onSelect={() => {
-                toggle(option.value)
-              }}
-            >
-              {option.hint ? (
-                <>
-                  <span className="truncate">{option.label}</span>
-                  <span className="truncate text-muted-foreground">{option.hint}</span>
-                </>
-              ) : (
-                option.label
-              )}
-            </CommandItem>
-          ))}
+          {options.map((option) => {
+            const Icon = iconOf(option.value)
+            return (
+              <CommandItem
+                key={option.value}
+                value={option.value}
+                keywords={option.hint ? [option.label, option.hint] : [option.label]}
+                data-checked={selected.includes(option.value)}
+                onSelect={() => {
+                  toggle(option.value)
+                }}
+              >
+                {Icon ? <Icon aria-hidden /> : null}
+                {option.hint ? (
+                  <>
+                    <span className="truncate">{option.label}</span>
+                    <span className="truncate text-muted-foreground">{option.hint}</span>
+                  </>
+                ) : (
+                  option.label
+                )}
+              </CommandItem>
+            )
+          })}
         </CommandGroup>
       </ComboboxPopover>
 
       {selected.length > 0 ? (
         <div role="list" className="flex flex-wrap gap-1.5">
-          {selected.map((value) => (
-            <Badge key={value} variant="secondary" role="listitem" className="gap-1">
-              {labelByValue.get(value) ?? value}
-              <button
-                type="button"
-                aria-label={`Retirer ${labelByValue.get(value) ?? value}`}
-                onClick={() => {
-                  removeSelected(value)
-                }}
-              >
-                <X className="size-3 text-muted-foreground" />
-              </button>
-            </Badge>
-          ))}
+          {selected.map((value) => {
+            const Icon = iconOf(value)
+            const label = optionByValue.get(value)?.label ?? value
+            return (
+              <Badge key={value} variant="secondary" role="listitem" className="gap-1">
+                {Icon ? <Icon aria-hidden /> : null}
+                {label}
+                <button
+                  type="button"
+                  aria-label={`Retirer ${label}`}
+                  onClick={() => {
+                    removeSelected(value)
+                  }}
+                >
+                  <X className="size-3 text-muted-foreground" />
+                </button>
+              </Badge>
+            )
+          })}
         </div>
       ) : null}
 

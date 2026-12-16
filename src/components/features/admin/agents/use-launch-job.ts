@@ -1,8 +1,8 @@
-import { useCallback, useRef } from "react"
+import { useCallback, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import type { CrmJob } from "@/generated/prisma/client"
-import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
+import { createIdempotencyKeys, type IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import {
   JOB_DEFAULT_ORIGINS,
   JOB_LAUNCHED_TOASTS,
@@ -51,4 +51,22 @@ export function useLaunchJob(launchKeys: IdempotencyKeys) {
     },
     [launchKeys, open, refreshRuns],
   )
+}
+
+export function useJobButtonLaunch(job: CrmJob, target: string | null) {
+  // Une clé par demande, gardée jusqu'à son succès : un délai dépassé rejoue le même run au prochain clic.
+  const [launchKeys] = useState(createIdempotencyKeys)
+  const launchAndFollow = useLaunchJob(launchKeys)
+  const [launching, setLaunching] = useState(false)
+
+  const launch = async (scope: string, run: JobLaunchRequest["run"]) => {
+    setLaunching(true)
+    try {
+      await launchAndFollow({ job, scope, target, run })
+    } finally {
+      setLaunching(false)
+    }
+  }
+
+  return { launching, launch }
 }

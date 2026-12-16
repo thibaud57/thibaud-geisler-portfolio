@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { getContentType, validateAssetPath } from "./serve-asset"
+import { validateAssetPath } from "./serve-asset"
 
 describe("AssetPathSchema + validateAssetPath", () => {
   it("returns the segments and the joined key of a simple path", () => {
@@ -9,13 +9,14 @@ describe("AssetPathSchema + validateAssetPath", () => {
       ok: true,
       segments: ["test.png"],
       joined: "test.png",
+      extension: "png",
     })
   })
 
   it.each([
     ["a nested path", ["projets", "client", "projet-exemple", "logo.png"]],
     ["a hyphenated file name", ["projets", "client", "projet-exemple", "webapp-gestion-1.webp"]],
-    ["five segments", ["a", "b", "c", "d", "e.svg"]],
+    ["five segments", ["a", "b", "c", "d", "e.webp"]],
     ["uppercase letters", ["Projets", "Client", "Photo.JPEG"]],
     ["a PDF under documents/cv", ["documents", "cv", "cv-thibaud-geisler-fr.pdf"]],
     ["an uppercase PDF extension", ["documents", "cv", "CV-TEST.PDF"]],
@@ -37,6 +38,8 @@ describe("AssetPathSchema + validateAssetPath", () => {
     ["no segment at all", []],
     ["an extension outside the allow-list", ["malware.exe"]],
     ["another extension outside the allow-list", ["doc.docx"]],
+    ["an SVG, served inline it would run its script", ["branding", "logo.svg"]],
+    ["a name that is only an extension", ["pdf"]],
     ["a segment starting with a dot", [".htaccess"]],
     ["more than 5 segments", ["a", "b", "c", "d", "e", "f.png"]],
     ["an extension on a folder instead of the last segment", ["projets.png", "client", "logo"]],
@@ -53,21 +56,18 @@ describe("AssetPathSchema + validateAssetPath", () => {
   })
 })
 
-describe("getContentType", () => {
+describe("validateAssetPath extension", () => {
   it.each([
-    ["a.png", "image/png"],
-    ["a.jpg", "image/jpeg"],
-    ["a.jpeg", "image/jpeg"],
-    ["a.webp", "image/webp"],
-    ["a.svg", "image/svg+xml"],
-    ["a.pdf", "application/pdf"],
-    ["Test.PNG", "image/png"],
-    ["CV.PDF", "application/pdf"],
-    ["a.xyz", "application/octet-stream"],
-    ["noext", "application/octet-stream"],
-  ])("maps %s to %s", (filename, expected) => {
-    const result = getContentType(filename)
+    ["a.png", "png"],
+    ["a.jpg", "jpg"],
+    ["a.jpeg", "jpeg"],
+    ["a.webp", "webp"],
+    ["a.pdf", "pdf"],
+    ["Test.PNG", "png"],
+    ["CV.PDF", "pdf"],
+  ])("reads the extension of %s", (filename, expected) => {
+    const result = validateAssetPath([filename])
 
-    expect(result).toBe(expected)
+    expect(result).toMatchObject({ ok: true, extension: expected })
   })
 })

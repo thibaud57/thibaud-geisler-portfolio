@@ -17,7 +17,7 @@ const COVER_TARGET: UploadTarget = {
 const ticketInput = {
   domain: "portfolio",
   target: COVER_TARGET,
-  contentType: "image/png",
+  extension: "png",
   maxBytes: 2_000_000,
   keyId: "key-1",
 } as const
@@ -61,7 +61,7 @@ describe("consumeUploadTicket", () => {
     expect(consumed).toEqual({
       domain: "portfolio",
       target: COVER_TARGET,
-      contentType: "image/png",
+      extension: "png",
       maxBytes: 2_000_000,
       keyId: "key-1",
     })

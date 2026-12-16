@@ -3,18 +3,20 @@ import type { McpServer, ServerContext } from "@modelcontextprotocol/server"
 import { z } from "zod"
 
 import { env } from "@/env"
-import { MAX_ASSET_BYTES, MAX_ASSET_MEBIBYTES } from "@/lib/asset-keys"
+import { MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { mimeOf, mimeTypesOf } from "@/lib/file-types"
 import type { McpDomain } from "@/lib/mcp-domains"
 import type { ToolText } from "@/server/mcp/entity-definition"
 import type { McpLogger } from "@/server/mcp/logger"
 import { guardTool, toolError, toolJson } from "@/server/mcp/results"
 
 import {
-  UPLOAD_CONTENT_TYPES,
   type DomainUploads,
-  type UploadContentType,
+  formatsProse,
+  type UploadExtension,
   type UploadTarget,
   uploadTargetSchema,
+  uploadTypeCodec,
 } from "./targets"
 import { issueUploadTicket } from "./tickets"
 
@@ -26,72 +28,82 @@ interface UploadToolOptions {
   logger: (ctx: ServerContext) => McpLogger
 }
 
+const extensionsOf = ({ slots, files }: DomainUploads): readonly UploadExtension[] => [
+  ...new Set([...Object.values(slots).flat(), ...Object.values(files)]),
+]
+
 // Construit une fois par domaine par l'appelant : le serveur MCP, lui, est neuf à chaque requête.
-export const uploadInputSchemaOf = (prefix: McpDomain, entities: DomainUploads["entities"]) =>
-  z
-    .strictObject({
-      entity: z
-        .enum(entities)
-        .optional()
-        .describe("Type of record that takes the file, with id and slot. Leave out with file."),
-      id: z
-        .string()
-        .min(1)
-        .optional()
-        .describe(`Id of the record. Get it from ${prefix}_search first. Leave out with file.`),
-      slot: z
-        .string()
-        .min(1)
-        .optional()
-        .describe("Which file of the record the upload replaces or adds. Leave out with file."),
-      name: z
-        .string()
-        .min(1)
-        .optional()
-        .describe(
-          "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+export const uploadInputSchemaOf = (prefix: McpDomain, uploads: DomainUploads) => {
+  const contentTypes = mimeTypesOf(extensionsOf(uploads))
+  return (
+    z
+      .strictObject({
+        entity: z
+          .enum(uploads.entities)
+          .optional()
+          .describe("Type of record that takes the file, with id and slot. Leave out with file."),
+        id: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(`Id of the record. Get it from ${prefix}_search first. Leave out with file.`),
+        slot: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("Which file of the record the upload replaces or adds. Leave out with file."),
+        name: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          ),
+        file: z
+          .string()
+          .min(1)
+          .optional()
+          .describe(
+            "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          ),
+        contentType: uploadTypeCodec(
+          z
+            .enum(contentTypes, {
+              error: `contentType must be one of ${contentTypes.join(", ")}.`,
+            })
+            .describe("Type of the file you will send. The real content must match it."),
         ),
-      file: z
-        .string()
-        .min(1)
-        .optional()
-        .describe(
-          "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
-        ),
-      contentType: z
-        .enum(UPLOAD_CONTENT_TYPES, {
-          error: `contentType must be one of ${UPLOAD_CONTENT_TYPES.join(", ")} (no SVG).`,
-        })
-        .describe("Type of the file you will send. The real content must match it."),
-      size: z
-        .number({ error: "size is the size of the file in bytes." })
-        .int()
-        .min(1, { error: "size is the size of the file in bytes, at least 1." })
-        .max(MAX_ASSET_BYTES, {
-          error: `size is at most ${MAX_ASSET_BYTES} bytes (${MAX_ASSET_MEBIBYTES} MiB): send a smaller file.`,
-        })
-        .describe(
-          `Size of the file in bytes, at most ${MAX_ASSET_BYTES} (${MAX_ASSET_MEBIBYTES} MiB).`,
-        ),
-    })
-    // Racine plate : une union ne montrerait à Claude Code que sa première branche.
-    .superRefine(({ entity, id, slot, name, file }, ctx) => {
-      const hasRecordPart = [entity, id, slot, name].some((part) => part !== undefined)
-      if (file !== undefined && hasRecordPart) {
-        ctx.addIssue({
-          code: "custom",
-          message:
-            "Pass file (a fixed file of the site) or entity, id and slot (a file of a record), not both.",
-        })
-      }
-      if (file === undefined && [entity, id, slot].some((part) => part === undefined)) {
-        ctx.addIssue({
-          code: "custom",
-          message:
-            "Pass file (a fixed file of the site), or entity, id and slot (a file of a record).",
-        })
-      }
-    })
+        size: z
+          .number({ error: "size is the size of the file in bytes." })
+          .int()
+          .min(1, { error: "size is the size of the file in bytes, at least 1." })
+          .max(MAX_FILE_BYTES, {
+            error: `size is at most ${MAX_FILE_BYTES} bytes (${MAX_FILE_MEBIBYTES} MiB): send a smaller file.`,
+          })
+          .describe(
+            `Size of the file in bytes, at most ${MAX_FILE_BYTES} (${MAX_FILE_MEBIBYTES} MiB).`,
+          ),
+      })
+      // Racine plate : une union ne montrerait à Claude Code que sa première branche.
+      .superRefine(({ entity, id, slot, name, file }, ctx) => {
+        const hasRecordPart = [entity, id, slot, name].some((part) => part !== undefined)
+        if (file !== undefined && hasRecordPart) {
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Pass file (a fixed file of the site) or entity, id and slot (a file of a record), not both.",
+          })
+        }
+        if (file === undefined && [entity, id, slot].some((part) => part === undefined)) {
+          ctx.addIssue({
+            code: "custom",
+            message:
+              "Pass file (a fixed file of the site), or entity, id and slot (a file of a record).",
+          })
+        }
+      })
+  )
+}
 
 type UploadInputSchema = ReturnType<typeof uploadInputSchemaOf>
 type UploadInput = z.output<UploadInputSchema>
@@ -105,23 +117,23 @@ const targetOf = ({ entity, id, slot, name, file }: UploadInput): UploadTarget =
 function contentTypeRefusal(
   uploads: DomainUploads,
   target: UploadTarget,
-  contentType: UploadContentType,
+  extension: UploadExtension,
 ): string | null {
   // Clés propres seulement : un nom hérité (`constructor`, `__proto__`) venu de l'agent n'est pas une cible.
   if (target.kind === "file") {
     const expected = Object.hasOwn(uploads.files, target.file)
       ? uploads.files[target.file]
       : undefined
-    return expected === undefined || expected === contentType
+    return expected === undefined || expected === extension
       ? null
-      : `The file "${target.file}" takes ${expected}, not ${contentType}: call again with contentType ${expected}.`
+      : `The file "${target.file}" takes ${mimeOf(expected)}, not ${mimeOf(extension)}: call again with contentType ${mimeOf(expected)}.`
   }
   const accepted = Object.hasOwn(uploads.slots, target.slot)
     ? uploads.slots[target.slot]
     : undefined
-  return accepted === undefined || accepted.includes(contentType)
+  return accepted === undefined || accepted.includes(extension)
     ? null
-    : `The slot "${target.slot}" takes ${accepted.join(", ")}, not ${contentType}: call again with one of them.`
+    : `The slot "${target.slot}" takes ${mimeTypesOf(accepted).join(", ")}, not ${mimeOf(extension)}: call again with one of them.`
 }
 
 const uploadCommand = (uploadUrl: string): string =>
@@ -135,7 +147,7 @@ export function registerUploadTool(
     `${prefix}_upload`,
     {
       title: text.title,
-      description: `${text.description} ${uploads.docs}`,
+      description: `${text.description} At most ${MAX_FILE_MEBIBYTES} MiB, ${formatsProse(extensionsOf(uploads))}. ${uploads.docs}`,
       inputSchema,
       annotations: { destructiveHint: true },
     },
@@ -156,7 +168,7 @@ export function registerUploadTool(
           const ticket = await issueUploadTicket({
             domain: prefix,
             target,
-            contentType: args.contentType,
+            extension: args.contentType,
             maxBytes: args.size,
             keyId: ctx.http?.authInfo?.clientId,
           })

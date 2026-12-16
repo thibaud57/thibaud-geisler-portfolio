@@ -1,24 +1,20 @@
 "use server"
 
 import "server-only"
-import { DeleteObjectCommand, HeadObjectCommand, NotFound, type S3Client } from "@aws-sdk/client-s3"
+import { HeadObjectCommand, NotFound, type S3Client } from "@aws-sdk/client-s3"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
 import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { prisma } from "@/lib/prisma"
-import {
-  buildAssetKey,
-  isHardcodedAssetKey,
-  isOverwritableAssetKey,
-  MAX_ASSET_BYTES,
-} from "@/lib/asset-keys"
+import { buildAssetKey, isHardcodedAssetKey, isOverwritableAssetKey } from "@/lib/asset-keys"
+import { mimeOf } from "@/lib/file-types"
 import { assetUploadSchema } from "@/lib/schemas/asset"
 import { createActionLogger } from "@/lib/server-utils"
-import { putAsset, resolveBucket } from "@/server/assets/buckets"
-import { getContentType, validateAssetPath } from "@/server/assets/serve-asset"
-import { COMPANY_LOGO_FIELD, PROJECT_ASSET_REFERENCES } from "@/server/queries/assets"
+import { deleteAssetObject, putAsset, resolveBucket } from "@/server/assets/buckets"
+import { validateAssetPath } from "@/server/assets/serve-asset"
+import { checkDeposit, depositSizeError } from "@/server/file-proof"
+import { loadAssetReferences, matchAssetUsage } from "@/server/queries/assets"
 
 import { deleteEntity } from "./_support/shared"
 import { type AssetDeleteState, type AssetFormState } from "./assets.types"
@@ -54,12 +50,9 @@ export async function uploadAsset(
     }
 
     const file = formData.get("file")
-    if (!(file instanceof File) || file.size === 0) {
-      return { ok: false, errors: {}, message: "file_empty" }
-    }
-    if (file.size > MAX_ASSET_BYTES) {
-      return { ok: false, errors: {}, message: "file_too_large" }
-    }
+    if (!(file instanceof File)) return { ok: false, errors: {}, message: "file_empty" }
+    const sizeError = depositSizeError(file.size)
+    if (sizeError !== null) return { ok: false, errors: {}, message: sizeError.code }
 
     const key = buildAssetKey(result.data)
 
@@ -70,23 +63,23 @@ export async function uploadAsset(
       return { ok: false, errors: { filename: [validation.error] }, message: null }
     }
 
-    // Un type vide est toléré : certains navigateurs ne le renseignent pas. Un type
-    // renseigné mais incohérent avec l'extension trahit un fichier renommé.
-    const expectedType = getContentType(key)
-    if (file.type && file.type !== expectedType) {
-      return { ok: false, errors: {}, message: "file_type_mismatch" }
-    }
-
     const { client, bucket } = resolveBucket(key)
 
     try {
       // Un fichier remplacé sous le même nom resterait un an dans le cache des visiteurs : seules
       // les clés servies sans ce cache (fixes, logos d'entreprise) s'écrasent.
+      // Avant la lecture du fichier : un nom déjà pris ne coûte pas la preuve de ses octets.
       if (!isOverwritableAssetKey(key) && (await keyExists(client, bucket, key))) {
         return { ok: false, errors: {}, message: "file_exists" }
       }
 
-      await putAsset(key, Buffer.from(await file.arrayBuffer()), expectedType)
+      const deposit = await checkDeposit(
+        { size: file.size, read: async () => new Uint8Array(await file.arrayBuffer()) },
+        validation.extension,
+      )
+      if (!deposit.ok) return { ok: false, errors: {}, message: deposit.error.code }
+
+      await putAsset(key, deposit.value, mimeOf(validation.extension))
       revalidatePath(ADMIN_ASSETS_PATH)
       log.info({ event: "asset:uploaded", key, size: file.size })
       return { ok: true, errors: {}, message: null }
@@ -113,28 +106,18 @@ export async function deleteAsset(rawKey: string): Promise<AssetDeleteState> {
 
   const key = validation.joined
 
-  const { client, bucket } = resolveBucket(key)
-
   return deleteEntity<AssetDeleteState>({
     actionName: "deleteAsset",
     events: { success: "asset:deleted", failure: "asset:delete_failed" },
     successLogFields: { key },
     errorLogFields: { key },
     precondition: async () => {
-      const [projects, companies] = await Promise.all([
-        prisma.project.findMany({
-          where: { OR: PROJECT_ASSET_REFERENCES.map((ref) => ref.whereCondition(key)) },
-          select: { slug: true },
-        }),
-        prisma.company.findMany({ where: { [COMPANY_LOGO_FIELD]: key }, select: { slug: true } }),
-      ])
-
-      const usedBy = [...projects.map((p) => p.slug), ...companies.map((c) => c.slug)]
+      const usedBy = matchAssetUsage(await loadAssetReferences(), [key]).get(key) ?? []
       return usedBy.length > 0 ? { ok: false, message: "asset_in_use", usedBy } : null
     },
     // La suppression R2 est idempotente et ne lève jamais de P2025 : l'état est toujours « absent ».
     exists: () => Promise.resolve(false),
-    destroy: () => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })),
+    destroy: () => deleteAssetObject(key),
     invalidateCaches: () => {
       revalidatePath(ADMIN_ASSETS_PATH)
     },

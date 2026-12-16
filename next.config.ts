@@ -3,6 +3,7 @@ import createNextIntlPlugin from "next-intl/plugin"
 import { withSentryConfig } from "@sentry/nextjs/config"
 
 import packageJson from "./package.json"
+import { MAX_REQUEST_BODY_BYTES } from "./src/lib/file-limits"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 
@@ -57,16 +58,17 @@ const nextConfig: NextConfig = {
   htmlLimitedBots:
     /Googlebot|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|TelegramBot|Bluesky|Mastodon/i,
   experimental: {
+    // Même raison que `agentRules` : pas de bloc de rappels dans AGENTS.md.
+    agentUpgrade: false,
     // Requis car le root layout vit dans le segment [locale] (structure next-intl) :
     // global-not-found.tsx porte le 404 des URLs qui ne matchent aucune route.
     globalNotFound: true,
     authInterrupts: true,
     taint: true,
-    serverActions: {
-      // Porte sur le corps HTTP brut, overhead multipart compris : garder de la marge sur
-      // MAX_ASSET_BYTES (8 Mo, la limite annoncée et vérifiée côté client/serveur).
-      bodySizeLimit: "10mb",
-    },
+    // Les Server Actions de /admin traversent le proxy : chacune des deux limites porte sur le corps
+    // HTTP brut (multipart compris), donc au-dessus de MAX_FILE_BYTES de `src/lib/file-limits.ts`.
+    serverActions: { bodySizeLimit: MAX_REQUEST_BODY_BYTES },
+    proxyClientMaxBodySize: MAX_REQUEST_BODY_BYTES,
   },
   typedRoutes: true,
   poweredByHeader: false,
@@ -85,6 +87,8 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/[locale]/mentions-legales": ["./content/legal/**/*.md"],
     "/[locale]/confidentialite": ["./content/legal/**/*.md"],
+    // Les polices du PDF sont lues à l'exécution par un chemin variable : le tracing statique ne les voit pas.
+    "/admin/api/activity-reports/[id]/pdf": ["./src/lib/seo/fonts/**/*"],
   },
   env: {
     NEXT_PUBLIC_BUILD_YEAR: String(new Date().getFullYear()),

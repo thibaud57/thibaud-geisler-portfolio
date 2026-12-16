@@ -8,10 +8,12 @@ import {
   isoDayToDate,
   isSameZonedDay,
   isWithinCalendarDays,
+  localToday,
   toInstant,
   zonedDayStart,
   zonedDayStartOf,
   zonedIsoDay,
+  zonedToday,
 } from "./date-time"
 
 afterEach(() => {
@@ -121,6 +123,24 @@ describe("zonedIsoDay", () => {
     const day = zonedIsoDay(zonedDayStart(new Date("2026-03-29")))
 
     expect(day).toBe("2026-03-29")
+  })
+})
+
+describe("zonedToday", () => {
+  it("gives the Paris day as a UTC midnight", () => {
+    const today = zonedToday(new Date("2026-07-10T22:30:00.000Z"))
+
+    expect(today.toISOString()).toBe("2026-07-11T00:00:00.000Z")
+  })
+})
+
+describe("localToday", () => {
+  it("gives the Paris day as a local midnight", () => {
+    const today = localToday(new Date("2026-07-10T22:30:00.000Z"))
+
+    expect([today.getFullYear(), today.getMonth(), today.getDate(), today.getHours()]).toEqual([
+      2026, 6, 11, 0,
+    ])
   })
 })
 

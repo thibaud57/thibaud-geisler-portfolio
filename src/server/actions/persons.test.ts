@@ -25,6 +25,9 @@ vi.mock("@/lib/prisma", () => {
   return { prisma }
 })
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
+vi.mock("@/server/missions/activity-reports", () => ({
+  detachPersonFromUnsentReports: vi.fn(),
+}))
 
 import { revalidatePath } from "next/cache"
 
@@ -32,6 +35,7 @@ import { ADMIN_PROSPECTING_ACTIONS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { objectMatch } from "@/testing/matchers"
 import { prisma } from "@/lib/prisma"
+import { detachPersonFromUnsentReports } from "@/server/missions/activity-reports"
 
 import { erasePersonExchanges, optOutPerson } from "./persons"
 
@@ -102,6 +106,12 @@ describe("optOutPerson", () => {
       where: { personId: "p1" },
       data: { budgetPoints: null, needPoints: null, authorityPoints: null, fitPoints: null },
     })
+  })
+
+  it("removes the person from the unsent activity reports when they opt out", async () => {
+    await optOutPerson("p1")
+
+    expect(detachPersonFromUnsentReports).toHaveBeenCalledWith(prisma, "p1")
   })
 
   it("removes the contact role when a person opts out", async () => {

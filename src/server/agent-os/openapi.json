@@ -1649,7 +1649,11 @@
         "required": ["company_id"],
         "title": "EnrichCompanyJob"
       },
-      "EntityAction": { "type": "string", "enum": ["created", "updated"], "title": "EntityAction" },
+      "EntityAction": {
+        "type": "string",
+        "enum": ["created", "updated", "deleted"],
+        "title": "EntityAction"
+      },
       "EntityEventOut": {
         "properties": {
           "entity": { "type": "string", "title": "Entity" },
@@ -1989,7 +1993,10 @@
           { "$ref": "#/components/schemas/QualifyLeadJob-Input" },
           { "$ref": "#/components/schemas/PrefillLegalEntityJob-Input" },
           { "$ref": "#/components/schemas/DailyReviewJob-Input" },
-          { "$ref": "#/components/schemas/WeeklyReviewJob-Input" }
+          { "$ref": "#/components/schemas/WeeklyReviewJob-Input" },
+          { "$ref": "#/components/schemas/MissionDailyReviewJob-Input" },
+          { "$ref": "#/components/schemas/MissionDailyWrapJob-Input" },
+          { "$ref": "#/components/schemas/MissionCraJob-Input" }
         ],
         "discriminator": {
           "propertyName": "type",
@@ -2002,6 +2009,9 @@
             "enrich_company": "#/components/schemas/EnrichCompanyJob-Input",
             "finalize": "#/components/schemas/FinalizeRun-Input",
             "implementation": "#/components/schemas/ImplementationRun-Input",
+            "mission_cra": "#/components/schemas/MissionCraJob-Input",
+            "mission_daily_review": "#/components/schemas/MissionDailyReviewJob-Input",
+            "mission_daily_wrap": "#/components/schemas/MissionDailyWrapJob-Input",
             "prefill_legal_entity": "#/components/schemas/PrefillLegalEntityJob-Input",
             "qualify_lead": "#/components/schemas/QualifyLeadJob-Input",
             "quick_spec": "#/components/schemas/QuickSpecRun-Input",
@@ -2032,6 +2042,119 @@
         "required": ["message", "idempotency_key"],
         "title": "MessageIn",
         "description": "Aucune borne de longueur : le message d'un tour est libre (spec de la conversation)."
+      },
+      "MissionCraJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_cra",
+            "title": "Type",
+            "default": "mission_cra"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "day": { "type": "string", "format": "date", "title": "Day" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["opportunity_id", "day"],
+        "title": "MissionCraJob"
+      },
+      "MissionCraJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_cra",
+            "title": "Type",
+            "default": "mission_cra"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "day": { "type": "string", "format": "date", "title": "Day" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["opportunity_id", "day"],
+        "title": "MissionCraJob"
+      },
+      "MissionDailyReviewJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_daily_review",
+            "title": "Type",
+            "default": "mission_daily_review"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["opportunity_id"],
+        "title": "MissionDailyReviewJob"
+      },
+      "MissionDailyReviewJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_daily_review",
+            "title": "Type",
+            "default": "mission_daily_review"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["opportunity_id"],
+        "title": "MissionDailyReviewJob"
+      },
+      "MissionDailyWrapJob-Input": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_daily_wrap",
+            "title": "Type",
+            "default": "mission_daily_wrap"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": ["opportunity_id"],
+        "title": "MissionDailyWrapJob"
+      },
+      "MissionDailyWrapJob-Output": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "mission_daily_wrap",
+            "title": "Type",
+            "default": "mission_daily_wrap"
+          },
+          "opportunity_id": { "type": "string", "title": "Opportunity Id" },
+          "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
+          "thinking": {
+            "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
+          }
+        },
+        "type": "object",
+        "required": ["opportunity_id"],
+        "title": "MissionDailyWrapJob"
       },
       "Model": {
         "type": "string",
@@ -2444,6 +2567,9 @@
           { "$ref": "#/components/schemas/PrefillLegalEntityJob-Output" },
           { "$ref": "#/components/schemas/DailyReviewJob-Output" },
           { "$ref": "#/components/schemas/WeeklyReviewJob-Output" },
+          { "$ref": "#/components/schemas/MissionDailyReviewJob-Output" },
+          { "$ref": "#/components/schemas/MissionDailyWrapJob-Output" },
+          { "$ref": "#/components/schemas/MissionCraJob-Output" },
           { "$ref": "#/components/schemas/AssistantRun" }
         ],
         "discriminator": {
@@ -2458,6 +2584,9 @@
             "enrich_company": "#/components/schemas/EnrichCompanyJob-Output",
             "finalize": "#/components/schemas/FinalizeRun-Output",
             "implementation": "#/components/schemas/ImplementationRun-Output",
+            "mission_cra": "#/components/schemas/MissionCraJob-Output",
+            "mission_daily_review": "#/components/schemas/MissionDailyReviewJob-Output",
+            "mission_daily_wrap": "#/components/schemas/MissionDailyWrapJob-Output",
             "prefill_legal_entity": "#/components/schemas/PrefillLegalEntityJob-Output",
             "qualify_lead": "#/components/schemas/QualifyLeadJob-Output",
             "quick_spec": "#/components/schemas/QuickSpecRun-Output",

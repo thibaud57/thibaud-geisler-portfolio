@@ -437,7 +437,9 @@
       "noContentRetention": "No content retention (logging disabled)",
       "apiContent30Days": "30 days (API inputs and outputs), automatic deletion",
       "session13Months": "Session duration, plus 13 months (consent cookie)",
-      "recipientTerms": "Per the recipient's terms"
+      "recipientTerms": "Per the recipient's terms",
+      "backups30Days": "Data deleted from the database remains for up to 30 days in the daily backups",
+      "missionDocuments": "Documents and activity reports backing an invoice: 10 years from 31 December of the year of the document. Other contractual documents: term of the contract, plus 5 years"
     },
     "legalBasis": {
       "CONSENT": "Consent (GDPR art. 6-1-a)",
@@ -462,7 +464,8 @@
       "ERROR_MONITORING": "Error monitoring",
       "MESSAGING": "Messaging",
       "WEB_SEARCH": "Web search",
-      "AI_SCREENING": "Prompt injection detection"
+      "AI_SCREENING": "Prompt injection detection",
+      "STORAGE": "Document storage"
     },
     "dataCategory": {
       "IDENTITY": "Identity",
@@ -471,7 +474,8 @@
       "USAGE_DATA": "Usage data",
       "TECHNICAL_LOGS": "Technical logs",
       "COOKIE_DATA": "Cookie data",
-      "PROFESSIONAL_INFO": "Professional information (job title, company, exchange notes)"
+      "PROFESSIONAL_INFO": "Professional information (job title, company, exchange notes)",
+      "MISSION_DOCUMENTS": "Mission documents (contractual documents, supporting activity records)"
     }
   }
 }

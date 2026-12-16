@@ -124,6 +124,12 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
+const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: TIME_ZONE })
+
+export function formatMonth(date: Date): string {
+  return MONTH.format(date)
+}
+
 // Minuit UTC : la colonne `@db.Date` garde ce jour-là, quel que soit le fuseau du navigateur ou du runtime.
 // L'aller-retour refuse aussi un jour impossible, que `Date` reporterait sans erreur (2026-02-31 → 3 mars).
 export function isoDayToDate(isoDay: string): Date {
@@ -149,6 +155,16 @@ const ISO_DAY = new Intl.DateTimeFormat("en-CA", {
 
 export function zonedIsoDay(instant: Date): string {
   return ISO_DAY.format(instant)
+}
+
+// Le jour de Paris d'un instant, en minuit UTC : la valeur à écrire dans une colonne `@db.Date` pour « aujourd'hui ».
+export function zonedToday(now: Date): Date {
+  return isoDayToDate(zonedIsoDay(now))
+}
+
+// Le jour de Paris d'un instant, en minuit local : la valeur d'un `DatePicker`, qui lit et écrit en local.
+export function localToday(now: Date): Date {
+  return dateOnlyToLocal(zonedToday(now))
 }
 
 // L'heure de Paris de l'utilisateur, là où `toISOString` donne l'UTC.

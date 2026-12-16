@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 
+import { isoDayToDate } from "@/lib/date-time"
+
 import {
   COMPANY_RELATION_DISPLAY_STATUSES,
   lastInteractionAtOf,
@@ -11,6 +13,18 @@ const NOW = new Date("2026-11-18T12:00:00Z")
 
 function sources(overrides: Partial<InteractionSources> = {}): InteractionSources {
   return { actions: [], metAts: [], interviews: [], projects: [], opportunities: [], ...overrides }
+}
+
+function phasedMission(
+  startDay: string,
+  endDay: string,
+): InteractionSources["opportunities"][number] {
+  return {
+    status: "ACCEPTEE",
+    startMonth: null,
+    durationMonths: null,
+    phases: [{ startDate: isoDayToDate(startDay), endDate: isoDayToDate(endDay) }],
+  }
 }
 
 describe("lastInteractionAtOf", () => {
@@ -60,6 +74,7 @@ describe("lastInteractionAtOf", () => {
             status: "ACCEPTEE",
             startMonth: new Date("2026-06-01T00:00:00Z"),
             durationMonths: 12,
+            phases: [],
           },
         ],
       }),
@@ -77,6 +92,7 @@ describe("lastInteractionAtOf", () => {
             status: "ACCEPTEE",
             startMonth: new Date("2025-01-01T00:00:00Z"),
             durationMonths: 6,
+            phases: [],
           },
         ],
       }),
@@ -89,6 +105,7 @@ describe("lastInteractionAtOf", () => {
             status: "ACCEPTEE",
             startMonth: new Date("2025-03-01T00:00:00Z"),
             durationMonths: null,
+            phases: [],
           },
         ],
       }),
@@ -96,9 +113,90 @@ describe("lastInteractionAtOf", () => {
     )
 
     expect([finished, withoutDuration]).toEqual([
-      new Date("2025-07-01T00:00:00Z"),
+      new Date("2025-06-30T00:00:00Z"),
       new Date("2025-03-01T00:00:00Z"),
     ])
+  })
+
+  it("dates a mission with phases at the end of its last phase", () => {
+    const last = lastInteractionAtOf(
+      sources({
+        opportunities: [
+          {
+            status: "ACCEPTEE",
+            startMonth: new Date("2025-01-01T00:00:00Z"),
+            durationMonths: 24,
+            phases: [
+              {
+                startDate: new Date("2025-01-06T00:00:00Z"),
+                endDate: new Date("2025-03-31T00:00:00Z"),
+              },
+              {
+                startDate: new Date("2025-04-01T00:00:00Z"),
+                endDate: new Date("2025-06-30T00:00:00Z"),
+              },
+            ],
+          },
+        ],
+      }),
+      NOW,
+    )
+
+    expect(last).toEqual(new Date("2025-06-30T00:00:00Z"))
+  })
+
+  it("dates a running phase today", () => {
+    const last = lastInteractionAtOf(
+      sources({
+        opportunities: [
+          {
+            status: "ACCEPTEE",
+            startMonth: null,
+            durationMonths: null,
+            phases: [
+              {
+                startDate: new Date("2026-09-01T00:00:00Z"),
+                endDate: new Date("2027-02-28T00:00:00Z"),
+              },
+            ],
+          },
+        ],
+      }),
+      NOW,
+    )
+
+    expect(last).toEqual(NOW)
+  })
+
+  it("dates a phase ending today at the current instant", () => {
+    const last = lastInteractionAtOf(
+      sources({
+        opportunities: [phasedMission("2026-09-01", "2026-11-18")],
+      }),
+      NOW,
+    )
+
+    expect(last).toEqual(NOW)
+  })
+
+  it("dates a phase starting today at the current instant, read on the Paris day", () => {
+    const justAfterParisMidnight = new Date("2026-11-17T23:30:00Z")
+
+    const last = lastInteractionAtOf(
+      sources({ opportunities: [phasedMission("2026-11-18", "2027-02-28")] }),
+      justAfterParisMidnight,
+    )
+
+    expect(last).toEqual(justAfterParisMidnight)
+  })
+
+  it("ignores a phase starting tomorrow", () => {
+    const last = lastInteractionAtOf(
+      sources({ opportunities: [phasedMission("2026-11-19", "2027-02-28")] }),
+      NOW,
+    )
+
+    expect(last).toBeNull()
   })
 
   it("dates a finished client project at its end", () => {
@@ -156,13 +254,23 @@ describe("lastInteractionAtOf", () => {
   it.each([
     {
       label: "ignores an accepted mission without start month",
-      opportunities: [{ status: "ACCEPTEE", startMonth: null, durationMonths: 6 }],
+      opportunities: [{ status: "ACCEPTEE", startMonth: null, durationMonths: 6, phases: [] }],
     },
     {
       label: "ignores an accepted mission that has not started yet and an opportunity not accepted",
       opportunities: [
-        { status: "ACCEPTEE", startMonth: new Date("2026-12-01T00:00:00Z"), durationMonths: 6 },
-        { status: "EN_PROCESS", startMonth: new Date("2026-01-01T00:00:00Z"), durationMonths: 6 },
+        {
+          status: "ACCEPTEE",
+          startMonth: new Date("2026-12-01T00:00:00Z"),
+          durationMonths: 6,
+          phases: [],
+        },
+        {
+          status: "EN_PROCESS",
+          startMonth: new Date("2026-01-01T00:00:00Z"),
+          durationMonths: 6,
+          phases: [],
+        },
       ],
     },
   ] as const)("$label", ({ opportunities }) => {

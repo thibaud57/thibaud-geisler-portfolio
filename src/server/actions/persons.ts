@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma"
 import { createActionLogger } from "@/lib/server-utils"
 
 import { lockPerson, revalidatePersonLists } from "@/server/crm/person-guards"
+import { detachPersonFromUnsentReports } from "@/server/missions/activity-reports"
 import type { ErasePersonExchangesState, OptOutPersonState } from "./persons.types"
 
 type OptOutOutcome = "not_found" | "refused" | "already_opted_out" | "deleted" | "opted_out"
@@ -40,6 +41,8 @@ export async function optOutPerson(id: string): Promise<OptOutPersonState> {
         if (person.optedOutAt) return "already_opted_out"
         // L'opposition ne se pose que depuis la fiche lead : sans ce rôle, la personne opposée n'apparaîtrait plus nulle part.
         if (!person.lead) return "refused"
+        // Avant tout verrou de personne : Opportunité, CRA, puis personne, l'ordre de l'écriture des destinataires.
+        await detachPersonFromUnsentReports(tx, personId.data)
         if (optOutDeletesPerson(person)) {
           await tx.person.delete({ where: { id } })
           return "deleted"

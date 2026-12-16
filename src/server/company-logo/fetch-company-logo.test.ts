@@ -7,14 +7,14 @@ vi.mock("./safe-fetch", async (importOriginal) => ({
 }))
 vi.mock("./normalize-icon", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./normalize-icon")>()),
-  normalizeIcon: vi.fn(),
+  normalizeFetchedIcon: vi.fn(),
 }))
 
 import { objectMatch } from "@/testing/matchers"
 import { adminR2 } from "@/lib/r2"
 
 import { fetchCompanyIcon, retrieveCompanyLogo, storeCompanyLogo } from "./fetch-company-logo"
-import { normalizeIcon } from "./normalize-icon"
+import { normalizeFetchedIcon } from "./normalize-icon"
 import { safeFetch } from "./safe-fetch"
 
 const SITE = new URL("https://acme.example/")
@@ -46,12 +46,12 @@ describe("fetchCompanyIcon", () => {
       )
       .mockResolvedValueOnce(NOT_FOUND)
       .mockResolvedValueOnce(image("/icon.png"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(64))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(64))
 
     const result = await fetchCompanyIcon(SITE)
 
     expect(result).toMatchObject({ ok: true, source: "icon" })
-    expect(normalizeIcon).toHaveBeenCalledTimes(1)
+    expect(normalizeFetchedIcon).toHaveBeenCalledTimes(1)
   })
 
   it("reports the largest too small size when no candidate is large enough", async () => {
@@ -59,7 +59,7 @@ describe("fetchCompanyIcon", () => {
       .mockResolvedValueOnce(page('<link rel="icon" href="/a.png"><link rel="icon" href="/b.png">'))
       .mockResolvedValueOnce(image("/a.png"))
       .mockResolvedValueOnce(image("/b.png"))
-    vi.mocked(normalizeIcon)
+    vi.mocked(normalizeFetchedIcon)
       .mockResolvedValueOnce({ ok: false, message: "icon_too_small", size: 16 })
       .mockResolvedValueOnce({ ok: false, message: "icon_too_small", size: 24 })
 
@@ -73,12 +73,12 @@ describe("fetchCompanyIcon", () => {
       .mockResolvedValueOnce(page('<link rel="icon" href="/a.png"><link rel="icon" href="/b.png">'))
       .mockResolvedValueOnce({ ok: false, message: "response_too_large" })
       .mockResolvedValueOnce(image("/b.png"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(64))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(64))
 
     const result = await fetchCompanyIcon(SITE)
 
     expect(result).toMatchObject({ ok: true, source: "icon" })
-    expect(normalizeIcon).toHaveBeenCalledTimes(1)
+    expect(normalizeFetchedIcon).toHaveBeenCalledTimes(1)
   })
 
   it("moves on to the next candidate when an image is unreadable", async () => {
@@ -86,14 +86,14 @@ describe("fetchCompanyIcon", () => {
       .mockResolvedValueOnce(page('<link rel="icon" href="/a.png"><link rel="icon" href="/b.png">'))
       .mockResolvedValueOnce(image("/a.png"))
       .mockResolvedValueOnce(image("/b.png"))
-    vi.mocked(normalizeIcon)
+    vi.mocked(normalizeFetchedIcon)
       .mockResolvedValueOnce({ ok: false, message: "icon_unreadable" })
       .mockResolvedValueOnce(normalizedIcon(64))
 
     const result = await fetchCompanyIcon(SITE)
 
     expect(result).toMatchObject({ ok: true, source: "icon" })
-    expect(normalizeIcon).toHaveBeenCalledTimes(2)
+    expect(normalizeFetchedIcon).toHaveBeenCalledTimes(2)
   })
 
   it("reports the status of an unreachable site", async () => {
@@ -121,7 +121,7 @@ describe("fetchCompanyIcon", () => {
     vi.mocked(safeFetch)
       .mockResolvedValueOnce(page("<title>Acme</title>"))
       .mockResolvedValueOnce(image("/favicon.ico"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(48))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(48))
 
     const result = await fetchCompanyIcon(SITE)
 
@@ -159,7 +159,7 @@ describe("fetchCompanyIcon", () => {
     vi.mocked(safeFetch)
       .mockResolvedValueOnce(page('<link rel="icon" href="/icon.png">'))
       .mockResolvedValueOnce(image("/icon.png"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(64))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(64))
 
     await fetchCompanyIcon(SITE, deadline)
 
@@ -175,7 +175,7 @@ describe("retrieveCompanyLogo", () => {
     vi.mocked(safeFetch)
       .mockResolvedValueOnce(page('<link rel="icon" href="/icon.png">'))
       .mockResolvedValueOnce(image("/icon.png"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(64))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(64))
 
     const result = await retrieveCompanyLogo(SITE, "acme")
 
@@ -190,7 +190,7 @@ describe("retrieveCompanyLogo", () => {
     vi.mocked(safeFetch)
       .mockResolvedValueOnce(page('<link rel="icon" href="/icon.png">'))
       .mockResolvedValueOnce(image("/icon.png"))
-    vi.mocked(normalizeIcon).mockResolvedValueOnce(normalizedIcon(64))
+    vi.mocked(normalizeFetchedIcon).mockResolvedValueOnce(normalizedIcon(64))
 
     await retrieveCompanyLogo(SITE, "acme")
 

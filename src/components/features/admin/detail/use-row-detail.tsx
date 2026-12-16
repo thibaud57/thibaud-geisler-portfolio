@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { DetailDialog, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { usePublishPageRecord } from "@/components/features/admin/detail/page-record"
 import { DETAIL_PARAM } from "@/lib/admin/detail-links"
+import type { AssistantEntity } from "@/lib/schemas/assistant"
 
 interface Options<T extends { id: string }> {
   rows: readonly T[]
@@ -16,6 +17,8 @@ interface Options<T extends { id: string }> {
   onClose?: () => void
   // `false` : carte d'une page d'édition, la fiche ouverte reste hors de l'adresse.
   inUrl?: boolean
+  // L'entité que la fiche ouverte publie pour l'assistant, quand le chemin de la page ne la nomme pas seul.
+  entity?: AssistantEntity
 }
 
 // Fiches empilées par `open` : la fermeture les dépile d'un coup.
@@ -54,6 +57,7 @@ export function useRowDetail<T extends { id: string }>({
   build,
   onClose,
   inUrl = true,
+  entity,
 }: Options<T>) {
   const searchParams = useSearchParams()
   const [localId, setLocalId] = useState<string | null>(null)
@@ -82,22 +86,22 @@ export function useRowDetail<T extends { id: string }>({
     onClose?.()
   }, [inUrl, selected, selectedId, onClose])
 
-  // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; la fermeture la laisse
+  // Chaque ouverture, celle de `?detail=` comprise, nomme la fiche consultée sur la page ; elle le reste après la fermeture
   const pageRecord = usePublishPageRecord()
   const publishedIdRef = useRef<string | null>(null)
   const openId = selected?.id ?? null
   useEffect(() => {
     if (openId === null) return
     publishedIdRef.current = openId
-    pageRecord.publish(openId)
-  }, [openId, pageRecord])
+    pageRecord.publish(openId, entity)
+  }, [openId, entity, pageRecord])
 
   // Fiche publiée dont la ligne disparaît (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus
   useEffect(() => {
     const publishedId = publishedIdRef.current
     if (publishedId === null || rows.some((row) => row.id === publishedId)) return
     publishedIdRef.current = null
-    pageRecord.clear(publishedId)
+    pageRecord.forget(publishedId)
   }, [rows, pageRecord])
 
   const open = useCallback(

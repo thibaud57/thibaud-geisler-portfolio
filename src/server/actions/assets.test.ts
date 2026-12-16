@@ -15,25 +15,41 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     project: { findMany: vi.fn(() => []) },
     company: { findMany: vi.fn(() => []) },
+    contractDocument: { findMany: vi.fn(() => []) },
+    activityReportDocument: { findMany: vi.fn(() => []) },
+    workstreamDeliverable: { findMany: vi.fn(() => []) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
+import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
+import { pdfBytes, svgBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
+import { imageOf } from "@/testing/upload"
 import { prisma } from "@/lib/prisma"
 import { adminR2, r2 } from "@/lib/r2"
 import { deleteAsset, uploadAsset } from "./assets"
+import { DELIVERABLE_USAGE_LABEL } from "@/server/queries/assets"
 import { initialAssetFormState } from "./assets.types"
 
-function buildUpload(overrides: Record<string, string> = {}, fileBytes = 1024): FormData {
+// Sans taille, les octets réels du format que le nom annonce ; avec une taille, des octets nuls : seuls les contrôles de taille les lisent.
+async function buildUpload(
+  overrides: Record<string, string> = {},
+  fileBytes?: number,
+): Promise<FormData> {
   const data = new FormData()
   const base = { folder: "projets/client", slug: "acme", filename: "cover.webp" }
-  for (const [key, value] of Object.entries({ ...base, ...overrides })) {
+  const fields = { ...base, ...overrides }
+  for (const [key, value] of Object.entries(fields)) {
     data.set(key, value)
   }
-  data.set("file", new File([new Uint8Array(fileBytes)], "cover.webp"))
+  const bytes = await imageOf(fields.filename.toLowerCase().endsWith(".png") ? "png" : "webp")
+  data.set(
+    "file",
+    new File([fileBytes === undefined ? bytes : new Uint8Array(fileBytes)], fields.filename),
+  )
   return data
 }
 
@@ -58,7 +74,10 @@ describe("uploadAsset", () => {
   })
 
   it("rejects an extension outside the allow-list without calling R2", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload({ filename: "virus.exe" }))
+    const state = await uploadAsset(
+      initialAssetFormState,
+      await buildUpload({ filename: "virus.exe" }),
+    )
 
     expect(state.errors.filename).toBeDefined()
     expect(r2.send).not.toHaveBeenCalled()
@@ -67,14 +86,14 @@ describe("uploadAsset", () => {
   it("rejects a filename containing spaces", async () => {
     const state = await uploadAsset(
       initialAssetFormState,
-      buildUpload({ filename: "ma capture.png" }),
+      await buildUpload({ filename: "ma capture.png" }),
     )
 
     expect(state.errors.filename).toBeDefined()
   })
 
   it("normalizes the filename to lowercase", async () => {
-    await uploadAsset(initialAssetFormState, buildUpload({ filename: "COVER.WEBP" }))
+    await uploadAsset(initialAssetFormState, await buildUpload({ filename: "COVER.WEBP" }))
 
     expect(r2.send).toHaveBeenCalledWith(
       objectMatch({ input: objectMatch({ Key: "projets/client/acme/cover.webp" }) }),
@@ -82,7 +101,10 @@ describe("uploadAsset", () => {
   })
 
   it("rejects a destination folder outside the allow-list", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload({ folder: "etc/passwd" }))
+    const state = await uploadAsset(
+      initialAssetFormState,
+      await buildUpload({ folder: "etc/passwd" }),
+    )
 
     expect(state.errors.folder).toBeDefined()
     expect(r2.send).not.toHaveBeenCalled()
@@ -92,7 +114,7 @@ describe("uploadAsset", () => {
     const data = new FormData()
     data.set("folder", "branding")
     data.set("filename", "logo-horizontal-light.png")
-    data.set("file", new File([new Uint8Array(1024)], "logo.png"))
+    data.set("file", new File([await imageOf("png")], "logo.png"))
 
     await uploadAsset(initialAssetFormState, data)
 
@@ -104,7 +126,7 @@ describe("uploadAsset", () => {
   it("rejects a sub-folder on a folder that does not expect one", async () => {
     const state = await uploadAsset(
       initialAssetFormState,
-      buildUpload({ folder: "branding", slug: "quelque-chose" }),
+      await buildUpload({ folder: "branding", slug: "quelque-chose" }),
     )
 
     expect(state.errors.slug).toBeDefined()
@@ -124,29 +146,48 @@ describe("uploadAsset", () => {
   })
 
   it("rejects a file exceeding the maximum size", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload({}, 9 * 1024 * 1024))
+    const state = await uploadAsset(
+      initialAssetFormState,
+      await buildUpload({}, MAX_FILE_BYTES + 1),
+    )
 
     expect(state.message).toBe("file_too_large")
     expect(r2.send).not.toHaveBeenCalled()
   })
 
   it("rejects an empty file", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload({}, 0))
+    const state = await uploadAsset(initialAssetFormState, await buildUpload({}, 0))
 
     expect(state.message).toBe("file_empty")
     expect(r2.send).not.toHaveBeenCalled()
   })
 
-  it("rejects a file whose MIME type contradicts its extension", async () => {
+  it.each([
+    ["a PDF named like a webp", pdfBytes(), "application/pdf"],
+    ["a PDF named like a webp that the browser calls a webp", pdfBytes(), "image/webp"],
+    ["plain text", new TextEncoder().encode("texte"), ""],
+  ])("rejects %s without writing to R2", async (_label, bytes, type) => {
     const data = new FormData()
     data.set("folder", "projets/client")
     data.set("slug", "acme")
     data.set("filename", "cover.webp")
-    data.set("file", new File([new Uint8Array(1024)], "cover.webp", { type: "application/pdf" }))
+    data.set("file", new File([bytes], "cover.webp", { type }))
 
     const state = await uploadAsset(initialAssetFormState, data)
 
     expect(state.message).toBe("file_type_mismatch")
+    expect(putCommands(r2)).toEqual([])
+  })
+
+  it("rejects an SVG, which would run its script once served inline", async () => {
+    const data = new FormData()
+    data.set("folder", "branding")
+    data.set("filename", "logo.svg")
+    data.set("file", new File([svgBytes()], "logo.svg", { type: "image/svg+xml" }))
+
+    const state = await uploadAsset(initialAssetFormState, data)
+
+    expect(state.errors.filename).toBeDefined()
     expect(r2.send).not.toHaveBeenCalled()
   })
 
@@ -155,7 +196,7 @@ describe("uploadAsset", () => {
     data.set("folder", "projets/client")
     data.set("slug", "acme")
     data.set("filename", "cover.webp")
-    data.set("file", new File([new Uint8Array(1024)], "cover.webp", { type: "" }))
+    data.set("file", new File([await imageOf("webp")], "cover.webp", { type: "" }))
 
     const state = await uploadAsset(initialAssetFormState, data)
 
@@ -166,7 +207,7 @@ describe("uploadAsset", () => {
   it("builds the key from the folder, the slug and the filename", async () => {
     await uploadAsset(
       initialAssetFormState,
-      buildUpload({ slug: "projet-exemple", filename: "cover-2.webp" }),
+      await buildUpload({ slug: "projet-exemple", filename: "cover-2.webp" }),
     )
 
     expect(r2.send).toHaveBeenCalledWith(
@@ -177,7 +218,7 @@ describe("uploadAsset", () => {
   it("writes a company logo to portfolio-admin, not portfolio-assets", async () => {
     await uploadAsset(
       initialAssetFormState,
-      buildUpload({
+      await buildUpload({
         folder: "freelance/crm/entreprises",
         slug: "acme",
         filename: "logo.png",
@@ -195,10 +236,20 @@ describe("uploadAsset", () => {
     expect(r2.send).not.toHaveBeenCalled()
   })
 
+  it("answers file_exists before proving the bytes of the file", async () => {
+    vi.mocked(r2.send).mockResolvedValue({} as never)
+    const data = await buildUpload()
+    data.set("file", new File([pdfBytes()], "cover.webp"))
+
+    const state = await uploadAsset(initialAssetFormState, data)
+
+    expect(state.message).toBe("file_exists")
+  })
+
   it("refuses to overwrite an existing project key without writing", async () => {
     vi.mocked(r2.send).mockResolvedValue({} as never)
 
-    const state = await uploadAsset(initialAssetFormState, buildUpload())
+    const state = await uploadAsset(initialAssetFormState, await buildUpload())
 
     expect(state).toEqual({ ok: false, errors: {}, message: "file_exists" })
     expect(r2.send).toHaveBeenCalledWith(
@@ -214,7 +265,11 @@ describe("uploadAsset", () => {
 
     const state = await uploadAsset(
       initialAssetFormState,
-      buildUpload({ folder: "freelance/crm/entreprises", slug: "acme", filename: "logo.png" }),
+      await buildUpload({
+        folder: "freelance/crm/entreprises",
+        slug: "acme",
+        filename: "logo.png",
+      }),
     )
 
     expect(state.ok).toBe(true)
@@ -223,7 +278,7 @@ describe("uploadAsset", () => {
   })
 
   it("writes a project key that does not exist yet", async () => {
-    const state = await uploadAsset(initialAssetFormState, buildUpload())
+    const state = await uploadAsset(initialAssetFormState, await buildUpload())
 
     expect(state.ok).toBe(true)
     expect(putCommands(r2)).toHaveLength(1)
@@ -234,7 +289,7 @@ describe("uploadAsset", () => {
     const data = new FormData()
     data.set("folder", "documents/cv")
     data.set("filename", "cv-acme-fr.pdf")
-    data.set("file", new File([new Uint8Array(1024)], "cv.pdf"))
+    data.set("file", new File([pdfBytes()], "cv.pdf"))
 
     const state = await uploadAsset(initialAssetFormState, data)
 
@@ -245,7 +300,7 @@ describe("uploadAsset", () => {
   it("reports an unknown error without writing when the existence check fails", async () => {
     vi.mocked(r2.send).mockRejectedValue(new Error("network down"))
 
-    const state = await uploadAsset(initialAssetFormState, buildUpload())
+    const state = await uploadAsset(initialAssetFormState, await buildUpload())
 
     expect(state).toEqual({ ok: false, errors: {}, message: "unknown_error" })
     expect(putCommands(r2)).toHaveLength(0)
@@ -254,10 +309,18 @@ describe("uploadAsset", () => {
   it("rejects a call without a session, before any validation", async () => {
     vi.mocked(getCurrentUser).mockRejectedValueOnce(new Error("UNAUTHORIZED"))
 
-    await expect(uploadAsset(initialAssetFormState, buildUpload())).rejects.toThrow()
+    await expect(uploadAsset(initialAssetFormState, await buildUpload())).rejects.toThrow()
 
     expect(r2.send).not.toHaveBeenCalled()
   })
+})
+
+const projectRecord = (overrides: Record<string, string | null> = {}) => ({
+  slug: "projet-exemple",
+  coverFilename: null,
+  caseStudyMarkdownFr: null,
+  caseStudyMarkdownEn: null,
+  ...overrides,
 })
 
 describe("deleteAsset", () => {
@@ -266,6 +329,9 @@ describe("deleteAsset", () => {
     vi.mocked(adminR2.send).mockResolvedValue({} as never)
     vi.mocked(prisma.project.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([])
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([])
+    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([])
   })
 
   it("deletes an unreferenced asset", async () => {
@@ -286,7 +352,9 @@ describe("deleteAsset", () => {
   })
 
   it("rejects the deletion and names the project using the cover", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ slug: "projet-exemple" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      projectRecord({ coverFilename: "projets/client/projet-exemple/cover.webp" }),
+    ] as never)
 
     const state = await deleteAsset("projets/client/projet-exemple/cover.webp")
 
@@ -301,37 +369,60 @@ describe("deleteAsset", () => {
   })
 
   it("rejects the deletion and names the project citing the asset in its case study markdown", async () => {
-    vi.mocked(prisma.project.findMany).mockResolvedValue([{ slug: "projet-exemple" }] as never)
+    vi.mocked(prisma.project.findMany).mockResolvedValue([
+      projectRecord({
+        caseStudyMarkdownEn: "![shot](projets/client/projet-exemple/screenshot-1.webp)",
+      }),
+    ] as never)
 
     const state = await deleteAsset("projets/client/projet-exemple/screenshot-1.webp")
 
     expect(state).toEqual(
       objectMatch({ message: "asset_in_use", usedBy: expect.arrayContaining(["projet-exemple"]) }),
     )
-    expect(prisma.project.findMany).toHaveBeenCalledWith(
-      objectMatch({
-        where: objectMatch({
-          OR: [
-            { coverFilename: "projets/client/projet-exemple/screenshot-1.webp" },
-            {
-              caseStudyMarkdownFr: { contains: "projets/client/projet-exemple/screenshot-1.webp" },
-            },
-            {
-              caseStudyMarkdownEn: { contains: "projets/client/projet-exemple/screenshot-1.webp" },
-            },
-          ],
-        }),
-      }),
-    )
   })
 
   it("rejects the deletion and names the company using the logo", async () => {
-    vi.mocked(prisma.company.findMany).mockResolvedValue([{ slug: "acme" }] as never)
+    vi.mocked(prisma.company.findMany).mockResolvedValue([
+      { slug: "acme", logoFilename: "freelance/crm/entreprises/acme/logo.png" },
+    ] as never)
 
     const state = await deleteAsset("freelance/crm/entreprises/acme/logo.png")
 
     expect(state).toEqual(
       objectMatch({ message: "asset_in_use", usedBy: expect.arrayContaining(["acme"]) }),
+    )
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["a contract document", "freelance/missions/pieces/0192f3a0-aaaa-7000-8000-000000000001.pdf"],
+    [
+      "an activity report document",
+      "freelance/missions/cra/report-1/0192f3a0-bbbb-7000-8000-000000000002.png",
+    ],
+  ])("refuses deleting a key used by a mission document (%s)", async (label, key) => {
+    vi.mocked(prisma.contractDocument.findMany).mockResolvedValue(
+      label === "a contract document" ? ([{ fileKey: key }] as never) : [],
+    )
+    vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue(
+      label === "a contract document" ? [] : ([{ fileKey: key }] as never),
+    )
+
+    const state = await deleteAsset(key)
+
+    expect(state).toEqual(objectMatch({ ok: false, message: "asset_in_use" }))
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("refuses deleting a key used by a deliverable", async () => {
+    const key = "freelance/missions/livrables/workstream-1/0192f3a0-cccc-7000-8000-000000000003.pdf"
+    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([{ fileKey: key }] as never)
+
+    const state = await deleteAsset(key)
+
+    expect(state).toEqual(
+      objectMatch({ ok: false, message: "asset_in_use", usedBy: [DELIVERABLE_USAGE_LABEL] }),
     )
     expect(adminR2.send).not.toHaveBeenCalled()
   })

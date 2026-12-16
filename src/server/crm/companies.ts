@@ -426,7 +426,10 @@ export async function setCompanyLogo(
   return ok({ id, slug: previous.slug, removedFiles })
 }
 
-type CompanyCauses = Pick<CompanyDeletionFacts, "opportunities" | "projects">
+type CompanyCauses = Pick<
+  CompanyDeletionFacts,
+  "opportunities" | "projects" | "contractDocuments" | "phases"
+>
 
 export type CompanyDeleteError =
   | { code: "not_found" }
@@ -442,8 +445,11 @@ export interface CompanyDeleted {
   readonly removedFiles: readonly string[]
 }
 
-const companyInUse = ({ opportunities, projects }: CompanyCauses) =>
-  fail({ code: "company_in_use" as const, opportunities, projects })
+const companyInUse = ({ opportunities, projects, contractDocuments, phases }: CompanyCauses) =>
+  fail({ code: "company_in_use" as const, opportunities, projects, contractDocuments, phases })
+
+const isHeld = ({ opportunities, projects, contractDocuments, phases }: CompanyCauses): boolean =>
+  opportunities.length + projects.length + contractDocuments.length + phases.length > 0
 
 // Les signaux et les runs partent par cascade : leurs identifiants se lisent avant la suppression, pour que l'appelant les nomme.
 // L'entité légale part avec l'entreprise, sauf si elle sert aux pages légales (éditeur, sous-traitant) : sa suppression les emporterait par cascade.
@@ -496,7 +502,7 @@ export async function deleteCompany(
   const facts = await findCompanyDeletionFacts(id)
   if (facts === null) return fail({ code: "not_found" })
   if (facts.isOwner) return fail({ code: "company_is_owner" })
-  if (facts.opportunities.length > 0 || facts.projects.length > 0) return companyInUse(facts)
+  if (isHeld(facts)) return companyInUse(facts)
 
   try {
     const removed = await removeCompanyRow(id)
@@ -515,7 +521,7 @@ export async function deleteCompany(
     })
   } catch (err) {
     if (!isPrismaError(err, "P2003")) throw err
-    // Une opportunité ou un projet a pris l'entreprise entre la lecture et la suppression : on rend les causes actuelles. Sans cause lisible (données de mission, absentes de develop), les listes restent vides.
+    // Une opportunité ou un projet a pris l'entreprise entre la lecture et la suppression : on rend les causes actuelles.
     const current = await findCompanyDeletionFacts(id)
     return current === null ? fail({ code: "not_found" }) : companyInUse(current)
   }

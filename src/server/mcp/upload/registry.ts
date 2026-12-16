@@ -2,6 +2,7 @@ import "server-only"
 
 import type { McpDomain } from "@/lib/mcp-domains"
 import { crmUploads } from "@/server/mcp/crm/uploads"
+import { missionsUploads } from "@/server/mcp/missions/uploads"
 import { portfolioUploads } from "@/server/mcp/portfolio/uploads"
 
 import type { DomainUploads } from "./targets"
@@ -10,6 +11,7 @@ import type { DomainUploads } from "./targets"
 const UPLOADS: Partial<Record<McpDomain, DomainUploads>> = {
   crm: crmUploads,
   portfolio: portfolioUploads,
+  missions: missionsUploads,
 }
 
 export const uploadsOf = (domain: McpDomain): DomainUploads | undefined => UPLOADS[domain]

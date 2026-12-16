@@ -4,9 +4,11 @@ import type { CrmJob, JobRunFinalStatus, Prisma } from "@/generated/prisma/clien
 import { assertNever } from "@/lib/assert-never"
 import {
   companyIdSchema,
+  opportunityIdSchema,
   personIdSchema,
   sourcingCandidateIdSchema,
   type CompanyId,
+  type OpportunityId,
   type PersonId,
   type SourcingCandidateId,
 } from "@/lib/ids"
@@ -19,6 +21,7 @@ export type JobRunTarget =
   | { kind: "company"; companyId: CompanyId }
   | { kind: "person"; personId: PersonId }
   | { kind: "candidate"; candidateId: SourcingCandidateId }
+  | { kind: "mission"; opportunityId: OpportunityId }
   | { kind: "page" }
 
 export interface JobRunRef {
@@ -29,7 +32,12 @@ export interface JobRunRef {
 // `id` (uuid v7, ordonné dans le temps) départage deux runs enregistrés dans la même milliseconde.
 const MOST_RECENT_FIRST = [{ createdAt: "desc" }, { id: "desc" }] as const
 
-const NO_TARGET = { companyId: null, personId: null, candidateId: null } as const
+const NO_TARGET = {
+  companyId: null,
+  personId: null,
+  candidateId: null,
+  opportunityId: null,
+} as const
 
 // Une cible fiche ne filtre que sur sa colonne : un ajout rattaché à son lead porte la personne ET le candidat,
 // il reste le dernier run de l'une et de l'autre. Seule la page exige toutes les colonnes vides.
@@ -41,6 +49,8 @@ const matchOf = (target: JobRunTarget) => {
       return { personId: target.personId }
     case "candidate":
       return { candidateId: target.candidateId }
+    case "mission":
+      return { opportunityId: target.opportunityId }
     case "page":
       return NO_TARGET
     default:
@@ -54,6 +64,7 @@ const targetOf = (row: {
   companyId: string | null
   personId: string | null
   candidateId: string | null
+  opportunityId: string | null
 }): JobRunTarget =>
   row.companyId !== null
     ? { kind: "company", companyId: companyIdSchema.parse(row.companyId) }
@@ -61,7 +72,9 @@ const targetOf = (row: {
       ? { kind: "person", personId: personIdSchema.parse(row.personId) }
       : row.candidateId !== null
         ? { kind: "candidate", candidateId: sourcingCandidateIdSchema.parse(row.candidateId) }
-        : { kind: "page" }
+        : row.opportunityId !== null
+          ? { kind: "mission", opportunityId: opportunityIdSchema.parse(row.opportunityId) }
+          : { kind: "page" }
 
 const TARGET_COLUMNS = {
   company: "companyId",
@@ -72,7 +85,7 @@ const TARGET_COLUMNS = {
 /**
  * Sérialise les lancements d'une même cible jusqu'à la fin de la transaction : « dernier run actif ? »
  * puis « créer le run » ne forment une décision atomique que sous ce verrou (deux onglets, liste et détail).
- * `scope` nomme la cible : une fiche (`company:<id>`, `person:<id>`) ou un job de page (`page:<job>`).
+ * `scope` nomme la cible : `company:<id>`, `person:<id>`, `mission:<id>` ou `page:<job>`.
  * Premier ordre de la transaction : le verrou pris, les lectures suivantes voient le run de l'autre lancement.
  */
 export async function lockLaunches(db: Prisma.TransactionClient, scope: string): Promise<void> {
@@ -193,7 +206,7 @@ export async function jobRunOf(
 ): Promise<{ job: CrmJob; target: JobRunTarget } | null> {
   const row = await prisma.crmJobRun.findUnique({
     where: { runId },
-    select: { job: true, companyId: true, personId: true, candidateId: true },
+    select: { job: true, companyId: true, personId: true, candidateId: true, opportunityId: true },
   })
   return row === null ? null : { job: row.job, target: targetOf(row) }
 }

@@ -13,11 +13,13 @@ import {
   createOpportunity as createOpportunityRecord,
   deleteOpportunity as deleteOpportunityRecord,
   updateOpportunity as updateOpportunityRecord,
+  type OpportunityDeleteError,
   type OpportunityFieldsError,
   type WrittenOpportunity,
 } from "@/server/crm/opportunities"
-import type { DomainResult, NotFound } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,
@@ -37,8 +39,10 @@ import type {
 } from "./opportunities.types"
 
 // Les fiches lead, contact et entreprise montrent leurs opportunités (ou le statut Deal qu'elles dérivent), les entretiens leur titre, tarif, zone et contrat. Supprimer une opportunité supprime ses entretiens : leurs vues se rafraîchissent aussi (entretiens et entreprises via `revalidatePersonLists`).
+// Le statut et les parties d'une opportunité acceptée décident aussi des clients actifs du menu admin.
 function invalidateOpportunityCaches(): void {
   revalidatePersonLists()
+  revalidateAdminPages()
 }
 
 function collectValues(formData: FormData): OpportunityFormState["values"] {
@@ -84,6 +88,16 @@ function mapDomainError(
           ],
         },
         "intermediary_has_esn_interviews",
+      )
+    case "has_mission_data":
+      return failure(
+        values,
+        {
+          status: [
+            "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée",
+          ],
+        },
+        "has_mission_data",
       )
     case "referrer_not_found":
       return failure(values, { referrerId: [MISSING_REFERRER.text] }, MISSING_REFERRER.code)
@@ -177,13 +191,14 @@ export async function updateOpportunity(
 export async function deleteOpportunity(rawId: string): Promise<OpportunityDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<OpportunityDeleteState, OpportunityId, NotFound>({
+  return deleteEntity<OpportunityDeleteState, OpportunityId, OpportunityDeleteError>({
     actionName: "deleteOpportunity",
     events: { success: "opportunity:deleted", failure: "opportunity:delete_failed" },
     rawId,
     idSchema: opportunityIdSchema,
     successLogFields: (id) => ({ id }),
     run: deleteOpportunityRecord,
+    refuse: () => ({ ok: false, errors: {}, message: "has_mission_data" }),
     invalidateCaches: invalidateOpportunityCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

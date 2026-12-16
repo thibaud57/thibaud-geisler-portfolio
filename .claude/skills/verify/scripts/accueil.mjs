@@ -40,7 +40,7 @@ await play(
         row,
       )
       const main = await page.locator("main").innerText()
-      report.check(main.includes("Suivi mission"), "suivi des missions en emplacement réservé")
+      report.check(main.includes("Suivi mission"), "section du suivi des missions rendue")
       const calendar = await page.locator('[data-slot^="event-calendar"]').count()
       report.check(calendar > 0, "calendrier du mois rendu", `${calendar} élément(s) de calendrier`)
     }],

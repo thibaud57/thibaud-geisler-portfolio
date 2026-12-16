@@ -5,6 +5,7 @@ import type { OpportunityInput } from "@/lib/schemas/opportunity"
 export type OpportunityFormMessage =
   | "intermediary_not_esn"
   | "intermediary_has_esn_interviews"
+  | "has_mission_data"
   | "company_not_found"
   | "referrer_not_found"
   | "opportunity_not_found"

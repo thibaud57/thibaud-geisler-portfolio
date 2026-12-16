@@ -3,12 +3,14 @@ import {
   ADMIN_CONTACTS_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_LEADS_PATH,
+  ADMIN_MISSIONS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
+import type { AssistantEntity, AssistantMessage } from "@/lib/schemas/assistant"
 
 const ENTITY_PATHS = [
   { path: ADMIN_SOURCING_PATH, entity: "sourcing-candidate" },
@@ -19,6 +21,7 @@ const ENTITY_PATHS = [
   { path: ADMIN_INTERVIEWS_PATH, entity: "interview" },
   { path: ADMIN_PROSPECTING_ACTIONS_PATH, entity: "prospecting-action" },
   { path: ADMIN_WEEKLY_REVIEWS_PATH, entity: "weekly-review" },
+  { path: ADMIN_MISSIONS_PATH, entity: "mission" },
 ] as const
 
 // Le préfixe le plus long l'emporte : le sourcing est sous /admin/leads mais décrit des candidats.
@@ -30,11 +33,22 @@ function entityOf(pathname: string): string | undefined {
   )?.entity
 }
 
-export function pageContextLine(page: { pathname: string; detailId: string | null }): string {
-  const line = `Page ouverte dans l'admin : ${adminPageTitleOf(page.pathname)} (${page.pathname})`
-  const entity = page.detailId === null ? undefined : entityOf(page.pathname)
+const recordPart = (entity: string | undefined, id: string | null): string =>
+  entity === undefined || id === null ? "" : `, fiche ${entity} ${id}`
 
-  return entity === undefined ? line : `${line}, fiche ${entity} ${page.detailId}`
+// La fiche que la page présente, puis la vue détail ouverte en dernier. L'entité publiée prime : une page de mission
+// montre plusieurs sortes de fiches, le chemin n'en nomme qu'une.
+export function pageContextLine(page: {
+  pathname: string
+  detailId: string | null
+  detailEntity?: AssistantEntity | undefined
+  pageRecord: AssistantMessage["pageRecord"]
+}): string {
+  const line = `Page ouverte dans l'admin : ${adminPageTitleOf(page.pathname)} (${page.pathname})`
+  const pagePart = recordPart(page.pageRecord?.entity, page.pageRecord?.id ?? null)
+  const detailPart = recordPart(page.detailEntity ?? entityOf(page.pathname), page.detailId)
+
+  return `${line}${pagePart}${detailPart}`
 }
 
 export function messageForAgent(contextLine: string, text: string): string {

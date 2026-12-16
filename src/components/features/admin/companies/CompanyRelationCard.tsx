@@ -1,5 +1,6 @@
 "use client"
 
+import { CompanyToolsField } from "@/components/features/admin/companies/CompanyToolsField"
 import { FormCard } from "@/components/features/admin/form/FormCard"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 
@@ -21,6 +22,7 @@ interface Props {
   defaults: {
     relationStatus: RelationStatus
     size: CompanySize | null
+    tools: readonly { id: string; name: string }[]
   }
 }
 
@@ -48,6 +50,10 @@ export function CompanyRelationCard({ formId, errors, defaults }: Props) {
         errors={errors.size}
         noneLabel={NONE_LABEL_FEMININE}
       />
+
+      <div className="sm:col-span-2">
+        <CompanyToolsField id={`${formId}-tools`} defaults={defaults.tools} errors={errors.tools} />
+      </div>
     </FormCard>
   )
 }

@@ -93,7 +93,6 @@ export const crmDomain: McpDomainConfig<CrmEntity> = {
     upload: uploadTextOf({
       prefix: "crm",
       subject: "the CRM",
-      acceptedTypes: "png, jpeg or webp",
     }),
   },
   detailsSectionDescription:

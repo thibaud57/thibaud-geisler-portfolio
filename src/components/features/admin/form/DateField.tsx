@@ -15,13 +15,14 @@ type PickerProps = Pick<
   | "disabled"
   | "required"
   | "clearLabel"
+  | "aria-label"
   | "className"
 >
 
 interface Props extends PickerProps {
   id: string
   name: string
-  label: string
+  label?: string
   value: Date | undefined
   onChange: (date: Date | undefined) => void
   errors: readonly string[] | undefined

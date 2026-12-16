@@ -27,7 +27,7 @@ import {
   UNKNOWN_CONVERSATION_ID as UNKNOWN_ID,
   type SeedTurn,
 } from "@/testing/assistant"
-import { DETAIL_ID } from "@/testing/assistant-fixtures"
+import { DETAIL_ID, PAGE_RECORD_ID } from "@/testing/assistant-fixtures"
 import { objectMatch } from "@/testing/matchers"
 import { prisma, resetDatabase } from "@/testing/prisma"
 
@@ -42,6 +42,7 @@ const firstMessage = (overrides: Partial<AssistantMessage> = {}): AssistantMessa
   text: "Qualifie ce lead",
   pathname: "/admin/leads",
   detailId: DETAIL_ID,
+  pageRecord: null,
   attachments: [],
   idempotencyKey: "key-1",
   ...overrides,
@@ -94,6 +95,33 @@ describe("sendMessage", () => {
       ok: true,
       value: { conversationId: conversation.id, runId: "run-1", newSession: true },
     })
+  })
+
+  it("names the page record and the kept detail record in the context line sent to agent-os", async () => {
+    const id = await seedLiveConversation([{ runId: "run-1", outcome: "DONE" }])
+    vi.mocked(sendConversationMessage).mockResolvedValueOnce(
+      ok(conversationRunOut({ run: agentOsRun({ id: "run-2" }), new_session: false })),
+    )
+
+    await sendMessage(
+      firstMessage({
+        conversationId: id,
+        text: "Résume ce chantier",
+        pathname: "/admin/missions/c-1",
+        detailId: DETAIL_ID,
+        detailEntity: "workstream",
+        pageRecord: { id: PAGE_RECORD_ID, entity: "mission" },
+      }),
+    )
+
+    expect(sendConversationMessage).toHaveBeenCalledWith(
+      await agentConversationOf(id),
+      expect.objectContaining({
+        message: `Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission ${PAGE_RECORD_ID}, fiche workstream ${DETAIL_ID}
+
+Résume ce chantier`,
+      }),
+    )
   })
 
   it("sends a next message on the agent-os conversation and records the turn", async () => {

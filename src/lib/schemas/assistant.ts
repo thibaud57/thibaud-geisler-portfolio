@@ -4,6 +4,23 @@ import { zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
 import { isAdminPath } from "@/lib/admin/routes"
 import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
 import { assistantConversationIdSchema } from "@/lib/ids"
+import { MISSION_ENTITIES } from "@/lib/missions/record-links"
+
+// Entités des domaines MCP que l'admin sait publier en fiche ouverte : une liste fermée, l'entité entre dans la ligne de contexte de l'agent.
+export const ASSISTANT_ENTITIES = [
+  "company",
+  "lead",
+  "contact",
+  "opportunity",
+  "interview",
+  "prospecting-action",
+  "signal",
+  "weekly-review",
+  "sourcing-candidate",
+  ...MISSION_ENTITIES,
+] as const
+
+export type AssistantEntity = (typeof ASSISTANT_ENTITIES)[number]
 
 export const ASSISTANT_MESSAGE_EMPTY_MESSAGE = "Le message est vide"
 
@@ -40,6 +57,10 @@ export const assistantMessageSchema = z
       .literal("")
       .transform(() => null)
       .or(z.uuid().nullable()),
+    // L'entité de la fiche publiée par la page : absente, celle du chemin s'applique.
+    detailEntity: z.enum(ASSISTANT_ENTITIES).optional(),
+    // La fiche que la page présente (la mission d'une page « Suivi mission »), nommée avec la vue détail ouverte en dernier.
+    pageRecord: z.object({ id: z.uuid(), entity: z.enum(ASSISTANT_ENTITIES) }).nullable(),
     attachments: z
       // 255 : plafond d'un nom de fichier sur les systèmes courants ; le nom est stocké et peut faire le titre
       .array(z.object({ id: z.uuid(), name: z.string().min(1).max(255) }))

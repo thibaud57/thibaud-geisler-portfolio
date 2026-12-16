@@ -10,6 +10,12 @@ import { fileURLToPath } from "node:url"
 import { chromium } from "playwright-core"
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
+// Plafond d'un fichier de l'app, lu dans sa source (`src/lib/file-limits.ts`) : un scénario ne le recopie pas
+const FILE_LIMITS_SOURCE = readFileSync(join(ROOT, "src/lib/file-limits.ts"), "utf8")
+export const MAX_FILE_MEBIBYTES = Number(/MAX_FILE_MEBIBYTES = (\d+)/.exec(FILE_LIMITS_SOURCE)?.[1])
+export const MAX_FILE_BYTES = MAX_FILE_MEBIBYTES * 1024 * 1024
+if (!Number.isInteger(MAX_FILE_MEBIBYTES)) throw new Error("MAX_FILE_MEBIBYTES introuvable dans src/lib/file-limits.ts")
+
 // Port du checkout (`PORT`, 3000 par défaut, comme `just dev`) ; l'origine doit égaler `BETTER_AUTH_URL`, sinon la déconnexion répond 403
 export const BASE = `http://localhost:${process.env.PORT ?? "3000"}`
 
@@ -301,6 +307,8 @@ export function adminScreens(page) {
   // Un jour d'un champ date : le popover se referme entre deux actions espacées, on l'ouvre et on clique à la suite
   async function pickDay(trigger, date) {
     const label = frDate(date)
+    // Le calendrier du champ précédent reste dans le DOM le temps de son animation de sortie : ses jours seraient pris pour ceux du nouveau
+    await page.locator("button[data-day]").first().waitFor({ state: "hidden", timeout: 3000 }).catch(() => {})
     await trigger.click()
     // Calendrier rendu avant de chercher le jour : compté trop tôt, le jour passe pour absent du mois
     await page.locator("button[data-day]").first().waitFor()
@@ -316,7 +324,7 @@ export function adminScreens(page) {
     }
     // Un jour de fin de mois ou un vendredi à venir est sur une page suivante du calendrier
     for (let attempt = 0; attempt < 3 && (await day.count()) === 0; attempt += 1) {
-      await clickInCalendar(page.locator('button[name="next-month"]:visible'))
+      await clickInCalendar(page.locator('button.rdp-button_next:visible'))
       await page.locator("button[data-day]").first().waitFor()
     }
     // Jour introuvable : dire ce que le calendrier affiche, un clic en attente ne dirait rien de la cause

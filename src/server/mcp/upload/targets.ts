@@ -1,35 +1,53 @@
 import { z } from "zod"
 
+import {
+  type Extension,
+  ICON_SOURCE_EXTENSIONS,
+  labelOf,
+  mimeOf,
+  type MimeOf,
+  mimeTypesOf,
+} from "@/lib/file-types"
 import type { CascadeItem } from "@/server/mcp/entity-definition"
 import type { DomainResult } from "@/server/result"
 
-export const UPLOAD_CONTENT_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "application/pdf",
-] as const
+// Types qu'un agent peut déposer, tous domaines confondus : chaque emplacement déclare le sien dans son domaine.
+// Le SVG et l'ICO n'entrent que dans le logo du CRM, rastérisé en PNG : jamais stocké ni servi tel quel.
+export const UPLOAD_EXTENSIONS = [
+  ...ICON_SOURCE_EXTENSIONS,
+  "pdf",
+] as const satisfies readonly Extension[]
 
-export type UploadContentType = (typeof UPLOAD_CONTENT_TYPES)[number]
+export type UploadExtension = (typeof UPLOAD_EXTENSIONS)[number]
 
-export const IMAGE_UPLOAD_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-] as const satisfies readonly UploadContentType[]
+export type UploadContentType = MimeOf<UploadExtension>
 
-export type ImageUploadType = (typeof IMAGE_UPLOAD_TYPES)[number]
+export const UPLOAD_CONTENT_TYPES = mimeTypesOf(UPLOAD_EXTENSIONS)
 
-export const EXTENSION_OF_TYPE = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/webp": "webp",
-  "application/pdf": "pdf",
-} as const satisfies Record<UploadContentType, string>
+export const IMAGE_UPLOAD_EXTENSIONS = [
+  "png",
+  "jpg",
+  "webp",
+] as const satisfies readonly UploadExtension[]
 
-// Sans cast : `find` rend la valeur de la liste elle-même.
-export const uploadContentTypeOf = (value: string): UploadContentType | undefined =>
-  UPLOAD_CONTENT_TYPES.find((type) => type === value)
+// Le type MIME que l'agent annonce se parse en extension à la frontière : le reste du code ne manipule que l'extension.
+// `describe` va sur le côté MIME, celui que l'agent lit dans le JSON Schema.
+export const uploadTypeCodec = (accepted: z.ZodType<UploadContentType, UploadContentType>) =>
+  z.codec(accepted, z.enum(UPLOAD_EXTENSIONS), {
+    decode: (mime, payload) => {
+      const extension = UPLOAD_EXTENSIONS.find((candidate) => mimeOf(candidate) === mime)
+      if (extension === undefined) {
+        payload.issues.push({ code: "custom", input: mime, message: `No extension for ${mime}.` })
+        return z.NEVER
+      }
+      return extension
+    },
+    encode: mimeOf,
+  })
+
+// « PNG, JPG or WebP » : une seule prose des formats pour la doc des cibles, leurs refus et la description de l'outil.
+export const formatsProse = (extensions: readonly Extension[]): string =>
+  new Intl.ListFormat("en-GB", { type: "disjunction" }).format(new Set(extensions.map(labelOf)))
 
 // Chaîne vide refusée : un ticket émis sur une cible sans nom ne se rattacherait à rien.
 const nonEmpty = z.string().min(1)
@@ -66,13 +84,13 @@ export interface DomainUploads {
   // Entités qui portent un fichier : valeurs de `entity` de l'outil, que l'agent lit dans le schéma.
   entities: readonly [string, ...string[]]
   // Types acceptés par emplacement d'une fiche, indexés par le nom du `slot`.
-  slots: Record<string, readonly UploadContentType[]>
+  slots: Record<string, readonly UploadExtension[]>
   // Type imposé de chaque fichier fixe, indexé par son nom.
-  files: Record<string, UploadContentType>
+  files: Record<string, UploadExtension>
   // Message qui nomme la correction quand la cible n'existe pas, `null` sinon.
   check(target: UploadTarget): Promise<string | null>
   store(
     target: UploadTarget,
-    file: { bytes: Uint8Array; contentType: UploadContentType },
+    file: { bytes: Uint8Array; extension: UploadExtension },
   ): Promise<DomainResult<StoredUpload, UploadStoreError>>
 }

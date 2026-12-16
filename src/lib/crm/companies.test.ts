@@ -92,7 +92,7 @@ describe("companyLinksLabel", () => {
     [0, 1, "1 opportunité"],
     [2, 1, "2 projets et 1 opportunité"],
   ])("names %s projects and %s opportunities as %s", (projects, opportunities, expected) => {
-    const label = companyLinksLabel(projects, opportunities)
+    const label = companyLinksLabel(projects, opportunities, 0, 0)
 
     expect(label).toBe(expected)
   })
@@ -110,6 +110,19 @@ describe("companyInUseReason", () => {
 
     expect(reason).toBe(
       "Cette entreprise est rattachée à 1 projet et 2 opportunités et ne peut pas être supprimée. Opportunités : Plateforme data (Client final), Refonte portail (ESN). Projets : Alpha.",
+    )
+  })
+
+  it("names the contract documents and the phases of a contractor company", () => {
+    const reason = companyInUseReason({
+      opportunities: [],
+      projects: [],
+      contractDocuments: [{ kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
+      phases: [{ label: "BDC T1" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 1 pièce contractuelle et 1 phase et ne peut pas être supprimée. Pièces contractuelles : Bon de commande BC-0001. Phases : BDC T1.",
     )
   })
 

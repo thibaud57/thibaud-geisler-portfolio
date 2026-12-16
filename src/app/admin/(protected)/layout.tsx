@@ -1,3 +1,4 @@
+import { io } from "next/cache"
 import { cookies } from "next/headers"
 import { Suspense, type CSSProperties, type ReactNode } from "react"
 
@@ -10,9 +11,16 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { getCurrentUser } from "@/lib/get-current-user"
+import { findActiveClientsForAdmin } from "@/server/queries/missions"
 
 async function Shell({ children }: { children: ReactNode }) {
-  const [user, cookieStore] = await Promise.all([getCurrentUser(), cookies()])
+  // `io()` d'abord : Cache Components refuse `new Date()` tant que le rendu n'a pas quitté le prerender.
+  await io()
+  const [user, cookieStore, missionClients] = await Promise.all([
+    getCurrentUser(),
+    cookies(),
+    findActiveClientsForAdmin(new Date()),
+  ])
   const account = { name: user.name, email: user.email, image: user.image ?? null }
   // Nom en dur : importée ici, la constante SIDEBAR_COOKIE_NAME du module "use client" arriverait en référence client et non en string
   const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false"
@@ -23,7 +31,7 @@ async function Shell({ children }: { children: ReactNode }) {
         defaultOpen={defaultOpen}
         style={{ "--sidebar-width": "13rem" } as CSSProperties}
       >
-        <AdminSidebar />
+        <AdminSidebar missionClients={missionClients} />
         <PageRecordProvider>
           <ActiveRunsProvider>
             <AgentPanelProvider>

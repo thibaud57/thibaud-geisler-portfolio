@@ -1,10 +1,11 @@
 "use client"
 
-import { useActionState, useId, useState, type ChangeEvent, type DragEvent } from "react"
+import { useActionState, useId, useState } from "react"
 import { Upload } from "lucide-react"
 
 import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
+import { FileDropZone } from "@/components/features/admin/form/FileDropZone"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
@@ -14,7 +15,8 @@ import { FormField } from "@/components/ui/form-field"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { CONTENT_TYPE_MAP } from "@/lib/asset-content-types"
+import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
+import { ASSET_EXTENSIONS } from "@/lib/asset-extensions"
 import {
   type AssetKeyInput,
   buildAssetKey,
@@ -22,48 +24,24 @@ import {
   FOLDERS_WITHOUT_SLUG,
   type FolderWithoutSlug,
   isOverwritableAssetKey,
-  MAX_ASSET_BYTES,
-  MAX_ASSET_MEBIBYTES,
   projectAssetFolder,
 } from "@/lib/asset-keys"
+import { FILE_TOO_LARGE_MESSAGE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES } from "@/lib/file-limits"
+import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { uploadAsset } from "@/server/actions/assets"
 import { initialAssetFormState } from "@/server/actions/assets.types"
 import type { AssetFormMessage } from "@/server/actions/assets.types"
 import type { ProjectAssetTarget } from "@/server/queries/projects"
 
-// Capitalisation d'affichage seulement : la liste des extensions acceptées reste dérivée de
-// CONTENT_TYPE_MAP, une extension oubliée ici retombe sur sa forme majuscule brute.
-const EXTENSION_LABELS: Record<string, string> = {
-  png: "PNG",
-  jpg: "JPG",
-  jpeg: "JPG",
-  webp: "WebP",
-  svg: "SVG",
-  pdf: "PDF",
-}
-
-function buildAcceptedExtensionsLabel(): string {
-  const labels = new Set(
-    Object.keys(CONTENT_TYPE_MAP).map(
-      (extension) => EXTENSION_LABELS[extension] ?? extension.toUpperCase(),
-    ),
-  )
-  return new Intl.ListFormat("fr", { type: "disjunction" }).format(labels)
-}
-
-const ACCEPTED_EXTENSIONS_LABEL = buildAcceptedExtensionsLabel()
-const FILE_ACCEPT = Object.keys(CONTENT_TYPE_MAP)
-  .map((extension) => `.${extension}`)
-  .join(",")
-
-const OVERSIZED_MESSAGE = `Fichier trop volumineux (${MAX_ASSET_MEBIBYTES} Mo maximum).`
+const FILE_ACCEPT = acceptAttribute(ASSET_EXTENSIONS)
+const FILE_HINT = acceptedFilesHint(ASSET_EXTENSIONS, MAX_FILE_BYTES)
 
 const FILE_EXISTS_MESSAGE = "Un fichier porte déjà ce nom : renommez-le."
 
 const FILE_MESSAGE_LABELS: Record<Exclude<AssetFormMessage, "unknown_error">, string> = {
-  file_too_large: OVERSIZED_MESSAGE,
+  file_too_large: FILE_TOO_LARGE_MESSAGE,
   file_empty: "Choisissez un fichier à déposer.",
-  file_type_mismatch: "Le type du fichier ne correspond pas à son extension.",
+  file_type_mismatch: FILE_TYPE_MISMATCH_MESSAGE,
   file_exists: FILE_EXISTS_MESSAGE,
 }
 
@@ -142,17 +120,6 @@ function UploadForm({
     setFile(selected)
   }
 
-  function handleFileInputChange(event: ChangeEvent<HTMLInputElement>) {
-    const selected = event.target.files?.[0]
-    if (selected) selectFile(selected)
-  }
-
-  function handleDrop(event: DragEvent<HTMLLabelElement>) {
-    event.preventDefault()
-    const selected = event.dataTransfer.files[0]
-    if (selected) selectFile(selected)
-  }
-
   const predictedKey = location && normalizedFilename !== "" ? buildAssetKey(location) : null
   const isExisting = predictedKey !== null && existingKeys.includes(predictedKey)
   // Seule une clé servie sans le cache d'un an s'écrase : tout autre fichier existant se renomme.
@@ -164,11 +131,12 @@ function UploadForm({
   const overwriteAcknowledged = predictedKey !== null && overwriteAckKey === predictedKey
   const isBlocked = isNameTaken || (isOverwrite && !overwriteAcknowledged)
 
-  const oversizedMessage = file && file.size > MAX_ASSET_BYTES ? OVERSIZED_MESSAGE : null
+  const oversizedMessage = file && file.size > MAX_FILE_BYTES ? FILE_TOO_LARGE_MESSAGE : null
   const fileMessage =
     state.ok === false && state.message !== null && state.message !== "unknown_error"
       ? FILE_MESSAGE_LABELS[state.message]
       : undefined
+  const fileError = oversizedMessage ?? fileMessage
   const locationErrors = [...(state.errors.folder ?? []), ...(state.errors.slug ?? [])]
 
   useSaveFeedback(state, { saved: "Fichier déposé", onSaved: onDone })
@@ -184,7 +152,7 @@ function UploadForm({
   return (
     <FormDialogForm
       title="Déposer un fichier"
-      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_ASSET_MEBIBYTES} Mo maximum.`}
+      description={`Écrit dans le bucket correspondant à l'emplacement choisi. ${MAX_FILE_MEBIBYTES} Mo maximum.`}
       pending={pending}
       onSubmit={handleSubmit}
       submit={{
@@ -282,34 +250,15 @@ function UploadForm({
         <p className="font-mono text-xs text-muted-foreground sm:col-span-2">→ {predictedKey}</p>
       ) : null}
 
-      <div className="flex flex-col gap-2 sm:col-span-2">
-        <label
-          htmlFor={`${formId}-file`}
-          onDragOver={(event) => {
-            event.preventDefault()
-          }}
-          onDrop={handleDrop}
-          className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-muted p-8 text-center hover:border-primary"
-        >
-          <Upload aria-hidden className="size-6 text-muted-foreground" />
-          <span className="text-sm">
-            {file ? file.name : "Glisser un fichier ici, ou cliquer pour choisir"}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {ACCEPTED_EXTENSIONS_LABEL} · {MAX_ASSET_MEBIBYTES} Mo maximum
-          </span>
-          <input
-            id={`${formId}-file`}
-            type="file"
-            accept={FILE_ACCEPT}
-            className="sr-only"
-            onChange={handleFileInputChange}
-          />
-        </label>
-        {oversizedMessage ? <p className="text-sm text-destructive">{oversizedMessage}</p> : null}
-        {!oversizedMessage && fileMessage ? (
-          <p className="text-sm text-destructive">{fileMessage}</p>
-        ) : null}
+      <div className="sm:col-span-2">
+        <FileDropZone
+          id={`${formId}-file`}
+          accept={FILE_ACCEPT}
+          hint={FILE_HINT}
+          file={file}
+          onSelect={selectFile}
+          errors={fileError ? [fileError] : []}
+        />
       </div>
 
       {isNameTaken ? (

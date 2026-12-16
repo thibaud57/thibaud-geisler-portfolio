@@ -8,7 +8,7 @@ import { assertNever } from "@/lib/assert-never"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { companyIdSchema, type CompanyId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
-import { companySchema, type CompanyInput } from "@/lib/schemas/company"
+import { companyFormSchema, type CompanyFormInput, type CompanyInput } from "@/lib/schemas/company"
 import { optionalStringField, stringField, stringValues } from "@/lib/server-utils"
 import {
   createCompany as createCompanyRecord,
@@ -19,8 +19,10 @@ import {
   type CompanyFieldsError,
   type CompanySummary,
 } from "@/server/crm/companies"
+import { setCompanyTools, type CompanyToolsError } from "@/server/missions/company-tools"
 import { fail, type DomainResult, type Refusable } from "@/server/result"
 
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
@@ -32,6 +34,7 @@ import {
 } from "./_support/shared"
 import {
   type CompanyDeleteState,
+  type CompanyFormField,
   type CompanyFormMessage,
   type CompanyFormState,
 } from "./companies.types"
@@ -68,10 +71,19 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
   }
 }
 
-const failure = domainFailure<CompanyInput, CompanyFormMessage>
+// Deux champs répétés, un id vide pour un nouvel outil : l'ordre de saisie fixe la position.
+function collectTools(formData: FormData): { id: string | undefined; name: string }[] {
+  const ids = stringValues(formData, "toolIds")
+  return stringValues(formData, "toolNames").map((name, index) => {
+    const id = ids[index]
+    return { id: id === "" ? undefined : id, name }
+  })
+}
+
+const failure = domainFailure<CompanyInput, CompanyFormMessage, CompanyFormField>
 
 function mapDomainError(
-  error: CompanyFieldsError,
+  error: CompanyFieldsError | CompanyToolsError,
   values: CompanyFormState["values"],
 ): DomainFailure<CompanyFormState> {
   switch (error.code) {
@@ -94,14 +106,25 @@ function mapDomainError(
         null,
       )
     case "not_found":
+    case "company_not_found":
       return failure(values, {}, "company_not_found", true)
+    case "tool_not_found":
+      // L'invalidation recharge la fiche sur la liste réellement enregistrée.
+      return failure(
+        values,
+        { tools: ["Un des outils n'existe plus, recharge la page"] },
+        null,
+        true,
+      )
     default:
       return assertNever(error)
   }
 }
 
+// Nom et logo d'un client actif s'affichent dans le menu du layout admin.
 function updateCompanyCaches(): void {
   invalidateCompanyCaches(updateTag)
+  revalidateAdminPages()
 }
 
 // La suppression retire aussi le logo du bucket admin : l'écran des assets le liste encore sinon.
@@ -110,31 +133,48 @@ function updateDeletedCompanyCaches(): void {
   revalidatePath(ADMIN_ASSETS_PATH)
 }
 
+type CompanyWriteError = CompanyFieldsError | StaleError
+
+// Les outils s'écrivent après la fiche, dans leur propre transaction : une erreur d'outils laisse la fiche enregistrée.
+function withTools(
+  persist: (fields: CompanyInput) => Promise<DomainResult<CompanySummary, CompanyWriteError>>,
+) {
+  return async ({
+    tools,
+    ...fields
+  }: CompanyFormInput): Promise<
+    DomainResult<CompanySummary, CompanyWriteError | CompanyToolsError>
+  > => {
+    const saved = await persist(fields)
+    if (!saved.ok) return saved
+    const written = await setCompanyTools(companyIdSchema.parse(saved.value.id), { tools })
+    return written.ok ? saved : written
+  }
+}
+
 function saveCompany(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (
-    data: CompanyInput,
-  ) => Promise<DomainResult<CompanySummary, CompanyFieldsError | StaleError>>,
+  persist: (fields: CompanyInput) => Promise<DomainResult<CompanySummary, CompanyWriteError>>,
 ): Promise<CompanyFormState> {
   const values = collectValues(formData)
 
   return saveEntity<
-    CompanyInput,
+    CompanyFormInput,
     CompanyFormState,
     CompanySummary,
-    CompanyFieldsError | StaleError
+    CompanyWriteError | CompanyToolsError
   >({
     actionName,
     events,
-    schema: companySchema,
-    input: values,
-    persist,
+    schema: companyFormSchema,
+    input: { ...values, tools: collectTools(formData) },
+    persist: withTools(persist),
     successLogFields: (data) => ({ slug: data.slug }),
     invalidateCaches: updateCompanyCaches,
     onDomainError: (error) => mapDomainError(error, values),
-    ...formStateHandlers(values),
+    ...formStateHandlers<CompanyFormInput>(values),
   })
 }
 
@@ -185,6 +225,8 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
         message: "company_in_use",
         opportunities: error.opportunities,
         projects: error.projects,
+        contractDocuments: error.contractDocuments,
+        phases: error.phases,
       }
     default:
       return assertNever(error)

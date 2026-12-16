@@ -1,4 +1,4 @@
-import type { RunStatus } from "@/generated/agent-os"
+import type { EntityAction, RunStatus } from "@/generated/agent-os"
 import type { RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 
@@ -24,7 +24,7 @@ export type ApprovalOutcome = "Autorisé" | "Refusé"
 export type ThreadItem =
   | { kind: "steps"; steps: readonly Step[] }
   | { kind: "text"; markdown: string }
-  | { kind: "entity"; entity: string; id: string; action: "created" | "updated" }
+  | { kind: "entity"; entity: string; id: string; action: EntityAction }
   | {
       kind: "proposal"
       question: string

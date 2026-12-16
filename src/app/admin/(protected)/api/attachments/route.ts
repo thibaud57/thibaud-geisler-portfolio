@@ -36,7 +36,7 @@ function refusalOf(error: AgentOsError): Response {
 
 /**
  * Relaie le corps brut vers `POST /attachments` d'agent-os, en flux : le fichier ne passe jamais en mémoire.
- * Hors du matcher de `src/proxy.ts`, qui sinon mettrait le corps en tampon et le tronquerait à 10 Mo.
+ * Hors du matcher de `src/proxy.ts`, qui mettrait sinon le corps en tampon.
  */
 export async function POST(request: Request): Promise<Response> {
   await getCurrentUser()

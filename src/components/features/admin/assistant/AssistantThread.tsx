@@ -17,7 +17,7 @@ import { reportResult, ThreadItems } from "@/components/features/admin/agents/Th
 import { SeparatorMarker, StatusMarker } from "@/components/features/admin/agents/ThreadMarker"
 import { ThreadScroller } from "@/components/features/admin/agents/ThreadScroller"
 import { useRunEvents } from "@/components/features/admin/agents/use-run-events"
-import { usePageRecordId } from "@/components/features/admin/detail/page-record"
+import { usePageRecord } from "@/components/features/admin/detail/page-record"
 import {
   Attachment,
   AttachmentContent,
@@ -207,7 +207,7 @@ function Turn({ turn, previousPage, first, live }: TurnProps) {
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const pathname = usePathname()
-  const pageRecordId = usePageRecordId()
+  const records = usePageRecord()
   const { conversation, startNew, attach } = useAssistant()
   const conversationId = conversation?.id ?? null
   const attachments = usePromptAttachments()
@@ -340,7 +340,9 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       conversationId,
       text,
       pathname,
-      detailId: pageRecordId,
+      detailId: records.detail?.id ?? null,
+      detailEntity: records.detail?.entity ?? undefined,
+      pageRecord: records.page,
       attachments: sent.map(({ id, name }) => ({ id, name })),
       idempotencyKey: messageKeys.keyFor(scope),
     })

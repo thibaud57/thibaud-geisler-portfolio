@@ -47,25 +47,3 @@ export function actionsInPeriod<T extends { occurredAt: Date }>(
   const today = new Date(now)
   return actions.filter((action) => isWithinCalendarDays(today, action.occurredAt, Number(period)))
 }
-
-export interface BoardMove<T> {
-  kind: "item" | "column"
-  activeContainer: string
-  activeIndex: number
-  overContainer: string
-  previousValue: Record<string, readonly T[]>
-}
-
-function isBoardStatus(value: string): value is ActionStatus {
-  return (BOARD_STATUSES as readonly string[]).includes(value)
-}
-
-// Seul un changement de colonne s'enregistre : l'ordre dans une colonne suit les dates.
-export function statusMoveFrom<T extends { id: string }>(
-  move: BoardMove<T>,
-): { id: string; status: ActionStatus } | null {
-  if (move.kind !== "item" || move.activeContainer === move.overContainer) return null
-  if (!isBoardStatus(move.overContainer)) return null
-  const moved = move.previousValue[move.activeContainer]?.[move.activeIndex]
-  return moved ? { id: moved.id, status: move.overContainer } : null
-}

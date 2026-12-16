@@ -1,3 +1,4 @@
+import { DeleteObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3"
 import sharp from "sharp"
 import { vi, type Mock } from "vitest"
 
@@ -23,6 +24,16 @@ export const mockedAdminR2Send = () =>
     (command: { input: { Key: string; ContentType?: string } }) => Promise<unknown>
   >
 
+const adminObjectKeys = (kind: typeof PutObjectCommand | typeof DeleteObjectCommand) =>
+  mockedAdminR2Send().mock.calls.flatMap(([command]) =>
+    command instanceof kind ? [command.input.Key] : [],
+  )
+
+// Clés écrites et supprimées dans le bucket admin, relues sur le mock de `adminR2.send`.
+export const uploadedKeys = () => adminObjectKeys(PutObjectCommand)
+
+export const deletedKeys = () => adminObjectKeys(DeleteObjectCommand)
+
 export const coverTarget = (id: string) =>
   ({ kind: "record", entity: "project", id, slot: "cover" }) as const satisfies UploadTarget
 
@@ -36,7 +47,7 @@ export const coverOf = async (slug: string) =>
   (await prisma.project.findUniqueOrThrow({ where: { slug } })).coverFilename
 
 // Image carrée de `size` px : 8 par défaut, sous le seuil d'un logo.
-export const imageOf = (format: "png" | "jpeg" | "webp", size = 8): Promise<Bytes> =>
+export const imageOf = (format: "png" | "jpeg" | "webp" | "gif", size = 8): Promise<Bytes> =>
   sharp({ create: { width: size, height: size, channels: 3, background: "#336699" } })
     [format]()
     .toBuffer()
