@@ -147,7 +147,7 @@ function reportErrorMessage(error: ActivityReportError | ReportSectionError): st
     case "not_found":
       return notFoundMessage("missions", "mission or report")
     case "opportunity_not_accepted":
-      return "This opportunity is not accepted, so it has no reports. Set its status to ACCEPTEE with crm_update, then call the tool again."
+      return "This opportunity is not a freelance mission (status ACCEPTEE and contract FREELANCE), so it has no reports. If it is one, fix its status or its contract with crm_update, then call the tool again."
     case "month_taken":
       return "A report already exists for this month on this mission. List them with missions_query (entity activity-report), then update that one."
     case "phase_not_in_mission":

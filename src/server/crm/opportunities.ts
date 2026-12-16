@@ -3,6 +3,7 @@ import "server-only"
 import type { Prisma } from "@/generated/prisma/client"
 import { isEsn } from "@/lib/crm/companies"
 import { exceedsDaysPerWeek, isClientIntermediary } from "@/lib/crm/opportunities"
+import { MISSION_OPPORTUNITY_WHERE } from "@/lib/missions/missions"
 import { opportunityIdSchema, type CompanyId, type OpportunityId, type PersonId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
@@ -167,11 +168,11 @@ export async function updateOpportunity(
         if (!stored) return fail({ code: "not_found" })
 
         // Lu sous le verrou de l'opportunité : une phase ou un CRA en cours de création attend ce verrou et se voit ici.
-        if (
-          fields.status !== undefined &&
-          fields.status !== "ACCEPTEE" &&
-          (await hasMissionData(tx, id))
-        ) {
+        // Quitter le statut accepté ou le contrat freelance sortirait ses phases, CRA et chantiers du suivi.
+        const leavesMission =
+          (fields.status !== undefined && fields.status !== MISSION_OPPORTUNITY_WHERE.status) ||
+          (fields.contract !== undefined && fields.contract !== MISSION_OPPORTUNITY_WHERE.contract)
+        if (leavesMission && (await hasMissionData(tx, id))) {
           return fail({ code: "has_mission_data" })
         }
 

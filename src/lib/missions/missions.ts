@@ -2,7 +2,7 @@ import { tz } from "@date-fns/tz"
 import { addMonths, subDays } from "date-fns"
 import type { Route } from "next"
 
-import type { OpportunityStatus } from "@/generated/prisma/client"
+import type { ContractStatus, OpportunityStatus, Prisma } from "@/generated/prisma/client"
 import { missionPagePath } from "@/lib/admin/routes"
 import { companyIdSchema, opportunityIdSchema, type CompanyId } from "@/lib/ids"
 
@@ -13,6 +13,22 @@ export interface MissionTimeline {
   readonly startMonth: Date | null
   readonly durationMonths: number | null
   readonly phases: readonly PhasePeriod[]
+}
+
+// Le suivi ne porte que le freelance : un CDI, un stage ou une alternance acceptés restent des opportunités du CRM.
+export const MISSION_OPPORTUNITY_WHERE = {
+  status: "ACCEPTEE",
+  contract: "FREELANCE",
+} as const satisfies Prisma.OpportunityWhereInput
+
+export function isMissionOpportunity(opportunity: {
+  readonly status: OpportunityStatus
+  readonly contract: ContractStatus | null
+}): boolean {
+  return (
+    opportunity.status === MISSION_OPPORTUNITY_WHERE.status &&
+    opportunity.contract === MISSION_OPPORTUNITY_WHERE.contract
+  )
 }
 
 // Mois civils lus en UTC, comme la colonne `@db.Date` de `startMonth`.
@@ -82,13 +98,14 @@ export const MISSION_LINK_LABEL = "Suivi de mission"
 interface MissionLinkSource extends OpportunityParties {
   readonly id: string
   readonly status: OpportunityStatus
+  readonly contract: ContractStatus | null
 }
 
-// Seule une opportunité acceptée, avec un client ou un intermédiaire, se range dans le suivi, sous cette entreprise.
+// Seule une mission avec un client ou un intermédiaire se range dans le suivi, sous cette entreprise.
 export function missionTrackingCompanyIdOf(
-  opportunity: Pick<MissionLinkSource, "status" | "clientId" | "intermediaryId">,
+  opportunity: Pick<MissionLinkSource, "status" | "contract" | "clientId" | "intermediaryId">,
 ): string | null {
-  return opportunity.status === "ACCEPTEE" ? missionClientIdOf(opportunity) : null
+  return isMissionOpportunity(opportunity) ? missionClientIdOf(opportunity) : null
 }
 
 // La page de suivi de l'opportunité, ouverte sur sa mission.

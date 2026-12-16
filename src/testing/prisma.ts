@@ -150,7 +150,7 @@ export async function seedOpportunity(data: Partial<Prisma.OpportunityUncheckedC
 
 export const seedAcceptedOpportunity = (
   data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},
-) => seedOpportunity({ status: "ACCEPTEE", ...data })
+) => seedOpportunity({ status: "ACCEPTEE", contract: "FREELANCE", ...data })
 
 export async function seedContractDocument(
   companyId: CompanyId,

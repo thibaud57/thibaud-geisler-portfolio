@@ -2,6 +2,7 @@ import "server-only"
 
 import type { Prisma } from "@/generated/prisma/client"
 import type { OpportunityId } from "@/lib/ids"
+import { MISSION_OPPORTUNITY_WHERE } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 
 export interface MissionJobFacts {
@@ -14,7 +15,7 @@ export async function findMissionJobFacts(
   db: Prisma.TransactionClient = prisma,
 ): Promise<MissionJobFacts | null> {
   const opportunity = await db.opportunity.findFirst({
-    where: { id: opportunityId, status: "ACCEPTEE" },
+    where: { id: opportunityId, ...MISSION_OPPORTUNITY_WHERE },
     select: { id: true },
   })
   return opportunity === null ? null : { opportunityId }

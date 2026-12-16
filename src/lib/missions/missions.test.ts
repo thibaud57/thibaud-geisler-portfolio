@@ -94,6 +94,7 @@ describe("missionHrefOf", () => {
   const accepted = {
     id: "opp",
     status: "ACCEPTEE",
+    contract: "FREELANCE",
     clientId: "client",
     intermediaryId: "esn",
   } as const
@@ -115,6 +116,15 @@ describe("missionHrefOf", () => {
 
     expect(href).toBeNull()
   })
+
+  it.each(["CDI", "STAGE", "ALTERNANCE", null] as const)(
+    "gives no link to an accepted opportunity under the %s contract",
+    (contract) => {
+      const href = missionHrefOf({ ...accepted, contract })
+
+      expect(href).toBeNull()
+    },
+  )
 
   it("gives no link to an accepted opportunity without client or intermediary", () => {
     const href = missionHrefOf({ ...accepted, clientId: null, intermediaryId: null })

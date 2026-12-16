@@ -161,7 +161,7 @@ function workstreamErrorMessage(error: WorkstreamUpdateError): string {
     case "not_found":
       return notFoundMessage("missions", "workstream")
     case "opportunity_not_accepted":
-      return "This opportunity is not accepted, so it has no workstreams. Set its status to ACCEPTEE with crm_update, then call the tool again."
+      return "This opportunity is not a freelance mission (status ACCEPTEE and contract FREELANCE), so it has no workstreams. If it is one, fix its status or its contract with crm_update, then call the tool again."
     case "stale":
       return "The workstream changed in the meantime. Call missions_fetch to read it, then call the tool again."
     case "no_details":
