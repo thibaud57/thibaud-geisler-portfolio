@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.14.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.14.0...v2.14.1) (2026-12-16)
+
+
+### Bug Fixes
+
+* **missions:** seule une opportunité acceptée en contrat freelance est une mission, un CDI accepté reste au CRM et le contrat d'une mission qui porte des données ne change plus ([#350](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/350)) ([2829e7a](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/2829e7af7a28194394748457eb36d2ccdb4b5a90))
+
 ## [2.14.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.13.2...v2.14.0) (2026-12-16)
 
 
