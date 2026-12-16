@@ -101,8 +101,8 @@ await play(
         insert into freelance."Company" (id, slug, name, types, sectors, "updatedAt")
           values ('${ids.client}', '${prefix}-acme', '${names.client}', '{CLIENT_FINAL}', '{}', now()),
                  ('${ids.esn}', '${prefix}-globex', '${names.esn}', '{ESN_RECRUTEMENT}', '{}', now());
-        insert into freelance."Opportunity" (id, title, status, "clientId", "intermediaryId", "updatedAt")
-          values ('${ids.opportunity}', '${names.opportunity}', 'ACCEPTEE', '${ids.client}', '${ids.esn}', now());
+        insert into freelance."Opportunity" (id, title, status, contract, "clientId", "intermediaryId", "updatedAt")
+          values ('${ids.opportunity}', '${names.opportunity}', 'ACCEPTEE', 'FREELANCE', '${ids.client}', '${ids.esn}', now());
         insert into freelance."MissionPhase" (id, label, "startDate", "endDate", "dailyRate", "soldDays", "opportunityId", "contractorId", "updatedAt")
           values ('${prefix}-phase', '${names.phase}', '${isoDay(dayFromNow(-100))}', '${isoDay(dayFromNow(30))}', 600, 60,
                   '${ids.opportunity}', '${ids.esn}', now());

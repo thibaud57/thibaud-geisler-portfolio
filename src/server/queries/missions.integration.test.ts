@@ -91,6 +91,21 @@ describe("findActiveClientsForAdmin", () => {
     expect(clients.map((client) => client.id)).toEqual([initech])
   })
 
+  it("ignores an accepted opportunity under another contract than freelance", async () => {
+    const initech = await seedInitech()
+    const acme = await seedAcme()
+    await seedAcceptedOpportunity({
+      clientId: acme,
+      contract: "CDI",
+      startMonth: isoDayToDate("2027-01-01"),
+    })
+    await seedAcceptedOpportunity({ clientId: initech, startMonth: isoDayToDate("2027-01-01") })
+
+    const clients = await findActiveClientsForAdmin(NOW)
+
+    expect(clients.map((client) => client.id)).toEqual([initech])
+  })
+
   it("counts the intermediary as client of a mission without client", async () => {
     const globex = await seedGlobex()
     await seedAcceptedOpportunity({

@@ -30,6 +30,7 @@ import {
 import type { HomeMission } from "@/lib/missions/home"
 import {
   isMissionOngoing,
+  MISSION_OPPORTUNITY_WHERE,
   missionClientIdOf,
   missionClientOf,
   missionTrackingCompanyIdOf,
@@ -385,7 +386,7 @@ const toClientMission = (
 
 // Une opportunité acceptée sans client ni intermédiaire n'a pas de client de mission : elle ne compte pour aucun client actif.
 const missionWithClientWhere = {
-  status: "ACCEPTEE",
+  ...MISSION_OPPORTUNITY_WHERE,
   OR: [{ clientId: { not: null } }, { intermediaryId: { not: null } }],
 } satisfies Prisma.OpportunityWhereInput
 
@@ -445,7 +446,7 @@ export function findClientMissionsForAdmin(
 ): Promise<ClientMission[]> {
   return readMissions(
     {
-      status: "ACCEPTEE",
+      ...MISSION_OPPORTUNITY_WHERE,
       OR: [{ clientId: companyId }, { clientId: null, intermediaryId: companyId }],
     },
     [{ startMonth: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
@@ -685,6 +686,7 @@ export async function findContractDocumentForAdmin(id: ContractDocumentId): Prom
 const opportunityPartiesSelect = {
   id: true,
   status: true,
+  contract: true,
   clientId: true,
   intermediaryId: true,
 } as const
@@ -768,7 +770,7 @@ async function readRecordParents(entity: MissionEntity, id: string): Promise<Rec
   }
 }
 
-// `null` : fiche absente, ou opportunité sans page de suivi (non acceptée, sans client ni intermédiaire). Une phase n'a pas d'adresse : on ouvre sa mission.
+// `null` : fiche absente, ou opportunité sans page de suivi (pas une mission, ou sans client ni intermédiaire). Une phase n'a pas d'adresse : on ouvre sa mission.
 export async function findMissionRecordLocation(
   entity: MissionEntity,
   id: string,

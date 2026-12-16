@@ -98,7 +98,7 @@ function phaseErrorMessage(error: MissionPhaseWriteError): string {
     case "not_found":
       return notFoundMessage("missions", "mission or phase")
     case "opportunity_not_accepted":
-      return "This opportunity is not accepted, so it has no phases. Set its status to ACCEPTEE with crm_update, then call the tool again."
+      return "This opportunity is not a freelance mission (status ACCEPTEE and contract FREELANCE), so it has no phases. If it is one, fix its status or its contract with crm_update, then call the tool again."
     case "contractor_not_found":
       return "No company has this contractorId. Call crm_search with the entity company to find the right id, then call the tool again."
     case "document_not_found":
