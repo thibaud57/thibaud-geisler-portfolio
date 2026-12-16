@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "jobs-missions"
 goal: "Lancer depuis l'en-tête de mission les jobs de revue du matin, de clôture du soir et de CRA de la semaine, exécutés par agent-os sur les commandes des skills freelance, un seul run à la fois par mission."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
