@@ -1,6 +1,9 @@
 import { z } from "zod"
 
+import { CompanyToolKind } from "@/generated/prisma/browser"
 import { companyToolIdSchema } from "@/lib/ids"
+
+export const COMPANY_TOOL_KINDS = Object.values(CompanyToolKind)
 
 export const DUPLICATE_TOOL_MESSAGE = "Cet outil figure déjà dans la liste"
 
@@ -10,6 +13,7 @@ export const companyToolsInputSchema = z.object({
       z.object({
         id: companyToolIdSchema.optional(),
         name: z.string().trim().min(1, "Le nom de l'outil est requis"),
+        kind: z.enum(CompanyToolKind),
       }),
     )
     .superRefine((tools, ctx) => {

@@ -479,11 +479,12 @@ describe("updateCompany", () => {
   })
 })
 
-function withTools(tools: [id: string, name: string][]): FormData {
+function withTools(tools: [id: string, name: string, kind: string][]): FormData {
   const data = buildFormData()
-  for (const [id, name] of tools) {
+  for (const [id, name, kind] of tools) {
     data.append("toolIds", id)
     data.append("toolNames", name)
+    data.append("toolKinds", kind)
   }
   return data
 }
@@ -494,13 +495,16 @@ describe("company tools", () => {
       "c1",
       initialCompanyFormState,
       withTools([
-        ["t1", "Timesheet"],
-        ["", "Présence"],
+        ["t1", "Timesheet", "TEMPS"],
+        ["", "Calendrier", "PRESENCE"],
       ]),
     )
 
     expect(setCompanyTools).toHaveBeenCalledWith("c1", {
-      tools: [{ id: "t1", name: "Timesheet" }, { name: "Présence" }],
+      tools: [
+        { id: "t1", name: "Timesheet", kind: "TEMPS" },
+        { name: "Calendrier", kind: "PRESENCE" },
+      ],
     })
     expect(vi.mocked(updateCompanyRecord).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(setCompanyTools).mock.invocationCallOrder[0] ?? 0,
@@ -508,9 +512,11 @@ describe("company tools", () => {
   })
 
   it("writes the tools of a company just created under its new id", async () => {
-    await createCompany(initialCompanyFormState, withTools([["", "Timesheet"]]))
+    await createCompany(initialCompanyFormState, withTools([["", "Timesheet", "TEMPS"]]))
 
-    expect(setCompanyTools).toHaveBeenCalledWith("c1", { tools: [{ name: "Timesheet" }] })
+    expect(setCompanyTools).toHaveBeenCalledWith("c1", {
+      tools: [{ name: "Timesheet", kind: "TEMPS" }],
+    })
   })
 
   it("refuses the whole save on a duplicate tool, without writing the company", async () => {
@@ -518,8 +524,8 @@ describe("company tools", () => {
       "c1",
       initialCompanyFormState,
       withTools([
-        ["", "Timesheet"],
-        ["", "timesheet"],
+        ["", "Timesheet", "TEMPS"],
+        ["", "timesheet", "TEMPS"],
       ]),
     )
 
@@ -534,7 +540,7 @@ describe("company tools", () => {
     const state = await updateCompany(
       "c1",
       initialCompanyFormState,
-      withTools([["t1", "Timesheet"]]),
+      withTools([["t1", "Timesheet", "TEMPS"]]),
     )
 
     expect(state.errors.tools).toBeDefined()

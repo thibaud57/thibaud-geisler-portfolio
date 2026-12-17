@@ -24,7 +24,7 @@ export async function setCompanyTools(
     })
     const storedNames = new Map(stored.map((tool) => [tool.id, tool.name]))
     const kept = input.tools.flatMap((tool, position) =>
-      tool.id === undefined ? [] : [{ id: tool.id, name: tool.name, position }],
+      tool.id === undefined ? [] : [{ id: tool.id, name: tool.name, kind: tool.kind, position }],
     )
     if (kept.some((tool) => !storedNames.has(tool.id))) return fail({ code: "tool_not_found" })
 
@@ -39,12 +39,12 @@ export async function setCompanyTools(
     for (const tool of kept) {
       await tx.companyTool.update({
         where: { id: tool.id },
-        data: { name: tool.name, position: tool.position },
+        data: { name: tool.name, kind: tool.kind, position: tool.position },
       })
     }
 
     const created = input.tools.flatMap((tool, position) =>
-      tool.id === undefined ? [{ companyId, name: tool.name, position }] : [],
+      tool.id === undefined ? [{ companyId, name: tool.name, kind: tool.kind, position }] : [],
     )
     await tx.companyTool.createMany({ data: created })
     return ok(true)

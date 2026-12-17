@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { companyIdSchema } from "@/lib/ids"
+import { companyIdSchema, companyToolIdSchema } from "@/lib/ids"
 import {
   prisma,
   resetDatabase,
@@ -26,7 +26,10 @@ describe("setCompanyTools", () => {
     const companyId = await seedCompanyId()
 
     const result = await setCompanyTools(companyId, {
-      tools: [{ name: "Timesheet" }, { name: "Jira" }],
+      tools: [
+        { name: "Timesheet", kind: "TEMPS" },
+        { name: "Jira", kind: "AUTRE" },
+      ],
     })
 
     expect(result).toEqual({ ok: true, value: true })
@@ -40,9 +43,28 @@ describe("setCompanyTools", () => {
     const companyId = await seedCompanyId()
     const toolId = await seedCompanyTool(companyId, "Timesheet", 0)
 
-    await setCompanyTools(companyId, { tools: [{ id: toolId, name: "Kimai" }] })
+    await setCompanyTools(companyId, { tools: [{ id: toolId, name: "Kimai", kind: "AUTRE" }] })
 
     expect(await storedTools(companyId)).toMatchObject([{ id: toolId, name: "Kimai", position: 0 }])
+  })
+
+  it("writes the kind of a created and an updated tool", async () => {
+    const companyId = await seedCompanyId()
+    await setCompanyTools(companyId, {
+      tools: [{ name: "Calendrier d'équipe", kind: "PRESENCE" }],
+    })
+    const [created] = await storedTools(companyId)
+
+    await setCompanyTools(companyId, {
+      tools: [
+        { id: companyToolIdSchema.parse(created?.id), name: "Calendrier d'équipe", kind: "TEMPS" },
+      ],
+    })
+
+    expect(created).toMatchObject({ kind: "PRESENCE" })
+    expect(await storedTools(companyId)).toMatchObject([
+      { id: created?.id, name: "Calendrier d'équipe", position: 0, kind: "TEMPS" },
+    ])
   })
 
   it("swaps the names of two tools", async () => {
@@ -52,8 +74,8 @@ describe("setCompanyTools", () => {
 
     const result = await setCompanyTools(companyId, {
       tools: [
-        { id: timesheet, name: "Jira" },
-        { id: jira, name: "Timesheet" },
+        { id: timesheet, name: "Jira", kind: "AUTRE" },
+        { id: jira, name: "Timesheet", kind: "AUTRE" },
       ],
     })
 
@@ -85,7 +107,9 @@ describe("setCompanyTools", () => {
     const other = await seedCompany({ slug: "globex", name: "Globex" })
     const foreignTool = await seedCompanyTool(other.id, "Jira", 0)
 
-    const result = await setCompanyTools(companyId, { tools: [{ id: foreignTool, name: "Jira" }] })
+    const result = await setCompanyTools(companyId, {
+      tools: [{ id: foreignTool, name: "Jira", kind: "AUTRE" }],
+    })
 
     expect(result).toEqual({ ok: false, error: { code: "tool_not_found" } })
     expect(await storedTools(other.id)).toHaveLength(1)
@@ -94,7 +118,7 @@ describe("setCompanyTools", () => {
   it("refuses an unknown company", async () => {
     const missing = companyIdSchema.parse("0198a000-0000-7000-8000-000000000000")
 
-    const result = await setCompanyTools(missing, { tools: [{ name: "Jira" }] })
+    const result = await setCompanyTools(missing, { tools: [{ name: "Jira", kind: "AUTRE" }] })
 
     expect(result).toEqual({ ok: false, error: { code: "company_not_found" } })
   })

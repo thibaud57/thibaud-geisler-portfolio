@@ -103,6 +103,11 @@ const companyInteractionSelect = {
   opportunitiesAsClient: { select: interactionOpportunitySelect },
 } satisfies Prisma.CompanySelect
 
+const companyToolSelect = {
+  select: { id: true, name: true, kind: true },
+  orderBy: { position: "asc" },
+} as const satisfies Prisma.Company$toolsArgs
+
 // Les actions sorties d'À faire (premier contact) et les calls planifiés (RDV planifié) partagent une seule sélection, que `toAdminCompany` sépare en mémoire.
 function companyListIncludeAt(now: Date) {
   return {
@@ -112,6 +117,7 @@ function companyListIncludeAt(now: Date) {
       orderBy: { updatedAt: "desc" },
     },
     opportunitiesAsClient: { select: companyOpportunitySelect, orderBy: { updatedAt: "desc" } },
+    tools: companyToolSelect,
     // Chargé seulement pour calculer `worked` et la dernière interaction dans `toAdminCompany`, jamais renvoyé.
     clientMetas: clientProjectSelect,
     // Toutes les personnes : le premier contact compte aussi celles sans lead. isProspect et `leads` filtrent sur lead dans toAdminCompany.
@@ -311,7 +317,7 @@ export async function findCompanyByIdForAdmin(id: string) {
     where: { id },
     include: {
       ...adminCompanyInclude,
-      tools: { select: { id: true, name: true }, orderBy: { position: "asc" } },
+      tools: companyToolSelect,
     },
   })
   return (

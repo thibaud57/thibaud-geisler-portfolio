@@ -1,6 +1,6 @@
 import { onTestFinished, vi } from "vitest"
 
-import type { InterviewSide, Prisma } from "@/generated/prisma/client"
+import type { CompanyToolKind, InterviewSide, Prisma } from "@/generated/prisma/client"
 import {
   companyVersion,
   contactVersion,
@@ -269,8 +269,9 @@ export async function seedCompanyTool(
   companyId: string,
   name: string,
   position = 0,
+  kind: CompanyToolKind = "AUTRE",
 ): Promise<CompanyToolId> {
-  const row = await prisma.companyTool.create({ data: { companyId, name, position } })
+  const row = await prisma.companyTool.create({ data: { companyId, name, position, kind } })
   return companyToolIdSchema.parse(row.id)
 }
 

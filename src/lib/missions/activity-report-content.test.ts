@@ -411,8 +411,18 @@ describe("prefillActivityReportContent", () => {
 })
 
 describe("reportToolRows", () => {
-  const timesheet = { id: "tool-timesheet", name: "Timesheet", companyName: "Acme" }
-  const presence = { id: "tool-presence", name: "Présence", companyName: "Acme" }
+  const timesheet = {
+    id: "tool-timesheet",
+    name: "Timesheet",
+    kind: "TEMPS",
+    companyName: "Acme",
+  } as const
+  const presence = {
+    id: "tool-presence",
+    name: "Présence",
+    kind: "PRESENCE",
+    companyName: "Acme",
+  } as const
   const document = {
     id: "document-1",
     toolId: "tool-timesheet",
@@ -434,11 +444,12 @@ describe("reportToolRows", () => {
         label: "Timesheet",
         documentId: "document-1",
         toolId: "tool-timesheet",
+        toolKind: "TEMPS",
         fileKey: "key-1",
         fileName: "timesheet.png",
         size: 1200,
       },
-      { kind: "missing", label: "Présence", toolId: "tool-presence" },
+      { kind: "missing", label: "Présence", toolId: "tool-presence", toolKind: "PRESENCE" },
     ])
     expect(sent.map((row) => row.kind)).toEqual(["deposited"])
   })
@@ -454,12 +465,18 @@ describe("reportToolRows", () => {
         label: "Ancien outil",
         documentId: "document-2",
         toolId: null,
+        toolKind: null,
       }),
     ])
   })
 
   it("suffixes homonymous tools with their company", () => {
-    const globex = { id: "tool-globex", name: "Timesheet", companyName: "Globex" }
+    const globex = {
+      id: "tool-globex",
+      name: "Timesheet",
+      kind: "TEMPS",
+      companyName: "Globex",
+    } as const
 
     const rows = reportToolRows({ expectedTools: [timesheet, globex], documents: [], sent: false })
 
@@ -468,7 +485,12 @@ describe("reportToolRows", () => {
 })
 
 describe("depositedToolRows", () => {
-  const timesheet = { id: "tool-timesheet", name: "Timesheet", companyName: "Acme" }
+  const timesheet = {
+    id: "tool-timesheet",
+    name: "Timesheet",
+    kind: "TEMPS",
+    companyName: "Acme",
+  } as const
   const document = {
     id: "document-1",
     toolId: "tool-timesheet",
@@ -493,7 +515,9 @@ describe("depositedToolRows", () => {
 describe("reportRowsOf", () => {
   it("flags missing tools while the report is a draft only", () => {
     const report = {
-      expectedTools: [{ id: "tool-presence", name: "Présence", companyName: "Acme" }],
+      expectedTools: [
+        { id: "tool-presence", name: "Présence", kind: "PRESENCE", companyName: "Acme" } as const,
+      ],
       documents: [],
     }
 

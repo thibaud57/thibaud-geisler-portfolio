@@ -1,3 +1,20 @@
+import { CalendarCheck, Clock, FileText } from "lucide-react"
+
+import type { CompanyToolKind } from "@/generated/prisma/client"
+import type { IconComponent } from "@/lib/icons"
+
+export const COMPANY_TOOL_KIND_LABELS: Record<CompanyToolKind, string> = {
+  PRESENCE: "Présence",
+  TEMPS: "Temps",
+  AUTRE: "Autre",
+}
+
+export const COMPANY_TOOL_KIND_ICONS: Record<CompanyToolKind, IconComponent> = {
+  PRESENCE: CalendarCheck,
+  TEMPS: Clock,
+  AUTRE: FileText,
+}
+
 export const ACTIVITY_REPORT_FIELD_LABELS = {
   month: "Mois",
   phaseId: "Phase",

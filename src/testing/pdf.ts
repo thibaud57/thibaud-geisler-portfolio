@@ -11,13 +11,20 @@ import {
 } from "@cantoo/pdf-lib"
 import sharp from "sharp"
 
-const square = (channels: 3 | 4) =>
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+const CAPTURE: Size = { width: 120, height: 80 }
+
+const square = (channels: 3 | 4, { width, height }: Size = CAPTURE) =>
   sharp({
-    create: { width: 120, height: 80, channels, background: { r: 30, g: 90, b: 160 } },
+    create: { width, height, channels, background: { r: 30, g: 90, b: 160 } },
   })
 
-export async function fixturePng(): Promise<Uint8Array> {
-  return new Uint8Array(await square(3).png().toBuffer())
+export async function fixturePng(size: Size = CAPTURE): Promise<Uint8Array> {
+  return new Uint8Array(await square(3, size).png().toBuffer())
 }
 
 export async function fixtureJpeg(): Promise<Uint8Array> {
@@ -59,8 +66,13 @@ export async function pdfPageTexts(bytes: Uint8Array): Promise<string[]> {
 
 /** Noms PostScript des polices déclarées par les pages (préfixe de sous-ensemble compris). */
 export async function pdfFontNames(bytes: Uint8Array): Promise<string[]> {
+  return [...new Set((await pdfPageFontNames(bytes)).flat())]
+}
+
+/** Noms PostScript des polices déclarées par chaque page. */
+export async function pdfPageFontNames(bytes: Uint8Array): Promise<string[][]> {
   const document = await PDFDocument.load(bytes)
-  const names = document.getPages().flatMap((page) => {
+  return document.getPages().map((page) => {
     const fonts = page.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict)
     return (fonts?.values() ?? []).flatMap((font) => {
       const baseFont = document.context
@@ -69,5 +81,19 @@ export async function pdfFontNames(bytes: Uint8Array): Promise<string[]> {
       return baseFont ? [baseFont.decodeText()] : []
     })
   })
-  return [...new Set(names)]
+}
+
+/** Nombre d'images (XObject `Image`) posées sur chaque page. */
+export async function pdfPageImageCounts(bytes: Uint8Array): Promise<number[]> {
+  const document = await PDFDocument.load(bytes)
+  return document.getPages().map((page) => {
+    const xObjects = page.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict)
+    return (xObjects?.values() ?? []).filter((entry) => {
+      const object = document.context.lookup(entry)
+      return (
+        object instanceof PDFStream &&
+        object.dict.lookupMaybe(PDFName.of("Subtype"), PDFName) === PDFName.of("Image")
+      )
+    }).length
+  })
 }

@@ -198,7 +198,7 @@ describe("findClientMissionsForAdmin", () => {
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
     const phaseId = await seedMissionPhase(opportunityId, globex)
-    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1, "TEMPS")
     const portal = await seedCompanyTool(globex, "Portail", 1)
     const reportId = await seedActivityReport(opportunityId, phaseId)
     await seedActivityReportDocument(reportId, timesheet, { toolName: "Timesheet" })
@@ -207,8 +207,8 @@ describe("findClientMissionsForAdmin", () => {
 
     const report = only(mission.activityReports)
     expect(report.expectedTools).toEqual([
-      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
-      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+      { id: timesheet, name: "Timesheet", kind: "TEMPS", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", kind: "AUTRE", companyId: globex, companyName: "Globex" },
     ])
     expect(report.documents).toMatchObject([{ toolId: timesheet, toolName: "Timesheet" }])
     expect(missingTools(report.expectedTools, report.documents).map((tool) => tool.id)).toEqual([
@@ -230,15 +230,15 @@ describe("findClientMissionsForAdmin", () => {
       endDate: isoDayToDate("2027-02-28"),
     })
     const portal = await seedCompanyTool(globex, "Portail", 1)
-    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1, "TEMPS")
     await seedCompanyTool(initech, "Autre", 1)
 
     const mission = only(await findClientMissionsForAdmin(acme, NOW))
 
     expect(mission.activityReports).toEqual([])
     expect(mission.expectedTools).toEqual([
-      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
-      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+      { id: timesheet, name: "Timesheet", kind: "TEMPS", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", kind: "AUTRE", companyId: globex, companyName: "Globex" },
     ])
   })
 

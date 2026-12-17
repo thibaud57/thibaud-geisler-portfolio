@@ -677,15 +677,25 @@ model ActivityReport {
 
 // Outil de suivi d'activité imposé par une entreprise : le CRA y est aussi déposé.
 model CompanyTool {
-  id       String @id @default(uuid(7))
+  id       String          @id @default(uuid(7))
   name     String
   position Int
+  kind     CompanyToolKind @default(AUTRE)
 
   companyId String
   company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   documents ActivityReportDocument[]
 
   @@unique([companyId, name])
+  @@schema("freelance")
+}
+
+// Rôle du relevé dans le PDF du CRA : présence et temps dans le corps, le reste en annexe.
+enum CompanyToolKind {
+  PRESENCE
+  TEMPS
+  AUTRE
+
   @@schema("freelance")
 }
 

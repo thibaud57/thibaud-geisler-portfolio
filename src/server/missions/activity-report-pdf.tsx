@@ -7,6 +7,8 @@ import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFImage } from "@c
 import {
   Document,
   Font,
+  // Renommé : la règle alt-text de Next vise tout composant `Image`, celui-ci produit un XObject PDF sans texte alternatif.
+  Image as PdfImage,
   Link,
   Page,
   renderToBuffer,
@@ -16,6 +18,7 @@ import {
 } from "@react-pdf/renderer"
 import sharp from "sharp"
 
+import type { CompanyToolKind } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import { extensionIn } from "@/lib/file-types"
 import type { ActivityReportId } from "@/lib/ids"
@@ -28,7 +31,11 @@ import {
   type MissionDocumentExtension,
 } from "@/lib/missions/document-files"
 import {
+  bodySectionOf,
   markdownToPdfBlocks,
+  PRESENCE_HEADING,
+  splitAtPresenceEnd,
+  type BodySection,
   type PdfBlock,
   type PdfInline,
 } from "@/lib/missions/activity-report-pdf-blocks"
@@ -39,8 +46,10 @@ import { getAssetObject } from "@/server/assets/buckets"
 
 const log = logger.child({ route: "/admin/api/activity-reports/[id]/pdf" })
 
+// `kind` : type courant de l'outil, null pour un outil retiré.
 interface ReadableAttachment {
   readonly label: string
+  readonly kind: CompanyToolKind | null
   readonly extension: MissionDocumentExtension
   readonly bytes: Uint8Array
 }
@@ -48,6 +57,7 @@ interface ReadableAttachment {
 // La clé porte l'extension prouvée au dépôt : une autre est une incohérence, rendue en page d'avertissement sans lire l'objet.
 interface UnreadableAttachment {
   readonly label: string
+  readonly kind: CompanyToolKind | null
   readonly extension: null
 }
 
@@ -112,7 +122,13 @@ export async function loadActivityReportPdfData(
         },
       },
       orderBy: { position: "asc" },
-      select: { id: true, name: true, companyId: true, company: { select: { name: true } } },
+      select: {
+        id: true,
+        name: true,
+        kind: true,
+        companyId: true,
+        company: { select: { name: true } },
+      },
     }),
     prisma.company.findFirstOrThrow({
       where: { types: { has: "MA_SOCIETE" } },
@@ -125,6 +141,7 @@ export async function loadActivityReportPdfData(
     expectedToolsFor(tools, missionClientId, [report.phase.contractorId]).map((tool) => ({
       id: tool.id,
       name: tool.name,
+      kind: tool.kind,
       companyName: tool.company.name,
     })),
     report.documents,
@@ -132,8 +149,9 @@ export async function loadActivityReportPdfData(
   const attachments = await Promise.all(
     deposited.map(async ({ row }): Promise<PdfAttachment> => {
       const extension = extensionIn(MISSION_DOCUMENT_EXTENSIONS, row.fileKey)
-      if (extension === null) return { label: row.label, extension }
-      return { label: row.label, extension, bytes: await readObject(row.fileKey) }
+      const base = { label: row.label, kind: row.toolKind }
+      if (extension === null) return { ...base, extension }
+      return { ...base, extension, bytes: await readObject(row.fileKey) }
     }),
   )
 
@@ -200,6 +218,9 @@ const styles = StyleSheet.create({
   bold: { fontWeight: SEMI_BOLD },
   italic: { fontStyle: "italic" },
   link: { color: PALETTE.link, textDecoration: "underline" },
+  capture: { marginBottom: 10 },
+  captureLabel: { fontSize: 9, color: PALETTE.muted, marginBottom: 4 },
+  captureImage: { borderWidth: 1, borderColor: PALETTE.border },
 })
 
 // `Font.register` est global : une seule déclaration par process.
@@ -286,7 +307,85 @@ function Block({ block }: { block: PdfBlock }) {
   }
 }
 
-function ReportDocument({ data }: { data: ActivityReportPdfData }) {
+// Capture du corps, décodée et à sa taille de rendu.
+interface BodyCapture {
+  readonly label: string
+  readonly data: Buffer
+  readonly format: "png" | "jpg"
+  readonly width: number
+  readonly height: number
+}
+
+interface BodyCaptures {
+  readonly presence: readonly BodyCapture[]
+  readonly temps: readonly BodyCapture[]
+}
+
+const TIME_SPENT_HEADING = "Temps passé"
+
+// Une capture ne se coupe jamais entre deux pages : trop haute, elle passe entière à la suivante.
+function Capture({ capture }: { capture: BodyCapture }) {
+  return (
+    <View style={styles.capture} wrap={false}>
+      <Text style={styles.captureLabel}>{capture.label}</Text>
+      <PdfImage
+        src={{ data: capture.data, format: capture.format }}
+        style={[styles.captureImage, { width: capture.width, height: capture.height }]}
+      />
+    </View>
+  )
+}
+
+// Un titre posé par le PDF suit sa première capture à la page suivante : `minPresenceAhead` ne réserve que 48 pt derrière lui.
+function CaptureSection({
+  heading,
+  captures,
+}: {
+  heading: string | null
+  captures: readonly BodyCapture[]
+}) {
+  const [first, ...rest] = captures
+  if (first === undefined) return null
+  return (
+    <>
+      <View wrap={false}>
+        {heading === null ? null : <Block block={{ kind: "heading", level: 1, text: heading }} />}
+        <Capture capture={first} />
+      </View>
+      {rest.map((capture, index) => (
+        <Capture key={index} capture={capture} />
+      ))}
+    </>
+  )
+}
+
+function ReportBody({ content, captures }: { content: string | null; captures: BodyCaptures }) {
+  const { before, after, hasPresence } = splitAtPresenceEnd(markdownToPdfBlocks(content ?? ""))
+  return (
+    <>
+      {before.map((block, index) => (
+        <Block key={`before-${index}`} block={block} />
+      ))}
+      {/* Sans section « Présence » dans le contenu, les captures de présence ouvrent le corps sous leur propre titre. */}
+      <CaptureSection
+        heading={hasPresence ? null : PRESENCE_HEADING}
+        captures={captures.presence}
+      />
+      <CaptureSection heading={TIME_SPENT_HEADING} captures={captures.temps} />
+      {after.map((block, index) => (
+        <Block key={`after-${index}`} block={block} />
+      ))}
+    </>
+  )
+}
+
+function ReportDocument({
+  data,
+  captures,
+}: {
+  data: ActivityReportPdfData
+  captures: BodyCaptures
+}) {
   const facts = [
     ["Client", data.clientName],
     ["Mission", data.missionTitle],
@@ -308,15 +407,102 @@ function ReportDocument({ data }: { data: ActivityReportPdfData }) {
             </View>
           ))}
         </View>
-        {markdownToPdfBlocks(data.content ?? "").map((block, index) => (
-          <Block key={index} block={block} />
-        ))}
+        <ReportBody content={data.content} captures={captures} />
       </Page>
     </Document>
   )
 }
 
 const A4 = { width: 595.28, height: 841.89 } as const
+// Largeur du texte du corps (marges de `styles.page`).
+const BODY_WIDTH = A4.width - 2 * 48
+// Hauteur d'une capture : celle de la page sous ses marges, moins sa légende et un titre qui la précéderait.
+const CAPTURE_MAX_HEIGHT = 600
+
+type CaptureFormat = BodyCapture["format"]
+
+// Une WebP passe en PNG, react-pdf n'embarquant que PNG et JPEG. Le décodage complet d'une PNG ou d'une JPEG écarte une capture que le rendu ne lirait pas.
+async function normalizedCapture(
+  bytes: Uint8Array,
+  embedding: PdfEmbedding,
+): Promise<{ data: Buffer; format: CaptureFormat; width: number; height: number } | null> {
+  switch (embedding) {
+    case "via-sharp": {
+      const { data, info } = await sharp(bytes).png().toBuffer({ resolveWithObject: true })
+      return { data, format: "png", width: info.width, height: info.height }
+    }
+    case "native-png":
+    case "native-jpeg": {
+      const { info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true })
+      return {
+        data: Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+        format: embedding === "native-jpeg" ? "jpg" : "png",
+        width: info.width,
+        height: info.height,
+      }
+    }
+    case "pages":
+      return null
+    default:
+      return assertNever(embedding)
+  }
+}
+
+const CAPTURE_UNREADABLE_EVENT = "activity_report_pdf:capture_unreadable"
+
+// Une capture illisible quitte le corps pour l'annexe, qui la relit et pose sa page d'avertissement.
+async function decodeCapture(
+  attachment: ReadableAttachment,
+  reportId: ActivityReportId,
+): Promise<BodyCapture | null> {
+  const normalized = await normalizedCapture(
+    attachment.bytes,
+    PDF_EMBEDDING[attachment.extension],
+  ).catch((err: unknown) => {
+    log.warn({ err, event: CAPTURE_UNREADABLE_EVENT, reportId, tool: attachment.label })
+    return null
+  })
+  if (normalized === null) return null
+  const scale = Math.min(BODY_WIDTH / normalized.width, CAPTURE_MAX_HEIGHT / normalized.height)
+  return {
+    label: attachment.label,
+    data: normalized.data,
+    format: normalized.format,
+    width: normalized.width * scale,
+    height: normalized.height * scale,
+  }
+}
+
+// Captures de présence et de temps décodées pour le corps ; le reste, et toute capture illisible, part en annexe dans l'ordre des outils.
+async function splitAttachments(
+  attachments: readonly PdfAttachment[],
+  reportId: ActivityReportId,
+): Promise<{
+  readonly captures: BodyCaptures
+  readonly annex: readonly PdfAttachment[]
+}> {
+  const entries = await Promise.all(
+    attachments.map(async (attachment) => {
+      if (attachment.extension === null) return { attachment, section: null, capture: null }
+      const section = bodySectionOf({
+        kind: attachment.kind,
+        isImage: PDF_EMBEDDING[attachment.extension] !== "pages",
+      })
+      return {
+        attachment,
+        section,
+        capture: section === null ? null : await decodeCapture(attachment, reportId),
+      }
+    }),
+  )
+  const capturesOf = (section: BodySection) =>
+    entries.flatMap((entry) => (entry.section === section && entry.capture ? [entry.capture] : []))
+  return {
+    captures: { presence: capturesOf("presence"), temps: capturesOf("temps") },
+    annex: entries.flatMap(({ attachment, capture }) => (capture ? [] : [attachment])),
+  }
+}
+
 // Marge de l'image : assez haute pour ne jamais toucher le pied de page.
 const ATTACHMENT_MARGIN = 56
 
@@ -485,12 +671,17 @@ function drawFooters(
 }
 
 export async function renderActivityReportPdf(data: ActivityReportPdfData): Promise<Uint8Array> {
-  await registerFonts()
-  const result = await PDFDocument.load(await renderToBuffer(<ReportDocument data={data} />))
+  const [{ captures, annex }] = await Promise.all([
+    splitAttachments(data.attachments, data.reportId),
+    registerFonts(),
+  ])
+  const result = await PDFDocument.load(
+    await renderToBuffer(<ReportDocument data={data} captures={captures} />),
+  )
   const pageFont = await embedPageFont(result)
 
   const pageLabels: (string | null)[] = Array.from({ length: result.getPageCount() }, () => null)
-  for (const attachment of data.attachments) {
+  for (const attachment of annex) {
     const pagesBefore = result.getPageCount()
     if (attachment.extension === null) {
       log.warn({

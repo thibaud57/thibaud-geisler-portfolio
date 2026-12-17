@@ -72,11 +72,14 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
 }
 
 // Deux champs répétés, un id vide pour un nouvel outil : l'ordre de saisie fixe la position.
-function collectTools(formData: FormData): { id: string | undefined; name: string }[] {
+function collectTools(
+  formData: FormData,
+): { id: string | undefined; name: string; kind: string | undefined }[] {
   const ids = stringValues(formData, "toolIds")
+  const kinds = stringValues(formData, "toolKinds")
   return stringValues(formData, "toolNames").map((name, index) => {
     const id = ids[index]
-    return { id: id === "" ? undefined : id, name }
+    return { id: id === "" ? undefined : id, name, kind: kinds[index] }
   })
 }
 
