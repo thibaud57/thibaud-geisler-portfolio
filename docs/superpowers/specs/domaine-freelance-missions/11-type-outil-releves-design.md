@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "type-outil-releves"
 goal: "Donner un type (Présence, Temps, Autre) à chaque outil de relevé d'un client et placer les captures de présence et de temps dans le corps du PDF du CRA, les autres relevés restant en annexe."
-status: "draft"
+status: "implemented"
 complexity: "M"
 tdd_scope: "partial"
 execution: "inline"
