@@ -5,9 +5,9 @@ goal: "Tenir un journal privé par engagement (opportunité acceptée, tous cont
 status: "draft"
 complexity: "XL"
 tdd_scope: "partial"
-execution: "inline"
+execution: "subagent-driven"
 model: "opus"
-effort: "high"
+effort: "xhigh"
 depends_on: ["01-phases-cra-donnees-design.md", "02-chantiers-donnees-design.md", "03-ecran-mission-phases-design.md", "04-ecran-chantiers-design.md", "07-outils-mcp-missions-design.md", "10-reprise-gel-notion-missions-design.md"]
 date: "2026-12-17"
 ---
