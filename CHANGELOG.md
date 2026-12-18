@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.15.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.14.1...v2.15.0) (2026-12-18)
+
+
+### Features
+
+* journal privé des expériences et type des outils de relevé du CRA ([#355](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/355)) ([d8084ae](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/d8084ae06e29d9ab020dc507a78f6f95ce089160))
+
 ## [2.14.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.14.0...v2.14.1) (2026-12-16)
 
 
