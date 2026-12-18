@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "historique-journal-engagements"
 goal: "Tenir un journal privé par engagement (opportunité acceptée, tous contrats), lister tout le parcours dans une page Historique d'où se rouvre aussi le suivi d'une mission terminée, ouvrir le journal aux outils MCP du CRM et y reprendre les bilans tenus dans Notion."
-status: "draft"
+status: "implemented"
 complexity: "XL"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -22,7 +22,7 @@ Ajoute le journal privé d'un engagement : une fiche 1 pour 1 avec une opportuni
 
 À la fin de ce sub-project, on peut :
 - ouvrir « Historique » sous « Suivi mission » et voir une alternance fictive (Initech, terminée), un CDI fictif (Acme via Globex, terminé) et une mission freelance fictive terminée (Umbrella), la plus récente en tête ;
-- sur la fiche du CDI, écrire le rôle de sortie, le mois de fin et le bilan prérempli par le gabarit, ajouter une note datée, la modifier et la supprimer par les actions de sa ligne, puis supprimer le journal et voir la ligne de l'Historique revenir à « À écrire » ;
+- sur la fiche du CDI, écrire le rôle de sortie, le mois de fin et le bilan prérempli par le gabarit, ajouter une note datée, la modifier et la supprimer par les actions de sa ligne, puis supprimer le journal et voir la cellule Journal de sa ligne revenir vide (`EmptyValue`) ;
 - depuis la ligne de la mission terminée, rouvrir son suivi (phases, CRA, chantiers) ;
 - par `crm_create` puis `crm_update` avec `detailsSection`, écrire la seule section « Ressenti » du bilan d'un CDI fictif, lui ajouter une note par `crm_create` (entité `engagement-note`) et relire le tout dans la fiche ;
 - en production, ouvrir l'Historique où chaque engagement repris est « Rempli », sans section « Mon expérience » restée sur les fiches entreprise.
@@ -65,7 +65,7 @@ Hors de ce dépôt :
 - **À modifier** : `src/lib/admin/page-title.ts` (titre « Historique »)
 - **À créer** : `src/app/admin/(protected)/historique/page.tsx`, `loading.tsx`, `src/app/admin/(protected)/historique/[id]/page.tsx`, `loading.tsx`, `src/app/admin/(protected)/historique/note/[id]/page.tsx`
 - **À créer** : `src/components/features/admin/engagements/EngagementsViewPage.tsx`, `EngagementsTable.tsx`, `engagement-table-widths.ts` (Historique)
-- **À créer** : `src/components/features/admin/engagements/EngagementPage.tsx`, `EngagementFacts.tsx`, `EngagementJournalCard.tsx`, `EngagementJournalFormDialog.tsx`, `DeleteEngagementJournalDialog.tsx`, `EngagementNotesCard.tsx`, `EngagementLinksCard.tsx`, `EngagementRecordPublisher.tsx` (fiche)
+- **À créer** : `src/components/features/admin/engagements/EngagementPage.tsx`, `EngagementFacts.tsx`, `EngagementJournalCard.tsx`, `EngagementJournalFormDialog.tsx`, `DeleteEngagementJournalDialog.tsx`, `EngagementNotesCard.tsx`, `EngagementLinksCard.tsx`, `engagement-journal-target.ts` (fiche)
 - **Composants partagés**, rendu des écrans existants inchangé :
   - **À créer** : `src/components/features/admin/display/CompanyPageHeader.tsx` (en-tête de la page Mission rendu commun : logo, nom, sous-titre, état, badge « via », actions)
   - **À modifier** : `src/components/features/admin/missions/MissionHeader.tsx` (compose `CompanyPageHeader` avec le sélecteur de mission)
@@ -79,6 +79,10 @@ Hors de ce dépôt :
 - **À déplacer** : `src/server/mcp/missions/paging.ts` vers `src/server/mcp/paging.ts` (pagination commune aux deux domaines) ; **à modifier** : les entités du domaine `missions` qui l'importent
 - **À modifier** : `src/lib/schemas/assistant.ts` (`engagement-journal` dans `ASSISTANT_ENTITIES`), `src/components/features/admin/agents/ThreadContentItem.tsx` (liens « Fiche écrite » d'un journal et d'une note)
 - **À modifier** : `src/testing/prisma.ts` (fabriques du journal et des notes), `src/testing/test-tables.ts` (`EngagementJournal`, `EngagementNote`)
+- **À créer** : `src/components/features/admin/detail/page-record.tsx` (`PageRecordPublisher`, publieur commun) ; **à supprimer** : `src/components/features/admin/missions/MissionRecordPublisher.tsx` ; **à modifier** : `src/app/admin/(protected)/missions/[companyId]/page.tsx`, `src/app/admin/(protected)/missions/[companyId]/cra/page.tsx`
+- **À créer** : `src/server/actions/_support/note-save.ts`, `src/server/actions/_support/note-form-state.ts` (enregistrement et état communs des notes datées) ; **à modifier** : `src/server/actions/workstream-items.ts`, `src/server/actions/workstream-items.test.ts`
+- **À modifier** : `src/lib/missions/missions.ts` (`isFreelanceContract`, `viaCompanyOf`), `src/lib/missions/mission-view.ts`, `src/lib/crm/details-sections.ts` (`splitDetailsSections`), `src/lib/date-time.ts`, `src/lib/admin/toasts.ts`, `src/server/mcp/crm/dates.integration.test.ts` ; **à créer** : `src/testing/form-data.ts`
+- **À créer** : `.claude/skills/verify/scripts/historique-experiences.mjs` ; **à modifier** : `.claude/skills/verify/scripts/run_all.mjs`
 - **À créer** : `src/lib/crm/engagements.test.ts`, `src/server/crm/engagement-journals.integration.test.ts`, `src/server/queries/engagements.integration.test.ts`, `src/server/actions/engagements.test.ts`
 - **À modifier** : `src/config/admin-nav-items.test.ts`, `src/lib/admin/page-title.test.ts`, `src/lib/admin/routes.test.ts`, `src/lib/assistant/page-context.test.ts`, `src/server/mcp/crm/tools.integration.test.ts`, `src/server/mcp/crm/delete-refusals.test.ts`
 - **À modifier** : `docs/DESIGN.md` (§ Icônes : glyphes de l'état du journal ; § Mapping Composants : bloc de notes datées, lignes d'éléments, en-tête et cartes de faits partagés, ligne d'une liste qui ouvre la page d'une fiche)
@@ -92,21 +96,21 @@ Hors de ce dépôt :
   - `EngagementJournal` a pour clé l'identifiant de son opportunité (`opportunityId`, clé primaire et étrangère, `onDelete: Restrict`), avec `exitRole` (texte), `endMonth` (`@db.Date`, premier du mois, comme `startMonth`), `details` (markdown) et les horodatages ;
   - `EngagementNote` reprend `WorkstreamNote` (`date` en `@db.Date`, `text`), rattachée au journal en `onDelete: Cascade` et indexée sur sa clé ;
   - aucune donnée de l'opportunité n'est recopiée : entreprise, ESN, contrat, rôle d'entrée (`role`), rythme, mode de travail et démarrage se lisent sur l'opportunité
-- **Engagement** : une opportunité `ACCEPTEE`, quel que soit son contrat. Le mot « mission » reste réservé au freelance suivi (`.claude/rules/shadcn-ui/admin-textes.md`) : l'interface dit « engagement » et « journal »
-- **Libellés** (« un même mot pour une même donnée ») : les données de l'opportunité gardent leurs libellés (`OPPORTUNITY_FIELD_LABELS` : « Rôle », « Contrat », « Rythme », « Mode de travail », « ESN », « Démarrage ») ; le journal ajoute « Rôle de sortie », « Mois de fin », « Bilan », « Notes », « Période », « Journal » ; états « Rempli » et « À écrire »
+- **Engagement** : une opportunité `ACCEPTEE`, quel que soit son contrat. Le mot « mission » reste réservé au freelance suivi (`.claude/rules/shadcn-ui/admin-textes.md`) : l'interface dit « expérience » et « journal », le code, les routes et les outils MCP gardent `engagement` (décision du propriétaire du 2026-12-17, DESIGN.md § Arbitrages)
+- **Libellés** (« un même mot pour une même donnée ») : les données de l'opportunité gardent leurs libellés (`OPPORTUNITY_FIELD_LABELS` : « Rôle », « Contrat », « Rythme », « Mode de travail », « ESN », « Démarrage ») ; le journal ajoute « Rôle de sortie », « Mois de fin », « Bilan », « Notes », « Période », « Journal » ; état « Rempli »
 - **Bilan** : champ `details` à gabarit, comme les fiches du CRM. `ENGAGEMENT_DETAILS_TEMPLATE` (`src/lib/crm/details-templates.ts`, à côté des autres gabarits) : titres de niveau 1 « 👥 Rôle et équipe », « 💬 Ressenti », « 💰 Rémunération », « 🚪 Départ », « 🎙️ Pitch », « 📝 Notes libres ». Un journal naît avec ce gabarit (formulaire, outil ou première note) : une section se remplace donc toujours par le mécanisme commun des `details` (`resolveDetailsSection`)
 - **Gardes d'écriture** (`src/server/crm/engagement-journals.ts`, transaction qui verrouille d'abord la ligne de l'opportunité, `.claude/rules/prisma/locking.md`) :
   - journal et notes ne s'écrivent que sur une opportunité acceptée ;
   - `endMonth` est refusé sur un contrat freelance, dont la fin vient des phases, et avant `startMonth` ;
   - le formulaire porte la version de la fiche (`RecordVersionField`) : le `updatedAt` du journal, une valeur fixe tant qu'il n'existe pas ; une fiche changée depuis l'ouverture est refusée, comme pour les fiches qu'un agent peut écrire. Les notes ont leurs propres écritures et ne changent pas la version
 - **Suppression** (règle de l'app, `outils-de-l-app-pour-les-agents/09` et `domaine-freelance-missions/07`, appliquée comme pour un chantier ; décision du propriétaire du 2026-12-17) :
-  - **opportunité** : refus de structure `has_journal` tant qu'elle porte un journal, distinct de `has_mission_data` et sans effet sur le changement de statut ou de contrat ; message de l'admin « Supprimez d'abord le journal de cet engagement. », message de l'outil en anglais qui renvoie au propriétaire pour un journal écrit et à `crm_delete` (entité `engagement-journal`) pour un journal vide ; l'action et l'outil choisissent leur message par code ;
-  - **journal, dans l'admin** : `ConfirmDeleteDialog` ; ses notes partent avec lui et la confirmation le dit ; l'engagement reste au CRM et revient « À écrire » ;
+  - **opportunité** : refus de structure `has_journal` tant qu'elle porte un journal, distinct de `has_mission_data`, pour sa suppression comme pour un statut qui quitte « Acceptée » (décision du propriétaire du 2026-12-17), le changement de contrat restant libre ; message de l'admin « Supprimez d'abord le journal de cette expérience. », message de l'outil en anglais qui renvoie au propriétaire pour un journal écrit et à `crm_delete` (entité `engagement-journal`) pour un journal vide ; l'action et l'outil choisissent leur message par code ;
+  - **journal, dans l'admin** : `ConfirmDeleteDialog` ; ses notes partent avec lui et la confirmation le dit ; l'opportunité reste au CRM et le journal revient à écrire ;
   - **journal, par un agent** : refusé tant qu'il porte un rôle de sortie, un mois de fin, un bilan écrit ou des notes (« only the owner deletes it, from the admin ») ; un journal vide se supprime, et la réponse nomme les notes emportées (`CascadeItem`, toujours vide sauf course) ;
   - **note** : se supprime, par un agent avec son texte exact
 - **Période** (fonction pure, `src/lib/crm/engagements.ts`) : en freelance (`isMissionOpportunity`), `missionPeriod` (phases, sinon `startMonth` et `durationMonths`), et à défaut de durée de `startMonth` sans fin ; hors freelance, de `startMonth` à `endMonth`. En cours : début passé et fin absente ou à venir. Le début de la période sert au tri ; la durée s'écrit par `formatProjectDuration` (`src/lib/projects.ts`, mois inclus, « 3 ans 6 mois »), jusqu'au mois courant sans fin
-- **État du journal** : « Rempli » dès qu'une section du bilan a du texte sous son titre, « À écrire » sinon ; glyphes `JOURNAL_STATE_ICONS` (`CircleCheck`, `PenLine`) à côté de leurs libellés, montrés en badge partout où l'état s'affiche (DESIGN.md § Icônes)
-- **Historique** (`.claude/rules/shadcn-ui/admin.md`, vues d'une liste ; même gabarit que la liste des opportunités) : une seule vue, sans sous-entrée, de toutes les opportunités acceptées, début décroissant, sans début en dernier. Recherche (entreprise, ESN, rôle), facette Contrat. Colonnes Engagement (`TitleCell`, `CompanyLogoTile` en tête, client final, « via » l'ESN en sous-titre), Contrat (badge à glyphe), Rôle (entrée, sortie dessous par `StackedCell`), Période (dates, durée dessous), Journal (badge à glyphe), Suivi (liens « Suivi de mission » et « Projet public »), Actions (`actionsColumn` : crayon « Modifier le journal de <entreprise> », corbeille « Supprimer le journal de <entreprise> », désactivée sans journal). Largeurs dans `engagement-table-widths.ts`, multiples de 8 mesurés sur les données. Le clic sur la ligne ouvre la page de la fiche, comme la page Mission, et non une vue détail : DESIGN.md (ligne « Table de liste ») porte cet écart, appliqué par la maquette
+- **État du journal** : « Rempli » dès qu'un texte non blanc existe hors des titres du bilan, à écrire sinon ; « Rempli » se montre en badge à glyphe (`CircleCheck`, DESIGN.md § Icônes), un journal à écrire se rend vide : `EmptyValue` dans la liste, `EmptyNote` « Aucun bilan pour l'instant. » sur la fiche (décision du propriétaire du 2026-12-17)
+- **Historique** (`.claude/rules/shadcn-ui/admin.md`, vues d'une liste ; même gabarit que la liste des opportunités) : une seule vue, sans sous-entrée, de toutes les opportunités acceptées, début décroissant, sans début en dernier. Recherche (intitulé, entreprise, ESN, rôles), facette Contrat. Colonnes Engagement (`TitleCell`, `CompanyLogoTile` en tête, client final, « via » l'ESN en sous-titre), Contrat (badge à glyphe), Rôle (entrée, sortie dessous par `StackedCell`), Période (dates, durée dessous), Journal (badge « Rempli », `EmptyValue` à écrire), Suivi (lien « Suivi de mission » et un lien par projet public, à son titre ; décision du propriétaire du 2026-12-17), Actions (`actionsColumn` : crayon « Modifier le journal de <entreprise> », corbeille « Supprimer le journal de <entreprise> », désactivée sans journal). Largeurs dans `engagement-table-widths.ts`, multiples de 8 mesurés sur les données. Le clic sur la ligne ouvre la page de la fiche, comme la page Mission, et non une vue détail : DESIGN.md (ligne « Table de liste ») porte cet écart, appliqué par la maquette
 - **Fiche** (`/admin/historique/<id de l'opportunité>`, gardée par `getCurrentUser()`, `.claude/rules/nextjs/data-fetching.md`), même gabarit que la page Mission :
   - en-tête `CompanyPageHeader` : logo, client final, intitulé de l'opportunité, état « En cours » visible, badge « via » l'ESN ;
   - rangée de cartes de faits (`FactCard`) : Rôle (entrée, sortie dessous), Période (dates, durée dessous), Contrat, Rythme (mêmes lignes que la page Mission) ;
@@ -122,7 +126,7 @@ Hors de ce dépôt :
   - **`engagement-note`** : `create` (`opportunityId`, `text`, `date` du jour par défaut, journal créé s'il manque), `update`, `query` par `opportunityId`, `delete` nommé par le texte entier ;
   - les gardes et refus sont ceux des écritures de l'admin, rendus en message de l'outil ; les descriptions du domaine (`domain.ts`) comptent le journal parmi les fiches à Détails, et chaque entité documente ses champs, son tri et sa clé de suppression (`docs`) ; la pagination (`pageOf`) devient commune aux domaines `crm` et `missions`
 - **Domaine** : entités du domaine `crm`. Toute clé qui le porte lit et écrit le journal (décision du propriétaire du 2026-12-17)
-- **Assistant** : la fiche déclare sa fiche (`engagement-journal`, identifiant de l'opportunité) par `EngagementRecordPublisher`, comme la page Mission
+- **Assistant** : la fiche déclare sa fiche (`engagement-journal`, identifiant de l'opportunité) par le publieur commun `PageRecordPublisher` (`src/components/features/admin/detail/page-record.tsx`), comme la page Mission
 - **Fil d'un run** : « Fiche écrite » mène à la fiche de l'engagement ; pour une note, par `/admin/historique/note/<id>`, qui redirige vers la fiche de son engagement ou rend 404
 - **Reprise** (production, par les outils MCP ; aucune donnée réelle dans le dépôt). Dernières tâches du plan, chaque écriture suspendue à la Proposition acceptée du propriétaire, sans document de procédure dans le dépôt ; le plan vérifie d'abord que `crm_create` accepte une opportunité `ACCEPTEE` au démarrage passé et sans phase :
   - une session lit les fiches de la base Notion des projets clients et les sections « Mon expérience » des fiches entreprise, puis écrit hors dépôt un relevé par engagement : faits, bilan aux six sections du gabarit, notes datées et écarts entre les sources ;
@@ -168,8 +172,8 @@ Hors de ce dépôt :
 ### Scénario 6 : supprimer un journal
 **GIVEN** le journal Acme rempli, avec deux notes
 **WHEN** le propriétaire supprime l'opportunité Acme depuis le CRM
-**THEN** la suppression est refusée : « Supprimez d'abord le journal de cet engagement. »
-**AND** la corbeille de la ligne Acme de l'Historique, confirmée, supprime le bilan et les deux notes, et la ligne revient à « À écrire »
+**THEN** la suppression est refusée : « Supprimez d'abord le journal de cette expérience. »
+**AND** la corbeille de la ligne Acme de l'Historique, confirmée, supprime le bilan et les deux notes, et la cellule Journal de la ligne revient vide (`EmptyValue`)
 
 ### Scénario 7 : lien depuis l'opportunité
 **GIVEN** l'opportunité acceptée Acme dans le CRM
@@ -215,7 +219,7 @@ Hors de ce dépôt :
   - sans phase, la période d'une mission freelance suit `startMonth` et `durationMonths`, sans fin si la durée manque
   - la période d'un CDI va de `startMonth` à `endMonth`, un CDI sans fin est en cours, un engagement au démarrage futur ne l'est pas
   - l'historique trie par début décroissant, les engagements sans début en dernier
-  - un journal vide, réduit au gabarit ou aux sections vidées est « À écrire », un bilan écrit est « Rempli »
+  - un journal vide, réduit au gabarit ou aux sections vidées est à écrire, un bilan écrit, sous un titre ou hors titre, est « Rempli »
 - `src/lib/admin/page-title.test.ts` : rend « Historique » pour la liste et pour une fiche
 - `src/config/admin-nav-items.test.ts` : le groupe « Suivi mission » se termine par l'entrée « Historique »
 - `src/lib/assistant/page-context.test.ts` : la fiche d'un engagement nomme la fiche `engagement-journal` et son identifiant
@@ -230,7 +234,7 @@ Hors de ce dépôt :
   - refuse un enregistrement sur une version périmée de la fiche
   - ajouter une note sur un engagement sans journal crée le journal ; une note se modifie et se supprime
   - supprimer un journal emporte ses notes et laisse l'opportunité
-  - une opportunité qui porte un journal ne se supprime pas (`has_journal`), et peut quitter le statut acceptée
+  - une opportunité qui porte un journal ne se supprime pas (`has_journal`) et ne quitte pas le statut acceptée
 - `src/server/mcp/crm/tools.integration.test.ts` :
   - `crm_create` puis `crm_fetch` d'un journal rendent les faits de l'opportunité et le bilan au gabarit
   - `crm_update` avec `detailsSection` ne change que la section visée
@@ -251,11 +255,11 @@ Hors de ce dépôt :
 - **Engagement sans démarrage ni phase** : en fin de liste, période « Non renseignée »
 - **Mission freelance sans client ni intermédiaire** : pas de lien de suivi (`missionHrefOf` nul), le journal reste disponible
 - **Deux engagements chez la même entreprise** : chacun liste les mêmes projets publics
-- **Opportunité qui quitte le statut acceptée** : elle sort de l'Historique ; son journal reste en base et revient si elle est de nouveau acceptée ; toute écriture du journal est refusée entre-temps
+- **Opportunité acceptée qui porte un journal** : son statut ne quitte pas « Acceptée » tant que le journal existe (refus « Supprimez d'abord le journal de cette expérience. ») ; une opportunité jamais acceptée refuse toute écriture du journal
 - **Mois de fin d'un CDI devenu freelance** : il n'est plus lu, la fin vient des phases
 - **Dernière note supprimée** : le journal reste, son bloc Notes vide
 - **Journal supprimé puis note ajoutée** : le journal renaît au gabarit
-- **Engagement sans fiche Notion** (mission courte, stage) : la reprise crée l'opportunité et un journal réduit aux faits connus, « À écrire » jusqu'à ce que le propriétaire le complète
+- **Engagement sans fiche Notion** (mission courte, stage) : la reprise crée l'opportunité et un journal réduit aux faits connus, à écrire jusqu'à ce que le propriétaire le complète
 - **Deux fiches entreprise pour un engagement via une ESN** : leurs deux sections « Mon expérience » se fondent dans le même journal
 - **Note supprimée puis lien du fil** : `/admin/historique/note/<id>` rend 404
 
