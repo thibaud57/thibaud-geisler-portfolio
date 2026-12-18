@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react"
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { usePathname } from "next/navigation"
 
 import type { AssistantEntity } from "@/lib/schemas/assistant"
@@ -18,7 +18,7 @@ export interface PageRecords {
   readonly detail: PageRecordRef | null
 }
 
-interface PageRecordPublisher {
+interface PublishPageRecord {
   // Une autre fiche de page (changement de mission) oublie la fiche de détail, qui lui appartenait.
   readonly publishPage: (id: string, entity: AssistantEntity) => void
   readonly publish: (id: string, entity?: AssistantEntity) => void
@@ -29,7 +29,7 @@ interface PageRecordPublisher {
 const NO_RECORDS: PageRecords = { page: null, detail: null }
 
 // Deux contextes : la table qui publie ne se re-rend pas quand la fiche consultée change
-const PublishPageRecordContext = createContext<PageRecordPublisher | null>(null)
+const PublishPageRecordContext = createContext<PublishPageRecord | null>(null)
 const PageRecordContext = createContext<PageRecords | null>(null)
 
 /** Fiches consultées sur la page : celle que la page présente et la dernière vue détail ouverte. Un changement de page oublie les deux. */
@@ -43,7 +43,7 @@ export function PageRecordProvider({ children }: { children: ReactNode }) {
   // Remise à zéro au rendu, avant les effets de la nouvelle page qui publient une vue détail ouverte par `?detail=`
   if (records.pathname !== pathname) setRecords({ pathname, ...NO_RECORDS })
 
-  const publisher = useMemo<PageRecordPublisher>(
+  const publisher = useMemo<PublishPageRecord>(
     () => ({
       publishPage: (id, entity) => {
         setRecords((current) => ({
@@ -77,7 +77,7 @@ export function PageRecordProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function usePublishPageRecord(): PageRecordPublisher {
+export function usePublishPageRecord(): PublishPageRecord {
   const publisher = useContext(PublishPageRecordContext)
   if (!publisher) throw new Error("usePublishPageRecord must be used within a PageRecordProvider.")
   return publisher
@@ -87,4 +87,15 @@ export function usePageRecord(): PageRecords {
   const current = useContext(PageRecordContext)
   if (!current) throw new Error("usePageRecord must be used within a PageRecordProvider.")
   return current
+}
+
+// Sans rendu : publie la fiche que la page présente comme fiche lue par l'assistant.
+export function PageRecordPublisher({ id, entity }: { id: string; entity: AssistantEntity }) {
+  const pageRecord = usePublishPageRecord()
+
+  useEffect(() => {
+    pageRecord.publishPage(id, entity)
+  }, [id, entity, pageRecord])
+
+  return null
 }

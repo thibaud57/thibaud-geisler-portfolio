@@ -20,6 +20,7 @@ import { ADMIN_ASSETS_PATH } from "@/lib/admin/routes"
 import {
   COMPANY_DETAILS_TEMPLATE,
   CONTACT_DETAILS_TEMPLATE,
+  ENGAGEMENT_DETAILS_TEMPLATE,
   interviewDetailsTemplate,
   leadDetailsTemplate,
   OPPORTUNITY_DETAILS_TEMPLATE,
@@ -56,6 +57,8 @@ import {
   seedReportWithRecipient,
   seedWorkstream,
   seedCompanyWithLegalEntity,
+  seedEngagementJournal,
+  seedEngagementNote,
   seedEsn,
   seedInterview,
   seedLeadAt,
@@ -86,6 +89,8 @@ beforeEach(async () => {
     "Address",
     "Company",
     "Contact",
+    "EngagementJournal",
+    "EngagementNote",
     "Interview",
     "Lead",
     "LegalEntity",
@@ -3676,7 +3681,7 @@ describe("crm_delete", () => {
       contactedAt: shifted(NOW, { years: -4 }),
     })
 
-  it("opens crm_delete to the eight entities, without the sourcing candidate", async () => {
+  it("opens crm_delete to the ten entities, without the sourcing candidate", async () => {
     const { tools } = await client().listTools()
 
     const { entity } = z
@@ -3688,6 +3693,8 @@ describe("crm_delete", () => {
       "lead",
       "contact",
       "opportunity",
+      "engagement-journal",
+      "engagement-note",
       "interview",
       "prospecting-action",
       "signal",
@@ -4220,5 +4227,213 @@ describe("crm_delete", () => {
       expect(textOf(updated)).toContain("workstreams")
       expect(textOf(updated)).toContain("ACCEPTEE")
     })
+  })
+})
+
+describe("engagement journals and notes", () => {
+  const START_MONTH = new Date("2022-04-01")
+
+  const seedAcmeCdi = async () => {
+    const acme = await seedCompany({ slug: "acme", name: "Acme", types: ["CLIENT_FINAL"] })
+    return seedAcceptedOpportunity({
+      title: "Développeur backend",
+      clientId: acme.id,
+      contract: "CDI",
+      role: "Développeur",
+      startMonth: START_MONTH,
+    })
+  }
+
+  const createJournalArgs = (data: Record<string, unknown>) => ({
+    entity: "engagement-journal",
+    data,
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("creates then fetches an engagement journal with its opportunity facts and template", async () => {
+    const id = await seedAcmeCdi()
+
+    const created = await call(
+      "crm_create",
+      createJournalArgs({ opportunityId: id, exitRole: "Lead développeur", endMonth: "2025-10" }),
+    )
+    const fetched = await call("crm_fetch", { entity: "engagement-journal", id })
+
+    expect(jsonOf(created)).toEqual({ id })
+    expect(jsonOf(fetched)).toMatchObject({
+      id,
+      title: "Développeur backend",
+      company: "Acme",
+      contract: "CDI",
+      role: "Développeur",
+      startMonth: "2022-04",
+      exitRole: "Lead développeur",
+      endMonth: "2025-10",
+      details: ENGAGEMENT_DETAILS_TEMPLATE,
+      noteIds: [],
+    })
+  })
+
+  it("replaces only the targeted details section", async () => {
+    const id = await seedAcmeCdi()
+    await call("crm_create", createJournalArgs({ opportunityId: id, exitRole: "Lead" }))
+
+    const updated = await call("crm_update", {
+      entity: "engagement-journal",
+      id,
+      detailsSection: { heading: "Ressenti", content: "Équipe soudée" },
+    })
+    const fetched = await call("crm_fetch", { entity: "engagement-journal", id })
+
+    expect(jsonOf(updated)).toEqual({ id })
+    expect(jsonOf(fetched)).toMatchObject({
+      exitRole: "Lead",
+      details: ENGAGEMENT_DETAILS_TEMPLATE.replace(
+        "# 💬 Ressenti\n",
+        "# 💬 Ressenti\n\nÉquipe soudée\n",
+      ),
+    })
+  })
+
+  it("creates the journal when a note is created on an engagement without one", async () => {
+    // 23h30 UTC le 11 décembre : déjà le 12 à Paris.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-11T23:30:00Z") })
+    const id = await seedAcceptedOpportunity({ title: "Mission Umbrella" })
+
+    const created = await call("crm_create", {
+      entity: "engagement-note",
+      data: { opportunityId: id, text: "Point d'étape" },
+    })
+    const listed = await call("crm_query", {
+      entity: "engagement-note",
+      filters: { opportunityId: id },
+    })
+
+    expect(created.isError).toBeFalsy()
+    expect(await prisma.engagementJournal.count({ where: { opportunityId: id } })).toBe(1)
+    expect(jsonOf(listed)).toMatchObject({
+      total: 1,
+      rows: [{ date: "2026-12-12", text: "Point d'étape" }],
+    })
+  })
+
+  it("updates and deletes a note by its whole text", async () => {
+    const opportunityId = await seedAcmeCdi()
+    await seedEngagementJournal(opportunityId)
+    const noteId = await seedEngagementNote(opportunityId, { text: "Point d'étape" })
+
+    const updated = await call("crm_update", {
+      entity: "engagement-note",
+      id: noteId,
+      fields: { text: "Retour de recette", date: "2026-03-02" },
+    })
+    const deleted = await call(
+      "crm_delete",
+      deleteArgs("engagement-note", noteId, "Retour de recette"),
+    )
+
+    expect(jsonOf(updated)).toEqual({ id: noteId })
+    expect(deletedSchema.parse(jsonOf(deleted))).toEqual({
+      deleted: { entity: "engagement-note", id: noteId, label: "Retour de recette" },
+      cascade: [],
+    })
+    expect(await prisma.engagementNote.count()).toBe(0)
+  })
+
+  it("refuses a journal on an opportunity that is not accepted", async () => {
+    const id = await seedOpportunity({ status: "PROPOSEE", contract: "CDI" })
+
+    const result = await call("crm_create", createJournalArgs({ opportunityId: id }))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("ACCEPTEE")
+    expect(await prisma.engagementJournal.count()).toBe(0)
+  })
+
+  it("refuses an end month on a freelance mission", async () => {
+    const id = await seedAcceptedOpportunity({ startMonth: START_MONTH })
+
+    const result = await call(
+      "crm_create",
+      createJournalArgs({ opportunityId: id, endMonth: "2025-10" }),
+    )
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("phases")
+    expect(await prisma.engagementJournal.count()).toBe(0)
+  })
+
+  it("refuses a second crm_create of the same journal", async () => {
+    const id = await seedAcmeCdi()
+    await call("crm_create", createJournalArgs({ opportunityId: id, exitRole: "Lead" }))
+
+    const second = await call(
+      "crm_create",
+      createJournalArgs({ opportunityId: id, exitRole: "Autre" }),
+    )
+
+    expect(second.isError).toBe(true)
+    expect(textOf(second)).toContain("crm_update")
+    expect(await prisma.engagementJournal.findFirstOrThrow()).toMatchObject({ exitRole: "Lead" })
+  })
+
+  it("refuses to delete a written journal and deletes an empty one", async () => {
+    const written = await seedAcceptedOpportunity({ title: "Mission Acme", contract: "CDI" })
+    await seedEngagementJournal(written, { exitRole: "Lead" })
+    const empty = await seedAcceptedOpportunity({ title: "Stage Initech", contract: "STAGE" })
+    await seedEngagementJournal(empty)
+
+    const refused = await call(
+      "crm_delete",
+      deleteArgs("engagement-journal", written, "Mission Acme"),
+    )
+    const deleted = await call(
+      "crm_delete",
+      deleteArgs("engagement-journal", empty, "Stage Initech"),
+    )
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("only the owner deletes it, from the admin")
+    expect(await prisma.engagementJournal.count({ where: { opportunityId: written } })).toBe(1)
+    expect(deletedSchema.parse(jsonOf(deleted))).toEqual({
+      deleted: { entity: "engagement-journal", id: empty, label: "Stage Initech" },
+      cascade: [],
+    })
+    expect(await prisma.engagementJournal.count({ where: { opportunityId: empty } })).toBe(0)
+    expect(await prisma.opportunity.count({ where: { id: empty } })).toBe(1)
+  })
+
+  it("refuses a status change of an opportunity that carries a journal", async () => {
+    const id = await seedAcmeCdi()
+    await seedEngagementJournal(id)
+
+    const result = await call("crm_update", {
+      entity: "opportunity",
+      id,
+      fields: { status: "EN_PAUSE" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("engagement journal")
+    expect(textOf(result)).toContain("ACCEPTEE")
+    expect(await prisma.opportunity.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "ACCEPTEE",
+    })
+  })
+
+  it("points an update of a missing journal to crm_create", async () => {
+    const id = await seedAcmeCdi()
+
+    const result = await call("crm_update", {
+      entity: "engagement-journal",
+      id,
+      fields: { exitRole: "Lead" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("crm_create")
   })
 })

@@ -21,13 +21,17 @@ export const MISSION_OPPORTUNITY_WHERE = {
   contract: "FREELANCE",
 } as const satisfies Prisma.OpportunityWhereInput
 
+export function isFreelanceContract(contract: ContractStatus | null): boolean {
+  return contract === MISSION_OPPORTUNITY_WHERE.contract
+}
+
 export function isMissionOpportunity(opportunity: {
   readonly status: OpportunityStatus
   readonly contract: ContractStatus | null
 }): boolean {
   return (
     opportunity.status === MISSION_OPPORTUNITY_WHERE.status &&
-    opportunity.contract === MISSION_OPPORTUNITY_WHERE.contract
+    isFreelanceContract(opportunity.contract)
   )
 }
 
@@ -91,6 +95,14 @@ export function missionClientOf<C>(opportunity: {
   readonly intermediary: C | null
 }): C | null {
   return opportunity.client ?? opportunity.intermediary
+}
+
+// L'intermédiaire, seulement quand un client final passe par lui : sans client, il est lui-même le client.
+export function viaCompanyOf<I>(opportunity: {
+  readonly client: unknown
+  readonly intermediary: I | null
+}): I | null {
+  return opportunity.client !== null ? opportunity.intermediary : null
 }
 
 export const MISSION_LINK_LABEL = "Suivi de mission"

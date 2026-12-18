@@ -11,19 +11,18 @@ import {
   DURATION_MONTHS_MAX,
   POSTGRES_INT_MAX,
   ROLE_MAX_LENGTH,
-  START_MONTH_PATTERN,
-  startMonthToDate,
   TITLE_MAX_LENGTH,
 } from "@/lib/schemas/opportunity"
-import { mapDefined } from "@/lib/utils"
 import {
   createOpportunity,
   deleteOpportunity,
   updateOpportunity,
+  type OpportunityDeleteError,
   type OpportunityPatch,
   type OpportunityWriteError,
 } from "@/server/crm/opportunities"
 import { revalidatePersonLists } from "@/server/crm/person-guards"
+import type { Refusable } from "@/server/result"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, joinHint, presentCascade } from "@/server/mcp/entity-definition"
 import { idOrderBy, pageQueryShape, type SortOrder } from "@/server/mcp/query-page"
@@ -36,8 +35,8 @@ import {
   findOpportunitySearchRows,
 } from "@/server/queries/opportunities"
 
-import { opportunityRefusal } from "../delete-refusals"
-import { withMonth } from "../day-fields"
+import { OPPORTUNITY_HAS_JOURNAL_REFUSAL, opportunityRefusal } from "../delete-refusals"
+import { monthField, withMonth } from "../day-fields"
 import { details, detailsErrorMessage, notes } from "../fields"
 import { personRef } from "../person-ref"
 
@@ -107,12 +106,7 @@ const fieldShape = {
     .nullable()
     .describe("Days on site per week, 0 to 5, at most daysPerWeek. null clears it."),
   zone: z.enum(Zone).nullable().describe("Geographic zone of the work. null clears it."),
-  startMonth: z
-    .string()
-    .trim()
-    .regex(START_MONTH_PATTERN, "Expected a month as YYYY-MM (e.g. 2026-11).")
-    .nullable()
-    .describe("Start month, YYYY-MM (e.g. 2026-11). null clears it."),
+  startMonth: monthField("2026-11", "Start month, YYYY-MM (e.g. 2026-11). null clears it."),
   durationMonths: z
     .number()
     .int()
@@ -138,7 +132,7 @@ const createDataSchema = z
     daysPerWeek: fieldShape.daysPerWeek.default(null),
     onSiteDays: fieldShape.onSiteDays.default(null),
     zone: fieldShape.zone.default(null),
-    startMonth: fieldShape.startMonth.default(null),
+    startMonth: fieldShape.startMonth.prefault(null),
     durationMonths: fieldShape.durationMonths.default(null),
     notes: fieldShape.notes.default(null),
     details: fieldShape.details
@@ -205,16 +199,8 @@ const nameOrder = (order: SortOrder): Prisma.OpportunityOrderByWithRelationInput
   { title: order },
 ]
 
-const startMonthDate = (month: string | null): Date | null =>
-  month === null ? null : startMonthToDate(month)
-
 function toPatch({ fields = {}, detailsSection }: UpdateInput): OpportunityPatch {
-  const { startMonth, ...rest } = fields
-  return {
-    ...rest,
-    startMonth: mapDefined(startMonth, startMonthDate),
-    detailsSection,
-  }
+  return { ...fields, detailsSection }
 }
 
 const FIND_COMPANY = "Call crm_search with the entity company to find the right id"
@@ -227,6 +213,8 @@ function opportunityWriteErrorMessage(error: OpportunityWriteError): string {
       return "An interview of this opportunity is run by the ESN, so the intermediary cannot be removed yet. Move each of them to the end client first: call crm_update with the entity interview and side CLIENT_FINAL (crm_fetch the opportunity to list its interviews), then call the tool again."
     case "has_mission_data":
       return "This opportunity carries mission data (phases, activity reports or workstreams), so it must stay ACCEPTEE with the contract FREELANCE. Keep its status and its contract, then call the tool again."
+    case "has_journal":
+      return "This opportunity carries an engagement journal, so it must stay ACCEPTEE: a written journal is deleted by the owner only, from the admin, and an empty one with crm_delete (entity engagement-journal). Keep its status, or delete the journal first, then call the tool again."
     case "referrer_not_found":
       return "No person who did not opt out of prospecting has this referrerId. Call crm_search with the entity lead or contact to find the right id, then call the tool again."
     case "company_not_found":
@@ -240,6 +228,17 @@ function opportunityWriteErrorMessage(error: OpportunityWriteError): string {
     case "no_details":
     case "section_not_found":
       return detailsErrorMessage(error, "opportunity")
+    default:
+      return assertNever(error)
+  }
+}
+
+function opportunityDeleteErrorMessage(error: Refusable<OpportunityDeleteError>): string {
+  switch (error.code) {
+    case "has_mission_data":
+      return "This opportunity carries mission data (phases, activity reports or workstreams), so it cannot be deleted."
+    case "has_journal":
+      return OPPORTUNITY_HAS_JOURNAL_REFUSAL
     default:
       return assertNever(error)
   }
@@ -309,7 +308,6 @@ export const opportunityEntity = defineEntity({
       run: () =>
         createOpportunity({
           ...data,
-          startMonth: startMonthDate(data.startMonth),
           details: data.details === undefined ? OPPORTUNITY_DETAILS_TEMPLATE : data.details,
         }),
       ctx,
@@ -345,8 +343,7 @@ export const opportunityEntity = defineEntity({
       ctx,
       texts: WRITES.delete,
       invalidate: revalidatePersonLists,
-      errorMessage: () =>
-        "This opportunity carries mission data (phases, activity reports or workstreams), so it cannot be deleted.",
+      errorMessage: opportunityDeleteErrorMessage,
       cascade: ({ interviewIds }) => presentCascade([{ entity: "interview", ids: interviewIds }]),
     }),
 })

@@ -38,7 +38,7 @@ import {
 import { details, detailsErrorMessage } from "../../crm/fields"
 import { workstreamRefusal } from "../delete-refusals"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { deliverableView, noteView, openPointView, workstreamView } from "../views"
 import { withId } from "../with-id"
 

@@ -5,9 +5,12 @@ import type { LeadDeletionFacts } from "@/server/queries/leads"
 import {
   companyLinksRefusal,
   contactRefusal,
+  engagementJournalRefusal,
   leadRefusal,
   prospectingActionRefusal,
 } from "./delete-refusals"
+
+const EMPTY_JOURNAL = { exitRole: false, endMonth: false, written: false, noteCount: 0 }
 
 const leadFacts = (overrides: Partial<LeadDeletionFacts> = {}): LeadDeletionFacts => ({
   label: "Jane Doe",
@@ -125,6 +128,32 @@ describe("companyLinksRefusal", () => {
       contractDocuments: [],
       phases: [],
     })
+
+    expect(refusal).toBeNull()
+  })
+})
+
+describe("engagementJournalRefusal", () => {
+  it("refuses to delete a journal with an exit role, an end month, a written report or notes", () => {
+    const holders = [
+      { ...EMPTY_JOURNAL, exitRole: true },
+      { ...EMPTY_JOURNAL, endMonth: true },
+      { ...EMPTY_JOURNAL, written: true },
+      { ...EMPTY_JOURNAL, noteCount: 2 },
+    ]
+
+    const refusals = holders.map(engagementJournalRefusal)
+
+    expect(refusals).toEqual(
+      holders.map(
+        () =>
+          "An engagement journal that holds content is kept: only the owner deletes it, from the admin.",
+      ),
+    )
+  })
+
+  it("lets an empty journal go", () => {
+    const refusal = engagementJournalRefusal(EMPTY_JOURNAL)
 
     expect(refusal).toBeNull()
   })

@@ -1,6 +1,6 @@
 import type { Route } from "next"
 
-import type { ActivityReportId, CompanyId, OpportunityId } from "@/lib/ids"
+import type { ActivityReportId, CompanyId, EngagementNoteId, OpportunityId } from "@/lib/ids"
 
 export const ADMIN_ROOT = "/admin"
 export const ADMIN_LOGIN_PATH = "/admin/login"
@@ -18,6 +18,7 @@ export const ADMIN_TAGS_PATH = "/admin/tags"
 export const ADMIN_API_KEYS_PATH = "/admin/cles-api"
 export const ADMIN_CONVERSATIONS_PATH = "/admin/conversations"
 export const ADMIN_MISSIONS_PATH = "/admin/missions"
+export const ADMIN_HISTORY_PATH = "/admin/historique"
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_ROOT || pathname.startsWith(`${ADMIN_ROOT}/`)
@@ -37,6 +38,13 @@ export function missionReportsPath(companyId: CompanyId, opportunityId?: Opportu
   const path = `${ADMIN_MISSIONS_PATH}/${companyId}/cra`
   return (opportunityId ? `${path}?mission=${opportunityId}` : path) as Route
 }
+
+// Le cast reste : typedRoutes (SafeSlug) refuse un segment dynamique qui pourrait contenir « / » ou « ? ».
+export const engagementPagePath = (id: OpportunityId): Route =>
+  `${ADMIN_HISTORY_PATH}/${id}` as Route
+
+export const engagementNotePath = (id: EngagementNoteId): Route =>
+  `${ADMIN_HISTORY_PATH}/note/${id}` as Route
 
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>

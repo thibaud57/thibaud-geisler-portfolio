@@ -17,7 +17,7 @@ import {
   type OpportunityFieldsError,
   type WrittenOpportunity,
 } from "@/server/crm/opportunities"
-import type { DomainResult } from "@/server/result"
+import type { DomainResult, Refusable } from "@/server/result"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { withFormVersion } from "./_support/record-version"
@@ -98,6 +98,12 @@ function mapDomainError(
           ],
         },
         "has_mission_data",
+      )
+    case "has_journal":
+      return failure(
+        values,
+        { status: ["Supprimez d'abord le journal de cette expérience."] },
+        "has_journal",
       )
     case "referrer_not_found":
       return failure(values, { referrerId: [MISSING_REFERRER.text] }, MISSING_REFERRER.code)
@@ -188,6 +194,18 @@ export async function updateOpportunity(
   )
 }
 
+// L'écran choisit le texte par ce code (`DeleteOpportunityDialog`).
+function deleteRefusal(error: Refusable<OpportunityDeleteError>): OpportunityDeleteState {
+  switch (error.code) {
+    case "has_mission_data":
+      return { ok: false, errors: {}, message: "has_mission_data" }
+    case "has_journal":
+      return { ok: false, errors: {}, message: "has_journal" }
+    default:
+      return assertNever(error)
+  }
+}
+
 export async function deleteOpportunity(rawId: string): Promise<OpportunityDeleteState> {
   await getCurrentUser()
 
@@ -198,7 +216,7 @@ export async function deleteOpportunity(rawId: string): Promise<OpportunityDelet
     idSchema: opportunityIdSchema,
     successLogFields: (id) => ({ id }),
     run: deleteOpportunityRecord,
-    refuse: () => ({ ok: false, errors: {}, message: "has_mission_data" }),
+    refuse: deleteRefusal,
     invalidateCaches: invalidateOpportunityCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

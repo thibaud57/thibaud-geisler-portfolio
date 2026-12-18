@@ -4,6 +4,8 @@ import { entityTable } from "@/server/mcp/entity-definition"
 
 import { companyEntity } from "./entities/company"
 import { contactEntity } from "./entities/contact"
+import { engagementJournalEntity } from "./entities/engagement-journal"
+import { engagementNoteEntity } from "./entities/engagement-note"
 import { interviewEntity } from "./entities/interview"
 import { leadEntity } from "./entities/lead"
 import { opportunityEntity } from "./entities/opportunity"
@@ -17,6 +19,8 @@ export const CRM_ENTITY_BY_NAME = entityTable({
   lead: leadEntity,
   contact: contactEntity,
   opportunity: opportunityEntity,
+  "engagement-journal": engagementJournalEntity,
+  "engagement-note": engagementNoteEntity,
   interview: interviewEntity,
   "prospecting-action": prospectingActionEntity,
   signal: signalEntity,

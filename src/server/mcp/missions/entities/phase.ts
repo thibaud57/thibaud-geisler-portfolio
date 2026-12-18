@@ -25,7 +25,7 @@ import {
 import { findMissionForAdmin, findMissionPhaseForAdmin } from "@/server/queries/missions"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { phaseView } from "../views"
 
 const entityField = z

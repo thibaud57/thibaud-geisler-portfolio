@@ -124,6 +124,17 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
+// « avr. 2022 » : une colonne `@db.Date` (minuit UTC) se lit en UTC pour garder son mois.
+const SHORT_MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
+export function formatShortMonthYear(dateColumn: Date): string {
+  return SHORT_MONTH_YEAR.format(dateColumn)
+}
+
 const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: TIME_ZONE })
 
 export function formatMonth(date: Date): string {

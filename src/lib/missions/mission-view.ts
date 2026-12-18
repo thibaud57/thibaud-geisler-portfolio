@@ -6,7 +6,7 @@ import { formatDateOnly, formatYear } from "@/lib/date-time"
 import type { OpportunityId } from "@/lib/ids"
 
 import { CONTRACT_DOCUMENT_KIND_LABELS, CONTRACT_DOCUMENT_KINDS } from "./contract-documents"
-import type { MissionCompany } from "./missions"
+import { viaCompanyOf, type MissionCompany } from "./missions"
 import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
 
 interface MissionLike {
@@ -132,7 +132,8 @@ export function viaLabel(o: {
   client: { name: string } | null
   intermediary: { name: string } | null
 }): string | null {
-  return o.client !== null && o.intermediary !== null ? `via ${o.intermediary.name}` : null
+  const via = viaCompanyOf(o)
+  return via === null ? null : `via ${via.name}`
 }
 
 export function sortMissionDocuments<T extends MissionDocumentLike>(documents: readonly T[]): T[] {

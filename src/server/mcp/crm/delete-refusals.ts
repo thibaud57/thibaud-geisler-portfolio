@@ -131,6 +131,14 @@ const CLOSED_OPPORTUNITY_STATUSES: readonly OpportunityStatus[] = [
   "ABANDONNEE",
 ]
 
+const opportunityRefusalMessage = (joined: string): string =>
+  `This opportunity cannot be deleted: ${joined}. Then call crm_delete again.`
+
+// Refus de structure `has_journal` du domaine, que `current` ne lit pas : même phrase que celle des causes de `opportunityRefusal`.
+export const OPPORTUNITY_HAS_JOURNAL_REFUSAL = opportunityRefusalMessage(
+  "it carries an engagement journal: a written journal is deleted by the owner only, from the admin; an empty one with crm_delete (entity engagement-journal)",
+)
+
 export function opportunityRefusal(facts: {
   status: OpportunityStatus
   interviews: readonly { id: string }[]
@@ -147,10 +155,20 @@ export function opportunityRefusal(facts: {
         ]
       : []),
   ]
-  return refusalOf(
-    causes,
-    (joined) => `This opportunity cannot be deleted: ${joined}. Then call crm_delete again.`,
-  )
+  return refusalOf(causes, opportunityRefusalMessage)
+}
+
+// Un journal qui porte du contenu est celui du propriétaire : seul l'admin le supprime, ses notes avec lui.
+export function engagementJournalRefusal(facts: {
+  exitRole: boolean
+  endMonth: boolean
+  written: boolean
+  noteCount: number
+}): string | null {
+  const holdsContent = facts.exitRole || facts.endMonth || facts.written || facts.noteCount > 0
+  return holdsContent
+    ? "An engagement journal that holds content is kept: only the owner deletes it, from the admin."
+    : null
 }
 
 // L'effacement des échanges d'une personne opposée est un geste de l'admin, jamais d'un agent.

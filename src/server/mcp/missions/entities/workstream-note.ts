@@ -16,7 +16,7 @@ import {
 } from "@/server/queries/workstreams"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { noteView } from "../views"
 import { itemErrorMessage } from "../item-errors"
 import { withId } from "../with-id"

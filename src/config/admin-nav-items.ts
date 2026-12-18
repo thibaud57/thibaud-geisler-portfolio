@@ -10,6 +10,7 @@ import {
   Folder,
   FolderKanban,
   Handshake,
+  History,
   House,
   ImageIcon,
   Landmark,
@@ -26,6 +27,7 @@ import {
 
 import {
   ADMIN_CONTACTS_PATH,
+  ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_SOURCING_PATH,
@@ -52,9 +54,10 @@ export interface AdminNavItem {
   subItems?: readonly AdminNavSubItem[]
 }
 
-// Le groupe « Suivi mission » n'a pas d'items statiques : une entrée par client actif, lue en base.
+// Le groupe « Suivi mission » n'a pas d'items statiques avant ses `footerItems` : une entrée par client actif, lue en base, puis les entrées fixes.
 export type AdminNavGroup =
-  { label?: string; items: readonly AdminNavItem[] } | { label: string; missionClients: true }
+  | { label?: string; items: readonly AdminNavItem[] }
+  | { label: string; missionClients: true; footerItems: readonly AdminNavItem[] }
 
 export interface MissionNavItem {
   label: string
@@ -169,7 +172,11 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Contenu",
     items: [{ label: "Publications", icon: LinkedinIcon }],
   },
-  { label: MISSION_NAV_LABEL, missionClients: true },
+  {
+    label: MISSION_NAV_LABEL,
+    missionClients: true,
+    footerItems: [{ label: "Historique", icon: History, href: ADMIN_HISTORY_PATH }],
+  },
   {
     label: "Comptabilité",
     items: [

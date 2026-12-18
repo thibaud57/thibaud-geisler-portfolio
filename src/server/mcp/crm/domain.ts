@@ -21,7 +21,7 @@ const QUERY_DESCRIPTION = `List CRM records of one entity, filtered, sorted and 
 
 const CREATE_DESCRIPTION = `Create a CRM record. Call crm_search first to check it does not exist yet. ${docsOf(CRM_ENTITIES, ({ create }) => create).join(" ")} A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.`
 
-const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
+const UPDATE_DESCRIPTION = `Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity, an interview and an engagement journal have Details: a signal, a prospecting action, a weekly review, a sourcing candidate and an engagement note take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. ${docsOf(CRM_ENTITIES, ({ update }) => update).join(" ")} Returns the id (and the slug and name for a company, the title for an opportunity).`
 
 // La relance du registre (Traitement 7) avant la purge d'un lead échu n'est pas contrôlée par l'app : la Proposition acceptée du propriétaire en répond.
 const DELETE_RULE =
@@ -74,7 +74,7 @@ export const crmDomain: McpDomainConfig<CrmEntity> = {
   texts: {
     recordNoun: "CRM record",
     fetchNotFound: (entity, id) =>
-      `No ${entity} has the id "${id}". Call crm_search to find the right id, then call crm_fetch again.`,
+      `No ${entity} has the id "${id}". Call crm_search to find the right id, then call crm_fetch again.${entity === "engagement-journal" ? " An accepted opportunity without a journal is not found either: create the journal with crm_create." : ""}`,
     readFailure:
       "The CRM could not be read because of an internal error. Call the tool again once; if it fails again, stop and report the error.",
     queryOrderDescription:
@@ -96,6 +96,6 @@ export const crmDomain: McpDomainConfig<CrmEntity> = {
     }),
   },
   detailsSectionDescription:
-    "Replace the body of one section of the Details. Only a company, a lead, a contact, an opportunity and an interview have Details. Do not combine with fields.details.",
+    "Replace the body of one section of the Details. Only a company, a lead, a contact, an opportunity, an interview and an engagement journal have Details. Do not combine with fields.details.",
   registerExtraTools: registerFetchCompanyLogo,
 }

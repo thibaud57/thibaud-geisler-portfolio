@@ -39,13 +39,13 @@ function optionalDays(values: readonly string[], message: string) {
 
 export const startMonthToDate = (month: string): Date => isoDayToDate(`${month}-01`)
 
-const startMonthField = z
-  .string()
-  .trim()
-  .refine((value) => value === "" || START_MONTH_PATTERN.test(value), {
-    error: "Mois de démarrage invalide",
-  })
-  .transform((value) => (value === "" ? null : startMonthToDate(value)))
+// Mois `YYYY-MM` du formulaire en premier jour du mois, vide pour « absent ».
+export const monthField = (message: string) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value === "" || START_MONTH_PATTERN.test(value), { error: message })
+    .transform((value) => (value === "" ? null : startMonthToDate(value)))
 
 export const opportunitySchema = z
   .object({
@@ -69,7 +69,7 @@ export const opportunitySchema = z
     daysPerWeek: optionalDays(DAYS_PER_WEEK, "Entre 1 et 5 jours par semaine"),
     onSiteDays: optionalDays(ON_SITE_DAYS, "Entre 0 et 5 jours sur site"),
     zone: nullableEnumField(ZONES, "Localité inconnue"),
-    startMonth: startMonthField,
+    startMonth: monthField("Mois de démarrage invalide"),
     durationMonths: optionalInt(
       1,
       DURATION_MONTHS_MAX,

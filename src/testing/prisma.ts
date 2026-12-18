@@ -1,6 +1,7 @@
 import { onTestFinished, vi } from "vitest"
 
 import type { CompanyToolKind, InterviewSide, Prisma } from "@/generated/prisma/client"
+import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import {
   companyVersion,
   contactVersion,
@@ -14,6 +15,7 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  engagementNoteIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
@@ -30,6 +32,7 @@ import {
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
+  type EngagementNoteId,
   type MissionPhaseId,
   type OpportunityId,
   type WorkstreamDeliverableId,
@@ -249,6 +252,30 @@ export async function seedWorkstreamDeliverable(
     },
   })
   return workstreamDeliverableIdSchema.parse(row.id)
+}
+
+export function seedEngagementJournal(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.EngagementJournalUncheckedCreateInput> = {},
+) {
+  return prisma.engagementJournal.create({
+    data: { opportunityId, details: ENGAGEMENT_DETAILS_TEMPLATE, ...data },
+  })
+}
+
+export async function seedEngagementNote(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.EngagementNoteUncheckedCreateInput> = {},
+): Promise<EngagementNoteId> {
+  const row = await prisma.engagementNote.create({
+    data: {
+      opportunityId,
+      date: new Date("2027-01-04"),
+      text: "Point d'étape avec l'équipe",
+      ...data,
+    },
+  })
+  return engagementNoteIdSchema.parse(row.id)
 }
 
 // Un CRA d'une mission acceptée dont la personne est destinataire, `sentAt` posé ou non.
