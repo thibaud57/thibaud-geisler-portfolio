@@ -5,7 +5,7 @@
 // un journal rempli lui est refusé à la suppression, un journal vide non. Tout porte le préfixe du passage.
 
 import {
-  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, one, openAdmin, play, purgeCrmLeftovers, refusalOf,
+  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf,
   runPrefix, sampleErrors, sql, BASE,
 } from "./_common.mjs"
 
@@ -60,12 +60,7 @@ async function openHistory() {
   await screens.search(prefix)
 }
 
-async function openPage(opportunityId) {
-  await screens.goto(`/admin/historique/${opportunityId}`)
-  await page.locator("main h1:visible").first().waitFor()
-  // Hydratation avant le premier clic
-  await page.waitForTimeout(1500)
-}
+const openPage = (opportunityId) => screens.openForm(`/admin/historique/${opportunityId}`)
 
 const confirmDelete = () => page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
 
@@ -260,7 +255,7 @@ await play(
       report.check(
         refusal !== null && refusal.includes("holds content") && journalCount(ids.alternance) === 1,
         "crm_delete d'un journal rempli est refusé, le journal reste",
-        refusal?.slice(0, 120) ?? "écriture acceptée",
+        refusalDetail(refusal, 120),
       )
       await call("crm_create", { entity: "engagement-journal", data: { opportunityId: ids.stage } })
       const deleted = await call("crm_delete", deleteArgs("engagement-journal", ids.stage, names.stage))

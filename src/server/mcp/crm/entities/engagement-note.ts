@@ -9,7 +9,7 @@ import {
   deleteEngagementNote,
   updateEngagementNote,
 } from "@/server/crm/engagement-journals"
-import { dateColumnDay, withDays } from "@/server/mcp/day-fields"
+import { dateColumnDay, noteView } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageOf } from "@/server/mcp/paging"
@@ -21,6 +21,7 @@ import {
   findEngagementNotesForAdmin,
 } from "@/server/queries/engagements"
 
+import { OPPORTUNITY_ID_NOT_FOUND } from "../fields"
 import { engagementErrorMessage } from "./engagement-journal"
 
 const entityField = z
@@ -80,11 +81,6 @@ const deleteSchema = deleteSchemaOf(
   ),
 )
 
-const noteView = <T extends { date: Date }>(note: T) => withDays(note, ["date"])
-
-const OPPORTUNITY_NOT_FOUND =
-  "No opportunity has this opportunityId. Call crm_search with the entity opportunity to find the right id, then call the tool again."
-
 const WRITES = writeTexts(
   { prefix: "crm", key: "engagement_note", noun: "engagement note" },
   "Call crm_query with the entity engagement-note to check whether it was created before retrying.",
@@ -120,7 +116,7 @@ export const engagementNoteEntity = defineEntity({
       ctx,
       texts: WRITES.create,
       logContext: { opportunityId },
-      errorMessage: (error) => engagementErrorMessage(error, OPPORTUNITY_NOT_FOUND),
+      errorMessage: (error) => engagementErrorMessage(error, OPPORTUNITY_ID_NOT_FOUND),
       invalidate: revalidateAdminPages,
       ...byId,
     })

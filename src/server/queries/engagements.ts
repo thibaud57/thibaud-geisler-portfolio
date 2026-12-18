@@ -58,8 +58,8 @@ export interface EngagementRow {
   // La période et sa durée dessous, calculées à `now` : la liste et la fiche n'ont pas à le porter.
   readonly periodLines: StackedLines
   readonly ongoing: boolean
-  readonly journal: JournalState
-  readonly hasJournal: boolean
+  // `null` : l'engagement n'a pas de journal.
+  readonly journal: JournalState | null
   readonly missionHref: Route | null
   readonly projects: readonly EngagementProject[]
   // Ce que la modale « Modifier le journal » préremplit, et la version qu'elle renvoie.
@@ -119,6 +119,11 @@ const noteOrder: Prisma.EngagementNoteOrderByWithRelationInput[] = [
   { date: "desc" },
   { createdAt: "desc" },
 ]
+
+const toNoteItem = (note: { id: string; date: Date; text: string }): EngagementNoteItem => ({
+  ...note,
+  id: engagementNoteIdSchema.parse(note.id),
+})
 
 const engagementPageSelect = {
   ...engagementSelect,
@@ -191,8 +196,7 @@ const toEngagementRow = (
     period,
     periodLines: engagementPeriodLines(period, ongoing, now),
     ongoing,
-    journal: journalState(row.journal?.details ?? null),
-    hasJournal: row.journal !== null,
+    journal: row.journal && journalState(row.journal.details),
     missionHref: missionHrefOf(row),
     projects: projectLinks.filter((link) => partyIds.includes(link.companyId)).map(toProject),
     journalFields: {
@@ -227,10 +231,7 @@ const toEngagementPage = (
     rhythm: rhythmLines(row.daysPerWeek, row.onSiteDays),
     workMode: row.workMode,
     startMonth: row.startMonth,
-    notes: (row.journal?.notes ?? []).map((note) => ({
-      ...note,
-      id: engagementNoteIdSchema.parse(note.id),
-    })),
+    notes: (row.journal?.notes ?? []).map(toNoteItem),
     missionCounts: base.missionHref === null ? null : row._count,
     opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, row.id),
     companyHref: company && detailHref(ADMIN_COMPANIES_PATH, company.id),
@@ -259,11 +260,7 @@ export async function findEngagementNoteForAdmin(
     select: { id: true, date: true, text: true, opportunityId: true },
   })
   return (
-    note && {
-      ...note,
-      id: engagementNoteIdSchema.parse(note.id),
-      opportunityId: opportunityIdSchema.parse(note.opportunityId),
-    }
+    note && { ...toNoteItem(note), opportunityId: opportunityIdSchema.parse(note.opportunityId) }
   )
 }
 
@@ -275,7 +272,7 @@ export async function findEngagementNotesForAdmin(
     orderBy: noteOrder,
     select: { id: true, date: true, text: true },
   })
-  return notes.map((note) => ({ ...note, id: engagementNoteIdSchema.parse(note.id) }))
+  return notes.map(toNoteItem)
 }
 
 interface EngagementJournalDeletionFacts {
@@ -286,7 +283,7 @@ interface EngagementJournalDeletionFacts {
   readonly noteCount: number
 }
 
-// Lu hors du statut de l'opportunité : le journal d'une opportunité sortie du statut accepté se supprime encore. `null` : pas de journal.
+// Lu hors du statut de l'opportunité : un journal resté hors du statut accepté se supprime aussi. `null` : pas de journal.
 export async function findEngagementJournalDeletionFacts(
   id: OpportunityId,
 ): Promise<EngagementJournalDeletionFacts | null> {

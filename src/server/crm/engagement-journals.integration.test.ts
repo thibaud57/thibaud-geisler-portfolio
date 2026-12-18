@@ -6,10 +6,11 @@ import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
 import { NO_JOURNAL_VERSION } from "@/lib/record-version"
 import type { EngagementJournalInput } from "@/lib/schemas/engagement-journal"
 import {
+  CDI_START_MONTH,
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
-  seedCompany,
+  seedAcmeCdi,
   seedEngagementJournal,
   seedEngagementNote,
   seedOpportunity,
@@ -27,8 +28,6 @@ import {
 } from "./engagement-journals"
 import { deleteOpportunity, updateOpportunity } from "./opportunities"
 
-const START_MONTH = new Date("2022-04-01")
-
 const UNKNOWN_OPPORTUNITY = opportunityIdSchema.parse("missing-opportunity")
 const UNKNOWN_NOTE = engagementNoteIdSchema.parse("missing-note")
 
@@ -36,12 +35,7 @@ function journalInput(overrides: Partial<EngagementJournalInput> = {}): Engageme
   return { exitRole: null, endMonth: null, details: null, ...overrides }
 }
 
-const seedCdi = () => seedAcceptedOpportunity({ contract: "CDI", startMonth: START_MONTH })
-
-async function seedAcmeCdi() {
-  const acme = await seedCompany({ slug: "acme", name: "Acme", types: ["CLIENT_FINAL"] })
-  return seedAcceptedOpportunity({ clientId: acme.id, contract: "CDI", startMonth: START_MONTH })
-}
+const seedCdi = () => seedAcceptedOpportunity({ contract: "CDI", startMonth: CDI_START_MONTH })
 
 // Un journal ne laisse plus quitter le statut accepté : cet état ne subsiste que sur des données antérieures à la règle.
 const leaveAcceptedStatus = (id: string) =>
@@ -119,7 +113,7 @@ describe("saveEngagementJournal", () => {
   })
 
   it("refuses an end month on a freelance contract", async () => {
-    const id = await seedAcceptedOpportunity({ contract: "FREELANCE", startMonth: START_MONTH })
+    const id = await seedAcceptedOpportunity({ contract: "FREELANCE", startMonth: CDI_START_MONTH })
 
     const result = await saveEngagementJournal(
       id,
@@ -141,7 +135,7 @@ describe("saveEngagementJournal", () => {
     )
     const sameMonth = await saveEngagementJournal(
       id,
-      journalInput({ endMonth: START_MONTH }),
+      journalInput({ endMonth: CDI_START_MONTH }),
       undefined,
     )
 

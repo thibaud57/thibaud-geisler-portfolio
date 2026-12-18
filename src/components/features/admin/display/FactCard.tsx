@@ -7,6 +7,10 @@ import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { LABEL_CLASS } from "@/lib/typography"
 import type { WorkMode } from "@/generated/prisma/client"
 
+export function FactGrid({ children }: { children: ReactNode }) {
+  return <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">{children}</div>
+}
+
 export function FactCard({ label, children }: { label: string; children: ReactNode }) {
   return (
     <Card size="sm">

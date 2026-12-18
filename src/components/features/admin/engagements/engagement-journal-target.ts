@@ -1,18 +1,18 @@
 import type { EngagementRow } from "@/server/queries/engagements"
 
-// Ce que les modales du journal lisent d'un engagement : la fiche (composant serveur) n'envoie que ce sous-ensemble au client. Les lignes de l'Historique, rendues par un composant client, portent déjà tout l'engagement, `journalFields.details` compris : la ligne ouvre la modale d'édition.
+// Ce que la fiche (composant serveur) envoie aux modales du journal ; une ligne de l'Historique porte déjà tout l'engagement.
 export type EngagementJournalTarget = Pick<
   EngagementRow,
-  "id" | "title" | "contract" | "hasJournal" | "journalFields" | "version"
+  "id" | "title" | "contract" | "journal" | "journalFields" | "version"
 > & { readonly company: { readonly name: string } | null }
 
 export function journalTargetOf(engagement: EngagementRow): EngagementJournalTarget {
-  const { id, title, contract, hasJournal, journalFields, version, company } = engagement
+  const { id, title, contract, journal, journalFields, version, company } = engagement
   return {
     id,
     title,
     contract,
-    hasJournal,
+    journal,
     journalFields,
     version,
     company: company && { name: company.name },

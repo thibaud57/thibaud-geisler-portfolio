@@ -1,4 +1,9 @@
-import { FactCard, RhythmValue, TextValue } from "@/components/features/admin/display/FactCard"
+import {
+  FactCard,
+  FactGrid,
+  RhythmValue,
+  TextValue,
+} from "@/components/features/admin/display/FactCard"
 import { formatEuros } from "@/lib/currency"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import type { WorkMode } from "@/generated/prisma/client"
@@ -13,7 +18,7 @@ interface Props {
 
 export function MissionFacts({ role, dailyRate, rhythm, workMode, contract }: Props) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+    <FactGrid>
       <FactCard label="Rôle">
         <TextValue>{role}</TextValue>
       </FactCard>
@@ -26,6 +31,6 @@ export function MissionFacts({ role, dailyRate, rhythm, workMode, contract }: Pr
       <FactCard label="Contrat">
         <TextValue>{contract}</TextValue>
       </FactCard>
-    </div>
+    </FactGrid>
   )
 }

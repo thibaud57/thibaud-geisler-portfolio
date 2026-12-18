@@ -17,7 +17,7 @@ interface Props {
 
 export function DeleteEngagementJournalDialog({ engagement, variant }: Props) {
   const subject = engagementSubject(engagement)
-  const disabled = !engagement.hasJournal
+  const disabled = engagement.journal === null
 
   return (
     <ConfirmDeleteDialog

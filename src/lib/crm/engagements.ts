@@ -81,7 +81,6 @@ export function formatEngagementPeriod(period: EngagementPeriod, ongoing: boolea
   return ongoing ? `${start} → ${PERIOD_ONGOING_LABEL}` : start
 }
 
-// La période et sa durée dessous : la colonne Période de l'Historique et la carte de la fiche.
 export function engagementPeriodLines(
   period: EngagementPeriod,
   ongoing: boolean,

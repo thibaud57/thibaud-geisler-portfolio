@@ -122,14 +122,18 @@ function storeObject({ reportId }: SeededReport, name: string, file: StoredFile)
   return { toolName: name, fileKey }
 }
 
+interface ToolOptions {
+  companyId?: string
+  kind?: CompanyToolKind
+}
+
 // Les outils se rangent par `position` : leur ordre est celui des pages de l'export.
 async function depositFile(
   report: SeededReport,
   tool: string,
   position: number,
   file: StoredFile,
-  companyId = report.client.id,
-  kind: CompanyToolKind = "AUTRE",
+  { companyId = report.client.id, kind = "AUTRE" }: ToolOptions = {},
 ) {
   const toolId = await seedCompanyTool(companyId, tool, position, kind)
   await seedActivityReportDocument(report.reportId, toolId, storeObject(report, tool, file))
@@ -244,7 +248,7 @@ describe("GET /admin/api/activity-reports/[id]/pdf", () => {
 
   it("orders the pages of an intermediary-only mission with the intermediary tools first", async () => {
     const report = await seedIntermediaryReport()
-    await depositFile(report, "Badge", 0, await png(), report.contractor.id)
+    await depositFile(report, "Badge", 0, await png(), { companyId: report.contractor.id })
     await depositFile(report, "Timesheet", 0, await png())
 
     const response = await download(report.reportId)
@@ -341,8 +345,8 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("renders presence and time captures without annex pages", async () => {
     const report = await seedReport(PRESENCE_CONTENT)
-    await depositFile(report, "Calendrier", 0, await png(), report.client.id, "PRESENCE")
-    await depositFile(report, "Timesheet", 1, await jpeg(), report.client.id, "TEMPS")
+    await depositFile(report, "Calendrier", 0, await png(), { kind: "PRESENCE" })
+    await depositFile(report, "Timesheet", 1, await jpeg(), { kind: "TEMPS" })
 
     const response = await download(report.reportId)
     const pages = await textsOf(response.clone())
@@ -356,8 +360,8 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("appends a 2-page PDF report and an Autre capture after the body", async () => {
     const report = await seedReport(PRESENCE_CONTENT)
-    await depositFile(report, "Clockify", 0, await pdf(2), report.client.id, "TEMPS")
-    await depositFile(report, "Bon de validation", 1, await png(), report.client.id, "AUTRE")
+    await depositFile(report, "Clockify", 0, await pdf(2), { kind: "TEMPS" })
+    await depositFile(report, "Bon de validation", 1, await png(), { kind: "AUTRE" })
 
     const response = await download(report.reportId)
     const pages = await textsOf(response.clone())
@@ -372,7 +376,7 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("sends an unreadable capture to the annex as a warning page", async () => {
     const report = await seedReport(PRESENCE_CONTENT)
-    await depositFile(report, "Calendrier", 0, corruptedPng(), report.client.id, "PRESENCE")
+    await depositFile(report, "Calendrier", 0, corruptedPng(), { kind: "PRESENCE" })
 
     const response = await download(report.reportId)
     const pages = await textsOf(response)
@@ -394,14 +398,9 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("fits a portrait capture on one page", async () => {
     const report = await seedReport(PRESENCE_CONTENT)
-    await depositFile(
-      report,
-      "Calendrier",
-      0,
-      await png({ width: 800, height: 3000 }),
-      report.client.id,
-      "PRESENCE",
-    )
+    await depositFile(report, "Calendrier", 0, await png({ width: 800, height: 3000 }), {
+      kind: "PRESENCE",
+    })
 
     const response = await download(report.reportId)
     const pages = await textsOf(response.clone())
@@ -413,22 +412,12 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("keeps the Temps passé heading with its capture when the capture moves to the next page", async () => {
     const report = await seedReport("# 🗓️ Présence\n\nRécap : 12 jours travaillés\n")
-    await depositFile(
-      report,
-      "Calendrier",
-      0,
-      await png({ width: 1200, height: 500 }),
-      report.client.id,
-      "PRESENCE",
-    )
-    await depositFile(
-      report,
-      "Timesheet",
-      1,
-      await png({ width: 1200, height: 800 }),
-      report.client.id,
-      "TEMPS",
-    )
+    await depositFile(report, "Calendrier", 0, await png({ width: 1200, height: 500 }), {
+      kind: "PRESENCE",
+    })
+    await depositFile(report, "Timesheet", 1, await png({ width: 1200, height: 800 }), {
+      kind: "TEMPS",
+    })
 
     const response = await download(report.reportId)
     const fonts = await pdfPageFontNames(new Uint8Array(await response.clone().arrayBuffer()))
@@ -439,7 +428,7 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
 
   it("converts a WebP capture to place it in the body", async () => {
     const report = await seedReport(PRESENCE_CONTENT)
-    await depositFile(report, "Calendrier", 0, await webp(), report.client.id, "PRESENCE")
+    await depositFile(report, "Calendrier", 0, await webp(), { kind: "PRESENCE" })
 
     const response = await download(report.reportId)
     const pages = await textsOf(response.clone())

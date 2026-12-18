@@ -17,12 +17,12 @@ function headingOf(section: string): string {
 }
 
 interface DetailsChunk {
-  chunk: string
-  title: string | undefined
+  readonly chunk: string
+  readonly title: string | undefined
 }
 
 // Une section court de son « # » jusqu'au suivant : le texte avant le premier titre n'en fait pas partie (`title` absent).
-export function splitDetailsSections(details: string): DetailsChunk[] {
+export function splitDetailsSections(details: string): readonly DetailsChunk[] {
   return details.split(/^(?=# )/m).map((chunk) => ({
     chunk,
     title: chunk.startsWith("# ") ? headingOf(chunk) : undefined,

@@ -11,7 +11,10 @@ import {
   type WorkstreamPeriodItems,
 } from "@/lib/missions/workstreams"
 
-const PRESENCE_TITLE = "# 🗓️ Présence"
+// Titre de section tel que le PDF le retrouve, emoji retiré (`splitAtPresenceEnd`).
+export const PRESENCE_HEADING = "Présence"
+
+const PRESENCE_TITLE = `# 🗓️ ${PRESENCE_HEADING}`
 const PERFORMED_TITLE = "# 📅 Prestations réalisées"
 const PROGRESS_TITLE = "# 📈 Avancement"
 const POINTS_TITLE = "# 🙋 Points & besoins"

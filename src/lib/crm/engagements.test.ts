@@ -74,26 +74,14 @@ describe("engagementPeriod", () => {
 describe("isEngagementOngoing", () => {
   const today = day("2027-05-15")
 
-  it("keeps a CDI without end ongoing", () => {
-    const period = engagementPeriod({ ...cdi, startMonth: day("2020-02-01") })
+  it.each([
+    ["a CDI has no end", { startMonth: day("2020-02-01") }, true],
+    ["it starts next month", { startMonth: day("2027-06-01") }, false],
+    ["its end has passed", { startMonth: day("2020-02-01"), endMonth: day("2027-04-01") }, false],
+  ] as const)("tells whether an engagement is ongoing when %s", (_label, months, expected) => {
+    const period = engagementPeriod({ ...cdi, ...months })
 
-    expect(isEngagementOngoing(period, today)).toBe(true)
-  })
-
-  it("does not count an engagement starting next month as ongoing", () => {
-    const period = engagementPeriod({ ...cdi, startMonth: day("2027-06-01") })
-
-    expect(isEngagementOngoing(period, today)).toBe(false)
-  })
-
-  it("stops counting an engagement once its end has passed", () => {
-    const period = engagementPeriod({
-      ...cdi,
-      startMonth: day("2020-02-01"),
-      endMonth: day("2027-04-01"),
-    })
-
-    expect(isEngagementOngoing(period, today)).toBe(false)
+    expect(isEngagementOngoing(period, today)).toBe(expected)
   })
 })
 
@@ -169,38 +157,40 @@ describe("engagementSubject", () => {
 })
 
 describe("engagementPeriodLines", () => {
-  it("writes the period with its duration underneath", () => {
-    const period = { start: day("2022-04-01"), end: day("2025-10-31") }
-
+  it.each([
+    [
+      "with its duration underneath",
+      { start: day("2022-04-01"), end: day("2025-10-31") },
+      { primary: "avr. 2022 → oct. 2025", secondary: "3 ans 7 mois" },
+    ],
+    [
+      "without a duration when it has no start",
+      { start: null, end: null },
+      { primary: "Non renseignée", secondary: null },
+    ],
+  ])("writes the period %s", (_label, period, expected) => {
     const lines = engagementPeriodLines(period, false, day("2026-01-15"))
 
-    expect(lines).toEqual({ primary: "avr. 2022 → oct. 2025", secondary: "3 ans 7 mois" })
-  })
-
-  it("leaves the duration out without a start", () => {
-    const lines = engagementPeriodLines({ start: null, end: null }, false, day("2026-01-15"))
-
-    expect(lines).toEqual({ primary: "Non renseignée", secondary: null })
+    expect(lines).toEqual(expected)
   })
 })
 
 describe("engagementRoleLines", () => {
-  it("puts the exit role under the entry role", () => {
-    expect(
-      engagementRoleLines({ role: "Développeur", journalFields: { exitRole: "Référent front" } }),
-    ).toEqual({
-      primary: "Développeur",
-      secondary: "→ Référent front",
-    })
-  })
+  it.each([
+    [
+      "puts the exit role under the entry role",
+      { role: "Développeur", exitRole: "Référent front" },
+      { primary: "Développeur", secondary: "→ Référent front" },
+    ],
+    [
+      "keeps the exit role alone when the entry role is unknown",
+      { role: null, exitRole: "Référent front" },
+      { primary: "→ Référent front", secondary: null },
+    ],
+  ])("%s", (_label, { role, exitRole }, expected) => {
+    const lines = engagementRoleLines({ role, journalFields: { exitRole } })
 
-  it("keeps the exit role alone when the entry role is unknown", () => {
-    expect(
-      engagementRoleLines({ role: null, journalFields: { exitRole: "Référent front" } }),
-    ).toEqual({
-      primary: "→ Référent front",
-      secondary: null,
-    })
+    expect(lines).toEqual(expected)
   })
 
   it("has no line when neither role is known", () => {

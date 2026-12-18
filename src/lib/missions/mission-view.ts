@@ -132,9 +132,11 @@ export function viaLabel(o: {
   client: { name: string } | null
   intermediary: { name: string } | null
 }): string | null {
-  const via = viaCompanyOf(o)
-  return via === null ? null : `via ${via.name}`
+  return viaLabelOf(viaCompanyOf(o)?.name ?? null)
 }
+
+export const viaLabelOf = (name: string | null): string | null =>
+  name === null ? null : `via ${name}`
 
 export function sortMissionDocuments<T extends MissionDocumentLike>(documents: readonly T[]): T[] {
   const recencyOf = (d: T): number => (d.signedAt ?? d.createdAt).getTime()

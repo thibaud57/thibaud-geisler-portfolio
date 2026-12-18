@@ -25,7 +25,7 @@ import type { ActivityReportId } from "@/lib/ids"
 import { formatDayCount } from "@/lib/crm/opportunities"
 import { formatMonthYear } from "@/lib/date-time"
 import { logger } from "@/lib/logger"
-import { depositedToolRows } from "@/lib/missions/activity-report-content"
+import { depositedToolRows, PRESENCE_HEADING } from "@/lib/missions/activity-report-content"
 import {
   MISSION_DOCUMENT_EXTENSIONS,
   type MissionDocumentExtension,
@@ -33,7 +33,6 @@ import {
 import {
   bodySectionOf,
   markdownToPdfBlocks,
-  PRESENCE_HEADING,
   splitAtPresenceEnd,
   type BodySection,
   type PdfBlock,
@@ -57,7 +56,6 @@ interface ReadableAttachment {
 // La clé porte l'extension prouvée au dépôt : une autre est une incohérence, rendue en page d'avertissement sans lire l'objet.
 interface UnreadableAttachment {
   readonly label: string
-  readonly kind: CompanyToolKind | null
   readonly extension: null
 }
 
@@ -149,9 +147,13 @@ export async function loadActivityReportPdfData(
   const attachments = await Promise.all(
     deposited.map(async ({ row }): Promise<PdfAttachment> => {
       const extension = extensionIn(MISSION_DOCUMENT_EXTENSIONS, row.fileKey)
-      const base = { label: row.label, kind: row.toolKind }
-      if (extension === null) return { ...base, extension }
-      return { ...base, extension, bytes: await readObject(row.fileKey) }
+      if (extension === null) return { label: row.label, extension }
+      return {
+        label: row.label,
+        kind: row.toolKind,
+        extension,
+        bytes: await readObject(row.fileKey),
+      }
     }),
   )
 
@@ -307,7 +309,7 @@ function Block({ block }: { block: PdfBlock }) {
   }
 }
 
-// Capture du corps, décodée et à sa taille de rendu.
+// `width` et `height` : taille de rendu dans la page, pas celle de l'image.
 interface BodyCapture {
   readonly label: string
   readonly data: Buffer
@@ -473,7 +475,7 @@ async function decodeCapture(
   }
 }
 
-// Captures de présence et de temps décodées pour le corps ; le reste, et toute capture illisible, part en annexe dans l'ordre des outils.
+// L'annexe garde l'ordre des outils.
 async function splitAttachments(
   attachments: readonly PdfAttachment[],
   reportId: ActivityReportId,

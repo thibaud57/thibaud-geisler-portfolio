@@ -42,7 +42,7 @@ export function EngagementJournalCard({ engagement }: { engagement: EngagementPa
         </CardAction>
       </CardHeader>
       <CardContent>
-        {details === null || engagement.journal === "to_write" ? (
+        {details === null || engagement.journal !== "written" ? (
           <EmptyNote>{JOURNAL_EMPTY_LABEL}</EmptyNote>
         ) : (
           <MarkdownContent markdown={details} variant="admin" />

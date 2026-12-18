@@ -40,6 +40,7 @@ import {
   ticketCount,
 } from "@/testing/mcp"
 import {
+  CDI_START_MONTH,
   CLOSED_WEEK_COUNTS,
   CLOSED_WEEK_FRIDAY,
   MONDAY_MIDNIGHT_IN_PARIS,
@@ -51,6 +52,7 @@ import {
   seedClosedWeek,
   companyIdOf,
   seedAcceptedOpportunity,
+  seedAcmeCdi,
   seedCompany,
   seedContractDocument,
   seedMissionPhase,
@@ -4231,18 +4233,7 @@ describe("crm_delete", () => {
 })
 
 describe("engagement journals and notes", () => {
-  const START_MONTH = new Date("2022-04-01")
-
-  const seedAcmeCdi = async () => {
-    const acme = await seedCompany({ slug: "acme", name: "Acme", types: ["CLIENT_FINAL"] })
-    return seedAcceptedOpportunity({
-      title: "Développeur backend",
-      clientId: acme.id,
-      contract: "CDI",
-      role: "Développeur",
-      startMonth: START_MONTH,
-    })
-  }
+  const seedBackendCdi = () => seedAcmeCdi({ title: "Développeur backend", role: "Développeur" })
 
   const createJournalArgs = (data: Record<string, unknown>) => ({
     entity: "engagement-journal",
@@ -4254,7 +4245,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("creates then fetches an engagement journal with its opportunity facts and template", async () => {
-    const id = await seedAcmeCdi()
+    const id = await seedBackendCdi()
 
     const created = await call(
       "crm_create",
@@ -4278,7 +4269,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("replaces only the targeted details section", async () => {
-    const id = await seedAcmeCdi()
+    const id = await seedBackendCdi()
     await call("crm_create", createJournalArgs({ opportunityId: id, exitRole: "Lead" }))
 
     const updated = await call("crm_update", {
@@ -4321,7 +4312,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("updates and deletes a note by its whole text", async () => {
-    const opportunityId = await seedAcmeCdi()
+    const opportunityId = await seedBackendCdi()
     await seedEngagementJournal(opportunityId)
     const noteId = await seedEngagementNote(opportunityId, { text: "Point d'étape" })
 
@@ -4354,7 +4345,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("refuses an end month on a freelance mission", async () => {
-    const id = await seedAcceptedOpportunity({ startMonth: START_MONTH })
+    const id = await seedAcceptedOpportunity({ startMonth: CDI_START_MONTH })
 
     const result = await call(
       "crm_create",
@@ -4367,7 +4358,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("refuses a second crm_create of the same journal", async () => {
-    const id = await seedAcmeCdi()
+    const id = await seedBackendCdi()
     await call("crm_create", createJournalArgs({ opportunityId: id, exitRole: "Lead" }))
 
     const second = await call(
@@ -4407,7 +4398,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("refuses a status change of an opportunity that carries a journal", async () => {
-    const id = await seedAcmeCdi()
+    const id = await seedBackendCdi()
     await seedEngagementJournal(id)
 
     const result = await call("crm_update", {
@@ -4425,7 +4416,7 @@ describe("engagement journals and notes", () => {
   })
 
   it("points an update of a missing journal to crm_create", async () => {
-    const id = await seedAcmeCdi()
+    const id = await seedBackendCdi()
 
     const result = await call("crm_update", {
       entity: "engagement-journal",

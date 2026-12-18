@@ -4,7 +4,7 @@ import "server-only"
 
 import { revalidatePath } from "next/cache"
 
-import { ADMIN_HISTORY_PATH, engagementPagePath } from "@/lib/admin/routes"
+import { ADMIN_HISTORY_PATH } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { zonedToday } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
@@ -49,12 +49,7 @@ import type {
   EngagementNoteFormState,
 } from "./engagements.types"
 
-function invalidateEngagement(id: OpportunityId): void {
-  revalidatePath(ADMIN_HISTORY_PATH)
-  revalidatePath(engagementPagePath(id))
-}
-
-// Une note se retrouve sans l'identifiant de son engagement, un id illisible n'en désigne aucun : toute l'Historique est invalidée.
+// Toute l'Historique (liste, fiches, liens de notes) : une note se retrouve sans l'identifiant de son engagement.
 function invalidateHistory(): void {
   revalidatePath(ADMIN_HISTORY_PATH, "layout")
 }
@@ -124,9 +119,7 @@ export async function saveEngagementJournalAction(
       saveEngagementJournal(id, data, version),
     ),
     successLogFields: () => ({ id }),
-    invalidateCaches: () => {
-      invalidateEngagement(id)
-    },
+    invalidateCaches: invalidateHistory,
     onDomainError: (error) => mapJournalError(error, values),
     ...formStateHandlers(values),
   })
@@ -135,12 +128,8 @@ export async function saveEngagementJournalAction(
 export async function deleteEngagementJournalAction(rawId: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  const parsedId = opportunityIdSchema.safeParse(rawId)
-
   return deleteEntity<DeleteState, OpportunityId, NotFound>({
-    ...deleteResult(() => {
-      if (parsedId.success) invalidateEngagement(parsedId.data)
-    }),
+    ...deleteResult(invalidateHistory),
     actionName: "deleteEngagementJournal",
     events: {
       success: "engagement_journal:deleted",
@@ -177,9 +166,7 @@ export async function addEngagementNoteAction(
     formData,
     persist: (data) => addEngagementNote(opportunityId, data, zonedToday(new Date())),
     successLogFields: (written: { id: EngagementNoteId }) => ({ id: written.id, opportunityId }),
-    invalidateCaches: () => {
-      invalidateEngagement(opportunityId)
-    },
+    invalidateCaches: invalidateHistory,
     messageOf: (): EngagementNoteFormMessage => "engagement_not_found",
   })
 }

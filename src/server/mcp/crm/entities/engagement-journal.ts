@@ -174,7 +174,7 @@ export const engagementJournalEntity = defineEntity({
   search: () => Promise.resolve([]),
   async fetch(id) {
     const engagement = await findEngagementForAdmin(opportunityIdSchema.parse(id), new Date())
-    if (!engagement?.hasJournal) return null
+    if (engagement?.journal == null) return null
 
     const { journalFields, startMonth, notes } = engagement
     return {
@@ -189,7 +189,7 @@ export const engagementJournalEntity = defineEntity({
     const engagements = await findEngagementsForAdmin(new Date())
     const journals = engagements.filter(
       (engagement) =>
-        engagement.hasJournal &&
+        engagement.journal !== null &&
         (filters?.contract === undefined || engagement.contract === filters.contract),
     )
     return pageOf(journals, { order, limit, offset }, factsOf)

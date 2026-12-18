@@ -22,16 +22,11 @@ describe("companyToolsInputSchema", () => {
     expect(result.success).toBe(true)
   })
 
-  it("rejects a tool without a kind", () => {
-    const result = companyToolsInputSchema.safeParse({ tools: [{ name: "Timesheet" }] })
-
-    expect(result.success).toBe(false)
-  })
-
-  it("rejects an unknown tool kind", () => {
-    const result = companyToolsInputSchema.safeParse({
-      tools: [{ name: "Timesheet", kind: "PLANNING" }],
-    })
+  it.each([
+    ["without a kind", { name: "Timesheet" }],
+    ["with an unknown kind", { name: "Timesheet", kind: "PLANNING" }],
+  ])("rejects a tool %s", (_label, tool) => {
+    const result = companyToolsInputSchema.safeParse({ tools: [tool] })
 
     expect(result.success).toBe(false)
   })

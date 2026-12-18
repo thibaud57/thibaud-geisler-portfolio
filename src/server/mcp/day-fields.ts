@@ -49,3 +49,5 @@ export function withDays<K extends string, T extends Record<K, Date | null>>(
   })
   return { ...row, ...days }
 }
+
+export const noteView = <T extends { date: Date }>(note: T) => withDays(note, ["date"])

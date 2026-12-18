@@ -5,6 +5,7 @@ import { EngagementJournalCard } from "@/components/features/admin/engagements/E
 import { EngagementLinksCard } from "@/components/features/admin/engagements/EngagementLinksCard"
 import { EngagementNotesCard } from "@/components/features/admin/engagements/EngagementNotesCard"
 import { engagementSubject } from "@/lib/crm/engagements"
+import { viaLabelOf } from "@/lib/missions/mission-view"
 import type { EngagementPageData } from "@/server/queries/engagements"
 
 export function EngagementPage({ engagement }: { engagement: EngagementPageData }) {
@@ -25,8 +26,8 @@ export function EngagementPage({ engagement }: { engagement: EngagementPageData 
           )
         }
         ongoing={ongoing}
-        statusLabel={ongoing ? "En cours" : null}
-        via={via === null ? null : `via ${via}`}
+        statusLabel="En cours"
+        via={viaLabelOf(via)}
       />
       <EngagementFacts engagement={engagement} />
       <EngagementJournalCard engagement={engagement} />

@@ -2,7 +2,7 @@ import "server-only"
 
 import { toMonthValue } from "@/lib/crm/opportunities"
 import { reportRowsOf } from "@/lib/missions/activity-report-content"
-import { withDays } from "@/server/mcp/day-fields"
+import { noteView, withDays } from "@/server/mcp/day-fields"
 import type { ClientMissionPhase, ClientMissionReport } from "@/server/queries/missions"
 import type { WorkstreamDetail } from "@/server/queries/workstreams"
 
@@ -83,8 +83,6 @@ export const deliverableView = <T extends { statusChangedOn: Date }>(deliverable
 
 export const openPointView = <T extends { openedOn: Date; resolvedOn: Date | null }>(point: T) =>
   withDays(point, ["openedOn", "resolvedOn"])
-
-export const noteView = <T extends { date: Date }>(note: T) => withDays(note, ["date"])
 
 // Éléments à plat avec leur groupe, jours en AAAA-MM-JJ, sans version.
 export function workstreamView(workstream: WorkstreamDetail) {

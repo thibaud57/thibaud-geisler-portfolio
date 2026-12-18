@@ -29,6 +29,7 @@ import {
 } from "@/lib/crm/engagements"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
 import { CONTRACT_STATUS_LABELS, CONTRACT_STATUSES } from "@/lib/contract-terms"
+import { viaLabelOf } from "@/lib/missions/mission-view"
 import { MISSION_LINK_LABEL } from "@/lib/missions/missions"
 import type { EngagementRow } from "@/server/queries/engagements"
 
@@ -84,7 +85,7 @@ const COLUMNS: readonly Column<EngagementRow>[] = [
     cell: (engagement) => (
       <TitleCell
         title={engagementSubject(engagement)}
-        subtitle={engagement.via === null ? null : `via ${engagement.via}`}
+        subtitle={viaLabelOf(engagement.via)}
         leading={<CompanyLogoTile logoFilename={engagement.company?.logoFilename ?? null} />}
       />
     ),
@@ -112,7 +113,7 @@ const COLUMNS: readonly Column<EngagementRow>[] = [
     key: "journal",
     header: LABELS.journal,
     width: WIDTHS.journal,
-    // « À écrire » : null, DataTable pose alors EmptyValue.
+    // Sans bilan écrit : null, DataTable pose EmptyValue.
     cell: ({ journal }) =>
       journal === "written" ? (
         <EnumBadge label={JOURNAL_WRITTEN_BADGE.label} icon={JOURNAL_WRITTEN_BADGE.icon} />

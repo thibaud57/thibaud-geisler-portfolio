@@ -40,7 +40,7 @@ import {
 import { interviewRefusal } from "../delete-refusals"
 import { dateRange } from "../date-range"
 import { instantDate } from "../day-fields"
-import { details, detailsErrorMessage, notes } from "../fields"
+import { details, detailsErrorMessage, notes, OPPORTUNITY_ID_NOT_FOUND } from "../fields"
 import { personRef } from "../person-ref"
 
 const entityField = z.literal("interview").describe('Type of CRM record: always "interview" here.')
@@ -185,7 +185,7 @@ function interviewWriteErrorMessage(
 ): string {
   switch (error.code) {
     case "opportunity_not_found":
-      return "No opportunity has this opportunityId. Call crm_search with the entity opportunity to find the right id, then call the tool again."
+      return OPPORTUNITY_ID_NOT_FOUND
     case "opportunity_without_intermediary":
       return "This opportunity has no intermediary, so the interview cannot be run by the ESN. Send side CLIENT_FINAL, or set the intermediaryId of the opportunity with crm_update first."
     case "correspondent_not_found":

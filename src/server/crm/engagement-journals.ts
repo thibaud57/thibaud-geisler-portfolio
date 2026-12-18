@@ -98,10 +98,11 @@ export function saveEngagementJournal(
       tx,
       engagement,
     ): Promise<DomainResult<{ id: OpportunityId }, EngagementJournalError>> => {
-      const refused = endMonthError(engagement, input.endMonth)
-      if (refused) return fail(refused)
+      // Version d'abord : un formulaire périmé reçoit le refus « stale », pas une erreur sur un champ qu'il n'a pas changé.
       const version = checkJournalVersion(engagement, expectedVersion)
       if (!version.ok) return version
+      const refused = endMonthError(engagement, input.endMonth)
+      if (refused) return fail(refused)
 
       await tx.engagementJournal.upsert({
         where: { opportunityId: id },

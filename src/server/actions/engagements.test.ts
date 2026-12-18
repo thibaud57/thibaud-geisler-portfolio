@@ -115,8 +115,7 @@ describe("journal", () => {
       objectMatch({ exitRole: "Lead developer" }),
       NO_JOURNAL_VERSION,
     )
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH)
-    expect(revalidatePath).toHaveBeenCalledWith(`${ADMIN_HISTORY_PATH}/o1`)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH, "layout")
   })
 
   it.each([
@@ -173,8 +172,7 @@ describe("journal", () => {
       )
 
       expect(state).toMatchObject({ ok: false, message: "engagement_not_found" })
-      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH)
-      expect(revalidatePath).toHaveBeenCalledWith(`${ADMIN_HISTORY_PATH}/o1`)
+      expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH, "layout")
     },
   )
 
@@ -194,8 +192,7 @@ describe("journal", () => {
 
     expect(state).toEqual({ ok: true, message: null })
     expect(deleteEngagementJournal).toHaveBeenCalledWith("o1")
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH)
-    expect(revalidatePath).toHaveBeenCalledWith(`${ADMIN_HISTORY_PATH}/o1`)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH, "layout")
   })
 
   it("treats an already deleted journal as deleted", async () => {
@@ -226,8 +223,7 @@ describe("notes", () => {
     const state = await addEngagementNoteAction("o1", INITIAL_FORM_STATE, form(noteFields()))
 
     expect(state.ok).toBe(true)
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH)
-    expect(revalidatePath).toHaveBeenCalledWith(`${ADMIN_HISTORY_PATH}/o1`)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_HISTORY_PATH, "layout")
   })
 
   it.each(["not_found", "not_engagement"] as const)(

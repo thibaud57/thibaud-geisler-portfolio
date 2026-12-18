@@ -1,5 +1,6 @@
 import {
   FactCard,
+  FactGrid,
   RhythmValue,
   StackedValue,
   TextValue,
@@ -11,7 +12,7 @@ import type { EngagementPageData } from "@/server/queries/engagements"
 
 export function EngagementFacts({ engagement }: { engagement: EngagementPageData }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
+    <FactGrid>
       <FactCard label={LABELS.role}>
         <StackedValue lines={engagementRoleLines(engagement)} />
       </FactCard>
@@ -26,6 +27,6 @@ export function EngagementFacts({ engagement }: { engagement: EngagementPageData
       <FactCard label={LABELS.rhythm}>
         <RhythmValue rhythm={engagement.rhythm} workMode={engagement.workMode} />
       </FactCard>
-    </div>
+    </FactGrid>
   )
 }

@@ -490,6 +490,23 @@ export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(co
 export const seedCompanyId = (overrides: Parameters<typeof seedCompany>[0] = {}) =>
   seedCompany(overrides).then(companyIdOf)
 
+export const seedGlobex = () => seedCompanyId({ slug: "globex", name: "Globex" })
+
+export const seedInitech = () => seedCompanyId({ slug: "initech", name: "Initech" })
+
+export const CDI_START_MONTH = new Date("2022-04-01")
+
+// Acme cliente finale d'un CDI accepté démarré en `CDI_START_MONTH` (`data` pour le titre, le rôle, etc.).
+export async function seedAcmeCdi(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
+  const acme = await seedCompanyId({ types: ["CLIENT_FINAL"] })
+  return seedAcceptedOpportunity({
+    clientId: acme,
+    contract: "CDI",
+    startMonth: CDI_START_MONTH,
+    ...data,
+  })
+}
+
 // Acme cliente, Globex intermédiaire et cocontractant d'une mission acceptée (`data` pour le statut, le titre, etc.).
 export async function seedClientMission(
   data: Partial<Prisma.OpportunityUncheckedCreateInput> = {},

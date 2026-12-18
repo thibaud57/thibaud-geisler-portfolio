@@ -3,6 +3,7 @@ import { Lexer, type Token, type Tokens } from "marked"
 import type { CompanyToolKind } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import { toMonthValue } from "@/lib/crm/opportunities"
+import { PRESENCE_HEADING } from "@/lib/missions/activity-report-content"
 import { decodeHtmlEntities } from "@/lib/markdown-text"
 import { safeExternalUrl } from "@/lib/url"
 
@@ -103,9 +104,6 @@ function blockOf(token: Token): PdfBlock[] {
 export function markdownToPdfBlocks(markdown: string): PdfBlock[] {
   return Lexer.lex(markdown).flatMap(blockOf)
 }
-
-// Titre tel que `markdownToPdfBlocks` le rend, emoji retiré.
-export const PRESENCE_HEADING = "Présence"
 
 const isLevelOneHeading = (block: PdfBlock): block is Extract<PdfBlock, { kind: "heading" }> =>
   block.kind === "heading" && block.level === 1

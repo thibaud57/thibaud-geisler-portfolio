@@ -12,14 +12,15 @@ import { isoDayToDate } from "@/lib/date-time"
 import { engagementNoteIdSchema } from "@/lib/ids"
 import { journalVersion, NO_JOURNAL_VERSION } from "@/lib/record-version"
 import {
-  companyIdOf,
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
   seedActivityReport,
-  seedCompany,
+  seedCompanyId,
   seedEngagementJournal,
   seedEngagementNote,
+  seedGlobex,
+  seedInitech,
   seedMissionPhase,
   seedOpportunity,
   seedProject,
@@ -37,17 +38,14 @@ const NOW = new Date("2027-02-01T10:00:00Z")
 
 const ENGAGEMENT_TEST_TABLES: NonEmptyTables = ["Company", "Opportunity", "Project"]
 
-const seedAcme = () => seedCompany({ slug: "acme", name: "Acme" }).then(companyIdOf)
-const seedGlobex = () => seedCompany({ slug: "globex", name: "Globex" }).then(companyIdOf)
-const seedInitech = () => seedCompany({ slug: "initech", name: "Initech" }).then(companyIdOf)
-const seedUmbrella = () => seedCompany({ slug: "umbrella", name: "Umbrella" }).then(companyIdOf)
+const seedUmbrella = () => seedCompanyId({ slug: "umbrella", name: "Umbrella" })
 
 beforeEach(() => resetDatabase(ENGAGEMENT_TEST_TABLES))
 
 describe("findEngagementsForAdmin", () => {
   it("lists accepted opportunities of every contract in history order", async () => {
     const initech = await seedInitech()
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const umbrella = await seedUmbrella()
     const alternance = await seedAcceptedOpportunity({
@@ -93,18 +91,17 @@ describe("findEngagementsForAdmin", () => {
       period: { start: isoDayToDate("2022-04-01"), end: isoDayToDate("2025-10-31") },
       ongoing: false,
       journal: "to_write",
-      hasJournal: true,
       missionHref: null,
     })
     expect(rows[0]).toMatchObject({
       period: { start: isoDayToDate("2026-01-05"), end: isoDayToDate("2026-06-30") },
       via: null,
-      hasJournal: false,
+      journal: null,
     })
   })
 
   it("marks an engagement without end as ongoing and puts one without start last", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     await seedAcceptedOpportunity({
       title: "Sans début",
       contract: "CDI",
@@ -127,7 +124,7 @@ describe("findEngagementsForAdmin", () => {
 
   it("gives the follow-up link to a tracked freelance mission only", async () => {
     const umbrella = await seedUmbrella()
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const tracked = await seedAcceptedOpportunity({
       title: "Mission suivie",
       clientId: umbrella,
@@ -155,7 +152,7 @@ describe("findEngagementsForAdmin", () => {
   })
 
   it("attaches client projects whose company is the client or the intermediary", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const initech = await seedInitech()
     const cdi = await seedAcceptedOpportunity({
@@ -200,7 +197,7 @@ describe("findEngagementsForAdmin", () => {
 
 describe("findEngagementForAdmin", () => {
   it("returns no page for an opportunity that is not accepted", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const refused = await seedOpportunity({ status: "REFUSEE", clientId: acme })
 
     const page = await findEngagementForAdmin(refused, NOW)
@@ -209,7 +206,7 @@ describe("findEngagementForAdmin", () => {
   })
 
   it("reads the journal, its version and its notes, latest first", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const cdi = await seedAcceptedOpportunity({
       title: "CDI plateforme",
       contract: "CDI",
@@ -254,14 +251,13 @@ describe("findEngagementForAdmin", () => {
   })
 
   it("reads an accepted opportunity without journal", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const cdi = await seedAcceptedOpportunity({ contract: "CDI", clientId: acme })
 
     const page = await findEngagementForAdmin(cdi, NOW)
 
     expect(page).toMatchObject({
-      hasJournal: false,
-      journal: "to_write",
+      journal: null,
       version: NO_JOURNAL_VERSION,
       journalFields: { exitRole: null, endMonth: null, details: null },
       notes: [],
@@ -289,7 +285,7 @@ describe("findEngagementForAdmin", () => {
 
 describe("findEngagementNoteForAdmin", () => {
   it("reads a note with its opportunity", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const cdi = await seedAcceptedOpportunity({ contract: "CDI", clientId: acme })
     await seedEngagementJournal(cdi)
     const noteId = await seedEngagementNote(cdi, { text: "Point d'étape" })

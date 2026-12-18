@@ -171,20 +171,16 @@ export async function updateOpportunity(
 
         // Lu sous le verrou de l'opportunité : une phase ou un CRA en cours de création attend ce verrou et se voit ici.
         // Quitter le statut accepté ou le contrat freelance sortirait ses phases, CRA et chantiers du suivi.
+        const leavesAccepted =
+          fields.status !== undefined && fields.status !== MISSION_OPPORTUNITY_WHERE.status
         const leavesMission =
-          (fields.status !== undefined && fields.status !== MISSION_OPPORTUNITY_WHERE.status) ||
+          leavesAccepted ||
           (fields.contract !== undefined && fields.contract !== MISSION_OPPORTUNITY_WHERE.contract)
         if (leavesMission && (await hasMissionData(tx, id))) {
           return fail({ code: "has_mission_data" })
         }
         // Le journal d'expérience n'existe que pour une opportunité acceptée : seul son propriétaire le supprime, donc le statut ne bouge plus tant qu'il existe.
-        if (
-          fields.status !== undefined &&
-          fields.status !== MISSION_OPPORTUNITY_WHERE.status &&
-          stored.journal !== null
-        ) {
-          return fail({ code: "has_journal" })
-        }
+        if (leavesAccepted && stored.journal !== null) return fail({ code: "has_journal" })
 
         // Le CHECK `Opportunity_intermediary_client_check` porte sur la ligne fusionnée : un patch d'un seul côté se compare à l'autre en base.
         const clientId = fields.clientId === undefined ? stored.clientId : fields.clientId
