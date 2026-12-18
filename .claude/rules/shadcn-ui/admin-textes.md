@@ -15,6 +15,7 @@ paths:
 - **Libellés bilingues** : en toutes lettres, « Nom (français) », jamais « Nom (FR) »
 - **Libellés du CRM** : « Localité » (zones), « Actions » (compte d'un lead), « Jours par semaine »
 - **Vocabulaire du domaine** : « opportunité » partout, placeholders des combobox, messages de recherche et de liste vide compris
+- **« expérience »** pour une opportunité acceptée dans l'Historique, sa fiche et son journal : le code, les routes et les outils MCP gardent `engagement`
 - **Résumé d'une saisie** : aucun texte ne répète les champs au-dessus (la période sous des dates, par exemple)
 - **Apostrophe** : droite (`'`) dans tout texte d'interface
 
