@@ -4,7 +4,6 @@ import { isoDayToDate } from "@/lib/date-time"
 import { activityReportIdSchema, missionPhaseIdSchema } from "@/lib/ids"
 import { missingTools } from "@/lib/missions/activity-reports"
 import {
-  companyIdOf,
   idOf,
   OPTED_OUT_AT,
   prisma,
@@ -12,9 +11,11 @@ import {
   seedAcceptedOpportunity,
   seedActivityReport,
   seedActivityReportDocument,
-  seedCompany,
+  seedCompanyId,
   seedCompanyTool,
   seedContractDocument,
+  seedGlobex,
+  seedInitech,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -44,18 +45,14 @@ function only<T>(items: readonly T[]): T {
   return item
 }
 
-const seedAcme = () => seedCompany({ slug: "acme", name: "Acme" }).then(companyIdOf)
-const seedGlobex = () => seedCompany({ slug: "globex", name: "Globex" }).then(companyIdOf)
-const seedInitech = () => seedCompany({ slug: "initech", name: "Initech" }).then(companyIdOf)
-
 beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 describe("findActiveClientsForAdmin", () => {
   it("lists clients with an ongoing mission", async () => {
     const initech = await seedInitech()
-    const acme = await seedAcme()
-    const hooli = await seedCompany({ slug: "hooli", name: "Hooli" }).then(companyIdOf)
-    const umbrella = await seedCompany({ slug: "umbrella", name: "Umbrella" }).then(companyIdOf)
+    const acme = await seedCompanyId()
+    const hooli = await seedCompanyId({ slug: "hooli", name: "Hooli" })
+    const umbrella = await seedCompanyId({ slug: "umbrella", name: "Umbrella" })
     const running = await seedAcceptedOpportunity({ clientId: initech })
     await seedMissionPhase(running, initech, {
       startDate: isoDayToDate("2027-01-04"),
@@ -93,7 +90,7 @@ describe("findActiveClientsForAdmin", () => {
 
   it("ignores an accepted opportunity under another contract than freelance", async () => {
     const initech = await seedInitech()
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     await seedAcceptedOpportunity({
       clientId: acme,
       contract: "CDI",
@@ -121,7 +118,7 @@ describe("findActiveClientsForAdmin", () => {
 
 describe("findClientMissionsForAdmin", () => {
   it("returns missions with derived phase values", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const initech = await seedInitech()
     const opportunityId = await seedAcceptedOpportunity({
@@ -194,11 +191,11 @@ describe("findClientMissionsForAdmin", () => {
   })
 
   it("lists expected and missing tools of a report", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
     const phaseId = await seedMissionPhase(opportunityId, globex)
-    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1, "TEMPS")
     const portal = await seedCompanyTool(globex, "Portail", 1)
     const reportId = await seedActivityReport(opportunityId, phaseId)
     await seedActivityReportDocument(reportId, timesheet, { toolName: "Timesheet" })
@@ -207,8 +204,8 @@ describe("findClientMissionsForAdmin", () => {
 
     const report = only(mission.activityReports)
     expect(report.expectedTools).toEqual([
-      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
-      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+      { id: timesheet, name: "Timesheet", kind: "TEMPS", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", kind: "AUTRE", companyId: globex, companyName: "Globex" },
     ])
     expect(report.documents).toMatchObject([{ toolId: timesheet, toolName: "Timesheet" }])
     expect(missingTools(report.expectedTools, report.documents).map((tool) => tool.id)).toEqual([
@@ -217,7 +214,7 @@ describe("findClientMissionsForAdmin", () => {
   })
 
   it("lists the tools a mission expects from its client and its phase co-contractors, without a CRA", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const initech = await seedInitech()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
@@ -230,20 +227,20 @@ describe("findClientMissionsForAdmin", () => {
       endDate: isoDayToDate("2027-02-28"),
     })
     const portal = await seedCompanyTool(globex, "Portail", 1)
-    const timesheet = await seedCompanyTool(acme, "Timesheet", 1)
+    const timesheet = await seedCompanyTool(acme, "Timesheet", 1, "TEMPS")
     await seedCompanyTool(initech, "Autre", 1)
 
     const mission = only(await findClientMissionsForAdmin(acme, NOW))
 
     expect(mission.activityReports).toEqual([])
     expect(mission.expectedTools).toEqual([
-      { id: timesheet, name: "Timesheet", companyId: acme, companyName: "Acme" },
-      { id: portal, name: "Portail", companyId: globex, companyName: "Globex" },
+      { id: timesheet, name: "Timesheet", kind: "TEMPS", companyId: acme, companyName: "Acme" },
+      { id: portal, name: "Portail", kind: "AUTRE", companyId: globex, companyName: "Globex" },
     ])
   })
 
   it("expects no tool from a mission whose companies declare none", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
     await seedMissionPhase(opportunityId, acme)
 
@@ -253,7 +250,7 @@ describe("findClientMissionsForAdmin", () => {
   })
 
   it("lists the recipients of a report with their company", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
     const phaseId = await seedMissionPhase(opportunityId, acme)
     const reportId = await seedActivityReport(opportunityId, phaseId)
@@ -281,7 +278,7 @@ describe("findClientMissionsForAdmin", () => {
 
 describe("findRecipientCandidatesForAdmin", () => {
   it("limits candidates to non-opposed contacts of the companies of the mission", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const initech = await seedInitech()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
@@ -304,7 +301,7 @@ describe("findRecipientCandidatesForAdmin", () => {
 
 describe("findHomeMissionsForAdmin", () => {
   it("returns accepted missions with their home aggregates", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
     const phaseId = await seedMissionPhase(opportunityId, globex)
@@ -365,7 +362,7 @@ describe("findHomeMissionsForAdmin", () => {
 
 describe("findMissionRowsForAdmin", () => {
   it("lists accepted missions with their ongoing flag", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const initech = await seedInitech()
     const accepted = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
@@ -387,7 +384,7 @@ describe("findMissionRowsForAdmin", () => {
 
 describe("findMissionForAdmin", () => {
   it("reads a mission by id and refuses an opportunity that is not accepted", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const initech = await seedInitech()
     const accepted = await seedAcceptedOpportunity({ clientId: acme })
     const process = await seedOpportunity({ clientId: initech, status: "EN_PROCESS" })
@@ -402,7 +399,7 @@ describe("findMissionForAdmin", () => {
 
 describe("findMissionPhaseForAdmin and findMissionReportForAdmin", () => {
   it("reads a phase and a report with the id of their mission", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
     const phaseId = await seedMissionPhase(opportunityId, globex)
@@ -426,7 +423,7 @@ describe("findMissionPhaseForAdmin and findMissionReportForAdmin", () => {
 
 describe("findMissionRecordLocation", () => {
   it("locates every mission record", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
     const phaseId = await seedMissionPhase(opportunityId, globex)
@@ -486,7 +483,7 @@ describe("findMissionRecordLocation", () => {
   })
 
   it("returns null for a record of a non-accepted opportunity", async () => {
-    const acme = await seedAcme()
+    const acme = await seedCompanyId()
     const opportunityId = await seedOpportunity({ clientId: acme })
 
     const location = await findMissionRecordLocation("mission", opportunityId)

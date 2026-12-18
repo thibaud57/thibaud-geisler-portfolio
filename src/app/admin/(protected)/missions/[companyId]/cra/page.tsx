@@ -1,7 +1,7 @@
 import { ActivityReportsCard } from "@/components/features/admin/missions/cra/ActivityReportsCard"
 import { MissionHeader } from "@/components/features/admin/missions/MissionHeader"
 import { MissionJobButtons } from "@/components/features/admin/missions/MissionJobButtons"
-import { MissionRecordPublisher } from "@/components/features/admin/missions/MissionRecordPublisher"
+import { PageRecordPublisher } from "@/components/features/admin/detail/page-record"
 import { AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { missionReportsPath } from "@/lib/admin/routes"
 import { firstParam } from "@/lib/admin/search-params"
@@ -36,7 +36,7 @@ async function ActivityReportsSection({
 
   return (
     <div className="flex flex-col gap-4">
-      <MissionRecordPublisher opportunityId={mission.id} />
+      <PageRecordPublisher id={mission.id} entity="mission" />
       <MissionHeader
         {...missionHeaderProps(page, (id) => missionReportsPath(page.client.id, id), today)}
         actions={

@@ -232,6 +232,12 @@ describe("domain errors", () => {
       "status",
       "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée en freelance",
     ],
+    [
+      { code: "has_journal" },
+      "has_journal",
+      "status",
+      "Supprimez d'abord le journal de cette expérience.",
+    ],
   ] as const)("maps %j to its message and field", async (error, message, field, text) => {
     vi.mocked(updateOpportunityRecord).mockResolvedValueOnce(fail(error))
 
@@ -313,6 +319,15 @@ describe("deleteOpportunity", () => {
     const state = await deleteOpportunity("o1")
 
     expect(state).toMatchObject({ ok: false, message: "has_mission_data" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+
+  it("answers has_journal when the opportunity carries a journal", async () => {
+    vi.mocked(deleteOpportunityRecord).mockResolvedValueOnce(fail({ code: "has_journal" }))
+
+    const state = await deleteOpportunity("o1")
+
+    expect(state).toMatchObject({ ok: false, message: "has_journal" })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 

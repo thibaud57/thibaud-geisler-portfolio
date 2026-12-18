@@ -27,6 +27,13 @@ export function companyVersion(company: {
   ])
 }
 
+// Valeur fixe d'un formulaire ouvert sur un engagement sans journal : tant qu'il n'existe pas, rien n'a changé.
+export const NO_JOURNAL_VERSION = new Date(0).toISOString()
+
+export function journalVersion(journal: { updatedAt: Date } | null): string {
+  return journal === null ? NO_JOURNAL_VERSION : recordVersion([journal.updatedAt])
+}
+
 interface PersonRoleRow {
   updatedAt: Date
   person: { updatedAt: Date }

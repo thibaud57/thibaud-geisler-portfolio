@@ -1,6 +1,7 @@
 import { tz } from "@date-fns/tz"
 import { getISOWeek } from "date-fns"
 
+import type { CompanyToolKind } from "@/generated/prisma/client"
 import { DAY_MS } from "@/lib/date-time"
 import { markdownTextFor, markdownTextOf } from "@/lib/markdown-text"
 import { monthBounds } from "@/lib/missions/phases"
@@ -10,7 +11,10 @@ import {
   type WorkstreamPeriodItems,
 } from "@/lib/missions/workstreams"
 
-const PRESENCE_TITLE = "# 🗓️ Présence"
+// Titre de section tel que le PDF le retrouve, emoji retiré (`splitAtPresenceEnd`).
+export const PRESENCE_HEADING = "Présence"
+
+const PRESENCE_TITLE = `# 🗓️ ${PRESENCE_HEADING}`
 const PERFORMED_TITLE = "# 📅 Prestations réalisées"
 const PROGRESS_TITLE = "# 📈 Avancement"
 const POINTS_TITLE = "# 🙋 Points & besoins"
@@ -30,11 +34,18 @@ export type ReportToolRow =
       readonly documentId: string
       // null : document d'un outil retiré, qui n'a plus d'outil attendu où se remplacer.
       readonly toolId: string | null
+      // null : outil retiré, son type n'est plus connu.
+      readonly toolKind: CompanyToolKind | null
       readonly fileKey: string
       readonly fileName: string
       readonly size: number
     }
-  | { readonly kind: "missing"; readonly label: string; readonly toolId: string }
+  | {
+      readonly kind: "missing"
+      readonly label: string
+      readonly toolId: string
+      readonly toolKind: CompanyToolKind
+    }
 
 const twoDigits = (value: number): string => String(value).padStart(2, "0")
 
@@ -239,6 +250,7 @@ export function prefillActivityReportContent(
 interface ExpectedToolInput {
   readonly id: string
   readonly name: string
+  readonly kind: CompanyToolKind
   readonly companyName: string
 }
 
@@ -267,12 +279,13 @@ export function depositedToolRows<D extends DepositedDocumentInput>(
   documents: readonly D[],
 ): { readonly row: DepositedRow; readonly document: D }[] {
   const labelOf = toolLabelOf(expectedTools)
-  const toDeposited = (document: D, label: string, toolId: string | null) => ({
+  const toDeposited = (document: D, label: string, tool: ExpectedToolInput | null) => ({
     row: {
       kind: "deposited",
       label,
       documentId: document.id,
-      toolId,
+      toolId: tool?.id ?? null,
+      toolKind: tool?.kind ?? null,
       fileKey: document.fileKey,
       fileName: document.fileName,
       size: document.size,
@@ -283,7 +296,7 @@ export function depositedToolRows<D extends DepositedDocumentInput>(
   const expectedIds = new Set(expectedTools.map((tool) => tool.id))
   const expectedRows = expectedTools.flatMap((tool) => {
     const document = documents.find((candidate) => candidate.toolId === tool.id)
-    return document ? [toDeposited(document, labelOf(tool), tool.id)] : []
+    return document ? [toDeposited(document, labelOf(tool), tool)] : []
   })
   const removedToolRows = documents
     .filter((document) => document.toolId === null || !expectedIds.has(document.toolId))
@@ -304,7 +317,9 @@ export function reportToolRows(input: {
   const expectedRows = expectedTools.flatMap((tool): ReportToolRow[] => {
     const row = deposited.find((candidate) => candidate.toolId === tool.id)
     if (row) return [row]
-    return sent ? [] : [{ kind: "missing", label: labelOf(tool), toolId: tool.id }]
+    return sent
+      ? []
+      : [{ kind: "missing", label: labelOf(tool), toolId: tool.id, toolKind: tool.kind }]
   })
   const removedToolRows = deposited.filter((row) => row.toolId === null)
 

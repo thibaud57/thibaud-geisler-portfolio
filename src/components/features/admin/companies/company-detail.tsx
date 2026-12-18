@@ -13,7 +13,7 @@ import {
   textSection,
 } from "@/components/features/admin/detail/detail-sections"
 import { iconsByLabel } from "@/components/features/admin/table/table-cells"
-import { labelBadge } from "@/components/features/admin/display/badges"
+import { enumBadge, labelBadge } from "@/components/features/admin/display/badges"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
 import { companyBadges } from "@/components/features/admin/display/record-links"
 import { phoneLine } from "@/components/features/admin/display/ContactLink"
@@ -48,6 +48,7 @@ import { formatSiret } from "@/lib/legal/format-siret"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
 import { formatDateOnly, formatShortInstantDate } from "@/lib/date-time"
 import { detailHref } from "@/lib/admin/detail-links"
+import { COMPANY_TOOL_KIND_ICONS, COMPANY_TOOL_KIND_LABELS } from "@/lib/missions/activity-reports"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { type SignalItem } from "@/lib/crm/signals"
 import { ZONE_LABELS } from "@/lib/crm/zones"
@@ -147,6 +148,20 @@ function legalEntitySection(company: AdminCompany): DetailSection {
   }
 }
 
+// Omise sans outil : une entreprise qui ne demande aucun relevé n'a rien à montrer ici.
+function toolsSections(company: AdminCompany): DetailSection[] {
+  if (company.tools.length === 0) return []
+  return [
+    {
+      title: COMPANY_FIELD_LABELS.tools,
+      rows: company.tools.map((tool) => ({
+        label: tool.name,
+        value: enumBadge(tool.kind, COMPANY_TOOL_KIND_LABELS, COMPANY_TOOL_KIND_ICONS),
+      })),
+    },
+  ]
+}
+
 interface CompanyRunActions {
   lastRun: LastRun | null
   onEnrich: () => void
@@ -233,6 +248,7 @@ export function buildCompanyDetail(
         ],
       },
       legalEntitySection(company),
+      ...toolsSections(company),
       textSection(COMPANY_SECTION_TITLES.notes, company.notes),
       markdownSection(COMPANY_SECTION_TITLES.details, company.details),
       linksSection(

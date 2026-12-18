@@ -27,6 +27,19 @@ const IS_UPCOMING = /À venir/
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, context, errors, screens } = session
+
+// Un jour chargé d'événements réels range les suivants dans son « +N autres » : la puce s'y cherche quand la cellule ne la montre pas
+async function agendaChip(text) {
+  const visible = page.locator('[data-slot="event-calendar-event"]').filter({ hasText: text, visible: true })
+  if (await visible.count()) return visible.first()
+  for (const more of await page.locator('[data-slot="event-calendar-more"]').filter({ visible: true }).all()) {
+    await more.click()
+    const listed = page.locator('[data-slot="event-calendar-more-popover"] [data-slot="event-calendar-event"]').filter({ hasText: text })
+    if (await listed.count()) return listed.first()
+    await page.keyboard.press("Escape")
+  }
+  return visible.first()
+}
 const state = { documentId: "", fileHref: "" }
 
 const phaseRow = () => screens.rows().filter({ hasText: names.phase })
@@ -200,12 +213,10 @@ await play(
       await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
       report.check(page.url().endsWith(missionUrl), "un clic sur la carte ouvre la page de la mission", page.url().replace(BASE, ""))
       await screens.goto("/admin")
-      const chip = page
-        .locator('[data-slot="event-calendar-event"]')
-        .filter({ hasText: `CRA ${month} à envoyer · ${names.client}`, visible: true })
-      await chip.first().waitFor()
+      await page.locator('[data-slot="event-calendar-month-view"]').waitFor()
       await page.waitForTimeout(1500)
-      await chip.first().click()
+      const chip = await agendaChip(`CRA ${month} à envoyer · ${names.client}`)
+      await chip.click()
       const reportsUrl = `/admin/missions/${ids.client}/cra?mission=${ids.opportunity}`
       await page.waitForURL((url) => url.href.endsWith(reportsUrl))
       report.check(page.url().endsWith(reportsUrl), "l'agenda porte le CRA du mois à envoyer, qui ouvre l'onglet CRA de la mission", page.url().replace(BASE, ""))

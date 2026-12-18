@@ -10,6 +10,8 @@ vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 
 import { GetObjectCommand } from "@aws-sdk/client-s3"
 
+import type { CompanyToolKind } from "@/generated/prisma/client"
+
 import { getCurrentUser } from "@/lib/get-current-user"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 import { adminR2 } from "@/lib/r2"
@@ -19,6 +21,8 @@ import {
   fixturePng,
   fixtureWebp,
   pdfFontNames,
+  pdfPageFontNames,
+  pdfPageImageCounts,
   pdfPageTexts,
 } from "@/testing/pdf"
 import {
@@ -35,6 +39,8 @@ import {
 import { GET } from "./route"
 
 const CONTENT = "# 📅 Prestations réalisées\n\n## Semaine 9 : 01 au 05/03\n\n- Index déployé\n"
+
+const PRESENCE_CONTENT = `# 🗓️ Présence\n\nRécap : 12 jours travaillés\n\n${CONTENT}`
 
 const objects = new Map<string, Uint8Array>()
 
@@ -85,9 +91,17 @@ interface StoredFile {
   extension: MissionDocumentExtension
 }
 
-const png = async (): Promise<StoredFile> => ({
-  bytes: await fixturePng(),
+const png = async (size?: { width: number; height: number }): Promise<StoredFile> => ({
+  bytes: await fixturePng(size),
   extension: "png",
+})
+const webp = async (): Promise<StoredFile> => ({
+  bytes: await fixtureWebp(),
+  extension: "webp",
+})
+const jpeg = async (): Promise<StoredFile> => ({
+  bytes: await fixtureJpeg(),
+  extension: "jpg",
 })
 const pdf = async (pages: number): Promise<StoredFile> => ({
   bytes: await fixturePdf(pages),
@@ -108,15 +122,20 @@ function storeObject({ reportId }: SeededReport, name: string, file: StoredFile)
   return { toolName: name, fileKey }
 }
 
+interface ToolOptions {
+  companyId?: string
+  kind?: CompanyToolKind
+}
+
 // Les outils se rangent par `position` : leur ordre est celui des pages de l'export.
 async function depositFile(
   report: SeededReport,
   tool: string,
   position: number,
   file: StoredFile,
-  companyId = report.client.id,
+  { companyId = report.client.id, kind = "AUTRE" }: ToolOptions = {},
 ) {
-  const toolId = await seedCompanyTool(companyId, tool, position)
+  const toolId = await seedCompanyTool(companyId, tool, position, kind)
   await seedActivityReportDocument(report.reportId, toolId, storeObject(report, tool, file))
 }
 
@@ -127,6 +146,12 @@ async function depositRemovedToolFile(report: SeededReport, tool: string, file: 
 
 const textsOf = async (response: Response) =>
   pdfPageTexts(new Uint8Array(await response.arrayBuffer()))
+
+const imagesOf = async (response: Response) =>
+  pdfPageImageCounts(new Uint8Array(await response.arrayBuffer()))
+
+const imageCount = async (response: Response) =>
+  (await imagesOf(response)).reduce((sum, count) => sum + count, 0)
 
 const CAPTION = "CRA mars 2027 · Acme"
 const pageNumber = (page: number, total: number) => `${page} / ${total}`
@@ -223,7 +248,7 @@ describe("GET /admin/api/activity-reports/[id]/pdf", () => {
 
   it("orders the pages of an intermediary-only mission with the intermediary tools first", async () => {
     const report = await seedIntermediaryReport()
-    await depositFile(report, "Badge", 0, await png(), report.contractor.id)
+    await depositFile(report, "Badge", 0, await png(), { companyId: report.contractor.id })
     await depositFile(report, "Timesheet", 0, await png())
 
     const response = await download(report.reportId)
@@ -316,6 +341,100 @@ ${attachmentFooter("Timesheet", 2, 3)}`,
         tool: "Timesheet",
       }),
     )
+  })
+
+  it("renders presence and time captures without annex pages", async () => {
+    const report = await seedReport(PRESENCE_CONTENT)
+    await depositFile(report, "Calendrier", 0, await png(), { kind: "PRESENCE" })
+    await depositFile(report, "Timesheet", 1, await jpeg(), { kind: "TEMPS" })
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response.clone())
+
+    expect(response.status).toBe(200)
+    expect(pages).toEqual(
+      pages.map((_, index) => `${CAPTION}\n${pageNumber(index + 1, pages.length)}`),
+    )
+    expect(await imageCount(response)).toBe(2)
+  })
+
+  it("appends a 2-page PDF report and an Autre capture after the body", async () => {
+    const report = await seedReport(PRESENCE_CONTENT)
+    await depositFile(report, "Clockify", 0, await pdf(2), { kind: "TEMPS" })
+    await depositFile(report, "Bon de validation", 1, await png(), { kind: "AUTRE" })
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response.clone())
+
+    expect(pages.slice(1)).toEqual([
+      attachmentFooter("Clockify", 2, 4),
+      attachmentFooter("Clockify", 3, 4),
+      attachmentFooter("Bon de validation", 4, 4),
+    ])
+    expect((await imagesOf(response))[0]).toBe(0)
+  })
+
+  it("sends an unreadable capture to the annex as a warning page", async () => {
+    const report = await seedReport(PRESENCE_CONTENT)
+    await depositFile(report, "Calendrier", 0, corruptedPng(), { kind: "PRESENCE" })
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response)
+
+    expect(response.status).toBe(200)
+    expect(pages.slice(1)).toEqual([
+      `Relevé Calendrier illisible : à joindre à part\n${attachmentFooter("Calendrier", 2, 2)}`,
+    ])
+    const anyError: unknown = expect.any(Error)
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: "activity_report_pdf:capture_unreadable",
+        reportId: report.reportId,
+        tool: "Calendrier",
+        err: anyError,
+      }),
+    )
+  })
+
+  it("fits a portrait capture on one page", async () => {
+    const report = await seedReport(PRESENCE_CONTENT)
+    await depositFile(report, "Calendrier", 0, await png({ width: 800, height: 3000 }), {
+      kind: "PRESENCE",
+    })
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response.clone())
+
+    expect(pages.length).toBeLessThanOrEqual(2)
+    expect(pages.every((text) => !text.startsWith("Relevé"))).toBe(true)
+    expect(await imageCount(response)).toBe(1)
+  })
+
+  it("keeps the Temps passé heading with its capture when the capture moves to the next page", async () => {
+    const report = await seedReport("# 🗓️ Présence\n\nRécap : 12 jours travaillés\n")
+    await depositFile(report, "Calendrier", 0, await png({ width: 1200, height: 500 }), {
+      kind: "PRESENCE",
+    })
+    await depositFile(report, "Timesheet", 1, await png({ width: 1200, height: 800 }), {
+      kind: "TEMPS",
+    })
+
+    const response = await download(report.reportId)
+    const fonts = await pdfPageFontNames(new Uint8Array(await response.clone().arrayBuffer()))
+
+    expect(await imagesOf(response)).toEqual([1, 1])
+    expect(fonts[1]).toEqual(expect.arrayContaining([expect.stringMatching(/\+Geist-SemiBold$/)]))
+  })
+
+  it("converts a WebP capture to place it in the body", async () => {
+    const report = await seedReport(PRESENCE_CONTENT)
+    await depositFile(report, "Calendrier", 0, await webp(), { kind: "PRESENCE" })
+
+    const response = await download(report.reportId)
+    const pages = await textsOf(response.clone())
+
+    expect(pages.every((text) => !text.startsWith("Relevé"))).toBe(true)
+    expect(await imageCount(response)).toBe(1)
   })
 
   it("renders italic and bold italic text in their own font", async () => {

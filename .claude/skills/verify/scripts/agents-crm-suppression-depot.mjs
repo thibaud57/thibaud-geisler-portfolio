@@ -82,8 +82,8 @@ await play(
       const toolNames = tools.map((tool) => tool.name)
       const entities = tools.find((tool) => tool.name === "crm_delete")?.inputSchema?.properties?.entity?.enum ?? []
       report.check(
-        toolNames.includes("crm_delete") && toolNames.includes("crm_upload") && entities.length === 8 && !entities.includes("sourcing-candidate"),
-        "le domaine crm liste crm_delete sur huit entités sans le candidat de sourcing, et crm_upload",
+        toolNames.includes("crm_delete") && toolNames.includes("crm_upload") && entities.length === 10 && entities.includes("engagement-journal") && entities.includes("engagement-note") && !entities.includes("sourcing-candidate"),
+        "le domaine crm liste crm_delete sur dix entités, journal et note d'expérience compris, sans le candidat de sourcing, et crm_upload",
         `${toolNames.length} outils, ${entities.length} entités`,
       )
     }],

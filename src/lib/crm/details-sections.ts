@@ -16,6 +16,19 @@ function headingOf(section: string): string {
   return section.slice(2).split("\n", 1)[0] ?? ""
 }
 
+interface DetailsChunk {
+  readonly chunk: string
+  readonly title: string | undefined
+}
+
+// Une section court de son « # » jusqu'au suivant : le texte avant le premier titre n'en fait pas partie (`title` absent).
+export function splitDetailsSections(details: string): readonly DetailsChunk[] {
+  return details.split(/^(?=# )/m).map((chunk) => ({
+    chunk,
+    title: chunk.startsWith("# ") ? headingOf(chunk) : undefined,
+  }))
+}
+
 export function replaceDetailsSection(
   details: string | null,
   heading: string,
@@ -26,11 +39,7 @@ export function replaceDetailsSection(
   }
 
   const target = headingKey(heading)
-  // Une section court de son « # » jusqu'au suivant : le texte avant le premier titre n'en fait pas partie.
-  const chunks = details.split(/^(?=# )/m).map((chunk) => ({
-    chunk,
-    title: chunk.startsWith("# ") ? headingOf(chunk) : undefined,
-  }))
+  const chunks = splitDetailsSections(details)
 
   const firstMatch = chunks.findIndex(
     ({ title }) => title !== undefined && headingKey(title) === target,

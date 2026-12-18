@@ -99,6 +99,12 @@ function mapDomainError(
         },
         "has_mission_data",
       )
+    case "has_journal":
+      return failure(
+        values,
+        { status: ["Supprimez d'abord le journal de cette expérience."] },
+        "has_journal",
+      )
     case "referrer_not_found":
       return failure(values, { referrerId: [MISSING_REFERRER.text] }, MISSING_REFERRER.code)
     case "company_not_found":
@@ -198,7 +204,8 @@ export async function deleteOpportunity(rawId: string): Promise<OpportunityDelet
     idSchema: opportunityIdSchema,
     successLogFields: (id) => ({ id }),
     run: deleteOpportunityRecord,
-    refuse: () => ({ ok: false, errors: {}, message: "has_mission_data" }),
+    // L'écran choisit le texte par ce code (`DeleteOpportunityDialog`).
+    refuse: ({ code }) => ({ ok: false, errors: {}, message: code }),
     invalidateCaches: invalidateOpportunityCaches,
     onSuccess: () => ({ ok: true, errors: {}, message: null }),
     onUnknownError: () => ({ ok: false, errors: {}, message: "unknown_error" }),

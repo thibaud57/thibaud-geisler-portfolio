@@ -4,7 +4,7 @@ import { CompanyToolsField } from "@/components/features/admin/companies/Company
 import { FormCard } from "@/components/features/admin/form/FormCard"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 
-import type { CompanySize, RelationStatus } from "@/generated/prisma/client"
+import type { CompanySize, CompanyToolKind, RelationStatus } from "@/generated/prisma/client"
 import {
   COMPANY_FIELD_LABELS,
   COMPANY_SECTION_TITLES,
@@ -22,7 +22,7 @@ interface Props {
   defaults: {
     relationStatus: RelationStatus
     size: CompanySize | null
-    tools: readonly { id: string; name: string }[]
+    tools: readonly { id: string; name: string; kind: CompanyToolKind }[]
   }
 }
 

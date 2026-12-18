@@ -1,6 +1,9 @@
 import { Lexer, type Token, type Tokens } from "marked"
 
+import type { CompanyToolKind } from "@/generated/prisma/client"
+import { assertNever } from "@/lib/assert-never"
 import { toMonthValue } from "@/lib/crm/opportunities"
+import { PRESENCE_HEADING } from "@/lib/missions/activity-report-content"
 import { decodeHtmlEntities } from "@/lib/markdown-text"
 import { safeExternalUrl } from "@/lib/url"
 
@@ -100,6 +103,48 @@ function blockOf(token: Token): PdfBlock[] {
 
 export function markdownToPdfBlocks(markdown: string): PdfBlock[] {
   return Lexer.lex(markdown).flatMap(blockOf)
+}
+
+const isLevelOneHeading = (block: PdfBlock): block is Extract<PdfBlock, { kind: "heading" }> =>
+  block.kind === "heading" && block.level === 1
+
+// Les captures de présence et de temps s'insèrent à la fin de la section « Présence », avant le titre de premier niveau suivant.
+export function splitAtPresenceEnd(blocks: readonly PdfBlock[]): {
+  readonly before: PdfBlock[]
+  readonly after: PdfBlock[]
+  readonly hasPresence: boolean
+} {
+  const start = blocks.findIndex(
+    (block) => isLevelOneHeading(block) && block.text === PRESENCE_HEADING,
+  )
+  if (start === -1) return { before: [], after: [...blocks], hasPresence: false }
+  const next = blocks.findIndex((block, index) => index > start && isLevelOneHeading(block))
+  const end = next === -1 ? blocks.length : next
+  return { before: blocks.slice(0, end), after: blocks.slice(end), hasPresence: true }
+}
+
+export type BodySection = "presence" | "temps"
+
+// Seules les captures de présence et de temps entrent dans le corps ; un relevé PDF, « Autre » ou d'un outil retiré reste en annexe.
+export function bodySectionOf({
+  kind,
+  isImage,
+}: {
+  readonly kind: CompanyToolKind | null
+  readonly isImage: boolean
+}): BodySection | null {
+  if (!isImage) return null
+  switch (kind) {
+    case "PRESENCE":
+      return "presence"
+    case "TEMPS":
+      return "temps"
+    case "AUTRE":
+    case null:
+      return null
+    default:
+      return assertNever(kind)
+  }
 }
 
 export function activityReportPdfFileName(month: Date, clientName: string): string {

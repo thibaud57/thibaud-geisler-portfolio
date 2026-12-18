@@ -36,7 +36,7 @@ import { findMissionForAdmin, findMissionReportForAdmin } from "@/server/queries
 
 import { activityReportRefusal } from "../delete-refusals"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { reportSummaryView, reportView } from "../views"
 import { withId } from "../with-id"
 

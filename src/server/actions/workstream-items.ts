@@ -22,7 +22,6 @@ import {
   deliverableInputSchema,
   deliverableStatusSchema,
   deliverableUpdateSchema,
-  noteInputSchema,
   openPointInputSchema,
   openPointResolutionSchema,
   taskDoneSchema,
@@ -55,6 +54,7 @@ import type { WorkstreamItemError } from "@/server/missions/workstream-writes"
 import type { DomainResult, NotFound } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
+import { collectNoteValues, saveNote } from "./_support/note-save"
 import {
   type ActionEvents,
   changeEntity,
@@ -73,8 +73,6 @@ import type {
   DeliverableFormFields,
   DeliverableFormMessage,
   DeliverableFormState,
-  NoteFormMessage,
-  NoteFormState,
   OpenPointChangeState,
   OpenPointFormMessage,
   OpenPointFormState,
@@ -82,6 +80,8 @@ import type {
   TaskChangeState,
   TaskFormMessage,
   TaskFormState,
+  WorkstreamNoteFormMessage,
+  WorkstreamNoteFormState,
 } from "./workstream-items.types"
 
 function itemMessage<TNotFound extends string>(
@@ -571,39 +571,13 @@ export async function deleteOpenPointAction(id: string): Promise<DeleteState> {
   })
 }
 
-function collectNoteValues(formData: FormData): NoteFormState["values"] {
-  return { date: stringField(formData, "date"), text: stringField(formData, "text") }
-}
-
-const noteFailure = domainFailure<NoteInput, NoteFormMessage>
-
-function saveNote<TValue>(
-  actionName: string,
-  events: ActionEvents,
-  formData: FormData,
-  persist: (data: NoteInput) => Promise<DomainResult<TValue, WorkstreamItemError>>,
-  successLogFields: (written: TValue) => Record<string, unknown>,
-): Promise<NoteFormState> {
-  const values = collectNoteValues(formData)
-
-  return saveEntity<NoteInput, NoteFormState, TValue, WorkstreamItemError>({
-    actionName,
-    events,
-    schema: noteInputSchema,
-    input: values,
-    persist,
-    successLogFields: (_data, written) => successLogFields(written),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: (error) => noteFailure(values, {}, itemMessage(error, "note_not_found"), true),
-    ...formStateHandlers(values),
-  })
-}
+const noteFailure = domainFailure<NoteInput, WorkstreamNoteFormMessage>
 
 export async function addNoteAction(
   rawWorkstreamId: string,
-  _prevState: NoteFormState,
+  _prevState: WorkstreamNoteFormState,
   formData: FormData,
-): Promise<NoteFormState> {
+): Promise<WorkstreamNoteFormState> {
   await getCurrentUser()
 
   const parsedId = parseIdOrNotFound(
@@ -615,20 +589,22 @@ export async function addNoteAction(
   if (!parsedId.ok) return parsedId.state
   const workstreamId = parsedId.id
 
-  return saveNote(
-    "addNote",
-    { success: "workstream_note:created", failure: "workstream_note:create_failed" },
+  return saveNote({
+    actionName: "addNote",
+    events: { success: "workstream_note:created", failure: "workstream_note:create_failed" },
     formData,
-    (data) => addNote(workstreamId, data, zonedToday(new Date())),
-    (written: { id: WorkstreamNoteId }) => ({ id: written.id, workstreamId }),
-  )
+    persist: (data) => addNote(workstreamId, data, zonedToday(new Date())),
+    successLogFields: (written: { id: WorkstreamNoteId }) => ({ id: written.id, workstreamId }),
+    invalidateCaches: invalidateMissionCaches,
+    messageOf: (error) => itemMessage(error, "note_not_found"),
+  })
 }
 
 export async function updateNoteAction(
   id: string,
-  _prevState: NoteFormState,
+  _prevState: WorkstreamNoteFormState,
   formData: FormData,
-): Promise<NoteFormState> {
+): Promise<WorkstreamNoteFormState> {
   await getCurrentUser()
 
   const parsedId = parseIdOrNotFound(
@@ -640,13 +616,15 @@ export async function updateNoteAction(
   if (!parsedId.ok) return parsedId.state
   const noteId = parsedId.id
 
-  return saveNote(
-    "updateNote",
-    { success: "workstream_note:updated", failure: "workstream_note:update_failed" },
+  return saveNote({
+    actionName: "updateNote",
+    events: { success: "workstream_note:updated", failure: "workstream_note:update_failed" },
     formData,
-    (data) => updateNote(noteId, data),
-    () => ({ id: noteId }),
-  )
+    persist: (data) => updateNote(noteId, data),
+    successLogFields: () => ({ id: noteId }),
+    invalidateCaches: invalidateMissionCaches,
+    messageOf: (error) => itemMessage(error, "note_not_found"),
+  })
 }
 
 export async function deleteNoteAction(id: string): Promise<DeleteState> {

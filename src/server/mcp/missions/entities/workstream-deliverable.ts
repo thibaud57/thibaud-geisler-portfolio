@@ -23,7 +23,7 @@ import {
 
 import { httpUrl } from "../../crm/fields"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { deliverableView } from "../views"
 import { itemErrorMessage } from "../item-errors"
 import { withId } from "../with-id"

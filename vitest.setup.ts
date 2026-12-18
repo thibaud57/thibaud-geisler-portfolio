@@ -30,3 +30,9 @@ if (typeof window !== "undefined" && typeof window.IntersectionObserver === "und
     },
   })
 }
+
+// jsdom n'implémente pas scrollIntoView, que le Select Radix appelle sur l'option courante à l'ouverture.
+// Voir https://github.com/jsdom/jsdom/issues/1695.
+if (typeof Element !== "undefined" && typeof Element.prototype.scrollIntoView === "undefined") {
+  Element.prototype.scrollIntoView = () => undefined
+}

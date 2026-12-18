@@ -16,7 +16,7 @@ import {
 } from "@/server/queries/missions"
 import { findMissionWorkstreamsForAdmin } from "@/server/queries/workstreams"
 
-import { pageOf } from "../paging"
+import { pageOf } from "@/server/mcp/paging"
 import { phaseView, reportSummaryView } from "../views"
 
 const entityField = z

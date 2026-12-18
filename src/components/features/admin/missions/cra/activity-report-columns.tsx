@@ -1,11 +1,12 @@
 import type { ReactNode } from "react"
-import { CircleAlert, ExternalLink, FileDown } from "lucide-react"
+import { ExternalLink, FileDown } from "lucide-react"
 
 import {
   rowActionsColumn,
   type TableCardColumn,
 } from "@/components/features/admin/detail/TableCard"
 import { DeleteActivityReportDialog } from "@/components/features/admin/missions/cra/DeleteActivityReportDialog"
+import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { cn } from "@/lib/utils"
 import { activityReportPdfPath } from "@/lib/admin/routes"
@@ -42,12 +43,17 @@ function reportDocumentsCell(report: ClientMissionReport): ReactNode {
             rel="noopener noreferrer"
             className={cn("inline-flex items-center gap-1.5", STANDALONE_LINK_CLASS)}
           >
-            <ExternalLink aria-hidden className="size-4" />
+            {/* Outil retiré : son type n'est plus connu, le lien garde son icône. */}
+            {row.toolKind ? (
+              <ToolKindGlyph kind={row.toolKind} focusable={false} />
+            ) : (
+              <ExternalLink aria-hidden className="size-4" />
+            )}
             {row.label}
           </a>
         ) : (
           <span key={row.toolId} className="inline-flex items-center gap-1.5 text-warning">
-            <CircleAlert aria-hidden className="size-4" />
+            <ToolKindGlyph kind={row.toolKind} />
             {row.label} manquant
           </span>
         ),

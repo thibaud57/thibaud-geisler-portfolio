@@ -33,6 +33,8 @@ const TABLE_SCHEMAS = {
   WorkstreamOpenPoint: "freelance",
   WorkstreamNote: "freelance",
   WorkstreamLink: "freelance",
+  EngagementJournal: "freelance",
+  EngagementNote: "freelance",
   session: "auth",
   account: "auth",
   verification: "auth",

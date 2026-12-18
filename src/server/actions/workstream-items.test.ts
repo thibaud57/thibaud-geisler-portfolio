@@ -61,6 +61,7 @@ import {
 } from "@/server/missions/workstream-open-points"
 import { addTask, deleteTask, setTaskDone, updateTask } from "@/server/missions/workstream-tasks"
 import { fail, ok } from "@/server/result"
+import { form } from "@/testing/form-data"
 import { objectMatch } from "@/testing/matchers"
 
 import {
@@ -89,12 +90,6 @@ import {
   initialOpenPointResolutionFormState,
   initialTaskFormState,
 } from "./workstream-items.types"
-
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData()
-  for (const [key, value] of Object.entries(fields)) data.set(key, value)
-  return data
-}
 
 const TASK_FIELDS = { label: "Écrire la spec", group: "", ticketRef: "", ticketUrl: "" }
 const DELIVERABLE_FIELDS = { label: "Dossier d'architecture", group: "", location: "none" }

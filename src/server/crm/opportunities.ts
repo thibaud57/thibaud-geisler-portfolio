@@ -38,6 +38,7 @@ export type OpportunityFieldsError =
   | { code: "not_found" }
   | { code: "intermediary_has_esn_interviews" }
   | { code: "has_mission_data" }
+  | { code: "has_journal" }
 
 export type OpportunityWriteError = OpportunityFieldsError | DetailsSectionError
 
@@ -161,6 +162,7 @@ export async function updateOpportunity(
             daysPerWeek: true,
             onSiteDays: true,
             details: true,
+            journal: { select: { opportunityId: true } },
           },
         })
         const version = checkRowVersion(stored, expectedVersion)
@@ -169,12 +171,16 @@ export async function updateOpportunity(
 
         // Lu sous le verrou de l'opportunité : une phase ou un CRA en cours de création attend ce verrou et se voit ici.
         // Quitter le statut accepté ou le contrat freelance sortirait ses phases, CRA et chantiers du suivi.
+        const leavesAccepted =
+          fields.status !== undefined && fields.status !== MISSION_OPPORTUNITY_WHERE.status
         const leavesMission =
-          (fields.status !== undefined && fields.status !== MISSION_OPPORTUNITY_WHERE.status) ||
+          leavesAccepted ||
           (fields.contract !== undefined && fields.contract !== MISSION_OPPORTUNITY_WHERE.contract)
         if (leavesMission && (await hasMissionData(tx, id))) {
           return fail({ code: "has_mission_data" })
         }
+        // Le journal d'expérience n'existe que pour une opportunité acceptée : seul son propriétaire le supprime, donc le statut ne bouge plus tant qu'il existe.
+        if (leavesAccepted && stored.journal !== null) return fail({ code: "has_journal" })
 
         // Le CHECK `Opportunity_intermediary_client_check` porte sur la ligne fusionnée : un patch d'un seul côté se compare à l'autre en base.
         const clientId = fields.clientId === undefined ? stored.clientId : fields.clientId
@@ -241,10 +247,11 @@ export interface OpportunityDeleted {
   readonly interviewIds: readonly string[]
 }
 
-export type OpportunityDeleteError = NotFound | { code: "has_mission_data" }
+export type OpportunityDeleteError =
+  NotFound | { code: "has_mission_data" } | { code: "has_journal" }
 
 // Les entretiens de l'opportunité partent avec elle (cascade) : leurs identifiants sont lus sous le verrou, que la création d'un entretien (sa clé étrangère) attend aussi, donc la liste rendue est celle qui disparaît.
-// Les phases et les CRA retiennent la mission : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet.
+// Les phases et les CRA retiennent la mission : même lecture sous verrou que `updateOpportunity`, les clés étrangères `Restrict` restent le filet. Le journal d'engagement est refusé de même, après les données de mission : seul son propriétaire le supprime.
 export function deleteOpportunity(
   id: OpportunityId,
 ): Promise<DomainResult<OpportunityDeleted, OpportunityDeleteError>> {
@@ -253,10 +260,15 @@ export function deleteOpportunity(
       await lockRow(tx, "Opportunity", id)
       const found = await tx.opportunity.findUnique({
         where: { id },
-        select: { title: true, interviews: { select: { id: true }, orderBy: { id: "asc" } } },
+        select: {
+          title: true,
+          interviews: { select: { id: true }, orderBy: { id: "asc" } },
+          journal: { select: { opportunityId: true } },
+        },
       })
       if (found === null) return fail({ code: "not_found" })
       if (await hasMissionData(tx, id)) return fail({ code: "has_mission_data" })
+      if (found.journal !== null) return fail({ code: "has_journal" })
 
       await tx.opportunity.delete({ where: { id } })
       return ok({

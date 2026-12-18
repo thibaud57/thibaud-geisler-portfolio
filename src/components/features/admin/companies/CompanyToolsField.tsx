@@ -4,18 +4,24 @@ import { Fragment, useRef, useState } from "react"
 import { X } from "lucide-react"
 
 import { describedBy } from "@/components/features/admin/form/field-aria"
-import { Badge } from "@/components/ui/badge"
+import { OptionSelect } from "@/components/features/admin/form/OptionSelect"
+import { Button } from "@/components/ui/button"
 import { FormField } from "@/components/ui/form-field"
 import { Input } from "@/components/ui/input"
 
+import type { CompanyToolKind } from "@/generated/prisma/client"
 import { COMPANY_FIELD_LABELS } from "@/lib/crm/companies"
-import { DUPLICATE_TOOL_MESSAGE } from "@/lib/schemas/company-tool"
+import { COMPANY_TOOL_KIND_ICONS, COMPANY_TOOL_KIND_LABELS } from "@/lib/missions/activity-reports"
+import { COMPANY_TOOL_KINDS, DUPLICATE_TOOL_MESSAGE } from "@/lib/schemas/company-tool"
 
 // `id` vide : outil pas encore enregistré.
 interface ToolEntry {
   id: string
   name: string
+  kind: CompanyToolKind
 }
+
+const NEW_TOOL_KIND: CompanyToolKind = "AUTRE"
 
 interface Props {
   id: string
@@ -44,7 +50,9 @@ export function CompanyToolsField({ id, defaults, errors }: Props) {
   const previous = removed.find((tool) => sameName(tool.name, name))
   // Un nom saisi sans Entrée part avec la fiche ; un doublon est ignoré à l'envoi, l'erreur n'apparaît qu'à l'ajout.
   const pending: ToolEntry | null =
-    name === "" || isDuplicate ? null : { id: previous?.id ?? "", name }
+    name === "" || isDuplicate
+      ? null
+      : { id: previous?.id ?? "", name, kind: previous?.kind ?? NEW_TOOL_KIND }
 
   function addDraft() {
     if (name === "") return
@@ -63,26 +71,48 @@ export function CompanyToolsField({ id, defaults, errors }: Props) {
     inputRef.current?.focus()
   }
 
+  function changeKind(tool: ToolEntry, kind: CompanyToolKind) {
+    setTools(tools.map((entry) => (entry === tool ? { ...entry, kind } : entry)))
+  }
+
   const shownErrors = draftError ? [draftError] : errors
 
   return (
     <FormField id={id} label={COMPANY_FIELD_LABELS.tools} errors={shownErrors} help={HELP}>
       <div className="flex flex-col gap-2">
         {tools.length > 0 ? (
-          <div role="list" className="flex flex-wrap gap-1.5">
+          <div role="list" className="flex flex-col gap-2">
             {tools.map((tool) => (
-              <Badge key={normalizedName(tool.name)} variant="secondary" role="listitem">
-                {tool.name}
-                <button
+              <div
+                key={normalizedName(tool.name)}
+                role="listitem"
+                className="flex items-center gap-2"
+              >
+                <span className="min-w-0 flex-1 truncate text-sm">{tool.name}</span>
+                <div className="w-36 shrink-0">
+                  <OptionSelect
+                    aria-label={`Type de ${tool.name}`}
+                    options={COMPANY_TOOL_KINDS}
+                    labels={COMPANY_TOOL_KIND_LABELS}
+                    icons={COMPANY_TOOL_KIND_ICONS}
+                    value={tool.kind}
+                    onValueChange={(kind) => {
+                      changeKind(tool, kind)
+                    }}
+                  />
+                </div>
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={`Retirer ${tool.name}`}
                   onClick={() => {
                     remove(tool)
                   }}
                 >
-                  <X className="size-3 text-muted-foreground" />
-                </button>
-              </Badge>
+                  <X />
+                </Button>
+              </div>
             ))}
           </div>
         ) : null}
@@ -110,6 +140,7 @@ export function CompanyToolsField({ id, defaults, errors }: Props) {
           <Fragment key={normalizedName(tool.name)}>
             <input type="hidden" name="toolIds" value={tool.id} />
             <input type="hidden" name="toolNames" value={tool.name} />
+            <input type="hidden" name="toolKinds" value={tool.kind} />
           </Fragment>
         ))}
       </div>

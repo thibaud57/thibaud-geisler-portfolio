@@ -9,14 +9,14 @@ import { z } from "zod"
 import { FileInput } from "@/components/features/admin/missions/FileInput"
 import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
 import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
+import { AddGroupedItemForm } from "@/components/features/admin/missions/workstreams/AddGroupedItemForm"
 import {
-  AddGroupedItemForm,
   EditableRow,
   InlineForm,
   ITEM_ROW_CLASS,
   ROW_ACTIONS_CLASS,
   useDeleteItem,
-} from "@/components/features/admin/missions/workstreams/ItemRow"
+} from "@/components/features/admin/display/ItemRow"
 import { GroupField } from "@/components/features/admin/missions/workstreams/GroupField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"

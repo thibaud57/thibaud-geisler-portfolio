@@ -10,7 +10,7 @@ import {
   ITEM_ROW_CLASS,
   RowActions,
   useDeleteItem,
-} from "@/components/features/admin/missions/workstreams/ItemRow"
+} from "@/components/features/admin/display/ItemRow"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
