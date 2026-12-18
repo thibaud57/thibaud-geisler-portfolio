@@ -9,7 +9,10 @@ import {
   prisma,
   resetDatabase,
   seedAction,
+  seedAcceptedOpportunity,
   seedCompanyWithLegalEntity,
+  seedEngagementJournal,
+  seedEngagementNote,
   seedEsn,
   seedOptedOutLead,
   seedPerson,
@@ -30,6 +33,8 @@ const DATED_TABLES = [
   "Person",
   "Opportunity",
   "Interview",
+  "EngagementJournal",
+  "EngagementNote",
   "ProspectingAction",
   "Signal",
   "WeeklyReview",
@@ -87,6 +92,15 @@ async function seedDatedRecords() {
   )
   const review = await seedReview()
   const candidate = await seedSourcingCandidate({ occurredOn: new Date("2026-10-27T00:00:00Z") })
+  const engagement = await seedAcceptedOpportunity({
+    title: "Engagement",
+    contract: "CDI",
+    startMonth: new Date("2026-11-01T00:00:00Z"),
+  })
+  await seedEngagementJournal(engagement, { endMonth: new Date("2026-12-01T00:00:00Z") })
+  const engagementNote = await seedEngagementNote(engagement, {
+    date: new Date("2026-11-30T00:00:00Z"),
+  })
   return {
     esn: esn.id,
     acme: acme.id,
@@ -99,6 +113,8 @@ async function seedDatedRecords() {
     janeSignal: janeSignal.id,
     review: review.id,
     candidate: candidate.id,
+    engagement,
+    engagementNote,
   }
 }
 
@@ -167,6 +183,8 @@ const companySignalFetch = inFetch("signal", ({ acmeSignal }) => acmeSignal)
 const leadSignalFetch = inFetch("signal", ({ janeSignal }) => janeSignal)
 const reviewFetch = inFetch("weekly-review", ({ review }) => review)
 const candidateFetch = inFetch("sourcing-candidate", ({ candidate }) => candidate)
+const journalFetch = inFetch("engagement-journal", ({ engagement }) => engagement)
+const noteFetch = inFetch("engagement-note", ({ engagementNote }) => engagementNote)
 
 const DATE_CASES: readonly DateCase[] = [
   companyFetch(["signals", 0, "occurredOn"], "2026-10-01"),
@@ -206,6 +224,13 @@ const DATE_CASES: readonly DateCase[] = [
   inQuery("weekly-review")("closingFriday", CLOSED_WEEK_FRIDAY),
   inSearch("weekly-review", CLOSED_WEEK_FRIDAY)(CLOSED_WEEK_FRIDAY),
   candidateFetch(["occurredOn"], "2026-10-27"),
+  journalFetch(["startMonth"], "2026-11"),
+  journalFetch(["endMonth"], "2026-12"),
+  noteFetch(["date"], "2026-11-30"),
+  inQuery("engagement-note", ({ engagement }) => ({ opportunityId: engagement }))(
+    "date",
+    "2026-11-30",
+  ),
 ]
 
 // Les dates des fixtures sont celles d'un mois à venir : l'horloge passe après elles, sinon `lastContactAt` les écarterait comme futures.
@@ -240,7 +265,9 @@ const DAY_KEYS = new Set([
   "lastInteractionAt",
   "vatLiableSince",
   "closingFriday",
+  "date",
 ])
+const MONTH_KEYS = new Set(["startMonth", "endMonth"])
 const ISO_DAY: unknown = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
 const ISO_MONTH: unknown = expect.stringMatching(/^\d{4}-\d{2}$/)
 
@@ -248,7 +275,7 @@ function dayFieldsIn(body: unknown): [string, unknown][] {
   if (Array.isArray(body)) return body.flatMap(dayFieldsIn)
   if (typeof body !== "object" || body === null) return []
   return Object.entries(body).flatMap(([key, value]): [string, unknown][] => [
-    ...(DAY_KEYS.has(key) || key === "startMonth" ? [[key, value] as [string, unknown]] : []),
+    ...(DAY_KEYS.has(key) || MONTH_KEYS.has(key) ? [[key, value] as [string, unknown]] : []),
     ...dayFieldsIn(value),
   ])
 }
@@ -270,6 +297,8 @@ describe("day fields nested anywhere in crm_fetch and crm_query", () => {
       ["signal", ids.janeSignal],
       ["weekly-review", ids.review],
       ["sourcing-candidate", ids.candidate],
+      ["engagement-journal", ids.engagement],
+      ["engagement-note", ids.engagementNote],
     ]
 
     const bodies = [
@@ -277,13 +306,20 @@ describe("day fields nested anywhere in crm_fetch and crm_query", () => {
         fetches.map(async ([entity, id]) => jsonOf(await call("crm_fetch", { entity, id }))),
       )),
       ...(await Promise.all(
-        CRM_ENTITY_NAMES.map(async (entity) => jsonOf(await call("crm_query", { entity }))),
+        CRM_ENTITY_NAMES.map(async (entity) =>
+          jsonOf(
+            await call("crm_query", {
+              entity,
+              filters: entity === "engagement-note" ? { opportunityId: ids.engagement } : undefined,
+            }),
+          ),
+        ),
       )),
     ]
 
     const fields = bodies.flatMap(dayFieldsIn).filter(([, value]) => value !== null)
     expect(fields.length).toBeGreaterThan(10)
-    expect(fields).toEqual(fields.map(([key]) => [key, key === "startMonth" ? ISO_MONTH : ISO_DAY]))
+    expect(fields).toEqual(fields.map(([key]) => [key, MONTH_KEYS.has(key) ? ISO_MONTH : ISO_DAY]))
   })
 })
 

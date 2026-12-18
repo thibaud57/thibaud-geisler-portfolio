@@ -14,8 +14,9 @@ import {
   PersonLink,
   RecordLink,
 } from "@/components/features/admin/display/record-links"
-import { ADMIN_INTERVIEWS_PATH } from "@/lib/admin/routes"
+import { ADMIN_INTERVIEWS_PATH, engagementPagePath } from "@/lib/admin/routes"
 import { detailHref } from "@/lib/admin/detail-links"
+import { ENGAGEMENT_FIELD_LABELS, engagementSubject } from "@/lib/crm/engagements"
 import { toOpportunityInterviewLinks } from "@/lib/crm/interviews"
 import {
   formatDailyRate,
@@ -27,7 +28,13 @@ import {
   OPPORTUNITY_STATUS_ICONS,
   OPPORTUNITY_STATUS_LABELS,
 } from "@/lib/crm/opportunities"
-import { MISSION_LINK_LABEL, missionClientIdOf, missionHrefOf } from "@/lib/missions/missions"
+import { opportunityIdSchema } from "@/lib/ids"
+import {
+  MISSION_LINK_LABEL,
+  missionClientIdOf,
+  missionClientOf,
+  missionHrefOf,
+} from "@/lib/missions/missions"
 import type { AdminOpportunity } from "@/server/queries/opportunities"
 
 // Absente (pas un `null`, que le détail rendrait en tiret) quand l'opportunité n'a pas de suivi.
@@ -39,6 +46,21 @@ function missionRows(opportunity: AdminOpportunity): readonly DetailRow[] {
   return href && client
     ? [{ label: MISSION_LINK_LABEL, value: <RecordLink href={href}>{client.name}</RecordLink> }]
     : []
+}
+
+// Le journal d'une opportunité acceptée, tous contrats : le texte du lien suit celui de « Suivi de mission », l'intitulé à défaut d'entreprise.
+function journalRows(opportunity: AdminOpportunity): readonly DetailRow[] {
+  if (opportunity.status !== "ACCEPTEE") return []
+  return [
+    {
+      label: ENGAGEMENT_FIELD_LABELS.journal,
+      value: (
+        <RecordLink href={engagementPagePath(opportunityIdSchema.parse(opportunity.id))}>
+          {engagementSubject({ company: missionClientOf(opportunity), title: opportunity.title })}
+        </RecordLink>
+      ),
+    },
+  ]
 }
 
 export function buildOpportunityDetail(
@@ -69,6 +91,7 @@ export function buildOpportunityDetail(
             value: opportunity.client ? <CompanyLink company={opportunity.client} /> : null,
           },
           ...missionRows(opportunity),
+          ...journalRows(opportunity),
         ],
       },
       {

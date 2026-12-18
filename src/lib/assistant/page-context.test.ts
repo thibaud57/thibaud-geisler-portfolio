@@ -69,6 +69,15 @@ describe("pageContextLine", () => {
       "Page ouverte dans l'admin : Suivi mission (/admin/missions/c-1), fiche mission m-1, fiche workstream w-1",
     ],
     [
+      "names the engagement journal record on its page",
+      {
+        pathname: "/admin/historique/o-1",
+        detailId: null,
+        pageRecord: { id: "o-1", entity: "engagement-journal" as const },
+      },
+      "Page ouverte dans l'admin : Historique (/admin/historique/o-1), fiche engagement-journal o-1",
+    ],
+    [
       "falls back to the admin space title with the path for an unknown page",
       { pathname: "/admin/inconnu", detailId: null, pageRecord: null },
       "Page ouverte dans l'admin : Espace admin (/admin/inconnu)",

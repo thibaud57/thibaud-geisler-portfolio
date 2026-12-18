@@ -132,6 +132,41 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Clôture de l'epic des missions (envoyé le 2026-12-18)** : arbitrages du `DESIGN.md` réalignés à la
+  demande du propriétaire, système et maquette.
+  - **Système** (version 41) : miroirs `CompanyPageHeader`, `FactCard` (`FactGrid`, `TextValue`,
+    `StackedValue`, `RhythmValue`), `ItemRow`, `DatedNotesBlock` et `ToolKindGlyph`, bundle recompilé ;
+    glyphe `file-text` redessiné d'après `lucide-react`, recopié dans la maquette.
+  - **Maquette** (version 27) : « expérience » dans l'Historique, la fiche et le journal ; cellule
+    Suivi à un lien par projet public, à son titre ; journal à écrire en valeur vide, « Rempli » seul en
+    badge ; fiche sans bilan en `EmptyNote` ; corbeille du journal désactivée sans journal. Facture via
+    une ESN : « Facturé à » porte l'ESN, titre `<Mois Année> - <Client> (<ESN>)`, colonne « Facturé à »
+    de la liste et « Rattaché à » des justificatifs en `TitleCell` (partie facturée, client final
+    dessous en régie), sélecteurs de mission et de facture au même libellé ; la vue Clients actifs
+    reste regroupée par client final. `_ds_src/` recompilé (267 exports, les 160 composants employés
+    présents).
+  - **Contrôle** : 161 cartes du système identiques avant et après ; écrans de la maquette capturés à
+    1440 et 390 px, Opportunités, Mission et Historique identiques hors des points traités ; seule
+    erreur console, le 404 d'aperçu déjà présent.
+  - **Envoi** : fichiers distants relus avant l'envoi, identiques à la copie d'avant ; relus après,
+    identiques à la copie locale.
+
+- **Historique et journal des engagements (envoyé le 2026-12-17)** : maquette seule, à la demande du
+  propriétaire, avant le spec `domaine-freelance-missions/12`. Entrée « Historique » au pied du groupe
+  « Suivi mission » (glyphe `history` ajouté à `assets/icons/lucide/`) ; liste `isHistorique` sur le
+  gabarit des opportunités, dont la ligne ouvre la fiche ; fiche `isEngagement` sur le gabarit de la
+  page Mission (cartes Journal, Notes, Fiches rattachées), modale « Modifier le journal » et
+  confirmation de suppression du journal. Réalignements sur le code au passage : crayon et corbeille au
+  survol des lignes d'éléments d'un chantier (visibles au toucher), bloc Notes rendu commun, carte
+  Rythme sur trois lignes, page Mission comprise.
+  - **Contrôle** : captures à 1440 et 390 px de la liste, des deux fiches, de la modale, de la
+    confirmation et de la vue détail d'un chantier ; Opportunités identique à l'octet hors menu, Mission
+    seulement changée par la carte Rythme ; seule erreur console, `DCLogic is not defined`, déjà
+    présente avant.
+  - **Envoi** : trois fichiers (`Espace admin.dc.html`, `assets/icons/lucide/history.svg`,
+    `github.md`), version 24 de la maquette, relue en ligne identique à la copie locale ; système non
+    touché.
+
 - **Refonte UI de l'admin (synchronisée le 2026-12-03)** : système et maquette réalignés sur la
   branche `feat/admin-ui` et sur `docs/DESIGN.md` réécrit le même jour.
   - **Système** (version 31) : `DataTable` à en-tête et colonne d'identité collants, actions de

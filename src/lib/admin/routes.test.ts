@@ -1,6 +1,26 @@
 import { describe, expect, it } from "vitest"
 
-import { isAdminPath, requiresSession } from "./routes"
+import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
+
+import { engagementNotePath, engagementPagePath, isAdminPath, requiresSession } from "./routes"
+
+describe("engagement paths", () => {
+  it("builds the page path of an engagement", () => {
+    const id = opportunityIdSchema.parse("0193c0de-0000-7000-8000-000000000002")
+
+    const path = engagementPagePath(id)
+
+    expect(path).toBe("/admin/historique/0193c0de-0000-7000-8000-000000000002")
+  })
+
+  it("builds the redirect path of an engagement note", () => {
+    const id = engagementNoteIdSchema.parse("0193c0de-0000-7000-8000-000000000003")
+
+    const path = engagementNotePath(id)
+
+    expect(path).toBe("/admin/historique/note/0193c0de-0000-7000-8000-000000000003")
+  })
+})
 
 describe("isAdminPath", () => {
   it.each(["/admin", "/admin/projets", "/admin/login"])(

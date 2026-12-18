@@ -2,7 +2,7 @@
 feature: "Feature 5 : Domaine freelance Missions"
 subproject: "reprise-gel-notion-missions"
 goal: "Reprendre dans l'app le suivi de mission tenu dans Notion et le Drive (phases, pièces, CRA, chantiers), le charger en production sans toucher au CRM, geler les bases Notion du suivi et retirer leur version du toolkit."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "none"
 execution: "inline"

@@ -544,16 +544,17 @@ model Opportunity {
 
   // Qui a apporté l'opportunité : un fait de l'opportunité, qui survit au retrait d'un rôle.
   referrerId      String?
-  referrer        Person?          @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
+  referrer        Person?            @relation("OpportunityReferrer", fields: [referrerId], references: [id], onDelete: SetNull)
   // Vide pour un client direct.
   intermediaryId  String?
-  intermediary    Company?         @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
+  intermediary    Company?           @relation("OpportunityIntermediary", fields: [intermediaryId], references: [id], onDelete: Restrict)
   clientId        String?
-  client          Company?         @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
+  client          Company?           @relation("OpportunityClient", fields: [clientId], references: [id], onDelete: Restrict)
   interviews      Interview[]
   phases          MissionPhase[]
   activityReports ActivityReport[]
   workstreams     Workstream[]
+  journal         EngagementJournal?
   jobRuns         CrmJobRun[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
@@ -677,15 +678,25 @@ model ActivityReport {
 
 // Outil de suivi d'activité imposé par une entreprise : le CRA y est aussi déposé.
 model CompanyTool {
-  id       String @id @default(uuid(7))
+  id       String          @id @default(uuid(7))
   name     String
   position Int
+  kind     CompanyToolKind @default(AUTRE)
 
   companyId String
   company   Company                  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   documents ActivityReportDocument[]
 
   @@unique([companyId, name])
+  @@schema("freelance")
+}
+
+// Rôle du relevé dans le PDF du CRA : présence et temps dans le corps, le reste en annexe.
+enum CompanyToolKind {
+  PRESENCE
+  TEMPS
+  AUTRE
+
   @@schema("freelance")
 }
 
@@ -851,6 +862,37 @@ model WorkstreamNote {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([workstreamId])
+  @@schema("freelance")
+}
+
+// Vécu privé d'un engagement (opportunité acceptée, tout contrat) : l'opportunité en porte les faits, le journal ne garde que le bilan.
+model EngagementJournal {
+  opportunityId String           @id
+  opportunity   Opportunity      @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  exitRole      String?
+  // Premier du mois, comme `startMonth` ; la fin d'un freelance vient de ses phases.
+  endMonth      DateTime?        @db.Date
+  details       String?
+  notes         EngagementNote[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("freelance")
+}
+
+model EngagementNote {
+  id   String   @id @default(uuid(7))
+  date DateTime @db.Date
+  text String
+
+  opportunityId String
+  journal       EngagementJournal @relation(fields: [opportunityId], references: [opportunityId], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([opportunityId])
   @@schema("freelance")
 }
 

@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { zonedToday } from "@/lib/date-time"
 import { workstreamIdSchema, workstreamNoteIdSchema } from "@/lib/ids"
-import { dateColumnDay } from "@/server/mcp/day-fields"
+import { dateColumnDay, noteView } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
@@ -16,8 +16,7 @@ import {
 } from "@/server/queries/workstreams"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { pageOf } from "../paging"
-import { noteView } from "../views"
+import { pageOf } from "@/server/mcp/paging"
 import { itemErrorMessage } from "../item-errors"
 import { withId } from "../with-id"
 

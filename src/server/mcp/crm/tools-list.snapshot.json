@@ -22,6 +22,8 @@
               "lead",
               "contact",
               "opportunity",
+              "engagement-journal",
+              "engagement-note",
               "interview",
               "prospecting-action",
               "signal",
@@ -50,7 +52,7 @@
   {
     "name": "crm_fetch",
     "title": "Fetch a CRM record",
-    "description": "Fetch one CRM record by id, with its links. For a company: the legal entity, opportunities as intermediary and as client, signals with their freshness and attached persons (id, name, roles lead or contact). For a lead or contact: their record, company and roles, and for a lead their displayStatus (DEAL when a referred opportunity is accepted, RDV_PLANIFIE when an interview or a call is planned, else the stored status), referred opportunities, interviews, signals with their freshness and prospecting action count. For an opportunity: its referrer (id and name, or id only when they opted out), intermediary, client and interviews. For an interview: its title, opportunity with intermediary and client, and correspondents (id and name, or id only when opted out). For a prospecting action: its fields and its lead (id and name, or id only when opted out); its day fields occurredAt and respondedAt are YYYY-MM-DD days, the format crm_create and crm_update take. For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day; freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read. For a weekly review: its eight counters and its qualitative fields; closingFriday is a YYYY-MM-DD day. For a sourcing candidate: its fields and its freshness (RECENT, A_CONFIRMER, PERIME or null), derived from signalType and occurredOn; occurredOn is a YYYY-MM-DD day, createdAt the day it was spotted. A person who opted out is reduced to { id, name: null, optedOut: true, optedOutAt }. Call crm_search first to get the id. Returns an error naming the id if nothing matches. Dates with a time are ISO 8601 in Paris time, with their offset.",
+    "description": "Fetch one CRM record by id, with its links. For a company: the legal entity, opportunities as intermediary and as client, signals with their freshness and attached persons (id, name, roles lead or contact). For a lead or contact: their record, company and roles, and for a lead their displayStatus (DEAL when a referred opportunity is accepted, RDV_PLANIFIE when an interview or a call is planned, else the stored status), referred opportunities, interviews, signals with their freshness and prospecting action count. For an opportunity: its referrer (id and name, or id only when they opted out), intermediary, client and interviews. For an engagement journal (its id is the id of its accepted opportunity): the facts of the opportunity (title, company, via, contract, role, start month, period, whether it is ongoing), exitRole, endMonth, the Details (the personal Bilan) and the ids of its notes (their text with crm_query, entity engagement-note). An engagement without a journal is not found: create it with crm_create. For an engagement note: day, text and the id of its opportunity. For an interview: its title, opportunity with intermediary and client, and correspondents (id and name, or id only when opted out). For a prospecting action: its fields and its lead (id and name, or id only when opted out); its day fields occurredAt and respondedAt are YYYY-MM-DD days, the format crm_create and crm_update take. For a signal: its fields and its company or its lead (id and name, or id only when opted out); occurredOn is a YYYY-MM-DD day; freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read. For a weekly review: its eight counters and its qualitative fields; closingFriday is a YYYY-MM-DD day. For a sourcing candidate: its fields and its freshness (RECENT, A_CONFIRMER, PERIME or null), derived from signalType and occurredOn; occurredOn is a YYYY-MM-DD day, createdAt the day it was spotted. A person who opted out is reduced to { id, name: null, optedOut: true, optedOutAt }. Call crm_search first to get the id. Returns an error naming the id if nothing matches. Dates with a time are ISO 8601 in Paris time, with their offset.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -62,6 +64,8 @@
             "lead",
             "contact",
             "opportunity",
+            "engagement-journal",
+            "engagement-note",
             "interview",
             "prospecting-action",
             "signal",
@@ -90,7 +94,7 @@
   {
     "name": "crm_query",
     "title": "List CRM records with filters",
-    "description": "List CRM records of one entity, filtered, sorted and paginated. Use it to browse (e.g. all active companies); use crm_search to find one record by name. Returns { rows, total }: summary rows (id, name, slug or company, status, types, zones, updated date; for a lead its score; for an opportunity id, title, status, daily rate, start month, client and intermediary; for an interview id, title (Entretien N · type, or Premier contact), type, side, status, outcome, date, score and opportunity title; for a prospecting action id, title, channel, status, date, reply date and lead as id and name, or id only when opted out; for a signal id, type, day occurredOn, freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read, content, link, and its company or lead as id and name; for a weekly review id, closingFriday, the eight counters, status, motivation and updated date; for a sourcing candidate its company name, title, family, signal type, day occurredOn, relevance, zone, contact, match reason, source link, status and freshness) and the total count before pagination. Persons who opted out are never listed. Page with offset. An interview has no name: sort name orders by opportunity title then date. A prospecting action is sorted by its title, and its day fields come as YYYY-MM-DD. A signal has no name: sort name orders by day. A weekly review has no name: sort name orders by closingFriday, and the default order is desc, so the first row is the last review, closingFriday as a YYYY-MM-DD day. A sourcing candidate sorts by createdAt desc by default, the latest spotted first; sort name orders by company name. Dates with a time are ISO 8601 in Paris time, with their offset.",
+    "description": "List CRM records of one entity, filtered, sorted and paginated. Use it to browse (e.g. all active companies); use crm_search to find one record by name. Returns { rows, total }: summary rows (id, name, slug or company, status, types, zones, updated date; for a lead its score; for an opportunity id, title, status, daily rate, start month, client and intermediary; for an engagement journal id, title, company, contract, role, exit role, period, whether it is ongoing and state (written or to_write); for an engagement note (filter opportunityId, required) id, day and text; for an interview id, title (Entretien N · type, or Premier contact), type, side, status, outcome, date, score and opportunity title; for a prospecting action id, title, channel, status, date, reply date and lead as id and name, or id only when opted out; for a signal id, type, day occurredOn, freshness (RECENT, A_CONFIRMER, PERIME, or null for a type without a rule), derived from type and occurredOn at the time of the read, content, link, and its company or lead as id and name; for a weekly review id, closingFriday, the eight counters, status, motivation and updated date; for a sourcing candidate its company name, title, family, signal type, day occurredOn, relevance, zone, contact, match reason, source link, status and freshness) and the total count before pagination. Persons who opted out are never listed. Page with offset. The engagement journals are listed in the order of the history, latest start first and engagements without a start last: order desc reverses it. filters.contract keeps one contract. The notes of an engagement are sorted by day: asc (default) from the oldest, desc from the latest. An interview has no name: sort name orders by opportunity title then date. A prospecting action is sorted by its title, and its day fields come as YYYY-MM-DD. A signal has no name: sort name orders by day. A weekly review has no name: sort name orders by closingFriday, and the default order is desc, so the first row is the last review, closingFriday as a YYYY-MM-DD day. A sourcing candidate sorts by createdAt desc by default, the latest spotted first; sort name orders by company name. Dates with a time are ISO 8601 in Paris time, with their offset.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -102,6 +106,8 @@
             "lead",
             "contact",
             "opportunity",
+            "engagement-journal",
+            "engagement-note",
             "interview",
             "prospecting-action",
             "signal",
@@ -421,6 +427,40 @@
               "additionalProperties": false
             },
             {
+              "title": "engagement-journal",
+              "description": "Filters, combined with AND.",
+              "type": "object",
+              "properties": {
+                "contract": {
+                  "description": "Only this contract.",
+                  "type": "string",
+                  "enum": [
+                    "FREELANCE",
+                    "CDI",
+                    "STAGE",
+                    "ALTERNANCE"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "engagement-note",
+              "description": "Filters. opportunityId is required.",
+              "type": "object",
+              "properties": {
+                "opportunityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The opportunity whose engagement notes to list. Required."
+                }
+              },
+              "required": [
+                "opportunityId"
+              ],
+              "additionalProperties": false
+            },
+            {
               "title": "interview",
               "description": "Filters, combined with AND.",
               "type": "object",
@@ -723,7 +763,7 @@
   {
     "name": "crm_create",
     "title": "Create a CRM record",
-    "description": "Create a CRM record. Call crm_search first to check it does not exist yet. For a company, slug, name and types are required, and the Details get the standard section template unless you send your own. The optional legalEntity is written whole (name and address required). For a lead, only name and origin are required; the score is computed by the app from budgetPoints, needPoints, authorityPoints and fitPoints. A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field. For an opportunity, only title is required: the referrer must not have opted out, the intermediary must be a company of type ESN_RECRUTEMENT, the client must differ from the intermediary, onSiteDays cannot exceed daysPerWeek, and the Details get the standard template unless you send your own. For an interview, opportunityId, side, type and scheduledAt (ISO 8601 with its offset) are required: side ESN needs an intermediary on the opportunity, correspondentIds must be existing persons who did not opt out (create a new one with crm_create first), and the Details get the template of its type unless you send your own. An interview is a meeting tied to an opportunity; calls are CALL prospecting actions (see the prospecting action rule). For a prospecting action, personId (a lead who did not opt out and holds a lead record), title, channel and occurredAt (a day, YYYY-MM-DD) are required: the status starts at A_FAIRE, must be one the channel allows, and the dates follow the status rules. A meeting tied to an opportunity is an interview (crm_create with the entity interview), never a CALL action; a call outside any opportunity (qualification, discovery, networking) is a CALL action; a call that gives birth to an opportunity is set to CONVERTI and its follow-up is held as interviews, so nothing is counted twice. For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out. For a weekly review, only closingFriday (a Friday, YYYY-MM-DD, unique: one review per week) is required: the eight counters left out are computed by the app for that week, never count them yourself, and a counter you send is kept. status (BONNE, MOYENNE, MAUVAISE), motivation (HAUTE, POSITIVE, NEUTRE, BASSE), wins, blockers, nextWeekPlan and notes are optional. No cadence check: to know the last review, call crm_query on weekly-review. For a sourcing candidate, companyName, title, family, signalType (a company signal type), occurredOn, relevance, matchReason and sourceUrl are required; a source already recorded is refused with the status of its candidate, a signal already outdated for its type (freshness PERIME) is refused, and the status always starts at A_TRIER. A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.",
+    "description": "Create a CRM record. Call crm_search first to check it does not exist yet. For a company, slug, name and types are required, and the Details get the standard section template unless you send your own. The optional legalEntity is written whole (name and address required). For a lead, only name and origin are required; the score is computed by the app from budgetPoints, needPoints, authorityPoints and fitPoints. A contact is created from its person fields, or by promoting an existing lead with { fromLeadId, types, status } and no person field. For an opportunity, only title is required: the referrer must not have opted out, the intermediary must be a company of type ESN_RECRUTEMENT, the client must differ from the intermediary, onSiteDays cannot exceed daysPerWeek, and the Details get the standard template unless you send your own. For an engagement journal, only opportunityId is required (an accepted opportunity without a journal): exitRole and endMonth (YYYY-MM, refused on a freelance contract) are optional, and the Details get the standard section template unless you send your own. Creating an engagement note on an engagement without a journal creates it too. For an engagement note: opportunityId and text are required, date defaults to today, and the engagement journal is created when the engagement has none. For an interview, opportunityId, side, type and scheduledAt (ISO 8601 with its offset) are required: side ESN needs an intermediary on the opportunity, correspondentIds must be existing persons who did not opt out (create a new one with crm_create first), and the Details get the template of its type unless you send your own. An interview is a meeting tied to an opportunity; calls are CALL prospecting actions (see the prospecting action rule). For a prospecting action, personId (a lead who did not opt out and holds a lead record), title, channel and occurredAt (a day, YYYY-MM-DD) are required: the status starts at A_FAIRE, must be one the channel allows, and the dates follow the status rules. A meeting tied to an opportunity is an interview (crm_create with the entity interview), never a CALL action; a call outside any opportunity (qualification, discovery, networking) is a CALL action; a call that gives birth to an opportunity is set to CONVERTI and its follow-up is held as interviews, so nothing is counted twice. For a signal, exactly one of companyId or personId, type, occurredOn (a day, YYYY-MM-DD) and content are required: the type must fit the target (company: OFFRE_POSTE, LEVEE, EXPANSION, NOUVEAU_PRODUIT, PIVOT, ACQUISITION; lead: POST, COMMENTAIRE, CONFERENCE, INTERACTION) and a lead must be OUTBOUND and not opted out. For a weekly review, only closingFriday (a Friday, YYYY-MM-DD, unique: one review per week) is required: the eight counters left out are computed by the app for that week, never count them yourself, and a counter you send is kept. status (BONNE, MOYENNE, MAUVAISE), motivation (HAUTE, POSITIVE, NEUTRE, BASSE), wins, blockers, nextWeekPlan and notes are optional. No cadence check: to know the last review, call crm_query on weekly-review. For a sourcing candidate, companyName, title, family, signalType (a company signal type), occurredOn, relevance, matchReason and sourceUrl are required; a source already recorded is refused with the status of its candidate, a signal already outdated for its type (freshness PERIME) is refused, and the status always starts at A_TRIER. A duplicate email or LinkedIn URL, or a person who opted out, is refused. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin. The score of a lead is computed by the app from its qualification points and cannot be written. Returns the id (and the slug and name for a company, the title for an opportunity) of the new record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -735,6 +775,8 @@
             "lead",
             "contact",
             "opportunity",
+            "engagement-journal",
+            "engagement-note",
             "interview",
             "prospecting-action",
             "signal",
@@ -1801,6 +1843,80 @@
               "additionalProperties": false
             },
             {
+              "title": "engagement-journal",
+              "description": "Fields of the journal to create. Only opportunityId is required.",
+              "type": "object",
+              "properties": {
+                "opportunityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the accepted opportunity (status ACCEPTEE, any contract) that has no journal yet. Get it from crm_search with the entity opportunity."
+                },
+                "exitRole": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Role held when leaving, at most 120 characters. null clears it."
+                },
+                "endMonth": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "End month, YYYY-MM (e.g. 2025-10), not before the start month of the opportunity. Refused on a freelance contract, whose end comes from the phases of the mission. null clears it."
+                },
+                "details": {
+                  "description": "Whole Details text (the personal Bilan) in markdown. Omit it to get the standard section template (Rôle et équipe, Ressenti, ...).",
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "opportunityId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "engagement-note",
+              "description": "Fields of the note to create. Only opportunityId and text are required.",
+              "type": "object",
+              "properties": {
+                "opportunityId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the accepted opportunity (status ACCEPTEE, any contract) the note belongs to. Get it from crm_search with the entity opportunity."
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the note."
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the note, YYYY-MM-DD. Today by default at creation."
+                }
+              },
+              "required": [
+                "opportunityId",
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            {
               "title": "interview",
               "description": "Fields of the interview to create. Required: opportunityId, side, type and scheduledAt.",
               "type": "object",
@@ -2410,7 +2526,7 @@
   {
     "name": "crm_update",
     "title": "Update a CRM record",
-    "description": "Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity and an interview have Details: a signal, a prospecting action, a weekly review and a sourcing candidate take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. For a company, legalEntity is written whole (name and address required): another field left out stays unchanged, null clears it. It cannot be sent with detailsSection: make two calls. The same rules as at creation apply to an opportunity, checked against its stored values when you send one field only. For an interview, correspondentIds replaces the whole list (omit it to keep it) and outcome is cleared unless the status is FAIT. For a prospecting action, the status must be one its channel allows (the channel is checked as patched, so a patch that changes only the channel is refused when the stored status does not fit the new one), and A_FAIRE to IGNORE is refused unless the action is a call. A status change applies the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day) unless occurredAt moves to another day in the same patch, REPONDU, CONVERTI and REFUSE keep the respondedAt sent with them (else the stored one, else today) on a channel other than CALL, any other status clears the reply and its date. The lead must not have opted out. For a signal, the target never changes and the type must keep fitting it. For a weekly review, a counter left out stays unchanged and is never recomputed, and closingFriday must stay a Friday no other review holds. For a sourcing candidate, only status changes, to GARDE or ECARTE, once: the triage clears its contact. A candidate is kept 18 months after it was spotted. Returns the id (and the slug and name for a company, the title for an opportunity).",
+    "description": "Update a CRM record by id: fields (absent stays unchanged, null clears an optional field), a Details section by title, or both. Call crm_search first for the id, and crm_fetch to read the current values. Replacing one Details section leaves the others untouched. Only a company, a lead, a contact, an opportunity, an interview and an engagement journal have Details: a signal, a prospecting action, a weekly review, a sourcing candidate and an engagement note take fields only and refuse detailsSection. The legal entity of the owner's own company (type MA_SOCIETE) is only edited in the admin, and the record of a person who opted out is locked. The score of a lead is computed by the app from its qualification points and cannot be written. For a company, legalEntity is written whole (name and address required): another field left out stays unchanged, null clears it. It cannot be sent with detailsSection: make two calls. The same rules as at creation apply to an opportunity, checked against its stored values when you send one field only. For an engagement journal: fields (exitRole, endMonth, details), or detailsSection to fill one section of the Bilan (a Bilan emptied before starts again from the template). An engagement without a journal is created with crm_create. For an engagement note: fields (text, date). For an interview, correspondentIds replaces the whole list (omit it to keep it) and outcome is cleared unless the status is FAIT. For a prospecting action, the status must be one its channel allows (the channel is checked as patched, so a patch that changes only the channel is refused when the stored status does not fit the new one), and A_FAIRE to IGNORE is refused unless the action is a call. A status change applies the status rules: leaving A_FAIRE takes the real sending time (a call keeps its planned day) unless occurredAt moves to another day in the same patch, REPONDU, CONVERTI and REFUSE keep the respondedAt sent with them (else the stored one, else today) on a channel other than CALL, any other status clears the reply and its date. The lead must not have opted out. For a signal, the target never changes and the type must keep fitting it. For a weekly review, a counter left out stays unchanged and is never recomputed, and closingFriday must stay a Friday no other review holds. For a sourcing candidate, only status changes, to GARDE or ECARTE, once: the triage clears its contact. A candidate is kept 18 months after it was spotted. Returns the id (and the slug and name for a company, the title for an opportunity).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -2422,6 +2538,8 @@
             "lead",
             "contact",
             "opportunity",
+            "engagement-journal",
+            "engagement-note",
             "interview",
             "prospecting-action",
             "signal",
@@ -3389,6 +3507,70 @@
               "additionalProperties": false
             },
             {
+              "title": "engagement-journal",
+              "description": "Fields to change. A field left out stays unchanged, null clears a field.",
+              "type": "object",
+              "properties": {
+                "exitRole": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Role held when leaving, at most 120 characters. null clears it."
+                },
+                "endMonth": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "End month, YYYY-MM (e.g. 2025-10), not before the start month of the opportunity. Refused on a freelance contract, whose end comes from the phases of the mission. null clears it."
+                },
+                "details": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole Details text in markdown, sections introduced by \"# \" headings. To change one section only, use detailsSection instead. null clears it."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "engagement-note",
+              "description": "Fields to change. A field left out stays unchanged.",
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Text of the note."
+                },
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the note, YYYY-MM-DD. Today by default at creation."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
               "title": "interview",
               "description": "Fields to change. A field left out stays unchanged, null clears an optional field.",
               "type": "object",
@@ -3832,7 +4014,7 @@
           "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
         },
         "detailsSection": {
-          "description": "Replace the body of one section of the Details. Only a company, a lead, a contact, an opportunity and an interview have Details. Do not combine with fields.details.",
+          "description": "Replace the body of one section of the Details. Only a company, a lead, a contact, an opportunity, an interview and an engagement journal have Details. Do not combine with fields.details.",
           "type": "object",
           "properties": {
             "heading": {
@@ -3865,7 +4047,7 @@
   {
     "name": "crm_delete",
     "title": "Delete a CRM record",
-    "description": "Delete a CRM record for good. Call crm_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) can be deleted. The processing register asks for a follow-up before the purge, and the app does not check it: in your proposal, say whether crm_query with the entity prospecting-action and the filter personId shows an action sent after the end of the retention, still without a response. A lead whose last exchange is a refusal (status REFUSE) is not followed up: say so in your proposal instead of checking for a follow-up. The owner decides on that basis. A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId), a mission phase has it as contractor (missions_update contractorId, or missions_delete) or a contract document belongs to it (removed in the admin only); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it. A lead is named by its name, or \"Opposée à la prospection\" for a person who opted out (they have no name). Until the end of its retention (three years after the last contact, or after the opt-out) a lead is refused when it is PERDU or HORS_ICP, has prospecting actions or interviews, brought an opportunity or opted out: the answer gives the end day and the tool that detaches each cause. Once the retention is over none of these refusals applies: the lead goes with its signals, and its person with its prospecting actions unless it is also a contact. The interviews stay: the person is only removed from the interviews it attended. A contact is named by its name, and refused while it is a correspondent of an interview, brought an opportunity or is a recipient of an activity report: the answer names the tool that detaches each (a sent report keeps its recipients: only the owner deletes that contact). Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes. An opportunity is named by its title, and refused when its status is ACCEPTEE, REFUSEE, DECLINEE or ABANDONNEE (the record of a decision) or when it has interviews (delete each by crm_delete first). An interview is named by its label as crm_search returns it (\"Entretien N · type\", or \"Premier contact\"), and refused when its status is FAIT (a held interview sets the last contact of its correspondents) or when a correspondent opted out. A prospecting action is named by its title, or \"Opposée à la prospection\" when its lead opted out (crm_search never returns such an action), and refused in that case: the owner erases the exchanges of a person who opted out from the admin. A signal is named by the label of its type as crm_search returns it (several signals can share it: the id tells them apart), and is never refused. A weekly review is named by its week label as crm_search returns it (\"S44 · 2026\") and is never refused. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "description": "Delete a CRM record for good. Call crm_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A lead whose retention is over (crm_query with the entity lead and the filter retentionOver lists them) can be deleted. The processing register asks for a follow-up before the purge, and the app does not check it: in your proposal, say whether crm_query with the entity prospecting-action and the filter personId shows an action sent after the end of the retention, still without a response. A lead whose last exchange is a refusal (status REFUSE) is not followed up: say so in your proposal instead of checking for a follow-up. The owner decides on that basis. A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId), a mission phase has it as contractor (missions_update contractorId, or missions_delete) or a contract document belongs to it (removed in the admin only); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it. A lead is named by its name, or \"Opposée à la prospection\" for a person who opted out (they have no name). Until the end of its retention (three years after the last contact, or after the opt-out) a lead is refused when it is PERDU or HORS_ICP, has prospecting actions or interviews, brought an opportunity or opted out: the answer gives the end day and the tool that detaches each cause. Once the retention is over none of these refusals applies: the lead goes with its signals, and its person with its prospecting actions unless it is also a contact. The interviews stay: the person is only removed from the interviews it attended. A contact is named by its name, and refused while it is a correspondent of an interview, brought an opportunity or is a recipient of an activity report: the answer names the tool that detaches each (a sent report keeps its recipients: only the owner deletes that contact). Its person goes with its signals and prospecting actions, and is removed from the interviews it attended (they stay), unless it is also a lead; then only the contact role goes. An opportunity is named by its title, and refused when its status is ACCEPTEE, REFUSEE, DECLINEE or ABANDONNEE (the record of a decision) or when it has interviews (delete each by crm_delete first). An engagement journal is named by the title of its opportunity and refused when it holds an exit role, an end month, a written Bilan or notes: only the owner deletes it, from the admin. An empty journal (no exit role, end month, written Bilan or notes) can be deleted, and any note added concurrently goes with it; the opportunity stays. An engagement note is named by its whole text. An interview is named by its label as crm_search returns it (\"Entretien N · type\", or \"Premier contact\"), and refused when its status is FAIT (a held interview sets the last contact of its correspondents) or when a correspondent opted out. A prospecting action is named by its title, or \"Opposée à la prospection\" when its lead opted out (crm_search never returns such an action), and refused in that case: the owner erases the exchanges of a person who opted out from the admin. A signal is named by the label of its type as crm_search returns it (several signals can share it: the id tells them apart), and is never refused. A weekly review is named by its week label as crm_search returns it (\"S44 · 2026\") and is never refused. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -3877,6 +4059,8 @@
             "lead",
             "contact",
             "opportunity",
+            "engagement-journal",
+            "engagement-note",
             "interview",
             "prospecting-action",
             "signal",

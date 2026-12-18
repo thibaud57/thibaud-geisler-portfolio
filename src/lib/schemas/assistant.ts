@@ -12,6 +12,8 @@ export const ASSISTANT_ENTITIES = [
   "lead",
   "contact",
   "opportunity",
+  "engagement-journal",
+  "engagement-note",
   "interview",
   "prospecting-action",
   "signal",

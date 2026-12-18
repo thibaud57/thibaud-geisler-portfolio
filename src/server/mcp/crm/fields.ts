@@ -4,6 +4,9 @@ import { assertNever } from "@/lib/assert-never"
 import { NOTES_MAX_LENGTH } from "@/lib/schemas/fields"
 import type { DetailsSectionError } from "@/server/crm/details-section"
 
+export const OPPORTUNITY_ID_NOT_FOUND =
+  "No opportunity has this opportunityId. Call crm_search with the entity opportunity to find the right id, then call the tool again."
+
 // Champs communs aux outils CRM. Les `.describe()` arrivent au modèle : `null` efface un champ facultatif, un champ absent d'un patch reste inchangé.
 export const optionalText = (description: string) =>
   z

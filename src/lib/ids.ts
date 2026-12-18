@@ -30,6 +30,7 @@ export const workstreamTaskIdSchema = nonEmptyId().brand<"WorkstreamTaskId">()
 export const workstreamDeliverableIdSchema = nonEmptyId().brand<"WorkstreamDeliverableId">()
 export const workstreamOpenPointIdSchema = nonEmptyId().brand<"WorkstreamOpenPointId">()
 export const workstreamNoteIdSchema = nonEmptyId().brand<"WorkstreamNoteId">()
+export const engagementNoteIdSchema = nonEmptyId().brand<"EngagementNoteId">()
 
 export type PersonId = z.infer<typeof personIdSchema>
 export type CompanyId = z.infer<typeof companyIdSchema>
@@ -52,3 +53,4 @@ export type WorkstreamTaskId = z.infer<typeof workstreamTaskIdSchema>
 export type WorkstreamDeliverableId = z.infer<typeof workstreamDeliverableIdSchema>
 export type WorkstreamOpenPointId = z.infer<typeof workstreamOpenPointIdSchema>
 export type WorkstreamNoteId = z.infer<typeof workstreamNoteIdSchema>
+export type EngagementNoteId = z.infer<typeof engagementNoteIdSchema>

@@ -1,6 +1,7 @@
 import { onTestFinished, vi } from "vitest"
 
-import type { InterviewSide, Prisma } from "@/generated/prisma/client"
+import type { CompanyToolKind, InterviewSide, Prisma } from "@/generated/prisma/client"
+import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import {
   companyVersion,
   contactVersion,
@@ -14,6 +15,7 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  engagementNoteIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
@@ -30,6 +32,7 @@ import {
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
+  type EngagementNoteId,
   type MissionPhaseId,
   type OpportunityId,
   type WorkstreamDeliverableId,
@@ -251,6 +254,30 @@ export async function seedWorkstreamDeliverable(
   return workstreamDeliverableIdSchema.parse(row.id)
 }
 
+export function seedEngagementJournal(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.EngagementJournalUncheckedCreateInput> = {},
+) {
+  return prisma.engagementJournal.create({
+    data: { opportunityId, details: ENGAGEMENT_DETAILS_TEMPLATE, ...data },
+  })
+}
+
+export async function seedEngagementNote(
+  opportunityId: OpportunityId,
+  data: Partial<Prisma.EngagementNoteUncheckedCreateInput> = {},
+): Promise<EngagementNoteId> {
+  const row = await prisma.engagementNote.create({
+    data: {
+      opportunityId,
+      date: new Date("2027-01-04"),
+      text: "Point d'étape avec l'équipe",
+      ...data,
+    },
+  })
+  return engagementNoteIdSchema.parse(row.id)
+}
+
 // Un CRA d'une mission acceptée dont la personne est destinataire, `sentAt` posé ou non.
 export async function seedReportWithRecipient(
   personId: string,
@@ -269,8 +296,9 @@ export async function seedCompanyTool(
   companyId: string,
   name: string,
   position = 0,
+  kind: CompanyToolKind = "AUTRE",
 ): Promise<CompanyToolId> {
-  const row = await prisma.companyTool.create({ data: { companyId, name, position } })
+  const row = await prisma.companyTool.create({ data: { companyId, name, position, kind } })
   return companyToolIdSchema.parse(row.id)
 }
 
@@ -461,6 +489,23 @@ export const companyIdOf = (company: { id: string }) => companyIdSchema.parse(co
 
 export const seedCompanyId = (overrides: Parameters<typeof seedCompany>[0] = {}) =>
   seedCompany(overrides).then(companyIdOf)
+
+export const seedGlobex = () => seedCompanyId({ slug: "globex", name: "Globex" })
+
+export const seedInitech = () => seedCompanyId({ slug: "initech", name: "Initech" })
+
+export const CDI_START_MONTH = new Date("2022-04-01")
+
+// Acme cliente finale d'un CDI accepté démarré en `CDI_START_MONTH` (`data` pour le titre, le rôle, etc.).
+export async function seedAcmeCdi(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
+  const acme = await seedCompanyId({ types: ["CLIENT_FINAL"] })
+  return seedAcceptedOpportunity({
+    clientId: acme,
+    contract: "CDI",
+    startMonth: CDI_START_MONTH,
+    ...data,
+  })
+}
 
 // Acme cliente, Globex intermédiaire et cocontractant d'une mission acceptée (`data` pour le statut, le titre, etc.).
 export async function seedClientMission(

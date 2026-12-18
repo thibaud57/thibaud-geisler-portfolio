@@ -7,14 +7,16 @@ import { toast } from "sonner"
 import { FileInput } from "@/components/features/admin/missions/FileInput"
 import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
 import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
+import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { useDeleteItem } from "@/components/features/admin/missions/workstreams/ItemRow"
+import { useDeleteItem } from "@/components/features/admin/display/ItemRow"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { acceptAttribute } from "@/lib/accepted-files"
 import { GENERIC_ERROR_TOAST, STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { buildGuardedAssetUrl } from "@/lib/assets"
+import { cn } from "@/lib/utils"
 import { reportRowsOf, type ReportToolRow } from "@/lib/missions/activity-report-content"
 import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import {
@@ -88,6 +90,16 @@ export function ActivityReportDocumentsBlock({ report }: Props) {
 }
 
 const ROW_CLASS = "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+
+// Glyphe du type devant le nom ; un outil retiré n'a plus de type connu.
+function ToolName({ row }: { row: ReportToolRow }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 font-medium">
+      {row.toolKind ? <ToolKindGlyph kind={row.toolKind} /> : null}
+      {row.label}
+    </span>
+  )
+}
 
 // Après un dépôt ou un retrait, le contrôle principal de la ligne reprend le focus : celui qui
 // l'avait a été remplacé ou désactivé. Une ligne qui disparaît le rend à `onVanish`.
@@ -271,16 +283,19 @@ function DepositedLine({
   const busy = depositing || removal.deleting
 
   return (
-    <li className={ROW_CLASS}>
-      <Check aria-hidden className="size-4 shrink-0 text-success" />
-      <span className="font-medium">{row.label}</span>
-      <StoredFileChip
-        href={buildGuardedAssetUrl(row.fileKey)}
-        target="_blank"
-        rel="noopener noreferrer"
-        fileName={row.fileName}
-        size={row.size}
-      />
+    <li className={cn(ROW_CLASS, "items-start")}>
+      <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
+      {/* Le fichier passe sous le nom : la ligne garde sa largeur quel que soit le nom du fichier. */}
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <ToolName row={row} />
+        <StoredFileChip
+          href={buildGuardedAssetUrl(row.fileKey)}
+          target="_blank"
+          rel="noopener noreferrer"
+          fileName={row.fileName}
+          size={row.size}
+        />
+      </span>
       <span className="ml-auto flex items-center gap-2">
         {depositing ? <span className="text-xs text-muted-foreground">Dépôt…</span> : null}
         {replacement ? (
@@ -327,7 +342,7 @@ function ToolRow({
   return (
     <li className={ROW_CLASS}>
       <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
-      <span className="font-medium">{row.label}</span>
+      <ToolName row={row} />
       <span className="text-warning">manquant</span>
       <span className="ml-auto flex items-center gap-2">
         {depositing ? <span className="text-xs text-muted-foreground">Dépôt…</span> : null}

@@ -16,9 +16,29 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
-import { ADMIN_NAV_GROUPS, NO_ACTIVE_CLIENT_LABEL, missionNavItems } from "@/config/admin-nav-items"
+import {
+  ADMIN_NAV_GROUPS,
+  NO_ACTIVE_CLIENT_LABEL,
+  missionNavItems,
+  type AdminNavItem,
+} from "@/config/admin-nav-items"
 import type { MissionCompany } from "@/lib/missions/missions"
 import { LABEL_CLASS } from "@/lib/typography"
+
+function renderNavItem(item: AdminNavItem) {
+  return (
+    <SidebarMenuItem key={item.label}>
+      {item.href ? (
+        <AdminNavLink href={item.href} label={item.label} subItems={item.subItems}>
+          <item.icon />
+          <span>{item.label}</span>
+        </AdminNavLink>
+      ) : (
+        <AdminNavDisabledItem label={item.label} icon={item.icon} />
+      )}
+    </SidebarMenuItem>
+  )
+}
 
 export function AdminSidebar({ missionClients }: { missionClients: readonly MissionCompany[] }) {
   const clientItems = missionNavItems(missionClients)
@@ -38,35 +58,29 @@ export function AdminSidebar({ missionClients }: { missionClients: readonly Miss
               <SidebarGroupContent>
                 <SidebarMenu>
                   {"items" in group ? (
-                    group.items.map((item) => (
-                      <SidebarMenuItem key={item.label}>
-                        {item.href ? (
-                          <AdminNavLink
-                            href={item.href}
-                            label={item.label}
-                            subItems={item.subItems}
-                          >
-                            <item.icon />
-                            <span>{item.label}</span>
-                          </AdminNavLink>
-                        ) : (
-                          <AdminNavDisabledItem label={item.label} icon={item.icon} />
-                        )}
-                      </SidebarMenuItem>
-                    ))
-                  ) : clientItems.length > 0 ? (
-                    clientItems.map((item) => (
-                      <SidebarMenuItem key={item.href}>
-                        <AdminNavLink href={item.href} label={item.label} subItems={item.subItems}>
-                          <CompanyLogoTile logoFilename={item.logoFilename} size="sm" />
-                          <span>{item.label}</span>
-                        </AdminNavLink>
-                      </SidebarMenuItem>
-                    ))
+                    group.items.map(renderNavItem)
                   ) : (
-                    <SidebarMenuItem>
-                      <AdminNavDisabledItem label={NO_ACTIVE_CLIENT_LABEL} icon={Briefcase} />
-                    </SidebarMenuItem>
+                    <>
+                      {clientItems.length > 0 ? (
+                        clientItems.map((item) => (
+                          <SidebarMenuItem key={item.href}>
+                            <AdminNavLink
+                              href={item.href}
+                              label={item.label}
+                              subItems={item.subItems}
+                            >
+                              <CompanyLogoTile logoFilename={item.logoFilename} size="sm" />
+                              <span>{item.label}</span>
+                            </AdminNavLink>
+                          </SidebarMenuItem>
+                        ))
+                      ) : (
+                        <SidebarMenuItem>
+                          <AdminNavDisabledItem label={NO_ACTIVE_CLIENT_LABEL} icon={Briefcase} />
+                        </SidebarMenuItem>
+                      )}
+                      {group.footerItems.map(renderNavItem)}
+                    </>
                   )}
                 </SidebarMenu>
               </SidebarGroupContent>

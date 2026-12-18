@@ -3,14 +3,14 @@
 import { useActionState, useId, useOptimistic, useTransition } from "react"
 import { toast } from "sonner"
 
+import { AddGroupedItemForm } from "@/components/features/admin/missions/workstreams/AddGroupedItemForm"
 import {
-  AddGroupedItemForm,
   EditableRow,
   InlineForm,
   ITEM_ROW_CLASS,
   RowActions,
   useDeleteItem,
-} from "@/components/features/admin/missions/workstreams/ItemRow"
+} from "@/components/features/admin/display/ItemRow"
 import { GroupField } from "@/components/features/admin/missions/workstreams/GroupField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { Badge } from "@/components/ui/badge"

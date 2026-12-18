@@ -1,6 +1,11 @@
 import "server-only"
 
-import type { ContractDocumentKind, Prisma, WorkMode } from "@/generated/prisma/client"
+import type {
+  CompanyToolKind,
+  ContractDocumentKind,
+  Prisma,
+  WorkMode,
+} from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import { personDisplayName } from "@/lib/crm/persons"
 import { zonedToday } from "@/lib/date-time"
@@ -83,6 +88,7 @@ export interface ClientMissionPhase {
 interface ExpectedTool {
   readonly id: CompanyToolId
   readonly name: string
+  readonly kind: CompanyToolKind
   readonly companyId: CompanyId
   readonly companyName: string
 }
@@ -236,6 +242,7 @@ type ContractDocumentRow = Prisma.ContractDocumentGetPayload<{
 const companyToolSelect = {
   id: true,
   name: true,
+  kind: true,
   companyId: true,
   company: { select: { name: true } },
 } as const
@@ -293,6 +300,7 @@ const toRecipient = (person: RecipientRow): ClientMissionReport["recipients"][nu
 const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
   id: companyToolIdSchema.parse(row.id),
   name: row.name,
+  kind: row.kind,
   companyId: companyIdSchema.parse(row.companyId),
   companyName: row.company.name,
 })

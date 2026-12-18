@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
 
-import { activityReportPdfFileName, markdownToPdfBlocks } from "./activity-report-pdf-blocks"
+import {
+  activityReportPdfFileName,
+  bodySectionOf,
+  markdownToPdfBlocks,
+  splitAtPresenceEnd,
+} from "./activity-report-pdf-blocks"
 
 describe("markdownToPdfBlocks", () => {
   it("strips emoji from headings", () => {
@@ -136,5 +141,47 @@ describe("activityReportPdfFileName", () => {
     const fileName = activityReportPdfFileName(isoDayToDate("2027-03-01"), "株式会社")
 
     expect(fileName).toBe("2027-03_CRA.pdf")
+  })
+})
+
+describe("splitAtPresenceEnd", () => {
+  it("splits blocks at the end of the Présence section", () => {
+    const blocks = markdownToPdfBlocks(
+      "# 🗓️ Présence\n\nRécap : 12 jours\n\n# 📅 Prestations réalisées\n\n- Index déployé\n",
+    )
+
+    const { before, after, hasPresence } = splitAtPresenceEnd(blocks)
+
+    expect(hasPresence).toBe(true)
+    expect(before).toEqual([
+      { kind: "heading", level: 1, text: "Présence" },
+      { kind: "paragraph", inlines: [{ text: "Récap : 12 jours" }] },
+    ])
+    expect(after[0]).toEqual({ kind: "heading", level: 1, text: "Prestations réalisées" })
+    expect(after).toHaveLength(2)
+  })
+
+  it("starts the body when no Présence section exists", () => {
+    const blocks = markdownToPdfBlocks("# 📅 Prestations réalisées\n\n- Index déployé\n")
+
+    const { before, after, hasPresence } = splitAtPresenceEnd(blocks)
+
+    expect(hasPresence).toBe(false)
+    expect(before).toEqual([])
+    expect(after).toEqual(blocks)
+  })
+})
+
+describe("bodySectionOf", () => {
+  it.each([
+    ["a presence image", "PRESENCE", true, "presence"],
+    ["a time image", "TEMPS", true, "temps"],
+    ["a time PDF", "TEMPS", false, null],
+    ["an Autre image", "AUTRE", true, null],
+    ["the image of a removed tool", null, true, null],
+  ] as const)("places %s", (_label, kind, isImage, section) => {
+    const result = bodySectionOf({ kind, isImage })
+
+    expect(result).toBe(section)
   })
 })

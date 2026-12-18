@@ -1,10 +1,11 @@
-// Parcours du CRA : deux outils déclarés sur la fiche du client (un validé par Entrée, un saisi sans Entrée), puis création
-// du CRA du mois (phase, destinataire, pré-remplissage depuis les chantiers), dépôt d'une capture PNG et d'un PDF (un fichier
-// au-dessus du plafond est refusé), export PDF et date d'envoi. La suppression du CRA emporte ses relevés et leurs
+// Parcours du CRA : deux outils déclarés sur la fiche du client (un validé par Entrée et typé Temps, un saisi sans Entrée,
+// resté Autre), puis création du CRA du mois (phase, destinataire, pré-remplissage depuis les chantiers), dépôt d'une capture
+// PNG et d'un PDF (un fichier au-dessus du plafond est refusé), export PDF (capture Temps dans le corps, PDF Autre en annexe)
+// et date d'envoi. La suppression du CRA emporte ses relevés et leurs
 // objets du bucket R2 de dev. Tout porte le préfixe du passage.
 
 import { readFileSync } from "node:fs"
-import { PDFDocument } from "@cantoo/pdf-lib"
+import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import sharp from "sharp"
 
 import {
@@ -123,10 +124,12 @@ await play(
     }],
     ["outils du client", async (report) => {
       await screens.openForm(`/admin/entreprises/${ids.client}`)
-      const field = page.getByRole("textbox", { name: "Outils du client", exact: true })
+      const field = page.getByRole("textbox", { name: "Outils des relevés", exact: true })
       await field.fill(names.toolA)
       await field.press("Enter")
       await page.getByRole("button", { name: `Retirer ${names.toolA}` }).waitFor()
+      await page.getByRole("combobox", { name: `Type de ${names.toolA}` }).click()
+      await page.getByRole("option", { name: "Temps", exact: true }).click()
       // Le second outil est saisi sans Entrée : il part avec la fiche
       await field.fill(names.toolB)
       await screens.save(page)
@@ -135,6 +138,10 @@ await play(
         `select string_agg(name, ',' order by position) from freelance."CompanyTool" where "companyId" = '${ids.client}'`,
       )
       report.check(saved === `${names.toolA},${names.toolB}`, "deux outils déclarés sur la fiche, l'un validé par Entrée, l'autre saisi sans Entrée, dans l'ordre", saved)
+      const kinds = one(
+        `select string_agg(kind::text, ',' order by position) from freelance."CompanyTool" where "companyId" = '${ids.client}'`,
+      )
+      report.check(kinds === "TEMPS,AUTRE", "l'outil validé est typé Temps, celui saisi sans Entrée reste Autre", kinds)
     }],
     ["création et pré-remplissage", async (report) => {
       await openReports()
@@ -207,6 +214,8 @@ await play(
       await screens.eventually(() => documentCount() === 2)
       await detail().getByRole("link", { name: new RegExp(upload.pdf.name) }).waitFor()
       report.check(documentCount() === 2, "la capture PNG et le PDF de deux pages sont déposés, un par outil", `${documentCount()} relevé(s)`)
+      const glyphs = await detail().getByRole("img", { name: "Temps", exact: true }).count()
+      report.check(glyphs === 1, "le détail montre le glyphe du type Temps devant l'outil typé", `${glyphs} glyphe(s)`)
       const meta = await detail().getByText("2 sur 2").count()
       report.check(meta > 0, "le bloc Relevés du détail compte « 2 sur 2 »", `${meta} occurrence(s)`)
       await openReports()
@@ -225,11 +234,16 @@ await play(
       const pages = document.getPages().map((item) => item.getSize())
       const total = pages.length
       const sizeIs = (size, [width, height]) => Math.round(size.width) === width && Math.round(size.height) === height
-      const contentPages = total - 3
+      const bodyPages = document.getPages().slice(0, total - 2)
+      // La capture Temps est une image du corps (XObject d'une page A4), le PDF Autre ses deux pages d'annexe
+      const bodyImages = bodyPages.reduce((sum, item) => {
+        const xObjects = item.node.Resources()?.lookupMaybe(PDFName.of("XObject"), PDFDict)
+        return sum + (xObjects?.values().length ?? 0)
+      }, 0)
       report.check(
-        contentPages === 1 && sizeIs(pages[total - 2], PDF_PAGE) && sizeIs(pages[total - 1], PDF_PAGE) && pages.slice(0, total - 2).every((size) => sizeIs(size, A4)),
-        "le PDF compte le contenu (1 page), une page pour la capture puis les deux pages du PDF déposé",
-        `${total} page(s) : ${pages.map((size) => `${Math.round(size.width)}x${Math.round(size.height)}`).join(", ")}`,
+        bodyPages.length <= 2 && bodyImages === 1 && sizeIs(pages[total - 2], PDF_PAGE) && sizeIs(pages[total - 1], PDF_PAGE) && pages.slice(0, total - 2).every((size) => sizeIs(size, A4)),
+        "le PDF porte la capture Temps dans son corps, puis les deux pages du PDF déposé en annexe",
+        `${total} page(s) : ${pages.map((size) => `${Math.round(size.width)}x${Math.round(size.height)}`).join(", ")}, ${bodyImages} image(s) dans le corps`,
       )
     }],
     ["date d'envoi", async (report) => {

@@ -86,6 +86,20 @@ export const OPPORTUNITY_DETAILS_TEMPLATE = `# 🎯 Contexte
 # 🛠️ Contenu technique
 `
 
+// Bilan personnel d'un engagement, tout contrat : titres seuls, le propriétaire écrit sous chacun.
+export const ENGAGEMENT_DETAILS_TEMPLATE = `# 👥 Rôle et équipe
+
+# 💬 Ressenti
+
+# 💰 Rémunération
+
+# 🚪 Départ
+
+# 🎙️ Pitch
+
+# 📝 Notes libres
+`
+
 // Réduits à l'échange : opportunité et package vivent sur l'opportunité, culture d'entreprise dans son Détails.
 const INTERVIEW_FIRST_CONTACT_TEMPLATE = `# 📋 Contexte du contact
 
