@@ -126,11 +126,6 @@ propriétaire le demande ; chaque ligne part une fois faite.
 - **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ; suivi des
   missions de l'accueil (`isHome`), réservé par un `EmptyNote`, avec la feature Missions
   (Feature 5) ; chatbot public (Feature 11), sur les composants de chat du système.
-- **Facture via une ESN hors de la liste Facturation** : sélecteur de mission du plan, sélecteur de
-  facture du CRA et justificatifs nomment encore le client seul ; la vue Clients actifs regroupe par
-  client final.
-- **Corbeille du journal d'une expérience** : désactivée dans l'app tant que l'expérience n'a pas de
-  journal, toujours active dans la maquette.
 - **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn, Dev) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
@@ -139,13 +134,17 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 - **Clôture de l'epic des missions (envoyé le 2026-12-18)** : arbitrages du `DESIGN.md` réalignés à la
   demande du propriétaire, système et maquette.
-  - **Système** (version 38) : miroirs `CompanyPageHeader`, `FactCard` (`FactGrid`, `TextValue`,
-    `StackedValue`, `RhythmValue`), `ItemRow`, `DatedNotesBlock` et `ToolKindGlyph`, bundle recompilé.
-  - **Maquette** (version 26) : « expérience » dans l'Historique, la fiche et le journal ; cellule
+  - **Système** (version 41) : miroirs `CompanyPageHeader`, `FactCard` (`FactGrid`, `TextValue`,
+    `StackedValue`, `RhythmValue`), `ItemRow`, `DatedNotesBlock` et `ToolKindGlyph`, bundle recompilé ;
+    glyphe `file-text` redessiné d'après `lucide-react`, recopié dans la maquette.
+  - **Maquette** (version 27) : « expérience » dans l'Historique, la fiche et le journal ; cellule
     Suivi à un lien par projet public, à son titre ; journal à écrire en valeur vide, « Rempli » seul en
-    badge ; fiche sans bilan en `EmptyNote`. Facture via une ESN : « Facturé à » porte l'ESN, titre
-    `<Mois Année> - <Client> (<ESN>)`, colonne « Facturé à » de la liste en `TitleCell` (ESN, client
-    final dessous en régie). `_ds_src/` recompilé (267 exports, les 160 composants employés présents).
+    badge ; fiche sans bilan en `EmptyNote` ; corbeille du journal désactivée sans journal. Facture via
+    une ESN : « Facturé à » porte l'ESN, titre `<Mois Année> - <Client> (<ESN>)`, colonne « Facturé à »
+    de la liste et « Rattaché à » des justificatifs en `TitleCell` (partie facturée, client final
+    dessous en régie), sélecteurs de mission et de facture au même libellé ; la vue Clients actifs
+    reste regroupée par client final. `_ds_src/` recompilé (267 exports, les 160 composants employés
+    présents).
   - **Contrôle** : 161 cartes du système identiques avant et après ; écrans de la maquette capturés à
     1440 et 390 px, Opportunités, Mission et Historique identiques hors des points traités ; seule
     erreur console, le 404 d'aperçu déjà présent.
