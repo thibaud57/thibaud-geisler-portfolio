@@ -310,7 +310,7 @@ Items validés une première fois avant le tout premier merge `develop → main`
 
 Items effectués une fois, après le premier déploiement validé : ils exigeaient pour la plupart que le site soit accessible publiquement. Comme la Pré-MEP, cette liste est une trace, pas une procédure à rejouer.
 
-- [x] **Seed BDD initial** : effectué au premier déploiement (mai 2026) par le Schedule Dokploy `manual-seed`. Il n'existe plus de seed ni de Schedule depuis le sub-project `14` de l'espace admin (septembre 2026) : le contenu vient de l'espace admin
+- [x] **Seed BDD initial** : effectué au premier déploiement (mai 2026) par le Schedule Dokploy `manual-seed`. Plus de seed de production ni de Schedule depuis le sub-project `14` de l'espace admin (septembre 2026) : le contenu vient de l'espace admin, `just db-seed` ne sert qu'à une base de dev
 - [x] **Assets en ligne** : les images projets et les documents répondent via `/api/assets/[...path]` (objets dans les buckets R2, [ADR-011](adrs/011-stockage-assets.md))
 - [x] **Search Console + Bing Webmaster** : vérifier propriété (DNS TXT) + soumettre `sitemap.xml`
 - [x] **Validation rich results JSON-LD** : [Google Rich Results Test](https://search.google.com/test/rich-results) sur `/a-propos` (Profile page) et pages internes (Breadcrumbs), FR + EN, 0 erreur
