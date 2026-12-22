@@ -92,23 +92,22 @@ export const ACTION_VIEW_LOCKED_FACETS: Partial<Record<ActionView, readonly Acti
 export const ACTION_VIEW_PAGES: Record<ActionView, { title: string; subtitle: string }> = {
   "a-faire": {
     title: "Actions à faire",
-    subtitle: "Prochaines actions à exécuter, les plus urgentes en premier.",
+    subtitle: "Les plus urgentes en premier.",
   },
   connexions: {
     title: "Connexions",
-    subtitle: "Connexions LinkedIn envoyées, en attente d'acceptation, les plus anciennes d'abord.",
+    subtitle: "En attente d'acceptation, les plus anciennes en premier.",
   },
   discussions: {
     title: "Discussions",
-    subtitle:
-      "DM, emails et SMS envoyés en attente de réponse, les plus anciens d'abord, à relancer selon la séquence.",
+    subtitle: "En attente de réponse, les plus anciennes en premier.",
   },
   candidatures: {
     title: "Candidatures",
-    subtitle: "Candidatures envoyées en attente de retour RH.",
+    subtitle: "En attente d'un retour RH.",
   },
   journal: {
     title: "Journal des actions",
-    subtitle: "Journal complet : À faire en premier, puis du plus récent au plus ancien.",
+    subtitle: "Toutes les actions, celles à faire en premier.",
   },
 }

@@ -16,7 +16,7 @@ export default async function AdminContactsPage() {
   return (
     <AdminListPage
       title="Contacts"
-      subtitle="Réseau professionnel durable, indépendant du pipeline commercial. Une fiche peut aussi porter le rôle Lead."
+      subtitle="Le réseau professionnel, hors pipeline commercial."
       create={{ href: `${ADMIN_CONTACTS_PATH}/nouveau`, label: "Nouveau contact" }}
       skeletonWidths={contactSkeletonWidths()}
     >

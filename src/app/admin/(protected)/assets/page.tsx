@@ -32,7 +32,7 @@ async function AssetsSection({ initialSearch }: { initialSearch: string }) {
   return (
     <AdminPageShell
       title="Assets"
-      subtitle="Objets stockés dans R2, utilisés par le site et l'espace admin. Un asset rattaché ne se supprime pas."
+      subtitle="Les fichiers du site et de l'espace admin."
       actions={
         <AssetUploadDialog
           existingKeys={allAssets.map((asset) => asset.key)}

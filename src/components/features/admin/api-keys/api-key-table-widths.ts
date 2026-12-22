@@ -6,7 +6,7 @@ export const API_KEY_COLUMN_WIDTHS = {
   name: 240,
   domains: 120,
   createdAt: 112,
-  lastRequest: 176,
+  lastRequest: 120,
   expiresAt: 136,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const

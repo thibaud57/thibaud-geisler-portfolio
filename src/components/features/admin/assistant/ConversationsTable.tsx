@@ -8,8 +8,11 @@ import { ConfirmDeleteDialog } from "@/components/features/admin/form/ConfirmDel
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { actionsColumn, truncatedCell } from "@/components/features/admin/table/table-cells"
-import { formatShortDateTime } from "@/lib/date-time"
+import {
+  actionsColumn,
+  dateTimeCell,
+  truncatedCell,
+} from "@/components/features/admin/table/table-cells"
 import { deleteAssistantConversation } from "@/server/actions/assistant"
 import type { ConversationRow } from "@/server/queries/conversations"
 
@@ -87,7 +90,7 @@ const columns: readonly Column<ConversationRow>[] = [
     width: CONVERSATION_COLUMN_WIDTHS.lastMessageAt,
     className: "tabular-nums",
     sortValue: (conversation) => conversation.lastMessageAt.getTime(),
-    cell: (conversation) => formatShortDateTime(conversation.lastMessageAt),
+    cell: (conversation) => dateTimeCell(conversation.lastMessageAt),
   },
   actionsColumn<ConversationRow>((conversation) => (
     <>
