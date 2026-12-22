@@ -17,7 +17,7 @@
 
 ## Global Constraints
 
-- **Gabarit du bilan** (`ENGAGEMENT_DETAILS_TEMPLATE`, exact) : `# 👥 Rôle et équipe\n\n# 💬 Ressenti\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\n# 🎙️ Pitch\n\n# 📝 Notes libres\n`.
+- **Gabarit du bilan** (`ENGAGEMENT_DETAILS_TEMPLATE`, exact) : `# 👥 Rôle et équipe\n\n# 🛠️ Technique\n\n# 💬 Ressenti\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\n# 🎙️ Pitch\n\n# 📝 Notes libres\n`.
 - **Libellés** : ceux de `OPPORTUNITY_FIELD_LABELS` pour les données de l'opportunité (« Rôle », « Contrat », « Rythme », « Mode de travail », « ESN », « Démarrage ») ; propres au journal : « Rôle de sortie », « Mois de fin », « Bilan », « Notes », « Période », « Journal », « Engagement », « Suivi », états « Rempli » et « À écrire », menu et titre « Historique », carte « Fiches rattachées », période absente « Non renseignée ». Jamais « mission » pour un CDI, un stage ou une alternance (`.claude/rules/shadcn-ui/admin-textes.md`).
 - **Suppression** (règle du chantier) : opportunité refusée `has_journal`, message de l'admin « Supprimez d'abord le journal de cet engagement. », message de l'outil `it carries an engagement journal: a written journal is deleted by the owner only, from the admin; an empty one with crm_delete (entity engagement-journal)` ; journal supprimé dans l'admin avec ses notes après `ConfirmDeleteDialog` (« Le bilan et les notes sont supprimés. L'engagement reste au CRM. ») ; journal refusé aux agents tant qu'il a un rôle de sortie, un mois de fin, un bilan écrit ou des notes (`An engagement journal that holds content is kept: only the owner deletes it, from the admin.`) ; note supprimable.
 - **Ordre** : s'implémente après le sub-project 11, qui touche aussi `ActivityReportDocumentsBlock.tsx`, `src/testing/prisma.ts` et DESIGN.md § Icônes.
@@ -224,7 +224,7 @@
 Aucune écriture sans `AskUserQuestion` « Proposition » acceptée ; rien de réel dans le dépôt ; relevés dans un dossier hors dépôt.
 
 - [ ] **Step 1 : contrôle préalable** — en dev, `crm_create` d'une opportunité fictive `ACCEPTEE`, contrat `CDI`, démarrage passé, sans phase : acceptée ; sinon arrêter et signaler.
-- [ ] **Step 2 : relevés** — lire par le MCP Notion les fiches de la base des projets clients et, par `crm_fetch`, les sections « Mon expérience » des fiches entreprise ; un relevé par engagement : faits (contrat, rôle d'entrée et de sortie, période), bilan aux six sections du gabarit (sans stack, réalisations, impact ni liens), notes datées, écarts entre sources.
+- [ ] **Step 2 : relevés** — lire par le MCP Notion les fiches de la base des projets clients et, par `crm_fetch`, les sections « Mon expérience » des fiches entreprise ; un relevé par engagement : faits (contrat, rôle d'entrée et de sortie, période), bilan aux sept sections du gabarit (stack, réalisations et impact sous « 🛠️ Technique », un sous-titre par projet ; sans les liens), notes datées, écarts entre sources.
 - [ ] **Step 3 : écarts** — une `AskUserQuestion` par écart (date, rôle, effectif, stack), réponses reportées dans les relevés.
 - [ ] **Step 4 : opportunités** — Propositions puis `crm_create` des opportunités acceptées des engagements d'avant le CRM, puis `crm_update` des opportunités existantes à compléter (`role`, `workMode`, `startMonth`).
 - [ ] **Step 5 : journaux** — Propositions puis `crm_create` (entité `engagement-journal`) d'un journal par engagement, et des notes datées.
