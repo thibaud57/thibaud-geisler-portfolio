@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.16.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.15.0...v2.16.0) (2026-12-22)
+
+
+### Features
+
+* section Technique du journal des expériences ([#358](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/358)) ([f90121b](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/f90121bf3ae6864dec32f0326363b05c6f3fb28e))
+
 ## [2.15.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.14.1...v2.15.0) (2026-12-18)
 
 
