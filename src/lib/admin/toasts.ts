@@ -6,6 +6,8 @@ export const PERSON_NOT_FOUND_TOAST = "Cette personne n'existe plus, recharge la
 
 export const WORKSTREAM_GONE_TOAST = "Ce chantier a été supprimé"
 
+export const EPIC_GONE_TOAST = "Cet epic a été supprimé"
+
 export const ENGAGEMENT_GONE_TOAST = "Cette expérience n'existe plus"
 
 export const STALE_RECORD_TOAST = "La fiche a changé depuis son ouverture : rechargez la page"

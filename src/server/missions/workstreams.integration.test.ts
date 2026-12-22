@@ -1,29 +1,20 @@
-import { setTimeout as sleep } from "node:timers/promises"
-import { beforeEach, describe, expect, it, vi } from "vitest"
-
-vi.mock("@/lib/r2", () => ({
-  adminR2: { send: vi.fn() },
-  R2_ADMIN_BUCKET: "test-admin-bucket",
-}))
-vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
+import { beforeEach, describe, expect, it } from "vitest"
 
 import { opportunityIdSchema, workstreamIdSchema } from "@/lib/ids"
-import { logger } from "@/lib/logger"
 import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
-import { adminR2 } from "@/lib/r2"
 import type { WorkstreamInput } from "@/lib/schemas/workstream"
-import { lockRow } from "@/server/record-version"
 import {
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
   seedOpportunity,
   seedWorkstream,
-  seedWorkstreamDeliverable,
+  seedWorkstreamEpic,
+  seedWorkstreamTask,
   storedRecordVersion,
 } from "@/testing/prisma"
-import { deletedKeys } from "@/testing/upload"
 
+import { linkWorkstreams } from "./workstream-links"
 import {
   createWorkstream,
   deleteWorkstream,
@@ -46,16 +37,15 @@ function workstreamInput(overrides: Partial<WorkstreamInput> = {}): WorkstreamIn
   }
 }
 
+async function linkedTo(id: string): Promise<string[]> {
+  const links = await prisma.workstreamLink.findMany({ where: { OR: [{ aId: id }, { bId: id }] } })
+  return links.map((link) => (link.aId === id ? link.bId : link.aId)).toSorted()
+}
+
 const storedVersion = (id: string) =>
   storedRecordVersion(prisma.workstream.findUniqueOrThrow({ where: { id } }))
 
-beforeEach(async () => {
-  await resetDatabase()
-  vi.mocked(adminR2.send)
-    .mockReset()
-    .mockResolvedValue({} as never)
-  vi.mocked(logger.warn).mockReset()
-})
+beforeEach(() => resetDatabase())
 
 describe("createWorkstream", () => {
   it("creates a backlog workstream without details when the form leaves them empty", async () => {
@@ -95,6 +85,20 @@ describe("createWorkstream", () => {
     })
   })
 
+  it("links the new workstream to the ones chosen, in the same mission only", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+    const linked = await seedWorkstream(opportunityId, { title: "Migration" })
+    const elsewhere = await seedWorkstream(await seedAcceptedOpportunity(), { title: "Audit" })
+
+    const result = await createWorkstream(opportunityId, workstreamInput(), TODAY, {
+      added: [linked, elsewhere],
+      removed: [],
+    })
+
+    if (!result.ok) throw new Error("creation failed")
+    expect(await linkedTo(result.value.id)).toEqual([linked])
+  })
+
   it("refuses a workstream on a non accepted opportunity", async () => {
     const opportunityId = await seedOpportunity()
 
@@ -131,6 +135,23 @@ describe("updateWorkstream", () => {
     })
   })
 
+  it("writes only the links the form changed", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+    const id = await seedWorkstream(opportunityId)
+    const dropped = await seedWorkstream(opportunityId, { title: "Migration" })
+    const byAgent = await seedWorkstream(opportunityId, { title: "Supervision" })
+    const added = await seedWorkstream(opportunityId, { title: "Formation" })
+    await linkWorkstreams(id, dropped)
+    await linkWorkstreams(id, byAgent)
+
+    await updateWorkstream(id, { title: "Autre" }, undefined, {
+      added: [added, byAgent],
+      removed: [dropped],
+    })
+
+    expect(await linkedTo(id)).toEqual([byAgent, added].toSorted())
+  })
+
   it("accepts the current version", async () => {
     const id = await seedWorkstream(await seedAcceptedOpportunity())
 
@@ -162,7 +183,7 @@ describe("updateWorkstream", () => {
 describe("setWorkstreamStatus", () => {
   it("changes the status alone", async () => {
     const id = await seedWorkstream(await seedAcceptedOpportunity())
-    await prisma.workstreamTask.create({ data: { workstreamId: id, label: "Ticket 1" } })
+    await seedWorkstreamTask(id, { label: "Ticket 1" })
 
     const result = await setWorkstreamStatus(id, "FAIT")
 
@@ -198,7 +219,6 @@ describe("replaceWorkstreamDetailsSection", () => {
     expect(result).toEqual({ ok: true, value: true })
     const stored = await prisma.workstream.findUniqueOrThrow({ where: { id: created.value.id } })
     expect(stored.details).toContain("Migrer la recherche vers un index dédié.")
-    expect(stored.details).toContain("# 🔗 Ressources")
   })
 
   it("reports a section that does not exist", async () => {
@@ -210,7 +230,7 @@ describe("replaceWorkstreamDetailsSection", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { code: "section_not_found", headings: ["🎯 Contexte", "🔗 Ressources"] },
+      error: { code: "section_not_found", headings: ["🎯 Contexte"] },
     })
   })
 
@@ -227,113 +247,34 @@ describe("replaceWorkstreamDetailsSection", () => {
 })
 
 describe("deleteWorkstream", () => {
-  it("deletes the workstream with its items and file objects", async () => {
+  it("deletes the workstream with its epics and tasks", async () => {
     const id = await seedWorkstream(await seedAcceptedOpportunity())
-    await prisma.workstreamTask.create({ data: { workstreamId: id, label: "Ticket 1" } })
-    await prisma.workstreamDeliverable.createMany({
-      data: [
-        {
-          workstreamId: id,
-          label: "Spec",
-          statusChangedOn: TODAY,
-          fileKey: "freelance/missions/livrables/a.pdf",
-          fileName: "a.pdf",
-          size: 10,
-        },
-        { workstreamId: id, label: "Lien", statusChangedOn: TODAY, url: "https://example.com" },
-      ],
-    })
+    const epicId = await seedWorkstreamEpic(id)
+    await seedWorkstreamTask(id, { epicId, label: "Indexer" })
 
     const result = await deleteWorkstream(id)
 
-    expect(result).toEqual({
-      ok: true,
-      value: { linkedWorkstreamIds: [], removedFiles: ["freelance/missions/livrables/a.pdf"] },
-    })
+    expect(result).toEqual({ ok: true, value: { linkedWorkstreamIds: [] } })
     expect(await prisma.workstream.count()).toBe(0)
+    expect(await prisma.workstreamEpic.count()).toBe(0)
     expect(await prisma.workstreamTask.count()).toBe(0)
-    expect(await prisma.workstreamDeliverable.count()).toBe(0)
-    expect(deletedKeys()).toEqual(["freelance/missions/livrables/a.pdf"])
   })
 
   it("returns the linked workstreams that lose their link", async () => {
     const opportunityId = await seedAcceptedOpportunity()
     const first = await seedWorkstream(opportunityId)
     const second = await seedWorkstream(opportunityId, { title: "Migration" })
-    const pair = first < second ? { aId: first, bId: second } : { aId: second, bId: first }
-    await prisma.workstreamLink.create({ data: pair })
+    await linkWorkstreams(first, second)
 
     const result = await deleteWorkstream(first)
 
-    expect(result).toEqual({
-      ok: true,
-      value: { linkedWorkstreamIds: [second], removedFiles: [] },
-    })
+    expect(result).toEqual({ ok: true, value: { linkedWorkstreamIds: [second] } })
     expect(await prisma.workstreamLink.count()).toBe(0)
-  })
-
-  it("keeps the deletion and logs an orphan file when the object removal fails", async () => {
-    const id = await seedWorkstream(await seedAcceptedOpportunity())
-    await seedWorkstreamDeliverable(id, {
-      label: "Spec",
-      statusChangedOn: TODAY,
-      fileKey: "freelance/missions/livrables/b.pdf",
-      fileName: "b.pdf",
-      size: 10,
-    })
-    vi.mocked(adminR2.send).mockRejectedValue(new Error("r2 down"))
-
-    const result = await deleteWorkstream(id)
-
-    expect(result).toEqual({
-      ok: true,
-      value: { linkedWorkstreamIds: [], removedFiles: ["freelance/missions/livrables/b.pdf"] },
-    })
-    expect(await prisma.workstream.count()).toBe(0)
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({
-        event: "workstream_deliverable:orphan_file",
-        key: "freelance/missions/livrables/b.pdf",
-      }),
-    )
-  })
-
-  it("discards the object of a file attached while the deletion waits for the deliverable", async () => {
-    const id = await seedWorkstream(await seedAcceptedOpportunity())
-    const deliverableId = await seedWorkstreamDeliverable(id, {
-      label: "Spec",
-      statusChangedOn: TODAY,
-    })
-    const attachedKey = "freelance/missions/livrables/n2.pdf"
-
-    // Un dépôt tient le verrou du livrable : la suppression doit l'attendre puis lire sa clé.
-    const attach = prisma.$transaction(async (tx) => {
-      await lockRow(tx, "WorkstreamDeliverable", deliverableId)
-      const deletion = deleteWorkstream(id)
-      await sleep(200)
-      await tx.workstreamDeliverable.update({
-        where: { id: deliverableId },
-        data: {
-          fileKey: attachedKey,
-          fileName: "n2.pdf",
-          size: 10,
-        },
-      })
-      // Enveloppée : l'attendre ici bloquerait sur le verrou que cette transaction tient.
-      return { deletion }
-    })
-
-    expect(await (await attach).deletion).toEqual({
-      ok: true,
-      value: { linkedWorkstreamIds: [], removedFiles: [attachedKey] },
-    })
-    expect(deletedKeys()).toEqual([attachedKey])
   })
 
   it("reports a missing workstream", async () => {
     const result = await deleteWorkstream(workstreamIdSchema.parse("missing"))
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
-    expect(adminR2.send).not.toHaveBeenCalled()
   })
 })

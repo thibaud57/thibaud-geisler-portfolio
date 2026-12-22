@@ -6,8 +6,8 @@ import { DAY_MS } from "@/lib/date-time"
 import { markdownTextFor, markdownTextOf } from "@/lib/markdown-text"
 import { monthBounds } from "@/lib/missions/phases"
 import {
-  deliverablesAdvancedInPeriod,
   notesInPeriod,
+  tasksDoneInPeriod,
   type WorkstreamPeriodItems,
 } from "@/lib/missions/workstreams"
 
@@ -172,7 +172,6 @@ function writtenWeeks(content: string): ReadonlySet<number> {
   return new Set(weeks.filter((isoWeek) => isoWeek !== null))
 }
 
-// « Avancé » = passé En cours ou Fait : les livrables filtrés par `deliverablesAdvancedInPeriod` n'ont que ces deux statuts.
 function weekBody(week: WorkWeek, workstreams: readonly WorkstreamPeriodItems[]): string {
   // Le titre s'arrête au vendredi, mais une note du samedi ou du dimanche appartient à la même semaine ISO, dans la limite du mois.
   const sunday = new Date(week.end.getTime() + (7 - week.end.getUTCDay()) * DAY_MS)
@@ -188,9 +187,8 @@ function weekBody(week: WorkWeek, workstreams: readonly WorkstreamPeriodItems[])
       ...notesInPeriod(workstream.notes, period).map(
         (note) => `${workstream.title} : ${note.text}`,
       ),
-      ...deliverablesAdvancedInPeriod(workstream.deliverables, period).map(
-        (deliverable) =>
-          `${workstream.title} : ${deliverable.label} (${deliverable.status === "FAIT" ? "livré" : "en cours"})`,
+      ...tasksDoneInPeriod(workstream.tasks, period).map(
+        ({ epic, label }) => `${workstream.title}${epic === null ? "" : ` · ${epic}`} : ${label}`,
       ),
     ])
     .map(bulletLine)

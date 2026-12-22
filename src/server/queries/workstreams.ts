@@ -1,7 +1,6 @@
 import "server-only"
 
 import type {
-  DeliverableStatus,
   Prisma,
   WorkstreamPriority,
   WorkstreamStatus,
@@ -9,13 +8,13 @@ import type {
 } from "@/generated/prisma/client"
 import {
   opportunityIdSchema,
-  workstreamDeliverableIdSchema,
+  workstreamEpicIdSchema,
   workstreamIdSchema,
   workstreamNoteIdSchema,
   workstreamOpenPointIdSchema,
   workstreamTaskIdSchema,
   type OpportunityId,
-  type WorkstreamDeliverableId,
+  type WorkstreamEpicId,
   type WorkstreamId,
   type WorkstreamNoteId,
   type WorkstreamOpenPointId,
@@ -24,11 +23,10 @@ import {
 import type { PhasePeriod } from "@/lib/missions/phases"
 import {
   compareWorkstreams,
-  deliverablesAdvancedInPeriod,
-  groupItems,
   notesInPeriod,
   openPointsInPeriod,
   taskProgress,
+  tasksDoneInPeriod,
   type WorkstreamPeriodItems,
 } from "@/lib/missions/workstreams"
 import { prisma } from "@/lib/prisma"
@@ -49,22 +47,18 @@ export interface WorkstreamRow {
 export interface WorkstreamTaskItem {
   readonly id: WorkstreamTaskId
   readonly label: string
-  readonly group: string | null
-  readonly ticketRef: string | null
-  readonly ticketUrl: string | null
+  readonly epicId: WorkstreamEpicId | null
+  readonly epic: string | null
   readonly doneOn: Date | null
 }
 
-export interface WorkstreamDeliverableItem {
-  readonly id: WorkstreamDeliverableId
-  readonly label: string
-  readonly group: string | null
-  readonly status: DeliverableStatus
-  readonly statusChangedOn: Date
-  readonly url: string | null
-  readonly reference: string | null
-  readonly fileName: string | null
-  readonly size: number | null
+export interface WorkstreamEpicItem {
+  readonly id: WorkstreamEpicId
+  readonly name: string
+}
+
+export interface WorkstreamEpicDetail extends WorkstreamEpicItem {
+  readonly tasks: readonly WorkstreamTaskItem[]
 }
 
 export interface WorkstreamOpenPointItem {
@@ -91,15 +85,9 @@ export interface WorkstreamDetail extends WorkstreamRow {
   readonly opportunityId: OpportunityId
   readonly details: string | null
   readonly version: string
-  readonly taskGroups: readonly {
-    readonly group: string | null
-    readonly items: readonly WorkstreamTaskItem[]
-  }[]
-  readonly deliverableGroups: readonly {
-    readonly group: string | null
-    readonly items: readonly WorkstreamDeliverableItem[]
-  }[]
-  readonly groups: readonly string[]
+  // Du plus récent au plus ancien, vides compris.
+  readonly epics: readonly WorkstreamEpicDetail[]
+  readonly looseTasks: readonly WorkstreamTaskItem[]
   readonly openPoints: readonly WorkstreamOpenPointItem[]
   readonly resolvedPoints: readonly WorkstreamOpenPointItem[]
   readonly notes: readonly WorkstreamNoteItem[]
@@ -154,23 +142,18 @@ export async function findMissionWorkstreamsForAdmin(
 const taskSelect = {
   id: true,
   label: true,
-  group: true,
-  ticketRef: true,
-  ticketUrl: true,
+  epicId: true,
+  epic: { select: { name: true } },
   doneOn: true,
 } as const
 
-const deliverableSelect = {
-  id: true,
-  label: true,
-  group: true,
-  status: true,
-  statusChangedOn: true,
-  url: true,
-  reference: true,
-  fileName: true,
-  size: true,
-} as const
+// `id` départage deux epics nés le même instant : l'uuid suit l'ordre de création.
+const epicOrder: Prisma.WorkstreamEpicOrderByWithRelationInput[] = [
+  { createdAt: "desc" },
+  { id: "desc" },
+]
+
+const epicSelect = { id: true, name: true } as const
 
 const openPointSelect = {
   id: true,
@@ -190,7 +173,7 @@ const workstreamDetailSelect = {
   details: true,
   updatedAt: true,
   tasks: { orderBy: { createdAt: "asc" }, select: taskSelect },
-  deliverables: { orderBy: { createdAt: "asc" }, select: deliverableSelect },
+  epics: { orderBy: epicOrder, select: epicSelect },
   openPoints: { orderBy: openPointOrder, select: openPointSelect },
   notes: { orderBy: noteOrder, select: noteSelect },
   linksAsA: { orderBy: { createdAt: "asc" }, select: { createdAt: true, b: linkedSelect } },
@@ -218,43 +201,50 @@ const toLinks = (row: WorkstreamDetailData): LinkedWorkstream[] =>
     .toSorted((x, y) => x.createdAt.getTime() - y.createdAt.getTime())
     .map((link) => toLinked(link.other))
 
-const toOpenPoint = (row: WorkstreamDetailData["openPoints"][number]): WorkstreamOpenPointItem => ({
+const toOpenPoint = <T extends { id: string }>(row: T) => ({
   ...row,
   id: workstreamOpenPointIdSchema.parse(row.id),
 })
 
+const toNote = <T extends { id: string }>(row: T) => ({
+  ...row,
+  id: workstreamNoteIdSchema.parse(row.id),
+})
+
+const toTask = <T extends { id: string; epicId: string | null; epic: { name: string } | null }>(
+  row: T,
+) => ({
+  ...row,
+  id: workstreamTaskIdSchema.parse(row.id),
+  epicId: workstreamEpicIdSchema.nullable().parse(row.epicId),
+  epic: row.epic?.name ?? null,
+})
+
+const toEpic = <T extends { id: string }>(row: T) => ({
+  ...row,
+  id: workstreamEpicIdSchema.parse(row.id),
+})
+
 function toWorkstreamDetail(row: WorkstreamDetailData): WorkstreamDetail {
-  const taskGroups = groupItems(
-    row.tasks.map((task) => ({ ...task, id: workstreamTaskIdSchema.parse(task.id) })),
-  )
-  const deliverableGroups = groupItems(
-    row.deliverables.map((deliverable) => ({
-      ...deliverable,
-      id: workstreamDeliverableIdSchema.parse(deliverable.id),
-    })),
-  )
+  const tasks = row.tasks.map(toTask)
   const points = row.openPoints.map(toOpenPoint)
   return {
     ...toWorkstreamRow(row),
     opportunityId: opportunityIdSchema.parse(row.opportunityId),
     details: row.details,
     version: recordVersion([row.updatedAt]),
-    taskGroups,
-    deliverableGroups,
-    groups: [
-      ...new Set(
-        [...taskGroups, ...deliverableGroups].flatMap(({ group }) =>
-          group === null ? [] : [group],
-        ),
-      ),
-    ],
+    epics: row.epics.map((epic) => ({
+      ...toEpic(epic),
+      tasks: tasks.filter((task) => task.epicId === epic.id),
+    })),
+    looseTasks: tasks.filter((task) => task.epicId === null),
     openPoints: points.filter((point) => point.resolvedOn === null),
     resolvedPoints: points
       .flatMap((point) =>
         point.resolvedOn === null ? [] : [{ ...point, resolvedOn: point.resolvedOn }],
       )
       .toSorted((x, y) => y.resolvedOn.getTime() - x.resolvedOn.getTime()),
-    notes: row.notes.map((note) => ({ ...note, id: workstreamNoteIdSchema.parse(note.id) })),
+    notes: row.notes.map(toNote),
     links: toLinks(row),
   }
 }
@@ -274,19 +264,6 @@ export async function findMissionWorkstreamDetailsForAdmin(
   return rows.map(toWorkstreamDetail).toSorted(compareWorkstreams)
 }
 
-export async function findDeliverableFileForAdmin(
-  id: WorkstreamDeliverableId,
-): Promise<{ fileKey: string; fileName: string } | null> {
-  const row = await prisma.workstreamDeliverable.findUnique({
-    where: { id },
-    select: { fileKey: true, fileName: true },
-  })
-  if (!row) return null
-
-  const { fileKey, fileName } = row
-  return fileKey !== null && fileName !== null ? { fileKey, fileName } : null
-}
-
 // Filtrés par les règles pures (`notesInPeriod`, etc.) : une seule définition de « dans la période ».
 export async function findWorkstreamItemsInPeriod(
   opportunityId: OpportunityId,
@@ -300,9 +277,10 @@ export async function findWorkstreamItemsInPeriod(
       priority: true,
       takenOn: true,
       notes: { orderBy: { date: "asc" }, select: { date: true, text: true } },
-      deliverables: {
-        orderBy: { statusChangedOn: "asc" },
-        select: { label: true, status: true, statusChangedOn: true },
+      tasks: {
+        where: { doneOn: { not: null } },
+        orderBy: { doneOn: "asc" },
+        select: { label: true, doneOn: true, epic: { select: { name: true } } },
       },
       openPoints: {
         orderBy: openPointOrder,
@@ -316,20 +294,21 @@ export async function findWorkstreamItemsInPeriod(
       workstreamId: workstreamIdSchema.parse(row.id),
       title: row.title,
       notes: notesInPeriod(row.notes, period),
-      deliverables: deliverablesAdvancedInPeriod(row.deliverables, period),
+      tasks: tasksDoneInPeriod(row.tasks, period).map(({ epic, ...task }) => ({
+        ...task,
+        epic: epic?.name ?? null,
+      })),
       openPoints: openPointsInPeriod(row.openPoints, period),
     }))
-    .filter(
-      (item) => item.notes.length > 0 || item.deliverables.length > 0 || item.openPoints.length > 0,
-    )
+    .filter((item) => item.notes.length > 0 || item.tasks.length > 0 || item.openPoints.length > 0)
 }
 
 export type WorkstreamItemEntity =
-  "workstream-task" | "workstream-deliverable" | "workstream-open-point" | "workstream-note"
+  "workstream-epic" | "workstream-task" | "workstream-open-point" | "workstream-note"
 
 interface WorkstreamItemByEntity {
+  "workstream-epic": WorkstreamEpicItem
   "workstream-task": WorkstreamTaskItem
-  "workstream-deliverable": WorkstreamDeliverableItem
   "workstream-open-point": WorkstreamOpenPointItem
   "workstream-note": WorkstreamNoteItem
 }
@@ -343,34 +322,37 @@ interface ItemReader<E extends WorkstreamItemEntity> {
   list(workstreamId: WorkstreamId): Promise<WorkstreamItemRead<E>[]>
 }
 
-const itemOf =
-  <Id extends string>(parseId: (id: string) => Id) =>
-  <T extends { id: string; workstreamId: string }>(row: T) => ({
-    ...row,
-    id: parseId(row.id),
-    workstreamId: workstreamIdSchema.parse(row.workstreamId),
-  })
-
-const toTaskItem = itemOf((id) => workstreamTaskIdSchema.parse(id))
-const toDeliverableItem = itemOf((id) => workstreamDeliverableIdSchema.parse(id))
-const toOpenPointItem = itemOf((id) => workstreamOpenPointIdSchema.parse(id))
-const toNoteItem = itemOf((id) => workstreamNoteIdSchema.parse(id))
+const withWorkstream = <T extends { workstreamId: string }>(item: T) => ({
+  ...item,
+  workstreamId: workstreamIdSchema.parse(item.workstreamId),
+})
 
 // Le `select` d'un élément est celui du détail d'un chantier, l'id du chantier en plus.
 const taskItemSelect = { ...taskSelect, workstreamId: true } as const
-const deliverableItemSelect = { ...deliverableSelect, workstreamId: true } as const
+const epicItemSelect = { ...epicSelect, workstreamId: true } as const
 const openPointItemSelect = { ...openPointSelect, workstreamId: true } as const
 const noteItemSelect = { ...noteSelect, workstreamId: true } as const
 
 // Un lecteur par sorte d'élément : `select` et ordre d'affichage du `02`, l'id du chantier en plus.
 const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
+  "workstream-epic": {
+    find: async (id) => {
+      const row = await prisma.workstreamEpic.findUnique({ where: { id }, select: epicItemSelect })
+      return row && withWorkstream(toEpic(row))
+    },
+    list: async (workstreamId) => {
+      const rows = await prisma.workstreamEpic.findMany({
+        where: { workstreamId },
+        orderBy: epicOrder,
+        select: epicItemSelect,
+      })
+      return rows.map((row) => withWorkstream(toEpic(row)))
+    },
+  },
   "workstream-task": {
     find: async (id) => {
-      const row = await prisma.workstreamTask.findUnique({
-        where: { id },
-        select: taskItemSelect,
-      })
-      return row && toTaskItem(row)
+      const row = await prisma.workstreamTask.findUnique({ where: { id }, select: taskItemSelect })
+      return row && withWorkstream(toTask(row))
     },
     list: async (workstreamId) => {
       const rows = await prisma.workstreamTask.findMany({
@@ -378,24 +360,7 @@ const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
         orderBy: { createdAt: "asc" },
         select: taskItemSelect,
       })
-      return rows.map(toTaskItem)
-    },
-  },
-  "workstream-deliverable": {
-    find: async (id) => {
-      const row = await prisma.workstreamDeliverable.findUnique({
-        where: { id },
-        select: deliverableItemSelect,
-      })
-      return row && toDeliverableItem(row)
-    },
-    list: async (workstreamId) => {
-      const rows = await prisma.workstreamDeliverable.findMany({
-        where: { workstreamId },
-        orderBy: { createdAt: "asc" },
-        select: deliverableItemSelect,
-      })
-      return rows.map(toDeliverableItem)
+      return rows.map((row) => withWorkstream(toTask(row)))
     },
   },
   "workstream-open-point": {
@@ -404,7 +369,7 @@ const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
         where: { id },
         select: openPointItemSelect,
       })
-      return row && toOpenPointItem(row)
+      return row && withWorkstream(toOpenPoint(row))
     },
     list: async (workstreamId) => {
       const rows = await prisma.workstreamOpenPoint.findMany({
@@ -412,7 +377,7 @@ const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
         orderBy: openPointOrder,
         select: openPointItemSelect,
       })
-      return rows.map(toOpenPointItem)
+      return rows.map((row) => withWorkstream(toOpenPoint(row)))
     },
   },
   "workstream-note": {
@@ -421,7 +386,7 @@ const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
         where: { id },
         select: noteItemSelect,
       })
-      return row && toNoteItem(row)
+      return row && withWorkstream(toNote(row))
     },
     list: async (workstreamId) => {
       const rows = await prisma.workstreamNote.findMany({
@@ -429,7 +394,7 @@ const itemReaders: { [E in WorkstreamItemEntity]: ItemReader<E> } = {
         orderBy: noteOrder,
         select: noteItemSelect,
       })
-      return rows.map(toNoteItem)
+      return rows.map((row) => withWorkstream(toNote(row)))
     },
   },
 }

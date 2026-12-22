@@ -19,7 +19,6 @@ const LOCKABLE_TABLES = {
   Tag: Prisma.raw('"public"."Tag"'),
   WeeklyReview: Prisma.raw('"freelance"."WeeklyReview"'),
   Workstream: Prisma.raw('"freelance"."Workstream"'),
-  WorkstreamDeliverable: Prisma.raw('"freelance"."WorkstreamDeliverable"'),
 } as const
 
 type LockableTable = keyof typeof LOCKABLE_TABLES
@@ -31,15 +30,6 @@ export function lockRow(
   id: string,
 ): Promise<unknown> {
   return tx.$queryRaw`SELECT id FROM ${LOCKABLE_TABLES[table]} WHERE id = ${id} FOR UPDATE`
-}
-
-// Lire les clés de fichier des livrables avant de supprimer le chantier : un dépôt en cours se termine d'abord.
-// À poser après le verrou du chantier, jamais l'inverse (le dépôt ne prend pas celui du chantier).
-export function lockWorkstreamDeliverables(
-  tx: Prisma.TransactionClient,
-  workstreamId: string,
-): Promise<unknown> {
-  return tx.$queryRaw`SELECT id FROM ${LOCKABLE_TABLES.WorkstreamDeliverable} WHERE "workstreamId" = ${workstreamId} ORDER BY id FOR UPDATE`
 }
 
 // `current` : version relue sous verrou (`null` si la fiche a disparu), `expected` : celle du formulaire à son ouverture.

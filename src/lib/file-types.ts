@@ -4,8 +4,6 @@ import type { AttachmentKind } from "@/generated/agent-os/types.gen"
 export type FileProof =
   | { readonly kind: "sharp"; readonly format: "png" | "jpeg" | "webp" | "gif" }
   | { readonly kind: "pdf" }
-  // Archive ZIP dont [Content_Types].xml déclare ce type pour la partie principale du document.
-  | { readonly kind: "zip-ooxml"; readonly mainPartType: string }
   // Texte 8 bits ou UTF-16 à BOM : aucun octet NUL hors UTF-16.
   | { readonly kind: "text" }
   // Racine XML `<svg>` lue sans rien exécuter.
@@ -24,8 +22,6 @@ interface FileTypeEntry {
   // Capitalisation d'affichage : `jpg` et `jpeg` partagent un libellé.
   readonly label: string
 }
-
-const OOXML = "application/vnd.openxmlformats-officedocument"
 
 const JPEG = {
   mime: "image/jpeg",
@@ -83,27 +79,6 @@ export const FILE_TYPES = {
     serving: "inline",
     agentKind: "pdf",
     label: "PDF",
-  },
-  docx: {
-    mime: `${OOXML}.wordprocessingml.document`,
-    proof: { kind: "zip-ooxml", mainPartType: `${OOXML}.wordprocessingml.document.main+xml` },
-    serving: "attachment",
-    agentKind: null,
-    label: "DOCX",
-  },
-  xlsx: {
-    mime: `${OOXML}.spreadsheetml.sheet`,
-    proof: { kind: "zip-ooxml", mainPartType: `${OOXML}.spreadsheetml.sheet.main+xml` },
-    serving: "attachment",
-    agentKind: null,
-    label: "XLSX",
-  },
-  pptx: {
-    mime: `${OOXML}.presentationml.presentation`,
-    proof: { kind: "zip-ooxml", mainPartType: `${OOXML}.presentationml.presentation.main+xml` },
-    serving: "attachment",
-    agentKind: null,
-    label: "PPTX",
   },
   csv: {
     mime: "text/csv",

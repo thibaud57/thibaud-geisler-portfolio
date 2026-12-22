@@ -18,7 +18,7 @@ import {
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { Facet } from "@/lib/admin/facets"
-import { engagementJournalEditPath, engagementPagePath } from "@/lib/admin/routes"
+import { engagementPagePath } from "@/lib/admin/routes"
 import {
   ENGAGEMENT_FIELD_LABELS as LABELS,
   engagementRoleLines,
@@ -35,11 +35,8 @@ function rowActions(engagement: EngagementRow) {
   const subject = engagementSubject(engagement)
   return (
     <>
-      <EditRowLink
-        href={engagementJournalEditPath(engagement.id)}
-        label={`Modifier le journal de ${subject}`}
-      />
-      <DeleteEngagementJournalDialog engagement={engagement} variant="row" />
+      <EditRowLink href={engagementPagePath(engagement.id)} label={`Modifier ${subject}`} />
+      <DeleteEngagementJournalDialog engagement={engagement} />
     </>
   )
 }

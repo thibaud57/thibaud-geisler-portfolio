@@ -6,7 +6,8 @@ import type { FormOutcome } from "@/lib/form-state"
 export type SaveFeedbackState<M extends string> = FormOutcome<M | "unknown_error">
 
 export interface SaveFeedbackOptions<M extends string> {
-  saved: string
+  // Omis quand l'enregistrement démonte le formulaire avant cet effet : l'action l'annonce alors elle-même.
+  saved?: string
   onSaved: () => void
   messages?: Partial<Record<M | "unknown_error", string>>
   // Code `<entité>_not_found` de la fiche elle-même (pas d'un rattachement, qui reste une erreur de champ).
@@ -21,7 +22,7 @@ export function useSaveFeedback<M extends string>(
   const notify = useEffectEvent(() => {
     if (state.ok === null) return
     if (state.ok) {
-      toast.success(saved)
+      if (saved) toast.success(saved)
       onSaved()
       return
     }

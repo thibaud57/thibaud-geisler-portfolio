@@ -30,7 +30,7 @@ describe("extensionIn", () => {
   })
 
   it("refuses an extension the catalogue knows but the subset leaves out", () => {
-    const extension = extensionIn(subset, "plan.docx")
+    const extension = extensionIn(subset, "plan.csv")
 
     expect(extension).toBeNull()
   })
@@ -49,7 +49,7 @@ describe("isImageExtension", () => {
     ["png", true],
     ["svg", true],
     ["pdf", false],
-    ["docx", false],
+    ["csv", false],
   ] as const)("tells whether %s is an image: %s", (extension, expected) => {
     const result = isImageExtension(extension)
 

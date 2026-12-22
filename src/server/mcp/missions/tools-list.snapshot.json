@@ -22,8 +22,8 @@
               "phase",
               "activity-report",
               "workstream",
+              "workstream-epic",
               "workstream-task",
-              "workstream-deliverable",
               "workstream-open-point",
               "workstream-note"
             ]
@@ -49,7 +49,7 @@
   {
     "name": "missions_fetch",
     "title": "Fetch a mission follow-up record",
-    "description": "Fetch one record of the mission follow-up by id. For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days and sending day. The id of a mission is the id of its accepted opportunity. For a phase: label, dates, daily rate, sold and consumed days, amount, status, contracting company and its contract document (id, kind, reference, signing day, file name). For an activity report (CRA): month, phase, worked days, sending day, content, recipients and its report tools (deposited with their file name, or missing until the report is sent). For a workstream: status, priority, types, estimate, Details, task progress, its tasks, deliverables, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items. For a task: label, group, ticket, check day and the id of its workstream. For a deliverable: label, group, status and its day, address or reference, file name and size, and the id of its workstream. For an open point: text, opening day, resolution day and text, and the id of its workstream. For a note: day, text and the id of its workstream. Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.",
+    "description": "Fetch one record of the mission follow-up by id. For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days and sending day. The id of a mission is the id of its accepted opportunity. For a phase: label, dates, daily rate, sold and consumed days, amount, status, contracting company and its contract document (id, kind, reference, signing day, file name). For an activity report (CRA): month, phase, worked days, sending day, content, recipients and its report tools (deposited with their file name, or missing until the report is sent). For a workstream: status, priority, types, estimate, Details, task progress, its epics (most recent first), its tasks with their epic, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items. For an epic: name and the id of its workstream; its tasks are read with the workstream. For a task: label, epic, check day and the id of its workstream. For an open point: text, opening day, resolution day and text, and the id of its workstream. For a note: day, text and the id of its workstream. Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -61,8 +61,8 @@
             "phase",
             "activity-report",
             "workstream",
+            "workstream-epic",
             "workstream-task",
-            "workstream-deliverable",
             "workstream-open-point",
             "workstream-note"
           ],
@@ -88,7 +88,7 @@
   {
     "name": "missions_query",
     "title": "List mission follow-up records",
-    "description": "List the records of one entity, filtered and paginated. for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing) for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document for a report (filter missionId, required) id, month, phase, worked days and sending day for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, advanced deliverables and open points of the period per workstream for a task (filter workstreamId, required) id, label, group, ticket and check day for a deliverable (filter workstreamId, required) id, label, group, status, address or reference and file name for an open point (filter workstreamId, required) id, text, opening and resolution days for a note (filter workstreamId, required) id, day and text Returns { rows, total }: summary rows and the total count before pagination. Page with offset. A mission is listed by the name of its client. The phases of a mission are listed by start date. The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent. The workstreams of a mission are listed by priority then take date. The tasks of a workstream are listed in creation order. The deliverables of a workstream are listed in creation order. The open points of a workstream are listed in creation order. The notes of a workstream are sorted by day: asc (default) from the oldest, desc from the latest.",
+    "description": "List the records of one entity, filtered and paginated. for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing) for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document for a report (filter missionId, required) id, month, phase, worked days and sending day for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, checked tasks and open points of the period per workstream for an epic (filter workstreamId, required) id and name for a task (filter workstreamId, required) id, label, epic and check day for an open point (filter workstreamId, required) id, text, opening and resolution days for a note (filter workstreamId, required) id, day and text Returns { rows, total }: summary rows and the total count before pagination. Page with offset. A mission is listed by the name of its client. The phases of a mission are listed by start date. The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent. The workstreams of a mission are listed by priority then take date. The epics of a workstream are listed from the most recent. The tasks of a workstream are listed in creation order. The open points of a workstream are listed in creation order. The notes of a workstream are sorted by day: asc (default) from the oldest, desc from the latest.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -100,8 +100,8 @@
             "phase",
             "activity-report",
             "workstream",
+            "workstream-epic",
             "workstream-task",
-            "workstream-deliverable",
             "workstream-open-point",
             "workstream-note"
           ],
@@ -178,7 +178,7 @@
                   ]
                 },
                 "period": {
-                  "description": "Instead of the workstreams, the notes, the deliverables advanced and the open points of each workstream within this period.",
+                  "description": "Instead of the workstreams, the notes, the tasks checked and the open points of each workstream within this period.",
                   "type": "object",
                   "properties": {
                     "from": {
@@ -207,14 +207,14 @@
               "additionalProperties": false
             },
             {
-              "title": "workstream-task",
+              "title": "workstream-epic",
               "description": "Filters. workstreamId is required.",
               "type": "object",
               "properties": {
                 "workstreamId": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "The workstream whose tasks to list. Required."
+                  "description": "The workstream whose epics to list. Required."
                 }
               },
               "required": [
@@ -223,14 +223,14 @@
               "additionalProperties": false
             },
             {
-              "title": "workstream-deliverable",
+              "title": "workstream-task",
               "description": "Filters. workstreamId is required.",
               "type": "object",
               "properties": {
                 "workstreamId": {
                   "type": "string",
                   "minLength": 1,
-                  "description": "The workstream whose deliverables to list. Required."
+                  "description": "The workstream whose tasks to list. Required."
                 }
               },
               "required": [
@@ -315,7 +315,7 @@
   {
     "name": "missions_create",
     "title": "Create a mission follow-up record",
-    "description": "Create a record of the mission follow-up. A mission is never created here: it is an accepted opportunity, set with crm_update. For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload. For an activity report: missionId, month, phaseId and workedDays are required. The phase must cover the month, a month has one report per mission, and recipientIds defaults to the recipients of the previous report. Fill its content with missions_update. For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own. For a task: workstreamId and label are required, group and ticket are optional. For a deliverable: workstreamId and label are required, with at most one of url and reference. Its file is deposited with missions_upload. For an open point: workstreamId and text are required, openedOn defaults to today. For a note: workstreamId and text are required, date defaults to today. A mission itself is never created here: it is an accepted opportunity, set with crm_update. Returns the id of the new record.",
+    "description": "Create a record of the mission follow-up. A mission is never created here: it is an accepted opportunity, set with crm_update. For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload. For an activity report: missionId, month, phaseId and workedDays are required. The phase must cover the month, a month has one report per mission, and recipientIds defaults to the recipients of the previous report. Fill its content with missions_update. For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own. For an epic: workstreamId and name are required. Create it first, then its tasks with its epicId. For a task: workstreamId and label are required, epicId is optional. For an open point: workstreamId and text are required, openedOn defaults to today. For a note: workstreamId and text are required, date defaults to today. A mission itself is never created here: it is an accepted opportunity, set with crm_update. Returns the id of the new record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -327,8 +327,8 @@
             "phase",
             "activity-report",
             "workstream",
+            "workstream-epic",
             "workstream-task",
-            "workstream-deliverable",
             "workstream-open-point",
             "workstream-note"
           ],
@@ -552,6 +552,28 @@
               "additionalProperties": false
             },
             {
+              "title": "workstream-epic",
+              "description": "Fields of the epic to create. Both are required.",
+              "type": "object",
+              "properties": {
+                "workstreamId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the epic, unique in its workstream: the result it delivers, in a few words."
+                }
+              },
+              "required": [
+                "workstreamId",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
               "title": "workstream-task",
               "description": "Fields of the task to create. Only workstreamId and label are required.",
               "type": "object",
@@ -566,7 +588,7 @@
                   "minLength": 1,
                   "description": "Label of the task."
                 },
-                "group": {
+                "epicId": {
                   "default": null,
                   "anyOf": [
                     {
@@ -577,88 +599,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Group the task is listed under. null clears it."
-                },
-                "ticketRef": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Reference of the ticket (e.g. \"PROJ-12\"). null clears it."
-                },
-                "ticketUrl": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "uri"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Address of the ticket, http or https. null clears it."
-                }
-              },
-              "required": [
-                "workstreamId",
-                "label"
-              ],
-              "additionalProperties": false
-            },
-            {
-              "title": "workstream-deliverable",
-              "description": "Fields of the deliverable to create. Only workstreamId and label are required.",
-              "type": "object",
-              "properties": {
-                "workstreamId": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Id of the workstream. Get it from missions_query (entity workstream)."
-                },
-                "label": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Label of the deliverable."
-                },
-                "group": {
-                  "default": null,
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Group the deliverable is listed under. null clears it."
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "PREVU",
-                    "EN_COURS",
-                    "EN_PAUSE",
-                    "FAIT"
-                  ],
-                  "description": "Status: PREVU, EN_COURS, EN_PAUSE, FAIT. Default at creation: PREVU. Its day is set today."
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri",
-                  "description": "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference."
-                },
-                "reference": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Text reference of the deliverable (document name, path). Replaces its address or its file. Send at most one of url and reference."
+                  "description": "Id of the epic of the task, one of the same workstream (missions_fetch on the workstream lists them). null: no epic."
                 }
               },
               "required": [
@@ -737,7 +678,7 @@
   {
     "name": "missions_update",
     "title": "Update a mission follow-up record",
-    "description": "Update a record of the mission follow-up by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call missions_fetch first to read the current values. Only a workstream has Details: detailsSection replaces one of its sections and is refused for any other entity. A call writes one thing: fields that call a separate operation (reportSection, link, unlink, done, resolved) are sent alone. A mission is read-only here: change its opportunity with crm_update. For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them. For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. The file of a report tool is deposited with missions_upload. For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone. For a task: fields (label, group, ticketRef, ticketUrl), or done alone to check or uncheck it. For a deliverable: fields (label, group, status, url, reference). Sending url or reference replaces the previous location, a file included. For an open point: fields.text, or fields.resolved true (with an optional resolution) to resolve it today, or fields.resolved false to reopen it. For a note: fields (text, date). Returns the id of the record.",
+    "description": "Update a record of the mission follow-up by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call missions_fetch first to read the current values. Only a workstream has Details: detailsSection replaces one of its sections and is refused for any other entity. A call writes one thing: fields that call a separate operation (reportSection, link, unlink, done, resolved) are sent alone. A mission is read-only here: change its opportunity with crm_update. For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them. For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. The file of a report tool is deposited with missions_upload. For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone. For an epic: fields.name renames it. For a task: fields (label, epicId), or done alone to check or uncheck it. For an open point: fields.text, or fields.resolved true (with an optional resolution) to resolve it today, or fields.resolved false to reopen it. For a note: fields (text, date). Returns the id of the record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -749,8 +690,8 @@
             "phase",
             "activity-report",
             "workstream",
+            "workstream-epic",
             "workstream-task",
-            "workstream-deliverable",
             "workstream-open-point",
             "workstream-note"
           ],
@@ -991,6 +932,22 @@
               "additionalProperties": false
             },
             {
+              "title": "workstream-epic",
+              "description": "The new name of the epic.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the epic, unique in its workstream: the result it delivers, in a few words."
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            {
               "title": "workstream-task",
               "description": "Fields to change, or done alone. A field left out stays unchanged.",
               "type": "object",
@@ -1000,7 +957,7 @@
                   "minLength": 1,
                   "description": "Label of the task."
                 },
-                "group": {
+                "epicId": {
                   "anyOf": [
                     {
                       "type": "string",
@@ -1010,80 +967,11 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Group the task is listed under. null clears it."
-                },
-                "ticketRef": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Reference of the ticket (e.g. \"PROJ-12\"). null clears it."
-                },
-                "ticketUrl": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "uri"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Address of the ticket, http or https. null clears it."
+                  "description": "Id of the epic of the task, one of the same workstream (missions_fetch on the workstream lists them). null: no epic."
                 },
                 "done": {
                   "type": "boolean",
                   "description": "true checks the task (its date is today, kept if it was already checked), false unchecks it. Send it alone."
-                }
-              },
-              "additionalProperties": false
-            },
-            {
-              "title": "workstream-deliverable",
-              "description": "Fields to change. A field left out stays unchanged, null clears group.",
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Label of the deliverable."
-                },
-                "group": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ],
-                  "description": "Group the deliverable is listed under. null clears it."
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "PREVU",
-                    "EN_COURS",
-                    "EN_PAUSE",
-                    "FAIT"
-                  ],
-                  "description": "Status: PREVU, EN_COURS, EN_PAUSE, FAIT. Default at creation: PREVU. Its day is set today."
-                },
-                "url": {
-                  "type": "string",
-                  "format": "uri",
-                  "description": "Address of the deliverable, http or https. Replaces its reference or its file. Send at most one of url and reference."
-                },
-                "reference": {
-                  "type": "string",
-                  "minLength": 1,
-                  "description": "Text reference of the deliverable (document name, path). Replaces its address or its file. Send at most one of url and reference."
                 }
               },
               "additionalProperties": false
@@ -1173,7 +1061,7 @@
   {
     "name": "missions_delete",
     "title": "Delete a mission follow-up record",
-    "description": "Delete a mission follow-up record for good. Call missions_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A phase is named by its label, and refused while it has reports: move each one to another phase with missions_update (phaseId) or delete it first. A report is named by its month (YYYY-MM) and refused once it was sent (a sent report is kept for 10 years). An unsent report is deleted with its documents. A workstream is named by its title and refused when it holds tasks, deliverables, notes or open points: set it ABANDONNE with missions_update instead. An empty workstream is deleted with its links. A task is named by its label. A deliverable is named by its label, and its file is removed with it. An open point is named by its whole text. A note is named by its whole text. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "description": "Delete a mission follow-up record for good. Call missions_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A phase is named by its label, and refused while it has reports: move each one to another phase with missions_update (phaseId) or delete it first. A report is named by its month (YYYY-MM) and refused once it was sent (a sent report is kept for 10 years). An unsent report is deleted with its documents. A workstream is named by its title and refused when it holds epics, tasks, notes or open points: set it ABANDONNE with missions_update instead. An empty workstream is deleted with its links. An epic is named by its name. Its tasks stay in the workstream, without an epic. A task is named by its label. An open point is named by its whole text. A note is named by its whole text. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1184,8 +1072,8 @@
             "phase",
             "activity-report",
             "workstream",
+            "workstream-epic",
             "workstream-task",
-            "workstream-deliverable",
             "workstream-open-point",
             "workstream-note"
           ],
@@ -1216,7 +1104,7 @@
   {
     "name": "missions_upload",
     "title": "Upload a file to the mission follow-up",
-    "description": "Upload a local file to the mission follow-up, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call missions_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"workstream-deliverable\", id, slot: \"file\" } gives the deliverable this file as its location (its address and its reference are cleared, the previous file is deleted). { entity: \"contract-document\", id, slot: \"file\" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: \"activity-report\", id, slot: \"document\", name } deposits the report tool \"name\", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.",
+    "description": "Upload a local file to the mission follow-up, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call missions_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"contract-document\", id, slot: \"file\" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: \"activity-report\", id, slot: \"document\", name } deposits the report tool \"name\", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1225,7 +1113,6 @@
           "description": "Type of record that takes the file, with id and slot. Leave out with file.",
           "type": "string",
           "enum": [
-            "workstream-deliverable",
             "contract-document",
             "activity-report"
           ]
