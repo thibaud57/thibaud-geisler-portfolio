@@ -36,10 +36,10 @@ export const INTERVIEW_VIEW_LOCKED_FACETS: Partial<
 export const INTERVIEW_VIEW_PAGES: Record<InterviewView, { title: string; subtitle: string }> = {
   "a-venir": {
     title: "Entretiens à venir",
-    subtitle: "Ceux qui restent à tenir, les retards d'abord puis le prochain.",
+    subtitle: "Les retards, puis le prochain.",
   },
   journal: {
     title: "Journal des entretiens",
-    subtitle: "Toutes les fiches, passées et à venir, la plus récente en premier.",
+    subtitle: "Tous les entretiens, le plus récent en premier.",
   },
 }

@@ -39,8 +39,7 @@ export function reviewsForPeriod<T extends { closingFriday: Date }>(
 export const REVIEW_VIEW_PAGES: Record<ReviewView, { title: string; subtitle: string }> = {
   revue: {
     title: "Revue hebdo",
-    subtitle:
-      "Les dernières semaines pour lire la tendance. Rituel du vendredi 17 h. Les taux se calculent.",
+    subtitle: "La tendance des dernières semaines.",
   },
   calendrier: {
     title: "Calendrier des revues",

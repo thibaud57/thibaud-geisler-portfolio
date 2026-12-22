@@ -23,6 +23,7 @@ import {
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
+import { GroupRow } from "@/components/features/admin/table/GroupRow"
 import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { OptionsPopover } from "@/components/features/admin/table/OptionsPopover"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
@@ -44,7 +45,6 @@ import type { ReorderResult } from "@/lib/admin/reorder-state"
 import { normalizeForSearch } from "@/lib/admin/search"
 import { computeReorderedIds, sameIdSet } from "@/lib/reorder"
 import { toggled } from "@/lib/toggled"
-import { LABEL_CLASS } from "@/lib/typography"
 import { cn } from "@/lib/utils"
 
 const UNGROUPED_KEY = "__all__"
@@ -696,17 +696,12 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
               ) : (
                 renderItems.map((item) =>
                   item.type === "group" ? (
-                    <TableRow key={`group-${item.key}`}>
-                      <TableCell
-                        colSpan={visibleColumns.length + colSpanOffset}
-                        className="bg-muted/50 px-4 py-2"
-                      >
-                        <span className="inline-flex items-center gap-1.5 sm:sticky sm:left-4">
-                          <span className={LABEL_CLASS}>{groupBy?.label(item.key)}</span>
-                          <span className={LABEL_CLASS}>- {item.count}</span>
-                        </span>
-                      </TableCell>
-                    </TableRow>
+                    <GroupRow
+                      key={`group-${item.key}`}
+                      colSpan={visibleColumns.length + colSpanOffset}
+                      label={groupBy?.label(item.key)}
+                      meta={item.count}
+                    />
                   ) : (
                     renderDataRow(item.row)
                   ),

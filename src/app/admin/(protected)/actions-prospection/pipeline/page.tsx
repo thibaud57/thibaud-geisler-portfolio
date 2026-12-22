@@ -36,7 +36,7 @@ export default async function AdminActionsPipelinePage() {
     <AdminPageShell
       className="h-[calc(100svh-3.5rem)]"
       title="Pipeline de prospection"
-      subtitle="Une carte par action, groupées par statut. Le glisser-déposer change le statut."
+      subtitle="Les actions par statut."
       actions={<NewActionHeaderButton personOptions={personOptions} />}
     >
       <Suspense fallback={<BoardSkeleton />}>

@@ -92,24 +92,22 @@ export const LEAD_VIEW_LOCKED_FACETS: Partial<Record<LeadView, readonly LeadFace
 export const LEAD_VIEW_PAGES: Record<LeadView, { title: string; subtitle: string }> = {
   "en-cours": {
     title: "Leads en cours",
-    subtitle:
-      "Pipeline actif : Nouveau, Suspect, Discussion, RDV planifié. Plus récents en premier.",
+    subtitle: "Le pipeline actif, les plus récents en premier.",
   },
   chauds: {
     title: "Leads chauds",
-    subtitle:
-      "Intérêt fort dans le pipeline actif, par score décroissant. Priorité commerciale maximale.",
+    subtitle: "Intérêt fort dans le pipeline actif, par score décroissant.",
   },
   "a-qualifier": {
     title: "Leads à qualifier",
-    subtitle: "Rencontrés sans qualification, à requalifier. Les plus anciens d'abord.",
+    subtitle: "Rencontrés sans qualification, les plus anciens en premier.",
   },
   "stand-by": {
     title: "Leads en stand-by",
-    subtitle: "Parqués en sommeil, à réanimer hors séquence dans 2 à 6 mois avec un angle nouveau.",
+    subtitle: "En sommeil, à relancer dans 2 à 6 mois.",
   },
   all: {
     title: "Tous les leads",
-    subtitle: "Sans filtre, fiches « Ne plus contacter » comprises, triés par nom.",
+    subtitle: "Tous les leads, par nom.",
   },
 }
