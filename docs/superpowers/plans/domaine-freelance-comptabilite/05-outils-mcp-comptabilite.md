@@ -33,26 +33,24 @@
 
 ---
 
-### Task 1 : socle du domaine et clés de période
+### Task 1 : socle du domaine
 
 **Files:**
 - Modify: `src/lib/mcp-domains.ts`, `src/server/mcp/server.ts`, `src/app/api/mcp/[domain]/route.ts`, `src/lib/agent-jobs/tool-labels.ts`, `src/components/features/admin/agents/tool-icons.ts`
-- Create: `src/server/mcp/comptabilite/domain.ts`, `registry.ts`, `src/lib/comptabilite/period-ids.ts` (hors de `src/server` : `assistant.ts` et les écrans l'importent côté client)
-- Test: `src/lib/comptabilite/period-ids.test.ts`, `src/app/api/mcp/[domain]/route.integration.test.ts`
+- Create: `src/server/mcp/comptabilite/domain.ts`, `registry.ts`
+- Test: `src/app/api/mcp/[domain]/route.integration.test.ts`
 
 **Interfaces:**
 - Produces :
-  - `MCP_DOMAINS` gagne `"comptabilite"` ; `MCP_DOMAIN_LABELS.comptabilite = "Comptabilité"` ; dans la même tâche, les trois `Record<McpDomain, …>` qui cassent le typage dès cet ajout : `handlers.comptabilite` de la route, lieu « Comptabilité » (`MCP_DOMAIN_PLACES`), glyphe `ReceiptEuro` (`DOMAIN_TOOL_ICONS`)
-  - `type PeriodId = { kind: "urssaf"; month: Date } | { kind: "vat"; declarationKind: VatDeclarationKind; periodStart: Date }` ; `formatPeriodId(id: PeriodId): string` ; `parsePeriodId(raw: string): PeriodId | null` ; `PERIOD_ID_PATTERN: RegExp`
+  - `MCP_DOMAINS` gagne `"comptabilite"` ; `MCP_DOMAIN_LABELS.comptabilite = "Comptabilité"` ; dans la même tâche, les trois `Record<McpDomain, …>` qui cassent le typage dès cet ajout : `handlers.comptabilite` de la route, lieu « Comptabilité » (`MCP_DOMAIN_PLACES`), glyphe `BillingIcon` (`DOMAIN_TOOL_ICONS`)
   - `comptabiliteDomain: McpDomainConfig` ; `COMPTABILITE_ENTITY_BY_NAME`, `COMPTABILITE_ENTITIES`, `COMPTABILITE_ENTITY_NAMES` (registre vide rempli par les Tasks 2 et 3)
 
 - [ ] **Step 1 : écrire les tests**
-- `period-ids.test.ts` : `it("formats and parses URSSAF and VAT period ids")` (`urssaf:2027-02` ; `vat:CA3_MENSUELLE:2027-01-01` ; aller-retour) ; `it.each` des refus : `urssaf:2027-13`, `vat:FOO:2027-01-01`, `urssaf:2027-02 ; drop`, chaîne vide → `null`
 - `route.integration.test.ts` : `it("guards the accounting domain")` → 401 sans clé, 403 avec une clé sans `comptabilite`, liste d'outils avec
 
 - [ ] **Step 2 : lancer, constater l'échec**
 
-Run : `just vitest src/lib/comptabilite/period-ids.test.ts src/app/api/mcp/[domain]/route.integration.test.ts`
+Run : `just vitest src/app/api/mcp/[domain]/route.integration.test.ts`
 Expected : FAIL.
 
 - [ ] **Step 3 : implémenter** sur le modèle de `src/server/mcp/missions/domain.ts` et `registry.ts` ; phrase d'instructions du domaine dans `DOMAINS`.
@@ -103,7 +101,7 @@ Expected : PASS.
 - Modify: `src/server/mcp/comptabilite/registry.ts`, `tools.integration.test.ts`
 
 **Interfaces:**
-- Consumes (03) : `saveUrssafDeclaration`, `saveVatDeclaration`, `clearUrssafDeclaration`, `clearVatDeclaration`, `findUrssafDeclarationsForAdmin`, `findVatDeclarationsForAdmin` ; (04) `vatPeriodLabel` ; libellé d'une période URSSAF par `formatMonthYear` (`src/lib/date-time.ts`) ; Task 1 (`parsePeriodId`, `formatPeriodId`)
+- Consumes (03) : `saveUrssafDeclaration`, `saveVatDeclaration`, `clearUrssafDeclaration`, `clearVatDeclaration`, `findUrssafDeclarationsForAdmin`, `findVatDeclarationsForAdmin` ; (04) `vatPeriodLabel` ; libellé d'une période URSSAF par `formatMonthYear` (`src/lib/date-time.ts`) ; (04) `parsePeriodId`, `formatPeriodId` (`src/lib/comptabilite/period-ids.ts`)
 - Produces : `urssafDeclarationEntity` (`create` → `toolError` « utilisez `comptabilite_update` avec la clé de période ») ; `vatDeclarationEntity` (`create` = acompte 3514, mois et montant) ; `declarationDeleteRefusal(period: { status: DeclarationStatus }): string | null` (« Prélevée » refusée)
 
 - [ ] **Step 1 : écrire les tests** (ajouts au fichier) :
@@ -157,14 +155,14 @@ Expected : PASS.
 ### Task 5 : assistant, fil de l'admin et docs du portfolio
 
 **Files:**
-- Modify: `src/lib/schemas/assistant.ts`, `src/lib/assistant/page-context.ts`, les pages Facturation (détail) et Déclarations (formulaire) pour `publishPage`
+- Modify: `src/lib/schemas/assistant.ts`, `src/lib/assistant/page-context.ts`, les pages Facturation (détail) et Déclarations (vue détail) pour `publishPage`
 - Modify: `src/components/features/admin/agents/ThreadContentItem.tsx`
-- Create: `src/lib/comptabilite/record-links.ts`, `src/app/admin/(protected)/facturation/taux/page.tsx`
+- Create: `src/lib/comptabilite/record-links.ts`, `src/app/admin/(protected)/facturation/taux/page.tsx` et son `loading.tsx`
 - Modify: `docs/PRODUCTION.md`, `docs/registre-traitements.md`, `docs/ARCHITECTURE.md`
 - Test: `src/lib/schemas/assistant.test.ts`, `tools.integration.test.ts`
 
 **Interfaces:**
-- Produces : `ASSISTANT_ENTITIES` gagne les quatre entités ; `pageRecord.id` et `detailId` acceptent `z.uuid()` ou `PERIOD_ID_PATTERN` ; `ENTITY_PATHS` : facture → `/admin/facturation`, déclarations → leurs vues ; `accountingRecordHref(entity, id): Route` (facture → `/admin/facturation?detail=<id>` ; période URSSAF ou TVA → sa vue ; taux → `/admin/facturation/taux`, page qui redirige vers la fiche de la société de l'éditeur par `findPublisherCompanyId` du 02, comme `/admin/missions/fiche/…` pour une fiche de mission)
+- Produces : `ASSISTANT_ENTITIES` gagne les quatre entités ; `pageRecord.id` accepte `z.uuid()` ou `PERIOD_ID_PATTERN`, comme `detailId` depuis le 04 ; `ENTITY_PATHS` : facture → `/admin/facturation`, déclarations → leurs vues ; `accountingRecordHref(entity, id): Route` (facture → `/admin/facturation?detail=<id>` ; période URSSAF ou TVA → sa vue, `?detail=<clé>` ; taux → `/admin/facturation/taux`, page qui redirige vers la fiche de la société de l'éditeur par `findPublisherCompanyId` du 02, comme `/admin/missions/fiche/…` pour une fiche de mission)
 
 - [ ] **Step 1 : écrire les tests** : `assistant.test.ts` : `it("accepts a period id as the open record")`, `it("still refuses free text as the open record")` ; garde-fous croisés dans `tools.integration.test.ts` : `it("opens every accounting entity from the thread")`, `it("publishes every accounting entity to the assistant")`
 
