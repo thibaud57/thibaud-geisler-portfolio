@@ -2,7 +2,7 @@
 feature: "Feature 6 : Domaine freelance Comptabilité"
 subproject: "factures-donnees"
 goal: "Poser le modèle et la logique métier des factures émises dans Indy et enregistrées dans l'app, avec leurs montants calculés, les taux datés de la société de l'éditeur et le PDF déposé dans le bucket admin."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -81,13 +81,13 @@ Aucune : ce sub-project est autoporté.
 - **Règles déduites, pures** (`src/lib/comptabilite/invoices.ts`, la date du jour passée en `today` comme `phaseStatus`) :
   - échéance = `issuedOn` + 30 jours (délai imprimé par Indy, sans date) ;
   - statut, dans cet ordre : `PAYEE` (`paidOn` renseignée), `EN_RETARD` (`today` après l'échéance), sinon `EN_ATTENTE` ;
-  - numéro : forme `F<AAAAMM>-<rang>`, `AAAAMM` égal au mois de `issuedOn`, rang entier ≥ 1 lu dans le numéro. Le rang est un compteur global continu, jamais remis à zéro ni par an ni par mois (base Notion Facturation, PDF Indy relevés sur le Drive le 2026-12-22) ; l'unicité porte sur `number`. Trous = rangs manquants entre 1 et le plus grand rang de tout l'historique, signalés sans bloquer ;
+  - numéro : forme `F<AAAAMM>-<rang>`, `AAAAMM` égal au mois de `issuedOn`, rang entier de 1 à 9999 lu dans le numéro (au-delà, `number_invalid` : une faute de frappe remplirait la liste des trous). Le rang est un compteur global continu, jamais remis à zéro ni par an ni par mois (base Notion Facturation, PDF Indy relevés sur le Drive le 2026-12-22) ; l'unicité porte sur `number`. Trous = rangs manquants entre 1 et le plus grand rang de tout l'historique, signalés sans bloquer ;
   - totaux d'une liste : facturé, encaissé (`paidOn` renseignée) et en attente, chacun en HT et en TTC ;
   - valeurs par défaut d'une facture créée depuis un CRA : unité `JOUR`, quantité = `workedDays` du CRA, `dailyRate` = TJM de sa phase.
 - **Lien au CRA** : une facture se crée depuis un CRA (`activityReportId` en entrée), dont elle recopie `opportunityId`, `month` et `phaseId` et le cocontractant de cette phase dans `contractorId`. Elle ne pointe pas le CRA : un CRA supprimé laisse sa facture, avec sa mission, son mois, sa phase et son cocontractant. Le client final est celui de l'opportunité (`missionClientIdOf`). Changer le cocontractant ou les dates d'une phase après coup ne touche pas ses factures, aucune garde de plus sur la phase.
-- **Modification d'une facture** : se modifient `number`, `issuedOn`, `paidOn`, `unit`, `quantity`, `dailyRate`, `vatRateBp`, `vatBaseCents`, `notes` et le PDF, facture payée comprise (corriger une saisie) ; `opportunityId`, `month`, `phaseId` et `contractorId` sont fixés à la création. Un changement de `number` ou de `issuedOn` revérifie `number_taken`, `number_invalid` et `number_month_mismatch` sur les valeurs résultantes, un changement de quantité, d'unité ou de base revérifie `vat_base_exceeds_total`, un changement de date revérifie `issued_before_month` et `paid_before_issue`.
+- **Modification d'une facture** : se modifient `number`, `issuedOn`, `paidOn`, `unit`, `quantity`, `dailyRate`, `vatRateBp`, `vatBaseCents`, `notes` et le PDF, facture payée comprise (corriger une saisie) ; `opportunityId`, `month`, `phaseId` et `contractorId` sont fixés à la création. Un changement de `number` ou de `issuedOn` revérifie `number_taken`, `number_invalid` et `number_month_mismatch` sur les valeurs résultantes, un changement de quantité, d'unité, de taux ou de base revérifie `vat_base_exceeds_total` et `vat_base_without_rate`, un changement de date revérifie `issued_before_month`, `paid_before_issue` et `paid_in_future`. Changer l'unité sans donner la quantité est refusé (`quantity_required`) : des jours ne se relisent pas en heures.
 - **Logique de domaine dans `src/server/comptabilite/`**, commune à l'admin et aux outils MCP du 05 (ADR-025), sur le modèle de `src/server/missions/phases.ts` : une fonction par écriture, sans `FormData`, erreur attendue en `DomainResult` (`src/server/result.ts`), mise à jour par patch `Partial<…Input>` (champ absent inchangé, `null` efface). Les Server Actions ne font qu'adapter, par `saveEntity` et `deleteEntity` (`src/server/actions/_support/shared.ts`, `.claude/rules/nextjs/server-actions.md`) : `getCurrentUser()` en première ligne hors de `createActionLogger` (`.claude/rules/nextjs/server-actions-security.md`), `safeParse` (`.claude/rules/zod/validation.md`), schémas au niveau module avec enums importés de `@/generated/prisma/browser` (`.claude/rules/zod/schemas.md`, `.claude/rules/typescript/conventions.md`).
-- **Création d'une facture** : la transaction prend `lockAcceptedOpportunity` (`src/server/missions/locks.ts`) sur l'opportunité du CRA en premier ordre, relit le CRA et sa phase, applique les valeurs par défaut aux champs absents puis écrit. Refus : `report_not_found`, `opportunity_not_accepted`, `invoice_exists` (déjà une facture pour la mission et le mois), `number_taken`, `number_invalid`, `number_month_mismatch`, `quantity_required` (CRA à 0 jour ou unité `HEURE` sans quantité), `vat_base_exceeds_total`.
+- **Création d'une facture** : la transaction prend `lockAcceptedOpportunity` (`src/server/missions/locks.ts`) sur l'opportunité du CRA en premier ordre, relit le CRA et sa phase, applique les valeurs par défaut aux champs absents puis écrit. Refus : `report_not_found`, `opportunity_not_accepted`, `invoice_exists` (déjà une facture pour la mission et le mois), `number_taken`, `number_invalid`, `number_month_mismatch`, `quantity_required` (CRA à 0 jour ou unité `HEURE` sans quantité), `vat_base_exceeds_total`, `vat_base_without_rate` (base soumise sans taux positif), `issued_before_month`, `paid_before_issue`, `paid_in_future`.
 - **Concurrence admin et agents** : modifier une facture ou un taux prend `lockRow` en premier ordre de transaction puis `checkRowVersion` (`src/server/record-version.ts`, `.claude/rules/prisma/locking.md`) ; la facture passe par `lockOwnedRow`, son opportunité verrouillée avant elle (ordre de `src/server/missions/locks.ts`).
 - **Taux de la société** : un taux appartient à l'éditeur (`Publisher`), que le service résout côté serveur par la lecture existante de `src/server/queries/legal.ts` : l'entrée ne porte pas de `publisherId` (single-user). Refus : `publisher_not_found` (base sans éditeur), `rate_date_taken`, `stale`.
 - **Gardes** : supprimer une phase qui porte une facture est refusé (`has_invoices`) ; quitter `ACCEPTEE` ou supprimer une opportunité qui porte une facture est refusé par le `has_mission_data` existant, `hasMissionData` comptant les factures. Supprimer une facture est permis (la facture légale vit dans Indy) et retire son PDF.
@@ -194,14 +194,14 @@ Aucune : ce sub-project est autoporté.
   - clé de facture gardée par la route admin et valide pour `validateAssetPath`
 - `src/server/actions/invoices.test.ts` :
   - refus sans session avant toute lecture (garde hors de l'instrumentation)
-  - dépôt refusé (type, taille, incohérence) sans appel à `adminR2.send`
+  - chaque refus du domaine rendu sur son champ, dépôt refusé compris (`file`), sans invalider les caches
 
 ### Integration
 - `src/server/comptabilite/schema.integration.test.ts` :
   - `CHECK` : quantité nulle ou au millième, TJM nul, taux hors bornes, base soumise sans taux, paiement avant émission, émission avant le mois, taille nulle
 - `src/server/comptabilite/invoices.integration.test.ts` :
   - création depuis un CRA avec valeurs par défaut, cocontractant de la phase
-  - refus `report_not_found`, `opportunity_not_accepted`, `invoice_exists`, `number_taken`, `number_month_mismatch`, `quantity_required`, `vat_base_exceeds_total`, `issued_before_month`
+  - refus `report_not_found`, `opportunity_not_accepted`, `invoice_exists`, `number_taken`, `number_month_mismatch`, `quantity_required`, `vat_base_exceeds_total`, `vat_base_without_rate`, `issued_before_month`, `paid_in_future`
   - modification refusée sur version périmée (`stale`), date d'émission déplacée d'un mois refusée (`number_month_mismatch`), paiement antérieur à l'émission stockée refusé (`paid_before_issue`), facture payée modifiable
   - cocontractant de la phase changé après coup : la facture garde le sien
   - PDF déposé puis remplacé (ancien objet supprimé), objet R2 supprimé si la transaction échoue, PDF retiré à la suppression de la facture
@@ -231,6 +231,7 @@ Aucune : ce sub-project est autoporté.
 - **Facture émise avant l'assujettissement à la TVA** : le taux de TVA reste une décision de la facture (fait générateur), l'app ne le déduit pas de `vatLiableSince`.
 - **Mois à cheval sur deux phases** : la facture prend la phase de son CRA, choisie à la saisie du CRA.
 - **Émission avant le mois de prestation, paiement avant l'émission** : refus `issued_before_month` et `paid_before_issue`, contrôlés sur les valeurs résultantes d'une modification partielle, avant les `CHECK`.
+- **Paiement daté après aujourd'hui** (jour de Paris) : refus `paid_in_future`, à la création comme à la modification. Une faute d'année passerait la facture « Payée » au taux de cotisations de cette date. Décidé par le propriétaire le 2026-12-22.
 - **Entreprise restée cocontractante d'une facture après un changement de phase** : sa suppression est refusée (`company_in_use`, cause `invoices`).
 
 ## Architectural decisions
