@@ -45,7 +45,7 @@ function renderActionCard(action: AdminProspectingAction) {
           {formatShortInstantDate(action.occurredAt)}
         </time>
       </span>
-      {channelBadge(action, "self-start")}
+      {channelBadge(action, "max-w-full gap-1 self-start px-1")}
     </>
   )
 }

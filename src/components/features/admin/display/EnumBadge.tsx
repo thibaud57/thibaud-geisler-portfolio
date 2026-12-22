@@ -12,7 +12,7 @@ export function EnumBadge({ label, icon: Icon, variant = "secondary", ...props }
   return (
     <Badge variant={variant} {...props}>
       {Icon ? <Icon aria-hidden data-icon="inline-start" /> : null}
-      {label}
+      <span className="truncate">{label}</span>
     </Badge>
   )
 }
