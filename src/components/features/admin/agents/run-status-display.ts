@@ -2,6 +2,7 @@ import { CircleCheck, CirclePause, CircleX, Clock, LoaderCircle, OctagonX } from
 
 import type { RunStatus } from "@/generated/agent-os"
 import type { IconComponent } from "@/lib/icons"
+import type { Tone } from "@/lib/tone"
 
 export const RUN_STATUS_ICONS: Record<RunStatus, IconComponent> = {
   queued: Clock,
@@ -13,11 +14,11 @@ export const RUN_STATUS_ICONS: Record<RunStatus, IconComponent> = {
 }
 
 // Le token colore le glyphe seul (docs/DESIGN.md § Icônes).
-export const RUN_STATUS_TONES: Record<RunStatus, string> = {
-  queued: "text-muted-foreground",
-  running: "text-warning",
-  waiting: "text-info",
-  done: "text-success",
-  failed: "text-destructive",
-  interrupted: "text-muted-foreground",
+export const RUN_STATUS_TONES: Record<RunStatus, Tone> = {
+  queued: "muted",
+  running: "info",
+  waiting: "warning",
+  done: "success",
+  failed: "destructive",
+  interrupted: "muted",
 }

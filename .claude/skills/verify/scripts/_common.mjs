@@ -138,6 +138,13 @@ export const sampleErrors = (errors) => errors.slice(0, 2).join(" | ")
 // Le contenu de la page, hors écran de chargement (`role=status`) : le navigateur garde les pages déjà visitées dans le DOM
 export const content = (target) => target.locator("main:not([role=status])")
 
+// Les espaces, insécables compris, ramenés à un seul
+export const flat = (text) => text.replace(/\s+/g, " ")
+
+// Le texte de chaque carte de fait d'une page Mission ou d'une expérience
+export const factTexts = async (page) =>
+  (await page.locator('main [data-slot="card"][data-size="sm"]').filter({ visible: true }).allTextContents()).map(flat)
+
 export const overflows = (page) => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
 
 // Un jour décalé de `days` par rapport à maintenant (négatif : dans le passé)

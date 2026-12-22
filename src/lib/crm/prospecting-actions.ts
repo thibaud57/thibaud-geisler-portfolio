@@ -16,6 +16,7 @@ import type { ActionChannel, ActionStatus } from "@/generated/prisma/client"
 import { toLinkMarker } from "@/lib/crm/link-marker"
 import { formatShortInstantDate } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const ACTION_CHANNEL_LABELS: Record<ActionChannel, string> = {
   CANDIDATURE: "Candidature",
@@ -47,14 +48,14 @@ export const ACTION_STATUS_LABELS: Record<ActionStatus, string> = {
   IGNORE: "Ignoré",
 }
 
-export const ACTION_STATUS_ICONS: Record<ActionStatus, IconComponent | null> = {
-  A_FAIRE: ClipboardList,
-  FAIT: CircleCheck,
-  REPONDU: Reply,
-  CONVERTI: Target,
-  REFUSE: CircleSlash,
-  IGNORE: VolumeX,
-}
+export const ACTION_STATUS_ICONS: Record<ActionStatus, IconComponent | null> = tintedIcons({
+  A_FAIRE: [ClipboardList, "muted"],
+  FAIT: [CircleCheck, "info"],
+  REPONDU: [Reply, "success"],
+  CONVERTI: [Target, "primary"],
+  REFUSE: [CircleSlash, "destructive"],
+  IGNORE: [VolumeX, "destructive"],
+})
 
 export function toActionLink(action: {
   id: string

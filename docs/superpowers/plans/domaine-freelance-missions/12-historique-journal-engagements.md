@@ -17,7 +17,7 @@
 
 ## Global Constraints
 
-- **Gabarit du bilan** (`ENGAGEMENT_DETAILS_TEMPLATE`, exact) : `# 👥 Rôle et équipe\n\n# 🛠️ Technique\n\n# 💬 Ressenti\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\n# 🎙️ Pitch\n\n# 📝 Notes libres\n`.
+- **Gabarit du bilan** (`ENGAGEMENT_DETAILS_TEMPLATE`, exact) : `# 👥 Rôle et équipe\n\n# 🛠️ Technique\n\n# 💬 Ressenti\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\n# 🎙️ Pitch\n`.
 - **Libellés** : ceux de `OPPORTUNITY_FIELD_LABELS` pour les données de l'opportunité (« Rôle », « Contrat », « Rythme », « Mode de travail », « ESN », « Démarrage ») ; propres au journal : « Rôle de sortie », « Mois de fin », « Bilan », « Notes », « Période », « Journal », « Engagement », « Suivi », états « Rempli » et « À écrire », menu et titre « Historique », carte « Fiches rattachées », période absente « Non renseignée ». Jamais « mission » pour un CDI, un stage ou une alternance (`.claude/rules/shadcn-ui/admin-textes.md`).
 - **Suppression** (règle du chantier) : opportunité refusée `has_journal`, message de l'admin « Supprimez d'abord le journal de cet engagement. », message de l'outil `it carries an engagement journal: a written journal is deleted by the owner only, from the admin; an empty one with crm_delete (entity engagement-journal)` ; journal supprimé dans l'admin avec ses notes après `ConfirmDeleteDialog` (« Le bilan et les notes sont supprimés. L'engagement reste au CRM. ») ; journal refusé aux agents tant qu'il a un rôle de sortie, un mois de fin, un bilan écrit ou des notes (`An engagement journal that holds content is kept: only the owner deletes it, from the admin.`) ; note supprimable.
 - **Ordre** : s'implémente après le sub-project 11, qui touche aussi `ActivityReportDocumentsBlock.tsx`, `src/testing/prisma.ts` et DESIGN.md § Icônes.

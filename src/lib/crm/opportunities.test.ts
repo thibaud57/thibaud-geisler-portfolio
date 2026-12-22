@@ -7,6 +7,7 @@ import {
   formatStartMonth,
   rhythmLines,
   toMonthValue,
+  weeklyRhythmLines,
 } from "./opportunities"
 
 describe("formatDays", () => {
@@ -47,4 +48,20 @@ describe("rhythmLines", () => {
 
     expect(lines).toEqual(expected)
   })
+})
+
+describe("weeklyRhythmLines", () => {
+  it.each([
+    [5, "HYBRIDE", 2, { primary: "5 j / semaine", secondary: "Hybride · 2 j sur site" }],
+    [4, null, null, { primary: "4 j / semaine", secondary: null }],
+    [null, "REMOTE", null, { primary: "Remote", secondary: null }],
+    [null, null, null, null],
+  ] as const)(
+    "states %s days a week, completed by the %s work mode and %s days on site",
+    (daysPerWeek, workMode, onSiteDays, expected) => {
+      const lines = weeklyRhythmLines(daysPerWeek, workMode, onSiteDays)
+
+      expect(lines).toEqual(expected)
+    },
+  )
 })

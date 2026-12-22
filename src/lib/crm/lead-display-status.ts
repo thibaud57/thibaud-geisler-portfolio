@@ -5,6 +5,7 @@ import type { IconComponent } from "@/lib/icons"
 import { zonedDayStartOf } from "@/lib/date-time"
 import { LEAD_STATUS_ICONS, LEAD_STATUS_LABELS } from "@/lib/crm/leads"
 import { LEAD_STATUSES } from "@/lib/schemas/lead"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export type LeadDisplayStatus = LeadStatus | "RDV_PLANIFIE" | "DEAL"
 
@@ -23,8 +24,7 @@ export const LEAD_DISPLAY_STATUS_LABELS: Record<LeadDisplayStatus, string> = {
 // Les faits déduits portent leur propre glyphe, pas celui du statut saisi qu'ils recouvrent.
 export const LEAD_DISPLAY_STATUS_ICONS: Record<LeadDisplayStatus, IconComponent | null> = {
   ...LEAD_STATUS_ICONS,
-  RDV_PLANIFIE: CalendarCheck,
-  DEAL: Trophy,
+  ...tintedIcons({ RDV_PLANIFIE: [CalendarCheck, "primary"], DEAL: [Trophy, "success"] }),
 }
 
 export interface LeadStatusSource {

@@ -98,8 +98,6 @@ export const ENGAGEMENT_DETAILS_TEMPLATE = `# 👥 Rôle et équipe
 # 🚪 Départ
 
 # 🎙️ Pitch
-
-# 📝 Notes libres
 `
 
 // Réduits à l'échange : opportunité et package vivent sur l'opportunité, culture d'entreprise dans son Détails.

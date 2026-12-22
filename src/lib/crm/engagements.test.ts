@@ -187,6 +187,11 @@ describe("engagementRoleLines", () => {
       { role: null, exitRole: "Référent front" },
       { primary: "→ Référent front", secondary: null },
     ],
+    [
+      "keeps one line when the exit role only differs by case and surrounding spaces",
+      { role: "Développeur", exitRole: " développeur " },
+      { primary: "Développeur", secondary: null },
+    ],
   ])("%s", (_label, { role, exitRole }, expected) => {
     const lines = engagementRoleLines({ role, journalFields: { exitRole } })
 

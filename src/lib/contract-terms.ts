@@ -15,6 +15,7 @@ import type { IconComponent } from "@/lib/icons"
 export const CONTRACT_STATUS_LABELS: Record<ContractStatus, string> = {
   FREELANCE: "Freelance",
   CDI: "CDI",
+  CDD: "CDD",
   STAGE: "Stage",
   ALTERNANCE: "Alternance",
 }
@@ -36,6 +37,7 @@ export const WORK_MODES = Object.values(WorkMode).toSorted(
 export const CONTRACT_STATUS_ICONS: Record<ContractStatus, IconComponent | null> = {
   FREELANCE: Briefcase,
   CDI: FilePenLine,
+  CDD: FilePenLine,
   STAGE: GraduationCap,
   ALTERNANCE: Repeat,
 }

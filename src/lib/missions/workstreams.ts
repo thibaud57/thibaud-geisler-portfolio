@@ -29,6 +29,7 @@ import type {
 import type { IconComponent } from "@/lib/icons"
 import type { WorkstreamId } from "@/lib/ids"
 import { dayInPeriod, type PhasePeriod } from "@/lib/missions/phases"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const WORKSTREAM_STATUS_LABELS: Record<WorkstreamStatus, string> = {
   BACKLOG: "Backlog",
@@ -76,24 +77,27 @@ export const WORKSTREAM_FIELD_LABELS = {
   deliverables: "Livrables",
   openPoints: "Points ouverts",
   notes: "Notes",
+  links: "Chantiers liés",
 } as const
 
 // Le formulaire précise l'unité que la colonne et la vue détail portent dans leurs valeurs (« 8 j »).
 export const WORKSTREAM_ESTIMATE_FORM_LABEL = `${WORKSTREAM_FIELD_LABELS.estimatedDays} (j)`
 
-export const WORKSTREAM_STATUS_ICONS: Record<WorkstreamStatus, IconComponent | null> = {
-  BACKLOG: CircleDot,
-  EN_COURS: CircleDashed,
-  FAIT: CircleCheck,
-  EN_PAUSE: CirclePause,
-  ABANDONNE: CircleX,
-}
+export const WORKSTREAM_STATUS_ICONS: Record<WorkstreamStatus, IconComponent | null> = tintedIcons({
+  BACKLOG: [CircleDot, "muted"],
+  EN_COURS: [CircleDashed, "info"],
+  FAIT: [CircleCheck, "success"],
+  EN_PAUSE: [CirclePause, "warning"],
+  ABANDONNE: [CircleX, "destructive"],
+})
 
-export const WORKSTREAM_PRIORITY_ICONS: Record<WorkstreamPriority, IconComponent | null> = {
-  HAUTE: SignalHigh,
-  MOYENNE: SignalMedium,
-  BASSE: SignalLow,
-}
+// Seul niveau coloré, par exception (docs/DESIGN.md § Icônes).
+export const WORKSTREAM_PRIORITY_ICONS: Record<WorkstreamPriority, IconComponent | null> =
+  tintedIcons({
+    HAUTE: [SignalHigh, "destructive"],
+    MOYENNE: [SignalMedium, "warning"],
+    BASSE: [SignalLow, "info"],
+  })
 
 export const WORKSTREAM_TYPE_ICONS: Record<WorkstreamType, IconComponent | null> = {
   ANALYSE: ScanSearch,
@@ -107,41 +111,15 @@ export const WORKSTREAM_TYPE_ICONS: Record<WorkstreamType, IconComponent | null>
   INFRA: Server,
 }
 
-export const DELIVERABLE_STATUS_ICONS: Record<DeliverableStatus, IconComponent | null> = {
-  PREVU: Circle,
-  EN_COURS: CircleDashed,
-  EN_PAUSE: CirclePause,
-  FAIT: CircleCheck,
-}
+export const DELIVERABLE_STATUS_ICONS: Record<DeliverableStatus, IconComponent | null> =
+  tintedIcons({
+    PREVU: [Circle, "muted"],
+    EN_COURS: [CircleDashed, "info"],
+    EN_PAUSE: [CirclePause, "warning"],
+    FAIT: [CircleCheck, "success"],
+  })
 
 export const OPEN_POINT_ICON = CircleAlert
-export const RESOLVED_POINT_ICON = CircleCheck
-
-type WorkstreamTone = "muted" | "info" | "success" | "warning" | "destructive"
-
-export const WORKSTREAM_STATUS_TONES: Record<WorkstreamStatus, WorkstreamTone> = {
-  BACKLOG: "muted",
-  EN_COURS: "info",
-  FAIT: "success",
-  EN_PAUSE: "warning",
-  ABANDONNE: "destructive",
-}
-
-export const DELIVERABLE_STATUS_TONES: Record<DeliverableStatus, WorkstreamTone> = {
-  PREVU: "muted",
-  EN_COURS: "info",
-  EN_PAUSE: "warning",
-  FAIT: "success",
-}
-
-// Le token colore le glyphe seul (docs/DESIGN.md § Icônes).
-export const TONE_TEXT_CLASS: Record<WorkstreamTone, string> = {
-  muted: "text-muted-foreground",
-  info: "text-info",
-  success: "text-success",
-  warning: "text-warning",
-  destructive: "text-destructive",
-}
 
 // Titres seuls, deux lignes vides entre eux : le propriétaire remplit le corps depuis l'éditeur.
 export const WORKSTREAM_DETAILS_TEMPLATE = `# 🎯 Contexte

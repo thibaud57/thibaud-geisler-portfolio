@@ -1,6 +1,7 @@
 import { Badge } from "@/components/ui/badge"
 import type { RunStatus } from "@/generated/agent-os"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
+import { TONE_TEXT_CLASS } from "@/lib/tone"
 
 import { RUN_STATUS_ICONS, RUN_STATUS_TONES } from "./run-status-display"
 
@@ -10,7 +11,7 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 
   return (
     <Badge variant="secondary">
-      <Icon className={RUN_STATUS_TONES[status]} />
+      <Icon className={TONE_TEXT_CLASS[RUN_STATUS_TONES[status]]} />
       {RUN_STATUS_LABELS[status]}
     </Badge>
   )

@@ -18,6 +18,8 @@ paths:
 - **« expérience »** pour une opportunité acceptée dans l'Historique, sa fiche et son journal : le code, les routes et les outils MCP gardent `engagement`
 - **Résumé d'une saisie** : aucun texte ne répète les champs au-dessus (la période sous des dates, par exemple)
 - **Apostrophe** : droite (`'`) dans tout texte d'interface
+- **« Pièce contractuelle »** pour le document d'une phase ; « Contrat » est réservé au statut (Freelance, CDI…)
+- **Texte d'aide d'une card** : une phrase au plus
 
 ## À éviter
 - **« mission »** pour une opportunité du CRM : le mot ne désigne que l'opportunité acceptée suivie dans les écrans « Suivi mission »

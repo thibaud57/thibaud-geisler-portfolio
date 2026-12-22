@@ -31,6 +31,7 @@ import type {
 import { toLinkMarker } from "@/lib/crm/link-marker"
 import { formatShortDateAndTime } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const INTERVIEW_TYPE_LABELS: Record<InterviewType, string> = {
   PREMIER_CONTACT: "Premier contact",
@@ -66,11 +67,11 @@ export const INTERVIEW_STATUS_LABELS: Record<InterviewStatus, string> = {
   ANNULE: "Annulé",
 }
 
-export const INTERVIEW_STATUS_ICONS: Record<InterviewStatus, IconComponent | null> = {
-  PLANIFIE: CalendarClock,
-  FAIT: CircleCheck,
-  ANNULE: CircleX,
-}
+export const INTERVIEW_STATUS_ICONS: Record<InterviewStatus, IconComponent | null> = tintedIcons({
+  PLANIFIE: [CalendarClock, "info"],
+  FAIT: [CircleCheck, "success"],
+  ANNULE: [CircleX, "destructive"],
+})
 
 export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
   POSITIF: "Positif",
@@ -78,11 +79,11 @@ export const INTERVIEW_OUTCOME_LABELS: Record<InterviewOutcome, string> = {
   SANS_SUITE: "Sans suite",
 }
 
-export const INTERVIEW_OUTCOME_ICONS: Record<InterviewOutcome, IconComponent | null> = {
-  POSITIF: ThumbsUp,
-  NEGATIF: ThumbsDown,
-  SANS_SUITE: CircleMinus,
-}
+export const INTERVIEW_OUTCOME_ICONS: Record<InterviewOutcome, IconComponent | null> = tintedIcons({
+  POSITIF: [ThumbsUp, "success"],
+  NEGATIF: [ThumbsDown, "destructive"],
+  SANS_SUITE: [CircleMinus, "muted"],
+})
 
 export const INTERVIEW_DECISION_LABELS: Record<InterviewDecision, string> = {
   OUI_TRES_INTERESSE: "Oui, très intéressé",
@@ -90,11 +91,12 @@ export const INTERVIEW_DECISION_LABELS: Record<InterviewDecision, string> = {
   NON: "Non, pas pour moi",
 }
 
-export const INTERVIEW_DECISION_ICONS: Record<InterviewDecision, IconComponent | null> = {
-  OUI_TRES_INTERESSE: Rocket,
-  OUI_SOUS_CONDITIONS: Scale,
-  NON: Ban,
-}
+export const INTERVIEW_DECISION_ICONS: Record<InterviewDecision, IconComponent | null> =
+  tintedIcons({
+    OUI_TRES_INTERESSE: [Rocket, "success"],
+    OUI_SOUS_CONDITIONS: [Scale, "warning"],
+    NON: [Ban, "destructive"],
+  })
 
 export const INTERVIEW_SIDE_LABELS: Record<InterviewSide, string> = {
   ESN: "ESN",

@@ -1,22 +1,21 @@
 "use client"
 
 import { useCallback, useEffect, useRef, useState, useTransition, type Ref } from "react"
-import { Check, CircleAlert, Trash2, Upload } from "lucide-react"
+import { Check, TriangleAlert, Trash2, Upload } from "lucide-react"
 import { toast } from "sonner"
 
 import { FileInput } from "@/components/features/admin/missions/FileInput"
-import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
+import { RemovalConfirmation } from "@/components/features/admin/display/RemovalConfirmation"
 import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
 import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { useDeleteItem } from "@/components/features/admin/display/ItemRow"
+import { ItemLine, useDeleteItem } from "@/components/features/admin/display/ItemRow"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { acceptAttribute } from "@/lib/accepted-files"
 import { GENERIC_ERROR_TOAST, STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import { buildGuardedAssetUrl } from "@/lib/assets"
-import { cn } from "@/lib/utils"
 import { reportRowsOf, type ReportToolRow } from "@/lib/missions/activity-report-content"
 import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import {
@@ -32,9 +31,9 @@ import type { ClientMissionReport } from "@/server/queries/missions"
 const ACCEPT = acceptAttribute(MISSION_DOCUMENT_EXTENSIONS)
 
 const DEPOSIT_ERROR_TOASTS = {
-  activity_report_not_found: "Ce CRA a été supprimé, recharge la page",
-  activity_report_document_not_found: "Ce relevé a été supprimé, recharge la page",
-  tool_not_expected: "Cet outil n'est plus attendu pour ce CRA, recharge la page",
+  activity_report_not_found: "Ce CRA a été supprimé, rechargez la page",
+  activity_report_document_not_found: "Ce relevé a été supprimé, rechargez la page",
+  tool_not_expected: "Cet outil n'est plus attendu pour ce CRA, rechargez la page",
   record_stale: STALE_RECORD_TOAST,
   unknown_error: GENERIC_ERROR_TOAST,
 } as const satisfies Record<
@@ -89,7 +88,9 @@ export function ActivityReportDocumentsBlock({ report }: Props) {
   )
 }
 
-const ROW_CLASS = "flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+function Depositing() {
+  return <span className="text-xs text-muted-foreground">Dépôt…</span>
+}
 
 // Glyphe du type devant le nom ; un outil retiré n'a plus de type connu.
 function ToolName({ row }: { row: ReportToolRow }) {
@@ -283,32 +284,37 @@ function DepositedLine({
   const busy = depositing || removal.deleting
 
   return (
-    <li className={cn(ROW_CLASS, "items-start")}>
-      <Check aria-hidden className="mt-0.5 size-4 shrink-0 text-success" />
-      {/* Le fichier passe sous le nom : la ligne garde sa largeur quel que soit le nom du fichier. */}
-      <span className="flex min-w-0 flex-col items-start gap-1">
+    <ItemLine
+      leading={<Check aria-hidden className="size-4 text-success" />}
+      actions={
+        <>
+          {replacement ? (
+            <ReplaceButton
+              label={`Remplacer le relevé ${row.label}`}
+              buttonRef={replacement.buttonRef}
+              onPick={replacement.onPick}
+              disabled={busy}
+            />
+          ) : null}
+          <RemoveControl label={row.label} removal={removal} disabled={busy} />
+        </>
+      }
+    >
+      <span className="flex flex-wrap items-center gap-2">
         <ToolName row={row} />
-        <StoredFileChip
-          href={buildGuardedAssetUrl(row.fileKey)}
-          target="_blank"
-          rel="noopener noreferrer"
-          fileName={row.fileName}
-          size={row.size}
-        />
-      </span>
-      <span className="ml-auto flex items-center gap-2">
-        {depositing ? <span className="text-xs text-muted-foreground">Dépôt…</span> : null}
-        {replacement ? (
-          <ReplaceButton
-            label={`Remplacer le relevé ${row.label}`}
-            buttonRef={replacement.buttonRef}
-            onPick={replacement.onPick}
-            disabled={busy}
+        {depositing ? (
+          <Depositing />
+        ) : (
+          <StoredFileChip
+            href={buildGuardedAssetUrl(row.fileKey)}
+            target="_blank"
+            rel="noopener noreferrer"
+            fileName={row.fileName}
+            size={row.size}
           />
-        ) : null}
-        <RemoveControl label={row.label} removal={removal} disabled={busy} />
+        )}
       </span>
-    </li>
+    </ItemLine>
   )
 }
 
@@ -340,20 +346,25 @@ function ToolRow({
   }
 
   return (
-    <li className={ROW_CLASS}>
-      <CircleAlert aria-hidden className="size-4 shrink-0 text-warning" />
-      <ToolName row={row} />
-      <span className="text-warning">manquant</span>
-      <span className="ml-auto flex items-center gap-2">
-        {depositing ? <span className="text-xs text-muted-foreground">Dépôt…</span> : null}
-        <DepositButton
-          label={`Déposer le relevé ${row.label}`}
-          buttonRef={primary}
-          onPick={deposit}
-          disabled={depositing}
-        />
+    <ItemLine
+      leading={<TriangleAlert aria-hidden className="size-4 text-warning" />}
+      extra={
+        <>
+          {depositing ? <Depositing /> : null}
+          <DepositButton
+            label={`Déposer le relevé ${row.label}`}
+            buttonRef={primary}
+            onPick={deposit}
+            disabled={depositing}
+          />
+        </>
+      }
+    >
+      <span className="flex items-center gap-2">
+        <ToolName row={row} />
+        <span className="text-warning">manquant</span>
       </span>
-    </li>
+    </ItemLine>
   )
 }
 

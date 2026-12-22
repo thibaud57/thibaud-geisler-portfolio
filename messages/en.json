@@ -109,6 +109,7 @@
       "contractStatus": {
         "FREELANCE": "Freelance",
         "CDI": "Permanent",
+        "CDD": "Fixed-term",
         "STAGE": "Internship",
         "ALTERNANCE": "Apprenticeship"
       },

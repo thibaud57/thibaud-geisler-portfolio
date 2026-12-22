@@ -1,6 +1,7 @@
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker"
 import type { RunStatus } from "@/generated/agent-os"
 import type { MarkerItem } from "@/lib/agent-jobs/thread"
+import { TONE_TEXT_CLASS } from "@/lib/tone"
 
 import { RUN_STATUS_ICONS, RUN_STATUS_TONES } from "./run-status-display"
 
@@ -13,7 +14,7 @@ export function StatusMarker({ status, children }: { status: RunStatus; children
   const Icon = RUN_STATUS_ICONS[status]
   return (
     <Marker>
-      <MarkerIcon className={RUN_STATUS_TONES[status]}>
+      <MarkerIcon className={TONE_TEXT_CLASS[RUN_STATUS_TONES[status]]}>
         <Icon />
       </MarkerIcon>
       <MarkerContent>{children}</MarkerContent>

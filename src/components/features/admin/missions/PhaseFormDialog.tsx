@@ -54,7 +54,7 @@ export function PhaseFormDialog({ open, onOpenChange, phase, ...form }: Props) {
           phase ? (
             <EditRowButton label={`Modifier ${phase.label}`} />
           ) : (
-            <Button type="button" size="sm">
+            <Button type="button" variant="outline" size="sm">
               <Plus aria-hidden data-icon="inline-start" />
               <CompactLabel>Nouvelle phase</CompactLabel>
             </Button>

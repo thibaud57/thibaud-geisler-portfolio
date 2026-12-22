@@ -23,9 +23,9 @@ import {
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
+import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { OptionsPopover } from "@/components/features/admin/table/OptionsPopover"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
-import { SearchInput } from "@/components/features/admin/table/SearchInput"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -37,7 +37,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
-import { PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
 import { useClientWidth } from "@/hooks/use-client-width"
 import type { Facet } from "@/lib/admin/facets"
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from "@/lib/admin/pagination"
@@ -604,45 +603,47 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
 
   return (
     <div className="flex flex-col gap-2">
-      <div className={cn("flex items-center gap-2 sm:flex-wrap", PHONE_COMPACT_BUTTONS)}>
-        <SearchInput value={search} onChange={setSearch} placeholder={searchPlaceholder} />
-
-        {hideableColumns.length > 0 ? (
-          <OptionsPopover
-            icon={Columns3}
-            label="Colonnes"
-            groups={[
-              {
-                key: "columns",
-                title: "Colonnes affichées",
-                options: hideableColumns.map((column) => ({
-                  key: column.key,
-                  label: column.header,
-                  checked: !hiddenColumnKeys.has(column.key),
-                })),
-              },
-            ]}
-            onToggle={(_groupKey, key) => {
-              toggleColumn(key)
-            }}
-            resetDisabled={isDefaultColumnState}
-            onReset={resetColumns}
-            open={columnsOpen}
-            onOpenChange={setColumnsOpen}
-          />
-        ) : null}
-
-        {facets && facets.length > 0 ? (
-          <FacetFilter
-            groups={facetGroups}
-            selected={facetSelections}
-            onToggle={toggleFacetValue}
-            onReset={resetFacets}
-            open={filterOpen}
-            onOpenChange={setFilterOpen}
-          />
-        ) : null}
-      </div>
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: searchPlaceholder }}
+        columns={
+          hideableColumns.length > 0 ? (
+            <OptionsPopover
+              icon={Columns3}
+              label="Colonnes"
+              groups={[
+                {
+                  key: "columns",
+                  title: "Colonnes affichées",
+                  options: hideableColumns.map((column) => ({
+                    key: column.key,
+                    label: column.header,
+                    checked: !hiddenColumnKeys.has(column.key),
+                  })),
+                },
+              ]}
+              onToggle={(_groupKey, key) => {
+                toggleColumn(key)
+              }}
+              resetDisabled={isDefaultColumnState}
+              onReset={resetColumns}
+              open={columnsOpen}
+              onOpenChange={setColumnsOpen}
+            />
+          ) : null
+        }
+        filters={
+          facets && facets.length > 0 ? (
+            <FacetFilter
+              groups={facetGroups}
+              selected={facetSelections}
+              onToggle={toggleFacetValue}
+              onReset={resetFacets}
+              open={filterOpen}
+              onOpenChange={setFilterOpen}
+            />
+          ) : null
+        }
+      />
 
       <div>
         <Card className="gap-0 overflow-hidden py-0">

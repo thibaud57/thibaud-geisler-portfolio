@@ -2,20 +2,13 @@
 
 import { ExternalLink, FileStack } from "lucide-react"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { RelatedLinksList } from "@/components/features/admin/detail/RelatedLinksList"
 import { ContractDocumentFormDialog } from "@/components/features/admin/missions/ContractDocumentFormDialog"
 import { DeleteContractDocumentDialog } from "@/components/features/admin/missions/DeleteContractDocumentDialog"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import type { RelatedLink } from "@/lib/admin/related-links"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { toLinkMarker } from "@/lib/crm/link-marker"
@@ -76,17 +69,11 @@ export function ContractDocumentsCard({ documents, phases, companies }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Pièces contractuelles</CardTitle>
-        <CardDescription>
-          {
-            "Contrat-cadre, bons de commande et avenants de la mission, rattachés à l'entreprise qui les a signés."
-          }
-        </CardDescription>
-        <CardAction className={PHONE_COMPACT_BUTTONS}>
-          <ContractDocumentFormDialog document={null} companies={companies} />
-        </CardAction>
-      </CardHeader>
+      <CardHeading
+        title="Pièces contractuelles"
+        description="Contrat-cadre, bons de commande et avenants."
+        action={<ContractDocumentFormDialog document={null} companies={companies} />}
+      />
       <CardContent>
         {links.length === 0 ? (
           <EmptyState

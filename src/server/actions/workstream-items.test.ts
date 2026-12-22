@@ -76,7 +76,6 @@ import {
   deleteTaskAction,
   reopenOpenPointAction,
   resolveOpenPointAction,
-  setDeliverableStatusAction,
   setTaskDoneAction,
   updateDeliverableAction,
   updateNoteAction,
@@ -87,7 +86,6 @@ import {
   initialDeliverableFormState,
   initialNoteFormState,
   initialOpenPointFormState,
-  initialOpenPointResolutionFormState,
   initialTaskFormState,
 } from "./workstream-items.types"
 
@@ -143,7 +141,6 @@ describe("authentication", () => {
     task: initialTaskFormState,
     deliverable: initialDeliverableFormState,
     openPoint: initialOpenPointFormState,
-    resolution: initialOpenPointResolutionFormState,
     note: initialNoteFormState,
   }
 
@@ -161,7 +158,6 @@ describe("authentication", () => {
       () => updateDeliverableAction("d1", initialState.deliverable, form(DELIVERABLE_FIELDS)),
     ],
     ["advanceDeliverableAction", () => advanceDeliverableAction("d1")],
-    ["setDeliverableStatusAction", () => setDeliverableStatusAction("d1", "EN_PAUSE")],
     ["deleteDeliverableAction", () => deleteDeliverableAction("d1")],
     [
       "addOpenPointAction",
@@ -171,10 +167,7 @@ describe("authentication", () => {
       "updateOpenPointAction",
       () => updateOpenPointAction("p1", initialState.openPoint, form(OPEN_POINT_FIELDS)),
     ],
-    [
-      "resolveOpenPointAction",
-      () => resolveOpenPointAction("p1", initialState.resolution, form({ resolution: "" })),
-    ],
+    ["resolveOpenPointAction", () => resolveOpenPointAction("p1")],
     ["reopenOpenPointAction", () => reopenOpenPointAction("p1")],
     ["deleteOpenPointAction", () => deleteOpenPointAction("p1")],
     ["addNoteAction", () => addNoteAction("w1", initialState.note, form(NOTE_FIELDS))],
@@ -334,26 +327,30 @@ describe("deliverables", () => {
     expect(advanceDeliverable).toHaveBeenCalledWith("d1", expect.any(Date))
   })
 
-  it("hands the status alone to the domain with today", async () => {
-    const state = await setDeliverableStatusAction("d1", "EN_PAUSE")
+  it("hands the status chosen in the edit form to the domain", async () => {
+    const { location: _location, ...fields } = DELIVERABLE_FIELDS
 
-    expect(state.ok).toBe(true)
-    expect(updateDeliverable).toHaveBeenCalledWith("d1", { status: "EN_PAUSE" }, expect.any(Date))
-  })
+    await updateDeliverableAction(
+      "d1",
+      initialDeliverableFormState,
+      form({ ...fields, status: "EN_PAUSE" }),
+    )
 
-  it("answers a vanished deliverable when setting its status", async () => {
-    vi.mocked(updateDeliverable).mockResolvedValueOnce(fail({ code: "not_found" }))
-
-    const state = await setDeliverableStatusAction("d1", "EN_COURS")
-
-    expect(state).toEqual({ ok: false, message: "deliverable_not_found" })
+    expect(updateDeliverable).toHaveBeenCalledWith(
+      "d1",
+      objectMatch({ status: "EN_PAUSE", location: undefined }),
+      expect.any(Date),
+    )
   })
 
   it("refuses an unknown status without calling the domain", async () => {
-    // @ts-expect-error appel forgé : le type interdit un statut inconnu
-    const state = await setDeliverableStatusAction("d1", "ARCHIVE")
+    const state = await updateDeliverableAction(
+      "d1",
+      initialDeliverableFormState,
+      form({ ...DELIVERABLE_FIELDS, status: "ARCHIVE" }),
+    )
 
-    expect(state).toEqual({ ok: false, message: "unknown_error" })
+    expect(state.ok).toBe(false)
     expect(updateDeliverable).not.toHaveBeenCalled()
   })
 })
@@ -381,18 +378,30 @@ describe("open points", () => {
     expect(state.errors.openedOn).toHaveLength(1)
   })
 
-  it("hands the resolution text to the domain with today", async () => {
-    await resolveOpenPointAction(
+  it("resolves a point today, leaving any resolution text in place", async () => {
+    await resolveOpenPointAction("p1")
+
+    expect(resolveOpenPoint).toHaveBeenCalledWith("p1", {}, expect.any(Date))
+  })
+
+  it("hands the resolution text of an edited point to the domain", async () => {
+    await updateOpenPointAction(
       "p1",
-      initialOpenPointResolutionFormState,
-      form({ resolution: "Validé par le client" }),
+      initialOpenPointFormState,
+      form({ ...OPEN_POINT_FIELDS, resolution: "Validé par le client" }),
     )
 
-    expect(resolveOpenPoint).toHaveBeenCalledWith(
+    expect(updateOpenPoint).toHaveBeenCalledWith(
       "p1",
-      { resolution: "Validé par le client" },
+      objectMatch({ resolution: "Validé par le client" }),
       expect.any(Date),
     )
+  })
+
+  it("leaves the resolution untouched when the form does not carry it", async () => {
+    await updateOpenPointAction("p1", initialOpenPointFormState, form(OPEN_POINT_FIELDS))
+
+    expect(vi.mocked(updateOpenPoint).mock.lastCall?.[1].resolution).toBeUndefined()
   })
 
   it("answers a vanished point when reopening it", async () => {

@@ -33,15 +33,6 @@ import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 
 type BoardValue = Record<ActionStatus, AdminProspectingAction[]>
 
-const COLUMN_ICON_CLASSES: Record<ActionStatus, string> = {
-  A_FAIRE: "text-muted-foreground",
-  FAIT: "text-info",
-  REPONDU: "text-success",
-  CONVERTI: "text-primary",
-  REFUSE: "text-destructive",
-  IGNORE: "text-destructive",
-}
-
 function renderActionCard(action: AdminProspectingAction) {
   return (
     <>
@@ -133,7 +124,6 @@ export function ActionsBoard({ actions, personOptions }: Props) {
           status,
           label: ACTION_STATUS_LABELS[status],
           icon: ACTION_STATUS_ICONS[status],
-          iconClassName: COLUMN_ICON_CLASSES[status],
           items: columns[status],
         }))}
         renderCard={renderActionCard}

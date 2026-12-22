@@ -115,7 +115,7 @@ export const PROJECT_FIELD_LABELS = {
   demoUrl: "Lien démo",
   companyId: "Entreprise",
   workMode: "Mode de travail",
-  contractStatus: "Statut de contrat",
+  contractStatus: "Contrat",
   teamSize: "Taille d'équipe",
   deliverablesCount: "Livrables",
 } as const

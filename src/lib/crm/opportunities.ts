@@ -1,12 +1,14 @@
 import { Archive, CircleCheck, CirclePause, CircleX, Clock, Hand, Inbox, Send } from "lucide-react"
 
-import type { OpportunityStatus } from "@/generated/prisma/client"
+import type { OpportunityStatus, WorkMode } from "@/generated/prisma/client"
 import type { RelatedHref } from "@/lib/admin/related-links"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
+import { WORK_MODE_LABELS } from "@/lib/contract-terms"
 import { toLinkMarker } from "@/lib/crm/link-marker"
 import { formatEuros } from "@/lib/currency"
 import { formatMonthYear } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const OPPORTUNITY_STATUS_LABELS: Record<OpportunityStatus, string> = {
   PROPOSEE: "Proposée",
@@ -19,16 +21,17 @@ export const OPPORTUNITY_STATUS_LABELS: Record<OpportunityStatus, string> = {
   ABANDONNEE: "Abandonnée",
 }
 
-export const OPPORTUNITY_STATUS_ICONS: Record<OpportunityStatus, IconComponent | null> = {
-  PROPOSEE: Send,
-  EN_PROCESS: Clock,
-  OFFRE_RECUE: Inbox,
-  EN_PAUSE: CirclePause,
-  ACCEPTEE: CircleCheck,
-  REFUSEE: CircleX,
-  DECLINEE: Hand,
-  ABANDONNEE: Archive,
-}
+export const OPPORTUNITY_STATUS_ICONS: Record<OpportunityStatus, IconComponent | null> =
+  tintedIcons({
+    PROPOSEE: [Send, "muted"],
+    EN_PROCESS: [Clock, "info"],
+    OFFRE_RECUE: [Inbox, "primary"],
+    EN_PAUSE: [CirclePause, "warning"],
+    ACCEPTEE: [CircleCheck, "success"],
+    REFUSEE: [CircleX, "destructive"],
+    DECLINEE: [Hand, "muted"],
+    ABANDONNEE: [Archive, "destructive"],
+  })
 
 export const OPPORTUNITY_FIELD_LABELS = {
   title: "Intitulé",
@@ -107,6 +110,23 @@ export function rhythmLines(
   const days = formatDays(daysPerWeek)
   if (days === null) return onSite === null ? null : { primary: onSite, secondary: null }
   return { primary: days, secondary: onSite }
+}
+
+// Rythme d'une mission ou d'une expérience : les jours par semaine, précisés du mode de travail et des jours sur site.
+export function weeklyRhythmLines(
+  daysPerWeek: number | null,
+  workMode: WorkMode | null,
+  onSiteDays: number | null,
+): StackedLines | null {
+  const days = daysPerWeek === null ? null : `${formatDayCount(daysPerWeek)} j / semaine`
+  const place = [
+    workMode === null ? null : WORK_MODE_LABELS[workMode],
+    onSiteDays === null ? null : `${onSiteDays} j sur site`,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ")
+  if (days === null) return place === "" ? null : { primary: place, secondary: null }
+  return { primary: days, secondary: place === "" ? null : place }
 }
 
 export function toOpportunityLink(

@@ -4,6 +4,7 @@ import { FILE_TOO_LARGE_MESSAGE } from "@/lib/file-limits"
 import { FILE_TYPE_MISMATCH_MESSAGE } from "@/lib/file-types"
 import { compareWorkstreams, type taskProgress } from "@/lib/missions/workstreams"
 import { safeExternalUrl } from "@/lib/url"
+import type { DeliverableLocation as LocationInput } from "@/lib/schemas/workstream-items"
 
 export const WORKSTREAM_BOARD_ORDER: readonly WorkstreamStatus[] = [
   "BACKLOG",
@@ -46,6 +47,17 @@ export function deliverableLocation(d: {
   }
   if (d.reference !== null) return { kind: "reference", reference: d.reference }
   return { kind: "none" }
+}
+
+// La saisie d'un emplacement, en un seul champ : une adresse web est un lien, tout autre texte une référence.
+// `null` quand elle n'a pas changé : l'emplacement reste en place, fichier compris.
+export function locationEntry(initial: string, value: string): LocationInput | null {
+  const entry = value.trim()
+  if (entry === initial) return null
+  if (entry === "") return { kind: "none" }
+  return safeExternalUrl(entry) === null
+    ? { kind: "reference", reference: entry }
+    : { kind: "url", url: entry }
 }
 
 export function deliverableUploadMessage(refusal: { status: number; code: string | null }): string {

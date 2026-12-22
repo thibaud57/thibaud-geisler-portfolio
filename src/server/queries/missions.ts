@@ -63,13 +63,25 @@ export interface ClientMissionDocument {
   readonly version: string
 }
 
-export interface ClientMissionPhase {
+// Ce qu'une phase montre en lecture, sur la page Mission comme sur la fiche d'une expérience.
+export interface PhaseRow {
   readonly id: MissionPhaseId
   readonly label: string
   readonly startDate: Date
   readonly endDate: Date
   readonly dailyRate: number
   readonly soldDays: number
+  readonly amount: number
+  readonly consumedDays: number
+  readonly status: PhaseStatus
+}
+
+type PhaseRowSource = Omit<PhaseRow, "id" | "amount" | "consumedDays" | "status"> & {
+  readonly id: string
+  readonly document: { readonly signedAt: Date | null } | null
+}
+
+export interface ClientMissionPhase extends PhaseRow {
   readonly contractor: MissionCompany
   readonly document: {
     readonly id: ContractDocumentId
@@ -79,9 +91,6 @@ export interface ClientMissionPhase {
     readonly fileKey: string | null
     readonly fileName: string | null
   } | null
-  readonly amount: number
-  readonly consumedDays: number
-  readonly status: PhaseStatus
   readonly version: string
 }
 
@@ -305,25 +314,33 @@ const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
   companyName: row.company.name,
 })
 
-const toMissionPhase = (
-  row: MissionQueryRow["phases"][number],
-  reports: MissionQueryRow["activityReports"],
+export const toPhaseRow = (
+  row: PhaseRowSource,
+  reports: readonly { readonly phaseId: string; readonly workedDays: number }[],
   today: Date,
-): ClientMissionPhase => ({
+): PhaseRow => ({
   id: missionPhaseIdSchema.parse(row.id),
   label: row.label,
   startDate: row.startDate,
   endDate: row.endDate,
   dailyRate: row.dailyRate,
   soldDays: row.soldDays,
+  amount: phaseAmount(row),
+  consumedDays: consumedDays(reports.filter((report) => report.phaseId === row.id)),
+  status: phaseStatus(row, today),
+})
+
+const toMissionPhase = (
+  row: MissionQueryRow["phases"][number],
+  reports: MissionQueryRow["activityReports"],
+  today: Date,
+): ClientMissionPhase => ({
+  ...toPhaseRow(row, reports, today),
   contractor: toCompanyRef(row.contractor),
   document: row.document && {
     ...row.document,
     id: contractDocumentIdSchema.parse(row.document.id),
   },
-  amount: phaseAmount(row),
-  consumedDays: consumedDays(reports.filter((report) => report.phaseId === row.id)),
-  status: phaseStatus(row, today),
   version: recordVersion([row.updatedAt]),
 })
 

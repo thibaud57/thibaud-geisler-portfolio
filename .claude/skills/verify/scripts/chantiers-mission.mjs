@@ -99,6 +99,8 @@ const showBoard = () => page.getByRole("tab", { name: "Board" }).click()
 async function addItem(label, text) {
   const field = detail().getByRole("textbox", { name: label, exact: true })
   await field.fill(text)
+  // Deux Entrée de suite : la seconde, pendant l'envoi, ne crée pas de doublon
+  await field.press("Enter")
   await field.press("Enter")
 }
 
@@ -112,17 +114,21 @@ async function deleteWorkstream() {
   await screens.toasts().filter({ hasText: "Chantier supprimé" }).first().waitFor()
 }
 
-// Sélecteur natif du livrable : le menu « … » déclenche le clic sur le champ fichier caché
-async function dropFile(path) {
+// Le fichier se choisit au bout du champ d'emplacement et ne part qu'à l'enregistrement
+async function dropFile(path, { group } = {}) {
+  await deliverableRow().hover()
+  await deliverableRow().getByRole("button", { name: `Modifier ${names.deliverable}` }).click()
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    (async () => {
-      await deliverableRow().getByRole("button", { name: `Actions de ${names.deliverable}` }).click()
-      await page.getByRole("menuitem", { name: "Déposer un fichier" }).click()
-    })(),
+    detail().getByRole("button", { name: "Choisir un fichier" }).click(),
   ])
   await chooser.setFiles(path)
+  if (group) await detail().locator("li form").getByRole("textbox", { name: "Groupe" }).fill(group)
+  await detail().getByRole("button", { name: "Enregistrer", exact: true }).click()
 }
+
+// Un dépôt refusé laisse la ligne en modification
+const cancelEdit = () => detail().getByRole("button", { name: "Annuler", exact: true }).click()
 
 await play(
   "chantiers-mission",
@@ -198,6 +204,8 @@ await play(
       await detail().getByRole("checkbox", { name: names.taskB }).waitFor()
       await detail().getByRole("checkbox", { name: names.taskA }).check()
       const saved = await screens.eventually(() => one(`select count(*) from freelance."WorkstreamTask" where "workstreamId" = '${state.id}' and "doneOn" is not null`) === "1")
+      const tasks = one(`select count(*) from freelance."WorkstreamTask" where "workstreamId" = '${state.id}'`)
+      report.check(tasks === "2", "une double Entrée n'ajoute qu'une tâche", `${tasks} tâche(s) pour deux ajouts`)
       const decoration = await detail().locator("label", { hasText: names.taskA }).evaluate((label) => getComputedStyle(label).textDecorationLine)
       report.check(saved && decoration.includes("line-through"), "deux tâches ajoutées, la première cochée : libellé barré, fait enregistré", decoration)
       const counter = detail().getByText(/1 sur 2/).first()
@@ -215,18 +223,22 @@ await play(
       await deliverableRow().getByRole("button", { name: /^Passer à/ }).click()
       const advanced = await screens.eventually(() => one(`select status from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`) === "EN_COURS")
       report.check(advanced, "la pastille du livrable le fait passer de Prévu à En cours", one(`select status from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`))
-      await dropFile(pptxPath)
+      await dropFile(pptxPath, { group: "Lot 1" })
       const chip = deliverableRow().getByRole("link", { name: new RegExp(names.pptx) })
       await chip.waitFor()
       state.fileHref = (await chip.getAttribute("href")) ?? ""
       const response = await context.request.get(`${BASE}${state.fileHref}`)
+      const grouped = one(`select "group" || '|' || "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
+      report.check(grouped === `Lot 1|${names.pptx}`, "le groupe et le fichier changés ensemble sont tous deux enregistrés", grouped)
       report.check(response.status() === 200, "le fichier déposé s'affiche dans la puce de l'emplacement et se télécharge", `${response.status()} ${state.fileHref}`)
       await dropFile(zipPath)
       await screens.toasts().filter({ hasText: "Format refusé" }).first().waitFor()
+      await cancelEdit()
       const kept = one(`select "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
       report.check(kept === names.pptx, "un fichier zip est refusé avec le message des formats, le livrable garde son fichier", kept)
       await dropFile(fakeDocxPath)
       await screens.toasts().filter({ hasText: "ne correspond pas à son extension" }).first().waitFor()
+      await cancelEdit()
       const keptAfterFake = one(`select "fileName" from freelance."WorkstreamDeliverable" where "workstreamId" = '${state.id}'`)
       report.check(keptAfterFake === names.pptx, "un .docx dont les octets sont du texte est refusé, le livrable garde son fichier", keptAfterFake)
       await dropFile(docxPath)
@@ -250,22 +262,20 @@ await play(
       const before = await rowText()
       report.check(/1\s*point ouvert/.test(before), "la table montre la pastille d'un point ouvert", before.slice(0, 160))
       await openDetail()
-      await detail().locator("li").filter({ hasText: names.openPoint }).getByRole("button", { name: "Résoudre", exact: true }).click()
-      const resolution = page.getByRole("textbox", { name: "Résolution (facultatif)" })
-      await resolution.fill(names.resolution)
-      await page
-        .locator('[role="dialog"][data-state="open"]')
-        .filter({ has: resolution })
-        .getByRole("button", { name: "Résoudre", exact: true })
-        .click()
-      await screens.toasts().filter({ hasText: "Point résolu" }).first().waitFor()
-      await detail().getByRole("button", { name: /1 résolu/ }).click()
+      const point = detail().locator("li").filter({ hasText: names.openPoint })
+      await point.getByRole("checkbox").click()
+      await screens.eventually(() => one(`select count(*) from freelance."WorkstreamOpenPoint" where "workstreamId" = '${state.id}' and "resolvedOn" is not null`) === "1")
+      await point.hover()
+      await point.getByRole("button", { name: /^Modifier / }).click()
+      await detail().getByRole("textbox", { name: "Résolution" }).fill(names.resolution)
+      await detail().getByRole("button", { name: "Enregistrer", exact: true }).click()
+      await screens.toasts().filter({ hasText: "Point mis à jour" }).first().waitFor()
       await detail().getByText(names.resolution).waitFor()
-      const stillOpen = await detail().getByRole("button", { name: "Résoudre", exact: true }).count()
+      const checked = await point.getByRole("checkbox").isChecked()
       const saved = one(`select resolution from freelance."WorkstreamOpenPoint" where "workstreamId" = '${state.id}' and "resolvedOn" is not null`)
       report.check(
-        stillOpen === 0 && saved === names.resolution,
-        "le point résolu quitte les ouverts et apparaît dans l'historique « 1 résolu » avec sa résolution",
+        checked && saved === names.resolution,
+        "le point coché est résolu, barré dans la liste, sa résolution saisie par « Modifier »",
         saved,
       )
       await openMission()
