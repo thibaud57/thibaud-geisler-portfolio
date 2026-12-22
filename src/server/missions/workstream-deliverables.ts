@@ -1,7 +1,7 @@
 import "server-only"
 
 import type { DeliverableStatus, Prisma } from "@/generated/prisma/client"
-import { deliverableFileKey } from "@/lib/asset-keys"
+import { deliverableFileKey, MISSION_FOLDER } from "@/lib/asset-keys"
 import {
   workstreamDeliverableIdSchema,
   workstreamIdSchema,
@@ -145,6 +145,7 @@ export async function attachDeliverableFile(
   const result = await withCheckedStoredFile(
     file,
     checkDeliverableFile,
+    MISSION_FOLDER,
     (token, extension) => deliverableFileKey(workstreamId, token, extension),
     ORPHAN_EVENT,
     (stored) =>

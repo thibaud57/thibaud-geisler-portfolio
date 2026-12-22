@@ -1,9 +1,19 @@
 import "server-only"
 import { cacheLife, cacheTag } from "next/cache"
+import { publisherIdSchema, type PublisherId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { RetentionPolicyKey } from "@/lib/schemas/legal-keys"
 
-const PUBLISHER_SLUG = "thibaud"
+export const PUBLISHER_SLUG = "thibaud"
+
+// Sans `"use cache"` : une écriture a besoin de l'éditeur tel qu'il est en base.
+export async function findPublisherId(): Promise<PublisherId | null> {
+  const publisher = await prisma.publisher.findFirst({
+    where: { legalEntity: { slug: PUBLISHER_SLUG } },
+    select: { id: true },
+  })
+  return publisher ? publisherIdSchema.parse(publisher.id) : null
+}
 
 export async function getPublisher() {
   "use cache"

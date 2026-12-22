@@ -220,22 +220,25 @@ export function companyLinksLabel(
   opportunities: number,
   documents: number,
   phases: number,
+  invoices: number,
 ): string {
   const parts = [
     counted(projects, "projet", "projets"),
     counted(opportunities, "opportunité", "opportunités"),
     counted(documents, "pièce contractuelle", "pièces contractuelles"),
     counted(phases, "phase", "phases"),
+    counted(invoices, "facture", "factures"),
   ].filter((part): part is string => part !== null)
   return new Intl.ListFormat("fr", { type: "conjunction" }).format(parts)
 }
 
-// Pièces et phases sont des données de mission : l'écran qui n'en lit pas les omet.
+// Pièces, phases et factures sont des données de mission : l'écran qui n'en lit pas les omet.
 interface CompanyCauses {
   opportunities: readonly { title: string; role: "client" | "intermediary" }[]
   projects: readonly { titleFr: string }[]
   contractDocuments?: readonly { kind: ContractDocumentKind; reference: string | null }[]
   phases?: readonly { label: string }[]
+  invoices?: readonly { number: string }[]
 }
 
 const IN_USE_ROLE_LABELS = {
@@ -249,12 +252,14 @@ export function companyInUseReason({
   projects,
   contractDocuments = [],
   phases = [],
+  invoices = [],
 }: CompanyCauses): string {
   const links = companyLinksLabel(
     projects.length,
     opportunities.length,
     contractDocuments.length,
     phases.length,
+    invoices.length,
   )
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
@@ -275,6 +280,7 @@ export function companyInUseReason({
           .join(", ")}.`
       : null,
     phases.length > 0 ? `Phases : ${phases.map(({ label }) => label).join(", ")}.` : null,
+    invoices.length > 0 ? `Factures : ${invoices.map(({ number }) => number).join(", ")}.` : null,
   ].filter((part): part is string => part !== null)
 
   return [

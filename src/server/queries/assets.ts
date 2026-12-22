@@ -70,10 +70,11 @@ const PROJECT_ASSET_REFERENCES: readonly ((project: ProjectAssetRecord, key: str
     (project, key) => (project.caseStudyMarkdownEn ?? "").includes(key),
   ]
 
-// Un fichier de mission (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
+// Un fichier de mission ou de comptabilité (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
 export const CONTRACT_DOCUMENT_USAGE_LABEL = "Pièce contractuelle"
 export const ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL = "Document de CRA"
 export const DELIVERABLE_USAGE_LABEL = "Livrable"
+export const INVOICE_USAGE_LABEL = "Facture"
 
 export interface AssetReferences {
   projects: (ProjectAssetRecord & { slug: string })[]
@@ -81,10 +82,11 @@ export interface AssetReferences {
   contractDocumentKeys: ReadonlySet<string>
   activityReportDocumentKeys: ReadonlySet<string>
   deliverableKeys: ReadonlySet<string>
+  invoiceKeys: ReadonlySet<string>
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies, contractDocuments, activityReportDocuments, deliverables] =
+  const [projects, companies, contractDocuments, activityReportDocuments, deliverables, invoices] =
     await Promise.all([
       prisma.project.findMany({
         select: {
@@ -104,6 +106,7 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
         where: { fileKey: { not: null } },
         select: { fileKey: true },
       }),
+      prisma.invoice.findMany({ where: { fileKey: { not: null } }, select: { fileKey: true } }),
     ])
   return {
     projects,
@@ -111,6 +114,7 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
     contractDocumentKeys: new Set(contractDocuments.flatMap(({ fileKey }) => fileKey ?? [])),
     activityReportDocumentKeys: new Set(activityReportDocuments.map(({ fileKey }) => fileKey)),
     deliverableKeys: new Set(deliverables.flatMap(({ fileKey }) => fileKey ?? [])),
+    invoiceKeys: new Set(invoices.flatMap(({ fileKey }) => fileKey ?? [])),
   }
 }
 
@@ -130,6 +134,7 @@ export function matchAssetUsage(references: AssetReferences, keys: readonly stri
           ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL]
           : []),
         ...(references.deliverableKeys.has(key) ? [DELIVERABLE_USAGE_LABEL] : []),
+        ...(references.invoiceKeys.has(key) ? [INVOICE_USAGE_LABEL] : []),
       ]
       return [key, usedBy] as const
     }),

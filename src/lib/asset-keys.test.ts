@@ -7,6 +7,7 @@ import {
   activityReportDocumentKey,
   contractDocumentKey,
   deliverableFileKey,
+  invoiceFileKey,
   isGuardedAssetKey,
   isOverwritableAssetKey,
   isProjectAssetKey,
@@ -35,6 +36,16 @@ describe("mission keys", () => {
     expect(key).toBe("freelance/missions/livrables/workstream1/0b9e6f2a.pptx")
     expect(key.startsWith("freelance/missions/livrables/")).toBe(true)
     expect(isGuardedAssetKey(key)).toBe(true)
+  })
+})
+
+describe("invoice keys", () => {
+  it("guards invoice keys and keeps them valid asset paths", () => {
+    const key = invoiceFileKey("0b9e6f2a", "pdf")
+
+    expect(key).toBe("freelance/comptabilite/factures/0b9e6f2a.pdf")
+    expect(isGuardedAssetKey(key)).toBe(true)
+    expect(validateAssetPath(key.split("/")).ok).toBe(true)
   })
 })
 

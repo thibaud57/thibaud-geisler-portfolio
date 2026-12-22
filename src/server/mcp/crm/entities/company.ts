@@ -440,7 +440,7 @@ export const companyEntity = defineEntity({
     update:
       "For a company, legalEntity is written whole (name and address required): another field left out stays unchanged, null clears it. It cannot be sent with detailsSection: make two calls.",
     delete:
-      "A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId), a mission phase has it as contractor (missions_update contractorId, or missions_delete) or a contract document belongs to it (removed in the admin only); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it.",
+      "A company is named by its name. It is refused, with the list of every cause at once, while persons are attached to it (crm_update their companyId), an opportunity has it as client or intermediary (crm_update clientId or intermediaryId) or a project has it as client (portfolio_update companyId), a mission phase has it as contractor (missions_update contractorId, or missions_delete), an invoice has it as contractor (deleted in the admin only) or a contract document belongs to it (removed in the admin only); the company of the owner (type MA_SOCIETE) is never deleted. Its signals and job runs go with it, and so do its legal entity (unless it serves the legal pages) and its logo file when no other record uses it.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)

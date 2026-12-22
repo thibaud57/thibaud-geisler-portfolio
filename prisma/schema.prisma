@@ -445,9 +445,10 @@ model Company {
   signals Signal[]
   jobRuns CrmJobRun[]
 
-  contractDocuments  ContractDocument[]
-  phasesAsContractor MissionPhase[]     @relation("MissionPhaseContractor")
-  tools              CompanyTool[]
+  contractDocuments    ContractDocument[]
+  phasesAsContractor   MissionPhase[]     @relation("MissionPhaseContractor")
+  invoicesAsContractor Invoice[]          @relation("InvoiceContractor")
+  tools                CompanyTool[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -554,6 +555,7 @@ model Opportunity {
   interviews      Interview[]
   phases          MissionPhase[]
   activityReports ActivityReport[]
+  invoices        Invoice[]
   workstreams     Workstream[]
   journal         EngagementJournal?
   jobRuns         CrmJobRun[]
@@ -643,6 +645,7 @@ model MissionPhase {
   documentId      String?
   document        ContractDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
   activityReports ActivityReport[]
+  invoices        Invoice[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -674,6 +677,68 @@ model ActivityReport {
 
   @@unique([opportunityId, month])
   @@index([phaseId])
+  @@schema("freelance")
+}
+
+enum InvoiceUnit {
+  JOUR
+  HEURE
+
+  @@schema("freelance")
+}
+
+// Facture émise dans Indy, enregistrée ici : ses montants se calculent, jamais stockés.
+model Invoice {
+  id           String      @id @default(uuid(7))
+  // Toujours le premier du mois de prestation, comme `ActivityReport.month`.
+  month        DateTime    @db.Date
+  number       String      @unique
+  issuedOn     DateTime    @db.Date
+  paidOn       DateTime?   @db.Date
+  unit         InvoiceUnit
+  quantity     Float
+  // Euros entiers, figés sur la facture comme le cocontractant : la phase peut changer après coup.
+  dailyRate    Int
+  // Points de base : nul = franchise en base, 0 = autoliquidation.
+  vatRateBp    Int?
+  // Base HT soumise d'une facture mixte, en centimes.
+  vatBaseCents Int?
+  notes        String?
+  fileKey      String?     @unique
+  fileName     String?
+  size         Int?
+
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  phaseId       String
+  phase         MissionPhase @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  contractorId  String
+  contractor    Company      @relation("InvoiceContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([opportunityId, month])
+  @@index([phaseId])
+  @@index([contractorId])
+  @@schema("freelance")
+}
+
+// Taux datés de la société de l'éditeur, en vigueur à partir de `validFrom` et jusqu'à la ligne suivante.
+model AccountingRate {
+  id                 String   @id @default(uuid(7))
+  validFrom          DateTime @db.Date
+  contributionRateBp Int
+  withAcre           Boolean
+  taxProvisionRateBp Int
+
+  publisherId String
+  publisher   Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([publisherId, validFrom])
   @@schema("freelance")
 }
 
@@ -1248,6 +1313,8 @@ model Publisher {
   vatLiableSince   DateTime?  @db.Date
   vatRegime        VatRegime?
   publicEmail      String
+
+  accountingRates AccountingRate[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz

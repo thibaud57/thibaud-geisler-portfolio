@@ -22,6 +22,7 @@ import {
   seedCompany,
   seedCompanyWithLegalEntity,
   seedContractDocument,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -831,6 +832,7 @@ describe("deleteCompany", () => {
         projects: [{ id: project.id, slug: "alpha", titleFr: "Alpha" }],
         contractDocuments: [],
         phases: [],
+        invoices: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -974,8 +976,30 @@ describe("deleteCompany", () => {
         projects: [],
         contractDocuments: [],
         phases: [],
+        invoices: [],
       },
     })
+  })
+
+  it("refuses deleting a company that is still the contractor of an invoice", async () => {
+    const acme = await seedCompany()
+    const globex = await seedCompany({ slug: "globex", name: "Globex" })
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme.id })
+    const phaseId = await seedMissionPhase(opportunityId, companyIdOf(globex))
+    const invoiceId = await seedInvoice({ opportunityId, phaseId, contractorId: globex.id })
+    await prisma.missionPhase.update({ where: { id: phaseId }, data: { contractorId: acme.id } })
+
+    const result = await deleteCompany(companyIdOf(globex))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "company_in_use",
+        phases: [],
+        invoices: [{ id: invoiceId, number: "F202701-1" }],
+      },
+    })
+    expect(await prisma.company.count()).toBe(2)
   })
 
   it("refuses a contractor company and names its contract documents and phases", async () => {

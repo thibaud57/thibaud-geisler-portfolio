@@ -10,36 +10,43 @@ import {
   recordVersion,
 } from "@/lib/record-version"
 import {
+  accountingRateIdSchema,
   activityReportDocumentIdSchema,
   activityReportIdSchema,
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
   engagementNoteIdSchema,
+  invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
   prospectingActionIdSchema,
+  publisherIdSchema,
   signalIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
   weeklyReviewIdSchema,
   workstreamDeliverableIdSchema,
   workstreamIdSchema,
+  type AccountingRateId,
   type ActivityReportDocumentId,
   type ActivityReportId,
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
   type EngagementNoteId,
+  type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
+  type PublisherId,
   type WorkstreamDeliverableId,
   type WorkstreamId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
+import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -220,6 +227,75 @@ export async function seedActivityReportDocument(
   })
   return activityReportDocumentIdSchema.parse(row.id)
 }
+
+export async function seedPublisher(
+  data: Partial<Prisma.PublisherUncheckedCreateInput> = {},
+): Promise<PublisherId> {
+  const legalEntityId =
+    data.legalEntityId ??
+    (await prisma.legalEntity.create({ data: { slug: PUBLISHER_SLUG, name: "Jane Doe EI" } })).id
+  const row = await prisma.publisher.create({
+    data: {
+      apeCode: "6201Z",
+      registrationType: "RNE",
+      publicEmail: "jane@example.com",
+      ...data,
+      legalEntityId,
+    },
+  })
+  return publisherIdSchema.parse(row.id)
+}
+
+export async function seedAccountingRate(
+  data: Partial<Prisma.AccountingRateUncheckedCreateInput> = {},
+): Promise<AccountingRateId> {
+  const publisherId = data.publisherId ?? (await findPublisherId()) ?? (await seedPublisher())
+  const row = await prisma.accountingRate.create({
+    data: {
+      validFrom: new Date("2027-01-01"),
+      contributionRateBp: 2580,
+      withAcre: false,
+      taxProvisionRateBp: 1000,
+      ...data,
+      publisherId,
+    },
+  })
+  return accountingRateIdSchema.parse(row.id)
+}
+
+export async function seedInvoice(
+  data: Pick<Prisma.InvoiceUncheckedCreateInput, "opportunityId" | "phaseId" | "contractorId"> &
+    Partial<Prisma.InvoiceUncheckedCreateInput>,
+): Promise<InvoiceId> {
+  const row = await prisma.invoice.create({
+    data: {
+      month: new Date("2027-01-01"),
+      number: "F202701-1",
+      issuedOn: new Date("2027-01-31"),
+      unit: "JOUR",
+      quantity: 19.5,
+      dailyRate: 600,
+      vatRateBp: 2000,
+      ...data,
+    },
+  })
+  return invoiceIdSchema.parse(row.id)
+}
+
+// Mission d'Acme portée par Globex, cocontractant de la phase : rend de quoi y poser des factures.
+export async function seedInvoicedMission() {
+  const { globex, opportunityId } = await seedClientMission()
+  const phaseId = await seedMissionPhase(opportunityId, globex)
+  return (data: Partial<Prisma.InvoiceUncheckedCreateInput> = {}) =>
+    seedInvoice({ opportunityId, phaseId, contractorId: globex, ...data })
+}
+
+// Une facture par mission et par mois, numéro unique : chaque rang prend son mois de 2027.
+export const invoiceOfRank = (rank: number) => ({
+  month: new Date(`2027-0${rank}-01`),
+  issuedOn: new Date(`2027-0${rank}-28`),
+  number: `F20270${rank}-${rank}`,
+})
 
 export async function seedWorkstream(
   opportunityId: OpportunityId,

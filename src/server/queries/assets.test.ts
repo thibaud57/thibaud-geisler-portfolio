@@ -14,12 +14,19 @@ vi.mock("@/lib/prisma", () => ({
     contractDocument: { findMany: vi.fn(() => []) },
     activityReportDocument: { findMany: vi.fn(() => []) },
     workstreamDeliverable: { findMany: vi.fn(() => []) },
+    invoice: { findMany: vi.fn(() => []) },
   },
 }))
 
 import { prisma } from "@/lib/prisma"
 import { r2 } from "@/lib/r2"
-import { DELIVERABLE_USAGE_LABEL, listAssets, loadAssetReferences, matchAssetUsage } from "./assets"
+import {
+  DELIVERABLE_USAGE_LABEL,
+  INVOICE_USAGE_LABEL,
+  listAssets,
+  loadAssetReferences,
+  matchAssetUsage,
+} from "./assets"
 
 describe("listAssets", () => {
   it("follows the continuation token until the listing is exhausted", async () => {
@@ -50,9 +57,10 @@ describe("matchAssetUsage", () => {
     vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([] as never)
   })
 
-  it("marks a key held by a mission document as used", async () => {
+  it("marks a key held by a mission document or an invoice as used", async () => {
     vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([
       { fileKey: "freelance/missions/pieces/a.pdf" },
     ] as never)
@@ -62,17 +70,22 @@ describe("matchAssetUsage", () => {
     vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([
       { fileKey: "freelance/missions/livrables/w1/c.pdf" },
     ] as never)
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([
+      { fileKey: "freelance/comptabilite/factures/d.pdf" },
+    ] as never)
 
     const usage = matchAssetUsage(await loadAssetReferences(), [
       "freelance/missions/pieces/a.pdf",
       "freelance/missions/cra/r1/b.png",
       "freelance/missions/livrables/w1/c.pdf",
+      "freelance/comptabilite/factures/d.pdf",
       "freelance/missions/pieces/free.pdf",
     ])
 
     expect(usage.get("freelance/missions/pieces/a.pdf")).toHaveLength(1)
     expect(usage.get("freelance/missions/cra/r1/b.png")).toHaveLength(1)
     expect(usage.get("freelance/missions/livrables/w1/c.pdf")).toEqual([DELIVERABLE_USAGE_LABEL])
+    expect(usage.get("freelance/comptabilite/factures/d.pdf")).toEqual([INVOICE_USAGE_LABEL])
     expect(usage.get("freelance/missions/pieces/free.pdf")).toEqual([])
   })
 

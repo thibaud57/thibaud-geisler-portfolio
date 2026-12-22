@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client"
 import {
   opportunityIdSchema,
   type ActivityReportId,
+  type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
 } from "@/lib/ids"
@@ -11,7 +12,7 @@ import { isMissionOpportunity } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { lockRow } from "@/server/record-version"
 
-// Ordre unique des verrous : Opportunité, puis la fiche écrite (phase, CRA), puis la personne (clé étrangère de la
+// Ordre unique des verrous : Opportunité, puis la fiche écrite (phase, CRA, facture), puis la personne (clé étrangère de la
 // jointure des destinataires). Un chantier précède ses livrables (`lockWorkstreamDeliverables`) ; seule sa création
 // prend le verrou de l'Opportunité.
 
@@ -35,6 +36,8 @@ export async function lockAcceptedOpportunity(
 const OWNER_READS = {
   ActivityReport: (id: ActivityReportId) =>
     prisma.activityReport.findUnique({ where: { id }, select: { opportunityId: true } }),
+  Invoice: (id: InvoiceId) =>
+    prisma.invoice.findUnique({ where: { id }, select: { opportunityId: true } }),
   MissionPhase: (id: MissionPhaseId) =>
     prisma.missionPhase.findUnique({ where: { id }, select: { opportunityId: true } }),
 }

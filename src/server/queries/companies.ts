@@ -383,13 +383,14 @@ export interface CompanyDeletionFacts {
     readonly slug: string
     readonly titleFr: string
   }[]
-  // Les pièces contractuelles de l'entreprise et les phases dont elle est cocontractante : données de mission, qui la retiennent aussi.
+  // Les pièces contractuelles de l'entreprise, les phases et les factures dont elle est cocontractante : données de mission, qui la retiennent aussi.
   readonly contractDocuments: readonly {
     readonly id: string
     readonly kind: ContractDocumentKind
     readonly reference: string | null
   }[]
   readonly phases: readonly { readonly id: string; readonly label: string }[]
+  readonly invoices: readonly { readonly id: string; readonly number: string }[]
 }
 
 // Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
@@ -413,6 +414,10 @@ export async function findCompanyDeletionFacts(
         select: { id: true, label: true },
         orderBy: { startDate: "asc" },
       },
+      invoicesAsContractor: {
+        select: { id: true, number: true },
+        orderBy: { issuedOn: "asc" },
+      },
     },
   })
   if (!company) return null
@@ -432,6 +437,7 @@ export async function findCompanyDeletionFacts(
     }),
     contractDocuments: company.contractDocuments,
     phases: company.phasesAsContractor,
+    invoices: company.invoicesAsContractor,
   }
 }
 

@@ -18,7 +18,7 @@ export interface CheckedMissionFile<E extends Extension> {
   readonly bytes: Uint8Array
 }
 
-async function checkFile<const S extends readonly Extension[]>(
+export async function checkFile<const S extends readonly Extension[]>(
   file: File,
   allowed: S,
 ): Promise<DomainResult<CheckedMissionFile<S[number]>, MissionFileError>> {
@@ -44,9 +44,10 @@ export async function putMissionFile(
   key: string,
   bytes: Uint8Array,
   contentType: string,
+  folder: string,
 ): Promise<void> {
-  if (!key.startsWith(`${MISSION_FOLDER}/`)) {
-    throw new Error(`Clé hors de ${MISSION_FOLDER} : ${key}`)
+  if (!key.startsWith(`${folder}/`)) {
+    throw new Error(`Clé hors de ${folder} : ${key}`)
   }
 
   await putAsset(key, bytes, contentType)
@@ -86,10 +87,11 @@ async function withStoredObject<T, E extends { code: string }>(
   stored: StoredMissionFile,
   bytes: Uint8Array,
   contentType: string,
+  folder: string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
 ): Promise<DomainResult<T, E>> {
-  await putMissionFile(stored.fileKey, bytes, contentType)
+  await putMissionFile(stored.fileKey, bytes, contentType, folder)
 
   try {
     const result = await write(stored)
@@ -105,10 +107,11 @@ type MissionFileCheck<X extends Extension> = (
   file: File,
 ) => Promise<DomainResult<CheckedMissionFile<X>, MissionFileError>>
 
-// `check` fixe les extensions acceptées, que `keyOf` reçoit : les pièces de mission ou les livrables.
+// `check` fixe les extensions acceptées, que `keyOf` reçoit ; `folder` borne la clé écrite.
 export async function withCheckedStoredFile<T, E extends { code: string }, X extends Extension>(
   file: File,
   check: MissionFileCheck<X>,
+  folder: string,
   keyOf: (token: string, extension: X) => string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
@@ -125,6 +128,7 @@ export async function withCheckedStoredFile<T, E extends { code: string }, X ext
     stored,
     checked.value.bytes,
     mimeOf(checked.value.extension),
+    folder,
     orphanEvent,
     write,
   )
@@ -135,4 +139,4 @@ export const withStoredMissionFile = <T, E extends { code: string }>(
   keyOf: (token: string, extension: MissionDocumentExtension) => string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
-) => withCheckedStoredFile(file, checkMissionFile, keyOf, orphanEvent, write)
+) => withCheckedStoredFile(file, checkMissionFile, MISSION_FOLDER, keyOf, orphanEvent, write)

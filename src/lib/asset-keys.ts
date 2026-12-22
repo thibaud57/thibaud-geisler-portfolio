@@ -1,3 +1,4 @@
+import type { InvoiceFileExtension } from "@/lib/comptabilite/invoice-files"
 import type { ProjectType } from "@/generated/prisma/client"
 import type { ActivityReportId, WorkstreamId } from "@/lib/ids"
 import type { DeliverableExtension } from "@/lib/missions/deliverable-files"
@@ -88,6 +89,13 @@ export function deliverableFileKey(
   extension: DeliverableExtension,
 ): string {
   return `${MISSION_FOLDER}/livrables/${workstreamId}/${token}.${extension}`
+}
+
+// Factures (bucket admin), sur le même principe que les pièces de mission.
+export const ACCOUNTING_FOLDER = "freelance/comptabilite"
+
+export function invoiceFileKey(token: string, extension: InvoiceFileExtension): string {
+  return `${ACCOUNTING_FOLDER}/factures/${token}.${extension}`
 }
 
 // Seules les clés servies sans le cache d'un an s'écrasent : clés fixes (revalidées par ETag) et logos d'entreprise (jamais en cache).

@@ -13,6 +13,7 @@ import {
   seedClientMission,
   seedCompany,
   seedContractDocument,
+  seedInvoice,
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
@@ -291,6 +292,18 @@ describe("deleteMissionPhase", () => {
     const result = await deleteMissionPhase(id)
 
     expect(result).toEqual({ ok: false, error: { code: "has_activity_reports" } })
+    expect(await prisma.missionPhase.count()).toBe(1)
+  })
+
+  it("refuses deleting a phase that carries an invoice", async () => {
+    const { opportunityId, contractorId } = await seedMission()
+    const id = await seedMissionPhase(opportunityId, contractorId)
+    await seedActivityReport(opportunityId, id)
+    await seedInvoice({ opportunityId, phaseId: id, contractorId })
+
+    const result = await deleteMissionPhase(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_invoices" } })
     expect(await prisma.missionPhase.count()).toBe(1)
   })
 

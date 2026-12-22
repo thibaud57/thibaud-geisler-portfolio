@@ -35,6 +35,8 @@ const TABLE_SCHEMAS = {
   WorkstreamLink: "freelance",
   EngagementJournal: "freelance",
   EngagementNote: "freelance",
+  Invoice: "freelance",
+  AccountingRate: "freelance",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -58,3 +60,6 @@ export function truncateStatement(tables: NonEmptyTables): string {
 
 // Racines des tables du suivi de mission : CASCADE vide aussi les phases, CRA, outils, pièces et chantiers qui les référencent.
 export const MISSION_TEST_TABLES: NonEmptyTables = ["Company", "Opportunity", "Person"]
+
+// LegalEntity en plus : sa cascade vide Publisher puis AccountingRate.
+export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [...MISSION_TEST_TABLES, "LegalEntity"]

@@ -5,6 +5,8 @@ import { emptyToNull } from "@/lib/schemas/none-value"
 
 export const NOTES_MAX_LENGTH = 200
 
+export const POSTGRES_INT_MAX = 2147483647
+
 // Un mois compte 31 jours au plus.
 export const MAX_WORKED_DAYS = 31
 
@@ -74,4 +76,41 @@ export function optionalInt(min: number, max: number, message: string) {
       { error: message },
     )
     .transform((value) => (value === "" ? null : Number(value)))
+}
+
+const DAILY_RATE_MESSAGE = `Le taux journalier est un nombre entier d'euros entre 1 et ${POSTGRES_INT_MAX}`
+
+export const dailyRateField = z
+  .string()
+  .trim()
+  .regex(/^\d+$/, { error: DAILY_RATE_MESSAGE })
+  .transform(Number)
+  .refine((rate) => rate > 0 && rate <= POSTGRES_INT_MAX, { error: DAILY_RATE_MESSAGE })
+
+// Décimal simple à virgule ou point : `Number` accepterait « 0x10 » ou « 1e2 ».
+export function twoDecimalsField(message: string) {
+  return z
+    .string()
+    .trim()
+    .regex(/^\d+([.,]\d{1,2})?$/, { error: message })
+    .transform((value) => Number(value.replace(",", ".")))
+}
+
+export function percentBasisPointsField(message: string) {
+  return twoDecimalsField(message)
+    .transform((percent) => Math.round(percent * 100))
+    .refine((basisPoints) => basisPoints <= 10_000, { error: message })
+}
+
+export function optionalPercentBasisPointsField(message: string) {
+  return optionalTextField.pipe(percentBasisPointsField(message).nullable())
+}
+
+export function optionalEuroCentsField(message: string) {
+  return optionalTextField.pipe(
+    twoDecimalsField(message)
+      .transform((euros) => Math.round(euros * 100))
+      .refine((cents) => cents > 0 && cents <= POSTGRES_INT_MAX, { error: message })
+      .nullable(),
+  )
 }

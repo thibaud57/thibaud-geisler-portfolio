@@ -248,6 +248,7 @@ src/
 ├── i18n/                         # Setup next-intl (routing, request, locale-guard, navigation, localize-content)
 ├── lib/
 │   ├── crm/                      # Métier CRM : libellés, vues, rangs, calendriers, statuts déduits, par entité
+│   ├── comptabilite/             # Métier comptabilité : montants, numéro, échéance et statut d'une facture, taux datés
 │   ├── admin/                    # Outillage d'écran admin : routes, liens de vue détail, types des facettes et des
 │   │                             # fiches liées, largeurs communes, recherche, pagination
 │   ├── schemas/                  # Schémas Zod partagés client et serveur
@@ -263,6 +264,8 @@ src/
 │   ├── assets/                   # Service d'un asset : validation de la clé, lecture R2, réponse
 │   ├── assistant/                # Conversations et tours de l'assistant interne : écriture, règlement d'un tour depuis le flux du run
 │   ├── company-logo/             # Récupération du logo d'une entreprise depuis son site (fetch gardé)
+│   ├── comptabilite/             # Logique de domaine des factures (PDF compris) et des taux de la société, sans
+│   │                             # FormData, erreur attendue rendue en DomainResult
 │   ├── crm/                      # Logique de domaine du CRM, sans FormData : une fonction par écriture,
 │   │                             # erreur attendue rendue en DomainResult (result.ts), invalidation des caches par la
 │   │                             # primitive que l'adaptateur lui passe. Appelée par les Server Actions et par les
@@ -391,6 +394,7 @@ Deux familles de cache sur `/api/assets` (cf. [ADR-011](adrs/011-stockage-assets
 | `portfolio-admin` | `freelance/missions/pieces/` | Pièces contractuelles d'une mission, nommées par un jeton aléatoire, jamais servies sans session |
 | `portfolio-admin` | `freelance/missions/cra/<id du CRA>/` | Pièces justificatives d'un compte rendu d'activité, sous l'identifiant du CRA |
 | `portfolio-admin` | `freelance/missions/livrables/<id du chantier>/` | Fichier déposé sur un livrable de chantier, nommé par un jeton aléatoire, un seul par livrable, jamais servi sans session |
+| `portfolio-admin` | `freelance/comptabilite/factures/` | PDF d'une facture, nommé par un jeton aléatoire, jamais servi sans session |
 
 Les deux buckets se partagent sur l'accès en lecture, pas sur l'auteur, l'espace admin écrivant dans les deux : `portfolio-assets` porte ce qu'une route publique sert, `portfolio-admin` ce qui n'est lu qu'authentifié. Le partage reprend celui des schémas de la base ([ADR-018](adrs/018-cloisonnement-donnees.md)) : `public` ↔ `portfolio-assets`, `freelance` ↔ `portfolio-admin/freelance/`, un sous-dossier par domaine ajouté quand le besoin arrive : une clé d'objet dit ainsi à elle seule quel schéma la référence, quel bucket la porte, quelle route la sert et quel token y accède. Le logo d'entreprise fait exception, servi sans session seulement si l'entreprise a un projet publié : celui d'un prospect du CRM reste invisible. Chaque bucket, en juridiction `eu`, a son double `-dev` et son propre token. Un cinquième, `portfolio-backups`, porte les sauvegardes de la base.
 

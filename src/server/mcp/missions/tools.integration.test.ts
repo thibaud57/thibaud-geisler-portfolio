@@ -32,6 +32,7 @@ import {
   seedClientMission,
   seedCompanyId,
   seedContractDocument,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -801,6 +802,19 @@ describe("missions_delete", () => {
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("missions_update")
     expect(textOf(result)).toContain("missions_delete")
+    expect(await prisma.missionPhase.count()).toBe(1)
+  })
+
+  it("names the invoices when a phase cannot be deleted", async () => {
+    const { missionId, phaseId, globexId } = await seedMission()
+    await seedActivityReport(missionId, phaseId)
+    await seedInvoice({ opportunityId: missionId, phaseId, contractorId: globexId })
+
+    const result = await call("missions_delete", deleteArgs("phase", phaseId, "BDC T1"))
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("invoices")
+    expect(textOf(result)).not.toContain("reports")
     expect(await prisma.missionPhase.count()).toBe(1)
   })
 

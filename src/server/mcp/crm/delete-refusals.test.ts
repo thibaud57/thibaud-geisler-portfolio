@@ -111,6 +111,7 @@ describe("companyLinksRefusal", () => {
       projects: [],
       contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
       phases: [{ id: "ph1", label: "BDC T1" }],
+      invoices: [],
     })
 
     expect(refusal).toContain('1 mission phase ("BDC T1" (ph1))')
@@ -120,6 +121,20 @@ describe("companyLinksRefusal", () => {
     expect(refusal).toContain("from the admin")
   })
 
+  it("sends the owner to the admin for the invoices, whose contractor is fixed", () => {
+    const refusal = companyLinksRefusal({
+      persons: [],
+      opportunities: [],
+      projects: [],
+      contractDocuments: [],
+      phases: [],
+      invoices: [{ id: "i1", number: "F202701-1" }],
+    })
+
+    expect(refusal).toContain("1 invoice (F202701-1 (i1))")
+    expect(refusal).toContain("delete these invoices in the admin first")
+  })
+
   it("does not refuse a company nothing holds", () => {
     const refusal = companyLinksRefusal({
       persons: [],
@@ -127,6 +142,7 @@ describe("companyLinksRefusal", () => {
       projects: [],
       contractDocuments: [],
       phases: [],
+      invoices: [],
     })
 
     expect(refusal).toBeNull()
