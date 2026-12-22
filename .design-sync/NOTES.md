@@ -131,6 +131,17 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Kanban à colonnes égales (envoyé le 2026-12-22)** : système et maquette, sur décision du propriétaire, avec
+  son code (`StatusBoard.tsx`, 2.17.1).
+  - **Système** (version 45) : `Kanban`, colonnes de même largeur qui se partagent le tableau dès 80rem d'écran,
+    13.5rem avec défilement en dessous ; marges resserrées, compteur à droite sans poignée. L'app décide sur la
+    largeur du tableau (`@container`, 60rem), le miroir sur celle de l'écran : un conteneur capterait le fantôme
+    `fixed` du glisser.
+  - **Maquette** (version 34) : tableaux des chantiers, de Dev et de LinkedIn bornés à l'écran moins 256 px, cartes
+    défilant dans leur colonne, plus de poignée de colonne.
+  - **Contrôle** : largeurs mesurées de 390 à 1920 px, aucun débordement dès 1280 px ; fichiers relus en ligne
+    identiques à la copie locale.
+
 - **Écrans de Dev et listes communes (envoyé le 2026-12-22)** : système et maquette, à la demande du
   propriétaire, avant les specs de la Feature 9 du `docs/BRAINSTORM.md`.
   - **Système** (version 43) : `sections` sur `DataTable` et `icon` sur `FactCard`, au contrat de
