@@ -131,6 +131,19 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Écrans comptables (envoyé le 2026-12-22)** : système et maquette, à la demande du propriétaire, sur
+  les arbitrages de `docs/DESIGN.md` et les specs 02 et 04 de `domaine-freelance-comptabilite`.
+  - **Système** (version 44) : `DataTable` gagne `footer` (pied de totaux sur la liste filtrée) et
+    `rowAriaLabel`, au contrat de la spec 02 ; bloc du bundle recompilé.
+  - **Maquette** (version 33) : Facturation et Déclarations sur `DataTable` à `sections` et `footer`,
+    indicateurs en `FactCard`, statut des déclarations à glyphe teinté, factures liées en `BadgeList`,
+    ni colonne ni switch ACRE ; glyphe `file-plus` ajouté, `_ds_src/` recompilé. Restent à l'ancien
+    dessin : les autres champs des formulaires de facture et de déclaration, les lignes « Franchise en
+    base » de la TVA, la ligne de groupe d'Investissement.
+  - **Contrôle** : écrans capturés avant et après à 1440 et 390 px, sans erreur console ; Tags et
+    Audits identiques au pixel.
+  - **Envoi** : fichiers relus en ligne identiques à la copie locale.
+
 - **Écrans de Dev et listes communes (envoyé le 2026-12-22)** : système et maquette, à la demande du
   propriétaire, avant les specs de la Feature 9 du `docs/BRAINSTORM.md`.
   - **Système** (version 43) : `sections` sur `DataTable` et `icon` sur `FactCard`, au contrat de
