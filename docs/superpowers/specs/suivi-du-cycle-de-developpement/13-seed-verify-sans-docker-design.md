@@ -39,8 +39,8 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 
 **Base et port par worktree**
 - **À modifier** : `Justfile` (isolation ; `db`, `dev`, `dev-login`, `verify` ; nouvelles recettes `db-fresh`, `db-drop`, `db-sql`)
-- **À créer** : `scripts/run-database.ts` (crée ou retire la base d'un worktree), `scripts/db-sql.ts` (exécute le SQL reçu sur l'entrée standard)
-- **À modifier** : `src/testing/test-database.ts`, `test-database.test.ts` (nom de la base d'un worktree et sa garde)
+- **À créer** : `scripts/run-database.ts` (rend l'adresse de la base et le port d'un worktree, crée ou retire la base), `scripts/db-sql.ts` (exécute le SQL reçu sur l'entrée standard)
+- **À modifier** : `src/testing/test-database.ts`, `test-database.test.ts` (base et port d'un worktree, garde)
 - **À modifier** : le fichier d'exemple des variables (`CHECKOUT_ISOLATION`)
 
 **Seed**
@@ -49,13 +49,13 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 - **À créer** : `src/testing/seed.integration.test.ts`
 
 **Recette et docs**
-- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/setup-ops/SKILL.md`, `docs/PRODUCTION.md` (variable)
+- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_common.mjs`, `run_all.mjs`, `.claude/skills/setup-ops/SKILL.md`, `.claude/skills/infra-ops/SKILL.md`, `docs/PRODUCTION.md` (variable)
 - **À modifier** (`agent-os`) : `docs/PRODUCTION.md` (§ Checklist Intégration des dépôts pilotés)
 
 ## Architecture approach
 
 - **Pourquoi une base par worktree** : le worker mène deux sessions à la fois. Sur une base commune, la migration d'une branche casserait l'app de l'autre et leurs données de test se mêleraient. Les tests ont déjà une base par checkout, sur le même serveur : même mécanisme, même nom dérivé du chemin
-- **`CHECKOUT_ISOLATION=true`**, posée dans les seules variables du worker : le nom de la base, le port et les adresses de l'app se dérivent du worktree. Sans elle, donc sur le poste et en CI, rien ne change
+- **`CHECKOUT_ISOLATION=true`**, posée dans les seules variables du worker : le nom de la base, le port et les adresses de l'app se dérivent du worktree, par les mêmes fonctions TypeScript pour le Justfile et les scripts. Sans elle, donc sur le poste et en CI, rien ne change
 - **Commandes**, toutes sans Docker sous isolation :
 
 | Recette | Effet |
@@ -77,6 +77,7 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 - **Seed tenu à jour** : un test le joue sur une base vide et échoue si un modèle du schéma reste sans donnée, sauf exemption écrite avec sa raison (fichiers du stockage, sessions de connexion, etc.)
 - **Stockage partagé** : le bucket de dev n'est pas isolé. Le scénario qui remplace le CV sur sa clé fixe ne se joue donc pas sous isolation, les autres écrivent sous le préfixe de leur passage
 - **Recette `/verify`** : une section « Sans Docker » dit quoi lancer dans le worker. `just db-sql` remplace `docker exec` et `psql`, l'adresse annoncée par `just dev` remplace `localhost:3000`. L'image de production ne se construit pas dans le worker : une montée de dépendance s'y vérifie sur `just build` et le serveur qu'il produit, le rapport dit que l'image reste à jouer sur le poste
+- **Navigateur du worker** : son image installe le Chromium d'une autre version de `playwright-core` que celle du dépôt. Un scénario joué dans `worker-dev` avant le run réel tranche : il passe, ou bien `agent-os` installe aussi la révision du dépôt, ou bien les scénarios passent `executablePath`
 
 ## Acceptance criteria
 
@@ -113,6 +114,7 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
   - nom stable pour un worktree, distinct pour deux
   - déjà dérivé, il ne se dérive pas deux fois
   - garde : base de dev, base de test et base de production refusées
+  - port propre au worktree, entre 3100 et 3599
 
 ### Integration
 - `src/testing/seed.integration.test.ts` :
@@ -122,7 +124,7 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 
 ## Edge cases
 
-- **Session tuée avant `just db-drop`** : sa base reste sur le serveur de test, sous un nom reconnaissable ; `agent-os` purge déjà les bases orphelines à la main (sa Checklist)
+- **Session tuée avant `just db-drop`** : sa base reste sur le serveur de test, sous un nom reconnaissable, à purger à la main (item ouvert de la Checklist d'`agent-os`)
 - **Port dérivé déjà pris** : `just dev` échoue en le nommant, `PORT` posé à la main l'emporte
 - **Seed joué un 31 ou en fin d'année** : dates calculées, jamais écrites en dur
 

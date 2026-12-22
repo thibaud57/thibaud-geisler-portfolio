@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "07-webhook-pull-request-design.md", "08-audits-depots-design.md", "10-createur-specs-lancement-design.md", "11-createur-specs-session-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "07-webhook-pull-request-design.md", "08-audits-depots-design.md", "10-createur-specs-lancement-design.md", "11-createur-specs-session-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,6 +25,7 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : liste et page d'un projet, dépôt, fiches rattachées
+- `03-cartes-donnees-mcp-design.md` (statut: approved) : cartes, leur statut et leur référence
 - `04-ecran-kanban-design.md` (statut: approved) : board, fiche et formulaire d'une carte
 - `05-runs-de-carte-design.md` (statut: approved) : état du run d'une carte
 - `07-webhook-pull-request-design.md` (statut: approved) : merge d'une pull request
@@ -42,9 +43,9 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 
 **`agent-os`**
 - **À créer** : `src/agent_os/domain/repo_specs.py` (statut, titre et chemins d'une spec), `src/agent_os/git/specs.py` (lecture du dossier de specs sur `develop`)
-- **À modifier** : `src/agent_os/domain/produced_specs.py` (titre et chemins partagés), `src/agent_os/wire/repos.py` (`RepoSpecOut`), `src/agent_os/api/repos.py` (`GET /repos/{owner}/{name}/specs`)
-- **À créer** : `tests/domain/test_repo_specs.py`, `tests/git/test_specs.py` ; **à modifier** : `tests/api/test_repos.py`
-- **À modifier** : `docs/ARCHITECTURE.md` (route)
+- **À modifier** : `src/agent_os/domain/produced_specs.py` (lecture d'une spec rendue publique), `src/agent_os/git/installation.py` (erreurs GraphQL), `src/agent_os/wire/repos.py` (`RepoSpecOut`), `src/agent_os/api/repos.py` (`GET /repos/{owner}/{name}/specs`)
+- **À créer** : `tests/domain/test_repo_specs.py`, `tests/git/test_specs.py` ; **à modifier** : `tests/api/test_repos.py`, `tests/api/test_auth.py` (409 et 503 documentés), `tests/git/test_installation.py`, `tests/helpers/github.py` (`POST /graphql`)
+- **À modifier** : `docs/ARCHITECTURE.md` (route), `docs/knowledges/githubkit.md`, `.claude/rules/githubkit/errors.md` (GraphQL)
 
 **Lecture et règles**
 - **À modifier** : `src/server/agent-os/openapi.json` (contrat resynchronisé), `src/server/agent-os/client.ts`, `client.test.ts` (`listRepoSpecs`)
@@ -56,7 +57,7 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 **Écrans**
 - **À créer** : `src/components/features/admin/dev/projects/` : `ProjectFacts.tsx`, `FeaturesCard.tsx`, `feature-columns.tsx`, `feature-detail.tsx`, `ProjectCardsCard.tsx`, `PhaseRings.tsx`
 - **À modifier** : `DevProjectLinksCard.tsx`, `DevProjectsTable.tsx`, `dev-project-table-widths.ts` (même dossier)
-- **À modifier** : `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardFormDialog.tsx`, `src/components/features/admin/dev/specs/NewSpecSessionDialog.tsx` (projet et feature déjà choisis)
+- **À modifier** : `src/components/features/admin/dev/cards/DevCardFormDialog.tsx`, `src/components/features/admin/dev/specs/NewSpecSessionDialog.tsx` (projet et feature déjà choisis)
 - **À modifier** : `src/components/features/admin/dev/specs/SpecSessionsTable.tsx`, `src/components/features/admin/dev/audits/AuditsTable.tsx` (liste ouverte sur un projet)
 - **À modifier** : `src/app/admin/(protected)/dev/projets/page.tsx`, `[id]/page.tsx`, `[id]/loading.tsx`, `src/app/admin/(protected)/dev/specs/page.tsx`, `src/app/admin/(protected)/dev/audits/page.tsx`, `src/lib/admin/routes.ts`
 
@@ -65,7 +66,7 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 
 ## Architecture approach
 
-- **`GET /repos/{owner}/{name}/specs` d'`agent-os`** : les specs de `docs/superpowers/specs/` sur `develop`, chacune avec sa feature (nom du dossier), son numéro, son slug, son titre, son statut, le chemin de sa spec et celui de son plan s'il existe. Une seule requête à GitHub pour tout le dossier. Une spec illisible est rendue avec son statut vide, jamais perdue. Sans dossier de specs, liste vide
+- **`GET /repos/{owner}/{name}/specs` d'`agent-os`** : les specs de `docs/superpowers/specs/` sur `develop`, chacune avec sa feature (nom du dossier), son numéro, son slug, son titre, son statut, le chemin de sa spec et celui de son plan s'il existe. Une seule requête GraphQL à GitHub pour tout le dossier, dont les erreurs rendent 503 comme celles de l'API REST. La lecture d'une spec est celle des specs produites par une session, plus le statut. Une spec illisible est rendue avec son statut vide, jamais perdue. Sans dossier de specs, liste vide
 - **Contrat et déploiement** comme au 01 : `agent-os` d'abord, copie du contrat refaite sur le tag de sa release, `agent-os` déployé avant l'app
 - **Rien n'est stocké** : le dépôt fait foi. L'app garde la lecture en cache une heure (`.claude/rules/nextjs/rendering-caching.md`), un merge reçu par le webhook la rend périmée tout de suite. Un échec ne se met jamais en cache
 - **État d'un sub-project** :
@@ -81,12 +82,12 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 - **Rattachement** par le slug de la feature, qui nomme son dossier de specs. Un dossier sans feature à son nom rejoint le groupe « Specs sans feature », pour que rien ne disparaisse
 - **Page d'un projet**, entre sa barre et ses deux colonnes (`children` de `DevProjectEditor`), dans cet ordre :
   - **Faits** : Features (« MVP · 2 sur 3 livrées », Post-MVP dessous), En cours (feature et ses sub-projects livrés), Kanban (cartes ouvertes, puis runs qui attendent une réponse), Dernier audit (date, constats ouverts) ;
-  - **Features** : groupées par phase, chacune avec son compteur, colonnes de la maquette. Le détail d'une feature liste ses sub-projects : état, carte, spec, plan ;
-  - **Kanban** : sur le modèle de la card Chantiers, bascule Table et Board. Le board réemploie celui du Kanban général sans le nom du projet, sa période de 30 jours sur « Fait » comprise ;
+  - **Features** : groupées par phase, chacune avec son compteur, colonnes de la maquette. Le détail d'une feature liste ses sub-projects : état, carte, spec, plan. Il reste hors de l'adresse et n'est pas publié à l'assistant, une feature n'étant pas une fiche de la base ;
+  - **Kanban** : sur le modèle de la card Chantiers, avec sa barre et sa bascule Table et Board. Il réemploie les colonnes de la table et du board du Kanban général, sans le nom du projet sur les cartes, avec la période de 30 jours sur « Fait ». La fiche d'une carte s'ouvre hors de l'adresse ;
   - **Journal** et champs, inchangés, puis **Fiches rattachées**, où s'ajoutent « Specs & docs » et « Audits » avec leurs comptes. Ils ouvrent la liste filtrée sur le projet. Rien de ces cards n'entre dans le formulaire de la page : déplacer une carte n'enregistre pas le journal, ni l'inverse
 - **Projet sans dépôt** : ni Features ni faits, son Kanban et son journal seulement
 - **« Découper une feature »** ouvre « Nouvelle session » sur place, projet et feature déjà choisis : la feature ouverte, sinon la première « À cadrer ». Après le lancement, la page de la session s'ouvre
-- **Liste des projets** : colonnes Features (deux anneaux, MVP puis Post-MVP), En cours et Cartes (ouvertes). Tri par défaut inchangé
+- **Liste des projets** : colonnes Features (deux anneaux, MVP puis Post-MVP), En cours et Cartes (ouvertes). Une phase sans feature n'a pas d'anneau, un projet sans aucune phase une cellule vide. Tri par défaut inchangé
 - **`agent-os` injoignable** : la page et la liste s'affichent sans les features (« Features indisponibles pour le moment. »), tout le reste est là
 
 ## Acceptance criteria
@@ -130,15 +131,18 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
   - statut lu avec ou sans guillemets, inconnu ou absent rendu vide
   - plan rattaché quand il existe
 - `tests/git/test_specs.py`, `tests/api/test_repos.py` (`agent-os`) :
-  - dossier absent : liste vide ; GitHub injoignable : 503 ; dépôt non piloté : 409
+  - dossier absent : liste vide ; GitHub injoignable ou erreur GraphQL : 503 ; dépôt non piloté : 409
+- `tests/git/test_installation.py`, `tests/api/test_auth.py` (`agent-os`) :
+  - une erreur GraphQL se traduit comme une indisponibilité de GitHub ; 409 et 503 de la route documentés au contrat
 - `src/lib/dev/features.test.ts` :
   - les tableaux d'état d'un sub-project et d'une feature
   - specs archivées non comptées, feature aux specs toutes archivées « À cadrer »
   - dossier sans feature mis à part
   - prochain sub-project : celui en cours, sinon le premier à faire
+  - une phase sans feature n'est pas comptée
 - `src/server/dev/repo-features.test.ts` :
   - dépôt sans BRAINSTORM : specs seules
-  - échec rendu comme indisponible, jamais gardé
+  - dépôt archivé ou injoignable rendu comme indisponible
 - `src/app/api/webhooks/github/route.test.ts` : un merge sans carte rafraîchit quand même le dépôt
 
 ## Edge cases

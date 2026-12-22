@@ -41,7 +41,7 @@ Aucune : ce sub-project est autoporté.
 
 **`agent-os`**
 - **À modifier** : `src/agent_os/git/piloted.py` (dépôts de l'App, archivés compris), `src/agent_os/wire/repos.py` (`RepoOut`), `src/agent_os/api/repos.py` (`GET /repos`)
-- **À modifier** : `tests/git/test_piloted.py`, `tests/api/test_repos.py`
+- **À modifier** : `tests/git/test_piloted.py`, `tests/api/test_repos.py`, `tests/api/test_auth.py` (503 documenté)
 - **À modifier** : `docs/ARCHITECTURE.md` (route)
 
 **Données et domaine**
@@ -54,7 +54,7 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/server/dev/dev-projects.ts` (création, modification, remplacement d'une section, suppression), `src/server/dev/repos.ts` (dépôts de la GitHub App, dépôt choisi ramené à son nom exact)
 - **À modifier** : `src/server/agent-os/openapi.json` (contrat resynchronisé), `src/server/agent-os/client.ts`, `src/server/agent-os/client.test.ts` (`listRepos`)
 - **À modifier** : `src/server/record-version.ts` (`DevProject` parmi les tables verrouillables)
-- **À créer** : `src/server/queries/dev-projects.ts` (liste, fiche, projets actifs du menu, projets publics proposés, lectures de l'outil)
+- **À créer** : `src/server/queries/dev-projects.ts` (liste, fiche, projets actifs du menu, projets publics proposés, lectures de l'outil), `src/server/queries/public-project-link.ts` (projet public lié, partagé avec l'Historique)
 - **À créer** : `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`
 
 **Composants partagés**, rendu des écrans existants inchangé
@@ -63,7 +63,7 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/components/features/admin/display/GlyphTile.tsx` (vignette à glyphe, aux tailles et bordures de `CompanyLogoTile`)
 - **À modifier** : `src/components/features/admin/display/CompanyLogoTile.tsx` (tailles partagées avec `GlyphTile`), `src/components/features/admin/display/CompanyPageHeader.tsx` (`CompanyHeading` et `CompanyPageHeader` les composent)
 - **À modifier** : `src/lib/admin/related-links.ts`, `src/components/features/admin/detail/RelatedLinkRow.tsx` (lien externe, ouvert dans un nouvel onglet)
-- **À modifier** : `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/components/features/admin/engagements/EngagementsTable.tsx`, `src/server/queries/engagements.ts` (imports de `journal.ts`)
+- **À modifier** : `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/components/features/admin/engagements/EngagementsTable.tsx`, `src/server/queries/engagements.ts` (imports de `journal.ts` et de `public-project-link.ts`)
 
 **Écrans**
 - **À modifier** : `src/lib/admin/routes.ts` (`ADMIN_DEV_PROJECTS_PATH`, `ADMIN_DEV_PROJECT_NEW_PATH`, `devProjectPagePath`), `src/lib/admin/toasts.ts` (`DEV_PROJECT_GONE_TOAST`)
@@ -82,9 +82,9 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `.claude/skills/verify/scripts/projets-dev.mjs`, `.claude/skills/verify/scripts/_agent-os.mjs` (faux `agent-os`, commun aux sub-projects suivants) ; **à modifier** : `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/verify/SKILL.md`
 
 **Docs**
-- **À modifier** : `docs/adrs/018-cloisonnement-donnees.md`, `docs/ARCHITECTURE.md` (schéma `dev_tracking`, propriété du portfolio), `docs/VERSIONS.md`, `.claude/rules/prisma/schema-migrations.md` (liste des schémas du `datasource`)
+- **À modifier** : `docs/ARCHITECTURE.md` (schéma `dev_tracking`, propriété du portfolio), `docs/VERSIONS.md`, `.claude/rules/prisma/schema-migrations.md` (liste des schémas du `datasource`)
 - **À modifier** : `docs/DESIGN.md` (glyphes du statut d'un projet, `RecordPageHeader`, `GlyphTile`, lien externe d'une fiche rattachée), `.claude/rules/shadcn-ui/admin.md` (sous-menu : « Tous » en tête quand les autres sous-entrées sont des fiches)
-- **À modifier** : `docs/PRODUCTION.md` (smoke tests : domaine `dev`)
+- **À modifier** : `docs/PRODUCTION.md` (domaine `dev` dans les smoke tests et dans la rotation des clés d'API)
 
 ## Architecture approach
 
@@ -94,7 +94,7 @@ Aucune : ce sub-project est autoporté.
 - **Modèle** (`.claude/rules/prisma/data-modeling.md`) :
   - `DevProject` : `name`, `description`, `status` (`CONCEPTION` par défaut, `ACTIF`, `EN_PAUSE`, `ARCHIVE`), `repo` (`propriétaire/nom`, facultatif, unique), `details` (bilan markdown, facultatif), horodatages, index sur `status`
   - `DevProjectPublicProject` : lien vers un projet du portfolio, `projectId` en clé primaire (un projet public n'a qu'un projet de développement), `devProjectId` indexé, `onDelete: Cascade` des deux côtés. Une table à part et non une colonne de `Project` : écrire le lien changerait `Project.updatedAt`, donc la date du `sitemap.xml` et la version du formulaire du projet public
-- **Saisie** (`.claude/rules/zod/schemas.md`) : `name` obligatoire, 60 caractères au plus (il s'affiche dans le menu) ; `description` obligatoire, une ligne de 160 caractères au plus ; `repo` vidé en `null` ; `publicProjectIds` sans doublon
+- **Saisie** (`.claude/rules/zod/schemas.md`) : `name` obligatoire, 60 caractères au plus (il s'affiche dans le menu) ; `description` obligatoire, une ligne de 160 caractères au plus ; `repo` vidé en `null`, l'option « Aucun dépôt » du combobox comprise (il envoie sa sentinelle, pas une chaîne vide) ; `publicProjectIds` sans doublon
 - **Écritures** (`src/server/dev/dev-projects.ts`, `DomainResult`, `.claude/rules/prisma/locking.md`) : transaction qui verrouille la ligne, contrôle de version du formulaire (`checkRowVersion`), liens remplacés en bloc. Toute modification écrit la ligne du projet, liens seuls compris, pour que sa version change. Un dépôt nouveau ou changé doit figurer dans la liste de la GitHub App, comparée sans la casse. Il s'enregistre sous son nom exact ; un dépôt inchangé ne la relit pas. Refus : `not_found`, `stale`, `repo_not_in_app`, `repos_unavailable`, `repo_taken`, `public_project_not_found`, `public_project_client` (projet public de type `CLIENT`), `public_project_taken` (déjà rattaché à un autre projet)
 - **Bilan** : champ `details` à gabarit, même mécanisme que le journal d'une expérience (`resolveDetailsSection`, `DetailsCard`). Titres « 🛠️ Technique », « 💬 Ressenti », « 🎙️ Pitch ». Un projet naît avec le gabarit ; un bilan vidé est stocké nul et rouvre sur lui. État « Rempli » par `journalState`
 - **Écrans** (`.claude/rules/nextjs/data-fetching.md`, `.claude/rules/nextjs/server-actions-security.md`) : chaque page et chaque action gardées par `getCurrentUser()`. Les écrans du groupe Dev vivent sous `/admin/dev/` : `/admin/projets` est déjà la liste des projets publics
@@ -104,7 +104,7 @@ Aucune : ce sub-project est autoporté.
     - à droite, card **Projet** sur deux colonnes, reliée au formulaire par `form` : Nom, Statut (`EnumSelectItems`), Description en pleine largeur, Dépôt (`SingleSelectCombobox` : « Aucun dépôt », puis les dépôts de la GitHub App sans projet et celui du projet, « archivé » en second texte), Projets publics (`MultiSelectCombobox`, projets de type `PERSONAL` libres, plus ceux déjà liés à celui-ci quel que soit leur type) ;
     - **Fiches rattachées** dessous (`RelatedLinksCard`) : chaque projet public avec son statut de publication, puis, avec un dépôt, le dépôt et son dossier `docs` sur GitHub (`/tree/HEAD/docs`, la branche par défaut variant d'un dépôt à l'autre)
   - **Création** (`FormPage`) : les mêmes cards Journal et Projet, sans fiches rattachées
-  - **Liste des dépôts indisponible** : le dépôt se lit sans se changer (`ReadOnlyField`) et ne part pas avec le formulaire. Un champ absent reste inchangé
+  - **Liste des dépôts indisponible** : le dépôt se lit sans se changer (`ReadOnlyField`) et ne part pas avec le formulaire. Un dépôt absent reste inchangé. Les projets publics, eux, se lisent toujours : une sélection vide n'envoie rien et retire tous les liens
   - **Suppression** : `ConfirmDeleteDialog` depuis la liste, « Son journal est supprimé avec lui. »
 - **Menu** : « Projets » en tête du groupe Dev. Sous-entrées « Tous » puis un projet par projet actif, par nom, lues par le layout comme les clients actifs du groupe « Suivi mission » ; libellé sur une ligne, tronqué. Une écriture revalide le layout (`revalidateAdminPages`)
 - **Libellés** (« un même mot pour une même donnée ») : `DEV_PROJECT_FIELD_LABELS` sert la liste, la page et le formulaire
@@ -170,15 +170,18 @@ Aucune : ce sub-project est autoporté.
 
 ### Unit
 - `src/lib/dev/dev-projects.test.ts` : la liste range par statut (Actif, Conception, En pause, Archivé) puis par nom
-- `src/lib/schemas/dev-project.test.ts` : un projet public en double est refusé
+- `src/lib/schemas/dev-project.test.ts` : un projet public en double est refusé, l'option « Aucun dépôt » se lit comme aucun dépôt
 - `src/config/admin-nav-items.test.ts` : « Projets » du groupe Dev liste « Tous » puis les projets actifs ; sans projet actif, « Tous » seul
 - `src/lib/admin/page-title.test.ts` : la liste et la page d'un projet de Dev rendent « Projets »
-- `src/server/actions/dev-projects.test.ts` : `repo_taken` et `public_project_taken` rendent l'erreur de leur champ sans perdre la saisie
+- `src/server/actions/dev-projects.test.ts` :
+  - `repo_taken` et `public_project_taken` rendent l'erreur de leur champ sans perdre la saisie
+  - un formulaire sans projet public retire tous les liens
 
 ### Integration
 - `agent-os` (pytest) :
   - `tests/git/test_piloted.py` : un dépôt archivé est listé sans être piloté, les dépôts de configuration n'y sont pas
-  - `tests/api/test_repos.py` : la route rend les dépôts triés, 503 quand GitHub ne répond pas
+  - `tests/api/test_repos.py` : la route rend les dépôts triés, 401 sans token de service, 503 quand GitHub ne répond pas
+  - `tests/api/test_auth.py` : le 503 de la route est documenté au contrat
 - `src/server/dev/dev-projects.integration.test.ts` :
   - crée un projet au gabarit et ses liens
   - refuse un dépôt absent de la GitHub App, enregistre un dépôt sous son nom exact quelle que soit la casse reçue
@@ -208,7 +211,7 @@ Aucune : ce sub-project est autoporté.
 ### Décision : où vit la donnée
 
 **Options envisagées :**
-- **A. Nouveau schéma `dev_tracking`** : un domaine, un propriétaire, jointures permises avec `public` ; une ligne de plus à ADR-018
+- **A. Nouveau schéma `dev_tracking`** : un domaine, un propriétaire, jointures permises avec `public`
 - **B. Schéma `dev`** : le nom attendu, mais il appartient à `agent-os`, qui le migre par Alembic
 - **C. Schéma `public`** : rien à créer, mais un journal privé rangé avec les modèles de la vitrine
 

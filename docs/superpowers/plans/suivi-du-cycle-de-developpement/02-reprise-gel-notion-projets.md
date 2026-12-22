@@ -18,7 +18,7 @@
 - **Texte repris mot pour mot** ; transformations permises : celles de la spec, rien d'autre.
 - **Titres du journal** : `# 🛠️ Technique`, `# 💬 Ressenti`, `# 🎙️ Pitch` ; sous Technique `## Stack`, `## Réalisations`, `## Impact`.
 - **Aucun enregistrement par l'écran** d'un projet repris avant sa relecture par empreinte.
-- **Toolkit** : dans son propre worktree, depuis sa branche principale à jour ; skills par `skill-creator`, commandes par `command-creator`, exemples fictifs.
+- **Toolkit** : branche `feat/projets-app` depuis `main` à jour, dans son propre worktree ; skills par `skill-creator`, commandes par `command-creator`, exemples fictifs.
 
 ## Review Focus
 
@@ -65,12 +65,13 @@ Un agent en lecture seule par projet, trois au plus à la fois ; chacun reçoit 
 
 ### Task 6 : toolkit sur l'app
 
-- [ ] **Step 1 : `projets-doc`** : un projet perso est l'entité `dev-project` : sections du journal et leur contenu, règle « une seule place » avec les docs du dépôt, étude de cas déclinée des deux ; template et exemple réécrits, `references/projets-perso.json`, propriétés et valeurs Notion retirés ; base annotée gelée, comme celle des projets clients.
-- [ ] **Step 2 : commandes LinkedIn** : `linkedin-post.md` et `linkedin-scout.md` : constante de la base retirée, matière lue par `dev_query` puis `dev_fetch` sur les projets qui recoupent le sujet, en lecture seule ; `allowed-tools` alignés ; serveur `dev` absent : le dire et poursuivre sans cette matière, jamais par Notion.
-- [ ] **Step 3 : `linkedin-doc`** : relation « Projet lié » réservée aux posts passés, dans `SKILL.md` et `references/posts-linkedin.json`, à l'image de « Projet client lié ».
-- [ ] **Step 4 : `CLAUDE.md` et `index.yaml`** : lien « Projets perso » vers l'app, ligne du skill `projets-doc`, base « Gelée le <date>, lecture seule ».
-- [ ] **Step 5 : contrôler** : recherche de l'identifiant de la base dans le toolkit. Expected: seulement `index.yaml` et `posts-linkedin.json` (posts passés). `/linkedin-post` lancé sur un sujet tiré d'un projet jusqu'à la collecte de matière : `dev_fetch` appelé, aucune requête sur la base.
-- [ ] **Step 6 : intégrer** : commit et PR du toolkit sur accord du propriétaire.
+- [ ] **Step 0 : arbre propre** : `git -C <toolkit> status --short` ne rend rien, sinon STOP (point de reprise propriétaire) ; puis branche et worktree.
+- [ ] **Step 1 : `projets-doc`** : un projet perso est l'entité `dev-project` : sections du journal et leur contenu, règle « une seule place » avec les docs du dépôt, étude de cas déclinée des deux ; base annotée gelée, comme celle des projets clients. À réécrire : template et exemple ; dans `SKILL.md`, `description` et intro, « Emplacement Notion » et structure de la fiche, « Choix du livrable », « Fichiers de référence », « Constantes » (les deux identifiants et la page parente), « Icône de page », « Valeurs des selects », « Cohérence DB vs contenu », « Cycle de vie » (statuts de l'app : Conception, Actif, En pause, Archivé), « Déterminer le type de livrable » ; « Évolutions prévues » de l'étude de cas perso, tirées de la BRAINSTORM du dépôt et de la fiche. `references/projets-perso.json` retiré. `paths` de `.claude/rules/ecritures-app.md` += `.claude/skills/projets-doc/SKILL.md`, que `projets-doc` cite avant tout `dev_*` qui écrit.
+- [ ] **Step 2 : commandes LinkedIn** : `linkedin-post.md` et `linkedin-scout.md` : constante de la base retirée ; matière cherchée par `dev_search` (sujet) ou `dev_query` (statut seul) puis lue par `dev_fetch`, en lecture seule ; les commandes n'écrivent plus `Projet lié` : le projet se cite dans le corps de la row (ligne `Matière` de la `💡 Note d'idée`), comme un projet client ; `matiere` porte son nom ; `allowed-tools` : `mcp__dev__dev_search`, `mcp__dev__dev_query`, `mcp__dev__dev_fetch` ; serveur `dev` absent : le dire et poursuivre sans cette matière, jamais par Notion.
+- [ ] **Step 3 : `linkedin-doc`** : relation « Projet lié » réservée aux posts passés, dans `SKILL.md` et `references/posts-linkedin.json`, à l'image de « Projet client lié » ; `EXAMPLE_POST_RETEX.md` et `EXAMPLE_POST_CARROUSEL.md` alignés.
+- [ ] **Step 4 : `CLAUDE.md` et `index.yaml`** : intro (outils `dev_*`), standard « Notion-first hors CRM et suivi de mission » (les projets perso s'écrivent aussi dans l'app), lien « Projets perso » vers l'app, ligne du skill `projets-doc` ; page miroir Notion de `CLAUDE.md` alignée, sur accord ; base « Gelée le <date>, lecture seule ».
+- [ ] **Step 5 : contrôler** : `git grep` des deux identifiants de la base, lus dans l'inventaire du toolkit. Expected: seulement `index.yaml` et `posts-linkedin.json` (posts passés). `/linkedin-post` lancé sur un sujet tiré d'un projet jusqu'à la collecte de matière : `dev_fetch` appelé, aucune requête sur la base.
+- [ ] **Step 6 : intégrer** : commit et PR du toolkit vers `main` sur accord du propriétaire.
 
 ### Task 7 : clôture
 

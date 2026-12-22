@@ -44,17 +44,17 @@
   - `src/lib/schemas/dev-card.ts` : `DEV_CARD_TITLE_MAX_LENGTH`, `devCardInputSchema`, `DevCardInput = { projectId: DevProjectId; title: string; type: DevCardType; priority: DevCardPriority; status: DevCardStatus; subproject: string | null; sentryIssue: string | null; notes: string | null }` ;
   - `seedDevCard(data: { projectId: string } & Partial<Prisma.DevCardUncheckedCreateInput>)`.
 
-- [ ] **Step 1 : tests** : `it("sorts cards by priority, then by latest change")` ; `it.each(["C-22", "c-22", " 22 "])("reads the card number of %s")` rend 22 ; `it.each(["C-22a", "alertes", ""])("reads no card number in %s")` rend `null` ; `it("splits a sub-project reference into its feature, number and paths")` sur `alertes/01-schema` ; `it.each(["alertes", "alertes/schema", "Alertes/01-schema", "docs/superpowers/plans/alertes/01-schema.md"])("refuses the sub-project %s")` ; `it("accepts a Sentry short id")` (`ACME-WEB-16`) ; `it.each(["acme-web-16", "https://acme.sentry.io/issues/16"])("refuses the Sentry issue %s")` ; `it("turns empty references into null")`.
+- [ ] **Step 1 : tests** : `it("sorts cards by priority, then by latest change")` ; `it.each(["C-22", "c-22", " 22 "])("reads the card number of %s")` rend 22 ; `it.each(["C-22a", "alertes", ""])("reads no card number in %s")` rend `null` ; `it("splits a sub-project reference into its feature, number and paths")` sur `alertes/01-schema` ; `it.each(["alertes", "alertes/schema", "Alertes/01-schema", "docs/superpowers/plans/alertes/01-schema.md"])("refuses the sub-project %s")` ; `it("accepts a Sentry short id")` (`ACME-WEB-16`) ; `it.each(["acme-web-16", "https://acme.sentry.io/issues/16"])("refuses the Sentry issue %s")` ; `it("turns empty references into null")` ; `it("brings a title back to one line")` ; `it("accepts notes longer than 200 characters")`.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/lib/dev src/lib/schemas/dev-card.test.ts`. Expected: FAIL.
 - [ ] **Step 3 : modèle** : `pnpm prisma migrate dev --create-only --name dev_cards` ; relire le SQL (`RESTRICT` vers `DevProject`, unicité `(projectId, subproject)`, séquence sur `number`) ; `just db-migrate dev_cards`. Seed : cinq cartes, une par statut, réparties sur les deux projets, dont une avec sub-project et une avec issue Sentry.
-- [ ] **Step 4 : règles et schéma** : champs facultatifs par les briques de `src/lib/schemas/fields.ts` ; messages « Référence attendue au format feature/01-sub-project » et « Identifiant court attendu, par exemple ACME-WEB-16 ».
+- [ ] **Step 4 : règles et schéma** : champs facultatifs par `optionalTextField` (`src/lib/schemas/fields.ts`), jamais `notesField` pour `notes` (200 caractères) ; retours à la ligne du titre ramenés à une espace avant de mesurer ; messages « Référence attendue au format feature/01-sub-project » et « Identifiant court attendu, par exemple ACME-WEB-16 ».
 - [ ] **Step 5 : constater le succès** : même commande. Expected: PASS.
 
 ### Task 2 : écritures et suppression d'un projet
 
 **Files:**
 - Create: `src/server/dev/dev-cards.ts`, `src/server/dev/dev-cards.integration.test.ts`
-- Modify: `src/server/record-version.ts`, `src/server/dev/dev-projects.ts`, `src/server/dev/dev-projects.integration.test.ts`, `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`, `src/server/actions/dev-projects.test.ts`
+- Modify: `src/server/record-version.ts`, `src/server/dev/dev-projects.ts`, `src/server/dev/dev-projects.integration.test.ts`, `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`, `src/server/actions/dev-projects.test.ts`, `src/components/features/admin/dev/projects/DeleteDevProjectDialog.tsx`
 
 **Interfaces:**
 - Consumes : Task 1 ; `lockRow`, `checkRowVersion`, `violatedConstraint`, `ok`, `fail`, `NotFound`, `StaleError`.
@@ -65,9 +65,9 @@
   - `updateDevCard(id: DevCardId, patch: Partial<DevCardInput>, expectedVersion?: string): Promise<DomainResult<{ id: DevCardId }, DevCardWriteError>>` ;
   - `setDevCardStatus(id: DevCardId, status: DevCardStatus): Promise<DomainResult<{ id: DevCardId }, NotFound>>` ;
   - `deleteDevCard(id: DevCardId): Promise<DomainResult<{ id: DevCardId }, NotFound>>` ;
-  - `deleteDevProject` rend aussi `{ code: "has_cards"; count: number }`.
+  - `deleteDevProject` rend aussi `{ code: "has_cards"; count: number }` ; `deleteDevProjectAction` rend le message `has_cards`, que `DeleteDevProjectDialog` traduit par `denials={{ has_cards: "Ce projet a des cartes : archivez-le." }}`.
 
-- [ ] **Step 1 : tests** : `it("creates a card in the backlog with its own number")` ; `it("never reuses the number of a deleted card")` ; `it("refuses an unknown project")` ; `it("refuses a sub-project already carried in the project and names its card")` ; `it("accepts the same sub-project in another project")` ; `it("refuses to move a card to a project that carries its sub-project")` ; `it("names the first card when two creations race on a sub-project")` ; `it("refuses a stale version")` ; `it("changes the status alone")` ; dans `dev-projects.integration.test.ts`, `it("refuses to delete a project that has a card, even done")` ; dans `dev-projects.test.ts`, `it("suggests archiving a project that has cards")` (« Ce projet a des cartes : archivez-le. »).
+- [ ] **Step 1 : tests** : `it("creates a card in the backlog with its own number")` ; `it("never reuses the number of a deleted card")` ; `it("refuses an unknown project")` ; `it("refuses a sub-project already carried in the project and names its card")` ; `it("accepts the same sub-project in another project")` ; `it("refuses to move a card to a project that carries its sub-project")` ; `it("names the first card when two creations race on a sub-project")` ; `it("refuses a stale version")` ; `it("changes the status alone")` ; dans `dev-projects.integration.test.ts`, `it("refuses to delete a project that has a card, even done")` ; dans `dev-projects.test.ts`, `it("reports a project that has cards")` (`has_cards`).
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/server/dev src/server/actions/dev-projects.test.ts`. Expected: FAIL.
 - [ ] **Step 3 : implémenter** : le projet se verrouille avant l'insertion d'une carte et avant sa propre suppression, ce qui range les deux dans un ordre ; `subproject_taken` relit le numéro de la carte qui porte la référence.
 - [ ] **Step 4 : constater le succès** : même commande. Expected: PASS.
@@ -76,10 +76,10 @@
 
 **Files:**
 - Create: `src/server/queries/dev-cards.ts`, `src/server/mcp/dev/entities/dev-card.ts`
-- Modify: `src/server/mcp/domain-tools.ts` et son test, `src/server/mcp/dev/registry.ts`, `domain.ts`, `delete-refusals.ts`, `entities/dev-project.ts`, `tools.integration.test.ts`, `tools-list.snapshot.json`
+- Modify: `src/server/mcp/domain-tools.ts`, `src/server/mcp/entity-definition.ts`, `src/server/mcp/dev/registry.ts`, `domain.ts`, `delete-refusals.ts`, `entities/dev-project.ts`, `tools.integration.test.ts`, `tools-list.snapshot.json`
 
 **Interfaces:**
-- Consumes : Tasks 1 et 2 ; `defineEntity`, `updateSchemaOf`, `deleteSchemaOf`, `writeRecord`, `deleteRecord`, `pageOf`, `matchesSearch`.
+- Consumes : Tasks 1 et 2 ; `defineEntity`, `updateSchemaWithoutDetailsOf` (`src/server/mcp/update-input.ts`, une carte n'ayant pas de Détails), `deleteSchemaOf`, `writeRecord`, `deleteRecord`, `pageOf`, `matchesSearch`.
 - Produces :
   - `interface DevCardRow { id: DevCardId; number: number; title: string; type: DevCardType; priority: DevCardPriority; status: DevCardStatus; origin: DevCardOrigin; subproject: string | null; sentryIssue: string | null; notes: string | null; project: { id: DevProjectId; name: string; repo: string | null }; updatedAt: Date; version: string }` ;
   - `findDevCards(filters?: { projectId?: DevProjectId; status?: DevCardStatus; type?: DevCardType; open?: boolean }): Promise<DevCardRow[]>` (triées par `compareDevCards`), `findDevCard(id: DevCardId): Promise<DevCardRow | null>` ;

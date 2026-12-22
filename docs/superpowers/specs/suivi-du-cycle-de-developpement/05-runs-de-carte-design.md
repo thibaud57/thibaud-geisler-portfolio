@@ -39,23 +39,25 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 
 **Données et domaine**
 - **À modifier** : `prisma/schema.prisma` (enums `DevRunType`, `DevRunStatus` ; modèle `DevCardRun`) ; **à créer** : sa migration
-- **À créer** : `src/lib/dev/card-runs.ts` (run qu'une carte peut lancer, actions possibles, statut qui suit)
+- **À créer** : `src/lib/dev/card-runs.ts` (run qu'une carte peut lancer, actions possibles, statut qui suit), `src/lib/dev/slug.ts` (slug d'une branche), `src/lib/dev/run-refusals.ts` (refus traduits des runs de dev)
+- **À modifier** : `src/lib/agent-jobs/run-display.ts`, `run-display.test.ts` (libellés des raisons d'échec du worker dev)
 - **À créer** : `src/server/dev/card-runs.ts` (lancer, relancer, abandonner, faire avancer), `src/server/dev/dev-runs.ts` (lecture des runs)
-- **À modifier** : `src/server/agent-os/client.ts`, `client.test.ts` (carte jointe à `createRun`, `abandonRun`)
+- **À modifier** : `src/server/agent-os/client.ts`, `client.test.ts` (carte jointe à `createRun`, `abandonRun`, signal des lectures), `src/server/agent-os/read-run.ts`
 - **À modifier** : `src/server/dev/dev-cards.ts` (suppression refusée pendant un run), `src/server/queries/dev-cards.ts` (dernier run d'une carte)
-- **À modifier** : `src/server/mcp/dev/entities/dev-card.ts` (refus de suppression, run rendu en lecture)
+- **À modifier** : `src/server/mcp/dev/entities/dev-card.ts` (refus de suppression, run rendu en lecture), `src/server/mcp/dev/tools.integration.test.ts`
 
 **Actions et composants**
 - **À créer** : `src/server/actions/dev-card-runs.ts`, `dev-card-runs.types.ts`, `dev-card-runs.test.ts`
-- **À modifier** : `src/components/features/admin/agents/RunGlyph.tsx`, `StopRunDialog.tsx` (libellé et texte fournis par l'appelant, rendu des jobs inchangé) et leurs appelants
+- **À modifier** : `src/server/actions/dev-cards.ts`, `dev-cards.types.ts`, `dev-cards.test.ts`, `src/components/features/admin/dev/cards/DeleteDevCardDialog.tsx` (refus d'une carte engagée)
+- **À modifier** : `src/components/features/admin/agents/RunGlyph.tsx`, `StopRunDialog.tsx` (libellé et textes fournis par l'appelant, rendu des jobs inchangé) et leurs appelants
 - **À créer** : `src/components/features/admin/dev/cards/AbandonRunDialog.tsx`, `use-dev-card-run.tsx`
-- **À modifier** : `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardsTable.tsx`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`
+- **À modifier** : `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `dev-card-columns.tsx` (glyphe et facette « Run »), `dev-card-detail.tsx`, `use-dev-card-detail.tsx`
 - **À modifier** : `src/app/admin/(protected)/dev/kanban/page.tsx`, `board/page.tsx`
 
 **Tests, recette et docs**
 - **À modifier** : `src/testing/prisma.ts` (fabrique `seedDevCardRun`), `src/testing/test-tables.ts`
-- **À créer** : `src/lib/dev/card-runs.test.ts`, `src/server/dev/card-runs.integration.test.ts`
-- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`
+- **À créer** : `src/lib/dev/card-runs.test.ts`, `src/lib/dev/slug.test.ts`, `src/server/dev/card-runs.integration.test.ts`
+- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/adrs/018-cloisonnement-donnees.md`
 
 ## Architecture approach
 
@@ -64,7 +66,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 | Carte | « Lancer » |
 |---|---|
 | Sub-project, carte « Backlog », « Prêt » ou « En cours » | `implementation`, par la feature et le numéro de sa référence |
-| Issue Sentry, sans sub-project | `correction` de cette issue, sur la branche `fix/<titre en slug>` |
+| Issue Sentry, sans sub-project, carte « Backlog », « Prêt » ou « En cours » | `correction` de cette issue, sur la branche `fix/<titre en slug>` |
 | Sub-project, carte « En revue » ou « Fait », comme toutes celles de sa feature dans le projet | `finalize`, libellé « Clôturer la feature » |
 | Sub-project « En revue », feature pas finie | aucun bouton : il est déjà implémenté |
 | Ni sub-project ni issue Sentry | aucun bouton (`createur-specs-lancement` y met « Rédiger la spec ») |
@@ -72,8 +74,8 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 
 - **Clôture** : l'implémentation pousse la branche de la feature sans ouvrir de pull request, c'est la clôture qui l'ouvre (ADR-008 d'`agent-os`). Elle se lance depuis n'importe quelle carte de la feature, une fois toutes « En revue » ou « Fait »
 - **Lancement** : immédiat, comme un job. Modèle et effort viennent du frontmatter de la spec, lu par `agent-os`. Un seul run par carte et par branche : c'est `agent-os` qui l'impose (`card_busy`, `branch_busy`), l'app traduit ses refus
-- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 07 retrouve la carte), `status`, raison d'échec, `abandonedAt`, `createdAt`. La pull request que le run ouvre s'enregistre au 07. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
-- **Lecture** : en ouvrant le board, le journal ou la fiche, un seul appel lit les 100 derniers runs d'`agent-os` ; ceux qui portent une carte sont enregistrés ou mis à jour, un run relancé ou retouché depuis Telegram compris. Un run suivi, non terminé et absent de cette page est relu seul. Contrairement à un job, un run de dev échoué ou arrêté peut repartir : seuls « Terminé » et « Abandonné » ne se relisent plus. Un run purgé par `agent-os` (30 jours) est soldé comme abandonné, sans déplacer sa carte : elle peut repartir
+- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 07 retrouve la carte, dérivée de la demande pour un run découvert par la lecture), `status`, raison d'échec et date de reprise du quota, `abandonedAt`, `runCreatedAt` (création chez `agent-os`, seul ordre des runs d'une carte). La pull request que le run ouvre s'enregistre au 07. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
+- **Lecture** : en ouvrant le board, le journal ou la fiche, un seul appel lit les 100 derniers runs d'`agent-os` ; ceux qui portent une carte sont enregistrés ou mis à jour, un run relancé ou retouché depuis Telegram compris. Un run suivi, non terminé et absent de cette page est relu seul. Toute la lecture tient dans un délai de 3 s. Contrairement à un job, un run de dev échoué ou arrêté peut repartir : seuls « Terminé » et « Abandonné » ne se relisent plus. Un abandon fait hors de l'admin est recopié. Un run purgé par `agent-os` (30 jours) est soldé comme abandonné, sans déplacer sa carte : elle peut repartir
 - **La carte suit son run**, dans la même transaction que l'état lu :
 
 | Run | Carte |
@@ -84,8 +86,8 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 | abandonné | « Prêt » |
 
   Une clôture ne déplace aucune carte. La carte n'avance que **quand l'état de son dernier run change**, jamais parce qu'un ancien run est relu : un déplacement à la main l'emporte toujours. Un run terminé hier ne redéplace pas une carte ramenée « En cours » aujourd'hui
-- **Actions de la fiche** : pendant un run, « Arrêter le run » ; échoué ou arrêté, « Abandonner » et « Relancer » (`agent-os` reprend la session) ; sinon ce que donne le tableau ci-dessus
-- **Affichage** : board, badge du run au pied s'il est actif, échoué ou arrêté ; journal, `RunGlyph` devant le titre et facette « Run » ; fiche, ligne « Run » en tête des champs courts, avec la raison d'un échec
+- **Actions de la fiche** : pendant un run, « Arrêter le run » (l'action d'arrêt des jobs, `StopRunDialog` ne recevant que ses textes) ; échoué ou arrêté, « Abandonner » et « Relancer » (`agent-os` reprend la session) ; sinon ce que donne le tableau ci-dessus
+- **Affichage** : board, badge du run au pied s'il est actif, échoué ou arrêté ; journal, `RunGlyph` devant le titre et facette « Run » ; fiche, ligne « Run » en tête des champs courts, avec la raison d'un échec, un libellé par raison du contrat
 - **`agent-os` injoignable** : les écrans montrent le dernier état connu, un toast à toute action, rien n'est bloqué
 - **Carte engagée** : son projet, son sub-project et son issue Sentry ne changent plus tant qu'un de ses runs n'est pas soldé, son run et sa branche appartenant au dépôt d'origine. Un agent ne supprime pas une carte qui a un run, quel que soit son statut
 - **Agents** : lancer un run reste au propriétaire, aucun outil MCP ne le fait. `dev_fetch` rend le dernier run d'une carte
@@ -141,6 +143,8 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
   - une ligne par cas du tableau « Lancer », clôture comprise
   - actions possibles pour chaque état de run et chaque statut de carte
   - une carte déplacée à la main ne suit plus son run ; ancien run relu sans effet
+- `src/lib/dev/slug.test.ts` : accents et ponctuation, coupe à 100 sans tiret final
+- `src/lib/agent-jobs/run-display.test.ts` : chaque raison d'échec du contrat a son libellé
 - `src/server/actions/dev-card-runs.test.ts` :
   - chaque refus d'`agent-os` rend son message, quota avec sa date de reprise
   - une clé d'idempotence rejouée ne lance qu'un run
@@ -150,7 +154,8 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
   - enregistre le run et avance la carte dans la même transaction, rien si `agent-os` refuse
   - une lecture avance une carte dont le run est terminé, une seconde lecture ne change rien
   - rattache un run relancé hors de l'admin, ignore un run sans carte ou d'une carte supprimée
-  - abandonner rend la carte à « Prêt »
+  - deux runs d'une carte lus ensemble la première fois : le plus récent chez `agent-os` reste le dernier
+  - abandonner rend la carte à « Prêt », depuis l'admin comme hors de lui
   - refuse de supprimer une carte dont le run est actif
 
 ## Edge cases
@@ -158,6 +163,9 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 - **Dépôt archivé ou retiré de la GitHub App** : refus d'`agent-os` traduit, « Ce dépôt n'est pas piloté »
 - **Branche de correction déjà sur GitHub** : refus traduit, qui invite à renommer la carte ou à supprimer la branche
 - **Quota atteint** : message existant des jobs, avec la date de reprise
+- **GitHub injoignable au lancement** : « GitHub ne répond pas, réessayez plus tard »
+- **Abandon sur une branche partagée** : le worktree est celui de la branche, donc de la feature. Abandonner un vieil échec retire aussi les commits non poussés d'un échec plus récent d'une autre carte : la confirmation le dit
+- **Titre sans lettre latine** : la branche de correction prend l'identifiant Sentry en slug
 - **Correction sans rien à pousser** : run terminé sans pull request, la carte passe quand même « En revue »
 - **Sub-project sans carte dans la feature** : l'app ne le voit pas, `finalize-feature` contrôle elle-même la couverture et pose la question sur Telegram
 - **Run lancé hors de l'admin puis suivi de cent autres** (jobs et tours de l'assistant compris) avant toute lecture : il n'est pas rattaché. Le 06, qui relit les runs toutes les 15 secondes, rend le cas rare

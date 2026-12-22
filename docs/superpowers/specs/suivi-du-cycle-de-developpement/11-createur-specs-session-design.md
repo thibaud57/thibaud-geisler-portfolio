@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["03-cartes-donnees-mcp-design.md", "06-fil-run-dev-design.md", "07-webhook-pull-request-design.md", "10-createur-specs-lancement-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md", "07-webhook-pull-request-design.md", "10-createur-specs-lancement-design.md"]
 date: "2026-12-22"
 ---
 
@@ -24,7 +24,10 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 
 ## Dependencies
 
+- `01-projets-fiche-journal-design.md` (statut: approved) : projets, en-tête d'une page de fiche
 - `03-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, un sub-project par carte
+- `04-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, adresse d'un fichier du dépôt
+- `05-runs-de-carte-design.md` (statut: approved) : refus traduits, abandon, run qu'une carte peut lancer
 - `06-fil-run-dev-design.md` (statut: approved) : chaîne de runs, tâches, sous-agents, images, réponses
 - `07-webhook-pull-request-design.md` (statut: approved) : enregistrement et état d'une pull request
 - `10-createur-specs-lancement-design.md` (statut: approved) : sessions, liste, carte d'origine
@@ -40,16 +43,18 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 **Données et domaine**
 - **À modifier** : `prisma/schema.prisma` (modèle `DevSpecTurn`, `DevSpecSession.pullRequestId`, `DevCard.specSessionId`) ; **à créer** : sa migration
 - **À créer** : `src/lib/dev/session-thread.ts`, `session-thread.test.ts` (échange réduit des événements)
+- **À modifier** : `src/lib/agent-jobs/thread.ts`, `thread.test.ts` (réponses données sur un questionnaire)
 - **À créer** : `src/lib/dev/produced-specs.ts`, `produced-specs.test.ts` (specs produites vers cartes)
-- **À modifier** : `src/server/dev/spec-sessions.ts`, `src/server/dev/dev-runs.ts`, `src/server/dev/pull-requests.ts`, `src/lib/dev/pull-requests.ts`, `src/lib/dev/card-runs.ts` et leurs tests, `prisma/seed.ts`
+- **À modifier** : `src/server/dev/spec-sessions.ts`, `src/server/dev/dev-runs.ts`, `src/server/dev/pull-requests.ts`, `src/lib/dev/pull-requests.ts`, `src/lib/dev/card-runs.ts`, `src/lib/dev/spec-sessions.ts` et leurs tests, `src/server/dev/card-runs.ts`, `prisma/seed.ts`
 - **À modifier** : `src/server/queries/dev-spec-sessions.ts`, `src/server/queries/dev-cards.ts` (lien vers une spec pas encore mergée)
 
 **Écrans**
 - **À créer** : `src/app/admin/(protected)/dev/specs/[id]/page.tsx`, `loading.tsx`
 - **À créer** : `src/components/features/admin/dev/specs/` : `SpecSessionPage.tsx`, `SessionConversation.tsx`, `SessionResultCard.tsx`, `SessionSourcesCard.tsx`
 - **À modifier** : `SpecSessionsTable.tsx`, `spec-session-table-widths.ts`, `SpecSessionIndicators.tsx` (même dossier)
+- **À modifier** : `src/components/features/admin/agents/ThreadQuestionnaire.tsx`, `ThreadContentItem.tsx` (réponses données)
 - **À modifier** : `src/server/actions/dev-spec-sessions.ts`, `dev-spec-sessions.types.ts`, `dev-spec-sessions.test.ts` (retouche)
-- **À modifier** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx` (une session s'ouvre sur sa page), `dev-card-detail.tsx`, `src/lib/admin/routes.ts`
+- **À modifier** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx` (une session s'ouvre sur sa page), `dev-card-detail.tsx`, `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`
 
 **Recette et docs**
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts`, `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`
@@ -57,16 +62,18 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Architecture approach
 
 - **Une page, pas une fenêtre** : une session est un échange de plusieurs questions, comme sur la maquette. Le panneau des runs et la carte y mènent ; la fenêtre du 06 reste aux cartes et aux audits
-- **Échange** : la consigne du propriétaire, puis dans l'ordre les messages de la session, ses sous-agents, ses images, ses questions avec la réponse donnée. Tout le texte est gardé à l'écran, contrairement au fil d'une carte, qui ne montre que le dernier message
-- **Répondre** : une question par la saisie ou ses options, plusieurs par le questionnaire. Ici ou sur Telegram, la première réponse compte
-- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram apparaît sans son texte, que l'app n'a pas
-- **Saisie fermée** : pendant que la session travaille, puis une fois sa pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »)
+- **Échange** : la consigne du propriétaire, puis dans l'ordre les messages de la session, ses sous-agents, ses images, ses questions avec la réponse donnée. Tout le texte est gardé à l'écran, message par message (`agent-os` marque le début de chacun, livré par `fil-run-dev`), contrairement au fil d'une carte, qui ne montre que le dernier. Le message en cours se tape et « Le run travaille… » s'affiche au pied, comme dans ce fil
+- **Répondre** : une question par ses options ou la saisie, plusieurs par le questionnaire. Ici ou sur Telegram, la première réponse compte
+- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram apparaît sans son texte, que l'app n'a pas. Les tours suivent la date de création d'`agent-os`
+- **Session en échec ou arrêtée** : la saisie reste ouverte, seul moyen de répondre à une question restée en texte. `agent-os` relance le même run avec le message : aucun tour de plus, le message est gardé sur le tour. S'il le refuse (`not_retouchable`), seul « Relancer » reste
+- **Saisie fermée** : pendant que la session travaille, puis une fois sa pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »). Une session abandonnée n'a plus de saisie
 - **À droite** : « Avancement » (tâches de la session), « Sources » (noms gardés au lancement), « Résultat » (pull request et son état, specs écrites, cartes)
 - **Pull request** : rattachée à la fin du run par l'adresse qu'il rend. Le webhook du 07 enregistre aussi les branches `docs/…` d'un dépôt suivi, pour qu'un merge lu avant la fin du run ne se perde pas
 - **Cartes** : posées à la fin d'un découpage ou d'une spec rapide, une par spec produite :
   - titre et objectif de la spec, type Feature, priorité Moyenne, « Backlog », ses dépendances dans les notes ;
   - une spec dont le sub-project a déjà une carte n'en crée pas : une retouche n'ajoute que les nouvelles ;
-  - une session lancée depuis une carte rattache la spec à **cette** carte, sans en créer d'autre
+  - une session lancée depuis une carte rattache la spec à **cette** carte, sans en créer d'autre ;
+  - une spec dont la référence ne suit pas le format des cartes est écartée
 - **Gardé dans l'app** : les tours et la pull request. Chaque carte retient la session qui a écrit sa spec. Le résultat se lit sur ces cartes, il reste donc là après la purge d'`agent-os`
 - **« Prêt » au merge** : un run part de `develop`, donc une spec non mergée ne peut pas encore être implémentée. Au merge de la pull request de la session, ses cartes en « Backlog » passent « Prêt ». D'ici là, ou si elle est fermée sans merge, la fiche dit « Spec pas encore mergée. » à la place de « Lancer »
 - **Liens vers une spec** : le fichier sur `develop` une fois mergée, la pull request sinon, fermée comprise
@@ -113,16 +120,23 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 **WHEN** le propriétaire l'ouvre
 **THEN** la consigne, les sources et le résultat sont là, avec « L'échange n'est gardé que 30 jours. »
 
+### Scénario 8 : session en échec
+**GIVEN** une session en échec, sa dernière question restée en texte
+**WHEN** le propriétaire écrit sa réponse
+**THEN** le message rejoint l'échange et le même run repart
+
 ## Tests à écrire
 
 ### Unit
 - `src/lib/dev/session-thread.test.ts` :
   - ordre des messages, sous-agents, images et questions sur une chaîne de deux runs
-  - une question répondue garde sa réponse, choix ou texte libre
   - une retouche sans texte connu laisse un repère
+  - un message envoyé à un run arrêté se place avant ce qu'il dit ensuite
+- `src/lib/agent-jobs/thread.test.ts` : une question répondue garde sa réponse, choix ou texte libre
 - `src/lib/dev/produced-specs.test.ts` :
   - spec vers carte, dépendances en notes, titre absent remplacé par le slug
   - specs déjà portées par une carte écartées
+  - référence hors du format des cartes écartée
 - `src/lib/dev/pull-requests.test.ts` : une branche `docs/…` est enregistrée sans carte
 - `src/server/actions/dev-spec-sessions.test.ts` : refus d'une retouche traduits, message gardé
 
@@ -132,6 +146,8 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
   - une retouche n'ajoute que les nouvelles specs
   - rattache la spec à la carte d'origine, même déplacée entre-temps
   - enregistre une retouche demandée hors de l'admin
+  - relance le même run avec le message, sans tour de plus
+  - une retouche abandonnée, ici ou ailleurs, rend la session à son état terminé
 - `src/server/dev/pull-requests.integration.test.ts` :
   - merge d'une session : cartes en « Backlog » vers « Prêt », les autres inchangées
   - merge reçu avant la fin du run : état final correct
@@ -142,6 +158,7 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 - **Carte d'origine supprimée** : la spec crée une carte, comme un découpage
 - **Session terminée sans rien écrire** : « Rien à relire », ni pull request ni carte
 - **Spec retirée par une retouche** : sa carte reste, le propriétaire décide
+- **Spec ancienne, sans carte, retouchée par une session** : elle reçoit une carte, le propriétaire la supprime
 - **Carte d'une spec supprimée** : la spec quitte « Résultat », elle reste dans la pull request
 - **Projet déplacé vers un autre dépôt** : la session garde ses liens
 

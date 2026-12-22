@@ -4,7 +4,7 @@
 
 **Goal:** donner aux cartes de Dev leurs écrans : un board par statut où une carte se glisse, un journal de toutes les cartes, la fiche d'une carte et son formulaire.
 
-**Architecture:** deux vues d'une même section, sur les cadres communs (`StatusBoard` pleine hauteur, `DataTable`, `DetailDialog`, `FormDialog`) ; Server Actions minces au-dessus de `src/server/dev/dev-cards.ts` ; `PriorityGlyph`, `BoardSkeleton` et les valeurs de période sortis des boards existants.
+**Architecture:** deux vues d'une même section, sur les cadres communs (`StatusBoard` pleine hauteur, `DataTable`, `DetailDialog`, `FormDialog`), colonnes du board et de la table définies à part de leur vue ; Server Actions minces au-dessus de `src/server/dev/dev-cards.ts` ; `PriorityGlyph`, `BoardSkeleton` et les valeurs de période sortis des boards existants.
 
 **Tech Stack:** Next.js 16, React 19, shadcn/ui, ReUI Kanban, Vitest.
 
@@ -42,7 +42,7 @@
 **Interfaces:**
 - Produces :
   - `src/lib/admin/board-period.ts` : `BOARD_PERIOD_VALUES`, `BoardPeriod`, `BOARD_PERIOD_LABELS`, déplacés de `action-board.ts` sans réexport ;
-  - `src/lib/dev/dev-cards.ts` : `DEV_CARD_STATUSES` (ordre des colonnes), `DEV_CARD_FIELD_LABELS`, `DEV_CARD_STATUS_LABELS`, `DEV_CARD_TYPE_LABELS`, `DEV_CARD_ORIGIN_LABELS`, `DEV_CARD_STATUS_ICONS`, `DEV_CARD_TYPE_ICONS`, `devBoardColumns<T extends { status: DevCardStatus; updatedAt: Date }>(cards: readonly T[], period: BoardPeriod, now: Date): { status: DevCardStatus; items: readonly T[] }[]` ;
+  - `src/lib/dev/dev-cards.ts` : `DEV_CARD_STATUSES` (ordre des colonnes), `DEV_CARD_FIELD_LABELS`, `DEV_CARD_STATUS_LABELS`, `DEV_CARD_TYPE_LABELS`, `DEV_CARD_ORIGIN_LABELS`, `DEV_CARD_STATUS_ICONS`, `DEV_CARD_TYPE_ICONS`, `devCardsWithinPeriod<T extends { status: DevCardStatus; updatedAt: Date }>(cards: readonly T[], period: BoardPeriod, now: Date): readonly T[]`, `devBoardColumns<T extends { status: DevCardStatus }>(cards: readonly T[]): { status: DevCardStatus; items: readonly T[] }[]` ;
   - `githubFileUrl(repo: string, path: string): string` (`https://github.com/<repo>/blob/develop/<path>`) ;
   - `SENTRY_ORG`, `sentryIssueUrl(shortId: string): string` (`https://<org>.sentry.io/issues/?query=<id>`), `SENTRY_ORG` lu par `next.config.ts` ;
   - `PriorityGlyph({ priority }: { priority: WorkstreamPriority | DevCardPriority })`, `BoardSkeleton({ columns, toolbar }: { columns: number; toolbar: ReactNode })`.
@@ -74,13 +74,13 @@
 ### Task 3 : journal, fiche, formulaire et suppression
 
 **Files:**
-- Create: `src/app/admin/(protected)/dev/kanban/page.tsx`, `loading.tsx`, `src/components/features/admin/dev/cards/DevCardsTable.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `DevCardFormDialog.tsx`, `NewDevCardButton.tsx`, `DeleteDevCardDialog.tsx`
+- Create: `src/app/admin/(protected)/dev/kanban/page.tsx`, `loading.tsx`, `src/components/features/admin/dev/cards/DevCardsTable.tsx`, `dev-card-columns.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `DevCardFormDialog.tsx`, `NewDevCardButton.tsx`, `DeleteDevCardDialog.tsx`
 
 **Interfaces:**
 - Consumes : Tasks 1 et 2 ; `AdminListPage`, `DataTable`, `TitleCell`, `EnumBadge`, `enumFacet`, `dateTimeCell`, `actionsColumn`, `useRowDetail`, `FormDialog`, `SingleSelectCombobox`, `SelectField`, `ConfirmDeleteDialog`.
-- Produces : `useDevCardDetail({ cards, projectOptions, inUrl }: { cards: readonly DevCardRow[]; projectOptions: readonly SingleSelectOption[]; inUrl?: boolean }): { openDetail: (card: DevCardRow) => void; dialogs: ReactNode }` ; `DevCardFormDialog({ card, projectOptions, open, onOpenChange, onSaved })`.
+- Produces : `useDevCardDetail({ cards, projectOptions, inUrl }: { cards: readonly DevCardRow[]; projectOptions: readonly SingleSelectOption[]; inUrl?: boolean }): { openDetail: (card: DevCardRow) => void; dialogs: ReactNode }` ; `DevCardFormDialog({ card, projectOptions, open, onOpenChange, onSaved })` ; `devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void })`, les colonnes du journal nommées une à une (`card`, `project`, `type`, `priority`, `status`, `updatedAt`, `notes`, `actions`), sur le patron de `workstream-columns.tsx`, que `DevCardsTable` compose.
 
-- [ ] **Step 1 : fiche** : blocs de la spec dans l'ordre ; « Liens » absent sans lien ; sans dépôt, la référence en texte ; liens externes par `safeExternalUrl`, nouvel onglet.
+- [ ] **Step 1 : fiche** : blocs de la spec dans l'ordre ; « Liens » absent sans lien ; sans dépôt, la référence en texte ; liens externes par `ExternalUrl` (`display/ExternalUrl.tsx`).
 - [ ] **Step 2 : formulaire** : champs dans l'ordre de `dlgKbForm`, aides et placeholders de la maquette ; projet hors liste gardé par `selectedFallback` ; toasts « Carte créée », « Carte mise à jour » ; fiche disparue : `DEV_CARD_GONE_TOAST`.
 - [ ] **Step 3 : journal** : colonnes, tri et facettes de la spec ; largeurs de départ de la maquette (272, 144, 104, 104, 104, 128, 200, 64), ajustées aux données ; suppression « Cette action est définitive. », toast « Carte supprimée ».
 - [ ] **Step 4 : vérifier** : Run: `just typecheck` puis `just vitest src/components/features/admin`. Expected: aucune erreur, PASS ; créer, modifier depuis la fiche et depuis la ligne, référence déjà prise, carte d'un projet archivé, `?detail=<id>` ouvert directement ; comparaison à la maquette à 1280 et 390 px.
@@ -89,22 +89,24 @@
 
 **Files:**
 - Modify: `src/config/admin-nav-items.ts`, `src/config/admin-nav-items.test.ts`, `src/lib/admin/page-title.test.ts`
-- Create: `src/app/admin/(protected)/dev/kanban/board/page.tsx`, `board/loading.tsx`, `src/components/features/admin/dev/cards/DevCardsBoard.tsx`
+- Create: `src/app/admin/(protected)/dev/kanban/board/page.tsx`, `board/loading.tsx`, `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardsBoardView.tsx`
 
 **Interfaces:**
 - Consumes : Tasks 1 à 3 ; `StatusBoard` (`fillHeight`), `ListToolbar`, `FacetFilter`, `useFacetedSearch`, `PeriodSelect`, `EmptyState`, `useDevCardDetail` (Task 3).
-- Produces : `DevCardsBoard({ cards, projectOptions }: { cards: readonly DevCardRow[]; projectOptions: readonly SingleSelectOption[] })`.
+- Produces :
+  - `DevCardsBoard({ cards, onOpen, showProject, fillHeight }: { cards: readonly DevCardRow[]; onOpen: (card: DevCardRow) => void; showProject: boolean; fillHeight?: boolean })` : les colonnes et le déplacement seuls, sur des cartes déjà filtrées, comme `WorkstreamsBoard` ;
+  - `DevCardsBoardView({ cards, projectOptions }: { cards: readonly DevCardRow[]; projectOptions: readonly SingleSelectOption[] })` : propre à la page board, avec barre, facettes, période, état vide et `useDevCardDetail` (`inUrl: false`).
 
 - [ ] **Step 1 : tests** : `it("lists Board then Journal under Kanban and lands on the board")` ; dans `page-title.test.ts`, les deux routes rendent « Kanban ».
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/config/admin-nav-items.test.ts src/lib/admin/page-title.test.ts`. Expected: FAIL.
-- [ ] **Step 3 : board** : page à la hauteur de l'écran, comme le pipeline ; recherche sur le titre et le numéro, facettes Projet et Type, `PeriodSelect` dans l'emplacement de fin ; carte de la spec, nom accessible « titre, priorité, type, projet, numéro » ; toast « Carte déplacée » ; échec : `resyncKey`, comme `WorkstreamsBoard`.
-- [ ] **Step 4 : constater le succès** : Run: la commande du Step 2 puis `just typecheck`. Expected: PASS, aucune erreur ; glisser vérifié, puis sur une carte supprimée dans un second onglet ; comparaison à la maquette à 1280 et 390 px, thèmes clair et sombre.
+- [ ] **Step 3 : board** : page à la hauteur de l'écran, comme le pipeline ; vue : recherche sur le titre et le numéro, facettes Projet et Type, `PeriodSelect` dans l'emplacement de fin, période appliquée par `devCardsWithinPeriod` ; board : carte de la spec, nom accessible « titre, priorité, type, projet, numéro » (projet omis sans `showProject`) ; toast « Carte déplacée » ; échec : `resyncKey`, comme `WorkstreamsBoard`.
+- [ ] **Step 4 : constater le succès** : Run: la commande du Step 2 puis `just typecheck`. Expected: PASS, aucune erreur ; glisser vérifié, puis sur une carte supprimée dans un second onglet ; filtre Projet et recherche « C-22 », compteurs compris ; carte ouverte au clavier par Entrée puis Espace ; comparaison à la maquette à 1280 et 390 px, thèmes clair et sombre.
 
 ### Task 5 : recette et DESIGN.md
 
 **Files:**
 - Create: `.claude/skills/verify/scripts/kanban-dev.mjs` ; Modify: `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/verify/SKILL.md`, `docs/DESIGN.md`
 
-- [ ] **Step 1 : DESIGN.md** (skill `design-doc`) : ligne « Tableau kanban » : board de Dev, cinq colonnes, carte ; § Icônes : glyphes du statut et du type d'une carte, exception de couleur d'un niveau étendue à sa priorité ; « Sélecteur de période » : board de Dev, sur « Fait » seulement.
+- [ ] **Step 1 : DESIGN.md** (skill `design-doc`) : ligne « Tableau kanban » : board de Dev, cinq colonnes, carte ; § Icônes : glyphes du statut et du type d'une carte, exception de couleur d'un niveau étendue à sa priorité ; « Sélecteur de période » : board de Dev, sur « Fait » seulement ; « Barre d'outils de liste » : l'emplacement de fin reçoit aussi ce sélecteur.
 - [ ] **Step 2 : scénario** : sous un préfixe de passage : projet semé en SQL, carte créée par l'écran, glissée puis rechargée, référence déjà prise refusée, carte faite vieillie en SQL absente du board et présente au journal, suppression par l'écran ; nettoyage par SQL même après un échec. Ligne dans « Flux par zone » (skill `verify-creator`).
 - [ ] **Step 3 : jouer** : Run: `just verify kanban-dev`, `just verify chantiers-mission`, `just verify prospection`. Expected: PASS.

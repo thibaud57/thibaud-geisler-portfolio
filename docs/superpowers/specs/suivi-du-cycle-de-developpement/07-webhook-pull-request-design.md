@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "inline"
 model: "opus"
 effort: "high"
-depends_on: ["03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md"]
 date: "2026-12-22"
 ---
 
@@ -24,9 +24,11 @@ Couvre la route qui reçoit l'événement `pull_request` de la GitHub App, le co
 
 ## Dependencies
 
+- `01-projets-fiche-journal-design.md` (statut: approved) : projet et son dépôt, verrou de sa ligne
 - `03-cartes-donnees-mcp-design.md` (statut: approved) : cartes, projet et dépôt, référence d'un sub-project
 - `04-ecran-kanban-design.md` (statut: approved) : board, journal et fiche
 - `05-runs-de-carte-design.md` (statut: approved) : branche et pull request d'un run
+- `06-fil-run-dev-design.md` (statut: approved) : fil d'un run et panneau des runs actifs
 
 Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL du webhook, secret et abonnement à l'événement « Pull request ».
 
@@ -45,9 +47,13 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 - **À créer** : `src/server/dev/pull-requests.ts`, `pull-requests.integration.test.ts`
 - **À modifier** : `src/server/dev/card-runs.ts`, `card-runs.integration.test.ts` (pull request d'un run terminé)
 - **À modifier** : `src/env.ts`, `compose.yaml` et le fichier d'exemple des variables (`GITHUB_WEBHOOK_SECRET`)
-- **À modifier** : `src/server/queries/dev-cards.ts`, `src/server/mcp/dev/entities/dev-card.ts`, `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardsTable.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`
+- **À modifier** : `src/server/queries/dev-cards.ts`, `src/server/mcp/dev/entities/dev-card.ts`, `src/server/mcp/dev/tools.integration.test.ts`, `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `dev-card-columns.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-run.tsx`
+- **À modifier** (carte engagée) : `src/server/dev/dev-cards.ts`, `dev-cards.integration.test.ts`, `src/server/mcp/dev/delete-refusals.ts`, `src/server/actions/dev-cards.ts`, `dev-cards.types.ts`, `dev-cards.test.ts`
+- **À modifier** (lien dans le fil) : `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts`, `active-runs.test.ts`, `src/lib/schemas/active-runs.ts`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`
+- **À créer** : `src/server/http/capped-body.ts` ; **à modifier** : `src/app/api/mcp/uploads/[ticket]/route.ts`
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts`
 - **À modifier** : `docs/PRODUCTION.md` (variable, secret et rotation, rate limit, livraison manquée), `docs/ARCHITECTURE.md` (route entrante), `.claude/skills/verify/SKILL.md` ; **à créer** : `.claude/skills/verify/scripts/_github-event.mjs` (événement signé fictif)
+- **À modifier** (`agent-os`) : `docs/PRODUCTION.md` (case du webhook)
 
 ## Architecture approach
 
@@ -78,7 +84,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 - **Travail fait sur le poste** : une pull request ouverte à la main depuis `feat/<feature>` avance les cartes comme celle d'un run
 - **Carte engagée** : comme avec un run, son projet et sa référence ne changent plus tant que sa pull request est ouverte. Un agent ne supprime pas une carte qui en a une
 - **Affichage** : dans le fil d'un run, lien vers la pull request ; « #148 » au pied de la carte et dans la colonne « PR » du journal, « PR #148 » dans les liens de la fiche. `dev_fetch` la rend aussi
-- **Logs** (`.claude/rules/pino/usage.md`) : `github_webhook:received`, `ignored`, `rejected`, avec dépôt, numéro et raison, jamais le corps ni la signature
+- **Logs** (`.claude/rules/pino/usage.md`) : `github_webhook:received`, `ignored`, `rejected`, avec dépôt, numéro et raison, jamais le corps ni la signature ; un dépassement du débit se logue `rate_limit:exceeded`
 
 ## Acceptance criteria
 
@@ -133,6 +139,8 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
   - pull request d'un fork ignorée, même nom de branche
   - seconde pull request d'une feature : seules les cartes pas encore faites la reçoivent
 - `src/server/dev/card-runs.integration.test.ts` : la pull request d'un run terminé est rattachée à sa carte, une clôture à toutes celles de la feature
+- carte engagée (`dev-cards.integration.test.ts`, `tools.integration.test.ts`, `dev-cards.test.ts`) : projet et référence gardés tant que la pull request est ouverte, avec sa raison ; suppression refusée à un agent
+- `src/lib/agent-jobs/active-runs.test.ts` : la signature change quand une pull request arrive
 
 ## Edge cases
 
@@ -154,5 +162,5 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 **Choix : A** (déjà acté, ADR-009 d'`agent-os`)
 
 **Rationale :**
-- La GitHub App existe et couvre exactement les dépôts suivis
+- La GitHub App existe et couvre les dépôts pilotés
 - Le travail fait sur le poste avance les cartes au même titre que celui d'un run

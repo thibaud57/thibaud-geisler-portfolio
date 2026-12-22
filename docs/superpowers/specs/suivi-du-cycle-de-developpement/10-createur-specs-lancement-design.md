@@ -8,7 +8,7 @@ tdd_scope: "partial"
 execution: "subagent-driven"
 model: "sonnet"
 effort: "high"
-depends_on: ["03-cartes-donnees-mcp-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md", "08-audits-depots-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md", "08-audits-depots-design.md"]
 date: "2026-12-22"
 ---
 
@@ -24,7 +24,9 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 
 ## Dependencies
 
+- `01-projets-fiche-journal-design.md` (statut: approved) : projets et leur dépôt, leur suppression
 - `03-cartes-donnees-mcp-design.md` (statut: approved) : carte, référence d'un sub-project
+- `04-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, projets proposés à un formulaire
 - `05-runs-de-carte-design.md` (statut: approved) : bouton de lancement d'une carte
 - `06-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, panneau des runs actifs
 - `08-audits-depots-design.md` (statut: approved) : lecture groupée des runs, listes groupées par projet, indicateurs
@@ -43,7 +45,7 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - **À créer** : `src/lib/dev/spec-sessions.ts`, `spec-sessions.test.ts` (libellés, titre d'une session, consigne et adresses réunies)
 - **À créer** : `src/lib/schemas/dev-spec-session.ts`, `dev-spec-session.test.ts`
 - **À créer** : `src/server/dev/spec-sessions.ts`, `spec-sessions.integration.test.ts`, `src/server/queries/dev-spec-sessions.ts`
-- **À modifier** : `src/server/queries/dev-cards.ts` (session active d'une carte), `src/server/dev/dev-runs.ts` et ses tests (sessions dans la lecture groupée), `src/server/dev/dev-projects.ts` et ses tests (refus `has_sessions`), `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts`, `src/lib/dev/card-runs.ts` et ses tests
+- **À modifier** : `src/server/record-version.ts` (`DevSpecSession` verrouillable), `src/server/queries/dev-cards.ts` (session active d'une carte), `src/server/dev/dev-runs.ts` et ses tests (sessions dans la lecture groupée), `src/server/dev/dev-projects.ts` et ses tests, `src/server/actions/dev-projects.ts`, `dev-projects.types.ts`, `src/server/mcp/dev/delete-refusals.ts`, `src/server/mcp/dev/entities/dev-project.ts` (refus `has_sessions`), `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts` et ses tests, `src/lib/schemas/active-runs.ts`, `src/lib/dev/card-runs.ts` et ses tests, `src/server/dev/card-runs.ts`
 
 **Écrans**
 - **À modifier** : `src/config/admin-nav-items.ts`, `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts` et leurs tests
@@ -51,15 +53,16 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - **À créer** : `src/app/admin/(protected)/api/dev/projects/[id]/features/route.ts` (features d'un dépôt, lues par le formulaire)
 - **À créer** : `src/app/admin/(protected)/dev/specs/page.tsx`, `loading.tsx`
 - **À créer** : `src/components/features/admin/dev/specs/` : `SpecSessionsTable.tsx`, `spec-session-table-widths.ts`, `SpecSessionIndicators.tsx`, `NewSpecSessionDialog.tsx`, `SourcesField.tsx`
-- **À modifier** : `src/components/features/admin/form/FileDropZone.tsx` (plusieurs fichiers), `src/components/features/admin/assistant/use-prompt-attachments.ts` (déplacé vers `src/hooks/`, commun à l'assistant et aux sources) et ses appelants
-- **À modifier** : `src/components/features/admin/dev/cards/use-dev-card-run.tsx`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`
+- **À modifier** : `src/components/features/admin/form/FileDropZone.tsx` (plusieurs fichiers), `src/components/features/admin/assistant/use-prompt-attachments.ts` (déplacé vers `src/hooks/`, commun à l'assistant et aux sources) et ses appelants, `src/lib/assistant/attachments.ts` et ses tests (refus de nombre commun aux deux)
+- **À créer** : `src/components/features/admin/agents/PromptAttachmentItem.tsx` (ligne d'une pièce) ; **à modifier** : `ChatPrompt.tsx` (même dossier)
+- **À modifier** : `src/components/features/admin/dev/cards/use-dev-card-run.tsx`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/projects/DeleteDevProjectDialog.tsx`
 
 **Recette et docs**
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts`, `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`
 
 ## Architecture approach
 
-- **`DevSpecSession`** : projet (`Restrict`), type (`DOCUMENT`, `DECOUPAGE`, `SPEC_RAPIDE`), feature et si elle est nouvelle, document, titre et slug d'une spec rapide, consigne, carte d'origine (`SetNull`), puis le run : `runId` unique, état, raison d'échec, dates. Les noms des sources sont gardés pour la page de la session, jamais leur contenu ni leur lien vers `agent-os`
+- **`DevSpecSession`** : projet (`Restrict`), type (`DOCUMENT`, `DECOUPAGE`, `SPEC_RAPIDE`), feature et si elle est nouvelle, document, titre et slug d'une spec rapide, consigne, carte d'origine (`SetNull`), puis le run : `runId` unique, état, raison d'échec, abandon, date de création chez `agent-os` (qui ordonne les sessions). Les noms des sources sont gardés pour la page de la session, jamais leur contenu ni leur lien vers `agent-os`
 - **Trois sessions**, celles d'`agent-os` :
 
 | Session | Ce qu'elle demande en plus de Projet et Feature |
@@ -69,14 +72,15 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 | Spec rapide | un titre et une consigne, tous deux obligatoires |
 
 - **« Spec rapide »** au lieu du « Ticket rapide » de la maquette : c'est le mot qu'emploie déjà Telegram et une carte n'est pas un ticket. Son titre, absent de la maquette, nomme la branche et la session
-- **Feature** : liste lue par `agent-os` dans la BRAINSTORM du dépôt, MVP puis Post-MVP, plus « Nouvelle feature » et son nom. Sans BRAINSTORM, seule « Nouvelle feature » est proposée. Pour un découpage, première feature sans carte présélectionnée
+- **Feature** : liste lue par `agent-os` dans la BRAINSTORM du dépôt, MVP puis Post-MVP, plus « Nouvelle feature » et son nom. Sans BRAINSTORM, seule « Nouvelle feature » est proposée. Pour un découpage, première feature sans carte présélectionnée. `agent-os` tire la branche du nom : une nouvelle feature doit donner un slug non vide, une fois retirés « Feature N : », les parenthèses et la suite d'un tiret long
 - **Lecture des features** par une route et non une Server Action : le formulaire la relit à chaque changement de projet (`.claude/rules/nextjs/server-actions.md`)
 - **Sources** : cinq fichiers au plus, par le dépôt de pièces de l'assistant, réemployé tel quel. Les adresses rejoignent la fin de la consigne, seul canal qu'`agent-os` leur donne ; le compteur porte sur les deux, 1500 caractères au plus
-- **Lancement** : projets non archivés qui ont un dépôt. Refus d'`agent-os` traduits : branche déjà poussée, pull request ouverte, pièce expirée, quota
-- **Depuis une carte** : sans sub-project ni issue Sentry, « Lancer » devient « Rédiger la spec ». Il ouvre le même formulaire, déjà rempli : spec rapide, projet, titre de la carte, notes en consigne. La feature, qu'une carte ne connaît pas, reste à choisir. Sans notes, la consigne aussi est à écrire. `agent-os` n'accepte aucun caractère de contrôle hors du retour à la ligne : tabulations et caractères invisibles des notes deviennent des espaces. La carte d'origine est gardée, `createur-specs-session` lui rattachera la spec produite. Une carte n'a qu'une session active
-- **Liste** : groupée par projet, quatre indicateurs, colonnes Session, Type, Mise à jour et État de la maquette. « Résultat » et « PR à relire » arrivent avec la pull request. Un clic ouvre le fil jusqu'à ce que la page de session existe
+- **Saisie** : `agent-os` n'accepte aucun caractère de contrôle ni invisible hors du retour à la ligne. La consigne est normalisée avant sa mesure (CRLF vers LF, tabulations et invisibles vers une espace), le titre et le nom d'une nouvelle feature tiennent sur une ligne
+- **Lancement** : projets non archivés qui ont un dépôt. Refus d'`agent-os` traduits : session déjà au travail sur les mêmes documents, branche déjà poussée, pull request ouverte, pièce expirée, quota. La clé d'idempotence part avec le formulaire et n'est oubliée qu'au succès
+- **Depuis une carte** : sans sub-project ni issue Sentry, « Lancer » devient « Rédiger la spec ». Il ouvre le même formulaire, déjà rempli : spec rapide, projet, titre de la carte, notes en consigne. La feature, qu'une carte ne connaît pas, reste à choisir. Sans notes, la consigne aussi est à écrire. La carte d'origine est gardée dans l'app seule (`agent-os` refuse une carte sur ces runs), `createur-specs-session` lui rattachera la spec produite. Une carte n'a qu'une session active
+- **Liste** : groupée par projet, quatre indicateurs, colonnes Session, Type, Mise à jour et État de la maquette. « Résultat » et « PR à relire » arrivent avec la pull request. Un clic ouvre le fil jusqu'à ce que la page de session existe. Ce fil a ses textes de file, d'échec et d'arrêt, qui renvoient au panneau des runs, seul endroit d'où relancer une session
 - **Titre d'une session** : ce qu'elle produit, sans le nom du projet (document : son fichier ; découpage : la feature ; spec rapide : son titre, sinon le slug d'une session lancée hors de l'admin, qui n'a pas de titre)
-- **Lecture des runs** : la page commune couvre aussi les sessions, y compris celles lancées hors de l'admin sur un dépôt suivi. Une retouche demandée sur Telegram (`parent_run_id`) est ignorée ici, `createur-specs-session` la rattache à sa session
+- **Lecture des runs** : la page commune couvre aussi les sessions, y compris celles lancées hors de l'admin sur un dépôt suivi (nom du dépôt comparé sans la casse). Une retouche demandée sur Telegram (`parent_run_id`) est ignorée ici, `createur-specs-session` la rattache à sa session. Une session abandonnée hors de l'admin ou dont `agent-os` a purgé le run est soldée, sa carte se libère
 
 ## Acceptance criteria
 
@@ -115,8 +119,8 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 ## Tests à écrire
 
 ### Unit
-- `src/lib/dev/spec-sessions.test.ts` : titre d'une session par type ; consigne et adresses réunies, sans adresse aucun ajout
-- `src/lib/schemas/dev-spec-session.test.ts` : champs exigés par type ; borne commune à la consigne et aux adresses ; adresse sans `http` refusée
+- `src/lib/dev/spec-sessions.test.ts` : titre d'une session par type ; consigne et adresses réunies, sans adresse aucun ajout ; notes d'une carte normalisées puis tronquées
+- `src/lib/schemas/dev-spec-session.test.ts` : champs exigés par type ; consigne tapée normalisée avant sa mesure ; borne commune à la consigne et aux adresses ; titre et nom de feature sur une ligne et de slug non vide ; adresse sans `http` refusée
 - `src/lib/dev/card-runs.test.ts` : une carte sans référence propose la spec, plus rien pendant sa session
 - `src/server/actions/dev-spec-sessions.test.ts` : chaque refus d'`agent-os` rend son message sans perdre la saisie
 
@@ -125,6 +129,8 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
   - enregistre la session avec son run, rien si `agent-os` refuse
   - une seule session active par carte
   - rattache une session lancée hors de l'admin, avec sa feature
+  - complète une session que la lecture a déjà rattachée
+  - solde une session purgée ou abandonnée ailleurs et libère sa carte
   - refuse de supprimer un projet qui a une session
 
 ## Edge cases
@@ -133,6 +139,8 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - **Fermer le formulaire pendant un envoi** : l'envoi s'arrête, `agent-os` purge lui-même une pièce orpheline
 - **Notes de carte trop longues** : tronquées à la borne, dit sous le champ
 - **Projet qui a une session** : il ne se supprime plus, « Ce projet a des sessions : archivez-le. », même règle que pour ses cartes
+- **Second lancement pendant que le premier travaille** : « Une session travaille déjà sur ces documents »
+- **Session purgée par `agent-os` avant sa fin** : soldée comme abandonnée, sa carte peut en relancer une
 - **Feature renommée entre-temps** : la session part sur le titre lu à l'ouverture, la commande tranche
 
 ## Architectural decisions

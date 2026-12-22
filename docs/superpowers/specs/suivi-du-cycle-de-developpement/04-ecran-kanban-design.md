@@ -50,7 +50,7 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 **Écrans**
 - **À modifier** : `src/config/admin-nav-items.ts`, `src/config/admin-nav-items.test.ts`, `src/lib/admin/page-title.test.ts`
 - **À créer** : `src/app/admin/(protected)/dev/kanban/page.tsx`, `loading.tsx`, `board/page.tsx`, `board/loading.tsx`
-- **À créer** : `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardsTable.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `DevCardFormDialog.tsx`, `NewDevCardButton.tsx`, `DeleteDevCardDialog.tsx`
+- **À créer** : `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `DevCardsBoardView.tsx`, `DevCardsTable.tsx`, `dev-card-columns.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `DevCardFormDialog.tsx`, `NewDevCardButton.tsx`, `DeleteDevCardDialog.tsx`
 
 **Recette et docs**
 - **À créer** : `.claude/skills/verify/scripts/kanban-dev.mjs` ; **à modifier** : `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/verify/SKILL.md`
@@ -60,6 +60,7 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 
 - **Routes** (`.claude/rules/shadcn-ui/admin.md`, vues d'une liste) : `/admin/dev/kanban` sert le journal, vue complète qui reçoit `?detail=<id>` ; `/admin/dev/kanban/board` sert le board, vue d'arrivée. Sous-entrées « Board » puis « Journal », comme les actions de prospection
 - **Board** (`StatusBoard`, pleine hauteur comme le pipeline des actions) : cinq colonnes dans l'ordre Backlog, Prêt, En cours, En revue, Fait ; cartes dans l'ordre du 03. Au-dessus, `ListToolbar` sans « Colonnes » : recherche (titre, numéro), facettes Projet et Type
+- **Découpage** : le board ne porte que ses colonnes et reçoit des cartes déjà filtrées, comme le board des chantiers. Barre d'outils, facettes, période, état vide et fiche appartiennent à la vue de la page. Les colonnes du journal se définissent à part, pour la table des cartes d'un projet
 - **Carte** : le gabarit de la carte d'un chantier. Titre et `PriorityGlyph`, « type · projet » en texte, numéro au pied. Le pied droit reste vide jusqu'aux runs et aux pull requests
 - **Période** : `PeriodSelect` en fin de barre d'outils, aux valeurs du pipeline des actions (7 jours, 30 jours, toute la période), 30 jours par défaut. Elle ne filtre que « Fait », sur la dernière modification ; le journal garde tout
 - **Déplacement** : `setDevCardStatusAction`, toutes les transitions permises. Un échec remet la carte dans sa colonne, comme le board des chantiers

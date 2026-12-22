@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md"]
 date: "2026-12-22"
 ---
 
@@ -26,7 +26,8 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projets et leur dépôt
 - `03-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, suppression d'un projet
-- `05-runs-de-carte-design.md` (statut: approved) : lecture groupée des runs, arrêt, relance
+- `04-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire, libellé de l'origine d'une carte
+- `05-runs-de-carte-design.md` (statut: approved) : lecture groupée des runs, refus traduits, raisons d'échec
 - `06-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, liste de tâches, panneau des runs actifs
 
 `DataTable` à `sections` et `FactCard` à `icon` viennent de `domaine-freelance-comptabilite/02`. S'il n'est pas livré, ce sub-project les livre au même contrat, écrit dans son plan.
@@ -42,11 +43,12 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 **Données et domaine**
 - **À modifier** : `prisma/schema.prisma` (modèles `DevAudit`, `DevFinding`, `DevIgnoredRun`, enums `DevFindingSeverity`, `DevFindingCategory`, `DevFindingState`, valeur `AUDIT` de `DevCardOrigin`) ; **à créer** : ses migrations
 - **À modifier** : `prisma/seed.ts` (un audit terminé et ses constats)
-- **À modifier** : `src/lib/ids.ts`, `src/server/record-version.ts`, `src/server/agent-os/client.ts` (`listFindings`)
+- **À modifier** : `src/lib/ids.ts`, `src/server/record-version.ts` (`DevAudit`, `DevFinding`), `src/server/agent-os/client.ts`, `client.test.ts` (`listFindings`), `src/lib/dev/dev-cards.ts` (libellé de l'origine Audit)
+- **À modifier** : `src/server/crm/agent-jobs.ts` (export du délai de la transaction de lancement), `src/server/crm/job-runs.ts` (portée de verrou d'un audit)
 - **À créer** : `src/lib/dev/audits.ts`, `audits.test.ts` (libellés, glyphes, état affiché d'un constat, constats à traiter)
 - **À créer** : `src/lib/schemas/dev-finding.ts`
 - **À créer** : `src/server/dev/audits.ts`, `audits.integration.test.ts`
-- **À modifier** : `src/server/dev/dev-runs.ts` (les audits dans la lecture des runs), `src/server/dev/dev-projects.ts` et ses tests (refus `has_audits`), `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts`
+- **À modifier** : `src/server/dev/dev-runs.ts` (les audits dans la lecture des runs), `src/server/dev/dev-projects.ts` et ses tests (refus `has_audits`), `src/server/actions/dev-projects.ts`, `dev-projects.types.ts`, `src/server/mcp/dev/delete-refusals.ts`, `src/server/mcp/dev/entities/dev-project.ts`, `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts`, `active-runs.test.ts`, `src/lib/schemas/active-runs.ts`
 - **À créer** : `src/server/queries/dev-audits.ts`
 
 **Écrans**
@@ -54,29 +56,29 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 - **À créer** : `src/server/actions/dev-audits.ts`, `dev-audits.types.ts`, `dev-audits.test.ts`
 - **À créer** : `src/app/admin/(protected)/dev/audits/page.tsx`, `loading.tsx`, `constats/page.tsx`, `constats/loading.tsx`, `[id]/page.tsx`, `[id]/loading.tsx`
 - **À créer** : `src/components/features/admin/dev/audits/` : `AuditsTable.tsx`, `FindingsTable.tsx`, `audit-table-widths.ts`, `AuditIndicators.tsx`, `AuditPage.tsx`, `finding-detail.tsx`, `LaunchAuditDialog.tsx`, `FindingFormDialog.tsx`, `DeleteAuditDialog.tsx`, `DeleteFindingDialog.tsx`
-- **À modifier** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`
+- **À modifier** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/projects/DeleteDevProjectDialog.tsx`
 
 **Recette et docs**
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts`, `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`
 
 ## Architecture approach
 
-- **`DevAudit`** : projet (`Restrict`), `runId` unique, état et raison d'échec du run, début et fin. **`DevFinding`** : audit (`Cascade`), catégorie, gravité, titre, détail, chemin, ligne, état (`OUVERT`, `CORRIGE`, `ACCEPTE`), carte facultative (`SetNull`)
+- **`DevAudit`** : projet (`Restrict`), `runId` unique, état et raison d'échec du run, date de création du run chez `agent-os`, début et fin. Le « dernier audit » se décide sur cette date, jamais sur celle de l'enregistrement local. **`DevFinding`** : audit (`Cascade`), catégorie, gravité, titre, détail, chemin, ligne, état (`OUVERT`, `CORRIGE`, `ACCEPTE`), carte facultative (`SetNull`)
 - **Constats gardés dans l'app** : `agent-os` les purge au bout de 30 jours et ne connaît pas leur état. Ils s'enregistrent d'un bloc à la première lecture du run terminé, dans la transaction qui le solde ; sans eux, l'audit reste à relire
 - **Lecture des runs** : la page de 100 runs du 05 sert les cartes et les audits. Un audit lancé hors de l'admin sur un dépôt suivi est rattaché à son projet
 - **Gravité** : les quatre niveaux d'`agent-os`, avec les mots de la priorité : Critique, Haute, Moyenne, Basse. La maquette n'en montre que trois (Bloquant, Majeur, Mineur), qui perdraient un niveau. Même règle de glyphe : barres de signal teintées
 - **État affiché** : « Carte créée » tant que sa carte est ouverte, « Corrigé » quand elle est faite, sinon l'état enregistré. Carte supprimée : le constat redevient « Ouvert »
 - **« Constats » montre ce qui reste à traiter** : chaque audit relit tout le dépôt, donc les constats du dernier audit terminé de chaque projet, plus les constats plus anciens dont la carte est encore ouverte. Les autres restent sur la page de leur audit. Sans cette règle, un même problème s'ajouterait à chaque audit
-- **Carte d'un constat** : type Audit, origine Audit, titre du constat, gravité reportée (Critique et Haute : Haute), notes avec le détail, le chemin et la ligne. Une seule carte par constat, sous verrou
+- **Carte d'un constat** : type Audit, origine Audit, titre du constat, gravité reportée (Critique et Haute : Haute), notes avec le détail, le chemin et la ligne, sans la borne des notes saisies à la main (un détail d'audit est bien plus long), titre ramené à une ligne. Une seule carte par constat, sous verrou
 - **Écrans** :
   - **Audits** et **Constats** : deux sous-entrées, listes groupées par projet (`sections`), quatre indicateurs de la maquette au-dessus
   - **Audits** : Audit (« Audit du 22 déc. 2026 », heure et durée dessous), État, Constats (compte, puis la gravité la plus haute), Actions (supprimer). Aucune colonne Type : il n'y en a qu'un
   - **Constats** : Constat (titre, chemin dessous), Catégorie, Audit, Gravité, État, Carte, Actions. Facettes Gravité, État, Catégorie
-  - **Page d'un audit** : fil d'Ariane, en-tête `RecordPageHeader` (badge du run qui ouvre le fil, projet en sous-titre), constats au centre, « Avancement » et « Résultat » à droite. « Avancement » montre les tâches de la session, celles du fil, pas des étapes inventées
-- **Lancer** : une modale, un champ Projet (projets non archivés qui ont un dépôt). Un dépôt archivé sur GitHub est refusé par `agent-os`, message traduit. Un audit à la fois par projet, contrôlé par l'app : `agent-os` ne garde que les branches
-- **Actions d'un audit** : pendant le run, « Arrêter le run » ; sinon « Relancer », qui en lance un nouveau dans tous les cas : `agent-os` ne reprend pas un audit, sa copie du dépôt est déjà supprimée. Un échec quitte le panneau des runs dès qu'un audit plus récent existe sur le projet ou à sa suppression. Suppression refusée pendant le run, sinon l'audit part avec ses constats, les cartes restent. Son run reste 30 jours chez `agent-os` : l'app retient qu'il est écarté (`DevIgnoredRun`), sans quoi la lecture suivante recréerait l'audit
+  - **Page d'un audit** : fil d'Ariane, en-tête `RecordPageHeader` (badge du run qui ouvre le fil, projet en sous-titre), constats au centre, « Avancement » et « Résultat » à droite. « Avancement » montre les tâches de la session, celles du fil, pas des étapes inventées : celles de la lecture des runs tant que le run est ouvert, puis la liste que le run garde chez `agent-os`. Run purgé : section absente
+- **Lancer** : une modale, un champ Projet (projets non archivés qui ont un dépôt). Un dépôt archivé sur GitHub est refusé par `agent-os`, message traduit. Un audit à la fois par projet, contrôlé par l'app sous verrou : `agent-os` ne garde que les branches. L'état enregistré pouvant dater, le dernier audit non soldé est relu chez `agent-os` avant de refuser
+- **Actions d'un audit** : pendant le run, « Arrêter le run » ; sinon « Relancer », qui en lance un nouveau dans tous les cas : `agent-os` ne reprend pas un audit, sa copie du dépôt est déjà supprimée. Les textes du fil et de l'arrêt le disent : jamais « abandonnez ». Un échec quitte le panneau des runs dès qu'un audit plus récent existe sur le projet ou à sa suppression. Suppression refusée pendant le run, sinon l'audit part avec ses constats, les cartes restent. Son run reste 30 jours chez `agent-os` : l'app retient qu'il est écarté (`DevIgnoredRun`), sans quoi la lecture suivante recréerait l'audit
 - **Modifier un constat** : état et gravité seulement, le reste vient de l'audit
-- **Suppression d'un projet** : refusée avec des audits, même texte que pour les cartes
+- **Suppression d'un projet** : refusée avec des audits, « Ce projet a des audits : archivez-le. »
 
 ## Acceptance criteria
 
@@ -125,8 +127,9 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 ### Unit
 - `src/lib/dev/audits.test.ts` :
   - état affiché d'un constat selon son état et sa carte
-  - constats à traiter : dernier audit terminé par projet, plus ceux à carte ouverte ; un audit échoué ne remplace pas le précédent
+  - constats à traiter : dernier audit terminé par projet (date de création du run), plus ceux à carte ouverte ; un audit échoué ne remplace pas le précédent
   - gravité vers priorité
+  - notes et titre d'une carte : chemin et ligne, titre sur une ligne
 - `src/server/actions/dev-audits.test.ts` : audit déjà en cours et refus d'`agent-os` rendent leur message
 
 ### Integration
@@ -134,6 +137,7 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
   - enregistre les constats une seule fois, même sous deux lectures simultanées
   - laisse l'audit à relire quand la lecture des constats échoue
   - rattache un audit lancé hors de l'admin, ignore un dépôt non suivi
+  - lance quand le dernier audit a fini sans avoir été relu
   - relancer un audit échoué crée un nouveau run
   - crée une seule carte pour un constat, même sous deux clics
   - supprime un audit et ses constats, laisse les cartes, refuse pendant le run
@@ -146,6 +150,7 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 - **Run purgé avant d'avoir été lu** : audit marqué échoué, « Constats perdus : relancez l'audit. »
 - **Constat sans chemin** : sa catégorie en sous-titre
 - **Dépôt archivé** : projet absent de la modale, ses anciens audits restent lisibles
+- **Dépôt sans branche `develop`** : `agent-os` audite cette branche, le run échoue et sa raison s'affiche
 
 ## Architectural decisions
 

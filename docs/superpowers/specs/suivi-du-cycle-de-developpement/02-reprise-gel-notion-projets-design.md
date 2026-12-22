@@ -38,7 +38,7 @@ Hors de ce dépôt :
 ## Files touched
 
 - **Dans ce dépôt** : aucun
-- **Hors dépôt, toolkit** : skill `projets-doc` (`SKILL.md`, template et exemple d'un projet perso, `references/projets-perso.json` retiré), commandes `linkedin-post.md` et `linkedin-scout.md`, skill `linkedin-doc` (`SKILL.md`, `references/posts-linkedin.json`), `.claude/CLAUDE.md`, `index.yaml`
+- **Hors dépôt, toolkit** : skill `projets-doc` (`SKILL.md`, template et exemple d'un projet perso, `references/projets-perso.json` retiré), commandes `linkedin-post.md` et `linkedin-scout.md`, skill `linkedin-doc` (`SKILL.md`, `references/posts-linkedin.json`, exemples `EXAMPLE_POST_RETEX.md` et `EXAMPLE_POST_CARROUSEL.md`), `.claude/rules/ecritures-app.md`, `.claude/CLAUDE.md`, `index.yaml`
 - **Hors dépôt, dépôts des projets repris** : `docs/BRAINSTORM.md`, section Post-MVP, là où une évolution manque
 
 ## Architecture approach
@@ -70,10 +70,10 @@ Hors de ce dépôt :
 - **Lecture par le propriétaire**, avant toute écriture en production : une page avant/après par projet, passages écartés et leur endroit compris ; une question par écart (nom, statut, titre du projet public, contradiction entre sources) ; puis les vraies pages dans l'app locale, chargées depuis les fichiers du relevé
 - **Écriture** : `dev_create` en production, une Proposition par projet, avec le journal entier. Relecture par `dev_fetch`, empreinte SHA-256 égale à celle du texte proposé. Un journal des écritures, au relevé, garde l'identifiant et l'empreinte de chacune. Aucun enregistrement par l'écran avant cette relecture : l'éditeur réécrit les fins de ligne. Un écart constaté sur le projet public passe par sa propre Proposition (`portfolio_update`)
 - **Toolkit** (skills par `skill-creator`, commandes par `command-creator`, exemples fictifs) :
-  - `projets-doc` : un projet perso s'écrit et se lit dans l'app (`dev-project`). L'étude de cas se décline des docs du dépôt et du journal. Propriétés, valeurs et schéma Notion retirés
-  - `/linkedin-post` et `/linkedin-scout` : matière lue par `dev_query` puis `dev_fetch`, en lecture seule
+  - `projets-doc` : un projet perso s'écrit et se lit dans l'app (`dev-project`), sous le contrat de Proposition de `.claude/rules/ecritures-app.md`, chargée aussi pour ce skill. L'étude de cas se décline des docs du dépôt et du journal. Tout ce qui tient à la base Notion est réécrit, dont le cycle de vie, sur les statuts de l'app
+  - `/linkedin-post` et `/linkedin-scout` : matière cherchée par `dev_search` (sujet) ou `dev_query` (statut) puis lue par `dev_fetch`, en lecture seule. Elles n'écrivent plus « Projet lié » : le projet se cite dans le corps de la row, comme un projet client
   - `linkedin-doc` : relation « Projet lié » réservée aux posts passés, comme « Projet client lié »
-  - `CLAUDE.md` renvoie à l'app, `index.yaml` annote la base gelée, en lecture seule
+  - `CLAUDE.md` renvoie à l'app et classe les projets perso hors du Notion-first, sa page miroir Notion suit (écriture sur accord). `index.yaml` annote la base gelée, en lecture seule
 - **Retour arrière** : le journal d'un projet repris se vide puis le projet se supprime par l'écran, la base se déverrouille. Les relevés sont gardés jusqu'à la validation du propriétaire, puis supprimés
 
 ## Acceptance criteria

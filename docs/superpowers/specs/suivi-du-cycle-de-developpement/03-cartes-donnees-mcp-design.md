@@ -35,12 +35,12 @@ Couvre le modèle d'une carte (projet, titre, type, priorité, statut, sub-proje
 - **À créer** : `src/lib/dev/dev-cards.ts` (numéro affiché, ordre des cartes), `src/lib/dev/subproject-ref.ts` (référence d'un sub-project, chemins de sa spec et de son plan)
 - **À créer** : `src/lib/schemas/dev-card.ts` (saisie commune à l'admin et aux outils)
 - **À créer** : `src/server/dev/dev-cards.ts` (création, modification, statut seul, suppression)
-- **À modifier** : `src/server/dev/dev-projects.ts` (refus `has_cards`), `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts` (son message)
+- **À modifier** : `src/server/dev/dev-projects.ts` (refus `has_cards`), `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts` (son code), `src/components/features/admin/dev/projects/DeleteDevProjectDialog.tsx` (son message)
 - **À modifier** : `src/server/record-version.ts` (`DevCard` parmi les tables verrouillables)
 - **À créer** : `src/server/queries/dev-cards.ts` (liste filtrée, une carte, recherche)
-- **À créer** : `src/server/mcp/dev/entities/dev-card.ts` ; **à modifier** : `src/server/mcp/dev/registry.ts`, `domain.ts`, `delete-refusals.ts`, `entities/dev-project.ts`, `tools-list.snapshot.json`
+- **À créer** : `src/server/mcp/dev/entities/dev-card.ts` ; **à modifier** : `src/server/mcp/dev/registry.ts`, `domain.ts`, `delete-refusals.ts`, `entities/dev-project.ts`, `tools-list.snapshot.json`, `src/server/mcp/domain-tools.ts`, `entity-definition.ts` (classement d'une correspondance exacte)
 - **À modifier** : `src/testing/prisma.ts` (fabrique `seedDevCard`), `src/testing/test-tables.ts` (`DevCard`)
-- **À créer** : `src/lib/dev/dev-cards.test.ts`, `src/lib/dev/subproject-ref.test.ts`, `src/lib/schemas/dev-card.test.ts`, `src/server/dev/dev-cards.integration.test.ts` ; **à modifier** : `src/server/dev/dev-projects.integration.test.ts`, `src/server/mcp/dev/tools.integration.test.ts`
+- **À créer** : `src/lib/dev/dev-cards.test.ts`, `src/lib/dev/subproject-ref.test.ts`, `src/lib/schemas/dev-card.test.ts`, `src/server/dev/dev-cards.integration.test.ts` ; **à modifier** : `src/server/dev/dev-projects.integration.test.ts`, `src/server/actions/dev-projects.test.ts`, `src/server/mcp/dev/tools.integration.test.ts`
 - **À modifier** : `docs/ARCHITECTURE.md` (`DevCard` dans le domaine suivi de développement)
 
 ## Architecture approach
@@ -55,7 +55,7 @@ Couvre le modèle d'une carte (projet, titre, type, priorité, statut, sub-proje
   - `notes` facultatives, horodatages
 - **Aucun état de run ni de pull request sur la carte** : chaque sub-project qui les produit ajoute ce qu'il écrit
 - **Référence d'un sub-project** : une seule valeur stockée, découpée par une fonction pure. Elle donne la feature et le numéro qu'attend un run d'`agent-os`, ainsi que les chemins de la spec et du plan dans le dépôt. L'existence des fichiers n'est pas vérifiée : une carte peut précéder le merge de sa spec
-- **Saisie** (`.claude/rules/zod/schemas.md`) : titre obligatoire, une ligne de 200 caractères au plus, la longueur du titre d'un constat d'audit ; `subproject` et `sentryIssue` vidés en nul, sinon au format, celui d'`agent-os` pour l'issue ; un projet archivé reste acceptable, c'est l'écran qui ne le propose plus
+- **Saisie** (`.claude/rules/zod/schemas.md`) : titre obligatoire, ramené à une ligne, 200 caractères au plus, la longueur du titre d'un constat d'audit ; `notes` sans la limite des notes courtes, un constat d'audit y entrant en entier ; `subproject` et `sentryIssue` vidés en nul, sinon au format, celui d'`agent-os` pour l'issue ; un projet archivé reste acceptable, c'est l'écran qui ne le propose plus
 - **Écritures** (`.claude/rules/prisma/locking.md`, `DomainResult`) : mêmes règles que les chantiers (ligne verrouillée, version du formulaire, statut seul pour le glisser du board). Refus : `not_found`, `stale`, `project_not_found`, `subproject_taken` (avec le numéro de la carte qui le porte)
 - **Ordre** : priorité, puis dernière modification d'abord
 - **Suppression d'un projet** : refusée avec des cartes, quel que soit leur statut. L'admin répond « Ce projet a des cartes : archivez-le. », les outils la même chose avec leur nombre
@@ -106,6 +106,7 @@ Couvre le modèle d'une carte (projet, titre, type, priorité, statut, sub-proje
 - `src/lib/dev/subproject-ref.test.ts` :
   - `alertes/01-schema` donne la feature `alertes`, le numéro `01` et les deux chemins
 - `src/lib/schemas/dev-card.test.ts` :
+  - ramène un titre à une ligne, accepte des notes de plus de 200 caractères
   - refuse `alertes`, `alertes/schema`, `Alertes/01-schema`, un chemin complet
   - accepte `ACME-WEB-16`, refuse une URL Sentry et un identifiant en minuscules
 
@@ -117,6 +118,8 @@ Couvre le modèle d'une carte (projet, titre, type, priorité, statut, sub-proje
   - change le statut seul sans toucher aux autres champs
 - `src/server/dev/dev-projects.integration.test.ts` :
   - refuse de supprimer un projet qui a une carte, même faite
+- `src/server/actions/dev-projects.test.ts` :
+  - rend `has_cards` pour un projet qui a des cartes
 - `src/server/mcp/dev/tools.integration.test.ts` :
   - crée, retrouve par numéro, liste les cartes ouvertes d'un projet
   - refuse la suppression d'une carte commencée et celle d'un projet qui a des cartes

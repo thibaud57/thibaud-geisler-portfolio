@@ -34,20 +34,20 @@
 ### Task 1 : base et port d'un worktree
 
 **Files:**
-- Modify: `Justfile`, `src/testing/test-database.ts`, `test-database.test.ts`, le fichier d'exemple des variables
+- Modify: `Justfile`, `src/testing/test-database.ts`, `test-database.test.ts`, `.claude/skills/verify/scripts/_common.mjs`, le fichier d'exemple des variables
 - Create: `scripts/run-database.ts`, `scripts/db-sql.ts`
 
 **Interfaces:**
-- Consumes : `deriveTestDatabases` (son hash), `pg`.
+- Consumes : `deriveTestDatabases` (son hash, extrait et partagé), `pg`.
 - Produces :
-  - `src/testing/test-database.ts` : `runDatabaseUrl(devUrl: string, checkoutPath: string): string`, inchangée si elle porte déjà ce suffixe ; `assertRunDatabase(name: string): void` ;
-  - `scripts/run-database.ts create|recreate|drop`, `scripts/db-sql.ts` (SQL sur l'entrée standard, lignes en JSON, code de sortie non nul sur une erreur) ;
+  - `src/testing/test-database.ts` : `runDatabaseUrl(devUrl: string, checkoutPath: string): string`, inchangée si elle porte déjà ce suffixe ; `runPort(checkoutPath: string): number` ; `assertRunDatabase(name: string): void` ;
+  - `scripts/run-database.ts url|port|create|recreate|drop`, `scripts/db-sql.ts` (SQL sur l'entrée standard, lignes `a|b` comme `psql -A -t`, valeurs en texte brut, code de sortie non nul sur une erreur), seul exécuteur : `_common.sql` l'appelle ;
   - recettes `db-fresh`, `db-drop`, `db-sql` ; `db` sans Docker sous isolation.
 
-- [ ] **Step 1 : tests** : `it("names one database per checkout")` ; `it("derives a database already derived only once")` ; `it("keeps the credentials and options of the URL as they are")` (mot de passe `p%40ss`) ; `it.each(["app_dev", "app_dev_test_0a1b2c3d_1", "app", "app_dev_run_xyz"])("refuses %s")` ; `it("refuses the database of another checkout")` ; `it("lists the test databases that come from a run database")`.
+- [ ] **Step 1 : tests** : `it("names one database per checkout")` ; `it("derives a database already derived only once")` ; `it("keeps the credentials and options of the URL as they are")` (mot de passe `p%40ss`) ; `it.each(["app_dev", "app_dev_test_0a1b2c3d_1", "app", "app_dev_run_xyz"])("refuses %s")` ; `it("refuses the database of another checkout")` ; `it("lists the test databases that come from a run database")` ; `it("gives each checkout a port between 3100 and 3599")`.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/testing/test-database.test.ts`. Expected: FAIL.
-- [ ] **Step 3 : implémenter** : les variables du Justfile (`DATABASE_URL`, `PORT`, les deux adresses) s'évaluent dans une conditionnelle : dérivées sous isolation par `sha256(justfile_directory())`, `env("…", "")` sinon. `run-database.ts` compare le suffixe reçu au hash du checkout et refuse s'il diffère. `just check` saute ses deux contrôles Docker sous isolation. `drop` retire aussi les bases de test dérivées, chacune sous `assertTestDatabase`. `recreate` refuse tant que le port du worktree répond. Même commande. Expected: PASS.
-- [ ] **Step 4 : jouer** : sur le poste sans isolation, `just db`, `just dev`, `just lint` inchangés, `just db-fresh` et `just db-drop` en échec, base de dev intacte (comptes de lignes avant et après) ; dans un worktree jetable avec isolation, `just db-fresh`, `just dev`, `just dev-login`, `just verify admin-acces`, `just db-drop` ; `echo 'select 1' | just db-sql` dans les deux.
+- [ ] **Step 3 : implémenter** : les variables du Justfile (`DATABASE_URL`, `PORT`, les deux adresses) s'évaluent dans une conditionnelle : sous isolation par `shell()` sur `run-database.ts url|port`, aucun calcul dans le Justfile ; sinon, ou tant que `node_modules` manque (`just install` passe sur un worktree neuf), la valeur d'origine. `run-database.ts` compare le suffixe reçu au hash du checkout et refuse s'il diffère. `just check` saute ses deux contrôles Docker sous isolation. `drop` retire aussi les bases de test dérivées, chacune sous `assertTestDatabase`. `recreate` refuse tant que le port du worktree répond. Même commande. Expected: PASS.
+- [ ] **Step 4 : jouer** : sur le poste sans isolation, `just db`, `just dev`, `just lint` inchangés, `just db-fresh` et `just db-drop` en échec, base de dev intacte (comptes de lignes avant et après) ; dans un worktree jetable avec isolation, `just install`, `just db-fresh`, `just dev`, `just dev-login`, `just verify admin-acces`, `just db-drop` ; `echo 'select 1' | just db-sql` dans les deux.
 
 ### Task 2 : seed par domaine
 
@@ -56,7 +56,7 @@
 - Create: `prisma/seed/ids.ts`, `site.ts`, `crm.ts`, `missions.ts`, `agents.ts`, `dev.ts`, `index.ts`, `src/testing/seed.integration.test.ts`
 
 **Interfaces:**
-- Produces : `seedDevData(prisma: PrismaClient, options: { adminEmail: string; now: Date }): Promise<"seeded" | "already_seeded">`, qui lève sur une base non vide ; `prisma/seed.ts` ne fait plus que l'appeler ; `SEED_EXEMPT_MODELS: Readonly<Record<string, string>>` (modèle, raison) dans le test.
+- Produces : `seedDevData(prisma: PrismaClient, options: { adminEmail: string; now: Date }): Promise<"seeded" | "already_seeded">`, qui lève sur une base non vide ; `prisma/seed.ts` ne fait plus que l'appeler, en important `./seed/index` explicitement (`./seed` se résoudrait sur le fichier) ; `SEED_EXEMPT_MODELS: Readonly<Record<string, string>>` (modèle, raison) dans le test.
 
 - [ ] **Step 1 : tests** : `it("gives data to every model of the schema, or says why not")` (modèles lus dans `Prisma.ModelName`, échec nommant ceux qui manquent) ; `it("adds nothing the second time")` ; `it("refuses a database that already holds other projects")` ; `it("has a mission in progress and no active run")` ; `it.each(["2026-12-31", "2027-01-02", "2028-02-29"])("stays consistent when played on %s")` : un CRA envoyé pour le mois précédent, une revue un vendredi, une action du jour.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/testing/seed.integration.test.ts`. Expected: FAIL, modèles sans donnée nommés.
@@ -67,7 +67,7 @@
 ### Task 3 : recette et docs
 
 **Files:**
-- Modify: `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/setup-ops/SKILL.md`, `docs/PRODUCTION.md`
+- Modify: `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/setup-ops/SKILL.md`, `.claude/skills/infra-ops/SKILL.md`, `docs/PRODUCTION.md`
 
 - [ ] **Step 1 : recette** (skill `verify-creator`) :
   - § Lancer, « Sans Docker » : `just db-fresh`, `just dev`, puis `just db-drop` en fin de passage, même après un échec ; puis partout, `allowed-tools` et script de cookies compris, l'adresse annoncée par `just dev` à la place de `http://localhost:3000` ;
@@ -76,13 +76,14 @@
   - § Effets et limites : deux passages à la fois permis sous isolation, `agents-portfolio-suppression-depot` écarté par `run_all.mjs` dans ce cas, à dire dans le rapport ;
   - § Pièges : retirer la ligne qui dit les scénarios liés au port 3000, `_common.mjs` lisant `PORT`.
 - [ ] **Step 2 : scénarios** : Run: `just verify-all` dans un worktree isolé, `PLAYWRIGHT_BROWSERS_PATH` posé. Expected: tous PASS ; un scénario qui dépend du poste se corrige ici.
-- [ ] **Step 3 : docs** : variable dans PRODUCTION (skill `production-doc`) ; recettes dans `setup-ops`.
+- [ ] **Step 3 : docs** : variable dans PRODUCTION (skill `production-doc`) ; recettes dans `setup-ops` ; `db-fresh`, `db-drop` et `db-sql` dans `infra-ops` (liste et `allowed-tools`).
 
 ### Task 4 : mise en service dans le worker
 
 **Files (`agent-os`):**
 - Modify: `docs/PRODUCTION.md`
 
-- [ ] **Step 1 : variables du worker (propriétaire)** : ajouter `CHECKOUT_ISOLATION=true` à la copie destinée au worker, puis `just sync-local-files <hôte>` depuis `agent-os`, `--dry-run` d'abord.
-- [ ] **Step 2 : run réel (propriétaire)**, une fois ce sub-project sur `develop` : lancer deux petites cartes de ce projet en même temps. Attendu : `/verify` joué jusqu'au verdict dans les deux, captures dans le fil, aucun rejet du criblage sur `localhost`, aucune base `_run_` restante, bases de test comprises.
-- [ ] **Step 3 : Checklist Intégration des dépôts pilotés** d'`agent-os` (skill `production-doc`) : recette de ce dépôt cochée avec sa date ; « un seul `/verify` à la fois » levé pour lui ; motif `_run_` ajouté aux bases orphelines à purger. Point de reprise (propriétaire) pour le commit et la PR.
+- [ ] **Step 1 : variables du worker (propriétaire)** : ajouter `CHECKOUT_ISOLATION=true` à la copie des variables destinée au worker, jamais à celle du poste (la créer, complète, si elle manque), puis `just sync-local-files <hôte>` depuis `agent-os`, `--dry-run` d'abord. Un worktree déjà créé ne reçoit pas la nouvelle valeur.
+- [ ] **Step 2 : navigateur du worker (propriétaire)**, une fois ce sub-project sur `develop` : dans `worker-dev`, sur un worktree neuf de ce dépôt, `just install`, `just db-fresh`, `just dev`, `just verify admin-acces`, `just db-drop`. Deux issues : PASS, passer au Step 3 ; révision de Chromium absente, soit `agent-os` installe aussi celle du `playwright-core` du dépôt, soit les scénarios passent `executablePath` (`openBrowser` de `_common.mjs`), puis rejouer.
+- [ ] **Step 3 : run réel (propriétaire)** : lancer deux petites cartes de ce projet en même temps. Attendu : `/verify` joué jusqu'au verdict dans les deux, captures dans le fil, aucun rejet du criblage sur `localhost`, aucune base `_run_` restante, bases de test comprises.
+- [ ] **Step 4 : Checklist Intégration des dépôts pilotés** d'`agent-os` (skill `production-doc`) : ses items couvrent tous les dépôts pilotés, les annoter pour ce dépôt sans les cocher ni les lever en entier (recette jouable, avec sa date ; « un seul `/verify` à la fois » levé pour lui) ; motif `_run_` ajouté aux bases orphelines à purger. Point de reprise (propriétaire) pour le commit et la PR.

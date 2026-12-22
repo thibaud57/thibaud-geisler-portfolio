@@ -43,17 +43,18 @@
 
 **Files (`agent-os`):**
 - Modify: `src/agent_os/git/piloted.py`, `src/agent_os/wire/repos.py`, `src/agent_os/api/repos.py`
-- Modify: `tests/git/test_piloted.py`, `tests/api/test_repos.py`
+- Modify: `tests/git/test_piloted.py`, `tests/api/test_repos.py`, `tests/api/test_auth.py`
 - Modify: `docs/ARCHITECTURE.md`
 
 **Interfaces:**
+- Consumes : `GithubInstallationDep`, `installation.listing_client()`, `ApiSettingsDep` (`unpiloted_repos`) ; le 503 est servi par le handler de `GithubUnavailableError`, rien à écrire.
 - Produces :
   - `InstalledRepo(full_name: str, archived: bool)`, dataclass gelée ; `installed_repos(github, *, excluded: frozenset[str]) -> tuple[InstalledRepo, ...]` ; `piloted_repos` en devient les non archivés, signature et résultat inchangés ;
-  - `GET /repos` → `list[RepoOut]`, `RepoOut { full_name: str, archived: bool }`, triée par `full_name.casefold()`, 503 quand GitHub est injoignable.
+  - `GET /repos` → `list[RepoOut]`, `RepoOut { full_name: str, archived: bool }`, triée par `full_name.casefold()`, 503 quand GitHub est injoignable, déclaré dans `responses=` de la route.
 
 - [ ] **Step 1 : branche** `feat/depots-de-l-app` depuis `develop` à jour
-- [ ] **Step 2 : tests** : `test_piloted.py` : `test_installed_repos_keep_the_archived_ones`, `test_installed_repos_skip_the_excluded_ones` ; `test_repos.py` : `test_lists_the_repos_of_the_app_sorted_by_name` (`acme/Zeta`, `acme/alpha` archivé), `test_repos_need_the_service_token`, `test_unreachable_github_is_a_503`
-- [ ] **Step 3 : constater l'échec** : Run: `uv run pytest tests/git/test_piloted.py tests/api/test_repos.py -x -q`. Expected: FAIL.
+- [ ] **Step 2 : tests** : `test_piloted.py` : `test_installed_repos_keep_the_archived_ones`, `test_installed_repos_skip_the_excluded_ones` ; `test_repos.py` : `test_lists_the_repos_of_the_app_sorted_by_name` (`acme/Zeta`, `acme/alpha` archivé), `test_requires_the_service_token` et `test_github_down_is_unavailable` paramétrés sur l'URL ; `test_auth.py` : `("/repos", ["401", "503"])` dans `test_documents_http_errors_with_the_error_model`
+- [ ] **Step 3 : constater l'échec** : Run: `just pytest tests/git/test_piloted.py tests/api/test_repos.py tests/api/test_auth.py`. Expected: FAIL.
 - [ ] **Step 4 : implémenter**, puis même commande. Expected: PASS ; `just lint`, `just typecheck`, `just test` verts
 - [ ] **Step 5 : docs** : la route dans `docs/ARCHITECTURE.md` § API, par `architecture-doc`
 - [ ] **Step 6 : point de reprise (propriétaire)** : commit et PR vers `develop`, fusionnée dès sa revue
@@ -73,10 +74,10 @@
   - `src/lib/schemas/dev-project.ts` : `DEV_PROJECT_NAME_MAX_LENGTH`, `DEV_PROJECT_DESCRIPTION_MAX_LENGTH`, `devProjectInputSchema`, `DevProjectInput = { name: string; description: string; status: DevProjectStatus; repo: string | null; publicProjectIds: ProjectId[]; details: string | null }` ;
   - `seedDevProject(data?: Partial<Prisma.DevProjectUncheckedCreateInput>)` (« Agent de veille », gabarit par défaut), rendu avec son `DevProjectId`.
 
-- [ ] **Step 1 : tests** : `it("sorts active projects first, then by name")` (entrée Archivé « A », Actif « C », Conception « B », Actif « B » : sortie Actif B, Actif C, Conception B, Archivé A) ; `it("refuses the same public project twice")`.
+- [ ] **Step 1 : tests** : `it("sorts active projects first, then by name")` (entrée Archivé « A », Actif « C », Conception « B », Actif « B » : sortie Actif B, Actif C, Conception B, Archivé A) ; `it("refuses the same public project twice")` ; `it("reads no repository from the none option")`.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/lib/dev src/lib/schemas/dev-project.test.ts`. Expected: FAIL.
 - [ ] **Step 3 : modèle** : `pnpm prisma migrate dev --create-only --name dev_projects` ; relire le SQL (`CREATE SCHEMA IF NOT EXISTS "dev_tracking"`, deux tables, `CASCADE` des deux côtés du lien, aucun `ALTER` sur `Project`) ; `just db-migrate dev_projects`. Ids, tables de test, fabrique. `seedDev()` dans `prisma/seed.ts`, après `seedCatalog()` : un projet « Actif » (dépôt `acme/…`, bilan écrit, lié au projet personnel du seed) et un « Conception » sans dépôt ; une base déjà semée ne les reçoit pas.
-- [ ] **Step 4 : règles et schéma** : `repo` et `details` par `optionalTextField` et ses voisins de `src/lib/schemas/fields.ts`.
+- [ ] **Step 4 : règles et schéma** : `details` par `optionalTextField` (`src/lib/schemas/fields.ts`) ; `repo` retraduit la sentinelle `NONE_VALUE` du combobox en `null` (`nullifyNoneValue`, `src/lib/schemas/none-value.ts`).
 - [ ] **Step 5 : constater le succès** : même commande. Expected: PASS.
 
 ### Task 3 : écritures du domaine
@@ -103,8 +104,8 @@
 ### Task 4 : lectures et Server Actions
 
 **Files:**
-- Create: `src/server/queries/dev-projects.ts`, `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`, `src/server/actions/dev-projects.test.ts`
-- Create: `src/lib/admin/journal.ts`, `src/lib/admin/journal.test.ts` ; Modify: `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts` et les importeurs de `JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`, `JOURNAL_EMPTY_LABEL`
+- Create: `src/server/queries/dev-projects.ts`, `src/server/queries/public-project-link.ts`, `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`, `src/server/actions/dev-projects.test.ts`
+- Create: `src/lib/admin/journal.ts`, `src/lib/admin/journal.test.ts` ; Modify: `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/server/queries/engagements.ts` et les importeurs de `JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`, `JOURNAL_EMPTY_LABEL`
 - Modify: `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`
 
 **Interfaces:**
@@ -112,14 +113,15 @@
 - Produces :
   - `src/lib/admin/journal.ts` : les quatre exports déplacés, sans réexport depuis `engagements.ts` ;
   - `ADMIN_DEV_PROJECTS_PATH`, `ADMIN_DEV_PROJECT_NEW_PATH`, `devProjectPagePath(id: DevProjectId): Route` ; `DEV_PROJECT_GONE_TOAST = "Ce projet n'existe plus"` ;
-  - `interface DevProjectRow { id: DevProjectId; name: string; description: string; status: DevProjectStatus; repo: string | null; journal: JournalState; publicProjects: readonly { id: ProjectId; title: string; status: ProjectStatus; href: Route }[] }` ; `interface DevProjectPageData extends DevProjectRow { details: string | null; version: string }` ;
+  - `public-project-link.ts` : `interface PublicProjectLink { id: ProjectId; title: string; status: ProjectStatus; href: Route }`, `toPublicProjectLink(project: { id: string; titleFr: string; status: ProjectStatus }): PublicProjectLink`, sortis de `queries/engagements.ts` (`EngagementProject`, `toProject`), qui les reprend ;
+  - `interface DevProjectRow { id: DevProjectId; name: string; description: string; status: DevProjectStatus; repo: string | null; journal: JournalState; publicProjects: readonly PublicProjectLink[] }` ; `interface DevProjectPageData extends DevProjectRow { details: string | null; version: string }` ;
   - `findDevProjectsForAdmin(): Promise<DevProjectRow[]>` (triés par `compareDevProjects`), `findDevProjectForAdmin(id: DevProjectId): Promise<DevProjectPageData | null>`, `findActiveDevProjects(): Promise<{ id: DevProjectId; name: string }[]>` (par nom), `findPublicProjectOptions(id: DevProjectId | null): Promise<{ value: ProjectId; label: string }[]>` (type `PERSONAL` et libres, plus ceux liés à `id` quel que soit leur type, sans quoi le champ afficherait leur identifiant ; par titre) ;
   - `type RepoOptions = { status: "available"; repos: readonly { value: string; archived: boolean }[] } | { status: "unavailable" }`, `findRepoOptions(current: string | null): Promise<RepoOptions>` (dépôts sans projet, plus `current`, par nom) ;
-  - `createDevProjectAction(prev, formData)`, `updateDevProjectAction(id: string, prev, formData): Promise<DevProjectFormState>`, `deleteDevProjectAction(id: string): Promise<DeleteState>` ; `DevProjectFormState` porte `id` du projet écrit pour la redirection.
+  - `createDevProjectAction(prev, formData)`, `updateDevProjectAction(id: string, prev, formData): Promise<DevProjectFormState>`, `deleteDevProjectAction(id: string): Promise<DeleteState>`.
 
-- [ ] **Step 1 : tests** (`dev-projects.test.ts`, domaine mocké) : `it("shows an unreachable agent-os under the repository field")` (« Liste des dépôts indisponible pour le moment. ») ; `it("leaves the repository unchanged when the form does not send it")` ; `it("shows a taken repository under its field and keeps the input")` (« Ce dépôt a déjà un projet ») ; `it("shows a taken public project under its field")` (« Ce projet public est déjà rattaché à un autre projet ») ; `it("names a client project to remove under its field")` (« Un projet client ne se rattache pas : retirez-le ») ; `it("refuses an unauthenticated call before reading the form")` ; `it("refreshes the admin layout after a write")`. Déplacer les cas de `journalState` dans `journal.test.ts`.
+- [ ] **Step 1 : tests** (`dev-projects.test.ts`, domaine mocké) : `it("shows an unreachable agent-os under the repository field")` (« Liste des dépôts indisponible pour le moment. ») ; `it("leaves the repository unchanged when the form does not send it")` ; `it("removes every public project when none is sent")` ; `it("shows a taken repository under its field and keeps the input")` (« Ce dépôt a déjà un projet ») ; `it("shows a taken public project under its field")` (« Ce projet public est déjà rattaché à un autre projet ») ; `it("names a client project to remove under its field")` (« Un projet client ne se rattache pas : retirez-le ») ; `it("refuses an unauthenticated call before reading the form")` ; `it("refreshes the admin layout after a write")`. Déplacer les cas de `journalState` dans `journal.test.ts`.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/server/actions/dev-projects.test.ts src/lib/admin/journal.test.ts`. Expected: FAIL.
-- [ ] **Step 3 : implémenter** : événements de log `dev_project:created|updated|deleted` et leurs `_failed`, sans contenu du journal (`.claude/rules/pino/usage.md`).
+- [ ] **Step 3 : implémenter** : `publicProjectIds` toujours lu par `stringValues` (vide : plus aucun lien, le combobox n'émettant alors aucun champ), `repo` par `optionalStringField` (absent : inchangé) ; événements de log `dev_project:created|updated|deleted` et leurs `_failed`, sans contenu du journal (`.claude/rules/pino/usage.md`).
 - [ ] **Step 4 : constater le succès** : Run: `just vitest src/server/actions/dev-projects.test.ts src/lib/admin/journal.test.ts src/lib/crm/engagements.test.ts`. Expected: PASS.
 
 ### Task 5 : composants partagés, rendu existant inchangé
@@ -149,7 +151,7 @@
 
 **Interfaces:**
 - Consumes : Tasks 4 et 5 ; `AdminListPage`, `DataTable`, `TitleCell`, `actionsColumn`, `enumFacet`, `EditRowLink`, `RowActionButton`, `EnumBadge`, `RecordLink`, `ConfirmDeleteDialog`.
-- Produces : `adminNavGroups(devProjects: readonly { id: DevProjectId; name: string }[]): readonly AdminNavGroup[]`, `ADMIN_NAV_GROUPS` avec les sous-entrées de « Projets » du groupe Dev ; `AdminSidebar` reçoit `devProjects` à côté de `missionClients`.
+- Produces : `devProjectNavItems(projects: readonly { id: DevProjectId; name: string }[]): readonly AdminNavSubItem[]` (« Tous » puis les projets), sur le patron de `missionNavItems` ; dans `ADMIN_NAV_GROUPS`, l'entrée « Projets » du groupe Dev sans sous-entrées et marquée `devProjects: true`, qu'`AdminSidebar` remplit avec sa prop `devProjects`, à côté de `missionClients`.
 
 - [ ] **Step 1 : tests** : `it("lists Tous then the active projects under the Dev projects entry")` ; `it("lists Tous alone without active project")` ; `it("keeps two active projects of the same name as two entries")` (deux adresses distinctes) ; dans `page-title.test.ts`, `/admin/dev/projets`, `/admin/dev/projets/<id>` et `/admin/projets` rendent « Projets ».
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/config/admin-nav-items.test.ts src/lib/admin/page-title.test.ts`. Expected: FAIL.
@@ -183,22 +185,22 @@
 - Create: `src/server/mcp/dev/domain.ts`, `registry.ts`, `entities/dev-project.ts`, `delete-refusals.ts`, `tools.integration.test.ts`, `tools-list.snapshot.json`
 
 **Interfaces:**
-- Consumes : Tasks 3 et 4 ; `defineEntity`, `entityTable`, `updateSchemaOf`, `deleteSchemaOf`, `writeRecord`, `deleteRecord`, `pageOf`, `details` et `detailsErrorMessage` (`src/server/mcp/crm/fields.ts`), `deleteTextOf`.
+- Consumes : Tasks 3 et 4 ; `defineEntity`, `entityTable`, `updateSchemaOf`, `deleteSchemaOf`, `writeRecord`, `deleteRecord`, `pageOf`, `McpDomainConfig.detailsSectionDescription`, `details` et `detailsErrorMessage` (`src/server/mcp/crm/fields.ts`), `deleteTextOf`.
 - Produces : `McpDomain` gagne `"dev"` (libellé « Dev », lieu « le suivi de développement », glyphe `Columns3`) ; `devDomain: McpDomainConfig<DevEntity>`, `DEV_ENTITY_NAMES` ; `devProjectRefusal(journal: JournalState): string | null` (`This project has a written journal: only the owner deletes it, from the admin.`).
 
 - [ ] **Step 1 : tests** (`setupMcpSession("dev")`) : `it("creates then fetches a project with the template")` ; `it("fills one section and keeps the others")` ; `it("replaces the public projects with the list sent")` ; `it("names the other project's repository conflict")` ; `it("lists projects in the order of the admin, filtered by status")` ; `it("refuses to delete a project whose journal is written, deletes one at the template")` ; `it("matches the tools list snapshot, without upload")` ; dans `mcp-domains.test.ts`, `mcp__dev__dev_fetch` est un outil de l'app.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/server/mcp/dev src/lib/mcp-domains.test.ts`. Expected: FAIL.
-- [ ] **Step 3 : implémenter** : descriptions en anglais ; `search` et `create` disent que `dev-project` est le projet de développement privé et renvoient à `portfolio_search` pour l'étude de cas publique ; `query` sans tri au choix, ordre de la liste.
+- [ ] **Step 3 : implémenter** : descriptions en anglais ; `search` et `create` disent que `dev-project` est le projet de développement privé et renvoient à `portfolio_search` pour l'étude de cas publique ; `query` sans tri au choix, ordre de la liste ; `devDomain` pose `detailsSectionDescription` (propre à `dev-project`), sans quoi `dev_update` ne déclare pas `detailsSection`.
 - [ ] **Step 4 : constater le succès** : Run: `just vitest src/server/mcp src/lib/mcp-domains.test.ts`. Expected: PASS, snapshots `crm`, `missions` et `portfolio` inchangés.
 
 ### Task 9 : docs et recette
 
 **Files:**
-- Modify: `docs/ARCHITECTURE.md`, `docs/VERSIONS.md`, `.claude/rules/prisma/schema-migrations.md`, `docs/DESIGN.md`, `.claude/rules/shadcn-ui/admin.md`, `docs/PRODUCTION.md` (smoke tests : `POST /api/mcp/dev` sans clé, `dev_query` et `dev_fetch`)
+- Modify: `docs/ARCHITECTURE.md`, `docs/VERSIONS.md`, `.claude/rules/prisma/schema-migrations.md`, `docs/DESIGN.md`, `.claude/rules/shadcn-ui/admin.md`, `docs/PRODUCTION.md` (smoke tests : `POST /api/mcp/dev` sans clé, `dev_query` et `dev_fetch` ; rotation « Clé d'API d'un client MCP » : `dev` parmi les domaines de la clé du poste)
 - Create: `.claude/skills/verify/scripts/projets-dev.mjs`, `.claude/skills/verify/scripts/_agent-os.mjs` ; Modify: `.claude/skills/verify/scripts/run_all.mjs`, `.claude/skills/verify/SKILL.md`
 
 - [ ] **Step 1 : docs** : par les skills `architecture-doc`, `versions-doc`, `design-doc`, `rules-doc` et `production-doc` : `dev_tracking` dans la liste des schémas du `datasource` (VERSIONS, rule Prisma et son exemple), dans § Base de Données Principale au présent et en « Domaine suivi de développement » de § Approche Modélisation, `lib/dev/`, `server/dev/` et `mcp/dev/` dans l'arborescence ; glyphes du statut d'un projet à côté de l'état du journal, lignes « En-tête d'une page de fiche » (remplace « En-tête d'une page de client »), « Vignette à glyphe », lien externe des fiches rattachées ; exception du sous-menu « Tous » dans `admin.md`, « Vues d'une liste ».
-- [ ] **Step 2 : faux `agent-os`** : `_agent-os.mjs`, un seul pour toute la feature : serveur `node:http` sans dépendance, réponses au format du contrat (`openapi.json`), données fictives, panne et lenteur réglables par requête. Il ne sert ici que `GET /repos` ; chaque sub-project suivant y ajoute ses routes au lieu d'en écrire un autre.
+- [ ] **Step 2 : faux `agent-os`** : `_agent-os.mjs`, un seul pour toute la feature : serveur `node:http` sans dépendance, réponses au format du contrat (`openapi.json`), données fictives, panne et lenteur réglables par requête. Il ne sert ici que `GET /repos` ; chaque sub-project suivant y ajoute ses routes au lieu d'en écrire un autre. Dans le SKILL verify, la ligne du relais d'un run, qui décrit un script d'un dossier temporaire, renvoie à lui.
 - [ ] **Step 3 : scénario** : sous un préfixe de passage : créer par l'écran sans dépôt, relire la page, passer en Actif et retrouver l'entrée du menu, écrire « Ressenti » par `dev_update` avec une clé du seul domaine `dev`, `dev_delete` refusé, supprimer par l'écran, projets publics intacts ; nettoyage par SQL même après un échec. Le choix du dépôt et son refus se jouent en direct contre le faux `agent-os`. Ligne dans « Flux par zone » (skill `verify-creator`).
 - [ ] **Step 4 : jouer** : Run: `just verify projets-dev` puis `just verify historique-experiences`. Expected: PASS.
 - [ ] **Step 5 : release d'`agent-os` (propriétaire)**, avant celle de l'app et selon son `docs/PRODUCTION.md` : PR `develop` vers `main` titrée `feat:`, PR release-please (tag), Deploy lancé à la main sans run en cours
