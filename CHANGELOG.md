@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.16.0...v2.17.0) (2026-12-22)
+
+
+### Features
+
+* suivi de mission réaligné, lignes d'éléments communes, journal en page et contrat CDD ([#361](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/361)) ([d6daddb](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/d6daddba457a6b60a550d8549a758a3fbd686f59))
+
 ## [2.16.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.15.0...v2.16.0) (2026-12-22)
 
 
