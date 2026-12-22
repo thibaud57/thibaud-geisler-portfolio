@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.17.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.17.0...v2.17.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* kanbans qui tiennent à l'écran, listes et fil d'Ariane alignés dans l'espace admin ([#365](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/365)) ([2585d59](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/2585d59dd4c836830d307dffc76cee2fb7acf45d))
+
 ## [2.17.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.16.0...v2.17.0) (2026-12-22)
 
 
