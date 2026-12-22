@@ -5,7 +5,7 @@ import { KeyRound } from "lucide-react"
 import { HEADER_BADGE_PROPS } from "@/components/features/admin/display/badges"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { actionsColumn } from "@/components/features/admin/table/table-cells"
+import { actionsColumn, dateTimeCell } from "@/components/features/admin/table/table-cells"
 import { DeleteApiKeyDialog } from "@/components/features/admin/api-keys/DeleteApiKeyDialog"
 import {
   API_KEY_EXPIRY_LABELS,
@@ -15,7 +15,7 @@ import {
 } from "@/components/features/admin/api-keys/api-key-labels"
 import { API_KEY_COLUMN_WIDTHS } from "@/components/features/admin/api-keys/api-key-table-widths"
 import { Badge } from "@/components/ui/badge"
-import { formatShortDateTime, formatShortInstantDate } from "@/lib/date-time"
+import { formatShortInstantDate } from "@/lib/date-time"
 import { MCP_DOMAIN_LABELS } from "@/lib/mcp-domains"
 import type { AdminApiKey } from "@/server/queries/api-keys"
 
@@ -62,7 +62,7 @@ const columns: readonly Column<AdminApiKey>[] = [
     width: API_KEY_COLUMN_WIDTHS.lastRequest,
     className: "tabular-nums text-muted-foreground",
     cell: (apiKey) =>
-      apiKey.lastRequest ? formatShortDateTime(apiKey.lastRequest) : API_KEY_NEVER_USED_LABEL,
+      apiKey.lastRequest ? dateTimeCell(apiKey.lastRequest) : API_KEY_NEVER_USED_LABEL,
   },
   {
     key: "expiresAt",

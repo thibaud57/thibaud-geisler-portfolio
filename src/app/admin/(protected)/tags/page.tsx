@@ -22,7 +22,7 @@ export default async function AdminTagsPage() {
   return (
     <AdminListPage
       title="Tags"
-      subtitle="Contenu bilingue édité depuis une interface française. Un tag rattaché à un projet ne se supprime pas."
+      subtitle="Les tags des projets, en français et en anglais."
       actions={<TagFormDialog tag={null} counts={counts} />}
       skeletonWidths={TAG_SKELETON_WIDTHS}
     >

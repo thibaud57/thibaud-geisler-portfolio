@@ -17,7 +17,7 @@ export default async function AdminConversationsPage() {
   return (
     <AdminListPage
       title="Conversations"
-      subtitle="Les conversations avec l'assistant. Une conversation se reprend dans la fenêtre de l'assistant."
+      subtitle="Les conversations avec l'assistant."
       skeletonWidths={CONVERSATION_SKELETON_WIDTHS}
     >
       <ConversationsList />

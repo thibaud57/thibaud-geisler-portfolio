@@ -32,14 +32,9 @@ const reportsHint = (toolNames: readonly string[]): string =>
     ? `Un CRA par mois, relevés attendus : ${TOOL_LIST.format(toolNames)}.`
     : "Un CRA par mois."
 
-function yearHeader(year: string, reports: readonly ClientMissionReport[]) {
+function yearTotal(reports: readonly ClientMissionReport[]): string {
   const workedDays = reports.reduce((total, report) => total + report.workedDays, 0)
-  return (
-    <span className="inline-flex items-baseline gap-2">
-      <span className="font-medium">{year}</span>
-      <span className="text-muted-foreground">{`${reports.length} CRA · ${formatDays(workedDays)}`}</span>
-    </span>
-  )
+  return `${reports.length} CRA · ${formatDays(workedDays)}`
 }
 
 export function ActivityReportsCard({ clientName, mission, candidates, periodItems }: Props) {
@@ -95,7 +90,7 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
             <CompactLabel>Nouveau CRA</CompactLabel>
           </Button>
         }
-        groups={{ keyOf: (report) => formatYear(report.month), header: yearHeader }}
+        groups={{ keyOf: (report) => formatYear(report.month), meta: yearTotal }}
         noun="CRA"
         columns={columns}
         rows={reports}

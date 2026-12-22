@@ -9,6 +9,7 @@ import {
   ROW_ACTIONS_ATTRIBUTE,
 } from "@/components/features/admin/table/clickable-row"
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
+import { GroupRow } from "@/components/features/admin/table/GroupRow"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -57,7 +58,7 @@ interface CardTablePagination {
 interface CardTableGroups<T> {
   keyOf: (row: T) => string
   // Reçoit toutes les lignes du groupe, celles des autres pages comprises : un total reste juste.
-  header: (key: string, rows: readonly T[]) => ReactNode
+  meta: (rows: readonly T[]) => string
 }
 
 export interface TableCardProps<T> {
@@ -145,11 +146,11 @@ export function CardTable<T>({
     const previous = pageItems[index - 1]
     if (previous !== undefined && groups.keyOf(previous) === key) return null
     return (
-      <TableRow>
-        <TableCell colSpan={columns.length} className="bg-muted/50 px-4 py-2">
-          {groups.header(key, rowsByGroup?.get(key) ?? [])}
-        </TableCell>
-      </TableRow>
+      <GroupRow
+        colSpan={columns.length}
+        label={key}
+        meta={groups.meta(rowsByGroup?.get(key) ?? [])}
+      />
     )
   }
 

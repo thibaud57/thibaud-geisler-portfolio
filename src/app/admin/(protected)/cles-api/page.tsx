@@ -18,7 +18,7 @@ export default async function AdminApiKeysPage() {
   return (
     <AdminListPage
       title="Clés d'API"
-      subtitle="Une clé par usage, limitée à ses domaines. Sa valeur ne s'affiche qu'à la création."
+      subtitle="Une clé par usage, limitée à ses domaines."
       skeletonWidths={API_KEY_SKELETON_WIDTHS}
       actions={<ApiKeyFormDialog />}
     >

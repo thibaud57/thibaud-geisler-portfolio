@@ -19,7 +19,7 @@ paths:
 - **Résumé d'une saisie** : aucun texte ne répète les champs au-dessus (la période sous des dates, par exemple)
 - **Apostrophe** : droite (`'`) dans tout texte d'interface
 - **« Pièce contractuelle »** pour le document d'une phase ; « Contrat » est réservé au statut (Freelance, CDI…)
-- **Texte d'aide d'une card** : une phrase au plus
+- **Texte d'aide d'une card, sous-titre d'une page, description d'une modale** : une phrase courte, ce que l'écran montre ou fait, jamais comment (stockage, agent, notification, etc.)
 
 ## À éviter
 - **« mission »** pour une opportunité du CRM : le mot ne désigne que l'opportunité acceptée suivie dans les écrans « Suivi mission »

@@ -6,7 +6,7 @@ export const CONVERSATION_COLUMN_WIDTHS = {
   title: 320,
   startPage: 120,
   messageCount: 104,
-  lastMessageAt: 144,
+  lastMessageAt: 104,
   actions: ACTIONS_COLUMN_WIDTH,
 } as const
 

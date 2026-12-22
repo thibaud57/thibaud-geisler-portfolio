@@ -131,6 +131,20 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Écrans de Dev et listes communes (envoyé le 2026-12-22)** : système et maquette, à la demande du
+  propriétaire, avant les specs de la Feature 9 du `docs/BRAINSTORM.md`.
+  - **Système** (version 43) : `sections` sur `DataTable` et `icon` sur `FactCard`, au contrat de
+    `domaine-freelance-comptabilite/02`, en avance sur le code ; libellés des runs de dev dans `RunGlyph`,
+    panneau des runs borné en hauteur ; largeur de colonne du `Kanban` et troncature d'une sous-entrée de
+    `Sidebar` alignées sur l'app.
+  - **Maquette** (version 32) : Projets, sessions, audits, constats et cartes de Dev ; un seul réglage de board
+    et une seule ligne de groupe pour tous les écrans ; sous-titres en une phrase ; détail dans son
+    `github.md`.
+  - **Contrôle** : 92 vues de Dev ouvertes à 1440 et 390 px, sans erreur ni débordement ; fichiers relus en ligne
+    identiques à la copie locale.
+  - **Piège** : une erreur de rendu de la maquette ne sort pas en `pageerror` mais en `console.error`
+    (`renderVals()`), et l'écran reste vide : un contrôle doit lire les deux.
+
 - **Décisions du suivi des missions (envoyé le 2026-12-22)** : système et maquette, à la demande du
   propriétaire, avec leur code (sub-projects 03 à 06 et 12 de `domaine-freelance-missions`).
   - **Système** (version 42) : miroirs `ItemRow` (ligne commune, ajout et modification en place, coche,
