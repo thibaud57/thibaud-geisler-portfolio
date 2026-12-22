@@ -1,7 +1,12 @@
 import "server-only"
 
 import type { Prisma, WorkstreamStatus } from "@/generated/prisma/client"
-import { workstreamIdSchema, type OpportunityId, type WorkstreamId } from "@/lib/ids"
+import {
+  opportunityIdSchema,
+  workstreamIdSchema,
+  type OpportunityId,
+  type WorkstreamId,
+} from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { WorkstreamInput } from "@/lib/schemas/workstream"
@@ -10,11 +15,11 @@ import {
   type DetailsSection,
   type DetailsSectionError,
 } from "@/server/crm/details-section"
-import { checkRowVersion, lockRow, lockWorkstreamDeliverables } from "@/server/record-version"
+import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { lockAcceptedOpportunity, type OpportunityRefusal } from "./locks"
-import { discardDeliverableFile } from "./workstream-deliverables"
+import { writeLinkChanges, type LinkChanges } from "./workstream-links"
 
 // Ce que rend la fiche du chantier : les erreurs de section des détails ne concernent que leur remplacement.
 export type WorkstreamWriteError = OpportunityRefusal | StaleError
@@ -28,6 +33,7 @@ export async function createWorkstream(
   opportunityId: OpportunityId,
   input: WorkstreamInput,
   today: Date,
+  links?: LinkChanges,
 ): WriteResult<{ id: WorkstreamId }> {
   return prisma.$transaction(async (tx): WriteResult<{ id: WorkstreamId }> => {
     const refusal = await lockAcceptedOpportunity(tx, opportunityId)
@@ -41,7 +47,9 @@ export async function createWorkstream(
       },
       select: { id: true },
     })
-    return ok({ id: workstreamIdSchema.parse(created.id) })
+    const id = workstreamIdSchema.parse(created.id)
+    if (links) await writeLinkChanges(tx, id, opportunityId, links)
+    return ok({ id })
   })
 }
 
@@ -49,10 +57,14 @@ export async function updateWorkstream(
   id: WorkstreamId,
   patch: Partial<WorkstreamInput>,
   expectedVersion?: string,
+  links?: LinkChanges,
 ): WriteResult<{ id: WorkstreamId }> {
   return prisma.$transaction(async (tx): WriteResult<{ id: WorkstreamId }> => {
     await lockRow(tx, "Workstream", id)
-    const stored = await tx.workstream.findUnique({ where: { id }, select: { updatedAt: true } })
+    const stored = await tx.workstream.findUnique({
+      where: { id },
+      select: { updatedAt: true, opportunityId: true },
+    })
     if (!stored) return fail({ code: "not_found" })
 
     const version = checkRowVersion(stored, expectedVersion)
@@ -60,6 +72,9 @@ export async function updateWorkstream(
 
     // Le patch est déjà parsé : absent, un champ reste inchangé, `null` efface (le gabarit ne se repose qu'à la création).
     await tx.workstream.update({ where: { id }, data: patch })
+    if (links) {
+      await writeLinkChanges(tx, id, opportunityIdSchema.parse(stored.opportunityId), links)
+    }
     return ok({ id })
   })
 }
@@ -102,43 +117,23 @@ export function replaceWorkstreamDetailsSection(
   })
 }
 
-interface DeletedWorkstream {
-  readonly linkedWorkstreamIds: readonly string[]
-  readonly removedFiles: readonly string[]
-}
-
-// Rend ce que la suppression emporte : les chantiers liés (leurs liens partent avec lui) et les clés des fichiers de ses livrables.
+// Rend les chantiers liés : leurs liens partent avec lui.
 export async function deleteWorkstream(
   id: WorkstreamId,
-): Promise<DomainResult<DeletedWorkstream, NotFound>> {
-  const result = await prisma.$transaction(
-    async (tx): Promise<DomainResult<DeletedWorkstream, NotFound>> => {
-      await lockRow(tx, "Workstream", id)
-      const stored = await tx.workstream.findUnique({ where: { id }, select: { id: true } })
-      if (!stored) return fail({ code: "not_found" })
+): Promise<DomainResult<{ linkedWorkstreamIds: readonly string[] }, NotFound>> {
+  return prisma.$transaction(async (tx) => {
+    await lockRow(tx, "Workstream", id)
+    const stored = await tx.workstream.findUnique({ where: { id }, select: { id: true } })
+    if (!stored) return fail({ code: "not_found" })
 
-      // Relues sous le verrou des livrables, avant la suppression : la cascade emporte les livrables, leurs clés et les liens avec.
-      await lockWorkstreamDeliverables(tx, id)
-      const [files, links] = await Promise.all([
-        tx.workstreamDeliverable.findMany({
-          where: { workstreamId: id, fileKey: { not: null } },
-          select: { fileKey: true },
-        }),
-        tx.workstreamLink.findMany({
-          where: { OR: [{ aId: id }, { bId: id }] },
-          select: { aId: true, bId: true },
-        }),
-      ])
-      await tx.workstream.delete({ where: { id } })
-      return ok({
-        linkedWorkstreamIds: links.map((link) => (link.aId === id ? link.bId : link.aId)),
-        removedFiles: files.flatMap((file) => (file.fileKey === null ? [] : [file.fileKey])),
-      })
-    },
-  )
-  if (!result.ok) return result
-
-  // Après le commit : un objet retiré avant lui survivrait à une suppression annulée en base.
-  await Promise.all(result.value.removedFiles.map(discardDeliverableFile))
-  return result
+    // Relus avant la suppression, qui emporte les liens.
+    const links = await tx.workstreamLink.findMany({
+      where: { OR: [{ aId: id }, { bId: id }] },
+      select: { aId: true, bId: true },
+    })
+    await tx.workstream.delete({ where: { id } })
+    return ok({
+      linkedWorkstreamIds: links.map((link) => (link.aId === id ? link.bId : link.aId)),
+    })
+  })
 }

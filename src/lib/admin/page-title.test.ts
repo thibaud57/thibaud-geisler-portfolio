@@ -14,15 +14,14 @@ describe("adminPageTitleOf", () => {
     },
   )
 
-  it.each([
-    "/admin/historique",
-    `/admin/historique/${MISSION_ID}`,
-    `/admin/historique/${MISSION_ID}/modifier`,
-  ])("titles the history, an engagement page and its journal form Historique (%s)", (pathname) => {
-    const title = adminPageTitleOf(pathname)
+  it.each(["/admin/historique", `/admin/historique/${MISSION_ID}`])(
+    "titles the history and an engagement page Historique (%s)",
+    (pathname) => {
+      const title = adminPageTitleOf(pathname)
 
-    expect(title).toBe("Historique")
-  })
+      expect(title).toBe("Historique")
+    },
+  )
 
   it("keeps the title of a static entry", () => {
     const title = adminPageTitleOf("/admin/opportunites/en-cours")

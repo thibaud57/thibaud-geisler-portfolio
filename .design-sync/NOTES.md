@@ -131,6 +131,32 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Tâches par epic et expérience en une page (envoyé le 2026-12-22)** : maquette validée par le propriétaire avant
+  le code, puis système et maquette réalignés sur lui (branche `fix/missions-finitions`).
+  - **Système** (version 47) : `action` sur `TitledBlock`, section `{ block }` et badges sous le titre au téléphone sur
+    `DetailDialog`, 32 px réservés à la croix dans `DialogHeader`, fin de ligne gardée sans actions et `focused` sur
+    `ItemRow`, `CompanyHeading` ; `RowStateButton` et l'état « En cours » de `CompanyPageHeader` retirés. `FormPage`,
+    `FormBar` et `FormColumns` n'ont pas de miroir : la maquette dessine sa barre en CSS (`.form-bar`).
+  - **Maquette** : vue détail d'un chantier sans livrables ni tickets, fiche d'une expérience éditée en direct, page du
+    journal retirée, prestations du CRA tirées des tâches cochées ; détail dans son `github.md`.
+  - **Contrôle** : 29 cartes et 24 vues comparées avant et après, écarts sur les seuls composants touchés, aucun
+    débordement à 1440 et 390 px ; seule erreur console, `DCLogic is not defined`, déjà présente avant.
+  - **Piège** : le mock de l'éditeur montre le gras en `**` brut ; la fiche d'une expérience lui passe son texte sans
+    ces marques.
+  - **Piège** : `_ds_src/components/components.css` et `post-mvp/post-mvp.css` sont les deux tranches de
+    `bundle.css`, coupées à son commentaire `post-mvp.css`. Une règle d'un composant installé peut vivre dans la seconde.
+
+- **Kanban à colonnes égales (envoyé le 2026-12-22)** : système et maquette, sur décision du propriétaire, avec
+  son code (`StatusBoard.tsx`, 2.17.1).
+  - **Système** (version 45) : `Kanban`, colonnes de même largeur qui se partagent le tableau dès 80rem d'écran,
+    13.5rem avec défilement en dessous ; marges resserrées, compteur à droite sans poignée. L'app décide sur la
+    largeur du tableau (`@container`, 60rem), le miroir sur celle de l'écran : un conteneur capterait le fantôme
+    `fixed` du glisser.
+  - **Maquette** (version 34) : tableaux des chantiers, de Dev et de LinkedIn bornés à l'écran moins 256 px, cartes
+    défilant dans leur colonne, plus de poignée de colonne.
+  - **Contrôle** : largeurs mesurées de 390 à 1920 px, aucun débordement dès 1280 px ; fichiers relus en ligne
+    identiques à la copie locale.
+
 - **Écrans de Dev et listes communes (envoyé le 2026-12-22)** : système et maquette, à la demande du
   propriétaire, avant les specs de la Feature 9 du `docs/BRAINSTORM.md`.
   - **Système** (version 43) : `sections` sur `DataTable` et `icon` sur `FactCard`, au contrat de

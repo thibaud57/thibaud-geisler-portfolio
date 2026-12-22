@@ -1,4 +1,4 @@
-// Plafond unique d'un fichier déposé dans l'app : admin (assets, pièces et livrables de mission), dépôt des
+// Plafond unique d'un fichier déposé dans l'app : admin (assets, pièces de mission), dépôt des
 // agents MCP, pièces jointes de l'assistant. Aligné sur agent-os (ADR-017), lui-même sur la limite de 32 Mo
 // d'une requête PDF de Claude. Sans Zod ni import : `next.config.ts` le lit aussi.
 export const MAX_FILE_MEBIBYTES = 32

@@ -72,9 +72,14 @@ function DialogContent({
   )
 }
 
+// pr-8 : un titre long ne passe pas sous la croix de fermeture, posée en absolu dans l'angle.
 function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="dialog-header" className={cn("flex flex-col gap-2", className)} {...props} />
+    <div
+      data-slot="dialog-header"
+      className={cn("flex flex-col gap-2 pr-8", className)}
+      {...props}
+    />
   )
 }
 

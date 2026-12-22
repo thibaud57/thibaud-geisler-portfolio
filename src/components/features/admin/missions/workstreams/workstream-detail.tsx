@@ -3,8 +3,7 @@ import { Fragment, type ReactNode } from "react"
 import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { markdownSection } from "@/components/features/admin/detail/detail-sections"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { WorkstreamDeliverablesBlock } from "@/components/features/admin/missions/workstreams/WorkstreamDeliverablesBlock"
-import { WorkstreamLinksBlock } from "@/components/features/admin/missions/workstreams/WorkstreamLinksBlock"
+import { LinkedWorkstreamBadges } from "@/components/features/admin/missions/workstreams/LinkedWorkstreamBadges"
 import { WorkstreamNotesBlock } from "@/components/features/admin/missions/workstreams/WorkstreamNotesBlock"
 import { WorkstreamOpenPointsBlock } from "@/components/features/admin/missions/workstreams/WorkstreamOpenPointsBlock"
 import { WorkstreamTasksBlock } from "@/components/features/admin/missions/workstreams/WorkstreamTasksBlock"
@@ -21,14 +20,12 @@ import {
   WORKSTREAM_STATUS_LABELS,
   WORKSTREAM_TYPE_LABELS,
 } from "@/lib/missions/workstreams"
-import type { WorkstreamDetail, WorkstreamRow } from "@/server/queries/workstreams"
+import type { WorkstreamDetail } from "@/server/queries/workstreams"
 
 interface Context {
   clientName: string
   // « via <ESN> » quand la mission passe par un intermédiaire.
   via: string | null
-  // Les chantiers de la mission : les candidats à un lien en sortent.
-  rows: readonly WorkstreamRow[]
   onEdit: () => void
   // Ouvre le détail d'un chantier lié, à la suite de celui-ci dans l'historique.
   onOpen: (id: WorkstreamId) => void
@@ -42,10 +39,8 @@ function openPointsLabel({ openPoints, resolvedPoints }: WorkstreamDetail): stri
 
 export function buildWorkstreamDetail(
   detail: WorkstreamDetail,
-  { clientName, via, rows, onEdit, onOpen }: Context,
+  { clientName, via, onEdit, onOpen }: Context,
 ): DetailContent {
-  const linkedIds = new Set(detail.links.map((link) => link.id))
-  const candidates = rows.filter((row) => row.id !== detail.id && !linkedIds.has(row.id))
   // La clé renouvelle les états des blocs quand le détail passe d'un chantier lié à un autre.
   const blockSection = (
     title: string,
@@ -81,26 +76,14 @@ export function buildWorkstreamDetail(
           },
           { label: LABELS.estimatedDays, value: formatDays(detail.estimatedDays) },
           { label: LABELS.takenOn, value: formatDateOnly(detail.takenOn) },
+          {
+            label: LABELS.links,
+            value: <LinkedWorkstreamBadges links={detail.links} onOpen={onOpen} />,
+          },
         ],
       },
       markdownSection(LABELS.details, detail.details),
-      blockSection(
-        LABELS.tasks,
-        <WorkstreamTasksBlock
-          workstreamId={detail.id}
-          groups={detail.groups}
-          taskGroups={detail.taskGroups}
-        />,
-        detail.taskProgress.total > 0 ? taskProgressLabel(detail.taskProgress) : undefined,
-      ),
-      blockSection(
-        LABELS.deliverables,
-        <WorkstreamDeliverablesBlock
-          workstreamId={detail.id}
-          groups={detail.groups}
-          deliverableGroups={detail.deliverableGroups}
-        />,
-      ),
+      { block: <WorkstreamTasksBlock key={detail.id} workstream={detail} /> },
       blockSection(
         LABELS.openPoints,
         <WorkstreamOpenPointsBlock
@@ -114,15 +97,6 @@ export function buildWorkstreamDetail(
       blockSection(
         LABELS.notes,
         <WorkstreamNotesBlock workstreamId={detail.id} notes={detail.notes} />,
-      ),
-      blockSection(
-        LABELS.links,
-        <WorkstreamLinksBlock
-          workstreamId={detail.id}
-          links={detail.links}
-          candidates={candidates}
-          onOpen={onOpen}
-        />,
       ),
     ],
     onEdit,

@@ -34,7 +34,7 @@ const ENGAGEMENT_SELECT = {
   status: true,
   contract: true,
   startMonth: true,
-  journal: { select: { updatedAt: true, details: true } },
+  journal: { select: { updatedAt: true, exitRole: true, endMonth: true, details: true } },
 } as const satisfies Prisma.OpportunitySelect
 
 type Engagement = Prisma.OpportunityGetPayload<{ select: typeof ENGAGEMENT_SELECT }>

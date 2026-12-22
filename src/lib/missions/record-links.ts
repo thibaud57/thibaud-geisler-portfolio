@@ -12,8 +12,8 @@ export const MISSION_ENTITIES = [
   "phase",
   "activity-report",
   "workstream",
+  "workstream-epic",
   "workstream-task",
-  "workstream-deliverable",
   "workstream-open-point",
   "workstream-note",
 ] as const

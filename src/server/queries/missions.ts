@@ -314,7 +314,7 @@ const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
   companyName: row.company.name,
 })
 
-export const toPhaseRow = (
+const toPhaseRow = (
   row: PhaseRowSource,
   reports: readonly { readonly phaseId: string; readonly workedDays: number }[],
   today: Date,
@@ -778,9 +778,9 @@ async function readRecordParents(entity: MissionEntity, id: string): Promise<Rec
       return onWorkstream(
         await prisma.workstreamTask.findUnique({ where: { id }, ...viaWorkstream }),
       )
-    case "workstream-deliverable":
+    case "workstream-epic":
       return onWorkstream(
-        await prisma.workstreamDeliverable.findUnique({ where: { id }, ...viaWorkstream }),
+        await prisma.workstreamEpic.findUnique({ where: { id }, ...viaWorkstream }),
       )
     case "workstream-open-point":
       return onWorkstream(

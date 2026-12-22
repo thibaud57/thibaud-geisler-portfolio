@@ -12,7 +12,7 @@ export function DeleteWorkstreamDialog({ workstream }: Props) {
   return (
     <ConfirmDeleteDialog
       name={workstream.title}
-      description="Ses tâches, livrables, points ouverts et notes disparaissent avec lui, fichiers compris. Pour un chantier arrêté, préférez le statut « Abandonné »."
+      description="Ses epics, tâches, points ouverts et notes disparaissent avec lui. Pour un chantier arrêté, préférez le statut « Abandonné »."
       successMessage="Chantier supprimé"
       onDelete={() => deleteWorkstreamAction(workstream.id)}
     />

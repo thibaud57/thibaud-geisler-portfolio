@@ -10,7 +10,7 @@ import { WORKSTREAM_DETAILS_TEMPLATE } from "@/lib/missions/workstreams"
 import { isHalfDay } from "@/lib/schemas/fields"
 import { dateColumnDay, noteView } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
-import { defineEntity, fileCascade, joinHint, presentCascade } from "@/server/mcp/entity-definition"
+import { defineEntity, joinHint, presentCascade } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaOf } from "@/server/mcp/update-input"
@@ -39,7 +39,7 @@ import { details, detailsErrorMessage } from "../../crm/fields"
 import { workstreamRefusal } from "../delete-refusals"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "@/server/mcp/paging"
-import { deliverableView, openPointView, workstreamView } from "../views"
+import { openPointView, taskView, workstreamView } from "../views"
 import { withId } from "../with-id"
 
 const entityField = z
@@ -130,7 +130,7 @@ const querySchema = z.strictObject({
         .refine(({ from, to }) => from <= to, "from must not be after to.")
         .optional()
         .describe(
-          "Instead of the workstreams, the notes, the deliverables advanced and the open points of each workstream within this period.",
+          "Instead of the workstreams, the notes, the tasks checked and the open points of each workstream within this period.",
         ),
     })
     .describe("Filters. missionId is required."),
@@ -195,16 +195,16 @@ export const workstreamEntity = defineEntity({
   docs: {
     search: '"mission client · status" for a workstream (found by its title)',
     fetch:
-      "For a workstream: status, priority, types, estimate, Details, task progress, its tasks, deliverables, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items.",
+      "For a workstream: status, priority, types, estimate, Details, task progress, its epics (most recent first), its tasks with their epic, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items.",
     queryRow:
-      "for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, advanced deliverables and open points of the period per workstream",
+      "for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, checked tasks and open points of the period per workstream",
     querySort: "The workstreams of a mission are listed by priority then take date.",
     create:
       "For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own.",
     update:
       "For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone.",
     delete:
-      "A workstream is named by its title and refused when it holds tasks, deliverables, notes or open points: set it ABANDONNE with missions_update instead. An empty workstream is deleted with its links.",
+      "A workstream is named by its title and refused when it holds epics, tasks, notes or open points: set it ABANDONNE with missions_update instead. An empty workstream is deleted with its links.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -235,7 +235,7 @@ export const workstreamEntity = defineEntity({
           workstreamId: item.workstreamId,
           title: item.title,
           notes: item.notes.map(noteView),
-          deliverables: item.deliverables.map(deliverableView),
+          tasks: item.tasks.map(taskView),
           openPoints: item.openPoints.map(openPointView),
         })),
         total: items.length,
@@ -305,8 +305,8 @@ export const workstreamEntity = defineEntity({
           workstream && {
             label: workstream.title,
             refusal: workstreamRefusal({
-              taskCount: workstream.taskGroups.flatMap(({ items }) => items).length,
-              deliverableCount: workstream.deliverableGroups.flatMap(({ items }) => items).length,
+              epicCount: workstream.epics.length,
+              taskCount: workstream.taskProgress.total,
               openPointCount: workstream.openPoints.length + workstream.resolvedPoints.length,
               noteCount: workstream.notes.length,
             }),
@@ -317,10 +317,7 @@ export const workstreamEntity = defineEntity({
       ctx,
       texts: WRITES.delete,
       invalidate: revalidateAdminPages,
-      cascade: ({ linkedWorkstreamIds, removedFiles }) =>
-        presentCascade([
-          { entity: "workstream-link", ids: linkedWorkstreamIds },
-          ...fileCascade(removedFiles),
-        ]),
+      cascade: ({ linkedWorkstreamIds }) =>
+        presentCascade([{ entity: "workstream-link", ids: linkedWorkstreamIds }]),
     }),
 })

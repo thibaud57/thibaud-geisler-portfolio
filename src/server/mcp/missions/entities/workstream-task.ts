@@ -2,7 +2,7 @@ import "server-only"
 import { z } from "zod"
 
 import { zonedToday } from "@/lib/date-time"
-import { workstreamIdSchema, workstreamTaskIdSchema } from "@/lib/ids"
+import { workstreamEpicIdSchema, workstreamIdSchema, workstreamTaskIdSchema } from "@/lib/ids"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
 import { pageQueryShape } from "@/server/mcp/query-page"
@@ -14,7 +14,6 @@ import {
   findWorkstreamItemsForAdmin,
 } from "@/server/queries/workstreams"
 
-import { httpUrl, optionalText } from "../../crm/fields"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "@/server/mcp/paging"
 import { taskView } from "../views"
@@ -28,9 +27,11 @@ const entityField = z
 // Les `.describe()` arrivent au modèle.
 const fieldShape = {
   label: z.string().trim().min(1).describe("Label of the task."),
-  group: optionalText("Group the task is listed under."),
-  ticketRef: optionalText('Reference of the ticket (e.g. "PROJ-12").'),
-  ticketUrl: httpUrl.nullable().describe("Address of the ticket, http or https. null clears it."),
+  epicId: workstreamEpicIdSchema
+    .nullable()
+    .describe(
+      "Id of the epic of the task, one of the same workstream (missions_fetch on the workstream lists them). null: no epic.",
+    ),
   done: z
     .boolean()
     .describe(
@@ -44,9 +45,7 @@ const createDataSchema = z
       "Id of the workstream. Get it from missions_query (entity workstream).",
     ),
     label: fieldShape.label,
-    group: fieldShape.group.default(null),
-    ticketRef: fieldShape.ticketRef.default(null),
-    ticketUrl: fieldShape.ticketUrl.default(null),
+    epicId: fieldShape.epicId.default(null),
   })
   .describe("Fields of the task to create. Only workstreamId and label are required.")
 
@@ -96,12 +95,11 @@ const WRITES = writeTexts(
 export const workstreamTaskEntity = defineEntity({
   entity: "workstream-task",
   docs: {
-    fetch: "For a task: label, group, ticket, check day and the id of its workstream.",
-    queryRow: "for a task (filter workstreamId, required) id, label, group, ticket and check day",
+    fetch: "For a task: label, epic, check day and the id of its workstream.",
+    queryRow: "for a task (filter workstreamId, required) id, label, epic and check day",
     querySort: "The tasks of a workstream are listed in creation order.",
-    create: "For a task: workstreamId and label are required, group and ticket are optional.",
-    update:
-      "For a task: fields (label, group, ticketRef, ticketUrl), or done alone to check or uncheck it.",
+    create: "For a task: workstreamId and label are required, epicId is optional.",
+    update: "For a task: fields (label, epicId), or done alone to check or uncheck it.",
     delete: "A task is named by its label.",
   },
   search: () => Promise.resolve([]),

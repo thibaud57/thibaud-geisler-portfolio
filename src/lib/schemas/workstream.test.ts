@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { workstreamInputSchema } from "./workstream"
-import { deliverableInputSchema, noteInputSchema, taskInputSchema } from "./workstream-items"
+import { noteInputSchema, taskInputSchema } from "./workstream-items"
 
 const validWorkstream = {
   title: "Refonte de la recherche",
@@ -53,37 +53,10 @@ describe("workstreamInputSchema", () => {
 })
 
 describe("taskInputSchema", () => {
-  it("rejects a ticket url that is not http or https", () => {
-    const result = taskInputSchema.safeParse({
-      label: "Indexer",
-      group: "",
-      ticketRef: "",
-      ticketUrl: "ftp://example.com",
-    })
+  it("reads an empty epic as none", () => {
+    const result = taskInputSchema.parse({ label: "Indexer", epicId: "" })
 
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["ticketUrl"]])
-  })
-})
-
-describe("deliverableInputSchema", () => {
-  it("parses a location by kind", () => {
-    const result = deliverableInputSchema.parse({
-      label: "Plan",
-      group: "",
-      location: { kind: "url", url: "https://example.com/plan" },
-    })
-
-    expect(result.location).toEqual({ kind: "url", url: "https://example.com/plan" })
-  })
-
-  it("keeps no place when the location kind is none", () => {
-    const result = deliverableInputSchema.safeParse({
-      label: "Plan",
-      group: "",
-      location: { kind: "none", url: "https://example.com/plan" },
-    })
-
-    expect(result.data?.location).toEqual({ kind: "none" })
+    expect(result).toEqual({ label: "Indexer", epicId: null })
   })
 })
 

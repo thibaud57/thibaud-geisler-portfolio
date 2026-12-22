@@ -1,12 +1,4 @@
-import {
-  Briefcase,
-  Building,
-  FilePenLine,
-  GraduationCap,
-  Repeat,
-  Shuffle,
-  Wifi,
-} from "lucide-react"
+import { Briefcase, Building, FilePenLine, GraduationCap, Shuffle, Wifi } from "lucide-react"
 
 import { ContractStatus, WorkMode } from "@/generated/prisma/browser"
 import type { IconComponent } from "@/lib/icons"
@@ -39,7 +31,7 @@ export const CONTRACT_STATUS_ICONS: Record<ContractStatus, IconComponent | null>
   CDI: FilePenLine,
   CDD: FilePenLine,
   STAGE: GraduationCap,
-  ALTERNANCE: Repeat,
+  ALTERNANCE: GraduationCap,
 }
 
 export const WORK_MODE_ICONS: Record<WorkMode, IconComponent | null> = {

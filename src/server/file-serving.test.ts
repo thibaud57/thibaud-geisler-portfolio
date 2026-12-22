@@ -13,7 +13,7 @@ describe("servingHeadersOf", () => {
   })
 
   it("forces the download of a type the browser must not render", () => {
-    const headers = servingHeadersOf("docx")
+    const headers = servingHeadersOf("csv")
 
     expect(headers["Content-Disposition"]).toBe("attachment")
   })

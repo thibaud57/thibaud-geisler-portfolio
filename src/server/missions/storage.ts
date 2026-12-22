@@ -1,8 +1,7 @@
 import "server-only"
 import { MISSION_FOLDER } from "@/lib/asset-keys"
-import { type Extension, extensionIn, mimeOf } from "@/lib/file-types"
+import { extensionIn, mimeOf } from "@/lib/file-types"
 import { logger } from "@/lib/logger"
-import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
 import {
   MISSION_DOCUMENT_EXTENSIONS,
   type MissionDocumentExtension,
@@ -13,16 +12,15 @@ import { type DomainResult, fail, ok } from "@/server/result"
 
 export type MissionFileError = DepositError | { code: "file_type_not_allowed" }
 
-export interface CheckedMissionFile<E extends Extension> {
-  readonly extension: E
+interface CheckedMissionFile {
+  readonly extension: MissionDocumentExtension
   readonly bytes: Uint8Array
 }
 
-async function checkFile<const S extends readonly Extension[]>(
+export async function checkMissionFile(
   file: File,
-  allowed: S,
-): Promise<DomainResult<CheckedMissionFile<S[number]>, MissionFileError>> {
-  const extension = extensionIn(allowed, file.name)
+): Promise<DomainResult<CheckedMissionFile, MissionFileError>> {
+  const extension = extensionIn(MISSION_DOCUMENT_EXTENSIONS, file.name)
   if (extension === null) return fail({ code: "file_type_not_allowed" })
 
   const deposit = await checkDeposit(
@@ -34,12 +32,7 @@ async function checkFile<const S extends readonly Extension[]>(
   return ok({ extension, bytes: deposit.value })
 }
 
-export const checkMissionFile = (file: File) => checkFile(file, MISSION_DOCUMENT_EXTENSIONS)
-
-export const checkDeliverableFile = (file: File) => checkFile(file, DELIVERABLE_EXTENSIONS)
-
-// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier. Les clés des livrables (docx, xlsx, pptx, csv, txt, md)
-// sortent volontairement de `validateAssetPath` : leur route les sert et l'écran Assets ne peut pas les supprimer.
+// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier.
 export async function putMissionFile(
   key: string,
   bytes: Uint8Array,
@@ -101,19 +94,13 @@ async function withStoredObject<T, E extends { code: string }>(
   }
 }
 
-type MissionFileCheck<X extends Extension> = (
+export async function withStoredMissionFile<T, E extends { code: string }>(
   file: File,
-) => Promise<DomainResult<CheckedMissionFile<X>, MissionFileError>>
-
-// `check` fixe les extensions acceptées, que `keyOf` reçoit : les pièces de mission ou les livrables.
-export async function withCheckedStoredFile<T, E extends { code: string }, X extends Extension>(
-  file: File,
-  check: MissionFileCheck<X>,
-  keyOf: (token: string, extension: X) => string,
+  keyOf: (token: string, extension: MissionDocumentExtension) => string,
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
 ): Promise<DomainResult<T, E | MissionFileError>> {
-  const checked = await check(file)
+  const checked = await checkMissionFile(file)
   if (!checked.ok) return checked
 
   const stored: StoredMissionFile = {
@@ -129,10 +116,3 @@ export async function withCheckedStoredFile<T, E extends { code: string }, X ext
     write,
   )
 }
-
-export const withStoredMissionFile = <T, E extends { code: string }>(
-  file: File,
-  keyOf: (token: string, extension: MissionDocumentExtension) => string,
-  orphanEvent: string,
-  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
-) => withCheckedStoredFile(file, checkMissionFile, keyOf, orphanEvent, write)
