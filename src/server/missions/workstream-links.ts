@@ -1,6 +1,7 @@
 import "server-only"
 
-import type { WorkstreamId } from "@/lib/ids"
+import type { Prisma } from "@/generated/prisma/client"
+import { workstreamIdSchema, type OpportunityId, type WorkstreamId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { isPrismaError } from "@/lib/server-utils"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
@@ -40,6 +41,36 @@ export async function linkWorkstreams(a: WorkstreamId, b: WorkstreamId): LinkRes
     if (isPrismaError(err, "P2003")) return fail({ code: "not_found" })
     throw err
   }
+}
+
+export interface LinkChanges {
+  readonly added: readonly WorkstreamId[]
+  readonly removed: readonly WorkstreamId[]
+}
+
+// Les liens changés par le formulaire du chantier, dans sa transaction. Un chantier disparu ou d'une autre mission est
+// ignoré, un lien déjà posé ou déjà défait aussi : l'état voulu est atteint.
+export async function writeLinkChanges(
+  tx: Prisma.TransactionClient,
+  id: WorkstreamId,
+  opportunityId: OpportunityId,
+  { added, removed }: LinkChanges,
+): Promise<void> {
+  if (removed.length > 0) {
+    await tx.workstreamLink.deleteMany({
+      where: { OR: removed.map((other) => sortPair(id, other)) },
+    })
+  }
+  if (added.length === 0) return
+
+  const others = await tx.workstream.findMany({
+    where: { id: { in: added.filter((other) => other !== id) }, opportunityId },
+    select: { id: true },
+  })
+  await tx.workstreamLink.createMany({
+    data: others.map((other) => sortPair(id, workstreamIdSchema.parse(other.id))),
+    skipDuplicates: true,
+  })
 }
 
 export async function unlinkWorkstreams(a: WorkstreamId, b: WorkstreamId): UnlinkResult {

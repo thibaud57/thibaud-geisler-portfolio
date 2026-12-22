@@ -12,8 +12,7 @@ import { prisma } from "@/lib/prisma"
 import { lockRow } from "@/server/record-version"
 
 // Ordre unique des verrous : Opportunité, puis la fiche écrite (phase, CRA), puis la personne (clé étrangère de la
-// jointure des destinataires). Un chantier précède ses livrables (`lockWorkstreamDeliverables`) ; seule sa création
-// prend le verrou de l'Opportunité.
+// jointure des destinataires). Un chantier ne prend le verrou de l'Opportunité qu'à sa création.
 
 // `opportunity_not_accepted` : pas une mission, faute d'être acceptée ou en contrat freelance.
 export type OpportunityRefusal = { code: "not_found" } | { code: "opportunity_not_accepted" }

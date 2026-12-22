@@ -16,11 +16,10 @@ vi.mock("@/server/missions/workstream-tasks", () => ({
   setTaskDone: vi.fn(),
   deleteTask: vi.fn(),
 }))
-vi.mock("@/server/missions/workstream-deliverables", () => ({
-  addDeliverable: vi.fn(),
-  updateDeliverable: vi.fn(),
-  advanceDeliverable: vi.fn(),
-  deleteDeliverable: vi.fn(),
+vi.mock("@/server/missions/workstream-epics", () => ({
+  addEpic: vi.fn(),
+  renameEpic: vi.fn(),
+  deleteEpic: vi.fn(),
 }))
 vi.mock("@/server/missions/workstream-open-points", () => ({
   addOpenPoint: vi.fn(),
@@ -40,17 +39,12 @@ import { revalidatePath } from "next/cache"
 import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import {
-  workstreamDeliverableIdSchema,
+  workstreamEpicIdSchema,
   workstreamNoteIdSchema,
   workstreamOpenPointIdSchema,
   workstreamTaskIdSchema,
 } from "@/lib/ids"
-import {
-  addDeliverable,
-  advanceDeliverable,
-  deleteDeliverable,
-  updateDeliverable,
-} from "@/server/missions/workstream-deliverables"
+import { addEpic, deleteEpic, renameEpic } from "@/server/missions/workstream-epics"
 import { addNote, deleteNote, updateNote } from "@/server/missions/workstream-notes"
 import {
   addOpenPoint,
@@ -65,32 +59,31 @@ import { form } from "@/testing/form-data"
 import { objectMatch } from "@/testing/matchers"
 
 import {
-  addDeliverableAction,
+  addEpicAction,
   addNoteAction,
   addOpenPointAction,
   addTaskAction,
-  advanceDeliverableAction,
-  deleteDeliverableAction,
+  deleteEpicAction,
   deleteNoteAction,
   deleteOpenPointAction,
   deleteTaskAction,
+  renameEpicAction,
   reopenOpenPointAction,
   resolveOpenPointAction,
   setTaskDoneAction,
-  updateDeliverableAction,
   updateNoteAction,
   updateOpenPointAction,
   updateTaskAction,
 } from "./workstream-items"
 import {
-  initialDeliverableFormState,
+  initialEpicFormState,
   initialNoteFormState,
   initialOpenPointFormState,
   initialTaskFormState,
 } from "./workstream-items.types"
 
-const TASK_FIELDS = { label: "Écrire la spec", group: "", ticketRef: "", ticketUrl: "" }
-const DELIVERABLE_FIELDS = { label: "Dossier d'architecture", group: "", location: "none" }
+const TASK_FIELDS = { label: "Écrire la spec", epicId: "" }
+const EPIC_FIELDS = { name: "Mesure" }
 const OPEN_POINT_FIELDS = { text: "Qui valide le périmètre ?", openedOn: "" }
 const NOTE_FIELDS = { text: "Point hebdomadaire", date: "" }
 
@@ -99,10 +92,9 @@ const everyDomainMock = () => [
   updateTask,
   setTaskDone,
   deleteTask,
-  addDeliverable,
-  updateDeliverable,
-  advanceDeliverable,
-  deleteDeliverable,
+  addEpic,
+  renameEpic,
+  deleteEpic,
   addOpenPoint,
   updateOpenPoint,
   resolveOpenPoint,
@@ -115,15 +107,15 @@ const everyDomainMock = () => [
 
 beforeEach(() => {
   vi.mocked(addTask).mockResolvedValue(ok({ id: workstreamTaskIdSchema.parse("t1") }))
-  vi.mocked(addDeliverable).mockResolvedValue(ok({ id: workstreamDeliverableIdSchema.parse("d1") }))
+  vi.mocked(addEpic).mockResolvedValue(ok({ id: workstreamEpicIdSchema.parse("e1") }))
   vi.mocked(addOpenPoint).mockResolvedValue(ok({ id: workstreamOpenPointIdSchema.parse("p1") }))
   vi.mocked(addNote).mockResolvedValue(ok({ id: workstreamNoteIdSchema.parse("n1") }))
-  vi.mocked(advanceDeliverable).mockResolvedValue(ok({ status: "EN_COURS" }))
   for (const write of [
     updateTask,
     setTaskDone,
     deleteTask,
-    updateDeliverable,
+    renameEpic,
+    deleteEpic,
     updateOpenPoint,
     resolveOpenPoint,
     reopenOpenPoint,
@@ -133,13 +125,12 @@ beforeEach(() => {
   ]) {
     vi.mocked(write).mockResolvedValue(ok(true))
   }
-  vi.mocked(deleteDeliverable).mockResolvedValue(ok({ removedFiles: [] }))
 })
 
 describe("authentication", () => {
   const initialState = {
     task: initialTaskFormState,
-    deliverable: initialDeliverableFormState,
+    epic: initialEpicFormState,
     openPoint: initialOpenPointFormState,
     note: initialNoteFormState,
   }
@@ -149,16 +140,9 @@ describe("authentication", () => {
     ["updateTaskAction", () => updateTaskAction("t1", initialState.task, form(TASK_FIELDS))],
     ["setTaskDoneAction", () => setTaskDoneAction("t1", true)],
     ["deleteTaskAction", () => deleteTaskAction("t1")],
-    [
-      "addDeliverableAction",
-      () => addDeliverableAction("w1", initialState.deliverable, form(DELIVERABLE_FIELDS)),
-    ],
-    [
-      "updateDeliverableAction",
-      () => updateDeliverableAction("d1", initialState.deliverable, form(DELIVERABLE_FIELDS)),
-    ],
-    ["advanceDeliverableAction", () => advanceDeliverableAction("d1")],
-    ["deleteDeliverableAction", () => deleteDeliverableAction("d1")],
+    ["addEpicAction", () => addEpicAction("w1", initialState.epic, form(EPIC_FIELDS))],
+    ["renameEpicAction", () => renameEpicAction("e1", initialState.epic, form(EPIC_FIELDS))],
+    ["deleteEpicAction", () => deleteEpicAction("e1")],
     [
       "addOpenPointAction",
       () => addOpenPointAction("w1", initialState.openPoint, form(OPEN_POINT_FIELDS)),
@@ -185,27 +169,22 @@ describe("authentication", () => {
 
 describe("tasks", () => {
   it("hands the parsed fields to the domain with the workstream", async () => {
-    await addTaskAction(
-      "w1",
-      initialTaskFormState,
-      form({ ...TASK_FIELDS, ticketUrl: "https://tickets.example.com/ACME-1" }),
-    )
+    await addTaskAction("w1", initialTaskFormState, form({ ...TASK_FIELDS, epicId: "e1" }))
 
-    expect(addTask).toHaveBeenCalledWith(
-      "w1",
-      objectMatch({ label: "Écrire la spec", ticketUrl: "https://tickets.example.com/ACME-1" }),
-    )
+    expect(addTask).toHaveBeenCalledWith("w1", { label: "Écrire la spec", epicId: "e1" })
   })
 
-  it("rejects a ticket address outside http without calling the domain", async () => {
-    const state = await addTaskAction(
-      "w1",
+  it("answers a vanished epic when saving a task", async () => {
+    vi.mocked(updateTask).mockResolvedValueOnce(fail({ code: "epic_not_found" }))
+
+    const state = await updateTaskAction(
+      "t1",
       initialTaskFormState,
-      form({ ...TASK_FIELDS, ticketUrl: "javascript:alert(1)" }),
+      form({ ...TASK_FIELDS, epicId: "e1" }),
     )
 
-    expect(state.errors.ticketUrl).toBeDefined()
-    expect(addTask).not.toHaveBeenCalled()
+    expect(state.message).toBe("epic_not_found")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_MISSIONS_PATH, "layout")
   })
 
   it("refreshes the mission screens after a success", async () => {
@@ -256,102 +235,36 @@ describe("tasks", () => {
   })
 })
 
-describe("deliverables", () => {
-  it.each([
-    ["none", {}, { kind: "none" }],
-    [
-      "url",
-      { url: "https://drive.example.com/doc" },
-      { kind: "url", url: "https://drive.example.com/doc" },
-    ],
-    ["reference", { reference: "Wiki, page 4" }, { kind: "reference", reference: "Wiki, page 4" }],
-  ] as const)("builds the %s location from the form", async (kind, fields, location) => {
-    await addDeliverableAction(
-      "w1",
-      initialDeliverableFormState,
-      form({ ...DELIVERABLE_FIELDS, location: kind, ...fields }),
-    )
+describe("epics", () => {
+  it("hands the trimmed name to the domain and returns the id of the created epic", async () => {
+    const state = await addEpicAction("w1", initialEpicFormState, form({ name: " Mesure " }))
 
-    expect(addDeliverable).toHaveBeenCalledWith(
-      "w1",
-      objectMatch({ label: "Dossier d'architecture", location }),
-      expect.any(Date),
-    )
+    expect(addEpic).toHaveBeenCalledWith("w1", { name: "Mesure" })
+    expect(state).toMatchObject({ ok: true, savedId: "e1" })
   })
 
-  it("rejects an address outside http on the location field", async () => {
-    const state = await addDeliverableAction(
-      "w1",
-      initialDeliverableFormState,
-      form({ ...DELIVERABLE_FIELDS, location: "url", url: "ftp://files.example.com/a" }),
-    )
+  it("rejects an empty name without calling the domain", async () => {
+    const state = await addEpicAction("w1", initialEpicFormState, form({ name: "  " }))
 
-    expect(state.errors.location).toBeDefined()
-    expect(addDeliverable).not.toHaveBeenCalled()
+    expect(state.errors.name).toBeDefined()
+    expect(addEpic).not.toHaveBeenCalled()
   })
 
-  it("keeps the typed address when the location is refused", async () => {
-    const state = await addDeliverableAction(
-      "w1",
-      initialDeliverableFormState,
-      form({ ...DELIVERABLE_FIELDS, location: "url", url: "ftp://files.example.com/a" }),
-    )
+  it("renders a name already taken on the name field", async () => {
+    vi.mocked(renameEpic).mockResolvedValueOnce(fail({ code: "name_taken" }))
 
-    expect(state.values?.url).toBe("ftp://files.example.com/a")
+    const state = await renameEpicAction("e1", initialEpicFormState, form(EPIC_FIELDS))
+
+    expect(state.errors.name).toHaveLength(1)
+    expect(state.message).toBeNull()
   })
 
-  it("leaves the location untouched when an update posts none", async () => {
-    const { location: _location, ...fields } = DELIVERABLE_FIELDS
+  it("answers a vanished epic on a renaming", async () => {
+    vi.mocked(renameEpic).mockResolvedValueOnce(fail({ code: "not_found" }))
 
-    await updateDeliverableAction("d1", initialDeliverableFormState, form(fields))
+    const state = await renameEpicAction("e1", initialEpicFormState, form(EPIC_FIELDS))
 
-    expect(vi.mocked(updateDeliverable).mock.calls[0]?.[1].location).toBeUndefined()
-  })
-
-  it("answers a vanished deliverable on an update", async () => {
-    vi.mocked(updateDeliverable).mockResolvedValueOnce(fail({ code: "not_found" }))
-
-    const state = await updateDeliverableAction(
-      "d1",
-      initialDeliverableFormState,
-      form(DELIVERABLE_FIELDS),
-    )
-
-    expect(state.message).toBe("deliverable_not_found")
-  })
-
-  it("advances the deliverable with today", async () => {
-    const state = await advanceDeliverableAction("d1")
-
-    expect(state.ok).toBe(true)
-    expect(advanceDeliverable).toHaveBeenCalledWith("d1", expect.any(Date))
-  })
-
-  it("hands the status chosen in the edit form to the domain", async () => {
-    const { location: _location, ...fields } = DELIVERABLE_FIELDS
-
-    await updateDeliverableAction(
-      "d1",
-      initialDeliverableFormState,
-      form({ ...fields, status: "EN_PAUSE" }),
-    )
-
-    expect(updateDeliverable).toHaveBeenCalledWith(
-      "d1",
-      objectMatch({ status: "EN_PAUSE", location: undefined }),
-      expect.any(Date),
-    )
-  })
-
-  it("refuses an unknown status without calling the domain", async () => {
-    const state = await updateDeliverableAction(
-      "d1",
-      initialDeliverableFormState,
-      form({ ...DELIVERABLE_FIELDS, status: "ARCHIVE" }),
-    )
-
-    expect(state.ok).toBe(false)
-    expect(updateDeliverable).not.toHaveBeenCalled()
+    expect(state.message).toBe("epic_not_found")
   })
 })
 
@@ -444,9 +357,9 @@ describe("deletions", () => {
       () => deleteTaskAction("t1"),
     ],
     [
-      "deliverable",
-      () => vi.mocked(deleteDeliverable).mockResolvedValueOnce(fail({ code: "not_found" })),
-      () => deleteDeliverableAction("d1"),
+      "epic",
+      () => vi.mocked(deleteEpic).mockResolvedValueOnce(fail({ code: "not_found" })),
+      () => deleteEpicAction("e1"),
     ],
     [
       "open point",

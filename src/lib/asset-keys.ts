@@ -1,6 +1,5 @@
 import type { ProjectType } from "@/generated/prisma/client"
-import type { ActivityReportId, WorkstreamId } from "@/lib/ids"
-import type { DeliverableExtension } from "@/lib/missions/deliverable-files"
+import type { ActivityReportId } from "@/lib/ids"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
@@ -80,14 +79,6 @@ export function activityReportDocumentKey(
   extension: MissionDocumentExtension,
 ): string {
   return `${MISSION_FOLDER}/cra/${reportId}/${token}.${extension}`
-}
-
-export function deliverableFileKey(
-  workstreamId: WorkstreamId,
-  token: string,
-  extension: DeliverableExtension,
-): string {
-  return `${MISSION_FOLDER}/livrables/${workstreamId}/${token}.${extension}`
 }
 
 // Seules les clés servies sans le cache d'un an s'écrasent : clés fixes (revalidées par ETag) et logos d'entreprise (jamais en cache).

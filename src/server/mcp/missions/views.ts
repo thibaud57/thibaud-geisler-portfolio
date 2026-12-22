@@ -2,6 +2,7 @@ import "server-only"
 
 import { toMonthValue } from "@/lib/crm/opportunities"
 import { reportRowsOf } from "@/lib/missions/activity-report-content"
+import { taskProgress } from "@/lib/missions/workstreams"
 import { noteView, withDays } from "@/server/mcp/day-fields"
 import type { ClientMissionPhase, ClientMissionReport } from "@/server/queries/missions"
 import type { WorkstreamDetail } from "@/server/queries/workstreams"
@@ -78,13 +79,10 @@ export function reportView(report: ClientMissionReport) {
 
 export const taskView = <T extends { doneOn: Date | null }>(task: T) => withDays(task, ["doneOn"])
 
-export const deliverableView = <T extends { statusChangedOn: Date }>(deliverable: T) =>
-  withDays(deliverable, ["statusChangedOn"])
-
 export const openPointView = <T extends { openedOn: Date; resolvedOn: Date | null }>(point: T) =>
   withDays(point, ["openedOn", "resolvedOn"])
 
-// Éléments à plat avec leur groupe, jours en AAAA-MM-JJ, sans version.
+// Tâches à plat avec leur epic, jours en AAAA-MM-JJ, sans version.
 export function workstreamView(workstream: WorkstreamDetail) {
   return {
     ...withDays(
@@ -103,8 +101,14 @@ export function workstreamView(workstream: WorkstreamDetail) {
     ),
     missionId: workstream.opportunityId,
     details: workstream.details,
-    tasks: workstream.taskGroups.flatMap(({ items }) => items).map(taskView),
-    deliverables: workstream.deliverableGroups.flatMap(({ items }) => items).map(deliverableView),
+    epics: workstream.epics.map(({ id, name, tasks }) => ({
+      id,
+      name,
+      taskProgress: taskProgress(tasks),
+    })),
+    tasks: [...workstream.epics.flatMap(({ tasks }) => tasks), ...workstream.looseTasks].map(
+      taskView,
+    ),
     openPoints: workstream.openPoints.map(openPointView),
     resolvedPoints: workstream.resolvedPoints.map(openPointView),
     notes: workstream.notes.map(noteView),

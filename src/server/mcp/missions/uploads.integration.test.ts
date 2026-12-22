@@ -25,8 +25,6 @@ import {
   seedCompanyTool,
   seedContractDocument,
   seedMissionPhase,
-  seedWorkstream,
-  seedWorkstreamDeliverable,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import { jsonOf, setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
@@ -36,8 +34,6 @@ import { missionsUploads } from "./uploads"
 
 const send = mockedAdminR2Send()
 
-const deliverableTarget = (id: string) =>
-  ({ kind: "record", entity: "workstream-deliverable", id, slot: "file" }) as const
 const documentTarget = (id: string) =>
   ({ kind: "record", entity: "contract-document", id, slot: "file" }) as const
 const reportTarget = (id: string, name?: string) =>
@@ -45,19 +41,14 @@ const reportTarget = (id: string, name?: string) =>
 
 const png = async () => ({ bytes: await imageOf("png", 64), extension: "png" as const })
 
-// Acme cliente via Globex, un livrable, une pièce de Globex et un CRA dont le client attend « Tempo ».
+// Acme cliente via Globex, une pièce de Globex et un CRA dont le client attend « Tempo ».
 async function seedFixture() {
   const { acme, globex: globexId, opportunityId: missionId } = await seedClientMission()
   const phaseId = await seedMissionPhase(missionId, globexId)
   const reportId = await seedActivityReport(missionId, phaseId)
   const toolId = await seedCompanyTool(acme, "Tempo")
-  const workstreamId = await seedWorkstream(missionId)
-  const deliverableId = await seedWorkstreamDeliverable(workstreamId, {
-    label: "Dossier d'architecture",
-    reference: "DOC-1",
-  })
   const documentId = await seedContractDocument(globexId, { reference: "BC-0001" })
-  return { acme, globexId, missionId, phaseId, reportId, toolId, deliverableId, documentId }
+  return { acme, globexId, missionId, phaseId, reportId, toolId, documentId }
 }
 
 beforeEach(async () => {
@@ -67,12 +58,8 @@ beforeEach(async () => {
 })
 
 describe("missionsUploads targets", () => {
-  it("exposes the three targets and no fixed file", () => {
-    expect(missionsUploads.entities).toEqual([
-      "workstream-deliverable",
-      "contract-document",
-      "activity-report",
-    ])
+  it("exposes the two targets and no fixed file", () => {
+    expect(missionsUploads.entities).toEqual(["contract-document", "activity-report"])
     expect(missionsUploads.slots).toEqual({
       file: ["png", "jpg", "webp", "pdf"],
       document: ["png", "jpg", "webp", "pdf"],
@@ -82,55 +69,6 @@ describe("missionsUploads targets", () => {
 })
 
 describe("missionsUploads.store", () => {
-  it("replaces the location of a deliverable with the file and removes the old object", async () => {
-    const { deliverableId } = await seedFixture()
-    await prisma.workstreamDeliverable.update({
-      where: { id: deliverableId },
-      data: {
-        reference: null,
-        fileKey: "freelance/missions/livrables/old.pdf",
-        fileName: "old.pdf",
-        size: 10,
-      },
-    })
-
-    const result = await missionsUploads.store(deliverableTarget(deliverableId), await png())
-
-    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({
-      where: { id: deliverableId },
-    })
-    expect(result).toMatchObject({
-      ok: true,
-      value: {
-        key: stored.fileKey,
-        path: null,
-        cascade: [{ entity: "file", ids: ["freelance/missions/livrables/old.pdf"] }],
-      },
-    })
-    expect(stored).toMatchObject({
-      reference: null,
-      url: null,
-      fileName: "Dossier d'architecture.png",
-    })
-    expect(send.mock.calls.map(([command]) => command.constructor.name)).toEqual([
-      "PutObjectCommand",
-      "DeleteObjectCommand",
-    ])
-    expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
-  })
-
-  it("clears the reference of a deliverable", async () => {
-    const { deliverableId } = await seedFixture()
-
-    await missionsUploads.store(deliverableTarget(deliverableId), await png())
-
-    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({
-      where: { id: deliverableId },
-    })
-    expect(stored.reference).toBeNull()
-    expect(stored.fileKey).not.toBeNull()
-  })
-
   it("replaces the file of a contract document", async () => {
     const { documentId } = await seedFixture()
     await prisma.contractDocument.update({
@@ -141,8 +79,16 @@ describe("missionsUploads.store", () => {
     const result = await missionsUploads.store(documentTarget(documentId), await png())
 
     const stored = await prisma.contractDocument.findUniqueOrThrow({ where: { id: documentId } })
-    expect(result).toMatchObject({ ok: true, value: { key: stored.fileKey } })
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        key: stored.fileKey,
+        path: null,
+        cascade: [{ entity: "file", ids: ["freelance/missions/pieces/old.pdf"] }],
+      },
+    })
     expect(stored.fileKey).not.toBe("freelance/missions/pieces/old.pdf")
+    expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
     expect(send.mock.calls.map(([command]) => command.constructor.name)).toEqual([
       "PutObjectCommand",
       "DeleteObjectCommand",
@@ -160,10 +106,10 @@ describe("missionsUploads.store", () => {
   })
 
   it("writes nothing when the target is gone", async () => {
-    const { deliverableId } = await seedFixture()
-    await prisma.workstreamDeliverable.delete({ where: { id: deliverableId } })
+    const { documentId } = await seedFixture()
+    await prisma.contractDocument.delete({ where: { id: documentId } })
 
-    const result = await missionsUploads.store(deliverableTarget(deliverableId), await png())
+    const result = await missionsUploads.store(documentTarget(documentId), await png())
 
     expect(result).toEqual({ ok: false, error: { code: "target_gone" } })
     expect(send).not.toHaveBeenCalled()
@@ -172,15 +118,14 @@ describe("missionsUploads.store", () => {
 
 describe("missionsUploads.check", () => {
   it("accepts existing targets", async () => {
-    const { deliverableId, documentId, reportId } = await seedFixture()
+    const { documentId, reportId } = await seedFixture()
 
     const results = await Promise.all([
-      missionsUploads.check(deliverableTarget(deliverableId)),
       missionsUploads.check(documentTarget(documentId)),
       missionsUploads.check(reportTarget(reportId, "Tempo")),
     ])
 
-    expect(results).toEqual([null, null, null])
+    expect(results).toEqual([null, null])
   })
 
   it("refuses a tool the report does not expect and lists the expected ones", async () => {
@@ -209,14 +154,14 @@ describe("missionsUploads.check", () => {
     expect(message).toContain("name")
   })
 
-  it("refuses an unknown deliverable and an unknown slot for a record", async () => {
-    const { deliverableId } = await seedFixture()
+  it("refuses an unknown document and an unknown slot for a record", async () => {
+    const { documentId } = await seedFixture()
 
-    const unknown = await missionsUploads.check(deliverableTarget("missing"))
+    const unknown = await missionsUploads.check(documentTarget("missing"))
     const wrongSlot = await missionsUploads.check({
       kind: "record",
-      entity: "workstream-deliverable",
-      id: deliverableId,
+      entity: "contract-document",
+      id: documentId,
       slot: "document",
     })
 
@@ -240,12 +185,12 @@ describe("missions_upload", () => {
     ...fields,
   })
 
-  it("issues a ticket for an existing deliverable", async () => {
-    const { deliverableId } = await seedFixture()
+  it("issues a ticket for an existing document", async () => {
+    const { documentId } = await seedFixture()
 
     const result = await call(
       "missions_upload",
-      uploadArgs({ entity: "workstream-deliverable", id: deliverableId, slot: "file" }),
+      uploadArgs({ entity: "contract-document", id: documentId, slot: "file" }),
     )
 
     expect(result.isError).toBeFalsy()
@@ -256,34 +201,34 @@ describe("missions_upload", () => {
     expect(await ticketCount()).toBe(1)
   })
 
-  it("refuses a tool the report does not expect, an unknown deliverable and an SVG, without ticket", async () => {
+  it("refuses a tool the report does not expect, an unknown document and an SVG, without ticket", async () => {
     const { reportId } = await seedFixture()
 
     const unexpectedTool = await call(
       "missions_upload",
       uploadArgs({ entity: "activity-report", id: reportId, slot: "document", name: "Jira" }),
     )
-    const unknownDeliverable = await call(
+    const unknownDocument = await call(
       "missions_upload",
-      uploadArgs({ entity: "workstream-deliverable", id: "missing", slot: "file" }),
+      uploadArgs({ entity: "contract-document", id: "missing", slot: "file" }),
     )
     const svg = await call(
       "missions_upload",
       uploadArgs({
-        entity: "workstream-deliverable",
+        entity: "contract-document",
         id: "missing",
         slot: "file",
         contentType: "image/svg+xml",
       }),
     )
 
-    expect([unexpectedTool, unknownDeliverable, svg].map(({ isError }) => isError)).toEqual([
+    expect([unexpectedTool, unknownDocument, svg].map(({ isError }) => isError)).toEqual([
       true,
       true,
       true,
     ])
     expect(textOf(unexpectedTool)).toContain("Tempo")
-    expect(textOf(unknownDeliverable)).toContain("missions_fetch")
+    expect(textOf(unknownDocument)).toContain("missions_fetch")
     expect(await ticketCount()).toBe(0)
   })
 })

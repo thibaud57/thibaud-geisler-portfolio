@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { WorkstreamPriority, WorkstreamStatus, WorkstreamType } from "@/generated/prisma/browser"
+import { workstreamIdSchema } from "@/lib/ids"
 import { optionalDayField, optionalHalfDaysField, optionalTextField } from "@/lib/schemas/fields"
 
 export const workstreamStatusInputSchema = z.enum(WorkstreamStatus, { error: "Statut inconnu" })
@@ -18,6 +19,12 @@ export const workstreamInputSchema = z.object({
   details: optionalTextField,
 })
 
+export const workstreamFormSchema = workstreamInputSchema.extend({
+  links: z.array(workstreamIdSchema),
+  knownLinks: z.array(workstreamIdSchema),
+})
+
 export const workstreamStatusChangeSchema = z.object({ status: workstreamStatusInputSchema })
 
 export type WorkstreamInput = z.infer<typeof workstreamInputSchema>
+export type WorkstreamFormInput = z.infer<typeof workstreamFormSchema>

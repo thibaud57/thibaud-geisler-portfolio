@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { emptyToNull } from "@/lib/schemas/none-value"
+import { emptyToNull, NONE_VALUE, nullifyNoneValue } from "@/lib/schemas/none-value"
 
 export const NOTES_MAX_LENGTH = 200
 
@@ -12,6 +12,14 @@ export const MAX_WORKED_DAYS = 31
 export const isHalfDay = (days: number) => Number.isInteger(days * 2)
 
 export const optionalTextField = z.string().trim().transform(emptyToNull)
+
+// Un rattachement facultatif : la sentinelle du sélecteur et le champ vide valent « aucun ».
+export const optionalId = <TSchema extends z.ZodType<string, string>>(idSchema: TSchema) =>
+  z
+    .string()
+    .trim()
+    .transform((value) => nullifyNoneValue(value, NONE_VALUE))
+    .pipe(idSchema.nullable())
 
 // Le formulaire envoie un retour à la ligne en CRLF, que `maxlength` compte pour un : ramené à LF avant de mesurer.
 export const notesField = z

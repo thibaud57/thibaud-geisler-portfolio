@@ -75,19 +75,74 @@ export function TaskProgressCircle({
   )
 }
 
-// Ce que la fiche d'une expérience reprend d'un chantier, en lecture.
-export function workstreamReadColumns<T extends WorkstreamRow>(): TableCardColumn<T>[] {
-  const { title, status, takenOn } = workstreamDataColumns<T>()
-  return [title, status, takenOn]
-}
-
 export function workstreamColumns<T extends WorkstreamRow>({
   onEdit,
 }: {
   onEdit: (row: T) => void
 }): TableCardColumn<T>[] {
   return [
-    ...Object.values(workstreamDataColumns<T>()),
+    {
+      key: "title",
+      header: LABELS.title,
+      width: WIDTHS.title,
+      cell: (row) => (
+        <div className="flex items-center gap-2">
+          <TruncateTooltip className="min-w-0 font-medium">{row.title}</TruncateTooltip>
+          {row.openPointsCount > 0 ? <OpenPointsBadge count={row.openPointsCount} /> : null}
+        </div>
+      ),
+    },
+    {
+      key: "status",
+      header: LABELS.status,
+      width: WIDTHS.status,
+      cell: (row) => enumBadge(row.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS),
+    },
+    {
+      key: "priority",
+      header: LABELS.priority,
+      width: WIDTHS.priority,
+      cell: (row) => enumBadge(row.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),
+    },
+    {
+      key: "types",
+      header: LABELS.types,
+      width: WIDTHS.types,
+      cell: (row) => (
+        <BadgeList
+          labels={row.types.map((type) => WORKSTREAM_TYPE_LABELS[type])}
+          noun="types"
+          icons={TYPE_ICONS_BY_LABEL}
+        />
+      ),
+    },
+    {
+      key: "tasks",
+      header: LABELS.tasks,
+      width: WIDTHS.tasks,
+      align: "end",
+      cell: (row) => <TaskProgressCircle progress={row.taskProgress} />,
+    },
+    {
+      key: "estimate",
+      header: LABELS.estimatedDays,
+      width: WIDTHS.estimate,
+      align: "end",
+      cell: (row) =>
+        row.estimatedDays === null ? null : (
+          <span className="text-muted-foreground tabular-nums">
+            {formatDays(row.estimatedDays)}
+          </span>
+        ),
+    },
+    {
+      key: "takenOn",
+      header: LABELS.takenOn,
+      width: WIDTHS.takenOn,
+      cell: (row) => (
+        <span className="text-muted-foreground tabular-nums">{formatDateOnly(row.takenOn)}</span>
+      ),
+    },
     rowActionsColumn((row) => (
       <>
         <EditRowButton
@@ -100,71 +155,4 @@ export function workstreamColumns<T extends WorkstreamRow>({
       </>
     )),
   ]
-}
-
-function workstreamDataColumns<T extends WorkstreamRow>() {
-  return {
-    title: {
-      key: "title",
-      header: LABELS.title,
-      width: WIDTHS.title,
-      cell: (row) => (
-        <div className="flex items-center gap-2">
-          <TruncateTooltip className="min-w-0 font-medium">{row.title}</TruncateTooltip>
-          {row.openPointsCount > 0 ? <OpenPointsBadge count={row.openPointsCount} /> : null}
-        </div>
-      ),
-    },
-    status: {
-      key: "status",
-      header: LABELS.status,
-      width: WIDTHS.status,
-      cell: (row) => enumBadge(row.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS),
-    },
-    priority: {
-      key: "priority",
-      header: LABELS.priority,
-      width: WIDTHS.priority,
-      cell: (row) => enumBadge(row.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),
-    },
-    types: {
-      key: "types",
-      header: LABELS.types,
-      width: WIDTHS.types,
-      cell: (row) => (
-        <BadgeList
-          labels={row.types.map((type) => WORKSTREAM_TYPE_LABELS[type])}
-          noun="types"
-          icons={TYPE_ICONS_BY_LABEL}
-        />
-      ),
-    },
-    tasks: {
-      key: "tasks",
-      header: LABELS.tasks,
-      width: WIDTHS.tasks,
-      align: "end",
-      cell: (row) => <TaskProgressCircle progress={row.taskProgress} />,
-    },
-    estimate: {
-      key: "estimate",
-      header: LABELS.estimatedDays,
-      width: WIDTHS.estimate,
-      align: "end",
-      cell: (row) =>
-        row.estimatedDays === null ? null : (
-          <span className="text-muted-foreground tabular-nums">
-            {formatDays(row.estimatedDays)}
-          </span>
-        ),
-    },
-    takenOn: {
-      key: "takenOn",
-      header: LABELS.takenOn,
-      width: WIDTHS.takenOn,
-      cell: (row) => (
-        <span className="text-muted-foreground tabular-nums">{formatDateOnly(row.takenOn)}</span>
-      ),
-    },
-  } satisfies Record<string, TableCardColumn<T>>
 }

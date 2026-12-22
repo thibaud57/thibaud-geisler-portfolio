@@ -8,6 +8,7 @@ import {
 import { CONTRACT_STATUS_LABELS } from "@/lib/contract-terms"
 import { engagementRoleLines, ENGAGEMENT_FIELD_LABELS } from "@/lib/crm/engagements"
 import { OPPORTUNITY_FIELD_LABELS as LABELS } from "@/lib/crm/opportunities"
+import { ZONE_LABELS } from "@/lib/crm/zones"
 import type { EngagementPageData } from "@/server/queries/engagements"
 
 export function EngagementFacts({ engagement }: { engagement: EngagementPageData }) {
@@ -30,6 +31,9 @@ export function EngagementFacts({ engagement }: { engagement: EngagementPageData
           workMode={engagement.workMode}
           onSiteDays={engagement.onSiteDays}
         />
+      </FactCard>
+      <FactCard label={LABELS.zone}>
+        <TextValue>{engagement.zone === null ? null : ZONE_LABELS[engagement.zone]}</TextValue>
       </FactCard>
     </FactGrid>
   )

@@ -14,7 +14,7 @@ export function MissionHeader({
   selectedTitle,
   via,
   actions,
-}: MissionHeaderProps & { actions?: ReactNode }) {
+}: MissionHeaderProps & { actions: ReactNode }) {
   return (
     <CompanyPageHeader
       company={client}
