@@ -69,7 +69,7 @@ Le CRUD des domaines métier vit-il dans Next.js ou dans des services dédiés ?
 **Ce qui reste en TypeScript parce que c'est déterministe :**
 
 - Le **scoring ICP** : quatre piliers, seuils chiffrés, score de 0 à 10, correspondance vers un statut. Une fonction pure, testable, instantanée et gratuite. Aujourd'hui un agent applique cette grille arithmétique, ce qui coûte un appel de modèle et introduit une variabilité pour un résultat qui devrait être constant.
-- Toute la **comptabilité** : cotisations, TVA, provision d'impôt, et surtout la numérotation séquentielle légale, mieux garantie par une contrainte transactionnelle que par de la vigilance.
+- Toute la **comptabilité** : cotisations, TVA, provision d'impôt, et le contrôle de la numérotation des factures émises dans Indy (unicité, continuité), mieux garanti par une contrainte en base que par de la vigilance.
 - Les **indicateurs et agrégats**, qui sont des requêtes SQL.
 
 **Ce qui part dans les services parce que cela demande du jugement** : rédaction de publications, critique de contenu, sourcing web, enrichissement de prospects, recherche documentaire.

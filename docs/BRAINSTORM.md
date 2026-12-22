@@ -329,13 +329,15 @@ Prérequis : le CRM (Feature 2), dont la mission acceptée ; les outils de l'app
 
 ### Feature 6 : Domaine freelance Comptabilité
 
-Facturation et déclarations du freelance, écrans du groupe « Comptabilité » de la maquette :
+Facturation et déclarations du freelance, écrans du groupe « Comptabilité » de la maquette. La facture s'émet dans Indy : l'app ne la produit pas, elle l'enregistre avec son PDF, en calcule les montants et en suit le paiement. L'émission électronique, obligatoire pour les micro-entreprises au plus tard le 1er septembre 2027 ([FAQ impots.gouv.fr](https://www.impots.gouv.fr/foire-aux-questions-je-decouvre-la-facturation-electronique), version du 01/09/2026), relève donc de l'outil qui émet la facture.
 
-* **Facturation** (`isFacturation`) : une facture par mission et par mois, liée au CRA du mois, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, numérotation légale continue, statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
-* **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, déductible et à reverser
-* **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité les lit pour savoir quelles déclarations produire (CA12 annuelle et acomptes au réel simplifié, CA3 au réel normal) ; la périodicité des CA3 et la TVA de chaque facture, décidée facture par facture, restent à cette feature
+* **Facturation** (`isFacturation`) : une facture par mission et par mois, enregistrée depuis le CRA du mois avec son PDF Indy, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, au jour ou à l'heure ; numéro relevé sur la facture Indy, dont l'app contrôle l'unicité et la continuité ; statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
+* **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, TVA déductible saisie sur la déclaration et TVA à reverser
+* **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité y ajoute la date de début du régime et la périodicité des CA3, puis en déduit les périodes à déclarer (CA12 annuelle au réel simplifié, CA3 mensuelles ou trimestrielles au réel normal), comme les périodes URSSAF ; les acomptes 3514, dont l'existence dépend de la TVA de l'exercice, s'ajoutent à la main ; la TVA de chaque facture se décide facture par facture
+* **Taux** : taux de cotisations et de provision d'impôt datés, sur la fiche de la société de l'éditeur à côté de son régime de TVA, saisis en base et jamais dans le dépôt (ils changent chaque année, la provision est une donnée personnelle) ; le taux en vigueur à l'encaissement s'applique, l'ACRE étant une période de taux réduit plutôt qu'une case par facture
+* **Pièces** : PDF des factures et justificatifs des déclarations déposés dans l'app (bucket admin) ; leur copie de secours relève des intégrations externes (Feature 13), leur affichage dans la Bibliothèque des documents personnels (Feature 12)
 
-Les calculs sont déterministes et restent du code TypeScript ici ; les agents (Feature 4) n'y interviennent que pour l'aide à la saisie, précisée au spec.
+Les calculs sont déterministes et restent du code TypeScript ici ; les agents (Feature 4) n'y interviennent que pour l'aide à la saisie : l'assistant interne enregistre une facture depuis son PDF Indy joint, par une proposition acceptée. Le skill de comptabilité du freelance-toolkit bascule de Notion sur les outils de l'app, puis les bases Notion Facturation, Déclarations URSSAF et Déclarations TVA sont reprises dans l'app avec leurs PDF Drive et gelées.
 
 Prérequis : les missions (Feature 5), dont la phase porte le TJM et le CRA la quantité facturée ; les agents internes (Feature 4).
 
@@ -345,7 +347,7 @@ Pilotage de l'argent, professionnel et personnel, écrans du groupe « Finances 
 
 * **Trésorerie** : comptes et soldes, part à isoler (cotisations, TVA, impôt), disponible réel, runway, encours client, seuils d'alerte
 * **Prévisionnel** : CA produit contre CA encaissé mois par mois, plafond du régime, scénarios pour l'année suivante
-* **Budget** : dépenses récurrentes perso et pro, coût mensuel et annuel, minimum vital
+* **Budget** : dépenses récurrentes perso et pro, coût mensuel et annuel, minimum vital ; les achats pro y portent leur TVA déductible, saisie à la main sur la déclaration TVA d'ici là (Feature 6)
 * **Investissement** : portefeuille, répartition cible, versements mensuels programmés, relevés annuels
 
 Aucun schéma existant à reprendre : le domaine se conçoit de zéro.
@@ -404,6 +406,8 @@ Recherche dans des documents privés (contrats, administratif). Deux chemins d'i
 
 Écrans de la maquette : `isBibliotheque` (dépôt des documents et état de leur indexation) et `isRecherche` (question, réponse et sources citées). Les écrans sont ici, les données jamais.
 
+Reporté, écran de la maquette à l'appui : la Bibliothèque affiche aussi les documents comptables que l'app stocke, PDF des factures et justificatifs des déclarations (Feature 6), et les propose au choix depuis leurs formulaires (`isBibliotheque`, `dlgFactForm`, `dlgUrsForm`, `dlgTvadForm`).
+
 Prérequis : `ai-kit` et le service `rag-documents`, dont le fournisseur d'embeddings reste à trancher ([ADR-016](adrs/016-acces-llm.md)).
 
 Word et Excel : convertis en texte au dépôt pour qu'un agent les lise (Claude ne les lit pas nativement), ici comme dans les pièces jointes de l'assistant (Feature 4).
@@ -413,7 +417,7 @@ Word et Excel : convertis en texte au dépôt pour qu'un agent les lise (Claude 
 Capacités produit à étudier selon le besoin réel :
 
 * **LinkedIn** : publication assistée et prospection. API officielle limitée et surveillée, faisabilité à valider avant de s'engager
-* **Indy** : déclarations et export comptable. La facturation elle-même étant tenue en interne, cette intégration ne couvrirait que le déclaratif
+* **Indy** : import des factures émises et des déclarations, enregistrées à la main dans l'app d'ici là (Feature 6)
 * **Google Calendar** : synchronisation de l'agenda de l'Accueil avec le calendrier du propriétaire. Sens de la synchronisation et événements concernés à étudier
 * **Google Drive** : copie de secours des documents que l'app stocke (factures, pièces des CRA) et lecture par les agents des documents qui n'y sont pas encore
 
@@ -482,6 +486,7 @@ Prérequis : les publications LinkedIn (Feature 8) pour LinkedIn ; la comptabili
 - **Décision Candidats du sourcing** : fiche à part vs statut de lead (un candidat peut n'avoir que sa société et ne devient une personne qu'une fois gardé).
 - **Décision Source du kanban dev** : base vs GitHub Issues (les cartes suivent les specs et plans écrits par les skills, une issue par carte alourdirait le workflow ; l'état des PR remonte par le webhook du dépôt).
 - **Décision Découpage du domaine freelance** : trois features (CRM, Missions, Comptabilité), les Finances et les Publications LinkedIn à part, vs un seul epic (plus de quarante sub-projects, aucune mise en production avant la fin). Chaque domaine livre son CRUD, ses outils et ses jobs, et reprend ses propres données Notion à la fin de son epic.
+- **Décision Facturation** : facture émise dans Indy et enregistrée dans l'app avec son PDF vs facture produite par l'app (Indy émet déjà les factures ; l'app calcule, suit les paiements et en déduit les déclarations).
 - **Décision Personne unique** : un modèle personne qui porte l'identité et l'opposition, lead et contact en rôles, vs deux fiches séparées (une seule opposition, un seul email par personne, un interlocuteur d'entretien hors du pipeline). Même logique pour l'entreprise : ce qui se déduit des projets, des missions et des actions n'est jamais saisi.
 - **Décision Blog** : feature retirée du périmètre (août 2026) vs section d'articles en PostgreSQL (effort de rédaction non justifié, le SEO repose sur les case studies, [ADR-013](adrs/013-blog-stockage.md) `deprecated`)
 - **Décision Brouillons IA** : PostgreSQL standard plutôt que Redis (volume trop faible pour justifier un service supplémentaire)

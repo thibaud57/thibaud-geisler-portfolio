@@ -604,6 +604,16 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 - **Maquette** : [Espace Admin](https://claude.ai/artifact/8mEBAdNbDfbBf3tc6yYTPE), artifact Claude : écrans de l'espace admin, fait foi sur l'apparence des écrans
 - **Lecture locale** : copies de la maquette dans `.design-sync/maquette/` et du design system dans `.design-sync/design-system/` (mêmes chemins que leur artifact), ignorées par git, procédure dans `.design-sync/NOTES.md`. À refaire quand la maquette évolue : sa lecture distante est tronquée au-delà de 256 Kio, sans erreur
 
+### Arbitrages
+
+Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la source sort de cette liste : sa règle vit dans sa section.
+
+- **Indicateurs d'un écran de liste** : `FactGrid` de `FactCard`, valeur neutre et glyphe coloré par son token devant le libellé, là où la maquette (`isFacturation`) colore la valeur en `--success` ou `--warning` sur des cards composées à la main. Décidé le 2026-12-22
+- **Statut d'une pièce comptable** : `EnumBadge` à glyphe coloré par son token, comme toute énumération à état, là où la maquette (`isFacturation`, `isDeclarations`) affiche le libellé seul et calcule une couleur qu'elle ne rend pas. Décidé le 2026-12-22
+- **Tableaux comptables** : `DataTable` avec groupes d'affichage (total dans l'en-tête de groupe) et pied de totaux sur la liste filtrée, au fond `bg-muted/50` de `TableFooter` comme la ligne de groupe, là où la maquette (`isFacturation`, `isDeclarations`) compose des `table` à la main. Décidé le 2026-12-22
+- **ACRE** : ni colonne ni switch ACRE ; le taux de cotisations appliqué, ACRE compris, se lit dans le `Tooltip` du montant des cotisations, là où la maquette (`isFacturation`, `dlgFactForm`, vue URSSAF d'`isDeclarations`) montre une colonne Oui/Non et un switch par facture. Décidé le 2026-12-22
+- **Factures liées d'une liste** : `BadgeList` sur une rangée (`max={1}`, premier numéro puis « +N »), alignée à gauche, là où la maquette (`isDeclarations`) centre trois numéros empilés. Décidé le 2026-12-22
+
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)
 - [Tailwind CSS](https://tailwindcss.com/docs)
