@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import type { Prisma } from "@/generated/prisma/client"
 import { isoDayToDate } from "@/lib/date-time"
-import { workstreamDeliverableIdSchema, type WorkstreamId } from "@/lib/ids"
+import type { WorkstreamId } from "@/lib/ids"
 import { recordVersion } from "@/lib/record-version"
 import {
   prisma,
@@ -10,12 +10,12 @@ import {
   seedAcceptedOpportunity,
   seedCompany,
   seedWorkstream,
-  seedWorkstreamDeliverable,
+  seedWorkstreamEpic,
+  seedWorkstreamTask,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import {
-  findDeliverableFileForAdmin,
   findMissionWorkstreamDetailsForAdmin,
   findMissionWorkstreamsForAdmin,
   findWorkstreamForAdmin,
@@ -31,18 +31,6 @@ function only<T>(items: readonly T[]): T {
   if (item === undefined) throw new Error("Expected one item, got none")
   return item
 }
-
-const seedTask = (
-  workstreamId: WorkstreamId,
-  label: string,
-  data: Partial<Prisma.WorkstreamTaskUncheckedCreateInput> = {},
-) => prisma.workstreamTask.create({ data: { workstreamId, label, ...data } })
-
-const seedDeliverable = (
-  workstreamId: WorkstreamId,
-  label: string,
-  data: Partial<Prisma.WorkstreamDeliverableUncheckedCreateInput> = {},
-) => seedWorkstreamDeliverable(workstreamId, { label, ...data })
 
 const seedPoint = (
   workstreamId: WorkstreamId,
@@ -73,8 +61,8 @@ describe("findMissionWorkstreamsForAdmin", () => {
       status: "EN_COURS",
     })
     await seedWorkstream(await seedAcceptedOpportunity(), { title: "Audit Globex" })
-    await seedTask(earlier, "Cadrer", { doneOn: day("2027-01-05") })
-    await seedTask(earlier, "Indexer")
+    await seedWorkstreamTask(earlier, { label: "Cadrer", doneOn: day("2027-01-05") })
+    await seedWorkstreamTask(earlier, { label: "Indexer" })
     await seedPoint(earlier, "Quel volume ?")
     await seedPoint(earlier, "Quel SLA ?", { resolvedOn: day("2027-01-06"), resolution: "99,9 %" })
 
@@ -103,8 +91,11 @@ describe("findMissionWorkstreamDetailsForAdmin", () => {
     const otherOpportunityId = await seedAcceptedOpportunity({ clientId })
     const id = await seedWorkstream(opportunityId, { title: "Recherche" })
     await seedWorkstream(otherOpportunityId, { title: "Migration" })
-    await seedTask(id, "Cadrer", { doneOn: day("2027-01-05") })
-    await seedTask(id, "Indexer", { group: "Lot 1" })
+    await seedWorkstreamTask(id, { label: "Cadrer", doneOn: day("2027-01-05") })
+    await seedWorkstreamTask(id, {
+      label: "Indexer",
+      epicId: await seedWorkstreamEpic(id, { name: "Lot 1" }),
+    })
     await seedPoint(id, "Quel volume ?")
 
     const details = await findMissionWorkstreamDetailsForAdmin(opportunityId)
@@ -117,12 +108,10 @@ describe("findMissionWorkstreamDetailsForAdmin", () => {
       taskProgress: { done: 1, total: 2 },
       openPointsCount: 1,
     })
-    expect(
-      details[0]?.taskGroups.map((group) => [group.group, group.items.map((t) => t.label)]),
-    ).toEqual([
-      [null, ["Cadrer"]],
+    expect(details[0]?.epics.map((epic) => [epic.name, epic.tasks.map((t) => t.label)])).toEqual([
       ["Lot 1", ["Indexer"]],
     ])
+    expect(details[0]?.looseTasks.map((task) => task.label)).toEqual(["Cadrer"])
   })
 })
 
@@ -134,49 +123,34 @@ describe("findWorkstreamForAdmin", () => {
     expect(await findWorkstreamForAdmin(id)).toBeNull()
   })
 
-  it("groups tasks and deliverables, ungrouped first, and lists the groups in use", async () => {
+  it("lists the epics from the most recent, empty ones included, with the loose tasks apart", async () => {
     const opportunityId = await seedAcceptedOpportunity()
     const id = await seedWorkstream(opportunityId, { details: "# Contexte" })
-    await seedTask(id, "Lot 2 : tests", { group: "Lot 2" })
-    await seedTask(id, "Sans lot")
-    await seedTask(id, "Lot 1 : API", {
-      group: "Lot 1",
-      ticketRef: "ACME-12",
-      ticketUrl: "https://example.com/ACME-12",
-      doneOn: day("2027-01-06"),
+    const first = await seedWorkstreamEpic(id, { name: "Mesure", createdAt: day("2027-01-04") })
+    const second = await seedWorkstreamEpic(id, { name: "Refonte", createdAt: day("2027-01-11") })
+    await seedWorkstreamEpic(id, { name: "Suivi", createdAt: day("2027-01-18") })
+    await seedWorkstreamTask(id, {
+      label: "Refonte : API",
+      epicId: second,
+      doneOn: day("2027-01-12"),
     })
-    await seedTask(id, "Lot 2 : docs", { group: "Lot 2" })
-    await seedDeliverable(id, "Note de cadrage", { reference: "DOC-1" })
-    await seedDeliverable(id, "Maquette", {
-      group: "Lot 3",
-      status: "EN_COURS",
-      url: "https://example.com/maquette",
-    })
+    await seedWorkstreamTask(id, { label: "Sans epic" })
+    await seedWorkstreamTask(id, { label: "Jeu d'évaluation", epicId: first })
+    await seedWorkstreamTask(id, { label: "Refonte : écran", epicId: second })
 
     const detail = await findWorkstreamForAdmin(id)
 
-    expect(
-      detail?.taskGroups.map((group) => [group.group, group.items.map((t) => t.label)]),
-    ).toEqual([
-      [null, ["Sans lot"]],
-      ["Lot 2", ["Lot 2 : tests", "Lot 2 : docs"]],
-      ["Lot 1", ["Lot 1 : API"]],
+    expect(detail?.epics.map((epic) => [epic.name, epic.tasks.map((t) => t.label)])).toEqual([
+      ["Suivi", []],
+      ["Refonte", ["Refonte : API", "Refonte : écran"]],
+      ["Mesure", ["Jeu d'évaluation"]],
     ])
-    expect(detail?.taskGroups[2]?.items[0]).toMatchObject({
-      group: "Lot 1",
-      ticketRef: "ACME-12",
-      ticketUrl: "https://example.com/ACME-12",
-      doneOn: day("2027-01-06"),
+    expect(detail?.epics[1]?.tasks[0]).toMatchObject({
+      epicId: second,
+      epic: "Refonte",
+      doneOn: day("2027-01-12"),
     })
-    expect(detail?.deliverableGroups.map((group) => group.group)).toEqual([null, "Lot 3"])
-    expect(detail?.deliverableGroups[1]?.items[0]).toMatchObject({
-      label: "Maquette",
-      status: "EN_COURS",
-      url: "https://example.com/maquette",
-      fileName: null,
-      size: null,
-    })
-    expect(detail?.groups).toEqual(["Lot 2", "Lot 1", "Lot 3"])
+    expect(detail?.looseTasks.map((task) => task.label)).toEqual(["Sans epic"])
     expect(detail).toMatchObject({
       opportunityId,
       details: "# Contexte",
@@ -242,62 +216,21 @@ describe("findWorkstreamForAdmin", () => {
   })
 })
 
-describe("findDeliverableFileForAdmin", () => {
-  it("returns the key and name of a deliverable with a file", async () => {
-    const id = await seedWorkstream(await seedAcceptedOpportunity())
-    const deliverableId = await seedDeliverable(id, "Rapport", {
-      fileKey: "missions/workstreams/rapport.pdf",
-      fileName: "rapport.pdf",
-      size: 1024,
-    })
-
-    const file = await findDeliverableFileForAdmin(deliverableId)
-
-    expect(file).toEqual({
-      fileKey: "missions/workstreams/rapport.pdf",
-      fileName: "rapport.pdf",
-    })
-  })
-
-  it("returns null for a deliverable without a file", async () => {
-    const id = await seedWorkstream(await seedAcceptedOpportunity())
-    const deliverableId = await seedDeliverable(id, "Lien", { url: "https://example.com/doc" })
-
-    const file = await findDeliverableFileForAdmin(deliverableId)
-
-    expect(file).toBeNull()
-  })
-
-  it("returns null for an unknown id", async () => {
-    const file = await findDeliverableFileForAdmin(workstreamDeliverableIdSchema.parse("unknown"))
-
-    expect(file).toBeNull()
-  })
-})
-
 describe("findWorkstreamItemsInPeriod", () => {
   const period = { startDate: day("2027-02-01"), endDate: day("2027-02-28") }
 
-  it("gathers notes, advanced deliverables and open points of the period per workstream", async () => {
+  it("gathers notes, checked tasks and open points of the period per workstream", async () => {
     const opportunityId = await seedAcceptedOpportunity()
     const active = await seedWorkstream(opportunityId, { title: "Recherche" })
     await seedNote(active, "Avant", "2027-01-31")
     await seedNote(active, "Premier jour", "2027-02-01")
     await seedNote(active, "Dernier jour", "2027-02-28")
     await seedNote(active, "Après", "2027-03-01")
-    await seedDeliverable(active, "Livré", { status: "FAIT", statusChangedOn: day("2027-02-10") })
-    await seedDeliverable(active, "Démarré", {
-      status: "EN_COURS",
-      statusChangedOn: day("2027-02-28"),
-    })
-    await seedDeliverable(active, "En pause", {
-      status: "EN_PAUSE",
-      statusChangedOn: day("2027-02-10"),
-    })
-    await seedDeliverable(active, "Livré avant", {
-      status: "FAIT",
-      statusChangedOn: day("2027-01-31"),
-    })
+    const epicId = await seedWorkstreamEpic(active, { name: "Mesure" })
+    await seedWorkstreamTask(active, { label: "Cochée", epicId, doneOn: day("2027-02-10") })
+    await seedWorkstreamTask(active, { label: "Cochée le dernier jour", doneOn: day("2027-02-28") })
+    await seedWorkstreamTask(active, { label: "Encore ouverte" })
+    await seedWorkstreamTask(active, { label: "Cochée avant", doneOn: day("2027-01-31") })
     await seedPoint(active, "Ouvert avant, résolu pendant", {
       openedOn: day("2027-01-20"),
       resolvedOn: day("2027-02-05"),
@@ -320,9 +253,9 @@ describe("findWorkstreamItemsInPeriod", () => {
     const [item] = items
     expect(item).toMatchObject({ workstreamId: active, title: "Recherche" })
     expect(item?.notes.map((note) => note.text)).toEqual(["Premier jour", "Dernier jour"])
-    expect(item?.deliverables).toEqual([
-      { label: "Livré", status: "FAIT", statusChangedOn: day("2027-02-10") },
-      { label: "Démarré", status: "EN_COURS", statusChangedOn: day("2027-02-28") },
+    expect(item?.tasks).toEqual([
+      { label: "Cochée", epic: "Mesure", doneOn: day("2027-02-10") },
+      { label: "Cochée le dernier jour", epic: null, doneOn: day("2027-02-28") },
     ])
     expect(item?.openPoints).toEqual([
       {
@@ -364,18 +297,18 @@ describe("findWorkstreamItemsInPeriod", () => {
 describe("findWorkstreamItemForAdmin", () => {
   it("reads an item with its workstream id", async () => {
     const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
-    const task = await seedTask(workstreamId, "Cadrer le périmètre")
+    const taskId = await seedWorkstreamTask(workstreamId, { label: "Cadrer le périmètre" })
     const note = await seedNote(workstreamId, "Point client", "2027-01-15")
 
-    const readTask = await findWorkstreamItemForAdmin("workstream-task", task.id)
+    const readTask = await findWorkstreamItemForAdmin("workstream-task", taskId)
     const readNote = await findWorkstreamItemForAdmin("workstream-note", note.id)
 
-    expect(readTask).toMatchObject({ id: task.id, label: "Cadrer le périmètre", workstreamId })
+    expect(readTask).toMatchObject({ id: taskId, label: "Cadrer le périmètre", workstreamId })
     expect(readNote).toMatchObject({ id: note.id, text: "Point client", workstreamId })
   })
 
   it("returns null for an unknown item", async () => {
-    const item = await findWorkstreamItemForAdmin("workstream-deliverable", "missing")
+    const item = await findWorkstreamItemForAdmin("workstream-epic", "missing")
 
     expect(item).toBeNull()
   })
@@ -384,8 +317,8 @@ describe("findWorkstreamItemForAdmin", () => {
 describe("findWorkstreamItemsForAdmin", () => {
   it("lists the items of a workstream in display order", async () => {
     const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
-    await seedTask(workstreamId, "Première")
-    await seedTask(workstreamId, "Seconde")
+    await seedWorkstreamTask(workstreamId, { label: "Première" })
+    await seedWorkstreamTask(workstreamId, { label: "Seconde" })
     await seedNote(workstreamId, "Ancienne", "2027-01-05")
     await seedNote(workstreamId, "Récente", "2027-01-15")
 

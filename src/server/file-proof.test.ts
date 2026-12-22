@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 
 import { describe, expect, it, vi } from "vitest"
 
-import { icoBytes, ooxmlOf, pdfBytes, svgBytes, textBytes, utf8, zipOf } from "@/testing/files"
+import { icoBytes, pdfBytes, svgBytes, textBytes, utf8 } from "@/testing/files"
 import { imageOf } from "@/testing/upload"
 
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
@@ -65,46 +65,12 @@ describe("proveFileType", () => {
     const bytes = new Uint8Array([0xff, 0, ...randomBytes(62)])
 
     const proven = await Promise.all(
-      (["png", "pdf", "docx", "csv", "svg", "ico"] as const).map((extension) =>
+      (["png", "pdf", "csv", "svg", "ico"] as const).map((extension) =>
         proveFileType(bytes, extension),
       ),
     )
 
-    expect(proven).toEqual([false, false, false, false, false, false])
-  })
-
-  it.each(["docx", "xlsx", "pptx"] as const)("proves a %s from its main part", async (format) => {
-    const proven = await proveFileType(ooxmlOf(format), format)
-
-    expect(proven).toBe(true)
-  })
-
-  it("refuses an Office document opened under another Office extension", async () => {
-    const proven = await proveFileType(ooxmlOf("xlsx"), "docx")
-
-    expect(proven).toBe(false)
-  })
-
-  it("refuses a plain ZIP without the Office content types", async () => {
-    const bytes = zipOf([{ name: "notes.txt", content: "bonjour" }])
-
-    const proven = await proveFileType(bytes, "docx")
-
-    expect(proven).toBe(false)
-  })
-
-  it("refuses a docx whose bytes are plain text", async () => {
-    const proven = await proveFileType(textBytes("simple texte"), "docx")
-
-    expect(proven).toBe(false)
-  })
-
-  it("refuses a truncated ZIP", async () => {
-    const bytes = ooxmlOf("docx").slice(0, 60)
-
-    const proven = await proveFileType(bytes, "docx")
-
-    expect(proven).toBe(false)
+    expect(proven).toEqual([false, false, false, false, false])
   })
 
   it.each(["csv", "txt", "md"] as const)("proves a %s made of UTF-8 text", async (extension) => {

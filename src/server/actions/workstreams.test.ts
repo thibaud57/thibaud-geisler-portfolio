@@ -20,10 +20,6 @@ vi.mock("@/server/missions/workstreams", () => ({
   setWorkstreamStatus: vi.fn(),
   deleteWorkstream: vi.fn(),
 }))
-vi.mock("@/server/missions/workstream-links", () => ({
-  linkWorkstreams: vi.fn(),
-  unlinkWorkstreams: vi.fn(),
-}))
 
 import { revalidatePath } from "next/cache"
 
@@ -31,7 +27,6 @@ import { ADMIN_MISSIONS_PATH } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { workstreamIdSchema } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { linkWorkstreams, unlinkWorkstreams } from "@/server/missions/workstream-links"
 import {
   createWorkstream,
   deleteWorkstream,
@@ -44,9 +39,7 @@ import { objectMatch } from "@/testing/matchers"
 import {
   createWorkstreamAction,
   deleteWorkstreamAction,
-  linkWorkstreamsAction,
   setWorkstreamStatusAction,
-  unlinkWorkstreamsAction,
   updateWorkstreamAction,
 } from "./workstreams"
 import { initialWorkstreamFormState } from "./workstreams.types"
@@ -79,9 +72,7 @@ beforeEach(() => {
   vi.mocked(createWorkstream).mockResolvedValue(ok({ id: WORKSTREAM_ID }))
   vi.mocked(updateWorkstream).mockResolvedValue(ok({ id: WORKSTREAM_ID }))
   vi.mocked(setWorkstreamStatus).mockResolvedValue(ok(true))
-  vi.mocked(deleteWorkstream).mockResolvedValue(ok({ linkedWorkstreamIds: [], removedFiles: [] }))
-  vi.mocked(linkWorkstreams).mockResolvedValue(ok(true))
-  vi.mocked(unlinkWorkstreams).mockResolvedValue(ok(true))
+  vi.mocked(deleteWorkstream).mockResolvedValue(ok({ linkedWorkstreamIds: [] }))
 })
 
 describe("authentication", () => {
@@ -96,8 +87,6 @@ describe("authentication", () => {
     ],
     ["setWorkstreamStatusAction", () => setWorkstreamStatusAction("w1", "FAIT")],
     ["deleteWorkstreamAction", () => deleteWorkstreamAction("w1")],
-    ["linkWorkstreamsAction", () => linkWorkstreamsAction("w1", "w2")],
-    ["unlinkWorkstreamsAction", () => unlinkWorkstreamsAction("w1", "w2")],
   ])("%s rejects an anonymous call before any read", async (_name, call) => {
     vi.mocked(getCurrentUser).mockRejectedValueOnce(new Error("UNAUTHORIZED"))
 
@@ -108,8 +97,6 @@ describe("authentication", () => {
     expect(updateWorkstream).not.toHaveBeenCalled()
     expect(setWorkstreamStatus).not.toHaveBeenCalled()
     expect(deleteWorkstream).not.toHaveBeenCalled()
-    expect(linkWorkstreams).not.toHaveBeenCalled()
-    expect(unlinkWorkstreams).not.toHaveBeenCalled()
     expect(prisma.workstream.count).not.toHaveBeenCalled()
   })
 })
@@ -122,6 +109,7 @@ describe("createWorkstreamAction", () => {
       "o1",
       objectMatch({ title: "Migration du back-office", types: ["CADRAGE"], estimatedDays: 12.5 }),
       expect.any(Date),
+      { added: [], removed: [] },
     )
   })
 
@@ -166,7 +154,25 @@ describe("updateWorkstreamAction", () => {
   it("hands the form version to the domain", async () => {
     await updateWorkstreamAction("w1", initialWorkstreamFormState, buildFormData())
 
-    expect(updateWorkstream).toHaveBeenCalledWith("w1", objectMatch({ priority: "HAUTE" }), VERSION)
+    expect(updateWorkstream).toHaveBeenCalledWith(
+      "w1",
+      objectMatch({ priority: "HAUTE" }),
+      VERSION,
+      { added: [], removed: [] },
+    )
+  })
+
+  it("hands the links changed since the form opened, apart from the fields", async () => {
+    const data = buildFormData()
+    for (const id of ["w2", "w3"]) data.append("knownLinks", id)
+    for (const id of ["w3", "w4"]) data.append("links", id)
+
+    await updateWorkstreamAction("w1", initialWorkstreamFormState, data)
+
+    const [, fields, , links] = vi.mocked(updateWorkstream).mock.lastCall ?? []
+    expect(links).toEqual({ added: ["w4"], removed: ["w2"] })
+    expect(fields).not.toHaveProperty("links")
+    expect(fields).not.toHaveProperty("knownLinks")
   })
 
   it("answers a stale record without calling the domain when the version is missing", async () => {
@@ -219,45 +225,6 @@ describe("deleteWorkstreamAction", () => {
     vi.mocked(deleteWorkstream).mockResolvedValueOnce(fail({ code: "not_found" }))
 
     const state = await deleteWorkstreamAction("w1")
-
-    expect(state.ok).toBe(true)
-  })
-})
-
-describe("linkWorkstreamsAction", () => {
-  it("hands both workstreams to the domain", async () => {
-    const state = await linkWorkstreamsAction("w1", "w2")
-
-    expect(state.ok).toBe(true)
-    expect(linkWorkstreams).toHaveBeenCalledWith("w1", "w2")
-  })
-
-  it.each([
-    [{ code: "self_link" }, "self_link", false],
-    [{ code: "link_other_mission" }, "link_other_mission", false],
-    [{ code: "already_linked" }, "already_linked", false],
-    [{ code: "not_found" }, "workstream_not_found", true],
-  ] as const)("answers %j with the %s refusal", async (error, message, refreshes) => {
-    vi.mocked(linkWorkstreams).mockResolvedValueOnce(fail(error))
-
-    const state = await linkWorkstreamsAction("w1", "w2")
-
-    expect(state).toEqual({ ok: false, message })
-    expect(vi.mocked(revalidatePath).mock.calls.length > 0).toBe(refreshes)
-  })
-})
-
-describe("unlinkWorkstreamsAction", () => {
-  it("hands both workstreams to the domain", async () => {
-    await unlinkWorkstreamsAction("w1", "w2")
-
-    expect(unlinkWorkstreams).toHaveBeenCalledWith("w1", "w2")
-  })
-
-  it("treats an already removed link as removed", async () => {
-    vi.mocked(unlinkWorkstreams).mockResolvedValueOnce(fail({ code: "not_found" }))
-
-    const state = await unlinkWorkstreamsAction("w1", "w2")
 
     expect(state.ok).toBe(true)
   })

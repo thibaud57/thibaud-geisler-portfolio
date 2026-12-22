@@ -30,6 +30,8 @@ function parseValue(value: string): Picked | null {
 interface Props {
   id: string
   name: string
+  // Formulaire visé quand le champ se rend hors de sa balise.
+  form?: string
   label: string
   errors: readonly string[] | undefined
   // « AAAA-MM », vide si aucun mois ; une valeur partielle (ex. "-04") passe telle quelle, la validation la refuse.
@@ -38,7 +40,7 @@ interface Props {
   onChange: (value: string) => void
 }
 
-export function MonthField({ id, name, label, errors, value, onChange }: Props) {
+export function MonthField({ id, name, form, label, errors, value, onChange }: Props) {
   const [open, setOpen] = useState(false)
 
   const [now] = useState(() => new Date())
@@ -138,7 +140,7 @@ export function MonthField({ id, name, label, errors, value, onChange }: Props) 
           </div>
         </PopoverContent>
       </Popover>
-      <input type="hidden" name={name} value={value} />
+      <input type="hidden" form={form} name={name} value={value} />
     </FormField>
   )
 }

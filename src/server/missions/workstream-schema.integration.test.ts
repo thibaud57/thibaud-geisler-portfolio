@@ -29,24 +29,6 @@ describe("workstream constraints", () => {
     await expect(seedWorkstream(opportunityId, { estimatedDays: 2.5 })).resolves.toBeTruthy()
   })
 
-  it("rejects a deliverable with both a url and a reference", async () => {
-    const { workstreamId } = await seedMission()
-
-    const creation = prisma.workstreamDeliverable.create({
-      data: {
-        workstreamId,
-        label: "Note d'architecture",
-        statusChangedOn: new Date("2027-01-04"),
-        url: "https://docs.example.com/architecture",
-        reference: "DOC-12",
-      },
-    })
-
-    await expect(creation).rejects.toMatchObject(
-      checkViolation("WorkstreamDeliverable_location_check"),
-    )
-  })
-
   it("rejects a resolution on an open point", async () => {
     const { workstreamId } = await seedMission()
 

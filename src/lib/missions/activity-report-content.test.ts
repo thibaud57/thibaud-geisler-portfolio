@@ -44,7 +44,7 @@ function workstream(overrides: Partial<WorkstreamPeriodItems> = {}): WorkstreamP
     workstreamId: workstreamIdSchema.parse("workstream-search"),
     title: "Refonte du moteur de recherche",
     notes: [],
-    deliverables: [],
+    tasks: [],
     openPoints: [],
     ...overrides,
   }
@@ -168,20 +168,12 @@ describe("prefillActivityReportContent", () => {
     expect(result).toContain(WEEK_11)
   })
 
-  it("prefixes notes and deliverables with their workstream", () => {
+  it("prefixes notes and checked tasks with their workstream, and their epic when they have one", () => {
     const search = workstream({
       notes: [{ date: isoDayToDate("2027-03-03"), text: "Index déployé en préproduction" }],
-      deliverables: [
-        {
-          label: "Rapport de charge",
-          status: "FAIT",
-          statusChangedOn: isoDayToDate("2027-03-10"),
-        },
-        {
-          label: "Tableau de bord",
-          status: "EN_COURS",
-          statusChangedOn: isoDayToDate("2027-03-11"),
-        },
+      tasks: [
+        { label: "Rapport de charge", epic: "Mesure", doneOn: isoDayToDate("2027-03-10") },
+        { label: "Tableau de bord", epic: null, doneOn: isoDayToDate("2027-03-11") },
       ],
     })
 
@@ -192,8 +184,8 @@ describe("prefillActivityReportContent", () => {
     })
 
     expect(result).toContain("- Refonte du moteur de recherche : Index déployé en préproduction")
-    expect(result).toContain("- Refonte du moteur de recherche : Rapport de charge (livré)")
-    expect(result).toContain("- Refonte du moteur de recherche : Tableau de bord (en cours)")
+    expect(result).toContain("- Refonte du moteur de recherche · Mesure : Rapport de charge")
+    expect(result).toContain("- Refonte du moteur de recherche : Tableau de bord")
   })
 
   it("places weekend items in their week, within the month", () => {
@@ -202,13 +194,7 @@ describe("prefillActivityReportContent", () => {
         { date: isoDayToDate("2027-03-06"), text: "Note du samedi" },
         { date: isoDayToDate("2027-04-03"), text: "Note du mois suivant" },
       ],
-      deliverables: [
-        {
-          label: "Livrable du dimanche",
-          status: "FAIT",
-          statusChangedOn: isoDayToDate("2027-03-14"),
-        },
-      ],
+      tasks: [{ label: "Tâche du dimanche", epic: null, doneOn: isoDayToDate("2027-03-14") }],
     })
 
     const result = prefillActivityReportContent(null, {
@@ -219,7 +205,7 @@ describe("prefillActivityReportContent", () => {
 
     const [week9, week10] = result.split("## Semaine 10 : 08 au 12/03")
     expect(week9).toContain("Note du samedi")
-    expect(week10).toContain("Livrable du dimanche (livré)")
+    expect(week10).toContain("Tâche du dimanche")
     expect(result).not.toContain("Note du mois suivant")
   })
 

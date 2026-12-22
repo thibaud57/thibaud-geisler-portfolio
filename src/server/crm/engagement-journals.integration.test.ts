@@ -159,12 +159,33 @@ describe("saveEngagementJournal", () => {
     const id = await seedAcmeCdi()
 
     const wrongVersion = await saveEngagementJournal(id, journalInput(), "2000-01-01T00:00:00.000Z")
-    const first = await saveEngagementJournal(id, journalInput(), NO_JOURNAL_VERSION)
+    const first = await saveEngagementJournal(
+      id,
+      journalInput({ exitRole: "Lead" }),
+      NO_JOURNAL_VERSION,
+    )
     const second = await saveEngagementJournal(id, journalInput(), NO_JOURNAL_VERSION)
 
     expect(wrongVersion).toEqual({ ok: false, error: { code: "stale" } })
     expect(first.ok).toBe(true)
     expect(second).toEqual({ ok: false, error: { code: "stale" } })
+  })
+
+  it("accepts a form opened before the first note created the journal", async () => {
+    const id = await seedAcmeCdi()
+    await addEngagementNote(id, { text: "Premier jour" }, new Date("2027-01-04"))
+
+    const result = await saveEngagementJournal(
+      id,
+      journalInput({ details: "# 💬 Ressenti\n\nÉquipe soudée\n" }),
+      NO_JOURNAL_VERSION,
+    )
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await storedJournal(id)).toMatchObject({
+      details: "# 💬 Ressenti\n\nÉquipe soudée\n",
+    })
+    expect(await prisma.engagementNote.count()).toBe(1)
   })
 })
 

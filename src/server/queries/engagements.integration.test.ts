@@ -212,6 +212,7 @@ describe("findEngagementForAdmin", () => {
       contract: "CDI",
       clientId: acme,
       workMode: "HYBRIDE",
+      zone: "PARIS",
       daysPerWeek: 5,
       onSiteDays: 2,
       startMonth: isoDayToDate("2022-04-01"),
@@ -234,6 +235,7 @@ describe("findEngagementForAdmin", () => {
     expect(page).toMatchObject({
       id: cdi,
       workMode: "HYBRIDE",
+      zone: "PARIS",
       startMonth: isoDayToDate("2022-04-01"),
       daysPerWeek: 5,
       onSiteDays: 2,
@@ -281,32 +283,6 @@ describe("findEngagementForAdmin", () => {
 
     expect(page?.missionCounts).toEqual({ phases: 2, activityReports: 1, workstreams: 1 })
     expect(page?.missionHref).toBe(missionPagePath(umbrella, mission))
-  })
-
-  it("reads the phases and workstreams of a tracked mission", async () => {
-    const umbrella = await seedUmbrella()
-    const mission = await seedAcceptedOpportunity({ clientId: umbrella })
-    const phaseId = await seedMissionPhase(mission, umbrella)
-    await seedActivityReport(mission, phaseId)
-    await seedWorkstream(mission)
-
-    const page = await findEngagementForAdmin(mission, NOW)
-
-    expect(page?.followUp?.phases).toMatchObject([
-      { label: "BDC T1", consumedDays: 19.5, amount: 36000, status: "A_SIGNER" },
-    ])
-    expect(page?.followUp?.workstreams).toMatchObject([
-      { title: "Refonte du moteur de recherche", status: "BACKLOG" },
-    ])
-  })
-
-  it("reads no follow-up on an engagement without mission tracking", async () => {
-    const acme = await seedCompanyId()
-    const cdi = await seedAcceptedOpportunity({ contract: "CDI", clientId: acme })
-
-    const page = await findEngagementForAdmin(cdi, NOW)
-
-    expect(page?.followUp).toBeNull()
   })
 })
 

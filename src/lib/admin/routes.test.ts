@@ -2,13 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
 
-import {
-  engagementJournalEditPath,
-  engagementNotePath,
-  engagementPagePath,
-  isAdminPath,
-  requiresSession,
-} from "./routes"
+import { engagementNotePath, engagementPagePath, isAdminPath, requiresSession } from "./routes"
 
 describe("engagement paths", () => {
   it("builds the page path of an engagement", () => {
@@ -17,14 +11,6 @@ describe("engagement paths", () => {
     const path = engagementPagePath(id)
 
     expect(path).toBe("/admin/historique/0193c0de-0000-7000-8000-000000000002")
-  })
-
-  it("builds the journal edit path of an engagement", () => {
-    const id = opportunityIdSchema.parse("0193c0de-0000-7000-8000-000000000002")
-
-    const path = engagementJournalEditPath(id)
-
-    expect(path).toBe("/admin/historique/0193c0de-0000-7000-8000-000000000002/modifier")
   })
 
   it("builds the redirect path of an engagement note", () => {

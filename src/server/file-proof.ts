@@ -1,5 +1,4 @@
 import "server-only"
-import { inflateRawSync } from "node:zlib"
 import sharp from "sharp"
 
 import { assertNever } from "@/lib/assert-never"
@@ -13,9 +12,6 @@ const UTF8 = new TextDecoder()
 // Les lecteurs PDF tolèrent des octets avant `%PDF-`, dans les 1024 premiers (ISO 32000).
 const PDF_SIGNATURE = "%PDF-"
 const PDF_SIGNATURE_WINDOW = 1024
-
-// Borne la décompression de [Content_Types].xml : un petit ZIP ne doit pas gonfler en mémoire.
-const CONTENT_TYPES_MAX_BYTES = 1024 * 1024
 
 // sharp lève une Error générique sur des octets illisibles : rien ne la distingue d'un fichier d'un autre format.
 async function sharpFormatOf(bytes: Uint8Array): Promise<string | null> {
@@ -55,80 +51,6 @@ const isIco = (bytes: Uint8Array): boolean =>
   bytes[3] === 0 &&
   (bytes[4] !== 0 || bytes[5] !== 0)
 
-const EOCD_SIGNATURE = 0x06054b50
-const CENTRAL_SIGNATURE = 0x02014b50
-const LOCAL_SIGNATURE = 0x04034b50
-const EOCD_MIN_LENGTH = 22
-const EOCD_SEARCH_WINDOW = 0xffff + EOCD_MIN_LENGTH
-const STORED = 0
-const DEFLATED = 8
-const CONTENT_TYPES_PART = "[Content_Types].xml"
-
-function endOfCentralDirectory(view: DataView): number | null {
-  const lowest = Math.max(0, view.byteLength - EOCD_SEARCH_WINDOW)
-  for (let offset = view.byteLength - EOCD_MIN_LENGTH; offset >= lowest; offset -= 1) {
-    if (view.getUint32(offset, true) === EOCD_SIGNATURE) return offset
-  }
-  return null
-}
-
-// Lit le contenu de [Content_Types].xml par l'annuaire central du ZIP. Un dépassement de borne (RangeError)
-// ou un flux deflate corrompu (code Z_*) est un ZIP illisible, pas une erreur du programme.
-function contentTypesOf(bytes: Uint8Array): string | null {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (view.byteLength < EOCD_MIN_LENGTH || view.getUint32(0, true) !== LOCAL_SIGNATURE) return null
-
-  const eocd = endOfCentralDirectory(view)
-  if (eocd === null) return null
-
-  let entry = view.getUint32(eocd + 16, true)
-  for (let index = 0; index < view.getUint16(eocd + 10, true); index += 1) {
-    if (view.getUint32(entry, true) !== CENTRAL_SIGNATURE) return null
-    const method = view.getUint16(entry + 10, true)
-    const packedSize = view.getUint32(entry + 20, true)
-    const nameLength = view.getUint16(entry + 28, true)
-    const extraLength = view.getUint16(entry + 30, true)
-    const commentLength = view.getUint16(entry + 32, true)
-    const localOffset = view.getUint32(entry + 42, true)
-
-    if (
-      nameLength === CONTENT_TYPES_PART.length &&
-      UTF8.decode(bytes.subarray(entry + 46, entry + 46 + nameLength)) === CONTENT_TYPES_PART
-    ) {
-      if (view.getUint32(localOffset, true) !== LOCAL_SIGNATURE) return null
-      const dataStart =
-        localOffset +
-        30 +
-        view.getUint16(localOffset + 26, true) +
-        view.getUint16(localOffset + 28, true)
-      const packed = bytes.subarray(dataStart, dataStart + packedSize)
-      if (packed.length !== packedSize) return null
-      if (method === STORED)
-        return packedSize > CONTENT_TYPES_MAX_BYTES ? null : UTF8.decode(packed)
-      if (method !== DEFLATED) return null
-      return UTF8.decode(inflateRawSync(packed, { maxOutputLength: CONTENT_TYPES_MAX_BYTES }))
-    }
-    entry += 46 + nameLength + extraLength + commentLength
-  }
-  return null
-}
-
-const isZlibError = (err: unknown): boolean =>
-  err instanceof Error && "code" in err && typeof err.code === "string" && err.code.startsWith("Z_")
-
-function declaresMainPart(bytes: Uint8Array, mainPartType: string): boolean {
-  try {
-    const declared = contentTypesOf(bytes)
-    return (
-      declared !== null &&
-      (declared.includes(`"${mainPartType}"`) || declared.includes(`'${mainPartType}'`))
-    )
-  } catch (err) {
-    if (err instanceof RangeError || isZlibError(err)) return false
-    throw err
-  }
-}
-
 // Preuves hors sharp, sans E/S : bon marché, tentées avant lui.
 function holdsWithoutSharp(
   bytes: Uint8Array,
@@ -137,8 +59,6 @@ function holdsWithoutSharp(
   switch (proof.kind) {
     case "pdf":
       return Buffer.from(bytes.subarray(0, PDF_SIGNATURE_WINDOW)).includes(PDF_SIGNATURE)
-    case "zip-ooxml":
-      return declaresMainPart(bytes, proof.mainPartType)
     case "text":
       return isText(bytes)
     case "svg":

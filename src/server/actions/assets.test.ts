@@ -17,7 +17,6 @@ vi.mock("@/lib/prisma", () => ({
     company: { findMany: vi.fn(() => []) },
     contractDocument: { findMany: vi.fn(() => []) },
     activityReportDocument: { findMany: vi.fn(() => []) },
-    workstreamDeliverable: { findMany: vi.fn(() => []) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
@@ -31,7 +30,6 @@ import { imageOf } from "@/testing/upload"
 import { prisma } from "@/lib/prisma"
 import { adminR2, r2 } from "@/lib/r2"
 import { deleteAsset, uploadAsset } from "./assets"
-import { DELIVERABLE_USAGE_LABEL } from "@/server/queries/assets"
 import { initialAssetFormState } from "./assets.types"
 
 // Sans taille, les octets réels du format que le nom annonce ; avec une taille, des octets nuls : seuls les contrôles de taille les lisent.
@@ -331,7 +329,6 @@ describe("deleteAsset", () => {
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([])
     vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([])
-    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([])
   })
 
   it("deletes an unreferenced asset", async () => {
@@ -412,18 +409,6 @@ describe("deleteAsset", () => {
     const state = await deleteAsset(key)
 
     expect(state).toEqual(objectMatch({ ok: false, message: "asset_in_use" }))
-    expect(adminR2.send).not.toHaveBeenCalled()
-  })
-
-  it("refuses deleting a key used by a deliverable", async () => {
-    const key = "freelance/missions/livrables/workstream-1/0192f3a0-cccc-7000-8000-000000000003.pdf"
-    vi.mocked(prisma.workstreamDeliverable.findMany).mockResolvedValue([{ fileKey: key }] as never)
-
-    const state = await deleteAsset(key)
-
-    expect(state).toEqual(
-      objectMatch({ ok: false, message: "asset_in_use", usedBy: [DELIVERABLE_USAGE_LABEL] }),
-    )
     expect(adminR2.send).not.toHaveBeenCalled()
   })
 
