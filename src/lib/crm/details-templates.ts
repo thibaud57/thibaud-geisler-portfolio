@@ -89,6 +89,8 @@ export const OPPORTUNITY_DETAILS_TEMPLATE = `# 🎯 Contexte
 // Bilan personnel d'un engagement, tout contrat : titres seuls, le propriétaire écrit sous chacun.
 export const ENGAGEMENT_DETAILS_TEMPLATE = `# 👥 Rôle et équipe
 
+# 🛠️ Technique
+
 # 💬 Ressenti
 
 # 💰 Rémunération

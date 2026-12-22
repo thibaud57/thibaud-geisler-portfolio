@@ -132,6 +132,17 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Section Technique du journal (envoyé le 2026-12-22)** : maquette seule, à la demande du
+  propriétaire, pour le sub-project `domaine-freelance-missions/12`. Section « 🛠️ Technique » du journal
+  d'une expérience après « 👥 Rôle et équipe », au gabarit et dans les journaux d'exemple : un
+  sous-titre `##` par projet, puis `###` Stack, Réalisations et Impact. Le mock de l'éditeur montre
+  le gras en `**` brut, sa fiche le dit (une ligne de source par `<input>`).
+  - **Contrôle** : captures à 1440 et 390 px de l'Historique, de trois fiches et de deux modales,
+    avant et après ; Historique et fiche sans bilan identiques à l'octet ; titres du journal à 18, 16
+    et 14 px ; seule erreur console, `DCLogic is not defined`, déjà présente avant.
+  - **Envoi** : `Espace admin.dc.html` et `github.md`, version 30 de la maquette, relue en ligne
+    identique à la copie locale ; système non touché.
+
 - **Clôture de l'epic des missions (envoyé le 2026-12-18)** : arbitrages du `DESIGN.md` réalignés à la
   demande du propriétaire, système et maquette.
   - **Système** (version 41) : miroirs `CompanyPageHeader`, `FactCard` (`FactGrid`, `TextValue`,
