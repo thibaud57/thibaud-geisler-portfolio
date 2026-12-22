@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.17.1...v2.18.0) (2026-12-22)
+
+
+### Features
+
+* tâches rangées par epic à la place des livrables, expérience éditée sur une seule page ([#369](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/369)) ([38e98f9](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/38e98f94c2915c3a467d9e54c5c5e28b504ae7fe))
+
 ## [2.17.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.17.0...v2.17.1) (2026-12-22)
 
 
