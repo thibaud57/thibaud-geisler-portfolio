@@ -62,7 +62,7 @@ Crée le modèle `Opportunity` (de la proposition à l'acceptation), ses liens v
 | `intermediaryId` | `String?` vers `Company` | ESN qui propose l'opportunité, vide pour un client direct ; `onDelete: Restrict` |
 | `clientId` | `String?` vers `Company` | client final ; `onDelete: Restrict` |
 | `dailyRate` | `Int?` | TJM en euros HT par jour |
-| `contract` | `ContractStatus?` | enum des projets (`FREELANCE`, `CDI`, `STAGE`, `ALTERNANCE`) |
+| `contract` | `ContractStatus?` | enum des projets (`FREELANCE`, `CDI`, `CDD`, `STAGE`, `ALTERNANCE`) |
 | `workMode` | `WorkMode?` | enum des projets (`PRESENTIEL`, `HYBRIDE`, `REMOTE`) |
 | `daysPerWeek` | `Int?` | rythme, 1 à 5 jours travaillés par semaine |
 | `onSiteDays` | `Int?` | 0 à 5 jours sur site par semaine, jamais plus que `daysPerWeek` |

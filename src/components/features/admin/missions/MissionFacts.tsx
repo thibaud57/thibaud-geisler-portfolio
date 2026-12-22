@@ -2,34 +2,55 @@ import {
   FactCard,
   FactGrid,
   RhythmValue,
-  TextValue,
+  StackedValue,
 } from "@/components/features/admin/display/FactCard"
-import { formatEuros } from "@/lib/currency"
-import type { StackedLines } from "@/lib/admin/stacked-lines"
 import type { WorkMode } from "@/generated/prisma/client"
+import type { StackedLines } from "@/lib/admin/stacked-lines"
+import { ENGAGEMENT_FIELD_LABELS } from "@/lib/crm/engagements"
+import { OPPORTUNITY_FIELD_LABELS as LABELS } from "@/lib/crm/opportunities"
+import { formatEuros } from "@/lib/currency"
 
 interface Props {
   role: string | null
+  // Libellé de la phase en cours, `null` hors de toute phase.
+  phaseLabel: string | null
+  period: StackedLines
   dailyRate: number | null
-  rhythm: StackedLines | null
+  // Total facturé à ce jour, `null` tant qu'aucun CRA n'est envoyé.
+  billed: number | null
+  daysPerWeek: number | null
   workMode: WorkMode | null
-  contract: string | null
+  onSiteDays: number | null
 }
 
-export function MissionFacts({ role, dailyRate, rhythm, workMode, contract }: Props) {
+export function MissionFacts({
+  role,
+  phaseLabel,
+  period,
+  dailyRate,
+  billed,
+  daysPerWeek,
+  workMode,
+  onSiteDays,
+}: Props) {
   return (
     <FactGrid>
-      <FactCard label="Rôle">
-        <TextValue>{role}</TextValue>
+      <FactCard label={LABELS.role}>
+        <StackedValue lines={{ primary: role, secondary: phaseLabel }} />
       </FactCard>
-      <FactCard label="TJM">
-        <TextValue>{dailyRate === null ? null : `${formatEuros(dailyRate)} / jour HT`}</TextValue>
+      <FactCard label={ENGAGEMENT_FIELD_LABELS.period}>
+        <StackedValue lines={period} />
       </FactCard>
-      <FactCard label="Rythme">
-        <RhythmValue rhythm={rhythm} workMode={workMode} />
+      <FactCard label={LABELS.dailyRate}>
+        <StackedValue
+          lines={{
+            primary: dailyRate === null ? null : formatEuros(dailyRate),
+            secondary: billed === null ? null : `${formatEuros(billed)} facturés`,
+          }}
+        />
       </FactCard>
-      <FactCard label="Contrat">
-        <TextValue>{contract}</TextValue>
+      <FactCard label={LABELS.rhythm}>
+        <RhythmValue daysPerWeek={daysPerWeek} workMode={workMode} onSiteDays={onSiteDays} />
       </FactCard>
     </FactGrid>
   )

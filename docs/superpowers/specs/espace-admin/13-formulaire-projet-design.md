@@ -83,7 +83,7 @@ Colonne latérale, dans l'ordre :
 | `status` (`ProjectStatus`) | `DRAFT` → Brouillon, `PUBLISHED` → Publié, `ARCHIVED` → Archivé |
 | `type` (`ProjectType`) | `CLIENT` → Projet client, `PERSONAL` → Projet perso |
 | `workMode` (`WorkMode`) | `REMOTE` → Remote, `HYBRIDE` → Hybride, `PRESENTIEL` → Sur site |
-| `contractStatus` (`ContractStatus`) | `FREELANCE` → Freelance, `CDI` → CDI, `STAGE` → Stage, `ALTERNANCE` → Alternance |
+| `contractStatus` (`ContractStatus`) | `FREELANCE` → Freelance, `CDI` → CDI, `CDD` → CDD, `STAGE` → Stage, `ALTERNANCE` → Alternance |
 
 **La carte Méta client est active quel que soit le type.** Le sub-project `11` exige une méta sur tout projet, `PERSONAL` comme `CLIENT` (`11-crud-projets-actions-design.md` § Architecture approach, « Tout projet exige une méta ») : `companyId` et `workMode` sont requis sans condition dans `src/lib/schemas/project.ts`, et `ClientMeta` est créée par la même transaction dans les deux cas. Aucun champ de cette carte n'est jamais `disabled`, et le formulaire ne porte aucune branche conditionnelle au type. Un projet personnel se rattache à la société du propriétaire, dont le slug est `OWNER_COMPANY_SLUG` (`prisma/seed-data/companies.ts`), comme un projet client se rattache à son client.
 

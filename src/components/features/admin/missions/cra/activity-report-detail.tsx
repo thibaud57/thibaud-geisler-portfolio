@@ -17,8 +17,6 @@ interface Context {
   onEdit: () => void
 }
 
-const RECEIPTS_TITLE = "Relevés"
-
 export function buildActivityReportDetail(
   report: ClientMissionReport,
   { clientName, phaseLabel, onEdit }: Context,
@@ -35,7 +33,7 @@ export function buildActivityReportDetail(
     subtitle: `${sentLabel} · ${daysLabel}`,
     sections: [
       {
-        title: "CRA",
+        title: LABELS.pdf,
         rows: [
           { label: LABELS.month, value: month },
           { label: LABELS.phaseId, value: phaseLabel },
@@ -56,7 +54,7 @@ export function buildActivityReportDetail(
         ],
       },
       {
-        title: RECEIPTS_TITLE,
+        title: LABELS.documents,
         meta:
           report.expectedTools.length > 0
             ? `${depositedCount} sur ${report.expectedTools.length}`

@@ -38,9 +38,6 @@ export const deliverableInputSchema = z.object({
 // Le formulaire de modification peut ne pas poser d'emplacement : le livrable garde alors le sien, fichier compris.
 export const deliverableUpdateSchema = deliverableInputSchema.partial({ location: true })
 
-// Le statut seul : le domaine laisse le reste du livrable en place, fichier compris.
-export const deliverableStatusSchema = deliverableUpdateSchema.pick({ status: true }).required()
-
 export const taskDoneSchema = z.object({ done: z.boolean() })
 
 export const openPointInputSchema = z.object({
@@ -48,7 +45,10 @@ export const openPointInputSchema = z.object({
   openedOn: optionalDayField,
 })
 
-export const openPointResolutionSchema = z.object({ resolution: optionalTextField })
+// La résolution s'écrit sur un point déjà résolu ; absente du formulaire, elle reste en place.
+export const openPointUpdateSchema = openPointInputSchema.extend({
+  resolution: optionalTextField.optional(),
+})
 
 export const noteInputSchema = z.object({
   date: optionalDayField,
@@ -60,5 +60,5 @@ export type DeliverableInput = z.infer<typeof deliverableInputSchema>
 export type DeliverableUpdateInput = z.infer<typeof deliverableUpdateSchema>
 export type DeliverableLocation = DeliverableInput["location"]
 export type OpenPointInput = z.infer<typeof openPointInputSchema>
-export type OpenPointResolution = z.infer<typeof openPointResolutionSchema>
+export type OpenPointUpdateInput = z.infer<typeof openPointUpdateSchema>
 export type NoteInput = z.infer<typeof noteInputSchema>

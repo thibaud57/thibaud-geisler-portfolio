@@ -40,7 +40,7 @@ export function buildPhaseDetail(
         ],
       },
       {
-        title: LABELS.contract,
+        title: LABELS.document,
         rows: [
           { label: LABELS.contractorId, value: <CompanyLink company={phase.contractor} /> },
           { label: LABELS.document, value: document && contractDocumentLabel(document) },

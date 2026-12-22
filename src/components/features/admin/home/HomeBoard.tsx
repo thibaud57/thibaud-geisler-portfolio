@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import { ArrowUpRight } from "lucide-react"
 
 import { AdminMonthCalendar } from "@/components/features/admin/display/AdminMonthCalendar"
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { channelBadge } from "@/components/features/admin/prospecting-actions/action-detail"
@@ -13,7 +14,7 @@ import { useProspectingActionDetail } from "@/components/features/admin/prospect
 import type { CalendarEvent } from "@/components/reui/event-calendar/event-calendar-types"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { StatusDot } from "@/components/ui/status-dot"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { detailHref } from "@/lib/admin/detail-links"
@@ -23,6 +24,7 @@ import { ACTION_CALENDAR_I18N, actionEvents } from "@/lib/crm/action-calendar"
 import { dueLabel, interviewEvents, overdueDays, todayActionsOf } from "@/lib/crm/home"
 import { personDisplayName } from "@/lib/crm/persons"
 import type { MissionEvent } from "@/lib/missions/home"
+import { COUNTER_BADGE_CLASS } from "@/lib/typography"
 import { cn } from "@/lib/utils"
 import type { AdminInterview } from "@/server/queries/interviews"
 import type { PersonOption } from "@/server/queries/persons"
@@ -72,20 +74,23 @@ export function HomeBoard({
   return (
     <>
       <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <ArrowUpRight aria-hidden className="size-4 text-primary" />
-            <CardTitle>Actions du jour</CardTitle>
-            <Badge variant="secondary">{todayActions.length}</Badge>
-            <Button variant="ghost" size="sm" className="ml-auto" asChild>
+        <CardHeading
+          title={
+            <span className="flex items-center gap-2">
+              <ArrowUpRight aria-hidden className="size-4 text-primary" />
+              Actions du jour
+              <Badge variant="secondary" className={COUNTER_BADGE_CLASS}>
+                {todayActions.length}
+              </Badge>
+            </span>
+          }
+          description="À faire aujourd'hui ou en retard."
+          action={
+            <Button variant="ghost" size="sm" asChild>
               <Link href={`${ADMIN_PROSPECTING_ACTIONS_PATH}/a-faire`}>Voir tout</Link>
             </Button>
-          </div>
-          <CardDescription>
-            Actions de prospection à faire aujourd&apos;hui ou en retard, la plus urgente en
-            premier.
-          </CardDescription>
-        </CardHeader>
+          }
+        />
         <CardContent>
           {todayActions.length === 0 ? (
             <EmptyNote>Rien à faire aujourd&apos;hui.</EmptyNote>

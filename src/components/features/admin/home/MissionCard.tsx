@@ -11,8 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { StatusDot } from "@/components/ui/status-dot"
 import { missionPagePath } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
-import { WORK_MODE_LABELS } from "@/lib/contract-terms"
-import { formatDayCount } from "@/lib/crm/opportunities"
+import { weeklyRhythmLines } from "@/lib/crm/opportunities"
 import { formatDateOnly, formatMonth } from "@/lib/date-time"
 import { monthReportState, type HomeMission, type MonthReportState } from "@/lib/missions/home"
 import { dayProgressLabel, phaseOfDay } from "@/lib/missions/mission-view"
@@ -21,12 +20,12 @@ import { monthBounds } from "@/lib/missions/phases"
 // Marque du pluriel d'un nom et de son adjectif : « 2 points ouverts », « 1 relevé manquant ».
 const s = (count: number): string => (count > 1 ? "s" : "")
 
-function rhythmOf(mission: HomeMission): string | null {
-  const parts = [
-    mission.role,
-    mission.daysPerWeek === null ? null : `${formatDayCount(mission.daysPerWeek)} j / semaine`,
-    mission.workMode === null ? null : WORK_MODE_LABELS[mission.workMode],
-  ].filter((part) => part !== null)
+// Les jours sur site restent à la page Mission : la carte n'a qu'une ligne.
+function rhythmOf({ role, daysPerWeek, workMode }: HomeMission): string | null {
+  const rhythm = weeklyRhythmLines(daysPerWeek, workMode, null)
+  const parts = [role, rhythm?.primary ?? null, rhythm?.secondary ?? null].filter(
+    (part) => part !== null,
+  )
   return parts.length === 0 ? null : parts.join(" · ")
 }
 
@@ -110,16 +109,14 @@ export function MissionCard({ mission, today, showTitle }: Props) {
           {phase === null ? (
             <p className="text-sm text-muted-foreground">Aucune phase en cours</p>
           ) : (
-            <div className="flex flex-col gap-2">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-                <span className="flex items-center gap-1.5">
-                  <StatusDot tone="success" />
-                  {phase.label}
-                </span>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {`${formatDateOnly(phase.startDate)} → ${formatDateOnly(phase.endDate)}`}
-                </span>
-              </div>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+              <span className="flex items-center gap-1.5">
+                <StatusDot tone="success" />
+                {phase.label}
+              </span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {`${formatDateOnly(phase.startDate)} → ${formatDateOnly(phase.endDate)}`}
+              </span>
             </div>
           )}
           <Separator />

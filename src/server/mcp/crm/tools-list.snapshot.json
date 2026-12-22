@@ -437,6 +437,7 @@
                   "enum": [
                     "FREELANCE",
                     "CDI",
+                    "CDD",
                     "STAGE",
                     "ALTERNANCE"
                   ]
@@ -1705,6 +1706,7 @@
                       "enum": [
                         "FREELANCE",
                         "CDI",
+                        "CDD",
                         "STAGE",
                         "ALTERNANCE"
                       ]
@@ -3379,6 +3381,7 @@
                       "enum": [
                         "FREELANCE",
                         "CDI",
+                        "CDD",
                         "STAGE",
                         "ALTERNANCE"
                       ]

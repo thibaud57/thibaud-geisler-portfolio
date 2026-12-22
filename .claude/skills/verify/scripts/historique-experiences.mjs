@@ -5,7 +5,7 @@
 // un journal rempli lui est refusé à la suppression, un journal vide non. Tout porte le préfixe du passage.
 
 import {
-  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf,
+  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, flat, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf,
   runPrefix, sampleErrors, sql, BASE,
 } from "./_common.mjs"
 
@@ -53,7 +53,6 @@ const noteCount = (opportunityId) => Number(one(`select count(*) from freelance.
 const historyRow = (name) => screens.rows().filter({ hasText: name })
 // Apostrophes doublées pour un littéral SQL
 const lit = (text) => text.replaceAll("'", "''")
-const flat = (text) => text.replace(/\s+/g, " ")
 
 async function openHistory() {
   await screens.openList("/admin/historique")
@@ -65,8 +64,11 @@ const openPage = (opportunityId) => screens.openForm(`/admin/historique/${opport
 const confirmDelete = () => page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
 
 async function addNote(text) {
+  // Les toasts empilés couvrent le « + », et le pointeur posé dessus les retient
+  await page.mouse.move(0, 0)
+  await screens.toasts().first().waitFor({ state: "detached" })
   await page.getByRole("textbox", { name: "Nouvelle note", exact: true }).fill(text)
-  await page.getByRole("button", { name: "Ajouter", exact: true }).click()
+  await page.getByRole("button", { name: "Ajouter la note", exact: true }).click()
   await screens.toasts().filter({ hasText: "Note ajoutée" }).first().waitFor()
   await page.locator("li").filter({ hasText: text }).waitFor()
 }
@@ -129,22 +131,27 @@ await play(
       const main = flat(await page.locator("main").innerText())
       report.check(title === names.acme && main.includes(`via ${names.globex}`), "le clic d'une ligne ouvre la page de la fiche : h1 au nom de l'entreprise, badge « via »", title)
       report.check(main.includes("Aucun bilan pour l'instant."), "sans bilan, la carte Journal montre « Aucun bilan pour l'instant. »")
+      report.check(!/Phases|Chantiers/.test(main), "une expérience sans suivi de mission ne montre ni phases ni chantiers")
       const disabled = await page.getByRole("button", { name: "Supprimer le journal", exact: true }).isDisabled()
       report.check(disabled, "le bouton « Supprimer le journal » est désactivé")
     }],
     ["écrire le journal", async (report) => {
       await openPage(ids.cdi)
-      await page.getByRole("button", { name: "Modifier", exact: true }).click()
-      const form = screens.dialog()
-      await form.getByRole("heading", { name: "Modifier le journal" }).waitFor()
+      await page.getByRole("link", { name: "Modifier", exact: true }).click()
+      await page.waitForURL(`${BASE}/admin/historique/${ids.cdi}/modifier`)
+      await page.getByRole("heading", { level: 1, name: `Journal de ${names.acme}` }).waitFor()
+      const form = page.locator("main form").filter({ visible: true })
+      await form.locator(".ProseMirror").waitFor()
+      // Hydratation avant la première saisie
+      await page.waitForTimeout(1500)
       const prefilled = flat(await form.innerText())
       report.check(
-        prefilled.includes(`Modifier le bilan de l'expérience chez ${names.acme}.`) && prefilled.includes("Rôle et équipe") && prefilled.includes("Pitch"),
-        "le formulaire reprend le gabarit du bilan et nomme l'expérience",
+        prefilled.includes("Rôle et équipe") && prefilled.includes("Pitch"),
+        "le journal s'édite en page, au nom de l'expérience et au gabarit du bilan",
       )
       report.check(await form.getByRole("textbox", { name: "Mois de fin" }).count() + (await form.getByText("Mois de fin").count()) > 0, "un CDI propose le mois de fin")
       await form.getByRole("textbox", { name: "Rôle de sortie", exact: true }).fill(names.exitRole)
-      // Le dernier bloc du gabarit est un titre : Entrée ouvre un paragraphe dessous, le texte entre dans « Notes libres »
+      // Le dernier bloc du gabarit est un titre : Entrée ouvre un paragraphe dessous, le texte entre dans « Pitch »
       const editor = form.locator(".ProseMirror")
       await editor.click()
       await page.keyboard.press("Control+End")
@@ -153,6 +160,7 @@ await play(
       await page.waitForTimeout(500)
       await screens.save(form)
       await screens.toasts().filter({ hasText: "Journal mis à jour" }).first().waitFor()
+      await page.waitForURL(`${BASE}/admin/historique/${ids.cdi}`)
       const saved = journalRow(ids.cdi)
       report.check(saved.startsWith(`${names.exitRole}|`) && saved.includes(names.bilan), "l'enregistrement écrit le rôle de sortie et le bilan en base", saved.slice(0, 80))
       await openPage(ids.cdi)
@@ -182,6 +190,7 @@ await play(
       await edited.waitFor()
       await edited.hover()
       await edited.getByRole("button", { name: /^Supprimer la note/ }).click()
+      await page.getByRole("button", { name: "Supprimer", exact: true }).click()
       await screens.toasts().filter({ hasText: "Note supprimée" }).first().waitFor()
       report.check(noteCount(ids.cdi) === 0, "la note supprimée par sa ligne est retirée de la base")
       await addNote(names.noteSecond)

@@ -1,15 +1,16 @@
 import type { RunStatus } from "@/generated/agent-os"
+import type { Tone } from "@/lib/tone"
 
 import { RUN_STATUS_ICONS, RUN_STATUS_TONES } from "./run-status-display"
 
 describe("run status glyphs and tones", () => {
-  it.each<[RunStatus, string]>([
-    ["queued", "text-muted-foreground"],
-    ["running", "text-warning"],
-    ["waiting", "text-info"],
-    ["done", "text-success"],
-    ["failed", "text-destructive"],
-    ["interrupted", "text-muted-foreground"],
+  it.each<[RunStatus, Tone]>([
+    ["queued", "muted"],
+    ["running", "info"],
+    ["waiting", "warning"],
+    ["done", "success"],
+    ["failed", "destructive"],
+    ["interrupted", "muted"],
   ])("colors the glyph of %s with %s", (status, tone) => {
     const result = RUN_STATUS_TONES[status]
 

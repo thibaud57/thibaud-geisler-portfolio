@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { ExternalLink, FileDown } from "lucide-react"
+import { ExternalLink, FileDown, TriangleAlert } from "lucide-react"
 
 import {
   rowActionsColumn,
@@ -8,6 +8,7 @@ import {
 import { DeleteActivityReportDialog } from "@/components/features/admin/missions/cra/DeleteActivityReportDialog"
 import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { activityReportPdfPath } from "@/lib/admin/routes"
 import { buildGuardedAssetUrl } from "@/lib/assets"
@@ -21,11 +22,30 @@ import type { ClientMissionReport } from "@/server/queries/missions"
 const WIDTHS = {
   month: 144,
   sentAt: 112,
-  workedDays: 80,
+  workedDays: 128,
   pdf: 96,
   // Les relevés passent à la ligne plutôt que d'élargir la colonne.
   documents: 256,
 } as const
+
+// Le glyphe d'alerte remplace celui du type : « manquant » reste en infobulle et pour les lecteurs d'écran.
+function MissingDocument({ label }: { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          tabIndex={0}
+          className="inline-flex items-center gap-1.5 rounded-sm text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <TriangleAlert aria-hidden className="size-4" />
+          {label}
+          <span className="sr-only">{" manquant"}</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>manquant</TooltipContent>
+    </Tooltip>
+  )
+}
 
 function reportDocumentsCell(report: ClientMissionReport): ReactNode {
   const rows = reportRowsOf(report)
@@ -33,7 +53,7 @@ function reportDocumentsCell(report: ClientMissionReport): ReactNode {
   if (rows.length === 0) return null
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1" style={{ maxWidth: WIDTHS.documents }}>
+    <div className="flex flex-wrap gap-x-3 gap-y-1">
       {rows.map((row) =>
         row.kind === "deposited" ? (
           <a
@@ -52,10 +72,7 @@ function reportDocumentsCell(report: ClientMissionReport): ReactNode {
             {row.label}
           </a>
         ) : (
-          <span key={row.toolId} className="inline-flex items-center gap-1.5 text-warning">
-            <ToolKindGlyph kind={row.toolKind} />
-            {row.label} manquant
-          </span>
+          <MissingDocument key={row.toolId} label={row.label} />
         ),
       )}
     </div>
@@ -100,7 +117,7 @@ export function activityReportColumns({
     },
     {
       key: "pdf",
-      header: "CRA",
+      header: LABELS.pdf,
       width: WIDTHS.pdf,
       cell: (report) => (
         <a
@@ -116,7 +133,7 @@ export function activityReportColumns({
     },
     {
       key: "documents",
-      header: "Relevés",
+      header: LABELS.documents,
       width: WIDTHS.documents,
       cell: reportDocumentsCell,
     },

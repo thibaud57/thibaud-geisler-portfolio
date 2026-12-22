@@ -5,7 +5,6 @@ import { toast } from "sonner"
 
 import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { StatusBoard } from "@/components/features/admin/board/StatusBoard"
-import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import {
   OpenPointsBadge,
@@ -17,13 +16,10 @@ import { formatDays } from "@/lib/crm/opportunities"
 import { formatDateOnly } from "@/lib/date-time"
 import { boardColumns, openTasksMessage } from "@/lib/missions/workstream-view"
 import {
-  TONE_TEXT_CLASS,
   WORKSTREAM_PRIORITY_ICONS,
   WORKSTREAM_PRIORITY_LABELS,
   WORKSTREAM_STATUS_ICONS,
   WORKSTREAM_STATUS_LABELS,
-  WORKSTREAM_STATUS_TONES,
-  WORKSTREAM_TYPE_ICONS,
   WORKSTREAM_TYPE_LABELS,
 } from "@/lib/missions/workstreams"
 import { setWorkstreamStatusAction } from "@/server/actions/workstreams"
@@ -46,7 +42,7 @@ function PriorityGlyph({ priority }: { priority: WorkstreamPriority }) {
       // qu'elles y laissent, le décalage haut les pose sur la ligne de base du titre.
       className="mt-0.5 -mr-1 shrink-0"
     >
-      {/* À la taille de l'anneau des tâches, sans couleur : la priorité n'est pas un état. */}
+      {/* À la taille de l'anneau des tâches, sa couleur venant de la table des priorités. */}
       <Icon aria-hidden className="size-4" />
     </FocusableTooltip>
   )
@@ -61,19 +57,13 @@ function renderWorkstreamCard(row: WorkstreamRow) {
         </TruncateTooltip>
         <PriorityGlyph priority={row.priority} />
       </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        {row.types.map((type) => (
-          <EnumBadge
-            key={type}
-            label={WORKSTREAM_TYPE_LABELS[type]}
-            icon={WORKSTREAM_TYPE_ICONS[type]}
-          />
-        ))}
-        {row.openPointsCount > 0 ? <OpenPointsBadge count={row.openPointsCount} /> : null}
-      </span>
+      <TruncateTooltip className="min-w-0 text-xs text-muted-foreground">
+        {row.types.map((type) => WORKSTREAM_TYPE_LABELS[type]).join(" · ")}
+      </TruncateTooltip>
       <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
         <span>{formatDateOnly(row.takenOn)}</span>
         <span className="flex items-center gap-1.5">
+          {row.openPointsCount > 0 ? <OpenPointsBadge count={row.openPointsCount} /> : null}
           <TaskProgressCircle progress={row.taskProgress} size="sm" />
           {row.estimatedDays === null ? null : formatDays(row.estimatedDays)}
         </span>
@@ -107,7 +97,6 @@ export function WorkstreamsBoard<T extends WorkstreamRow>({ rows, onOpen }: Prop
         status,
         label: WORKSTREAM_STATUS_LABELS[status],
         icon: WORKSTREAM_STATUS_ICONS[status],
-        iconClassName: TONE_TEXT_CLASS[WORKSTREAM_STATUS_TONES[status]],
         items,
       })),
     [rows],

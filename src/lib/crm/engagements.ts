@@ -8,6 +8,7 @@ import { formatShortMonthYear } from "@/lib/date-time"
 import { isFreelanceContract, missionPeriod } from "@/lib/missions/missions"
 import { monthBounds, type PhasePeriod } from "@/lib/missions/phases"
 import { formatProjectDuration } from "@/lib/projects"
+import { tintedIcon } from "@/lib/tinted-icon"
 
 // Libellés propres au journal : les données de l'opportunité gardent ceux d'`OPPORTUNITY_FIELD_LABELS`.
 export const ENGAGEMENT_FIELD_LABELS = {
@@ -49,15 +50,20 @@ export const engagementHasEndMonth = (contract: ContractStatus | null): boolean 
 
 // Le freelance suit ses phases (à défaut `startMonth` et la durée), les autres contrats leur `endMonth` : un mois de fin court jusqu'à son dernier jour.
 export function engagementPeriod(engagement: EngagementTimeline): EngagementPeriod {
-  if (engagementHasEndMonth(engagement.contract)) {
-    return {
-      start: engagement.startMonth,
-      end: engagement.endMonth === null ? null : monthBounds(engagement.endMonth).endDate,
-    }
+  if (!engagementHasEndMonth(engagement.contract)) return followedPeriod(engagement)
+  return {
+    start: engagement.startMonth,
+    end: engagement.endMonth === null ? null : monthBounds(engagement.endMonth).endDate,
   }
-  const span = missionPeriod(engagement)
+}
+
+// La période d'une mission freelance, lue aussi par sa page de suivi.
+export function followedPeriod(
+  mission: Omit<EngagementTimeline, "contract" | "endMonth">,
+): EngagementPeriod {
+  const span = missionPeriod(mission)
   return span === null
-    ? { start: engagement.startMonth, end: null }
+    ? { start: mission.startMonth, end: null }
     : { start: span.startDate, end: span.endDate }
 }
 
@@ -92,6 +98,10 @@ export function engagementPeriodLines(
   }
 }
 
+// Casse et espaces de bord ne font pas un changement de rôle.
+const comparableRole = (role: string): string => role.trim().toLocaleLowerCase("fr")
+
+// Le rôle de sortie ne se montre que s'il diffère du rôle d'entrée.
 export function engagementRoleLines(engagement: {
   readonly role: string | null
   readonly journalFields: { readonly exitRole: string | null }
@@ -100,8 +110,11 @@ export function engagementRoleLines(engagement: {
     role,
     journalFields: { exitRole },
   } = engagement
-  if (role === null) return exitRole === null ? null : { primary: `→ ${exitRole}`, secondary: null }
-  return { primary: role, secondary: exitRole === null ? null : `→ ${exitRole}` }
+  const changed =
+    exitRole !== null && (role === null || comparableRole(exitRole) !== comparableRole(role))
+  const exit = changed ? `→ ${exitRole}` : null
+  if (role === null) return exit === null ? null : { primary: exit, secondary: null }
+  return { primary: role, secondary: exit }
 }
 
 export function engagementSubject(engagement: {
@@ -114,7 +127,10 @@ export function engagementSubject(engagement: {
 export type JournalState = "written" | "to_write"
 
 // « À écrire » n'a ni libellé ni glyphe : une liste le rend par sa cellule vide, seul « Rempli » se montre en badge.
-export const JOURNAL_WRITTEN_BADGE = { label: "Rempli", icon: CircleCheck } as const
+export const JOURNAL_WRITTEN_BADGE = {
+  label: "Rempli",
+  icon: tintedIcon(CircleCheck, "success"),
+} as const
 
 export const JOURNAL_EMPTY_LABEL = "Aucun bilan pour l'instant."
 

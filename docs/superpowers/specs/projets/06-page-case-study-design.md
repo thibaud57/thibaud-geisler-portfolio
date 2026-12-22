@@ -74,7 +74,7 @@ La hiérarchie de lecture est : header (contexte immédiat) → narration libre 
   - **Bloc Entreprise** (si `clientMeta.company` présent, projet CLIENT) : logo + nom en grand (pas 20px comme la card, plutôt 40-48px), lien vers le site web si `websiteUrl` présent, meta secondaires en dessous en texte `text-sm text-muted-foreground` : secteurs (join "/", ex: "Assurance / Banque"), taille (enum `CompanySize` localisée : "TPE", "PME", "ETI", "Groupe"), locations (join "/", ex: "Luxembourg / Europe").
   - **Bloc Mission** (grille méta 3-4 items, toutes conditionnelles sauf durée) :
     - `clientMeta.teamSize` → `t('Projects.caseStudy.meta.teamSizeValue', { count: teamSize })` ("3 personnes" / "People: 3" via ICU plural)
-    - `clientMeta.contractStatus` → label traduit via `Projects.caseStudy.contractStatus.*` (FREELANCE / CDI / STAGE / ALTERNANCE)
+    - `clientMeta.contractStatus` → label traduit via `Projects.caseStudy.contractStatus.*` (FREELANCE / CDI / CDD / STAGE / ALTERNANCE)
     - `clientMeta.workMode` → label traduit via `Projects.caseStudy.workMode.*` (PRESENTIEL → "Présentiel" / "On-site", HYBRIDE → "Hybride" / "Hybrid", REMOTE → "Remote")
     - Durée : formaté depuis `startedAt` + `endedAt` (ex: "2022, 2024" ou "2022, En cours" si `endedAt` null)
 - **Lien retour** : `<Link href="/projets">← {t('backToList')}</Link>` en haut à gauche (mobile-friendly).

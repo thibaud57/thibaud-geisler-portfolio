@@ -7,7 +7,6 @@ import { companyIdSchema, opportunityIdSchema, type OpportunityId } from "@/lib/
 
 import {
   contractDocumentLabel,
-  contractFactLabel,
   defaultMissionOf,
   displayedDailyRate,
   missionHeaderProps,
@@ -154,61 +153,6 @@ describe("contractDocumentLabel", () => {
   })
 })
 
-describe("contractFactLabel", () => {
-  it("puts the latest signed framework contract before the phase document", () => {
-    const documents = [
-      documentOf({
-        kind: "CONTRAT_CADRE",
-        reference: "CC-2025",
-        signedAt: new Date("2025-12-01T00:00:00Z"),
-      }),
-      documentOf({
-        kind: "CONTRAT_CADRE",
-        reference: "CC-2026",
-        signedAt: new Date("2026-12-15T00:00:00Z"),
-      }),
-      documentOf({ kind: "CONTRAT_CADRE", reference: "CC-2027" }),
-      documentOf({
-        companyId: "initech",
-        kind: "CONTRAT_CADRE",
-        reference: "CC-INITECH",
-        signedAt: new Date("2026-12-20T00:00:00Z"),
-      }),
-    ]
-    const phase = {
-      contractor: { id: "globex" },
-      document: { kind: "BON_DE_COMMANDE" as const, reference: "BC-0001" },
-    }
-
-    expect(contractFactLabel(phase, documents)).toBe(
-      "Contrat-cadre CC-2026 · Bon de commande BC-0001",
-    )
-  })
-
-  it("names the framework contract once when it is the phase document", () => {
-    const documents = [
-      documentOf({
-        kind: "CONTRAT_CADRE",
-        reference: "CC-1",
-        signedAt: new Date("2026-12-15T00:00:00Z"),
-      }),
-    ]
-    const phase = {
-      contractor: { id: "globex" },
-      document: { kind: "CONTRAT_CADRE" as const, reference: "CC-1" },
-    }
-
-    expect(contractFactLabel(phase, documents)).toBe("Contrat-cadre CC-1")
-  })
-
-  it("falls back on what exists and on nothing without a phase", () => {
-    const phase = { contractor: { id: "globex" }, document: null }
-
-    expect(contractFactLabel(phase, [])).toBeNull()
-    expect(contractFactLabel(null, [])).toBeNull()
-  })
-})
-
 describe("viaLabel", () => {
   it("shows a via label only with both a client and an intermediary", () => {
     expect(viaLabel({ client: ACME, intermediary: GLOBEX })).toBe("via Globex")
@@ -251,7 +195,6 @@ describe("missionHeaderProps", () => {
     const props = missionHeaderProps(
       { client, missions: [FINISHED_2025, ONGOING_JAN, withoutPhase], mission: ONGOING_JAN },
       hrefOf,
-      TODAY,
     )
 
     expect(props.selectedId).toBe(ONGOING_JAN.id)
@@ -278,21 +221,16 @@ describe("missionHeaderProps", () => {
     ])
   })
 
-  it("shows the day phase and the via badge in the header", () => {
+  it("shows the via badge only when a client goes through an intermediary", () => {
     const viaGlobex = { ...ONGOING_JAN, intermediary: GLOBEX }
 
-    const via = missionHeaderProps(
-      { client, missions: [viaGlobex], mission: viaGlobex },
-      hrefOf,
-      TODAY,
-    )
+    const via = missionHeaderProps({ client, missions: [viaGlobex], mission: viaGlobex }, hrefOf)
     const direct = missionHeaderProps(
       { client, missions: [ONGOING_JAN], mission: ONGOING_JAN },
       hrefOf,
-      TODAY,
     )
 
-    expect(via).toMatchObject({ dayPhaseLabel: "BDC T1", ongoing: true, via: "via Globex" })
+    expect(via.via).toBe("via Globex")
     expect(direct.via).toBeNull()
   })
 })

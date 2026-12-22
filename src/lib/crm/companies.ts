@@ -13,6 +13,7 @@ import type { IconComponent } from "@/lib/icons"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
 import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const COMPANY_SECTOR_LABELS: Record<CompanySector, string> = {
   ASSURANCE: "Assurance",
@@ -70,11 +71,12 @@ export const RELATION_STATUS_LABELS: Record<CompanyRelationDisplayStatus, string
   ARCHIVEE: "Archivée",
 }
 
-export const COMPANY_STATUS_ICONS: Record<CompanyRelationDisplayStatus, IconComponent | null> = {
-  ACTIVE: CircleCheck,
-  DORMANTE: Moon,
-  ARCHIVEE: Archive,
-}
+export const COMPANY_STATUS_ICONS: Record<CompanyRelationDisplayStatus, IconComponent | null> =
+  tintedIcons({
+    ACTIVE: [CircleCheck, "success"],
+    DORMANTE: [Moon, "warning"],
+    ARCHIVEE: [Archive, "muted"],
+  })
 
 export const COMPANY_SECTION_TITLES = {
   identity: "Identité",

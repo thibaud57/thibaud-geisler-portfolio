@@ -6,7 +6,7 @@ import {
   type WorkstreamOpenPointId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import type { OpenPointInput, OpenPointResolution } from "@/lib/schemas/workstream-items"
+import type { OpenPointInput, OpenPointUpdateInput } from "@/lib/schemas/workstream-items"
 import { fail, type DomainResult, type NotFound } from "@/server/result"
 
 import { createItem, writeItem, type WorkstreamItemError } from "./workstream-writes"
@@ -43,17 +43,17 @@ export async function addOpenPoint(
 // Champ absent inchangé (`undefined` pour Prisma).
 export async function updateOpenPoint(
   id: WorkstreamOpenPointId,
-  patch: Partial<OpenPointInput>,
+  patch: Partial<OpenPointUpdateInput>,
   today: Date,
 ): Promise<DomainResult<true, NotFound | OpenedInFuture>> {
   if (isFuture(patch.openedOn, today)) return fail(openedInFuture)
   return writeItem(() => prisma.workstreamOpenPoint.update({ where: { id }, data: patch }))
 }
 
-// Résoudre un point déjà résolu écrase la date et le texte, sans lecture préalable.
+// Résoudre un point déjà résolu écrase sa date, et son texte s'il est fourni, sans lecture préalable.
 export function resolveOpenPoint(
   id: WorkstreamOpenPointId,
-  input: OpenPointResolution,
+  input: Pick<OpenPointUpdateInput, "resolution">,
   today: Date,
 ): OpenPointWriteResult {
   return writeItem(() =>

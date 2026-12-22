@@ -23,8 +23,6 @@ import {
 } from "@/lib/missions/workstreams"
 import type { WorkstreamDetail, WorkstreamRow } from "@/server/queries/workstreams"
 
-const LINKS_LABEL = "Chantiers liés"
-
 interface Context {
   clientName: string
   // « via <ESN> » quand la mission passe par un intermédiaire.
@@ -34,6 +32,12 @@ interface Context {
   onEdit: () => void
   // Ouvre le détail d'un chantier lié, à la suite de celui-ci dans l'historique.
   onOpen: (id: WorkstreamId) => void
+}
+
+// « 1 sur 3 » : les points résolus, au format du compte des tâches.
+function openPointsLabel({ openPoints, resolvedPoints }: WorkstreamDetail): string | undefined {
+  const total = openPoints.length + resolvedPoints.length
+  return total > 0 ? taskProgressLabel({ done: resolvedPoints.length, total }) : undefined
 }
 
 export function buildWorkstreamDetail(
@@ -77,19 +81,6 @@ export function buildWorkstreamDetail(
           },
           { label: LABELS.estimatedDays, value: formatDays(detail.estimatedDays) },
           { label: LABELS.takenOn, value: formatDateOnly(detail.takenOn) },
-          {
-            label: LINKS_LABEL,
-            value: (
-              <WorkstreamLinksBlock
-                key={detail.id}
-                workstreamId={detail.id}
-                links={detail.links}
-                candidates={candidates}
-                onOpen={onOpen}
-              />
-            ),
-            fullWidth: true,
-          },
         ],
       },
       markdownSection(LABELS.details, detail.details),
@@ -117,10 +108,21 @@ export function buildWorkstreamDetail(
           openPoints={detail.openPoints}
           resolvedPoints={detail.resolvedPoints}
         />,
+        openPointsLabel(detail),
       ),
+      // Un fil de notes datées s'allonge : il suit le contenu, avant les fiches rattachées.
       blockSection(
         LABELS.notes,
         <WorkstreamNotesBlock workstreamId={detail.id} notes={detail.notes} />,
+      ),
+      blockSection(
+        LABELS.links,
+        <WorkstreamLinksBlock
+          workstreamId={detail.id}
+          links={detail.links}
+          candidates={candidates}
+          onOpen={onOpen}
+        />,
       ),
     ],
     onEdit,

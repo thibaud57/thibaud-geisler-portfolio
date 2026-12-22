@@ -14,6 +14,7 @@ import type { ContactStatus, ContactType } from "@/generated/prisma/client"
 import type { RelatedHref } from "@/lib/admin/related-links"
 import { toLeadLink } from "@/lib/crm/leads"
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const CONTACT_TYPE_LABELS: Record<ContactType, string> = {
   COLLEGUE: "Collègue",
@@ -39,11 +40,11 @@ export const CONTACT_STATUS_LABELS: Record<ContactStatus, string> = {
   A_RECONTACTER: "À recontacter",
 }
 
-export const CONTACT_STATUS_ICONS: Record<ContactStatus, IconComponent | null> = {
-  ACTIF: CircleCheck,
-  INACTIF: Moon,
-  A_RECONTACTER: Bell,
-}
+export const CONTACT_STATUS_ICONS: Record<ContactStatus, IconComponent | null> = tintedIcons({
+  ACTIF: [CircleCheck, "success"],
+  INACTIF: [Moon, "muted"],
+  A_RECONTACTER: [Bell, "warning"],
+})
 
 export const CONTACT_FIELD_LABELS = {
   types: "Types",

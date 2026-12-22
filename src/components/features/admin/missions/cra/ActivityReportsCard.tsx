@@ -3,20 +3,19 @@
 import { useCallback, useMemo, useState } from "react"
 import { FileText, Plus } from "lucide-react"
 
-import { CardTable } from "@/components/features/admin/detail/TableCard"
+import { TableCard } from "@/components/features/admin/detail/TableCard"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { buildActivityReportDetail } from "@/components/features/admin/missions/cra/activity-report-detail"
 import { activityReportColumns } from "@/components/features/admin/missions/cra/activity-report-columns"
 import { ActivityReportFormDialog } from "@/components/features/admin/missions/cra/ActivityReportFormDialog"
 import { WorkedDaysChart } from "@/components/features/admin/missions/cra/WorkedDaysChart"
-import { CompactLabel, PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
-import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { formatMonthYear } from "@/lib/date-time"
+import { formatDays } from "@/lib/crm/opportunities"
+import { formatMonthYear, formatYear } from "@/lib/date-time"
 import type { PersonId } from "@/lib/ids"
 import { toolLabelOf } from "@/lib/missions/activity-report-content"
 import type { WorkstreamPeriodItems } from "@/lib/missions/workstreams"
-import { cn } from "@/lib/utils"
 import type { ClientMission, ClientMissionReport } from "@/server/queries/missions"
 
 interface Props {
@@ -28,10 +27,20 @@ interface Props {
 
 const TOOL_LIST = new Intl.ListFormat("fr", { type: "conjunction" })
 
-const toolsHint = (toolNames: readonly string[]): string =>
+const reportsHint = (toolNames: readonly string[]): string =>
   toolNames.length > 0
-    ? `Relevés attendus par ce client : ${TOOL_LIST.format(toolNames)}. Ils se déclarent dans sa fiche entreprise.`
-    : "Ce client n'impose aucun outil de relevé : à déclarer dans sa fiche entreprise."
+    ? `Un CRA par mois, relevés attendus : ${TOOL_LIST.format(toolNames)}.`
+    : "Un CRA par mois."
+
+function yearHeader(year: string, reports: readonly ClientMissionReport[]) {
+  const workedDays = reports.reduce((total, report) => total + report.workedDays, 0)
+  return (
+    <span className="inline-flex items-baseline gap-2">
+      <span className="font-medium">{year}</span>
+      <span className="text-muted-foreground">{`${reports.length} CRA · ${formatDays(workedDays)}`}</span>
+    </span>
+  )
+}
 
 export function ActivityReportsCard({ clientName, mission, candidates, periodItems }: Props) {
   // undefined : formulaire fermé ; target null : création. Le détail ne se rouvre qu'après un
@@ -74,29 +83,19 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
     setForm({ target: null, fromDetail: false })
   }
 
-  const header = (
-    <CardHeader className={cn("flex flex-col items-stretch gap-3", PHONE_COMPACT_BUTTONS)}>
-      <div className="flex w-full flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-50 flex-1 flex-col gap-1">
-          <CardTitle>Comptes-rendus d&apos;activité</CardTitle>
-          <CardDescription>
-            Un CRA par mois. Les jours travaillés sont la quantité facturée.{" "}
-            {toolsHint(mission.expectedTools.map(toolLabelOf(mission.expectedTools)))}
-          </CardDescription>
-        </div>
-        <Button type="button" size="sm" className="ml-auto shrink-0" onClick={openCreation}>
-          <Plus aria-hidden data-icon="inline-start" />
-          <CompactLabel>Nouveau CRA</CompactLabel>
-        </Button>
-      </div>
-    </CardHeader>
-  )
-
   return (
     <>
       {reports.length > 0 ? <WorkedDaysChart reports={reports} /> : null}
-      <CardTable
-        header={header}
+      <TableCard
+        title="Comptes-rendus d'activité"
+        description={reportsHint(mission.expectedTools.map(toolLabelOf(mission.expectedTools)))}
+        action={
+          <Button type="button" variant="outline" size="sm" onClick={openCreation}>
+            <Plus aria-hidden data-icon="inline-start" />
+            <CompactLabel>Nouveau CRA</CompactLabel>
+          </Button>
+        }
+        groups={{ keyOf: (report) => formatYear(report.month), header: yearHeader }}
         noun="CRA"
         columns={columns}
         rows={reports}

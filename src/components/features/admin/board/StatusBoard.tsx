@@ -23,7 +23,6 @@ interface StatusBoardColumn<S extends string, T> {
   readonly status: S
   readonly label: string
   readonly icon: IconComponent | null
-  readonly iconClassName?: string
   readonly items: readonly T[]
 }
 
@@ -149,7 +148,10 @@ export function StatusBoard<S extends string, T extends { id: string }>({
 
   return (
     // Marge compensée : l'anneau de la colonne cible déborde de 3px, l'overflow le rognerait aux deux bords.
-    <div className={cn("-mx-1", fillHeight && "min-h-0 flex-1", "overflow-x-auto px-1 py-1")}>
+    // `relative` : un texte `sr-only` d'une carte, en position absolue, élargirait sinon toute la page.
+    <div
+      className={cn("relative -mx-1", fillHeight && "min-h-0 flex-1", "overflow-x-auto px-1 py-1")}
+    >
       <Kanban
         value={preview}
         onValueChange={setPreview}
@@ -168,10 +170,10 @@ export function StatusBoard<S extends string, T extends { id: string }>({
         <KanbanBoard
           className={cn(
             fillHeight && "h-full",
-            "auto-cols-[minmax(13.75rem,1fr)] grid-flow-col sm:grid-cols-none",
+            "auto-cols-[minmax(13.5rem,1fr)] grid-flow-col sm:grid-cols-none",
           )}
         >
-          {columns.map(({ status, label, icon: Icon, iconClassName }) => {
+          {columns.map(({ status, label, icon: Icon }) => {
             const items = preview[status] ?? []
 
             return (
@@ -185,9 +187,7 @@ export function StatusBoard<S extends string, T extends { id: string }>({
                 >
                   <CardHeader className="flex flex-row items-center justify-between gap-2">
                     <span className="flex min-w-0 items-center gap-2">
-                      {Icon ? (
-                        <Icon aria-hidden className={cn("size-4 shrink-0", iconClassName)} />
-                      ) : null}
+                      {Icon ? <Icon aria-hidden className="size-4 shrink-0" /> : null}
                       <span className={cn(LABEL_CLASS, "text-xs whitespace-nowrap")}>{label}</span>
                     </span>
                     <Badge variant="outline">{items.length}</Badge>

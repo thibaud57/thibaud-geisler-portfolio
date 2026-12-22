@@ -69,11 +69,11 @@ Exclut :
   - `lastWorkingDayOfMonth(month)` : dernier jour du lundi au vendredi du mois.
 - **Section** (`MissionsSection`, emplacement réservé de `isHome`), sur les seules missions en cours :
   - titre « Suivi mission - `<année>` » au palier section de l'accueil ;
-  - grille de cartes, une colonne au téléphone, deux dès `md` ;
+  - une carte seule en pleine largeur, à partir de deux une grille d'une colonne au téléphone et de deux dès `md` ;
   - sans mission en cours : `EmptyNote` « Aucune mission en cours. ».
 - **Carte** (`MissionCard`, données `activeClients` de la maquette plus le pied décidé). Toute la carte est un lien vers `missionPagePath(company.id, opportunityId)`, survol de surface cliquable (DESIGN § États). Elle porte :
   - `CompanyLogoTile` `md` et le nom de `company`, puis le badge `secondary` de `viaLabel(client, intermediary)`, rien quand l'intermédiaire est seul ;
-  - en `text-xs` muted, le rôle et le rythme (« 4 j / semaine ») ;
+  - en `text-xs` muted, le rôle et le rythme (« 4 j / semaine · Remote », `weeklyRhythmLines`) ;
   - `StatusDot` `success`, le libellé de la phase du jour et sa période en mono ;
   - la barre `Progress` des jours consommés sur vendus de cette phase, plafonnée à 100 %, puis « `<consommés>` / `<vendus>` j consommés » (nombres par `formatDayCount`) ;
   - sous un `Separator` :

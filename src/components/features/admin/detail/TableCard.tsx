@@ -1,7 +1,8 @@
 "use client"
 
-import { useEffect, useState, type ReactNode } from "react"
+import { Fragment, useEffect, useState, type ReactNode } from "react"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import {
   clickableRowProps,
@@ -9,15 +10,7 @@ import {
 } from "@/components/features/admin/table/clickable-row"
 import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
-import { PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -60,6 +53,13 @@ interface CardTablePagination {
   onRowsPerPageChange: (rowsPerPage: number) => void
 }
 
+// Lignes de groupe d'une table déjà triée par groupe.
+interface CardTableGroups<T> {
+  keyOf: (row: T) => string
+  // Reçoit toutes les lignes du groupe, celles des autres pages comprises : un total reste juste.
+  header: (key: string, rows: readonly T[]) => ReactNode
+}
+
 export interface TableCardProps<T> {
   title: string
   description?: string
@@ -75,11 +75,16 @@ export interface TableCardProps<T> {
   empty: EmptyStateContent
   // Omise : la table garde sa propre page et son propre nombre de lignes.
   pagination?: CardTablePagination
+  groups?: CardTableGroups<T>
 }
 
 type CardTableProps<T> = Omit<TableCardProps<T>, "title" | "description" | "action"> & {
-  // En-tête de la card (titre, onglets, recherche) : la pagination suit la card, hors de son cadre.
+  // En-tête de la card (titre, recherche) : la pagination suit la card, hors de son cadre.
   header: ReactNode
+  // Une card à plusieurs vues enveloppe la table dans la sienne, son en-tête restant monté une fois.
+  renderBody?: (table: ReactNode) => ReactNode
+  // Faux quand la vue affichée n'est pas la table : le pied de pagination n'aurait rien à paginer.
+  paginated?: boolean
 }
 
 // Cellules de bord à 16px, ceux de la card ; les cellules intérieures gardent leurs 8px.
@@ -91,13 +96,7 @@ export function TableCard<T>({ title, description, action, ...body }: TableCardP
   return (
     <CardTable
       {...body}
-      header={
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-          {description ? <CardDescription>{description}</CardDescription> : null}
-          {action ? <CardAction className={PHONE_COMPACT_BUTTONS}>{action}</CardAction> : null}
-        </CardHeader>
-      }
+      header={<CardHeading title={title} description={description} action={action} />}
     />
   )
 }
@@ -112,6 +111,9 @@ export function CardTable<T>({
   rowLabel,
   empty,
   pagination,
+  groups,
+  renderBody,
+  paginated = true,
 }: CardTableProps<T>) {
   const [ownPage, setOwnPage] = useState(1)
   const [ownRowsPerPage, setOwnRowsPerPage] = useState<number>(DEFAULT_PAGE_SIZE)
@@ -132,68 +134,87 @@ export function CardTable<T>({
       onControlledPageChange?.(pageCount)
   }, [controlledPage, pageCount, onControlledPageChange])
 
-  const showPagination = pageCount > 1 || rows.length > DEFAULT_PAGE_SIZE
+  const showPagination = paginated && (pageCount > 1 || rows.length > DEFAULT_PAGE_SIZE)
   // Somme des largeurs de colonnes : en dessous, la table défile horizontalement.
   const minWidth = columns.reduce((sum, column) => sum + (column.width ?? 0), 0)
+  const rowsByGroup = groups ? Map.groupBy(rows, groups.keyOf) : null
+
+  function groupRow(row: T, index: number): ReactNode {
+    if (!groups) return null
+    const key = groups.keyOf(row)
+    const previous = pageItems[index - 1]
+    if (previous !== undefined && groups.keyOf(previous) === key) return null
+    return (
+      <TableRow>
+        <TableCell colSpan={columns.length} className="bg-muted/50 px-4 py-2">
+          {groups.header(key, rowsByGroup?.get(key) ?? [])}
+        </TableCell>
+      </TableRow>
+    )
+  }
+
+  const table =
+    rows.length === 0 ? (
+      <EmptyState {...empty} bordered={false} />
+    ) : (
+      <Table className="table-fixed" style={minWidth > 0 ? { minWidth } : undefined}>
+        <TableHeader>
+          <TableRow>
+            {columns.map((column, index) => (
+              <TableHead
+                key={column.key}
+                style={column.width === undefined ? undefined : { width: column.width }}
+                className={cn(
+                  "whitespace-normal",
+                  column.align === "end" && "text-right",
+                  edgeClass(index, columns.length),
+                )}
+              >
+                {column.rowActions ? (
+                  <span className="sr-only">{column.header}</span>
+                ) : (
+                  column.header
+                )}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {pageItems.map((row, rowIndex) => (
+            <Fragment key={getRowId(row)}>
+              {groupRow(row, rowIndex)}
+              <TableRow
+                {...clickableRowProps(row, { onRowClick, rowLabel })}
+                className={cn(
+                  onRowClick &&
+                    // Contour de focus en retrait : la table défile dans un conteneur qui rognerait un contour extérieur.
+                    "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2",
+                )}
+              >
+                {columns.map((column, index) => (
+                  <TableCell
+                    key={column.key}
+                    {...{ [ROW_ACTIONS_ATTRIBUTE]: column.rowActions ? "" : undefined }}
+                    className={cn(
+                      column.align === "end" && "text-right",
+                      edgeClass(index, columns.length),
+                    )}
+                  >
+                    {column.cell(row) ?? <EmptyValue />}
+                  </TableCell>
+                ))}
+              </TableRow>
+            </Fragment>
+          ))}
+        </TableBody>
+      </Table>
+    )
 
   return (
     <div className="flex flex-col gap-4">
       <Card>
         {header}
-        <CardContent className="px-0">
-          {rows.length === 0 ? (
-            <EmptyState {...empty} bordered={false} />
-          ) : (
-            <Table style={minWidth > 0 ? { minWidth } : undefined}>
-              <TableHeader>
-                <TableRow>
-                  {columns.map((column, index) => (
-                    <TableHead
-                      key={column.key}
-                      style={column.width === undefined ? undefined : { width: column.width }}
-                      className={cn(
-                        column.align === "end" && "text-right",
-                        edgeClass(index, columns.length),
-                      )}
-                    >
-                      {column.rowActions ? (
-                        <span className="sr-only">{column.header}</span>
-                      ) : (
-                        column.header
-                      )}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageItems.map((row) => (
-                  <TableRow
-                    key={getRowId(row)}
-                    {...clickableRowProps(row, { onRowClick, rowLabel })}
-                    className={cn(
-                      onRowClick &&
-                        // Contour de focus en retrait : la table défile dans un conteneur qui rognerait un contour extérieur.
-                        "cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2",
-                    )}
-                  >
-                    {columns.map((column, index) => (
-                      <TableCell
-                        key={column.key}
-                        {...{ [ROW_ACTIONS_ATTRIBUTE]: column.rowActions ? "" : undefined }}
-                        className={cn(
-                          column.align === "end" && "text-right",
-                          edgeClass(index, columns.length),
-                        )}
-                      >
-                        {column.cell(row) ?? <EmptyValue />}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
+        <CardContent className="px-0">{renderBody ? renderBody(table) : table}</CardContent>
       </Card>
       {showPagination ? (
         <PaginationFooter

@@ -1,56 +1,59 @@
 "use client"
 
 import { useActionState, useId, useRef, useState, useTransition } from "react"
-import { Ellipsis, Hash, Link as LinkIcon, Pause, Pencil, Play, Trash2, Upload } from "lucide-react"
+import { Link as LinkIcon, Upload, X } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { z } from "zod"
 
 import { FileInput } from "@/components/features/admin/missions/FileInput"
-import { RemovalConfirmation } from "@/components/features/admin/missions/RemovalConfirmation"
 import { StoredFileChip } from "@/components/features/admin/missions/StoredFileChip"
 import { AddGroupedItemForm } from "@/components/features/admin/missions/workstreams/AddGroupedItemForm"
 import {
   EditableRow,
   InlineForm,
-  ITEM_ROW_CLASS,
-  ROW_ACTIONS_CLASS,
+  ItemDate,
+  ItemFields,
+  ItemLine,
+  RowActions,
+  RowStateButton,
   useDeleteItem,
 } from "@/components/features/admin/display/ItemRow"
-import { GroupField } from "@/components/features/admin/missions/workstreams/GroupField"
-import { FieldInput } from "@/components/features/admin/form/FieldInput"
-import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { Badge } from "@/components/ui/badge"
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+  GroupedItemFields,
+  GroupHeading,
+} from "@/components/features/admin/missions/workstreams/GroupedItemFields"
+import { OptionSelect } from "@/components/features/admin/form/OptionSelect"
+import { Badge } from "@/components/ui/badge"
 import { FormField } from "@/components/ui/form-field"
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover"
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@/components/ui/input-group"
+import { DeliverableStatus } from "@/generated/prisma/browser"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
-import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
 import { acceptAttribute } from "@/lib/accepted-files"
 import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
-import { deliverableLocation, deliverableUploadMessage } from "@/lib/missions/workstream-view"
+import {
+  deliverableLocation,
+  deliverableUploadMessage,
+  locationEntry,
+} from "@/lib/missions/workstream-view"
 import {
   DELIVERABLE_STATUS_ICONS,
   DELIVERABLE_STATUS_LABELS,
-  DELIVERABLE_STATUS_TONES,
   nextDeliverableStatus,
-  TONE_TEXT_CLASS,
 } from "@/lib/missions/workstreams"
-import { cn } from "@/lib/utils"
 import {
   addDeliverableAction,
   advanceDeliverableAction,
   deleteDeliverableAction,
-  setDeliverableStatusAction,
   updateDeliverableAction,
 } from "@/server/actions/workstream-items"
 import {
@@ -60,6 +63,8 @@ import {
 import type { WorkstreamDeliverableItem, WorkstreamDetail } from "@/server/queries/workstreams"
 
 const ACCEPT = acceptAttribute(DELIVERABLE_EXTENSIONS)
+
+const DELIVERABLE_STATUSES = Object.values(DeliverableStatus)
 
 const DELIVERABLE_GONE_TOAST = "Ce livrable a été supprimé"
 
@@ -73,9 +78,6 @@ const uploadRefusalSchema = z.object({ code: z.string() })
 
 const fileUrl = (id: string): string => `/admin/api/deliverables/${id}/file`
 
-type LocationKind = "url" | "reference"
-type Panel = LocationKind | "delete"
-
 interface Props {
   workstreamId: WorkstreamId
   // Groupes déjà employés dans le chantier, proposés au champ de groupe.
@@ -86,16 +88,17 @@ interface Props {
 export function WorkstreamDeliverablesBlock({ workstreamId, groups, deliverableGroups }: Props) {
   return (
     <div className="flex flex-col gap-3">
-      {deliverableGroups.map(({ group, items }) => (
-        <div key={group ?? ""} className="flex flex-col gap-1">
-          {group === null ? null : <h4 className="text-sm font-medium">{group}</h4>}
-          <ul className="flex flex-col gap-1">
-            {items.map((deliverable) => (
+      {deliverableGroups.length > 0 ? (
+        // Une seule liste, titres compris : une ligne qui change de groupe reste montée, son fichier choisi avec elle.
+        <ul className="flex flex-col gap-1">
+          {deliverableGroups.flatMap(({ group, items }) => [
+            group === null ? null : <GroupHeading key={`group-${group}`} name={group} />,
+            ...items.map((deliverable) => (
               <DeliverableRow key={deliverable.id} deliverable={deliverable} groups={groups} />
-            ))}
-          </ul>
-        </div>
-      ))}
+            )),
+          ])}
+        </ul>
+      ) : null}
       <AddGroupedItemForm
         workstreamId={workstreamId}
         groups={groups}
@@ -103,7 +106,7 @@ export function WorkstreamDeliverablesBlock({ workstreamId, groups, deliverableG
         initialState={initialDeliverableFormState}
         copy={{
           ariaLabel: "Nouveau livrable",
-          placeholder: "Ajouter un livrable, Entrée pour valider",
+          placeholder: "Ajouter un livrable",
           submitLabel: "Ajouter le livrable",
           saved: "Livrable ajouté",
         }}
@@ -121,7 +124,6 @@ function DeliverableRow({
 }) {
   return (
     <EditableRow
-      className={cn(ITEM_ROW_CLASS, "flex-wrap items-center gap-x-2 gap-y-1")}
       form={(onDone) => (
         <EditDeliverableForm deliverable={deliverable} groups={groups} onDone={onDone} />
       )}
@@ -138,13 +140,6 @@ function DeliverableItem({
   deliverable: WorkstreamDeliverableItem
   onEdit: () => void
 }) {
-  const router = useRouter()
-  const fileInput = useRef<HTMLInputElement>(null)
-  const menuTrigger = useRef<HTMLButtonElement>(null)
-  const editRequested = useRef(false)
-  const panelRequested = useRef<Panel | null>(null)
-  const [panel, setPanel] = useState<Panel | null>(null)
-  const [uploading, setUploading] = useState(false)
   const [changing, startChange] = useTransition()
   const { deleting, remove } = useDeleteItem(
     () => deleteDeliverableAction(deliverable.id),
@@ -154,7 +149,6 @@ function DeliverableItem({
   const { status } = deliverable
   const next = nextDeliverableStatus(status)
   const StatusIcon = DELIVERABLE_STATUS_ICONS[status]
-  const paused = status === "EN_PAUSE"
 
   function advance() {
     startChange(async () => {
@@ -164,219 +158,36 @@ function DeliverableItem({
     })
   }
 
-  function togglePause() {
-    startChange(async () => {
-      const result = await setDeliverableStatusAction(
-        deliverable.id,
-        paused ? "EN_COURS" : "EN_PAUSE",
-      ).catch(() => null)
-      if (result?.ok) toast.success(paused ? "Livrable repris" : "Livrable mis en pause")
-      else toast.error(DELIVERABLE_CHANGE_ERROR_TOASTS[result?.message ?? "unknown_error"])
-    })
-  }
-
-  async function upload(file: File) {
-    setUploading(true)
-    const body = new FormData()
-    body.set("file", file)
-    // Réseau coupé en cours d'envoi (`fetch` rejette en `TypeError`) : le livrable garde son emplacement précédent.
-    const response = await fetch(fileUrl(deliverable.id), { method: "POST", body })
-      .catch((err: unknown) => {
-        if (err instanceof TypeError) return null
-        throw err
-      })
-      .finally(() => {
-        setUploading(false)
-      })
-    if (response === null) {
-      toast.error(GENERIC_ERROR_TOAST)
-    } else if (response.ok) {
-      toast.success("Fichier déposé")
-      router.refresh()
-    } else {
-      const payload: unknown = await response.json().catch(() => null)
-      const refusal = uploadRefusalSchema.safeParse(payload)
-      toast.error(
-        deliverableUploadMessage({
-          status: response.status,
-          code: refusal.success ? refusal.data.code : null,
-        }),
-      )
-    }
-  }
-
   return (
-    <>
-      <RowActionButton
-        aria-label={
-          next === status
-            ? DELIVERABLE_STATUS_LABELS[status]
-            : `Passer à ${DELIVERABLE_STATUS_LABELS[next]}`
-        }
-        disabled={changing || next === status}
-        onClick={advance}
-      >
-        {StatusIcon ? (
-          <StatusIcon className={cn("size-4", TONE_TEXT_CLASS[DELIVERABLE_STATUS_TONES[status]])} />
-        ) : null}
-      </RowActionButton>
-      <span className="min-w-40 flex-1">{deliverable.label}</span>
-      <div className="ml-auto flex max-w-full min-w-0 shrink-0 items-center gap-2">
-        {uploading ? (
-          <span className="shrink-0 text-xs text-muted-foreground">Dépôt…</span>
-        ) : (
-          <LocationChip deliverable={deliverable} />
-        )}
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {formatDateOnly(deliverable.statusChangedOn)}
-        </span>
-        <FileInput
-          ref={fileInput}
-          accept={ACCEPT}
-          label={`Fichier de ${deliverable.label}`}
-          onPick={(file) => void upload(file)}
-        />
-        <Popover
-          open={panel !== null}
-          onOpenChange={(open) => {
-            if (!open) setPanel(null)
-          }}
+    <ItemLine
+      leading={
+        <RowStateButton
+          label={
+            next === status
+              ? DELIVERABLE_STATUS_LABELS[status]
+              : `Passer à ${DELIVERABLE_STATUS_LABELS[next]}`
+          }
+          disabled={changing || next === status}
+          onClick={advance}
         >
-          <PopoverAnchor asChild>
-            <span
-              className={cn(ROW_ACTIONS_CLASS, "w-10 justify-end", panel !== null && "opacity-100")}
-            >
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <RowActionButton
-                    ref={menuTrigger}
-                    aria-label={`Actions de ${deliverable.label}`}
-                    disabled={uploading || changing || deleting}
-                  >
-                    <Ellipsis className="size-4" />
-                  </RowActionButton>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent
-                  align="end"
-                  className="w-auto"
-                  // Le popover s'ouvre et « Modifier » démonte la ligne une fois le menu fermé : ouverts pendant
-                  // sa fermeture, le clic qui le ferme tombe hors du popover et le referme, ou le focus part sur le body.
-                  onCloseAutoFocus={(event) => {
-                    if (editRequested.current) {
-                      editRequested.current = false
-                      event.preventDefault()
-                      onEdit()
-                    } else if (panelRequested.current !== null) {
-                      event.preventDefault()
-                      setPanel(panelRequested.current)
-                      panelRequested.current = null
-                    }
-                  }}
-                >
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      fileInput.current?.click()
-                    }}
-                  >
-                    <Upload />
-                    Déposer un fichier
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      panelRequested.current = "url"
-                    }}
-                  >
-                    <LinkIcon />
-                    Poser un lien
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      panelRequested.current = "reference"
-                    }}
-                  >
-                    <Hash />
-                    Poser une référence
-                  </DropdownMenuItem>
-                  {/* Un livrable fait reste fait : la pause le repasserait En cours. */}
-                  {status === "FAIT" ? null : (
-                    <DropdownMenuItem onSelect={togglePause}>
-                      {paused ? <Play /> : <Pause />}
-                      {paused ? "Reprendre" : "Mettre en pause"}
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem
-                    onSelect={() => {
-                      editRequested.current = true
-                    }}
-                  >
-                    <Pencil />
-                    Modifier
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onSelect={() => {
-                      panelRequested.current = "delete"
-                    }}
-                  >
-                    <Trash2 />
-                    Supprimer
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </span>
-          </PopoverAnchor>
-          <PopoverContent
-            align="end"
-            // Sans déclencheur propre, le focus retomberait sur le body.
-            onCloseAutoFocus={(event) => {
-              event.preventDefault()
-              menuTrigger.current?.focus()
-            }}
-          >
-            <PanelContent
-              panel={panel}
-              deliverable={deliverable}
-              deleting={deleting}
-              onRemove={remove}
-              onDone={() => {
-                setPanel(null)
-              }}
-            />
-          </PopoverContent>
-        </Popover>
-      </div>
-    </>
-  )
-}
-
-function PanelContent({
-  panel,
-  deliverable,
-  deleting,
-  onRemove,
-  onDone,
-}: {
-  panel: Panel | null
-  deliverable: WorkstreamDeliverableItem
-  deleting: boolean
-  onRemove: () => void
-  onDone: () => void
-}) {
-  if (panel === null) return null
-  if (panel === "delete") {
-    return (
-      <div className="flex flex-col gap-2">
-        <RemovalConfirmation
-          message="Supprimer ce livrable et son fichier ?"
-          confirmLabel="Supprimer"
+          {StatusIcon ? <StatusIcon className="size-4" /> : null}
+        </RowStateButton>
+      }
+      extra={<LocationChip deliverable={deliverable} />}
+      end={<ItemDate date={deliverable.statusChangedOn} />}
+      actions={
+        <RowActions
+          subject={deliverable.label}
+          confirmMessage="Supprimer ce livrable et son fichier ?"
           deleting={deleting}
-          onCancel={onDone}
-          onConfirm={onRemove}
+          onEdit={onEdit}
+          onDelete={remove}
         />
-      </div>
-    )
-  }
-  return <LocationForm deliverable={deliverable} kind={panel} onDone={onDone} />
+      }
+    >
+      {deliverable.label}
+    </ItemLine>
+  )
 }
 
 function LocationChip({ deliverable }: { deliverable: WorkstreamDeliverableItem }) {
@@ -413,54 +224,29 @@ function LocationChip({ deliverable }: { deliverable: WorkstreamDeliverableItem 
   }
 }
 
-const LOCATION_FORM_COPY = {
-  url: { label: "Lien", placeholder: "https://", saved: "Lien posé" },
-  reference: { label: "Référence", placeholder: "Référence", saved: "Référence posée" },
-} as const satisfies Record<LocationKind, { label: string; placeholder: string; saved: string }>
-
-function LocationForm({
-  deliverable,
-  kind,
-  onDone,
-}: {
-  deliverable: WorkstreamDeliverableItem
-  kind: LocationKind
-  onDone: () => void
-}) {
-  const fieldId = useId()
-  const [state, formAction, pending] = useActionState(
-    updateDeliverableAction.bind(null, deliverable.id),
-    initialDeliverableFormState,
-  )
-  const handleSubmit = useFormActionSubmit(formAction)
-  const copy = LOCATION_FORM_COPY[kind]
-
-  useSaveFeedback(state, {
-    saved: copy.saved,
-    onSaved: onDone,
-    gone: { code: "deliverable_not_found", toast: DELIVERABLE_GONE_TOAST },
+// Vrai une fois le fichier écrit : un refus dit sa raison et laisse le livrable comme il était.
+async function uploadFile(id: string, file: File): Promise<boolean> {
+  const body = new FormData()
+  body.set("file", file)
+  // Réseau coupé en cours d'envoi : `fetch` rejette en `TypeError`.
+  const response = await fetch(fileUrl(id), { method: "POST", body }).catch((err: unknown) => {
+    if (err instanceof TypeError) return null
+    throw err
   })
-
-  return (
-    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone}>
-      <input type="hidden" name="label" value={deliverable.label} />
-      <input type="hidden" name="group" value={deliverable.group ?? ""} />
-      <input type="hidden" name="location" value={kind} />
-      <FieldInput
-        id={fieldId}
-        name={kind}
-        type={kind === "url" ? "url" : "text"}
-        aria-label={copy.label}
-        placeholder={copy.placeholder}
-        defaultValue={(kind === "url" ? deliverable.url : deliverable.reference) ?? ""}
-        autoComplete="off"
-        errors={state.errors.location}
-      />
-      {deliverableLocation(deliverable).kind === "file" ? (
-        <p className="text-xs text-muted-foreground">Le fichier déposé sera supprimé.</p>
-      ) : null}
-    </InlineForm>
+  if (response === null) {
+    toast.error(GENERIC_ERROR_TOAST)
+    return false
+  }
+  if (response.ok) return true
+  const payload: unknown = await response.json().catch(() => null)
+  const refusal = uploadRefusalSchema.safeParse(payload)
+  toast.error(
+    deliverableUploadMessage({
+      status: response.status,
+      code: refusal.success ? refusal.data.code : null,
+    }),
   )
+  return false
 }
 
 function EditDeliverableForm({
@@ -473,38 +259,169 @@ function EditDeliverableForm({
   onDone: () => void
 }) {
   const formId = useId()
+  const router = useRouter()
   const [state, formAction, pending] = useActionState(
     updateDeliverableAction.bind(null, deliverable.id),
     initialDeliverableFormState,
   )
   // `<form action>` réinitialiserait les champs après une erreur de validation.
   const handleSubmit = useFormActionSubmit(formAction)
+  const [uploading, startUpload] = useTransition()
+  const current = deliverableLocation(deliverable)
+  // Valeurs à l'ouverture : seul un champ changé ici est envoyé, un agent a pu modifier le livrable entre-temps.
+  const [initial] = useState(() => ({
+    status: deliverable.status,
+    location:
+      current.kind === "url" || current.kind === "reference"
+        ? (deliverable[current.kind] ?? "")
+        : "",
+  }))
+  const [status, setStatus] = useState(deliverable.status)
+  const [location, setLocation] = useState(initial.location)
+  // Le fichier choisi ne part qu'à l'enregistrement, après les champs : Annuler ne dépose rien.
+  const [file, setFile] = useState<File | null>(null)
+  const entry = file ? null : locationEntry(initial.location, location)
 
   useSaveFeedback(state, {
     saved: "Livrable mis à jour",
-    onSaved: onDone,
+    onSaved: () => {
+      if (file === null) {
+        onDone()
+        return
+      }
+      startUpload(async () => {
+        if (!(await uploadFile(deliverable.id, file))) return
+        router.refresh()
+        onDone()
+      })
+    },
     gone: { code: "deliverable_not_found", toast: DELIVERABLE_GONE_TOAST },
   })
 
   return (
-    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone} className="py-1.5">
-      <div className="grid gap-2 sm:grid-cols-2">
-        <FieldInput
-          id={`${formId}-label`}
-          name="label"
-          aria-label="Libellé"
-          defaultValue={deliverable.label}
-          errors={state.errors.label}
-        />
-        <FormField id={`${formId}-group`} errors={state.errors.group}>
-          <GroupField
-            id={`${formId}-group`}
-            name="group"
+    <InlineForm onSubmit={handleSubmit} pending={pending || uploading} onCancel={onDone}>
+      {(actions) => (
+        <>
+          <GroupedItemFields
+            formId={formId}
+            label={{ "aria-label": "Libellé", defaultValue: deliverable.label }}
             groups={groups}
-            defaultValue={deliverable.group}
+            defaultGroup={deliverable.group}
+            errors={state.errors}
           />
-        </FormField>
-      </div>
+          {entry ? (
+            <>
+              <input type="hidden" name="location" value={entry.kind} />
+              {entry.kind === "none" ? null : (
+                <input
+                  type="hidden"
+                  name={entry.kind}
+                  value={entry.kind === "url" ? entry.url : entry.reference}
+                />
+              )}
+            </>
+          ) : null}
+          <ItemFields
+            main={
+              <LocationField
+                id={`${formId}-location`}
+                subject={deliverable.label}
+                value={location}
+                onChange={setLocation}
+                file={file}
+                onFileChange={setFile}
+                errors={state.errors.location}
+              />
+            }
+            side={
+              <OptionSelect
+                name={status === initial.status ? undefined : "status"}
+                aria-label="Statut"
+                options={DELIVERABLE_STATUSES}
+                labels={DELIVERABLE_STATUS_LABELS}
+                icons={DELIVERABLE_STATUS_ICONS}
+                value={status}
+                onValueChange={setStatus}
+              />
+            }
+            actions={actions}
+          />
+          {current.kind === "file" && (entry || file) ? (
+            <p className="text-xs text-muted-foreground">Le fichier déposé sera remplacé.</p>
+          ) : null}
+        </>
+      )}
     </InlineForm>
+  )
+}
+
+interface LocationFieldProps {
+  id: string
+  subject: string
+  value: string
+  onChange: (value: string) => void
+  file: File | null
+  onFileChange: (file: File | null) => void
+  errors: readonly string[] | undefined
+}
+
+// Un livrable a un seul emplacement : le lien ou la référence se tape, le fichier se choisit au bout du champ.
+function LocationField({
+  id,
+  subject,
+  value,
+  onChange,
+  file,
+  onFileChange,
+  errors,
+}: LocationFieldProps) {
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  return (
+    <FormField id={id} errors={errors}>
+      <InputGroup>
+        <InputGroupInput
+          id={id}
+          aria-label={file ? "Fichier à déposer" : "Lien, référence ou fichier"}
+          aria-invalid={!!errors?.length}
+          placeholder="Lien, référence ou fichier"
+          value={file ? file.name : value}
+          readOnly={file !== null}
+          onChange={(event) => {
+            onChange(event.target.value)
+          }}
+          autoComplete="off"
+        />
+        <InputGroupAddon align="inline-end">
+          {file ? (
+            <InputGroupButton
+              size="icon-xs"
+              aria-label="Retirer le fichier choisi"
+              onClick={() => {
+                onFileChange(null)
+              }}
+            >
+              <X aria-hidden />
+            </InputGroupButton>
+          ) : (
+            <InputGroupButton
+              size="icon-xs"
+              aria-label="Choisir un fichier"
+              onClick={() => {
+                fileInput.current?.click()
+              }}
+            >
+              <Upload aria-hidden />
+            </InputGroupButton>
+          )}
+        </InputGroupAddon>
+      </InputGroup>
+      <FileInput
+        ref={fileInput}
+        accept={ACCEPT}
+        label={`Fichier de ${subject}`}
+        onPick={onFileChange}
+      />
+    </FormField>
   )
 }

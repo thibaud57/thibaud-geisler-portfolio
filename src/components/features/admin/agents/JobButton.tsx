@@ -8,6 +8,7 @@ import type { CrmJob } from "@/generated/prisma/client"
 import { JOB_DEFAULT_ORIGINS, type LastRun } from "@/lib/agent-jobs/jobs"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
+import { TONE_TEXT_CLASS } from "@/lib/tone"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 import { JOB_ICONS } from "./job-icons"
@@ -56,7 +57,7 @@ export function ActiveJobButton({ job, label, size, run, target }: ActiveProps) 
         open({ runId: run.runId, from: JOB_DEFAULT_ORIGINS[job], target, job })
       }}
     >
-      <StatusIcon className={RUN_STATUS_TONES[run.status]} />
+      <StatusIcon className={TONE_TEXT_CLASS[RUN_STATUS_TONES[run.status]]} />
       <CompactLabel>{label}</CompactLabel>
       <CompactLabel className="font-normal text-muted-foreground">· {statusLabel}</CompactLabel>
     </Button>

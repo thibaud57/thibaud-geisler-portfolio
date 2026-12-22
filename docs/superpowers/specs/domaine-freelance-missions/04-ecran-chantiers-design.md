@@ -74,8 +74,9 @@ Exclut :
 - **Place** : la card Chantiers suit la card Phases, avant la card Pièces (ordre Faits, Phases, Chantiers, Pièces, comme la maquette). La page lit `findMissionWorkstreamDetailsForAdmin(missionId)` avec le reste, une seule lecture : `WorkstreamDetail` étend `WorkstreamRow`, chaque élément sert donc à la table, au board et au détail. Les chantiers suivent la mission choisie (`?mission=`).
 - **En-tête** (`WorkstreamsCard`, maquette card Chantiers) :
   - à gauche, le titre « Chantiers » et la description « Le travail réel de la mission, découpé en chantiers. » ;
-  - à droite, les onglets « Table » et « Board » (`Tabs`, Table par défaut, état local) et le bouton « Nouveau chantier » ;
-  - dessous, la recherche sur le titre (`SearchInput`) et le bouton « Filtres » (`OptionsPopover`) : Statut, Priorité, Type, avec compteurs, communs à la table et au board ;
+  - à droite, le bouton « Nouveau chantier » (`outline` `sm`) ;
+  - dessous, la barre d'outils commune (`ListToolbar`) : la recherche sur le titre et le bouton « Filtres » (`OptionsPopover`) : Statut, Priorité, Type, avec compteurs, communs à la table et au board, puis au bout de la ligne les onglets « Table » et « Board » (`Tabs`, Table par défaut, état local) ;
+  - l'en-tête est monté une seule fois, la vue changeant dessous (`renderBody` de `CardTable`) ;
   - filtrage et pagination par `useFacetedSearch`.
   - La barre d'outils vit dans l'en-tête de la card, comme la maquette et non au-dessus comme sur un écran de liste : la card partage la page avec les autres.
 - **Table** (`CardTable` du 03) :
@@ -89,9 +90,9 @@ Exclut :
   - Tri par `compareWorkstreams` (02). Pagination `PaginationFooter` sous la table seule : le board ne pagine pas, comme celui des actions. La maquette place le pied sous les deux vues ; décidé par le propriétaire le 2026-12-11.
   - La colonne « Mission » de la maquette est retirée : un chantier est rattaché à la mission, pas à une phase (02). « Date demande » devient « Prise en charge ».
 - **Board** (`WorkstreamsBoard` sur `StatusBoard`) :
-  - Une colonne par statut, dans l'ordre de la maquette : Backlog, En cours, Fait, En pause, Abandonné.
+  - Une colonne par statut, à parts égales, dans l'ordre de la maquette : Backlog, En cours, Fait, En pause, Abandonné.
   - En-tête de colonne : glyphe au ton du statut, libellé, compteur.
-  - Carte : titre, puis badges des types et pastille des points ouverts, priorité en `outline` à droite, puis en pied mono la prise en charge à gauche et « faites/total · estimation » à droite.
+  - Carte : titre et glyphe de priorité, les types en texte « A · B » sur une ligne tronquée, puis en pied la prise en charge à gauche et, à droite, les points ouverts, l'anneau des tâches et l'estimation.
   - Glisser une carte appelle `setWorkstreamStatusAction` en mise à jour optimiste, avec le toast « Chantier déplacé ». Vers Fait, s'il reste des tâches ouvertes, le toast le dit (« 2 tâches restent ouvertes »).
   - Cliquer une carte ouvre le détail.
   - Le board prend la hauteur de son contenu dans la card et défile horizontalement.
@@ -103,49 +104,47 @@ Exclut :
   - Actions : `createWorkstreamAction`, `updateWorkstreamAction` (02). `stale` passe par `STALE_RECORD_TOAST`.
 - **Détail** (`buildWorkstreamDetail` sur `DetailDialog`) :
   - **Ouverture** : `useRowDetail` en mode adresse, comme les listes : le chantier ouvert s'écrit par `?detail=<id>` à côté de `?mission=`, sans aller-retour serveur et Retour remonte la chaîne des chantiers ouverts (DESIGN § Overlays, « Vue détail »). Le hook ouvre et enchaîne par l'historique du navigateur : le détail de chaque chantier de la mission est donc chargé avec la page, par la lecture unique `findMissionWorkstreamDetailsForAdmin` (même forme que `findWorkstreamForAdmin`, pour tous les chantiers de la mission, triés par `compareWorkstreams`). Le volume d'une mission en usage mono-utilisateur le permet et un chantier lié s'ouvre sans délai.
-  - **Aucun dialog par-dessus le détail** (03 : aucun écran n'empile deux dialogs) : le dépôt de fichier et la confirmation de suppression d'un livrable passent par le sélecteur natif et un popover. « Modifier » ferme le détail puis ouvre le formulaire (`closeThen`, comme toute vue détail) et le détail se rouvre après l'enregistrement.
+  - **Aucun dialog par-dessus le détail** (03 : aucun écran n'empile deux dialogs) : le dépôt de fichier passe par le sélecteur natif, la confirmation de suppression d'une ligne par un popover. « Modifier » ferme le détail puis ouvre le formulaire (`closeThen`, comme toute vue détail) et le détail se rouvre après l'enregistrement.
   - **En-tête** : le titre, le sous-titre « `<client>` » suivi de « · via `<ESN>` » selon `viaLabel`, puis les badges du statut et de la priorité.
   - **Blocs, dans l'ordre** :
-    - **Chantier** : type, estimation, prise en charge, puis les chantiers liés en pleine largeur (`WorkstreamLinksBlock`) : lien vers leur détail, statut à jour, ajout par un combobox des autres chantiers de la mission, retrait par une croix ;
+    - **Chantier** : type, estimation, prise en charge ;
     - **Détails** : `markdownSection` ;
     - **Tâches**, avec le compteur « faites sur total » en méta de section ;
-    - **Livrables**, **Points ouverts**, **Notes**.
+    - **Livrables**, **Points ouverts** (compteur « résolus sur total » en méta), **Notes** ;
+    - **Chantiers liés** (`WorkstreamLinksBlock`) : lien vers leur détail, statut à jour au bord droit, ajout par un combobox des autres chantiers de la mission, retrait par une croix au survol.
   - Chaque bloc d'éléments est un composant client posé en ligne pleine largeur ; après chaque écriture, la page se relit (`revalidatePath` des actions) et le dialog suit. « Modifier » ouvre le formulaire.
   - `DetailSection` gagne `meta?: string`, rendu en `text-xs` `text-muted-foreground` après le titre par `TitledBlock`.
-- **Éléments** (rendu comparé et validé au 02) :
+- **Éléments** : une seule ligne pour tous (`ItemRow`, DESIGN.md § Cards et grilles, « Lignes d'éléments ») : état ou glyphe, texte, date au bord droit, crayon et corbeille au survol, ajout en pied par « + » ou Entrée.
   - **Tâches** (`WorkstreamTasksBlock`) :
     - les sans-groupe d'abord, puis chaque groupe avec son compteur (`groupItems`) ;
-    - une ligne : case à cocher (`setTaskDoneAction`), libellé barré une fois fait, puce de la référence de ticket (lien si `ticketUrl`), date de fait en mono ;
-    - au survol, crayon (édition en place : libellé, référence, lien, groupe) et corbeille ;
-    - ajout en pied : libellé (Entrée pour valider) et `GroupField`.
+    - case à cocher (`setTaskDoneAction`), libellé barré une fois fait, puce de la référence de ticket (lien si `ticketUrl`), date de fait ;
+    - modification en place : libellé, groupe, lien du ticket, référence ;
+    - ajout : libellé et `GroupField`.
   - **Livrables** (`WorkstreamDeliverablesBlock`) :
     - pastille du statut cliquable (`advanceDeliverableAction`), libellé, puce de l'emplacement, date du dernier changement ;
     - puce : fichier (nom et taille, lien `GET /admin/api/deliverables/<id>/file`), lien externe (domaine, nouvel onglet) ou référence (texte) ;
-    - menu « … » : Déposer un fichier, Poser un lien, Poser une référence, Mettre en pause ou Reprendre, Modifier, Supprimer ;
-    - **Déposer un fichier** ouvre le sélecteur natif, filtré sur les formats de `deliverable-files.ts`. Le fichier part par `fetch` en `POST` sur la route du 02, la ligne montre « Dépôt… » pendant l'envoi, puis `router.refresh()`. Un refus (400 avec le code d'erreur de domaine, 401, 404, réponses de la route du 02) donne le message de `deliverableUploadMessage` ;
-    - **Poser un lien** et **Poser une référence** : popover d'une saisie, `updateDeliverableAction` ;
-    - **Supprimer** demande confirmation dans un popover (« Supprimer ce livrable et son fichier ? »), le fichier partant avec le livrable ;
-    - ajout en pied : libellé et `GroupField`.
+    - modification en place : libellé, groupe, emplacement, statut (la mise en pause comprise) ;
+    - emplacement en un seul champ, « Lien, référence ou fichier » (`locationEntry`) : une adresse web est un lien, tout autre texte une référence, vidé il retire l'emplacement, inchangé il le laisse, fichier compris ;
+    - **fichier** : choisi au bout du champ par le sélecteur natif, filtré sur les formats de `deliverable-files.ts`, il ne part qu'à l'enregistrement, après les champs, par `fetch` en `POST` sur la route du 02, puis `router.refresh()`. La ligne reste en modification si le dépôt échoue. Un refus (400 avec le code d'erreur de domaine, 401, 404, réponses de la route du 02) donne le message de `deliverableUploadMessage` ;
+    - ajout : libellé et `GroupField`.
   - **Points ouverts** (`WorkstreamOpenPointsBlock`) :
-    - une ligne : `CircleAlert` au ton `warning`, texte, « depuis » et sa date en mono, bouton « Résoudre » ;
-    - « Résoudre » ouvre un popover avec la résolution facultative (`resolveOpenPointAction`) ;
-    - les résolus passent dans un historique replié « `<n>` résolu(s) » : `CircleCheck`, texte barré, « ouvert → résolu », la résolution dessous, « Rouvrir » (`reopenOpenPointAction`) ;
-    - au survol, crayon et corbeille ;
-    - ajout en pied : texte et date « depuis » (aujourd'hui par défaut, jamais future).
-  - **Notes** (`WorkstreamNotesBlock`) :
-    - de la plus récente à la plus ancienne, date en mono puis texte (markdown court rendu par `MarkdownContent`) ;
-    - au survol, crayon et corbeille ;
-    - ajout en pied : date (aujourd'hui par défaut) et texte.
-  - **Suppressions** : une tâche, un point ou une note se suppriment d'un clic, avec un toast ; un livrable passe par la confirmation de son popover.
+    - cocher résout le point (`resolveOpenPointAction`), décocher le rouvre et efface sa résolution (`reopenOpenPointAction`) ;
+    - une seule liste, les ouverts d'abord avec leur date d'ouverture, les résolus barrés à la suite avec leur date de résolution, la résolution dessous ;
+    - modification en place : texte, date d'ouverture, et la résolution d'un point résolu (`updateOpenPointAction`) ;
+    - ajout : texte et date d'ouverture (aujourd'hui par défaut, jamais future).
+  - **Notes** (`WorkstreamNotesBlock` sur `DatedNotesBlock`) :
+    - de la plus récente à la plus ancienne, glyphe `StickyNote`, texte en markdown court (`MarkdownContent`) ;
+    - ajout et modification : texte, qui grandit avec la saisie, et date (aujourd'hui par défaut) ; Entrée va à la ligne.
+  - **Suppressions** : confirmées dans le popover de la corbeille, un livrable partant avec son fichier.
   - **`GroupField`** : saisie libre avec, en suggestion (`Popover` + `Command`), les groupes déjà employés dans le chantier (`findWorkstreamForAdmin`) ; une valeur neuve est admise.
 - **Suppression d'un chantier** (`DeleteWorkstreamDialog` sur `ConfirmDeleteDialog`, `delete-chantier`) : description « Ses tâches, livrables, points ouverts et notes disparaissent avec lui, fichiers compris. Pour un chantier arrêté, préférez le statut « Abandonné ». ». La maquette y parle des publications, absentes ici.
 - **Glyphes** : tables à côté des libellés de `workstreams.ts` (`Record<…, IconComponent | null>`).
   - **Statut du chantier** (maquette) : `CircleDot` (Backlog), `CircleDashed` (En cours), `CircleCheck` (Fait), `CirclePause` (En pause), `CircleX` (Abandonné).
   - **Statut d'un livrable** : `Circle` (Prévu), `CircleDashed` (En cours), `CirclePause` (En pause), `CircleCheck` (Fait).
-  - **Point ouvert** : `CircleAlert`, résolu `CircleCheck`.
+  - **Point ouvert** : `CircleAlert`, sur la pastille du compteur.
   - **Priorité** : `SignalHigh`, `SignalMedium`, `SignalLow`.
   - **Types** : `ScanSearch` (Analyse), `Blocks` (Architecture), `Code` (Développement), `Target` (Cadrage), `HeartHandshake` (Mentorat), `Package` (Offres), `Presentation` (Formation), `LifeBuoy` (Support), `Server` (Infra).
-  - **Tons** (`WORKSTREAM_STATUS_TONES`, maquette) : Backlog `muted`, En cours `info`, Fait `success`, En pause `warning`, Abandonné `destructive`. Ils servent à l'en-tête des colonnes du board et à la pastille d'un livrable (Prévu `muted`, En cours `info`, En pause `warning`, Fait `success`).
+  - **Tons** (dans la table des glyphes, `tintedIcons`) : Backlog `muted`, En cours `info`, Fait `success`, En pause `warning`, Abandonné `destructive`. Ils servent à l'en-tête des colonnes du board et à la pastille d'un livrable (Prévu `muted`, En cours `info`, En pause `warning`, Fait `success`).
 - **Règles pures** (`workstream-view.ts`) :
   - `boardColumns` : rangement par statut dans l'ordre du board, tri `compareWorkstreams` ;
   - `deliverableLocation` : fichier, lien, référence ou rien ;
