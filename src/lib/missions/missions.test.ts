@@ -117,7 +117,7 @@ describe("missionHrefOf", () => {
     expect(href).toBeNull()
   })
 
-  it.each(["CDI", "STAGE", "ALTERNANCE", null] as const)(
+  it.each(["CDI", "CDD", "STAGE", "ALTERNANCE", null] as const)(
     "gives no link to an accepted opportunity under the %s contract",
     (contract) => {
       const href = missionHrefOf({ ...accepted, contract })

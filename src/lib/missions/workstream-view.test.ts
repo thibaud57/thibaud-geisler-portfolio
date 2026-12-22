@@ -6,6 +6,7 @@ import {
   boardColumns,
   deliverableLocation,
   deliverableUploadMessage,
+  locationEntry,
   openTasksMessage,
   taskProgressLabel,
 } from "@/lib/missions/workstream-view"
@@ -39,6 +40,24 @@ describe("boardColumns", () => {
     const columns = boardColumns([medium, high])
 
     expect(columns.find((column) => column.status === "EN_COURS")?.rows).toEqual([high, medium])
+  })
+})
+
+describe("locationEntry", () => {
+  it.each([
+    ["", "https://example.com/doc/42", { kind: "url", url: "https://example.com/doc/42" }],
+    ["", " DOC-7 ", { kind: "reference", reference: "DOC-7" }],
+    ["DOC-7", "", { kind: "none" }],
+  ])("reads a change from « %s » to « %s »", (initial, value, expected) => {
+    const entry = locationEntry(initial, value)
+
+    expect(entry).toEqual(expected)
+  })
+
+  it("leaves the location in place when the entry did not change", () => {
+    const entry = locationEntry("DOC-7", "DOC-7 ")
+
+    expect(entry).toBeNull()
   })
 })
 

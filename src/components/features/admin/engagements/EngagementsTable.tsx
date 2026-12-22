@@ -6,13 +6,11 @@ import { useRouter } from "next/navigation"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { contractBadge } from "@/components/features/admin/display/badges"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
-import { InlineRecordLink } from "@/components/features/admin/display/record-links"
+import { RecordLink } from "@/components/features/admin/display/record-links"
 import { DeleteEngagementJournalDialog } from "@/components/features/admin/engagements/DeleteEngagementJournalDialog"
-import { journalTargetOf } from "@/components/features/admin/engagements/engagement-journal-target"
-import { EngagementJournalFormDialog } from "@/components/features/admin/engagements/EngagementJournalFormDialog"
 import { ENGAGEMENT_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/engagements/engagement-table-widths"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
-import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
+import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
 import {
   actionsColumn,
   enumFacet,
@@ -20,7 +18,7 @@ import {
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { Facet } from "@/lib/admin/facets"
-import { engagementPagePath } from "@/lib/admin/routes"
+import { engagementJournalEditPath, engagementPagePath } from "@/lib/admin/routes"
 import {
   ENGAGEMENT_FIELD_LABELS as LABELS,
   engagementRoleLines,
@@ -35,14 +33,13 @@ import type { EngagementRow } from "@/server/queries/engagements"
 
 function rowActions(engagement: EngagementRow) {
   const subject = engagementSubject(engagement)
-  const target = journalTargetOf(engagement)
   return (
     <>
-      <EngagementJournalFormDialog
-        engagement={target}
-        trigger={<EditRowButton label={`Modifier le journal de ${subject}`} />}
+      <EditRowLink
+        href={engagementJournalEditPath(engagement.id)}
+        label={`Modifier le journal de ${subject}`}
       />
-      <DeleteEngagementJournalDialog engagement={target} variant="row" />
+      <DeleteEngagementJournalDialog engagement={engagement} variant="row" />
     </>
   )
 }
@@ -57,11 +54,11 @@ function trackingCell({ missionHref, projects }: EngagementRow) {
     })),
   ]
   return links.length === 0 ? null : (
-    <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+    <span className="flex min-w-0 flex-col items-start gap-1">
       {links.map(({ key, href, label }) => (
-        <InlineRecordLink key={key} href={href}>
+        <RecordLink key={key} href={href}>
           {label}
-        </InlineRecordLink>
+        </RecordLink>
       ))}
     </span>
   )

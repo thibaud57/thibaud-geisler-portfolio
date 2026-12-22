@@ -117,7 +117,7 @@ function WorkstreamForm({
           name="title"
           label={LABELS.title}
           defaultValue={workstream?.title ?? ""}
-          placeholder="Support conférence éthique IA"
+          placeholder="Refonte du tunnel de commande"
           errors={state.errors.title}
         />
       </div>

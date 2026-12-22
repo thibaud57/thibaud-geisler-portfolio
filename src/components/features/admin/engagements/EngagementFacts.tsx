@@ -25,7 +25,11 @@ export function EngagementFacts({ engagement }: { engagement: EngagementPageData
         </TextValue>
       </FactCard>
       <FactCard label={LABELS.rhythm}>
-        <RhythmValue rhythm={engagement.rhythm} workMode={engagement.workMode} />
+        <RhythmValue
+          daysPerWeek={engagement.daysPerWeek}
+          workMode={engagement.workMode}
+          onSiteDays={engagement.onSiteDays}
+        />
       </FactCard>
     </FactGrid>
   )

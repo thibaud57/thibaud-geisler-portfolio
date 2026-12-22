@@ -2,7 +2,8 @@
 
 import "server-only"
 
-import type { DeliverableStatus } from "@/generated/prisma/browser"
+import type { z } from "zod"
+
 import { assertNever } from "@/lib/assert-never"
 import { zonedToday } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
@@ -20,17 +21,16 @@ import {
 } from "@/lib/ids"
 import {
   deliverableInputSchema,
-  deliverableStatusSchema,
   deliverableUpdateSchema,
   openPointInputSchema,
-  openPointResolutionSchema,
+  openPointUpdateSchema,
   taskDoneSchema,
   taskInputSchema,
   type DeliverableInput,
   type DeliverableUpdateInput,
   type NoteInput,
   type OpenPointInput,
-  type OpenPointResolution,
+  type OpenPointUpdateInput,
   type TaskInput,
 } from "@/lib/schemas/workstream-items"
 import { optionalStringField, stringField } from "@/lib/server-utils"
@@ -76,7 +76,6 @@ import type {
   OpenPointChangeState,
   OpenPointFormMessage,
   OpenPointFormState,
-  OpenPointResolutionFormState,
   TaskChangeState,
   TaskFormMessage,
   TaskFormState,
@@ -356,36 +355,6 @@ export async function advanceDeliverableAction(id: string): Promise<DeliverableC
   })
 }
 
-export async function setDeliverableStatusAction(
-  id: string,
-  status: DeliverableStatus,
-): Promise<DeliverableChangeState> {
-  await getCurrentUser()
-
-  const parsedId = parseIdOrNotFound(
-    workstreamDeliverableIdSchema,
-    id,
-    () => changeFailure("deliverable_not_found", true),
-    invalidateMissionCaches,
-  )
-  if (!parsedId.ok) return parsedId.state
-  const deliverableId = parsedId.id
-
-  return changeEntity({
-    actionName: "setDeliverableStatus",
-    events: {
-      success: "workstream_deliverable:status_set",
-      failure: "workstream_deliverable:status_set_failed",
-    },
-    schema: deliverableStatusSchema,
-    input: { status },
-    persist: (data) => updateDeliverable(deliverableId, data, zonedToday(new Date())),
-    successLogFields: (data) => ({ id: deliverableId, status: data.status }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: () => changeFailure("deliverable_not_found", true),
-  })
-}
-
 export async function deleteDeliverableAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
@@ -404,10 +373,14 @@ export async function deleteDeliverableAction(id: string): Promise<DeleteState> 
 }
 
 function collectOpenPointValues(formData: FormData): OpenPointFormState["values"] {
-  return { text: stringField(formData, "text"), openedOn: stringField(formData, "openedOn") }
+  return {
+    text: stringField(formData, "text"),
+    openedOn: stringField(formData, "openedOn"),
+    resolution: optionalStringField(formData, "resolution"),
+  }
 }
 
-const openPointFailure = domainFailure<OpenPointInput, OpenPointFormMessage>
+const openPointFailure = domainFailure<OpenPointUpdateInput, OpenPointFormMessage>
 
 function mapOpenPointError(
   error: OpenPointError,
@@ -419,19 +392,20 @@ function mapOpenPointError(
   return openPointFailure(values, {}, itemMessage(error, "open_point_not_found"), true)
 }
 
-function saveOpenPoint<TValue>(
+function saveOpenPoint<TData extends OpenPointInput, TValue>(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: OpenPointInput) => Promise<DomainResult<TValue, OpenPointError>>,
+  schema: z.ZodType<TData>,
+  persist: (data: TData) => Promise<DomainResult<TValue, OpenPointError>>,
   successLogFields: (written: TValue) => Record<string, unknown>,
 ): Promise<OpenPointFormState> {
   const values = collectOpenPointValues(formData)
 
-  return saveEntity<OpenPointInput, OpenPointFormState, TValue, OpenPointError>({
+  return saveEntity<TData, OpenPointFormState, TValue, OpenPointError>({
     actionName,
     events,
-    schema: openPointInputSchema,
+    schema,
     input: values,
     persist,
     successLogFields: (_data, written) => successLogFields(written),
@@ -461,6 +435,7 @@ export async function addOpenPointAction(
     "addOpenPoint",
     { success: "workstream_open_point:created", failure: "workstream_open_point:create_failed" },
     formData,
+    openPointInputSchema,
     (data) => addOpenPoint(workstreamId, data, zonedToday(new Date())),
     (written: { id: WorkstreamOpenPointId }) => ({ id: written.id, workstreamId }),
   )
@@ -486,53 +461,21 @@ export async function updateOpenPointAction(
     "updateOpenPoint",
     { success: "workstream_open_point:updated", failure: "workstream_open_point:update_failed" },
     formData,
+    openPointUpdateSchema,
     (data) => updateOpenPoint(openPointId, data, zonedToday(new Date())),
     () => ({ id: openPointId }),
   )
 }
 
-const resolutionFailure = domainFailure<OpenPointResolution, OpenPointFormMessage>
-
-export async function resolveOpenPointAction(
-  id: string,
-  _prevState: OpenPointResolutionFormState,
-  formData: FormData,
-): Promise<OpenPointResolutionFormState> {
-  await getCurrentUser()
-
-  const values = { resolution: stringField(formData, "resolution") }
+async function changeOpenPoint(
+  rawId: string,
+  actionName: string,
+  events: ActionEvents,
+  persist: (id: WorkstreamOpenPointId) => Promise<DomainResult<true, NotFound>>,
+): Promise<OpenPointChangeState> {
   const parsedId = parseIdOrNotFound(
     workstreamOpenPointIdSchema,
-    id,
-    () => resolutionFailure(values, {}, "open_point_not_found", true),
-    invalidateMissionCaches,
-  )
-  if (!parsedId.ok) return parsedId.state
-  const openPointId = parsedId.id
-
-  return saveEntity<OpenPointResolution, OpenPointResolutionFormState, true, WorkstreamItemError>({
-    actionName: "resolveOpenPoint",
-    events: {
-      success: "workstream_open_point:resolved",
-      failure: "workstream_open_point:resolve_failed",
-    },
-    schema: openPointResolutionSchema,
-    input: values,
-    persist: (data) => resolveOpenPoint(openPointId, data, zonedToday(new Date())),
-    successLogFields: () => ({ id: openPointId }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: (error) =>
-      resolutionFailure(values, {}, itemMessage(error, "open_point_not_found"), true),
-    ...formStateHandlers(values),
-  })
-}
-
-export async function reopenOpenPointAction(id: string): Promise<OpenPointChangeState> {
-  await getCurrentUser()
-
-  const parsedId = parseIdOrNotFound(
-    workstreamOpenPointIdSchema,
-    id,
+    rawId,
     () => changeFailure("open_point_not_found", true),
     invalidateMissionCaches,
   )
@@ -540,18 +483,37 @@ export async function reopenOpenPointAction(id: string): Promise<OpenPointChange
   const openPointId = parsedId.id
 
   return changeEntity({
-    actionName: "reopenOpenPoint",
-    events: {
-      success: "workstream_open_point:reopened",
-      failure: "workstream_open_point:reopen_failed",
-    },
+    actionName,
+    events,
     schema: NO_INPUT,
     input: {},
-    persist: () => reopenOpenPoint(openPointId),
+    persist: () => persist(openPointId),
     successLogFields: () => ({ id: openPointId }),
     invalidateCaches: invalidateMissionCaches,
     onDomainError: () => changeFailure("open_point_not_found", true),
   })
+}
+
+export async function resolveOpenPointAction(id: string): Promise<OpenPointChangeState> {
+  await getCurrentUser()
+
+  return changeOpenPoint(
+    id,
+    "resolveOpenPoint",
+    { success: "workstream_open_point:resolved", failure: "workstream_open_point:resolve_failed" },
+    (openPointId) => resolveOpenPoint(openPointId, {}, zonedToday(new Date())),
+  )
+}
+
+export async function reopenOpenPointAction(id: string): Promise<OpenPointChangeState> {
+  await getCurrentUser()
+
+  return changeOpenPoint(
+    id,
+    "reopenOpenPoint",
+    { success: "workstream_open_point:reopened", failure: "workstream_open_point:reopen_failed" },
+    reopenOpenPoint,
+  )
 }
 
 export async function deleteOpenPointAction(id: string): Promise<DeleteState> {

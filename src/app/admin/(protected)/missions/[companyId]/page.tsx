@@ -10,15 +10,15 @@ import { firstParam } from "@/lib/admin/search-params"
 import { missionPagePath } from "@/lib/admin/routes"
 import { zonedToday } from "@/lib/date-time"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { rhythmLines } from "@/lib/crm/opportunities"
+import { engagementPeriodLines, followedPeriod, isEngagementOngoing } from "@/lib/crm/engagements"
 import {
-  contractFactLabel,
   displayedDailyRate,
   missionHeaderProps,
-  referencePhaseOf,
+  phaseOfDay,
   viaLabel,
 } from "@/lib/missions/mission-view"
 import { proposedContractorIdOf } from "@/lib/missions/missions"
+import { billedAmount } from "@/lib/missions/phases"
 import { loadMissionPage } from "@/server/missions/mission-page"
 import { findCompanyOptions } from "@/server/queries/companies"
 import { findContractDocumentOptionsForAdmin } from "@/server/queries/missions"
@@ -45,12 +45,13 @@ async function MissionSection({
   ])
   const today = zonedToday(now)
   const { mission } = page
+  const period = followedPeriod(mission)
 
   return (
     <div className="flex flex-col gap-4">
       <PageRecordPublisher id={mission.id} entity="mission" />
       <MissionHeader
-        {...missionHeaderProps(page, (id) => missionPagePath(page.client.id, id), today)}
+        {...missionHeaderProps(page, (id) => missionPagePath(page.client.id, id))}
         actions={
           <MissionJobButtons
             key={mission.id}
@@ -62,10 +63,13 @@ async function MissionSection({
       />
       <MissionFacts
         role={mission.role}
+        phaseLabel={phaseOfDay(mission.phases, today)?.label ?? null}
+        period={engagementPeriodLines(period, isEngagementOngoing(period, today), now)}
         dailyRate={displayedDailyRate(mission.phases, mission.dailyRate, today)}
-        rhythm={rhythmLines(mission.daysPerWeek, mission.onSiteDays)}
+        billed={billedAmount(mission.phases, mission.activityReports)}
+        daysPerWeek={mission.daysPerWeek}
         workMode={mission.workMode}
-        contract={contractFactLabel(referencePhaseOf(mission.phases, today), mission.documents)}
+        onSiteDays={mission.onSiteDays}
       />
       <PhasesCard
         clientName={page.client.name}

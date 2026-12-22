@@ -38,7 +38,7 @@ async function ActivityReportsSection({
     <div className="flex flex-col gap-4">
       <PageRecordPublisher id={mission.id} entity="mission" />
       <MissionHeader
-        {...missionHeaderProps(page, (id) => missionReportsPath(page.client.id, id), today)}
+        {...missionHeaderProps(page, (id) => missionReportsPath(page.client.id, id))}
         actions={
           <MissionJobButtons
             key={mission.id}

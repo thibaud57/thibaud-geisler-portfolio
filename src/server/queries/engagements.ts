@@ -19,7 +19,6 @@ import {
   type EngagementPeriod,
   type JournalState,
 } from "@/lib/crm/engagements"
-import { rhythmLines } from "@/lib/crm/opportunities"
 import { zonedToday } from "@/lib/date-time"
 import {
   companyIdSchema,
@@ -33,6 +32,8 @@ import { missionClientOf, missionHrefOf, viaCompanyOf } from "@/lib/missions/mis
 import { prisma } from "@/lib/prisma"
 import { journalVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
+import { toPhaseRow, type PhaseRow } from "@/server/queries/missions"
+import { findMissionWorkstreamsForAdmin, type WorkstreamRow } from "@/server/queries/workstreams"
 
 interface EngagementProject {
   readonly id: string
@@ -77,11 +78,19 @@ export interface EngagementNoteItem {
   readonly text: string
 }
 
+export interface EngagementFollowUpData {
+  readonly phases: readonly PhaseRow[]
+  readonly workstreams: readonly WorkstreamRow[]
+}
+
 export interface EngagementPageData extends EngagementRow {
-  readonly rhythm: StackedLines | null
+  readonly daysPerWeek: number | null
+  readonly onSiteDays: number | null
   readonly workMode: WorkMode | null
   readonly startMonth: Date | null
   readonly notes: readonly EngagementNoteItem[]
+  // Les phases et les chantiers d'une mission freelance suivie, `null` sans suivi.
+  readonly followUp: EngagementFollowUpData | null
   // Seule une mission freelance suivie a des phases, des CRA et des chantiers à compter.
   readonly missionCounts: {
     readonly phases: number
@@ -130,6 +139,19 @@ const engagementPageSelect = {
   workMode: true,
   daysPerWeek: true,
   onSiteDays: true,
+  phases: {
+    orderBy: { startDate: "asc" },
+    select: {
+      id: true,
+      label: true,
+      startDate: true,
+      endDate: true,
+      dailyRate: true,
+      soldDays: true,
+      document: { select: { signedAt: true } },
+    },
+  },
+  activityReports: { select: { phaseId: true, workedDays: true } },
   journal: {
     select: {
       ...journalSelect,
@@ -222,21 +244,31 @@ export async function findEngagementsForAdmin(now: Date): Promise<EngagementRow[
 const toEngagementPage = (
   row: EngagementPageQueryRow,
   projectLinks: readonly ProjectLinkRow[],
+  workstreams: readonly WorkstreamRow[] | null,
   now: Date,
 ): EngagementPageData => {
   const base = toEngagementRow(row, projectLinks, now)
   const company = base.company
   return {
     ...base,
-    rhythm: rhythmLines(row.daysPerWeek, row.onSiteDays),
+    daysPerWeek: row.daysPerWeek,
+    onSiteDays: row.onSiteDays,
     workMode: row.workMode,
     startMonth: row.startMonth,
     notes: (row.journal?.notes ?? []).map(toNoteItem),
     missionCounts: base.missionHref === null ? null : row._count,
+    followUp: workstreams && {
+      phases: row.phases.map((phase) => toPhaseRow(phase, row.activityReports, zonedToday(now))),
+      workstreams,
+    },
     opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, row.id),
     companyHref: company && detailHref(ADMIN_COMPANIES_PATH, company.id),
   }
 }
+
+// Suivie comme mission : freelance avec une page de suivi et au moins une phase.
+const isFollowedUp = (row: EngagementPageQueryRow): boolean =>
+  missionHrefOf(row) !== null && row.phases.length > 0
 
 // `null` : opportunité absente ou non acceptée.
 export async function findEngagementForAdmin(
@@ -248,8 +280,11 @@ export async function findEngagementForAdmin(
     select: engagementPageSelect,
   })
   if (row === null) return null
-  const projectLinks = await readProjectLinks(partyIdsOf(row))
-  return toEngagementPage(row, projectLinks, now)
+  const [projectLinks, workstreams] = await Promise.all([
+    readProjectLinks(partyIdsOf(row)),
+    isFollowedUp(row) ? findMissionWorkstreamsForAdmin(id) : null,
+  ])
+  return toEngagementPage(row, projectLinks, workstreams, now)
 }
 
 export async function findEngagementNoteForAdmin(

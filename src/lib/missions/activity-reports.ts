@@ -22,6 +22,8 @@ export const ACTIVITY_REPORT_FIELD_LABELS = {
   sentAt: "Date d'envoi",
   recipientIds: "Envoyé à",
   content: "Contenu",
+  pdf: "CRA",
+  documents: "Relevés",
 } as const
 
 export function expectedTools<T extends { id: string }>(

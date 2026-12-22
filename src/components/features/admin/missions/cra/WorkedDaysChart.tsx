@@ -52,7 +52,7 @@ export function WorkedDaysChart({ reports }: Props) {
     <Card>
       <CardHeader>
         <CardTitle>Jours travaillés</CardTitle>
-        <CardDescription>Par mois, d&apos;après les CRA de la mission.</CardDescription>
+        <CardDescription>Par mois, d&apos;après les CRA.</CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={CONFIG} className="aspect-auto h-56 w-full">

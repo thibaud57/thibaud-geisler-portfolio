@@ -59,7 +59,7 @@ export function OptionsPopover({
       <PopoverTrigger asChild>
         {/* La pastille finit le bouton : son padding droit plein la décollerait du bord deux fois
             plus que le gap qui la précède. */}
-        <Button type="button" variant="outline" size="sm" className={cn(count > 0 && "pr-1.5")}>
+        <Button type="button" variant="outline" className={cn(count > 0 && "pr-1.5")}>
           <Icon aria-hidden data-icon="inline-start" />
           <CompactLabel>{label}</CompactLabel>
           {count > 0 ? (

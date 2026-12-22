@@ -43,6 +43,9 @@ export function missionReportsPath(companyId: CompanyId, opportunityId?: Opportu
 export const engagementPagePath = (id: OpportunityId): Route =>
   `${ADMIN_HISTORY_PATH}/${id}` as Route
 
+export const engagementJournalEditPath = (id: OpportunityId): Route =>
+  `${ADMIN_HISTORY_PATH}/${id}/modifier` as Route
+
 export const engagementNotePath = (id: EngagementNoteId): Route =>
   `${ADMIN_HISTORY_PATH}/note/${id}` as Route
 

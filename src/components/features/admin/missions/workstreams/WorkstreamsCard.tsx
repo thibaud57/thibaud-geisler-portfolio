@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { ListTodo, Plus } from "lucide-react"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { CardTable } from "@/components/features/admin/detail/TableCard"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { WorkstreamFormDialog } from "@/components/features/admin/missions/workstreams/WorkstreamFormDialog"
@@ -10,12 +11,11 @@ import { WorkstreamsBoard } from "@/components/features/admin/missions/workstrea
 import { buildWorkstreamDetail } from "@/components/features/admin/missions/workstreams/workstream-detail"
 import { workstreamColumns } from "@/components/features/admin/missions/workstreams/workstream-columns"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
-import { SearchInput } from "@/components/features/admin/table/SearchInput"
+import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { enumFacet } from "@/components/features/admin/table/table-cells"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
-import { CompactLabel, PHONE_COMPACT_BUTTONS } from "@/components/layout/admin/AdminPageShell"
+import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { WorkstreamPriority, WorkstreamType } from "@/generated/prisma/browser"
 import type { Facet } from "@/lib/admin/facets"
@@ -31,7 +31,6 @@ import {
   WORKSTREAM_TYPE_LABELS,
 } from "@/lib/missions/workstreams"
 import type { WorkstreamDetail } from "@/server/queries/workstreams"
-import { cn } from "@/lib/utils"
 
 const VIEWS = ["table", "board"] as const
 type View = (typeof VIEWS)[number]
@@ -138,13 +137,36 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
   )
 
   const header = (
-    <CardHeader className={cn("flex flex-col items-stretch gap-3", PHONE_COMPACT_BUTTONS)}>
-      <div className="flex w-full flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-50 flex-1 flex-col gap-1">
-          <CardTitle>Chantiers</CardTitle>
-          <CardDescription>Le travail réel de la mission, découpé en chantiers.</CardDescription>
-        </div>
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+    <CardHeading
+      title="Chantiers"
+      description="Le travail réel de la mission, découpé en chantiers."
+      action={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            openForm(null)
+          }}
+        >
+          <Plus aria-hidden data-icon="inline-start" />
+          <CompactLabel>Nouveau chantier</CompactLabel>
+        </Button>
+      }
+    >
+      <ListToolbar
+        search={{ value: search, onChange: setSearch, placeholder: "Rechercher un chantier" }}
+        filters={
+          <FacetFilter
+            groups={facetGroups}
+            selected={facetSelections}
+            onToggle={toggleFacet}
+            onReset={resetFacets}
+            open={filterOpen}
+            onOpenChange={setFilterOpen}
+          />
+        }
+        end={
           <TabsList aria-label="Vue des chantiers">
             {VIEWS.map((value) => (
               <TabsTrigger key={value} value={value}>
@@ -152,31 +174,23 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
               </TabsTrigger>
             ))}
           </TabsList>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              openForm(null)
-            }}
-          >
-            <Plus aria-hidden data-icon="inline-start" />
-            <CompactLabel>Nouveau chantier</CompactLabel>
-          </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput value={search} onChange={setSearch} placeholder="Rechercher un chantier" />
-        <FacetFilter
-          groups={facetGroups}
-          selected={facetSelections}
-          onToggle={toggleFacet}
-          onReset={resetFacets}
-          open={filterOpen}
-          onOpenChange={setFilterOpen}
-        />
-      </div>
-    </CardHeader>
+        }
+      />
+    </CardHeading>
   )
+
+  const empty =
+    workstreams.length === 0
+      ? {
+          icon: ListTodo,
+          title: "Aucun chantier",
+          description: "Aucun chantier pour cette mission. Créez-en un via le bouton ci-dessus.",
+        }
+      : {
+          icon: ListTodo,
+          title: "Aucun résultat ne correspond à ces filtres",
+          description: "Essayez une autre recherche ou modifiez les filtres actifs.",
+        }
 
   return (
     // Les triggers de l'en-tête pointent vers leurs panneaux : tous sont des descendants du même Tabs.
@@ -187,45 +201,31 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
       }}
       className="gap-0"
     >
-      <TabsContent value="table">
-        <CardTable
-          header={header}
-          noun="chantier"
-          columns={columns}
-          rows={filteredRows}
-          pagination={{
-            page,
-            onPageChange: setPage,
-            rowsPerPage,
-            onRowsPerPageChange: setRowsPerPage,
-          }}
-          getRowId={(row) => row.id}
-          onRowClick={openDetail}
-          rowLabel={(row) => row.title}
-          empty={
-            workstreams.length === 0
-              ? {
-                  icon: ListTodo,
-                  title: "Aucun chantier",
-                  description:
-                    "Aucun chantier pour cette mission. Créez-en un via le bouton ci-dessus.",
-                }
-              : {
-                  icon: ListTodo,
-                  title: "Aucun résultat ne correspond à ces filtres",
-                  description: "Essayez une autre recherche ou modifiez les filtres actifs.",
-                }
-          }
-        />
-      </TabsContent>
-      <TabsContent value="board">
-        <Card>
-          {header}
-          <CardContent>
-            <WorkstreamsBoard rows={filteredRows} onOpen={openDetail} />
-          </CardContent>
-        </Card>
-      </TabsContent>
+      <CardTable
+        header={header}
+        paginated={view === "table"}
+        renderBody={(table) => (
+          <>
+            <TabsContent value="table">{table}</TabsContent>
+            <TabsContent value="board" className="px-4">
+              <WorkstreamsBoard rows={filteredRows} onOpen={openDetail} />
+            </TabsContent>
+          </>
+        )}
+        noun="chantier"
+        columns={columns}
+        rows={filteredRows}
+        pagination={{
+          page,
+          onPageChange: setPage,
+          rowsPerPage,
+          onRowsPerPageChange: setRowsPerPage,
+        }}
+        getRowId={(row) => row.id}
+        onRowClick={openDetail}
+        rowLabel={(row) => row.title}
+        empty={empty}
+      />
       {dialog}
       {form !== undefined ? (
         <WorkstreamFormDialog

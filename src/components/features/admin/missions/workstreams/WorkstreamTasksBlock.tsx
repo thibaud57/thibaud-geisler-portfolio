@@ -1,30 +1,30 @@
 "use client"
 
-import { useActionState, useId, useOptimistic, useTransition } from "react"
+import { useActionState, useId } from "react"
 import { toast } from "sonner"
 
 import { AddGroupedItemForm } from "@/components/features/admin/missions/workstreams/AddGroupedItemForm"
 import {
+  CheckLine,
   EditableRow,
   InlineForm,
-  ITEM_ROW_CLASS,
+  ItemFields,
   RowActions,
   useDeleteItem,
 } from "@/components/features/admin/display/ItemRow"
-import { GroupField } from "@/components/features/admin/missions/workstreams/GroupField"
+import {
+  GroupedItemFields,
+  GroupHeading,
+} from "@/components/features/admin/missions/workstreams/GroupedItemFields"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { Badge } from "@/components/ui/badge"
-import { Checkbox } from "@/components/ui/checkbox"
-import { FormField } from "@/components/ui/form-field"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
-import { formatDateOnly } from "@/lib/date-time"
 import type { WorkstreamId } from "@/lib/ids"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
 import { taskProgress } from "@/lib/missions/workstreams"
 import { safeExternalUrl } from "@/lib/url"
-import { cn } from "@/lib/utils"
 import {
   addTaskAction,
   deleteTaskAction,
@@ -51,23 +51,21 @@ interface Props {
 export function WorkstreamTasksBlock({ workstreamId, groups, taskGroups }: Props) {
   return (
     <div className="flex flex-col gap-3">
-      {taskGroups.map(({ group, items }) => (
-        <div key={group ?? ""} className="flex flex-col gap-1">
-          {group === null ? null : (
-            <h4 className="flex items-baseline gap-2 text-sm font-medium">
-              {group}
-              <span className="text-xs font-normal text-muted-foreground tabular-nums">
-                {taskProgressLabel(taskProgress(items))}
-              </span>
-            </h4>
-          )}
-          <ul className="flex flex-col gap-1">
-            {items.map((task) => (
-              <TaskRow key={task.id} task={task} groups={groups} />
-            ))}
-          </ul>
-        </div>
-      ))}
+      {taskGroups.length > 0 ? (
+        // Une seule liste, titres compris : une ligne qui change de groupe reste montée, sa saisie avec elle.
+        <ul className="flex flex-col gap-1">
+          {taskGroups.flatMap(({ group, items }) => [
+            group === null ? null : (
+              <GroupHeading
+                key={`group-${group}`}
+                name={group}
+                meta={taskProgressLabel(taskProgress(items))}
+              />
+            ),
+            ...items.map((task) => <TaskRow key={task.id} task={task} groups={groups} />),
+          ])}
+        </ul>
+      ) : null}
       <AddGroupedItemForm
         workstreamId={workstreamId}
         groups={groups}
@@ -75,7 +73,7 @@ export function WorkstreamTasksBlock({ workstreamId, groups, taskGroups }: Props
         initialState={initialTaskFormState}
         copy={{
           ariaLabel: "Nouvelle tâche",
-          placeholder: "Ajouter une tâche, Entrée pour valider",
+          placeholder: "Ajouter une tâche",
           submitLabel: "Ajouter la tâche",
           saved: "Tâche ajoutée",
         }}
@@ -86,73 +84,52 @@ export function WorkstreamTasksBlock({ workstreamId, groups, taskGroups }: Props
 
 function TaskRow({ task, groups }: { task: WorkstreamTaskItem; groups: readonly string[] }) {
   return (
-    <EditableRow
-      className={cn(ITEM_ROW_CLASS, "flex-wrap items-start gap-x-2.5 gap-y-1")}
-      form={(onDone) => <EditTaskForm task={task} groups={groups} onDone={onDone} />}
-    >
+    <EditableRow form={(onDone) => <EditTaskForm task={task} groups={groups} onDone={onDone} />}>
       {(onEdit) => <TaskItem task={task} onEdit={onEdit} />}
     </EditableRow>
   )
 }
 
 function TaskItem({ task, onEdit }: { task: WorkstreamTaskItem; onEdit: () => void }) {
-  const checkboxId = useId()
   const { deleting, remove } = useDeleteItem(() => deleteTaskAction(task.id), "Tâche supprimée")
-  // Coche immédiate, annulée d'elle-même si l'action échoue.
-  const [done, setDone] = useOptimistic(task.doneOn !== null)
-  const [, startToggle] = useTransition()
 
-  const ticketUrl = safeExternalUrl(task.ticketUrl)
-
-  function toggle(next: boolean) {
-    startToggle(async () => {
-      setDone(next)
-      const result = await setTaskDoneAction(task.id, next).catch(() => null)
-      if (!result?.ok) toast.error(TASK_DONE_ERROR_TOASTS[result?.message ?? "unknown_error"])
-    })
+  async function toggle(next: boolean) {
+    const result = await setTaskDoneAction(task.id, next).catch(() => null)
+    if (!result?.ok) toast.error(TASK_DONE_ERROR_TOASTS[result?.message ?? "unknown_error"])
   }
 
   return (
-    <>
-      <Checkbox
-        id={checkboxId}
-        checked={done}
-        className="mt-0.5"
-        onCheckedChange={(checked) => {
-          toggle(checked === true)
-        }}
-      />
-      <label
-        htmlFor={checkboxId}
-        className={cn(
-          "min-w-40 flex-1 cursor-pointer",
-          done && "text-muted-foreground line-through",
-        )}
-      >
-        {task.label}
-      </label>
-      <div className="ml-auto flex shrink-0 items-start gap-2">
-        {task.ticketRef ? (
-          ticketUrl ? (
-            <Badge variant="outline" className="font-mono" asChild>
-              <a href={ticketUrl} target="_blank" rel="noopener noreferrer">
-                {task.ticketRef}
-              </a>
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="font-mono">
-              {task.ticketRef}
-            </Badge>
-          )
-        ) : null}
-        {done && task.doneOn ? (
-          <span className="py-0.5 text-xs text-muted-foreground tabular-nums">
-            {formatDateOnly(task.doneOn)}
-          </span>
-        ) : null}
-        <RowActions subject={task.label} deleting={deleting} onEdit={onEdit} onDelete={remove} />
-      </div>
-    </>
+    <CheckLine
+      label={task.label}
+      checkedOn={task.doneOn}
+      onToggle={toggle}
+      extra={<TicketBadge task={task} />}
+      actions={
+        <RowActions
+          subject={task.label}
+          confirmMessage="Supprimer cette tâche ?"
+          deleting={deleting}
+          onEdit={onEdit}
+          onDelete={remove}
+        />
+      }
+    />
+  )
+}
+
+function TicketBadge({ task }: { task: WorkstreamTaskItem }) {
+  if (!task.ticketRef) return null
+  const ticketUrl = safeExternalUrl(task.ticketUrl)
+  return ticketUrl ? (
+    <Badge variant="outline" className="font-mono" asChild>
+      <a href={ticketUrl} target="_blank" rel="noopener noreferrer">
+        {task.ticketRef}
+      </a>
+    </Badge>
+  ) : (
+    <Badge variant="outline" className="font-mono">
+      {task.ticketRef}
+    </Badge>
   )
 }
 
@@ -180,41 +157,42 @@ function EditTaskForm({
   })
 
   return (
-    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone} className="py-1.5">
-      <FieldInput
-        id={`${formId}-label`}
-        name="label"
-        aria-label="Libellé"
-        defaultValue={task.label}
-        errors={state.errors.label}
-      />
-      <div className="grid gap-2 sm:grid-cols-3">
-        <FieldInput
-          id={`${formId}-ticketRef`}
-          name="ticketRef"
-          aria-label="Référence"
-          placeholder="Référence"
-          defaultValue={task.ticketRef ?? ""}
-          errors={state.errors.ticketRef}
-        />
-        <FieldInput
-          id={`${formId}-ticketUrl`}
-          name="ticketUrl"
-          type="url"
-          aria-label="Lien"
-          placeholder="Lien"
-          defaultValue={task.ticketUrl ?? ""}
-          errors={state.errors.ticketUrl}
-        />
-        <FormField id={`${formId}-group`} errors={state.errors.group}>
-          <GroupField
-            id={`${formId}-group`}
-            name="group"
+    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone}>
+      {(actions) => (
+        <>
+          <GroupedItemFields
+            formId={formId}
+            label={{ "aria-label": "Libellé", defaultValue: task.label }}
             groups={groups}
-            defaultValue={task.group}
+            defaultGroup={task.group}
+            errors={state.errors}
           />
-        </FormField>
-      </div>
+          <ItemFields
+            main={
+              <FieldInput
+                id={`${formId}-ticketUrl`}
+                name="ticketUrl"
+                type="url"
+                aria-label="Lien du ticket"
+                placeholder="Lien du ticket"
+                defaultValue={task.ticketUrl ?? ""}
+                errors={state.errors.ticketUrl}
+              />
+            }
+            side={
+              <FieldInput
+                id={`${formId}-ticketRef`}
+                name="ticketRef"
+                aria-label="Référence"
+                placeholder="Référence"
+                defaultValue={task.ticketRef ?? ""}
+                errors={state.errors.ticketRef}
+              />
+            }
+            actions={actions}
+          />
+        </>
+      )}
     </InlineForm>
   )
 }

@@ -37,6 +37,7 @@ enum ProjectFormat {
 enum ContractStatus {
   FREELANCE
   CDI
+  CDD
   STAGE
   ALTERNANCE
 

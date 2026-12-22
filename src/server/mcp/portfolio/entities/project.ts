@@ -128,7 +128,7 @@ const fieldShape = {
   contractStatus: z
     .enum(ContractStatus)
     .nullable()
-    .describe("Contract of the mission: FREELANCE, CDI, STAGE or ALTERNANCE. null clears it."),
+    .describe("Contract of the mission: FREELANCE, CDI, CDD, STAGE or ALTERNANCE. null clears it."),
   teamSize: z
     .number()
     .int()

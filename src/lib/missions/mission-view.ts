@@ -16,7 +16,7 @@ interface MissionLike {
   readonly startMonth: Date | null
 }
 
-export interface MissionDocumentLike {
+interface MissionDocumentLike {
   readonly companyId: string
   readonly kind: ContractDocumentKind
   readonly reference: string | null
@@ -52,10 +52,7 @@ export function phaseOfDay<T extends PhasePeriod>(phases: readonly T[], today: D
   return phases.find((phase) => dayInPeriod(today, phase)) ?? null
 }
 
-export function referencePhaseOf<T extends PhasePeriod>(
-  phases: readonly T[],
-  today: Date,
-): T | null {
+function referencePhaseOf<T extends PhasePeriod>(phases: readonly T[], today: Date): T | null {
   return (
     phaseOfDay(phases, today) ??
     phases.reduce<T | null>(
@@ -86,7 +83,7 @@ export function dayProgressLabel(consumed: number, sold: number): string {
   return `${formatDayCount(consumed)} / ${formatDayCount(sold)} j`
 }
 
-// L'état de signature d'une pièce : seconde ligne de la colonne Contrat.
+// L'état de signature d'une pièce : seconde ligne de la colonne des phases.
 export function contractSignatureLabel(d: { signedAt: Date | null }): string {
   return d.signedAt === null ? "à signer" : `signé le ${formatDateOnly(d.signedAt)}`
 }
@@ -98,34 +95,6 @@ export function contractDocumentSummary(d: {
   signedAt: Date | null
 }): string {
   return `${contractDocumentLabel(d)} · ${contractSignatureLabel(d)}`
-}
-
-// Le contrat-cadre signé le plus récent du cocontractant d'abord, puis la pièce de la phase.
-export function contractFactLabel(
-  phase: {
-    contractor: { id: string }
-    document: { kind: ContractDocumentKind; reference: string | null } | null
-  } | null,
-  documents: readonly MissionDocumentLike[],
-): string | null {
-  if (phase === null) return null
-  const framework = documents
-    .filter(
-      (d) =>
-        d.companyId === phase.contractor.id && d.kind === "CONTRAT_CADRE" && d.signedAt !== null,
-    )
-    .reduce<MissionDocumentLike | null>(
-      (latest, d) =>
-        latest === null || (d.signedAt?.getTime() ?? 0) > (latest.signedAt?.getTime() ?? 0)
-          ? d
-          : latest,
-      null,
-    )
-  // La pièce de la phase peut être ce contrat-cadre : un même libellé ne se répète pas.
-  const labels = new Set(
-    [framework, phase.document].filter((d) => d !== null).map(contractDocumentLabel),
-  )
-  return labels.size === 0 ? null : [...labels].join(" · ")
 }
 
 export function viaLabel(o: {
@@ -159,8 +128,6 @@ export interface MissionHeaderProps {
   missions: readonly MissionOption[]
   selectedId: OpportunityId
   selectedTitle: string
-  dayPhaseLabel: string | null
-  ongoing: boolean
   via: string | null
 }
 
@@ -185,7 +152,6 @@ export function missionHeaderProps(
     mission: HeaderMission
   },
   hrefOf: (opportunityId: OpportunityId) => Route,
-  today: Date,
 ): MissionHeaderProps {
   return {
     client: page.client,
@@ -197,8 +163,6 @@ export function missionHeaderProps(
     })),
     selectedId: page.mission.id,
     selectedTitle: page.mission.title,
-    dayPhaseLabel: phaseOfDay(page.mission.phases, today)?.label ?? null,
-    ongoing: page.mission.ongoing,
     via: viaLabel(page.mission),
   }
 }

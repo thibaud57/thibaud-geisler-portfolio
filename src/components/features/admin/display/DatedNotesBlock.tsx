@@ -1,23 +1,25 @@
 "use client"
 
 import { useActionState, useId, useState } from "react"
+import { StickyNote } from "lucide-react"
 
 import {
   EditableRow,
   InlineForm,
-  ITEM_ROW_CLASS,
+  ItemAddForm,
+  ItemDate,
+  ItemFields,
+  ItemLine,
+  ItemTextField,
   RowActions,
   useDeleteItem,
 } from "@/components/features/admin/display/ItemRow"
 import { DateField } from "@/components/features/admin/form/DateField"
-import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { MarkdownContent } from "@/components/markdown/MarkdownContent"
-import { Button } from "@/components/ui/button"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { dateOnlyToLocal, formatDateOnly, localToday } from "@/lib/date-time"
 import { INITIAL_FORM_STATE, type DeleteState } from "@/lib/form-state"
-import { cn } from "@/lib/utils"
 import type { NoteFormState } from "@/server/actions/_support/note-form-state"
 
 const NOTE_GONE_TOAST = "Cette note a été supprimée"
@@ -80,7 +82,6 @@ function NoteRow<TParentGone extends string>({
 }: { note: DatedNote } & NoteActions<TParentGone>) {
   return (
     <EditableRow
-      className={cn(ITEM_ROW_CLASS, "items-start gap-3")}
       form={(onDone) => <EditNoteForm note={note} action={updateAction(note.id)} onDone={onDone} />}
     >
       {(onEdit) => <NoteItem note={note} deleteAction={deleteAction} onEdit={onEdit} />}
@@ -100,18 +101,21 @@ function NoteItem({
   const { deleting, remove } = useDeleteItem(() => deleteAction(note.id), "Note supprimée")
 
   return (
-    <>
-      <span className="w-20 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
-        {formatDateOnly(note.date)}
-      </span>
-      <MarkdownContent markdown={note.text} variant="admin" className="min-w-0 flex-1" />
-      <RowActions
-        subject={`la note du ${formatDateOnly(note.date)}`}
-        deleting={deleting}
-        onEdit={onEdit}
-        onDelete={remove}
-      />
-    </>
+    <ItemLine
+      leading={<StickyNote aria-hidden className="size-4 text-muted-foreground" />}
+      end={<ItemDate date={note.date} />}
+      actions={
+        <RowActions
+          subject={`la note du ${formatDateOnly(note.date)}`}
+          confirmMessage="Supprimer cette note ?"
+          deleting={deleting}
+          onEdit={onEdit}
+          onDelete={remove}
+        />
+      }
+    >
+      <MarkdownContent markdown={note.text} variant="admin" className="min-w-0" />
+    </ItemLine>
   )
 }
 
@@ -137,27 +141,33 @@ function EditNoteForm<TParentGone extends string>({
   })
 
   return (
-    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone} className="py-1.5">
-      <div className="grid gap-2 sm:grid-cols-3">
-        <DateField
-          id={`${formId}-date`}
-          name="date"
-          aria-label="Date"
-          value={date}
-          onChange={setDate}
-          required
-          errors={state.errors.date}
+    <InlineForm onSubmit={handleSubmit} pending={pending} onCancel={onDone}>
+      {(actions) => (
+        <ItemFields
+          main={
+            <ItemTextField
+              multiline
+              id={`${formId}-text`}
+              name="text"
+              aria-label="Note"
+              defaultValue={note.text}
+              errors={state.errors.text}
+            />
+          }
+          side={
+            <DateField
+              id={`${formId}-date`}
+              name="date"
+              aria-label="Date"
+              value={date}
+              onChange={setDate}
+              required
+              errors={state.errors.date}
+            />
+          }
+          actions={actions}
         />
-        <div className="sm:col-span-2">
-          <TextareaField
-            id={`${formId}-text`}
-            name="text"
-            aria-label="Note"
-            defaultValue={note.text}
-            errors={state.errors.text}
-          />
-        </div>
-      </div>
+      )}
     </InlineForm>
   )
 }
@@ -186,33 +196,37 @@ function AddNoteForm<TParentGone extends string>({
   })
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2">
-      <TextareaField
-        id={`${formId}-text`}
-        name="text"
-        aria-label="Nouvelle note"
-        value={text}
-        onChange={(event) => {
-          setText(event.target.value)
-        }}
-        placeholder="Ajouter une note…"
-        errors={state.errors.text}
-      />
-      <div className="flex items-start justify-between gap-2">
-        <DateField
-          id={`${formId}-date`}
-          name="date"
-          aria-label="Date"
-          value={date}
-          onChange={setDate}
-          required
-          errors={state.errors.date}
-          className="w-40"
+    <ItemAddForm onSubmit={handleSubmit} pending={pending} submitLabel="Ajouter la note">
+      {(action) => (
+        <ItemFields
+          main={
+            <ItemTextField
+              multiline
+              id={`${formId}-text`}
+              name="text"
+              aria-label="Nouvelle note"
+              value={text}
+              onChange={(event) => {
+                setText(event.target.value)
+              }}
+              placeholder="Ajouter une note"
+              errors={state.errors.text}
+            />
+          }
+          side={
+            <DateField
+              id={`${formId}-date`}
+              name="date"
+              aria-label="Date"
+              value={date}
+              onChange={setDate}
+              required
+              errors={state.errors.date}
+            />
+          }
+          actions={action}
         />
-        <Button type="submit" size="sm" disabled={pending}>
-          Ajouter
-        </Button>
-      </div>
-    </form>
+      )}
+    </ItemAddForm>
   )
 }

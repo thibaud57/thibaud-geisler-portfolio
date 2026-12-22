@@ -109,6 +109,7 @@
       "contractStatus": {
         "FREELANCE": "Freelance",
         "CDI": "CDI",
+        "CDD": "CDD",
         "STAGE": "Stage",
         "ALTERNANCE": "Alternance"
       },

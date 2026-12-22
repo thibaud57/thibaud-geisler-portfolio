@@ -2,9 +2,8 @@
 
 import { useActionState, useId, useState } from "react"
 
-import { FieldInput } from "@/components/features/admin/form/FieldInput"
-import { GroupField } from "@/components/features/admin/missions/workstreams/GroupField"
-import { FormField } from "@/components/ui/form-field"
+import { ItemAddForm } from "@/components/features/admin/display/ItemRow"
+import { GroupedItemFields } from "@/components/features/admin/missions/workstreams/GroupedItemFields"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { WORKSTREAM_GONE_TOAST } from "@/lib/admin/toasts"
@@ -23,7 +22,7 @@ interface AddGroupedItemFormProps<TState extends AddGroupedItemState> {
   copy: { ariaLabel: string; placeholder: string; submitLabel: string; saved: string }
 }
 
-// Ajout d'une tâche ou d'un livrable : un libellé et un groupe, Entrée valide.
+// Ajout d'une tâche ou d'un livrable : un libellé et un groupe.
 export function AddGroupedItemForm<TState extends AddGroupedItemState>({
   workstreamId,
   groups,
@@ -49,26 +48,23 @@ export function AddGroupedItemForm<TState extends AddGroupedItemState>({
   })
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-2 sm:grid-cols-2">
-      <FieldInput
-        id={`${formId}-label`}
-        name="label"
-        aria-label={copy.ariaLabel}
-        value={label}
-        onChange={(event) => {
-          setLabel(event.target.value)
-        }}
-        placeholder={copy.placeholder}
-        autoComplete="off"
-        errors={state.errors.label}
-      />
-      <FormField id={`${formId}-group`} errors={state.errors.group}>
-        <GroupField id={`${formId}-group`} name="group" groups={groups} />
-      </FormField>
-      {/* Deux champs texte : sans bouton d'envoi, Entrée ne soumettrait pas le formulaire. */}
-      <button type="submit" tabIndex={-1} className="sr-only" disabled={pending}>
-        {copy.submitLabel}
-      </button>
-    </form>
+    <ItemAddForm onSubmit={handleSubmit} pending={pending} submitLabel={copy.submitLabel}>
+      {(action) => (
+        <GroupedItemFields
+          formId={formId}
+          label={{
+            "aria-label": copy.ariaLabel,
+            placeholder: copy.placeholder,
+            value: label,
+            onChange: (event) => {
+              setLabel(event.target.value)
+            },
+          }}
+          groups={groups}
+          errors={state.errors}
+          actions={action}
+        />
+      )}
+    </ItemAddForm>
   )
 }

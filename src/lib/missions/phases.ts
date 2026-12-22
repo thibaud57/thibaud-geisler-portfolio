@@ -1,6 +1,7 @@
 import { CalendarClock, CircleCheck, CirclePlay, PenLine } from "lucide-react"
 
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export type PhaseStatus = "A_SIGNER" | "A_VENIR" | "EN_COURS" | "TERMINEE"
 
@@ -11,12 +12,12 @@ export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
   TERMINEE: "Terminée",
 }
 
-export const PHASE_STATUS_ICONS: Record<PhaseStatus, IconComponent | null> = {
-  A_SIGNER: PenLine,
-  A_VENIR: CalendarClock,
-  EN_COURS: CirclePlay,
-  TERMINEE: CircleCheck,
-}
+export const PHASE_STATUS_ICONS: Record<PhaseStatus, IconComponent | null> = tintedIcons({
+  A_SIGNER: [PenLine, "warning"],
+  A_VENIR: [CalendarClock, "muted"],
+  EN_COURS: [CirclePlay, "info"],
+  TERMINEE: [CircleCheck, "success"],
+})
 
 // Un même mot pour la colonne, la vue détail et le formulaire.
 export const PHASE_FIELD_LABELS = {
@@ -32,8 +33,7 @@ export const PHASE_FIELD_LABELS = {
   remainingDays: "Reste à consommer",
   amount: "Montant",
   soldAmount: "Montant vendu",
-  contract: "Contrat",
-  document: "Pièce",
+  document: "Pièce contractuelle",
   status: "Statut",
 } as const
 
@@ -49,6 +49,21 @@ export function phaseAmount(phase: { dailyRate: number; soldDays: number }): num
 
 export function consumedDays(reports: readonly { workedDays: number }[]): number {
   return reports.reduce((total, report) => total + report.workedDays, 0)
+}
+
+// Facturé à ce jour : les jours des CRA envoyés au TJM de leur phase, un brouillon ne se facture pas
+// encore. `null` tant qu'aucun CRA n'est envoyé.
+export function billedAmount(
+  phases: readonly { id: string; dailyRate: number }[],
+  reports: readonly { phaseId: string; workedDays: number; sentAt: Date | null }[],
+): number | null {
+  const sent = reports.filter((report) => report.sentAt !== null)
+  if (sent.length === 0) return null
+  return phases.reduce(
+    (total, { id, dailyRate }) =>
+      total + dailyRate * consumedDays(sent.filter((report) => report.phaseId === id)),
+    0,
+  )
 }
 
 // Une phase sans pièce signée reste à signer, même échue : sa période n'engage personne.

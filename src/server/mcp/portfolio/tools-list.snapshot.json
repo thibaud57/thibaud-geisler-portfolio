@@ -528,6 +528,7 @@
                       "enum": [
                         "FREELANCE",
                         "CDI",
+                        "CDD",
                         "STAGE",
                         "ALTERNANCE"
                       ]
@@ -536,7 +537,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Contract of the mission: FREELANCE, CDI, STAGE or ALTERNANCE. null clears it."
+                  "description": "Contract of the mission: FREELANCE, CDI, CDD, STAGE or ALTERNANCE. null clears it."
                 },
                 "teamSize": {
                   "default": null,
@@ -895,6 +896,7 @@
                       "enum": [
                         "FREELANCE",
                         "CDI",
+                        "CDD",
                         "STAGE",
                         "ALTERNANCE"
                       ]
@@ -903,7 +905,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Contract of the mission: FREELANCE, CDI, STAGE or ALTERNANCE. null clears it."
+                  "description": "Contract of the mission: FREELANCE, CDI, CDD, STAGE or ALTERNANCE. null clears it."
                 },
                 "teamSize": {
                   "anyOf": [

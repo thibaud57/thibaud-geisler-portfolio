@@ -9,9 +9,9 @@ import { DeleteAssetDialog } from "@/components/features/admin/assets/DeleteAsse
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
+import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { SearchInput } from "@/components/features/admin/table/SearchInput"
 import { Card, CardContent } from "@/components/ui/card"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
 import type { Facet } from "@/lib/admin/facets"
@@ -119,21 +119,23 @@ export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchInput
-          value={search}
-          onChange={setSearch}
-          placeholder="Rechercher un fichier ou un dossier"
-        />
-        <FacetFilter
-          groups={facetGroups}
-          selected={facetSelections}
-          onToggle={toggleFacet}
-          onReset={resetFacets}
-          open={filterOpen}
-          onOpenChange={setFilterOpen}
-        />
-      </div>
+      <ListToolbar
+        search={{
+          value: search,
+          onChange: setSearch,
+          placeholder: "Rechercher un fichier ou un dossier",
+        }}
+        filters={
+          <FacetFilter
+            groups={facetGroups}
+            selected={facetSelections}
+            onToggle={toggleFacet}
+            onReset={resetFacets}
+            open={filterOpen}
+            onOpenChange={setFilterOpen}
+          />
+        }
+      />
 
       {filteredAssets.length === 0 ? (
         <EmptyState

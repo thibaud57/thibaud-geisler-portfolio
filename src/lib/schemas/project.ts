@@ -81,7 +81,7 @@ export const projectSchema = z.object({
   workMode: z.enum(WorkMode, { error: "Le mode de travail est requis" }),
   contractStatus: z
     .union([z.enum(ContractStatus), z.literal(NONE_VALUE), z.literal("")], {
-      error: "Statut de contrat inconnu",
+      error: "Contrat inconnu",
     })
     .transform((value) => nullifyNoneValue(value, NONE_VALUE)),
   teamSize: z.preprocess(emptyToNull, z.coerce.number().int().min(1).nullable()),

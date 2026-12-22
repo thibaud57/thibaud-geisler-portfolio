@@ -1,11 +1,12 @@
 "use client"
 
 import { useId, useState, useTransition } from "react"
-import { X } from "lucide-react"
+import { Link as LinkIcon, X } from "lucide-react"
 import { toast } from "sonner"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { enumBadge } from "@/components/features/admin/display/badges"
+import { ItemLine } from "@/components/features/admin/display/ItemRow"
 import { ComboboxPopover } from "@/components/features/admin/form/ComboboxPopover"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
 import { CommandGroup, CommandItem } from "@/components/ui/command"
@@ -61,28 +62,32 @@ export function WorkstreamLinksBlock({ workstreamId, links, candidates, onOpen }
       {links.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {links.map((linked) => (
-            <li key={linked.id} className="flex min-w-0 items-center gap-2">
+            <ItemLine
+              key={linked.id}
+              leading={<LinkIcon aria-hidden className="size-4 text-muted-foreground" />}
+              end={enumBadge(linked.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS)}
+              actions={
+                <RowActionButton
+                  aria-label={`Retirer le lien avec ${linked.title}`}
+                  disabled={pending}
+                  onClick={() => {
+                    unlink(linked.id)
+                  }}
+                >
+                  <X className="size-4" />
+                </RowActionButton>
+              }
+            >
               <button
                 type="button"
-                className="min-w-0 truncate text-left font-medium underline-offset-4 hover:underline"
+                className="text-left underline-offset-4 hover:underline"
                 onClick={() => {
                   onOpen(linked.id)
                 }}
               >
                 {linked.title}
               </button>
-              {enumBadge(linked.status, WORKSTREAM_STATUS_LABELS, WORKSTREAM_STATUS_ICONS)}
-              <RowActionButton
-                aria-label={`Retirer le lien avec ${linked.title}`}
-                className="ml-auto"
-                disabled={pending}
-                onClick={() => {
-                  unlink(linked.id)
-                }}
-              >
-                <X className="size-4" />
-              </RowActionButton>
-            </li>
+            </ItemLine>
           ))}
         </ul>
       ) : null}

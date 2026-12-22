@@ -123,14 +123,28 @@ système, puis refait entièrement.
 Décisions prises que la maquette ne montre pas, et écrans qu'elle n'a pas. À reporter quand le
 propriétaire le demande ; chaque ligne part une fois faite.
 
-- **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ; suivi des
-  missions de l'accueil (`isHome`), réservé par un `EmptyNote`, avec la feature Missions
-  (Feature 5) ; chatbot public (Feature 11), sur les composants de chat du système.
+- **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ;
+  chatbot public (Feature 11), sur les composants de chat du système.
 - **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn, Dev) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
 
 ## Journal
+
+- **Décisions du suivi des missions (envoyé le 2026-12-22)** : système et maquette, à la demande du
+  propriétaire, avec leur code (sub-projects 03 à 06 et 12 de `domaine-freelance-missions`).
+  - **Système** (version 42) : miroirs `ItemRow` (ligne commune, ajout et modification en place, coche,
+    confirmation), `DatedNotesBlock`, `CompanyPageHeader`, `FactCard`, `OptionsPopover` à 32 px,
+    `RunGlyph` ; nouveaux `ListToolbar` et `CardHeading` ; `DateField` sans place réservée à un libellé
+    absent ; glyphe `sticky-note` ; bundle recompilé.
+  - **Maquette** (version 31) : accueil, page Mission, chantiers (table, board, vue détail), CRA, fiche et
+    journal d'une expérience, teinte des glyphes d'état ; détail dans son `github.md`. `_ds_src/`
+    recompilé (278 exports, les 160 composants employés présents).
+  - **Contrôle** : cartes du système comparées avant et après, seules changent celles des composants
+    touchés ou qui les affichent ; écrans de la maquette capturés à 1440 et 390 px, modification en place
+    et confirmation pilotées ; seule erreur console, `DCLogic is not defined`, déjà présente avant.
+  - **Envoi** : fichiers distants vérifiés identiques à la copie d'avant, relus après identiques à la
+    copie locale.
 
 - **Section Technique du journal (envoyé le 2026-12-22)** : maquette seule, à la demande du
   propriétaire, pour le sub-project `domaine-freelance-missions/12`. Section « 🛠️ Technique » du journal

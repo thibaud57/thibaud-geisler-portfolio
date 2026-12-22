@@ -103,6 +103,18 @@ describe("updateOpenPoint", () => {
     ).toEqual(new Date("2027-01-04"))
   })
 
+  it("rewrites the resolution of a resolved point without moving its day", async () => {
+    const { id } = await seedOpenPoint()
+    await resolveOpenPoint(id, { resolution: null }, new Date("2027-01-10"))
+
+    await updateOpenPoint(id, { resolution: "Accès ouvert par Globex" }, today)
+
+    expect(await prisma.workstreamOpenPoint.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      resolvedOn: new Date("2027-01-10"),
+      resolution: "Accès ouvert par Globex",
+    })
+  })
+
   it("refuses an opening day in the future", async () => {
     const { id } = await seedOpenPoint()
 
@@ -170,6 +182,17 @@ describe("resolveOpenPoint and reopenOpenPoint", () => {
       resolvedOn: today,
       resolution: "Retour définitif",
     })
+  })
+
+  it("keeps the resolution of an already resolved point when none is given", async () => {
+    const { id } = await seedOpenPoint()
+    await resolveOpenPoint(id, { resolution: "Premier retour" }, today)
+
+    await resolveOpenPoint(id, {}, today)
+
+    expect((await prisma.workstreamOpenPoint.findUniqueOrThrow({ where: { id } })).resolution).toBe(
+      "Premier retour",
+    )
   })
 
   it("refuses a missing point", async () => {

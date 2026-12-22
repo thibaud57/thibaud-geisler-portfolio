@@ -30,6 +30,7 @@ import type {
 import { LinkedinIcon, type IconComponent } from "@/lib/icons"
 import { JOB_ROLE_LABELS } from "@/lib/crm/job-roles"
 import { PERSON_SECTION_TITLES, personDisplayName } from "@/lib/crm/persons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const LEAD_ORIGIN_LABELS: Record<LeadOrigin, string> = {
   INBOUND: "Inbound",
@@ -50,14 +51,14 @@ export const LEAD_STATUS_LABELS: Record<LeadStatus, string> = {
   STAND_BY: "Stand-by",
 }
 
-export const LEAD_STATUS_ICONS: Record<LeadStatus, IconComponent | null> = {
-  NOUVEAU: Sparkles,
-  SUSPECT: Search,
-  DISCUSSION: MessagesSquare,
-  HORS_ICP: Ban,
-  PERDU: CircleX,
-  STAND_BY: CirclePause,
-}
+export const LEAD_STATUS_ICONS: Record<LeadStatus, IconComponent | null> = tintedIcons({
+  NOUVEAU: [Sparkles, "muted"],
+  SUSPECT: [Search, "warning"],
+  DISCUSSION: [MessagesSquare, "info"],
+  HORS_ICP: [Ban, "destructive"],
+  PERDU: [CircleX, "destructive"],
+  STAND_BY: [CirclePause, "warning"],
+})
 
 export const LEAD_INTEREST_LABELS: Record<LeadInterest, string> = {
   HOT: "Hot",

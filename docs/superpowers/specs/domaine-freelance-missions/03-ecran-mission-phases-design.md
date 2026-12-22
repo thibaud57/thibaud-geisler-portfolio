@@ -64,7 +64,7 @@ Exclut :
 - **À créer** : `src/app/admin/(protected)/missions/[companyId]/page.tsx` (page Mission d'un client)
 - **À créer** : `src/app/admin/(protected)/missions/[companyId]/loading.tsx` (réexport du `loading.tsx` de `(protected)/`, comme les autres sections)
 - **À créer** : `src/server/missions/mission-page.ts` (`loadMissionPage` : client, missions, mission choisie, partagé par les pages Mission et CRA)
-- **À créer** : `src/components/features/admin/missions/MissionHeader.tsx` (logo, nom du client en `h1`, sélecteur ou titre de la mission, phase du jour, badge via ESN)
+- **À créer** : `src/components/features/admin/missions/MissionHeader.tsx` (logo, nom du client en `h1`, badge via ESN, sélecteur ou titre de la mission)
 - **À créer** : `src/components/features/admin/missions/MissionSelect.tsx` (sélecteur de mission, navigue vers le `href` de l'option choisie)
 - **À créer** : `src/components/features/admin/missions/MissionFacts.tsx` (cards de faits)
 - **À créer** : `src/components/features/admin/missions/PhasesCard.tsx` (tableau, détail, formulaire, suppression)
@@ -76,6 +76,8 @@ Exclut :
 - **À créer** : `src/components/features/admin/missions/DeletePhaseDialog.tsx`
 - **À créer** : `src/components/features/admin/missions/DeleteContractDocumentDialog.tsx`
 - **À créer** : `src/components/features/admin/detail/TableCard.tsx` (cadre partagé d'une card à tableau, repris par les chantiers au 04 et les CRA au 05)
+- **À créer** : `src/components/features/admin/detail/CardHeading.tsx` (en-tête commun d'une card : titre, description, action, barre d'outils)
+- **À créer** : `src/components/features/admin/missions/phase-columns.tsx` (colonnes de lecture d'une phase, reprises par la fiche d'une expérience au 12)
 - **À créer** : `src/components/features/admin/form/FileDropZone.tsx` (zone de dépôt extraite d'`AssetUploadDialog`)
 - **À créer** : `src/lib/missions/mission-view.ts` (sélection, valeurs d'affichage et props de `MissionHeader`, pures)
 - **À créer** : `src/lib/missions/mission-view.test.ts`
@@ -125,38 +127,38 @@ Exclut :
   - `adminPageTitleOf` rend « Suivi mission » sous `/admin/missions`.
 - **En-tête** (`MissionHeader`, props construites par `missionHeaderProps` de `mission-view.ts`) :
   - à gauche : `CompanyLogoTile` `lg`, le nom du client en `h1` (seul titre de la page), puis le titre de l'opportunité ; il devient `MissionSelect` (`Select`) seulement si le client a plus d'une mission, chaque option portant « en cours » ou l'année de fin de sa dernière phase (« sans phase » à défaut) ;
-  - chaque `MissionOption` porte son `href`, calculé par la page et non par `MissionSelect`. La page Mission passe `missionPagePath(clientId, id)`, la page CRA du 05 `missionReportsPath(clientId, id)` : changer de mission garde l'onglet courant. `missionHeaderProps(page, hrefOf, today)` reçoit cette fonction `hrefOf(opportunityId)` ;
-  - à droite : `StatusDot` `success` et le libellé de la phase qui couvre aujourd'hui quand la mission est en cours ;
-  - puis le badge `secondary` « via `<intermédiaire>` » quand l'opportunité a un client et un intermédiaire, rien sinon (arbitrage « Badge via ESN ») : sans client, l'intermédiaire est lui-même le client de la mission et porte la page.
-- **Cards de faits** (`MissionFacts`, maquette `mission.facts`) : quatre cards `size="sm"`, une valeur absente rendue par `EmptyValue`.
-  - **Rôle** : `role` de l'opportunité.
-  - **TJM** : celui de la phase qui couvre aujourd'hui, à défaut de la dernière phase, à défaut de l'opportunité, en « 600 € / jour HT ».
-  - **Rythme** : les lignes de `rhythmLines` (`StackedLines`), puis le mode de travail (`WORK_MODE_LABELS`).
-  - **Contrat** : pour la phase du jour, à défaut la dernière phase, le contrat-cadre signé le plus récent de son cocontractant (`contractor.id`) s'il existe, puis la pièce de la phase, au format de `contractDocumentLabel`.
+  - chaque `MissionOption` porte son `href`, calculé par la page et non par `MissionSelect`. La page Mission passe `missionPagePath(clientId, id)`, la page CRA du 05 `missionReportsPath(clientId, id)` : changer de mission garde l'onglet courant. `missionHeaderProps(page, hrefOf)` reçoit cette fonction `hrefOf(opportunityId)` ;
+  - le badge `secondary` « via `<intermédiaire>` » suit le nom quand l'opportunité a un client et un intermédiaire, rien sinon (arbitrage « Badge via ESN ») : sans client, l'intermédiaire est lui-même le client de la mission et porte la page ;
+  - le sous-titre tient sur une ligne tronquée ; aucun libellé de phase ni pastille d'état, la carte Rôle porte la phase en cours.
+- **Cards de faits** (`MissionFacts`, maquette `mission.facts`) : quatre cards `size="sm"`, chacune en une valeur puis sa précision en `text-xs` muted, une valeur absente rendue par `EmptyValue`. Libellés lus dans `OPPORTUNITY_FIELD_LABELS` (Période dans `ENGAGEMENT_FIELD_LABELS`).
+  - **Rôle** : `role` de l'opportunité ; précision : le libellé de la phase qui couvre aujourd'hui, rien hors de toute phase.
+  - **Période** : du début de la première phase à la fin de la dernière, la durée en précision, par le calcul de la fiche d'une expérience (`engagementPeriod`, `engagementPeriodLines`).
+  - **TJM** : celui de la phase qui couvre aujourd'hui, à défaut de la dernière phase, à défaut de l'opportunité, montant seul ; précision : « `<montant>` facturés », les jours des CRA envoyés au TJM de leur phase sur toutes les phases (`billedAmount`), rien tant qu'aucun CRA n'est envoyé.
+  - **Rythme** : « 5 j / semaine », précision « Hybride · 2 j sur site » (`weeklyRhythmLines`, partagée avec la carte de l'accueil et la fiche d'une expérience).
 - **`TableCard`** (cadre partagé, `components/features/admin/detail/`) :
-  - le cadre porte titre, description, bouton d'action à droite, état vide (`EmptyState`) et pagination (`PaginationFooter` au-delà de `DEFAULT_PAGE_SIZE`) ;
-  - son corps, exporté seul sous le nom `CardTable` (repris par la card Chantiers du 04), pose un `Table` de `ui/table` dans `CardContent` sans marge, avec un défilement horizontal ;
+  - le cadre porte titre, description d'une phrase au plus, bouton de création `outline` `sm` à droite (`CardHeading`), état vide (`EmptyState`) et pagination (`PaginationFooter` au-delà de `DEFAULT_PAGE_SIZE`) ;
+  - son corps, exporté seul sous le nom `CardTable` (repris par la card Chantiers du 04), pose un `Table` `table-fixed` de `ui/table` dans `CardContent` sans marge, avec un défilement horizontal ;
   - l'écran fournit les colonnes et les lignes ;
   - une ligne est cliquable et focusable hors de la colonne Actions, comme dans `DataTable`.
 - **Card Phases** :
-  - Phases triées par début croissant.
+  - Phases triées par début croissant ; description « Période, TJM et pièce contractuelle de chaque phase. »
   - Colonnes :
     - **Phase** : le libellé ;
     - **Période** : mono, « début → fin » par `formatDateOnly` ;
     - **TJM** : `formatEuros` ;
-    - **Jours** : « consommés / vendus j », nombres par `formatDayCount` ;
+    - **Jours** : anneau des jours consommés sur vendus, leur compte dans l'infobulle ;
     - **Montant** : `formatEuros` ;
-    - **Contrat** : `StackedCell`, avec la pièce en haut (`contractDocumentLabel` puis « signé le … » ou « à signer ») et le cocontractant dessous ;
+    - **Pièce contractuelle** : `StackedCell`, avec la pièce en haut (`contractDocumentLabel`) et son état de signature dessous ;
     - **Statut** : `EnumBadge` avec `PHASE_STATUS_ICONS` ;
     - **Actions** : `EditRowButton`, `DeletePhaseDialog`.
   - Sans colonnes Chantiers (rattachés à la mission, spec 02) ni Factures (Feature 6). La description de la card ne cite plus les chantiers.
 - **Vue détail d'une phase** (`buildPhaseDetail`, `useRowDetail` en état local comme les autres cards de fiche) :
   - titre « `<client>` · `<libellé>` », sous-titre « début → fin », badge du statut ;
   - bloc « Phase » : TJM, jours vendus, jours consommés, reste à consommer, montant vendu ;
-  - bloc « Contrat » : cocontractant (`CompanyLink`), pièce, signée le, fichier ouvrable par `buildGuardedAssetUrl` ;
+  - bloc « Pièce contractuelle » : cocontractant (`CompanyLink`), pièce, signée le, fichier ouvrable par `buildGuardedAssetUrl` ;
   - « Modifier » ouvre le formulaire. La ligne « Factures émises » de la maquette attend la Feature 6.
 - **Formulaire de phase** (`PhaseFormDialog`, `FormDialog` + `FormDialogForm`, `useActionState`, `useFormActionSubmit`, `RecordVersionField`) :
-  - Champs : Phase, Cocontractant (`CompanyCombobox` sur toutes les entreprises, `findCompanyOptions`, proposé par `proposedContractorIdOf` : une société de portage peut être cocontractante), Début et Fin (`DateField`), TJM (`NumberField`), Jours vendus (`NumberField` décimal, pas de 0,5), Pièce.
+  - Champs : Phase, Cocontractant (`CompanyCombobox` sur toutes les entreprises, `findCompanyOptions`, proposé par `proposedContractorIdOf` : une société de portage peut être cocontractante), Début et Fin (`DateField`), TJM (`NumberField`), Jours vendus (`NumberField` décimal, pas de 0,5), Pièce contractuelle. « Contrat » est réservé au statut de l'opportunité.
   - **Pièce** : `SingleSelectCombobox` des pièces du cocontractant choisi, chacune avec le glyphe de son type, suivies de « Déposer une nouvelle pièce ». Aucune pièce est admis, la phase reste alors « À signer ».
   - Les pièces proposées viennent de `findContractDocumentOptionsForAdmin()`, ajoutée à `src/server/queries/missions.ts` : toutes les pièces, avec leur entreprise, leurs champs et leur version, chargées par la page et filtrées dans le formulaire par cocontractant. Le volume d'un usage mono-utilisateur le permet et aucune lecture ne passe par une Server Action (`.claude/rules/nextjs/server-actions.md`).
   - Changer de cocontractant vide la pièce choisie.
@@ -177,7 +179,7 @@ Exclut :
   - `has_activity_reports` passe en `denials` : « Des CRA sont rattachés à cette phase » ;
   - la pièce reste, elle appartient au cocontractant.
 - **Card Pièces contractuelles** :
-  - Elle suit la card Chantiers (04) : la page range Faits, Phases, Chantiers, Pièces. Dans un `Card` titré, avec le bouton `outline` « Nouvelle pièce » (`Upload`).
+  - Elle suit la card Chantiers (04) : la page range Faits, Phases, Chantiers, Pièces. Dans un `Card` titré « Pièces contractuelles », description « Contrat-cadre, bons de commande et avenants. », avec le bouton `outline` « Nouvelle pièce » (`Upload`).
   - Elle liste les pièces des entreprises de la mission : client, intermédiaire, cocontractants de ses phases.
   - Une ligne par pièce, au format `RelatedLinkRow` : glyphe du type, `contractDocumentLabel`, méta « entreprise · signée le … ou à signer · phases qui la pointent », fichier ouvrable, actions Modifier et Supprimer.
   - Ordre : `CONTRACT_DOCUMENT_KINDS`, puis la plus récente d'abord.
@@ -206,8 +208,8 @@ Exclut :
 ### Scénario 2 : en-tête et faits d'une mission via une ESN
 **GIVEN** la mission d'Acme proposée par Globex, phase « BDC T1 » en cours à 600 € avec un bon de commande signé de Globex
 **WHEN** l'admin ouvre la page d'Acme
-**THEN** l'en-tête montre Acme, le titre de la mission, « BDC T1 » précédé d'une pastille verte et le badge « via Globex »
-**AND** les faits montrent « 600 € / jour HT » et la pièce de la phase
+**THEN** l'en-tête montre Acme, le badge « via Globex » et le titre de la mission
+**AND** les faits montrent « BDC T1 » sous le rôle, la période de la phase et « 600 € »
 
 ### Scénario 3 : client avec deux missions
 **GIVEN** Acme a une mission terminée en 2025 et une mission en cours
@@ -247,11 +249,13 @@ Exclut :
 ### Unit
 - `src/lib/crm/opportunities.test.ts` (ajouts) :
   - `formatDays` et `formatDayCount` : demi-journée en virgule française, entier sans décimale
+  - `weeklyRhythmLines` : jours par semaine précisés du mode de travail et des jours sur site
+- `src/lib/missions/phases.test.ts` (ajouts) :
+  - `billedAmount` : jours des CRA envoyés au TJM de leur phase, brouillons exclus, rien sans CRA envoyé
 - `src/lib/missions/mission-view.test.ts` :
-  - props de l'en-tête : une option par mission avec son `href` issu de `hrefOf`, « en cours » ou l'année de fin, phase du jour, badge « via »
+  - props de l'en-tête : une option par mission avec son `href` issu de `hrefOf`, « en cours » ou l'année de fin, badge « via »
   - mission par défaut : en cours, la plus récente des deux en cours, la plus récente sans mission en cours
   - phase du jour et TJM affiché (phase du jour, dernière phase, opportunité)
-  - fait Contrat : contrat-cadre signé le plus récent du cocontractant puis pièce de la phase ; dernière phase quand aucune ne couvre aujourd'hui
   - badge « via » : client et intermédiaire, rien en direct, rien quand l'intermédiaire est seul
   - libellé de pièce : type et référence, type seul
   - lignes de la card Pièces : ordre par type puis récence
@@ -274,8 +278,8 @@ Exclut :
 ## Edge cases
 
 - **Nom de client long** : tronqué dans le menu comme tout libellé du rail (largeur fixe du rail, DESIGN § Structure de Page).
-- **Mission sans phase** : tableau vide avec l'état vide de `TableCard` et le bouton « Nouvelle phase » ; faits Rôle et Rythme depuis l'opportunité ; aucune phase affichée dans l'en-tête.
-- **Mission entre deux phases** : en cours selon la spec 01, donc pastille sans libellé de phase.
+- **Mission sans phase** : tableau vide avec l'état vide de `TableCard` et le bouton « Nouvelle phase » ; faits Rôle et Rythme depuis l'opportunité, sans phase sous le rôle ; période depuis `startMonth` et la durée.
+- **Mission entre deux phases** : en cours selon la spec 01, donc carte Rôle sans précision.
 - **Phase modifiée après échec sur la pièce existante** : une pièce modifiée avec succès reste modifiée si la phase est ensuite refusée ; le formulaire le dit par l'erreur de la phase, la pièce à jour se relit à la réouverture.
 - **Contrat-cadre partagé** : modifier sa date depuis une phase le modifie pour toutes les missions de Globex.
 - **`?mission` d'une opportunité d'un autre client** : `notFound()`.

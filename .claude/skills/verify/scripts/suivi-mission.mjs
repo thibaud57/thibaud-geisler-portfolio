@@ -4,7 +4,7 @@
 // Tout porte le préfixe du passage.
 
 import {
-  BASE, dayFromNow, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  BASE, dayFromNow, factTexts, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -21,7 +21,7 @@ const names = {
 const ids = { client: `${prefix}-acme`, esn: `${prefix}-globex`, opportunity: `${prefix}-mission` }
 
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n")
-// Un statut est rendu en capitales par le style : textContent lit le texte du DOM. La colonne Contrat écrit « à signer » en minuscules
+// Un statut est rendu en capitales par le style : textContent lit le texte du DOM. La colonne Pièce contractuelle écrit « à signer » en minuscules
 const IS_TO_SIGN = /À signer/
 const IS_UPCOMING = /À venir/
 
@@ -99,6 +99,17 @@ await play(
       const via = await page.getByText(`via ${names.esn}`, { exact: true }).filter({ visible: true }).count()
       report.check(via === 1, "le menu Suivi mission ouvre la page du client : h1 à son nom, badge « via » son intermédiaire", page.url().replace(BASE, ""))
     }],
+    ["faits", async (report) => {
+      // Quatre cartes, sans la pièce : la phase du jour sous le rôle, rien de facturé sans CRA envoyé
+      const facts = await factTexts(page)
+      const [role, period, rate, rhythm] = facts
+      report.check(
+        facts.length === 4 && role.startsWith("Rôle") && role.includes(names.seedPhase) && period.startsWith("Période") &&
+          rate.startsWith("TJM") && /600\s€/.test(rate) && !rate.includes("facturés") && rhythm.startsWith("Rythme"),
+        "les faits : Rôle avec la phase en cours, Période, TJM sans total facturé, Rythme",
+        facts.join(" / "),
+      )
+    }],
     ["nouvelle phase", async (report) => {
       await openMission()
       await page.getByRole("button", { name: "Nouvelle phase" }).click()
@@ -109,7 +120,7 @@ await play(
       await screens.pickDay(form.locator('button[id$="-endDate"]'), dayFromNow(50))
       await form.getByRole("spinbutton", { name: "TJM", exact: true }).fill("620")
       await form.getByRole("spinbutton", { name: "Jours vendus", exact: true }).fill("20")
-      await screens.choose(form, "Pièce", "Déposer une nouvelle pièce")
+      await screens.choose(form, "Pièce contractuelle", "Déposer une nouvelle pièce")
       await screens.choose(form, "Type", "Bon de commande")
       await form.getByRole("textbox", { name: "Référence", exact: true }).fill(names.reference)
       await form.locator("input[type=file]").setInputFiles({ name: names.file, mimeType: "application/pdf", buffer: PDF })

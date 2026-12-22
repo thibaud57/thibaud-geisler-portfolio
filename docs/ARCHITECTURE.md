@@ -686,7 +686,7 @@ Plancher du socle qualité (80 % lignes et branches, fusion unit + server + inte
 **Hors application**
 
 - **Umami** : instance analytics self-hosted sur Dokploy, service séparé ([ADR-007](adrs/007-analytics-umami.md))
-- **Intégrations** : LinkedIn (publication assistée et prospection, sous réserve des limites de l'API officielle) et Indy (déclarations et export comptable seulement, la comptabilité étant tenue en interne), à étudier selon le besoin réel
+- **Intégrations** : LinkedIn (publication assistée et prospection, sous réserve des limites de l'API officielle) et Indy (import des factures qu'il émet et des déclarations, enregistrées à la main dans l'app d'ici là), à étudier selon le besoin réel
 
 > **Blog** : retiré du périmètre, cf. [ADR-013](adrs/013-blog-stockage.md).
 

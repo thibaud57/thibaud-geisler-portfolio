@@ -11,6 +11,7 @@ import { glyphStatus } from "@/lib/agent-jobs/active-runs"
 import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { cn } from "@/lib/utils"
+import { TONE_TEXT_CLASS } from "@/lib/tone"
 
 interface Props {
   run: { job: CrmJob; status: RunStatus } | null
@@ -26,7 +27,10 @@ export function RunGlyph({ run, size = "sm", decorative = false }: Props) {
   const icon = (
     <Icon
       aria-hidden
-      className={cn(size === "sm" ? "size-3.5" : "size-4", RUN_STATUS_TONES[status])}
+      className={cn(
+        size === "sm" ? "size-3.5" : "size-4",
+        TONE_TEXT_CLASS[RUN_STATUS_TONES[status]],
+      )}
     />
   )
   if (decorative) return icon

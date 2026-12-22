@@ -90,14 +90,14 @@ Exclut :
   - les props de l'en-tête viennent de `missionHeaderProps` avec `hrefOf = (id) => missionReportsPath(clientId, id)` : changer de mission depuis ce sélecteur reste sur l'onglet CRA ;
   - la sous-entrée « CRA » du menu mène à `missionReportsPath(companyId)`, sans `?mission=` : le menu ne connaît pas la mission choisie, comme pour la sous-entrée « Mission ».
 - **Card** (`ActivityReportsCard`, maquette onglet CRA) :
-  - titre « Comptes-rendus d'activité », bouton « Nouveau CRA » ;
-  - description : « Un CRA par mois. Les jours travaillés sont la quantité facturée. », suivie de « Relevés attendus par ce client : `<outils>`. Ils se déclarent dans sa fiche entreprise. » quand le client ou un cocontractant déclare des outils, sinon de « Ce client n'impose aucun outil de relevé : à déclarer dans sa fiche entreprise. » (décision du propriétaire du 2026-12-11, phrase de la maquette) ;
-  - table `CardTable` triée par mois décroissant, avec le pied commun de `CardTable` (sans le total de jours cumulés de la maquette) :
+  - titre « Comptes-rendus d'activité », bouton « Nouveau CRA » (`outline` `sm`) ;
+  - description : « Un CRA par mois, relevés attendus : `<outils>`. » quand le client ou un cocontractant déclare des outils, sinon « Un CRA par mois. » ;
+  - table `CardTable` triée par mois décroissant, regroupée par année (ligne « `<année>` · `<n>` CRA · `<x>` j »), avec le pied commun de `CardTable` :
     - **Mois** (`formatMonthYear`, `font-medium`) ;
     - **Date d'envoi** (mono, ou « Brouillon » `text-muted-foreground`) ;
     - **Jours travaillés** (mono à droite, `formatDays`), même libellé que le formulaire et le détail, là où la maquette écrit « Jours » (décision du propriétaire du 2026-12-12) ;
     - **CRA** : lien « PDF » avec `FileDown` vers la route d'export ;
-    - **Relevés** (en-tête « Relevés », là où la maquette écrit « Relevés de temps » : un relevé de présence n'est pas un relevé de temps) : un lien par relevé déposé (`ExternalLink` comme le fichier d'une pièce contractuelle, nom de l'outil, fichier ouvert dans un onglet par `buildGuardedAssetUrl`), puis, pour un CRA non envoyé, « `<outil>` manquant » au ton `warning` avec `CircleAlert` (`reportToolRows`) ;
+    - **Relevés** (en-tête « Relevés », là où la maquette écrit « Relevés de temps » : un relevé de présence n'est pas un relevé de temps) : un lien par relevé déposé (`ExternalLink` comme le fichier d'une pièce contractuelle, nom de l'outil, fichier ouvert dans un onglet par `buildGuardedAssetUrl`), puis, pour un CRA non envoyé, chaque outil manquant au ton `warning` avec `TriangleAlert`, « manquant » en infobulle et pour les lecteurs d'écran (`reportToolRows`), côte à côte avec les autres ;
     - **Actions** : `EditRowButton`, `DeleteActivityReportDialog`.
   - La colonne « Facture liée » de la maquette attend la Feature 6.
   - Icônes des liens décidées par le propriétaire le 2026-12-11 : `FileDown` pour le PDF, qui se télécharge, `ExternalLink` pour un relevé, qui s'ouvre (la maquette met `external-link` partout).

@@ -2,8 +2,7 @@ import { INITIAL_FORM_STATE, type DeleteState, type FormActionState } from "@/li
 import type { RecordStaleMessage } from "@/lib/record-version"
 import type {
   DeliverableInput,
-  OpenPointInput,
-  OpenPointResolution,
+  OpenPointUpdateInput,
   TaskInput,
 } from "@/lib/schemas/workstream-items"
 
@@ -24,12 +23,7 @@ export type DeliverableFormFields = DeliverableInput & { url: string; reference:
 
 export type DeliverableFormState = FormActionState<DeliverableFormFields, DeliverableFormMessage>
 
-export type OpenPointFormState = FormActionState<OpenPointInput, OpenPointFormMessage>
-
-export type OpenPointResolutionFormState = FormActionState<
-  OpenPointResolution,
-  OpenPointFormMessage
->
+export type OpenPointFormState = FormActionState<OpenPointUpdateInput, OpenPointFormMessage>
 
 export type WorkstreamNoteFormState = NoteFormState<"workstream_not_found">
 
@@ -40,5 +34,4 @@ export type OpenPointChangeState = DeleteState<"open_point_not_found">
 export const initialTaskFormState: TaskFormState = INITIAL_FORM_STATE
 export const initialDeliverableFormState: DeliverableFormState = INITIAL_FORM_STATE
 export const initialOpenPointFormState: OpenPointFormState = INITIAL_FORM_STATE
-export const initialOpenPointResolutionFormState: OpenPointResolutionFormState = INITIAL_FORM_STATE
 export const initialNoteFormState: WorkstreamNoteFormState = INITIAL_FORM_STATE

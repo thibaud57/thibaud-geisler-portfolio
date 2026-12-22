@@ -13,6 +13,7 @@ import type { ReviewMotivation, ReviewStatus } from "@/generated/prisma/client"
 import { recordFromKeys } from "@/lib/record-from-keys"
 import { dateOnlyToLocal, isoDayToDate } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   BONNE: "Bonne",
@@ -20,11 +21,11 @@ export const REVIEW_STATUS_LABELS: Record<ReviewStatus, string> = {
   MAUVAISE: "Mauvaise",
 }
 
-export const REVIEW_STATUS_ICONS: Record<ReviewStatus, IconComponent | null> = {
-  BONNE: ThumbsUp,
-  MOYENNE: Minus,
-  MAUVAISE: ThumbsDown,
-}
+export const REVIEW_STATUS_ICONS: Record<ReviewStatus, IconComponent | null> = tintedIcons({
+  BONNE: [ThumbsUp, "success"],
+  MOYENNE: [Minus, "warning"],
+  MAUVAISE: [ThumbsDown, "destructive"],
+})
 
 export const REVIEW_MOTIVATION_LABELS: Record<ReviewMotivation, string> = {
   HAUTE: "Haute",

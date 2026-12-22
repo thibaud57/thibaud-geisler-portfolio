@@ -9,7 +9,7 @@ import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import sharp from "sharp"
 
 import {
-  BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, dayFromNow, frDate, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, dayFromNow, factTexts, frDate, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -145,7 +145,7 @@ await play(
     }],
     ["création et pré-remplissage", async (report) => {
       await openReports()
-      const description = await page.getByText(/Relevés attendus par ce client/).first().innerText()
+      const description = await page.getByText(/relevés attendus :/).first().innerText()
       report.check(
         description.includes(`${names.toolA} et ${names.toolB}.`),
         "la card CRA annonce les deux outils attendus",
@@ -192,6 +192,8 @@ await play(
       )
       report.check(saved === `${monthKey}-01|12||${prefix}-phase`, "le CRA du mois est enregistré en brouillon sur la phase proposée, 12 jours", saved)
       const row = await rowText()
+      const group = (await page.getByRole("row").filter({ hasText: "1 CRA" }).textContent()) ?? ""
+      report.check(/1 CRA · 12\sj/.test(group), "les CRA sont regroupés par année, avec leur nombre et leurs jours", group)
       report.check(
         row.includes("Brouillon") && row.includes(`${names.toolA} manquant`) && row.includes(`${names.toolB} manquant`),
         "la table montre « Brouillon » et les deux outils « manquant »",
@@ -267,6 +269,19 @@ await play(
       await detail().waitFor()
       const text = await detailText()
       report.check(text.includes("Envoyé le"), "le détail du CRA envoyé dit « Envoyé le … »", text.slice(0, 120))
+    }],
+    ["total facturé", async (report) => {
+      const setSent = (value) => sql(`update freelance."ActivityReport" set "sentAt" = ${value} where id = '${state.id}'`)
+      const rateFact = async () => {
+        await screens.goto(`/admin/missions/${ids.client}`)
+        await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+        return (await factTexts(page)).find((text) => text.startsWith("TJM")) ?? ""
+      }
+      const sent = await rateFact()
+      report.check(/7\s200\s€ facturés/.test(sent), "la carte TJM totalise le facturé d'un CRA envoyé : 12 jours au TJM de la phase", sent)
+      setSent("null")
+      const draft = await rateFact()
+      report.check(!draft.includes("facturés"), "un CRA en brouillon ne compte pas dans le facturé", draft)
     }],
     ["suppression", async (report) => {
       await openReports()
