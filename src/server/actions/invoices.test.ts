@@ -90,6 +90,6 @@ describe("invoice actions", () => {
 
     expect(state).toMatchObject({ ok: false, message: "invoice_not_found" })
     expect(updateInvoice).not.toHaveBeenCalled()
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation")
+    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation", "layout")
   })
 })

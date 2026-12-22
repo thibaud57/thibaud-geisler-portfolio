@@ -3,7 +3,6 @@
 import { History } from "lucide-react"
 import { useRouter } from "next/navigation"
 
-import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { contractBadge } from "@/components/features/admin/display/badges"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { RecordLink } from "@/components/features/admin/display/record-links"
@@ -16,7 +15,7 @@ import {
   enumFacet,
   stackedLinesCell,
 } from "@/components/features/admin/table/table-cells"
-import { TitleCell } from "@/components/features/admin/table/TitleCell"
+import { ClientCell } from "@/components/features/admin/table/ClientCell"
 import type { Facet } from "@/lib/admin/facets"
 import { engagementJournalEditPath, engagementPagePath } from "@/lib/admin/routes"
 import {
@@ -27,7 +26,6 @@ import {
 } from "@/lib/crm/engagements"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
 import { CONTRACT_STATUS_LABELS, CONTRACT_STATUSES } from "@/lib/contract-terms"
-import { viaLabelOf } from "@/lib/missions/mission-view"
 import { MISSION_LINK_LABEL } from "@/lib/missions/missions"
 import type { EngagementRow } from "@/server/queries/engagements"
 
@@ -80,10 +78,10 @@ const COLUMNS: readonly Column<EngagementRow>[] = [
         engagement.journalFields.exitRole,
       ].join(" "),
     cell: (engagement) => (
-      <TitleCell
-        title={engagementSubject(engagement)}
-        subtitle={viaLabelOf(engagement.via)}
-        leading={<CompanyLogoTile logoFilename={engagement.company?.logoFilename ?? null} />}
+      <ClientCell
+        name={engagementSubject(engagement)}
+        logoFilename={engagement.company?.logoFilename ?? null}
+        via={engagement.via}
       />
     ),
   },

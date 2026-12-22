@@ -26,6 +26,7 @@ interface Props extends PickerProps {
   value: Date | undefined
   onChange: (date: Date | undefined) => void
   errors: readonly string[] | undefined
+  help?: string
   action?: ReactNode
 }
 
@@ -36,6 +37,7 @@ export function DateField({
   value,
   onChange,
   errors,
+  help,
   action,
   className,
   ...pickerProps
@@ -43,6 +45,7 @@ export function DateField({
   const picker = (
     <DatePicker
       id={id}
+      help={help}
       value={value}
       onChange={onChange}
       invalid={!!errors?.length}
@@ -52,7 +55,7 @@ export function DateField({
   )
 
   return (
-    <FormField id={id} label={label} errors={errors}>
+    <FormField id={id} label={label} errors={errors} help={help}>
       {action ? (
         <div className="flex flex-col gap-4 sm:flex-row">
           {picker}

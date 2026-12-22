@@ -5,6 +5,7 @@ import { activityReportIdSchema, missionPhaseIdSchema } from "@/lib/ids"
 import { missingTools } from "@/lib/missions/activity-reports"
 import {
   idOf,
+  invoiceOfRank,
   OPTED_OUT_AT,
   prisma,
   resetDatabase,
@@ -16,6 +17,7 @@ import {
   seedContractDocument,
   seedGlobex,
   seedInitech,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -273,6 +275,63 @@ describe("findClientMissionsForAdmin", () => {
         optedOut: false,
       }),
     ])
+  })
+})
+
+describe("invoices of a mission", () => {
+  async function seedMission() {
+    const acme = await seedCompanyId()
+    const globex = await seedGlobex()
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    const phaseId = await seedMissionPhase(opportunityId, globex)
+    const invoice = (data: Partial<Parameters<typeof seedInvoice>[0]>) =>
+      seedInvoice({ opportunityId, phaseId, contractorId: globex, ...data })
+    return { acme, opportunityId, phaseId, invoice }
+  }
+
+  it("reads invoice numbers per phase and the invoice of each report", async () => {
+    const { acme, opportunityId, phaseId, invoice } = await seedMission()
+    await seedActivityReport(opportunityId, phaseId)
+    await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-02-01") })
+    await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-03-01"),
+      sentAt: isoDayToDate("2027-03-31"),
+    })
+    const second = await invoice(invoiceOfRank(2))
+    const first = await invoice(invoiceOfRank(1))
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(only(mission.phases).invoices).toEqual([
+      { id: first, number: "F202701-1" },
+      { id: second, number: "F202702-2" },
+    ])
+    expect(
+      mission.activityReports.map(({ invoice, toInvoice }) => ({ invoice, toInvoice })),
+    ).toEqual([
+      { invoice: null, toInvoice: true },
+      { invoice: { id: second, number: "F202702-2" }, toInvoice: false },
+      { invoice: { id: first, number: "F202701-1" }, toInvoice: false },
+    ])
+  })
+
+  it("sums the invoiced total of a mission", async () => {
+    const { acme, invoice } = await seedMission()
+    await invoice(invoiceOfRank(1))
+    await invoice({ ...invoiceOfRank(2), unit: "HEURE", quantity: 30.25 })
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(mission.billedHtCents).toBe(1429273)
+  })
+
+  it("leaves the invoiced total empty without invoice, even with a sent report", async () => {
+    const { acme, opportunityId, phaseId } = await seedMission()
+    await seedActivityReport(opportunityId, phaseId, { sentAt: isoDayToDate("2027-01-31") })
+
+    const mission = only(await findClientMissionsForAdmin(acme, NOW))
+
+    expect(mission.billedHtCents).toBeNull()
   })
 })
 

@@ -24,6 +24,7 @@ export const ACTIVITY_REPORT_FIELD_LABELS = {
   content: "Contenu",
   pdf: "CRA",
   documents: "Relevés",
+  invoice: "Facture",
 } as const
 
 export function expectedTools<T extends { id: string }>(

@@ -5,13 +5,25 @@ import {
   invoiceOfRank,
   prisma,
   resetDatabase,
+  seedAcceptedOpportunity,
   seedAccountingRate,
+  seedActivityReport,
+  seedClientMission,
+  seedCompanyId,
+  seedInvoice,
   seedInvoicedMission,
+  seedMissionPhase,
+  seedPublisher,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 
-import { findAccountingRatesForAdmin, findInvoicesForAdmin } from "./comptabilite"
+import {
+  findAccountingRatesForAdmin,
+  findBillingDataForAdmin,
+  findInvoiceFormContextForAdmin,
+  findInvoicesForAdmin,
+} from "./comptabilite"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
 
@@ -193,4 +205,118 @@ describe("findAccountingRatesForAdmin", () => {
 
     expect(rates).toEqual([])
   })
+})
+
+// Une mission d'Acme portée par Globex, avec le CRA envoyé de mars 2027.
+async function seedReportedMission() {
+  const { globex, opportunityId } = await seedClientMission()
+  const phaseId = await seedMissionPhase(opportunityId, globex)
+  const reportId = await seedActivityReport(opportunityId, phaseId, {
+    month: isoDayToDate("2027-03-01"),
+    workedDays: 19,
+    sentAt: isoDayToDate("2027-03-31"),
+  })
+  return { globex, opportunityId, phaseId, reportId }
+}
+
+describe("findBillingDataForAdmin", () => {
+  it("lists reports to invoice with their estimated total", async () => {
+    const { globex, opportunityId, phaseId, reportId } = await seedReportedMission()
+    await seedActivityReport(opportunityId, phaseId)
+    await seedInvoice({ opportunityId, phaseId, contractorId: globex })
+    // Le mois en cours, non envoyé, n'est pas encore à facturer.
+    await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-04-01") })
+
+    const { reportsToInvoice } = await findBillingDataForAdmin(new Date("2027-04-02T10:00:00Z"))
+
+    expect(reportsToInvoice).toMatchObject([
+      {
+        id: reportId,
+        opportunityId,
+        month: isoDayToDate("2027-03-01"),
+        workedDays: 19,
+        dailyRate: 600,
+        estimatedHtCents: 1140000,
+        phaseLabel: "BDC T1",
+        contractor: { name: "Globex" },
+        client: { name: "Acme" },
+      },
+    ])
+  })
+})
+
+describe("findBillingDataForAdmin on missions and publisher", () => {
+  it("keeps the report of a finished mission while listing only ongoing missions", async () => {
+    const finished = await seedReportedMission()
+    const initech = await seedCompanyId({ slug: "initech", name: "Initech" })
+    const ongoing = await seedAcceptedOpportunity({ clientId: initech })
+    await seedMissionPhase(ongoing, initech, { endDate: isoDayToDate("2027-06-30") })
+
+    const { reportsToInvoice, ongoingOpportunityIds } = await findBillingDataForAdmin(
+      new Date("2027-04-02T10:00:00Z"),
+    )
+
+    expect([...ongoingOpportunityIds]).toEqual([ongoing])
+    expect(reportsToInvoice.map((report) => report.id)).toEqual([finished.reportId])
+  })
+
+  it("reads the VAT status and the company of the publisher", async () => {
+    await seedPublisher({ vatLiableSince: isoDayToDate("2027-01-01") })
+    const { id: legalEntityId } = await prisma.legalEntity.findFirstOrThrow()
+    const companyId = await seedCompanyId({ legalEntity: { connect: { id: legalEntityId } } })
+
+    const { vatLiable, publisherCompanyId } = await findBillingDataForAdmin(NOW)
+
+    expect({ vatLiable, publisherCompanyId }).toEqual({
+      vatLiable: true,
+      publisherCompanyId: companyId,
+    })
+  })
+})
+
+describe("findInvoiceFormContextForAdmin", () => {
+  it("offers every worked report without invoice to the form", async () => {
+    const { opportunityId, phaseId, reportId } = await seedReportedMission()
+    const running = await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-04-01"),
+    })
+    await seedActivityReport(opportunityId, phaseId, {
+      month: isoDayToDate("2027-02-01"),
+      workedDays: 0,
+    })
+
+    const { reports } = await findInvoiceFormContextForAdmin(new Date("2027-04-02T10:00:00Z"))
+
+    expect(reports.map((report) => report.id)).toEqual([running, reportId])
+  })
+
+  it("offers no report when all are invoiced", async () => {
+    const { globex, opportunityId, phaseId } = await seedReportedMission()
+    await seedInvoice({
+      opportunityId,
+      phaseId,
+      contractorId: globex,
+      month: isoDayToDate("2027-03-01"),
+      number: "F202703-1",
+      issuedOn: isoDayToDate("2027-03-31"),
+    })
+
+    const { reports } = await findInvoiceFormContextForAdmin(NOW)
+
+    expect(reports).toEqual([])
+  })
+
+  it.each([
+    { vatLiableSince: isoDayToDate("2027-01-01"), expected: 2000 },
+    { vatLiableSince: null, expected: null },
+  ])(
+    "prefills a 20 percent VAT rate only for a liable publisher, since $vatLiableSince",
+    async ({ vatLiableSince, expected }) => {
+      await seedPublisher({ vatLiableSince })
+
+      const { defaultVatRateBp } = await findInvoiceFormContextForAdmin(NOW)
+
+      expect(defaultVatRateBp).toBe(expected)
+    },
+  )
 })

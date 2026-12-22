@@ -1,6 +1,6 @@
 import "server-only"
 import { cacheLife, cacheTag } from "next/cache"
-import { publisherIdSchema, type PublisherId } from "@/lib/ids"
+import { companyIdSchema, publisherIdSchema, type CompanyId, type PublisherId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { RetentionPolicyKey } from "@/lib/schemas/legal-keys"
 
@@ -13,6 +13,23 @@ export async function findPublisherId(): Promise<PublisherId | null> {
     select: { id: true },
   })
   return publisher ? publisherIdSchema.parse(publisher.id) : null
+}
+
+export async function findPublisherCompanyId(): Promise<CompanyId | null> {
+  const company = await prisma.company.findFirst({
+    where: { legalEntity: { slug: PUBLISHER_SLUG } },
+    select: { id: true },
+  })
+  return company ? companyIdSchema.parse(company.id) : null
+}
+
+export async function findPublisherVatLiableSince(): Promise<{
+  vatLiableSince: Date | null
+} | null> {
+  return prisma.publisher.findFirst({
+    where: { legalEntity: { slug: PUBLISHER_SLUG } },
+    select: { vatLiableSince: true },
+  })
 }
 
 export async function getPublisher() {

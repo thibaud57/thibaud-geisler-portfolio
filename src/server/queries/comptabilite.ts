@@ -2,30 +2,45 @@ import "server-only"
 
 import type { InvoiceUnit, Prisma } from "@/generated/prisma/client"
 import { rateAt, rateDateOf, type DatedRate } from "@/lib/comptabilite/accounting-rates"
-import { invoiceAmounts, type InvoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
+import { htCents, invoiceAmounts, type InvoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
 import {
+  invoiceDefaultsFor,
   invoiceDueOn,
   invoiceNumberRank,
   invoiceStatus,
+  isInvoiceOfReport,
+  isReportToInvoice,
   missingInvoiceRanks,
   type InvoiceStatus,
 } from "@/lib/comptabilite/invoices"
 import { zonedToday } from "@/lib/date-time"
 import {
   accountingRateIdSchema,
+  activityReportIdSchema,
   invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   type AccountingRateId,
+  type ActivityReportId,
+  type CompanyId,
   type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
 } from "@/lib/ids"
-import { missionClientOf } from "@/lib/missions/missions"
+import { isVatLiable } from "@/lib/legal/vat-status"
+import {
+  isMissionOngoing,
+  MISSION_OPPORTUNITY_WHERE,
+  missionClientOf,
+} from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
-import { findPublisherId } from "@/server/queries/legal"
+import {
+  findPublisherCompanyId,
+  findPublisherId,
+  findPublisherVatLiableSince,
+} from "@/server/queries/legal"
 
 export interface AdminInvoice {
   readonly id: InvoiceId
@@ -56,6 +71,36 @@ export interface AdminInvoice {
     readonly size: number
   } | null
 }
+
+export interface AdminReportToInvoice {
+  readonly id: ActivityReportId
+  readonly opportunityId: OpportunityId
+  readonly month: Date
+  readonly workedDays: number
+  readonly dailyRate: number
+  readonly estimatedHtCents: number
+  readonly phaseLabel: string
+  readonly contractor: CompanyRef
+  readonly client: CompanyRef | null
+}
+
+export interface BillingData {
+  readonly invoices: AdminInvoice[]
+  readonly missingRanks: number[]
+  readonly reportsToInvoice: AdminReportToInvoice[]
+  readonly ongoingOpportunityIds: ReadonlySet<OpportunityId>
+  readonly today: Date
+  readonly vatLiable: boolean
+  readonly publisherCompanyId: CompanyId | null
+  readonly formContext: InvoiceFormContext
+}
+
+export interface InvoiceFormContext {
+  readonly reports: AdminReportToInvoice[]
+  readonly defaultVatRateBp: number | null
+}
+
+const DEFAULT_VAT_RATE_BP = 2000
 
 export interface AdminAccountingRate extends DatedRate {
   readonly id: AccountingRateId
@@ -181,4 +226,113 @@ export async function findAccountingRatesForAdmin(): Promise<AdminAccountingRate
     id: accountingRateIdSchema.parse(id),
     version: recordVersion([updatedAt]),
   }))
+}
+
+const uninvoicedReportSelect = {
+  id: true,
+  opportunityId: true,
+  month: true,
+  workedDays: true,
+  sentAt: true,
+  phase: { select: { label: true, dailyRate: true, contractor: { select: companyRefSelect } } },
+  opportunity: {
+    select: {
+      client: { select: companyRefSelect },
+      intermediary: { select: companyRefSelect },
+      invoices: { select: { month: true } },
+    },
+  },
+} as const satisfies Prisma.ActivityReportSelect
+
+type ReportRow = Prisma.ActivityReportGetPayload<{ select: typeof uninvoicedReportSelect }>
+
+async function readUninvoicedReports(): Promise<ReportRow[]> {
+  const rows = await prisma.activityReport.findMany({
+    where: { opportunity: MISSION_OPPORTUNITY_WHERE },
+    select: uninvoicedReportSelect,
+    orderBy: [{ month: "desc" }, { id: "desc" }],
+  })
+  return rows.filter(
+    (row) => !row.opportunity.invoices.some((invoice) => isInvoiceOfReport(invoice, row)),
+  )
+}
+
+const toReportToInvoice = (row: ReportRow): AdminReportToInvoice => {
+  const line = invoiceDefaultsFor(row, row.phase)
+  return {
+    id: activityReportIdSchema.parse(row.id),
+    opportunityId: opportunityIdSchema.parse(row.opportunityId),
+    month: row.month,
+    workedDays: row.workedDays,
+    dailyRate: line.dailyRate,
+    estimatedHtCents: htCents(line),
+    phaseLabel: row.phase.label,
+    contractor: row.phase.contractor,
+    client: missionClientOf(row.opportunity),
+  }
+}
+
+async function readOngoingOpportunityIds(today: Date): Promise<ReadonlySet<OpportunityId>> {
+  const missions = await prisma.opportunity.findMany({
+    where: MISSION_OPPORTUNITY_WHERE,
+    select: {
+      id: true,
+      status: true,
+      startMonth: true,
+      durationMonths: true,
+      phases: { select: { startDate: true, endDate: true } },
+    },
+  })
+  return new Set(
+    missions
+      .filter((mission) => isMissionOngoing(mission, today))
+      .map((mission) => opportunityIdSchema.parse(mission.id)),
+  )
+}
+
+const toFormContext = (reports: readonly ReportRow[], vatLiable: boolean): InvoiceFormContext => ({
+  // Sans jour travaillé, il n'y a rien à facturer.
+  reports: reports.filter((report) => report.workedDays > 0).map(toReportToInvoice),
+  defaultVatRateBp: vatLiable ? DEFAULT_VAT_RATE_BP : null,
+})
+
+async function isPublisherVatLiable(today: Date): Promise<boolean> {
+  return isVatLiable(await findPublisherVatLiableSince(), today)
+}
+
+export async function findBillingDataForAdmin(now: Date): Promise<BillingData> {
+  const today = zonedToday(now)
+  const [
+    { invoices, missingRanks },
+    reports,
+    ongoingOpportunityIds,
+    vatLiable,
+    publisherCompanyId,
+  ] = await Promise.all([
+    findInvoicesForAdmin(now),
+    readUninvoicedReports(),
+    readOngoingOpportunityIds(today),
+    isPublisherVatLiable(today),
+    findPublisherCompanyId(),
+  ])
+  return {
+    invoices,
+    missingRanks,
+    reportsToInvoice: reports
+      .filter((report) => isReportToInvoice(report, false, today))
+      .map(toReportToInvoice),
+    ongoingOpportunityIds,
+    today,
+    vatLiable,
+    publisherCompanyId,
+    formContext: toFormContext(reports, vatLiable),
+  }
+}
+
+export async function findInvoiceFormContextForAdmin(now: Date): Promise<InvoiceFormContext> {
+  const [reports, vatLiable] = await Promise.all([
+    readUninvoicedReports(),
+    isPublisherVatLiable(zonedToday(now)),
+  ])
+  return toFormContext(reports, vatLiable)
 }

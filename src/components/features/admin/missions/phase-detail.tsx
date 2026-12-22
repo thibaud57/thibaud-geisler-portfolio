@@ -5,7 +5,7 @@ import { formatDateOnly } from "@/lib/date-time"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatDays } from "@/lib/crm/opportunities"
 import { CONTRACT_DOCUMENT_FIELD_LABELS } from "@/lib/missions/contract-documents"
-import { contractDocumentLabel } from "@/lib/missions/mission-view"
+import { contractDocumentLabel, phasePeriodLabel } from "@/lib/missions/mission-view"
 import {
   PHASE_FIELD_LABELS as LABELS,
   PHASE_STATUS_ICONS,
@@ -23,7 +23,7 @@ export function buildPhaseDetail(
 
   return {
     title: `${clientName} · ${phase.label}`,
-    subtitle: `${formatDateOnly(phase.startDate)} → ${formatDateOnly(phase.endDate)}`,
+    subtitle: phasePeriodLabel(phase),
     badges: [headerBadge(phase.status, PHASE_STATUS_LABELS, PHASE_STATUS_ICONS)],
     sections: [
       {

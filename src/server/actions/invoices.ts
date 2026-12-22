@@ -72,7 +72,7 @@ function mapDomainError(
     case "not_found":
       return failure(values, {}, "invoice_not_found", true)
     case "report_not_found":
-      return onField("activityReportId", "Ce CRA n'existe plus, recharge la page", true)
+      return onField("activityReportId", "Ce CRA n'existe plus, rechargez la page", true)
     case "opportunity_not_accepted":
       return failure(values, {}, "opportunity_not_accepted")
     case "invoice_exists":
@@ -84,7 +84,7 @@ function mapDomainError(
     case "number_month_mismatch":
       return onField("number", "Le numéro doit porter le mois d'émission")
     case "quantity_required":
-      return onField("quantity", "Saisis la quantité dans cette unité")
+      return onField("quantity", "Saisissez la quantité dans cette unité")
     case "vat_base_without_rate":
       return onField("vatBaseCents", VAT_BASE_WITHOUT_RATE_MESSAGE)
     case "vat_base_exceeds_total":
@@ -96,7 +96,7 @@ function mapDomainError(
     case "paid_in_future":
       return onField(
         "paidOn",
-        "Le paiement ne peut pas être futur : saisis sa date réelle ou vide le champ",
+        "Le paiement ne peut pas être futur : saisissez sa date réelle ou videz le champ",
       )
     case "stale":
       return failure(values, {}, "record_stale")
