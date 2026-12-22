@@ -32,6 +32,7 @@ interface Props<S extends string, T extends { id: string }> {
   cardLabel: (item: T) => string
   onMove: (item: T, to: S) => void
   onOpen: (item: T) => void
+  // Occupe la hauteur laissée par l'écran ; sinon le tableau suit son contenu, borné comme une table de liste.
   fillHeight?: true
 }
 
@@ -104,7 +105,9 @@ function BoardCard<T extends { id: string }>({
     >
       <KanbanItemHandle>
         <Card size="sm">
-          <CardContent className="flex flex-col gap-2.5">{children}</CardContent>
+          <CardContent className="flex flex-col gap-2.5 group-data-[size=sm]/card:px-2.5">
+            {children}
+          </CardContent>
         </Card>
       </KanbanItemHandle>
     </KanbanItem>
@@ -149,8 +152,12 @@ export function StatusBoard<S extends string, T extends { id: string }>({
   return (
     // Marge compensée : l'anneau de la colonne cible déborde de 3px, l'overflow le rognerait aux deux bords.
     // `relative` : un texte `sr-only` d'une carte, en position absolue, élargirait sinon toute la page.
+    // `@container` : c'est la place laissée au tableau, menu ouvert ou replié, qui décide si ses colonnes tiennent.
     <div
-      className={cn("relative -mx-1", fillHeight && "min-h-0 flex-1", "overflow-x-auto px-1 py-1")}
+      className={cn(
+        "@container relative -mx-1 overflow-x-auto px-1 py-1",
+        fillHeight && "min-h-0 flex-1",
+      )}
     >
       <Kanban
         value={preview}
@@ -168,9 +175,10 @@ export function StatusBoard<S extends string, T extends { id: string }>({
         accessibility={{ screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS } }}
       >
         <KanbanBoard
+          // Dès 60rem, les colonnes se partagent la place sans jamais déborder ; en dessous, une largeur lisible qui défile.
           className={cn(
-            fillHeight && "h-full",
-            "auto-cols-[minmax(13.5rem,1fr)] grid-flow-col sm:grid-cols-none",
+            "auto-cols-[13.5rem] grid-flow-col gap-2 sm:grid-cols-none @min-[60rem]:auto-cols-[minmax(0,1fr)]",
+            fillHeight ? "h-full" : "max-h-[calc(100svh-(--spacing(64)))]",
           )}
         >
           {columns.map(({ status, label, icon: Icon }) => {
@@ -185,20 +193,15 @@ export function StatusBoard<S extends string, T extends { id: string }>({
                       "ring-2 ring-primary ring-offset-1 ring-offset-background",
                   )}
                 >
-                  <CardHeader className="flex flex-row items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2">
+                  <CardHeader className="flex flex-row items-center justify-between gap-1.5 px-2.5">
+                    <span className="flex min-w-0 items-center gap-1.5">
                       {Icon ? <Icon aria-hidden className="size-4 shrink-0" /> : null}
-                      <span className={cn(LABEL_CLASS, "text-xs whitespace-nowrap")}>{label}</span>
+                      <span className={cn(LABEL_CLASS, "truncate text-xs")}>{label}</span>
                     </span>
                     <Badge variant="outline">{items.length}</Badge>
                   </CardHeader>
                   {/* Les cartes défilent dans leur colonne, le py-1 gardant entier l'anneau de focus de la première et de la dernière. */}
-                  <CardContent
-                    className={cn(
-                      fillHeight && "no-scrollbar min-h-0 flex-1 overflow-y-auto",
-                      "py-1",
-                    )}
-                  >
+                  <CardContent className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-1.5 py-1">
                     <KanbanColumnContent value={status} className="gap-2.5">
                       {items.map((item) => (
                         <BoardCard
