@@ -15,6 +15,7 @@ import { DECLARATION_FIELD_LABELS as LABELS } from "@/lib/comptabilite/declarati
 import { dateOnlyToLocal } from "@/lib/date-time"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
+import { cn } from "@/lib/utils"
 import {
   initialDeclarationFormState,
   type DeclarationFormState,
@@ -53,7 +54,7 @@ interface Props {
   action: (state: DeclarationFormState, formData: FormData) => Promise<DeclarationFormState>
   record: DeclarationRow["record"]
   dueOn: Date | null
-  // Montant saisi propre à la vue, en pleine largeur entre l'échéance et les notes.
+  // Montant saisi propre à la vue, devant l'échéance, qui occupe sinon toute la rangée.
   amountField?: (id: string, errors: Errors) => ReactNode
   onDone: () => void
 }
@@ -93,14 +94,12 @@ export function DeclarationForm({
       onSubmit={handleSubmit}
     >
       <RecordVersionField record={record} />
-      <DayField formId={formId} name="declaredOn" initial={record?.declaredOn} errors={errors} />
-      <DayField formId={formId} name="debitedOn" initial={record?.debitedOn} errors={errors} />
-      <div className="sm:col-span-2">
+      {amountField?.(`${formId}-amount`, errors)}
+      <div className={cn(!amountField && "sm:col-span-2")}>
         <DayField formId={formId} name="dueOn" initial={dueOn} errors={errors} />
       </div>
-      {amountField ? (
-        <div className="sm:col-span-2">{amountField(`${formId}-amount`, errors)}</div>
-      ) : null}
+      <DayField formId={formId} name="declaredOn" initial={record?.declaredOn} errors={errors} />
+      <DayField formId={formId} name="debitedOn" initial={record?.debitedOn} errors={errors} />
       <div className="sm:col-span-2">
         <NotesField
           id={`${formId}-notes`}

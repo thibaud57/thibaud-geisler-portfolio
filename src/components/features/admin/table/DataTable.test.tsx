@@ -42,6 +42,7 @@ const SECTIONS: Sections<Line> = {
   key: (line) => line.client,
   label: (key) => key,
   compare: (a, b) => a.localeCompare(b, "fr"),
+  column: "client",
   meta: (lines) => `${lines.length} lignes`,
   pinned: (line) => line.draft === true,
 }
@@ -110,6 +111,33 @@ describe("DataTable", () => {
       "A-2100",
       "Globex- 1 lignes",
       "A-1300",
+    ])
+  })
+
+  it("orders the sections by the sort of the column they group", async () => {
+    const user = userEvent.setup()
+    const clientColumn: Column<Line> = {
+      key: "client",
+      header: "Client",
+      width: 120,
+      cell: (line) => line.client,
+      sortValue: (line) => line.client,
+    }
+    render(
+      <DataTable
+        {...BASE_PROPS}
+        columns={[...COLUMNS, clientColumn]}
+        rows={buildLines()}
+        sections={SECTIONS}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Client" }))
+    await user.click(screen.getByRole("button", { name: "Client" }))
+
+    expect(bodyRowTexts().filter((text) => text.includes("lignes"))).toEqual([
+      "Globex- 1 lignes",
+      "Acme- 3 lignes",
     ])
   })
 

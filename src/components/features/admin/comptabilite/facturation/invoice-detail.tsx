@@ -57,6 +57,10 @@ function amountRows(invoice: AdminInvoice, publisherCompanyId: CompanyId | null)
       ),
     },
     {
+      label: LABELS.netAfterContributions,
+      value: computed ? formatEuroCents(computed.netAfterContributionsCents) : null,
+    },
+    {
       label: LABELS.taxProvision,
       value:
         computed && appliedRate
@@ -65,12 +69,8 @@ function amountRows(invoice: AdminInvoice, publisherCompanyId: CompanyId | null)
     },
     { label: LABELS.net, value: computed ? formatEuroCents(computed.netCents) : null },
     { label: LABELS.issuedOn, value: formatDateOnly(invoice.issuedOn) },
-    { label: LABELS.paidOn, value: formatDateOnly(invoice.paidOn) },
     { label: LABELS.dueOn, value: formatDateOnly(invoice.dueOn) },
-    {
-      label: LABELS.netAfterContributions,
-      value: computed ? formatEuroCents(computed.netAfterContributionsCents) : null,
-    },
+    { label: LABELS.paidOn, value: formatDateOnly(invoice.paidOn) },
   ]
 }
 

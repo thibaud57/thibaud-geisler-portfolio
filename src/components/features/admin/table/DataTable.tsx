@@ -339,14 +339,14 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     return [...rankedRows, ...leftover]
   }, [isOrderView, facetFilteredRows, orderValue, getRowId, rowOrder])
 
+  // visibleColumns et non columns : un tri sur une colonne masquée entre-temps (ex. Réinitialiser
+  // qui la re-masque) doit retomber sur l'ordre d'affichage plutôt que trier par une valeur invisible.
+  const sortColumn = sort ? visibleColumns.find(({ key }) => key === sort.key) : undefined
+
   const sortedRows = useMemo(() => {
     if (isOrderView) return orderedRows ?? facetFilteredRows
-    if (!sort) return facetFilteredRows
-    // visibleColumns et non columns : un tri sur une colonne masquée entre-temps (ex. Réinitialiser
-    // qui la re-masque) doit retomber sur l'ordre d'affichage plutôt que trier par une valeur invisible.
-    const column = visibleColumns.find((candidate) => candidate.key === sort.key)
-    if (!column?.sortValue) return facetFilteredRows
-    const { sortValue } = column
+    if (!sort || !sortColumn?.sortValue) return facetFilteredRows
+    const { sortValue } = sortColumn
     const direction = sort.direction === "asc" ? 1 : -1
     return [...facetFilteredRows].sort((a, b) => {
       const valueA = sortValue(a)
@@ -358,11 +358,11 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
       if (valueA > valueB) return direction
       return 0
     })
-  }, [isOrderView, orderedRows, sort, facetFilteredRows, visibleColumns])
+  }, [isOrderView, orderedRows, sort, facetFilteredRows, sortColumn])
 
   const sectioned = useMemo(
-    () => (sections ? arrangeSections(sortedRows, sections) : null),
-    [sections, sortedRows],
+    () => (sections ? arrangeSections(sortedRows, sections, sortColumn?.key) : null),
+    [sections, sortedRows, sortColumn],
   )
 
   const {

@@ -6,6 +6,7 @@ import { FilePlus } from "lucide-react"
 import { DeleteInvoiceDialog } from "@/components/features/admin/comptabilite/facturation/DeleteInvoiceDialog"
 import { invoiceColumns } from "@/components/features/admin/comptabilite/facturation/invoice-columns"
 import { buildInvoiceDetail } from "@/components/features/admin/comptabilite/facturation/invoice-detail"
+import type { InvoiceColumnKey } from "@/components/features/admin/comptabilite/facturation/invoice-table-widths"
 import { InvoiceFormDialog } from "@/components/features/admin/comptabilite/facturation/InvoiceFormDialog"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { DataTable } from "@/components/features/admin/table/DataTable"
@@ -80,7 +81,7 @@ function buildFacets(
 function buildSections(
   view: InvoiceView,
   rows: readonly InvoiceTableRow[],
-): Sections<InvoiceTableRow> | undefined {
+): Sections<InvoiceTableRow, InvoiceColumnKey> | undefined {
   const kind = INVOICE_VIEW_SECTIONS[view]
   if (kind === null) return undefined
   return {

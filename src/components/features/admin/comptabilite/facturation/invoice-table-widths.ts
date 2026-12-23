@@ -24,8 +24,8 @@ export const INVOICE_COLUMN_WIDTHS = {
   issuedOn: 104,
   dueOn: 104,
   paidOn: 104,
-  file: 72,
   notes: 160,
+  file: 72,
 } as const
 
 export type InvoiceColumnKey = keyof typeof INVOICE_COLUMN_WIDTHS
