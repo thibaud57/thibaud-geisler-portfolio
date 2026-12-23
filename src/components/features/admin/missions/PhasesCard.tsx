@@ -3,13 +3,13 @@
 import { useCallback, useState } from "react"
 import { CalendarRange } from "lucide-react"
 
+import { LinkedInvoices } from "@/components/features/admin/comptabilite/LinkedInvoices"
 import {
   rowActionsColumn,
   TableCard,
   type TableCardColumn,
 } from "@/components/features/admin/detail/TableCard"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
-import { BadgeList } from "@/components/features/admin/display/BadgeList"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { DeletePhaseDialog } from "@/components/features/admin/missions/DeletePhaseDialog"
@@ -17,7 +17,6 @@ import { phaseColumns } from "@/components/features/admin/missions/phase-columns
 import { buildPhaseDetail } from "@/components/features/admin/missions/phase-detail"
 import { PhaseFormDialog } from "@/components/features/admin/missions/PhaseFormDialog"
 import { StackedCell } from "@/components/features/admin/table/StackedCell"
-import { invoiceDetailHref } from "@/lib/admin/routes"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatEuros } from "@/lib/currency"
 import type { CompanyId, OpportunityId } from "@/lib/ids"
@@ -119,17 +118,7 @@ export function PhasesCard({
     key: "invoices",
     header: LABELS.invoices,
     width: WIDTHS.invoices,
-    cell: (phase) => (
-      <BadgeList
-        labels={phase.invoices.map(({ id, number }) => ({
-          key: id,
-          label: number,
-          href: invoiceDetailHref(id),
-        }))}
-        max={1}
-        noun="factures"
-      />
-    ),
+    cell: (phase) => <LinkedInvoices invoices={phase.invoices} max={1} />,
   }
   const read = phaseColumns<ClientMissionPhase>()
   const columns: readonly TableCardColumn<ClientMissionPhase>[] = [

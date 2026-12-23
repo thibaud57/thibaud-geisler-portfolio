@@ -1,7 +1,9 @@
+import { yearSections } from "@/lib/admin/year-sections"
 import { assertNever } from "@/lib/assert-never"
 import { invoiceTotals, type InvoiceRowStatus } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
 import type { ActivityReportId, InvoiceId, OpportunityId } from "@/lib/ids"
+import { sumOrNull } from "@/lib/sum"
 import type { AdminInvoice, AdminReportToInvoice, BillingData } from "@/server/queries/comptabilite"
 
 export const INVOICE_VIEWS = ["clients-actifs", "annee", "en-attente", "all"] as const
@@ -119,8 +121,6 @@ export interface InvoiceSections {
   readonly compare: (a: string, b: string) => number
 }
 
-const yearKey = (row: InvoiceTableRow) => String(rowYear(row))
-
 // L'entreprise principale est le client, à défaut le cocontractant, intermédiaire quand il en diffère.
 export function invoiceCompanies({
   client,
@@ -164,7 +164,7 @@ export function invoiceSections(
     case "client":
       return clientSections(rows)
     case "year":
-      return { key: yearKey, label: (year) => year, compare: (a, b) => b.localeCompare(a) }
+      return yearSections(rowYear)
     default:
       return assertNever(kind)
   }
@@ -197,19 +197,18 @@ export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTo
   const deductions = invoices.flatMap(({ amounts }) =>
     amounts.deductions.kind === "computed" ? [amounts.deductions] : [],
   )
-  const sum = <T>(items: readonly T[], pick: (item: T) => number) =>
-    items.length === 0 ? null : items.reduce((total, item) => total + pick(item), 0)
-
   const vatable = invoices.some(({ amounts }) => amounts.ttcCents !== null)
 
   return {
     htCents: invoices.length === 0 ? null : billed.htCents,
-    vatCents: vatable ? sum(invoices, ({ amounts }) => amounts.vatCents) : null,
+    vatCents: vatable ? sumOrNull(invoices.map(({ amounts }) => amounts.vatCents)) : null,
     ttcCents: vatable ? billed.ttcCents : null,
-    contributionsCents: sum(deductions, (item) => item.contributionsCents),
-    netAfterContributionsCents: sum(deductions, (item) => item.netAfterContributionsCents),
-    taxProvisionCents: sum(deductions, (item) => item.taxProvisionCents),
-    netCents: sum(deductions, (item) => item.netCents),
+    contributionsCents: sumOrNull(deductions.map((item) => item.contributionsCents)),
+    netAfterContributionsCents: sumOrNull(
+      deductions.map((item) => item.netAfterContributionsCents),
+    ),
+    taxProvisionCents: sumOrNull(deductions.map((item) => item.taxProvisionCents)),
+    netCents: sumOrNull(deductions.map((item) => item.netCents)),
   }
 }
 

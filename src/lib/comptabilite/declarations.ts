@@ -1,7 +1,14 @@
+import { CircleAlert, CircleCheck, CircleDashed, CircleMinus } from "lucide-react"
+
 import type { Publisher, VatDeclarationKind, VatReturnFrequency } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
-import { formatMonthYear } from "@/lib/date-time"
+import { formatMonthYear, ofMonthYear } from "@/lib/date-time"
+import type { IconComponent } from "@/lib/icons"
+import { keysOf } from "@/lib/keys-of"
 import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
+import { sum } from "@/lib/sum"
+import { capitalize } from "@/lib/text"
+import { tintedIcons } from "@/lib/tinted-icon"
 
 import type { DatedRate } from "./accounting-rates"
 
@@ -15,12 +22,53 @@ export const DECLARATION_STATUS_LABELS: Record<DeclarationStatus, string> = {
   PRELEVEE: "Prélevée",
 }
 
+// « En retard » n'existe qu'à l'affichage : une déclaration à faire dont l'échéance est passée.
+export type DeclarationRowStatus = DeclarationStatus | "EN_RETARD"
+
+export const DECLARATION_ROW_STATUS_LABELS: Record<DeclarationRowStatus, string> = {
+  ...DECLARATION_STATUS_LABELS,
+  EN_RETARD: "En retard",
+}
+
+export const DECLARATION_STATUS_ICONS: Record<DeclarationRowStatus, IconComponent> = tintedIcons({
+  A_DECLARER: [CircleDashed, "muted"],
+  DECLAREE: [CircleMinus, "info"],
+  PRELEVEE: [CircleCheck, "success"],
+  EN_RETARD: [CircleAlert, "destructive"],
+})
+
+export const DECLARATION_FIELD_LABELS = {
+  period: "Période",
+  year: "Année",
+  type: "Type",
+  status: "Statut",
+  invoices: "Factures liées",
+  revenue: "CA déclaré",
+  contributionRate: "Taux de cotisations",
+  contributions: "Cotisations",
+  base: "Base HT",
+  collected: "Collectée",
+  deductible: "Déductible",
+  depositsImputed: "Acomptes imputés",
+  // Insécable : en tête de colonne, « À » resterait seul sur sa ligne.
+  payable: "À\u00a0reverser",
+  deposit: "Montant de l'acompte",
+  dueOn: "Échéance",
+  declaredOn: "Déclaration",
+  debitedOn: "Prélèvement",
+  file: "Justificatif",
+  notes: "Notes",
+} as const
+
 export const VAT_DECLARATION_KIND_LABELS: Record<VatDeclarationKind, string> = {
   CA12: "CA12 annuelle",
   CA3_MENSUELLE: "CA3 mensuelle",
   CA3_TRIMESTRIELLE: "CA3 trimestrielle",
   ACOMPTE_3514: "Acompte 3514",
 }
+
+const quarterAndYear = (periodStart: Date) =>
+  `T${periodStart.getUTCMonth() / 3 + 1} ${periodStart.getUTCFullYear()}`
 
 // Nom d'une déclaration de TVA dans un texte suivi, par exemple la fiche à laquelle appartient un fichier.
 export function vatDeclarationName({
@@ -33,9 +81,57 @@ export function vatDeclarationName({
     case "CA3_MENSUELLE":
       return `Déclaration de TVA ${formatMonthYear(periodStart)}`
     case "CA3_TRIMESTRIELLE":
-      return `Déclaration de TVA T${periodStart.getUTCMonth() / 3 + 1} ${periodStart.getUTCFullYear()}`
+      return `Déclaration de TVA ${quarterAndYear(periodStart)}`
     case "ACOMPTE_3514":
       return `Acompte de TVA ${formatMonthYear(periodStart)}`
+    default:
+      return assertNever(kind)
+  }
+}
+
+// Nom court d'une période, en tête de sa ligne et de sa vue détail.
+export function vatPeriodLabel({ kind, periodStart }: VatPeriodKey): string {
+  switch (kind) {
+    case "CA12":
+      return `Exercice ${periodStart.getUTCFullYear()}`
+    case "CA3_MENSUELLE":
+      return capitalize(formatMonthYear(periodStart))
+    case "CA3_TRIMESTRIELLE":
+      return quarterAndYear(periodStart)
+    case "ACOMPTE_3514":
+      return `Acompte ${formatMonthYear(periodStart)}`
+    default:
+      return assertNever(kind)
+  }
+}
+
+export function vatFormTitle({ kind, periodStart }: VatPeriodKey): string {
+  switch (kind) {
+    case "CA12":
+      return `Modifier l'exercice ${periodStart.getUTCFullYear()}`
+    case "CA3_MENSUELLE":
+      return `Modifier ${formatMonthYear(periodStart)}`
+    case "CA3_TRIMESTRIELLE":
+      return `Modifier le ${quarterAndYear(periodStart)}`
+    case "ACOMPTE_3514":
+      return `Modifier l'acompte ${ofMonthYear(periodStart)}`
+    default:
+      return assertNever(kind)
+  }
+}
+
+// Nom de l'action du crayon ; celle d'un acompte est aussi la description de son formulaire.
+export function vatEditLabel({ kind, periodStart }: VatPeriodKey): string {
+  const editReturn = "Modifier la déclaration de TVA"
+  switch (kind) {
+    case "CA12":
+      return `${editReturn} de l'exercice ${periodStart.getUTCFullYear()}`
+    case "CA3_MENSUELLE":
+      return `${editReturn} ${ofMonthYear(periodStart)}`
+    case "CA3_TRIMESTRIELLE":
+      return `${editReturn} du ${quarterAndYear(periodStart)}`
+    case "ACOMPTE_3514":
+      return `Modifier l'acompte de TVA ${ofMonthYear(periodStart)}`
     default:
       return assertNever(kind)
   }
@@ -46,6 +142,13 @@ export function declarationStatus(
 ): DeclarationStatus {
   if (!record?.declaredOn) return "A_DECLARER"
   return record.debitedOn ? "PRELEVEE" : "DECLAREE"
+}
+
+export function declarationRowStatus(
+  { status, dueOn }: { readonly status: DeclarationStatus; readonly dueOn: Date | null },
+  today: Date,
+): DeclarationRowStatus {
+  return status === "A_DECLARER" && dueOn !== null && today > dueOn ? "EN_RETARD" : status
 }
 
 // Période de `months` mois civils commençant au premier du mois de `start`, décalée de `offset` mois.
@@ -69,6 +172,12 @@ function endedSpans(start: Date, months: number, today: Date) {
 }
 
 const latestFirst = (a: Date, b: Date) => b.getTime() - a.getTime()
+
+const VAT_KINDS = keysOf(VAT_DECLARATION_KIND_LABELS)
+
+// À début égal le type départage, la déclaration avant l'acompte.
+const latestVatFirst = (a: VatPeriodKey, b: VatPeriodKey) =>
+  latestFirst(a.periodStart, b.periodStart) || VAT_KINDS.indexOf(a.kind) - VAT_KINDS.indexOf(b.kind)
 
 // Un mois sans encaissement se déclare aussi, à 0 €.
 export function urssafMonths(
@@ -100,8 +209,6 @@ export interface UrssafAmounts {
   readonly revenueEuros: number
   readonly contributions: Contributions
 }
-
-const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 
 export function urssafAmounts(
   paidHtCents: readonly number[],
@@ -192,7 +299,7 @@ export function vatPeriods(
   const derived = start === null ? [] : derivedPeriods(regime, start, today)
   const outside = stored.filter((record) => !derived.some((key) => isSameVatPeriod(key, record)))
   return {
-    periods: [...derived, ...outside].toSorted((a, b) => latestFirst(a.periodStart, b.periodStart)),
+    periods: [...derived, ...outside].toSorted(latestVatFirst),
     regimeIncomplete:
       start !== null && regime.vatRegime === "REEL_NORMAL" && regime.vatReturnFrequency === null,
   }

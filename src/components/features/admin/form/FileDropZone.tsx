@@ -7,6 +7,8 @@ interface Props {
   id: string
   accept: string
   hint: string
+  // Fichier déjà enregistré, que le nouveau dépôt remplace.
+  currentFileName?: string | null | undefined
   file: File | null
   onSelect: (file: File) => void
   errors?: readonly string[]
@@ -14,7 +16,7 @@ interface Props {
 
 // L'input file n'a pas de `name` : le formulaire parent pose le fichier dans son FormData sous
 // `file` au submit, que le fichier vienne du dépôt ou du sélecteur natif.
-export function FileDropZone({ id, accept, hint, file, onSelect, errors }: Props) {
+export function FileDropZone({ id, accept, hint, currentFileName, file, onSelect, errors }: Props) {
   const error = errors?.[0]
 
   function handleInputChange(event: ChangeEvent<HTMLInputElement>) {
@@ -42,7 +44,9 @@ export function FileDropZone({ id, accept, hint, file, onSelect, errors }: Props
         <span className="text-sm">
           {file ? file.name : "Glisser un fichier ici, ou cliquer pour choisir"}
         </span>
-        <span className="text-xs text-muted-foreground">{hint}</span>
+        <span className="text-xs text-muted-foreground">
+          {currentFileName ? `Fichier actuel : ${currentFileName} · ${hint}` : hint}
+        </span>
         <input
           id={id}
           type="file"

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import { isoDayToDate as day } from "@/lib/date-time"
 
 import {
+  declarationRowStatus,
   declarationStatus,
   exerciseDepositsCents,
   hasDrift,
@@ -10,7 +11,12 @@ import {
   urssafDefaultDueOn,
   urssafMonths,
   vatAmounts,
+  vatEditLabel,
+  vatFormTitle,
+  vatPeriodLabel,
   vatPeriods,
+  type DeclarationRowStatus,
+  type DeclarationStatus,
   type VatInvoiceLine,
   type VatPeriodKey,
   type VatRegimeTimeline,
@@ -79,6 +85,69 @@ describe("declarationStatus", () => {
     ["a debit", { declaredOn: day("2027-03-20"), debitedOn: day("2027-03-31") }, "PRELEVEE"],
   ])("reads %s", (_case, record, expected) => {
     expect(declarationStatus(record)).toBe(expected)
+  })
+})
+
+describe("declarationRowStatus", () => {
+  it.each<[string, DeclarationStatus, string | null, DeclarationRowStatus]>([
+    ["a return to declare past its due date as late", "A_DECLARER", "2027-04-30", "EN_RETARD"],
+    ["a return on its due day as still to declare", "A_DECLARER", "2027-05-02", "A_DECLARER"],
+    ["a return without a due date as still to declare", "A_DECLARER", null, "A_DECLARER"],
+    ["a declared return past its due date as declared", "DECLAREE", "2027-04-30", "DECLAREE"],
+  ])("reads %s", (_case, status, dueOn, expected) => {
+    const period = { status, dueOn: dueOn === null ? null : day(dueOn) }
+
+    expect(declarationRowStatus(period, day("2027-05-02"))).toBe(expected)
+  })
+})
+
+describe("vatPeriodLabel", () => {
+  it.each<[string, VatPeriodKey, string]>([
+    ["a CA12 by its exercise", exerciseOf(2027), "Exercice 2027"],
+    ["a monthly CA3 by its month", JANUARY, "Janvier 2027"],
+    ["a quarterly CA3 by its quarter", quarterOf("2027-04-01", "2027-06-30"), "T2 2027"],
+    ["a deposit by its month", depositOf("2027-07-01", "2027-07-31"), "Acompte juillet 2027"],
+  ])("names %s", (_case, period, expected) => {
+    expect(vatPeriodLabel(period)).toBe(expected)
+  })
+})
+
+describe("vatFormTitle", () => {
+  it.each([
+    ["CA12", "2027-01-01", "Modifier l'exercice 2027"],
+    ["CA3_MENSUELLE", "2027-01-01", "Modifier janvier 2027"],
+    ["CA3_TRIMESTRIELLE", "2027-04-01", "Modifier le T2 2027"],
+    ["ACOMPTE_3514", "2027-07-01", "Modifier l'acompte de juillet 2027"],
+  ] as const)("titles the form of a %s", (kind, start, expected) => {
+    const period = { kind, periodStart: day(start), periodEnd: day(start) }
+
+    expect(vatFormTitle(period)).toBe(expected)
+  })
+})
+
+describe("vatEditLabel", () => {
+  const RETURN = "Modifier la déclaration de TVA"
+
+  it.each<[string, VatPeriodKey, string]>([
+    ["a CA12 by its exercise", exerciseOf(2027), `${RETURN} de l'exercice 2027`],
+    ["a monthly CA3 by its month", JANUARY, `${RETURN} de janvier 2027`],
+    [
+      "a month starting with a vowel",
+      { ...JANUARY, periodStart: day("2027-10-01"), periodEnd: day("2027-10-31") },
+      `${RETURN} d'octobre 2027`,
+    ],
+    [
+      "a quarterly CA3 by its quarter",
+      quarterOf("2027-01-01", "2027-03-31"),
+      `${RETURN} du T1 2027`,
+    ],
+    [
+      "a deposit by its month",
+      depositOf("2027-07-01", "2027-07-31"),
+      "Modifier l'acompte de TVA de juillet 2027",
+    ],
+  ])("names the edit of %s", (_case, period, expected) => {
+    expect(vatEditLabel(period)).toBe(expected)
   })
 })
 
@@ -169,6 +238,14 @@ describe("vatPeriods", () => {
       [],
       "2027-03-10",
       [FEBRUARY],
+      false,
+    ],
+    [
+      "the return before the deposit of the same day",
+      { ...NORMAL_MONTHLY, vatRegimeSince: day("2027-02-01") },
+      [{ ...FEBRUARY, kind: "ACOMPTE_3514" }, JANUARY],
+      "2027-03-10",
+      [FEBRUARY, { ...FEBRUARY, kind: "ACOMPTE_3514" }, JANUARY],
       false,
     ],
     [

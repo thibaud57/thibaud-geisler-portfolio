@@ -43,6 +43,24 @@ export function actionsColumn<T>(cell: (row: T) => ReactNode): Column<T> {
   }
 }
 
+// Colonnes de même nature dans toutes les tables comptables.
+export const AMOUNT_COLUMN = { align: "right", className: "tabular-nums" } as const
+export const DATE_COLUMN = { className: "tabular-nums" } as const
+
+export function yearFacet<T>(
+  label: string,
+  years: readonly number[],
+  yearOf: (row: T) => number,
+): Facet<T, "year"> {
+  const options = [...new Set(years)].toSorted((a, b) => b - a).map(String)
+  return {
+    key: "year",
+    label,
+    options: options.map((year) => ({ value: year, label: year })),
+    values: (row) => [String(yearOf(row))],
+  }
+}
+
 export function enumFacet<T, V extends string, FacetKey extends string>(
   key: FacetKey,
   label: string,

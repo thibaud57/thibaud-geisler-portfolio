@@ -12,7 +12,7 @@ import { DataTable } from "@/components/features/admin/table/DataTable"
 import type { Sections } from "@/components/features/admin/table/sections"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
+import { actionsColumn, enumFacet, yearFacet } from "@/components/features/admin/table/table-cells"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import type { Facet } from "@/lib/admin/facets"
 import {
@@ -52,22 +52,15 @@ function buildFacets(
   data: BillingData,
   rows: readonly InvoiceTableRow[],
 ): readonly Facet<InvoiceTableRow, FacetKey>[] {
-  const years = [
-    ...new Set(
-      [...data.invoices, ...data.reportsToInvoice].map(({ month }) => month.getUTCFullYear()),
-    ),
-  ].sort((a, b) => b - a)
+  const years = [...data.invoices, ...data.reportsToInvoice].map(({ month }) =>
+    month.getUTCFullYear(),
+  )
   const contractors = [...new Map(rows.map(rowContractor).map(({ id, name }) => [id, name]))].sort(
     ([, a], [, b]) => a.localeCompare(b, "fr"),
   )
 
   return [
-    {
-      key: "year",
-      label: LABELS.year,
-      options: years.map((year) => ({ value: String(year), label: String(year) })),
-      values: (row) => [String(rowYear(row))],
-    },
+    yearFacet(LABELS.year, years, rowYear),
     enumFacet(
       "status",
       LABELS.status,
@@ -108,18 +101,16 @@ type FormTarget =
   | { readonly invoice: AdminInvoice; readonly reportId?: never }
   | { readonly invoice: null; readonly reportId: ActivityReportId }
 
-const totalCell = (cents: number | null) => (cents === null ? null : formatEuroCents(cents))
-
 function footer(rows: readonly InvoiceTableRow[]) {
   const totals = invoiceRowTotals(rows)
   return {
-    ht: totalCell(totals.htCents),
-    vat: totalCell(totals.vatCents),
-    ttc: totalCell(totals.ttcCents),
-    contributions: totalCell(totals.contributionsCents),
-    netAfterContributions: totalCell(totals.netAfterContributionsCents),
-    taxProvision: totalCell(totals.taxProvisionCents),
-    net: totalCell(totals.netCents),
+    ht: formatEuroCents(totals.htCents),
+    vat: formatEuroCents(totals.vatCents),
+    ttc: formatEuroCents(totals.ttcCents),
+    contributions: formatEuroCents(totals.contributionsCents),
+    netAfterContributions: formatEuroCents(totals.netAfterContributionsCents),
+    taxProvision: formatEuroCents(totals.taxProvisionCents),
+    net: formatEuroCents(totals.netCents),
   }
 }
 

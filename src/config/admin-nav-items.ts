@@ -28,6 +28,9 @@ import {
   ADMIN_BILLING_PATH,
   ADMIN_BILLING_VIEW_PATHS,
   ADMIN_CONTACTS_PATH,
+  ADMIN_DECLARATIONS_PATH,
+  ADMIN_DECLARATIONS_URSSAF_PATH,
+  ADMIN_DECLARATIONS_VAT_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
@@ -192,7 +195,15 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Journal", href: ADMIN_BILLING_VIEW_PATHS.all },
         ],
       },
-      { label: "Déclarations", icon: Landmark },
+      {
+        label: "Déclarations",
+        icon: Landmark,
+        href: ADMIN_DECLARATIONS_PATH,
+        subItems: [
+          { label: "URSSAF", href: ADMIN_DECLARATIONS_URSSAF_PATH },
+          { label: "TVA", href: ADMIN_DECLARATIONS_VAT_PATH },
+        ],
+      },
     ],
   },
   {

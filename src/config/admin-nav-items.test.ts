@@ -29,6 +29,17 @@ describe("ADMIN_NAV_GROUPS", () => {
     )
   })
 
+  it("opens declarations on URSSAF then lists VAT", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+
+    const declarations = items.find((item) => item.label === "Déclarations")
+
+    expect(declarations?.subItems?.map((item) => item.label)).toEqual(["URSSAF", "TVA"])
+    expect(declarations?.href && entryHref({ ...declarations, href: declarations.href })).toBe(
+      "/admin/declarations/urssaf",
+    )
+  })
+
   it("ends the mission group with the Historique entry", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => "missionClients" in candidate)
 

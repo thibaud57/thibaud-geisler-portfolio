@@ -441,11 +441,13 @@ export async function findUrssafDeclarationsForAdmin(now: Date): Promise<AdminUr
   })
 }
 
-export async function findVatDeclarationsForAdmin(now: Date): Promise<{
-  periods: AdminVatPeriod[]
-  regimeIncomplete: boolean
-  vatLiable: boolean
-}> {
+export interface VatDeclarationsData {
+  readonly periods: readonly AdminVatPeriod[]
+  readonly regimeIncomplete: boolean
+  readonly vatLiable: boolean
+}
+
+export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclarationsData> {
   const [rows, invoices, regime] = await Promise.all([
     prisma.vatDeclaration.findMany(),
     readPaidInvoices(),

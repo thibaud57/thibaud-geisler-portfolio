@@ -12,7 +12,12 @@ import { PdfDownloadLink } from "@/components/features/admin/display/PdfDownload
 import { ClientCell } from "@/components/features/admin/table/ClientCell"
 import type { Column } from "@/components/features/admin/table/DataTable"
 import { StackedCell } from "@/components/features/admin/table/StackedCell"
-import { hideableColumn, truncatedCell } from "@/components/features/admin/table/table-cells"
+import {
+  AMOUNT_COLUMN,
+  DATE_COLUMN,
+  hideableColumn,
+  truncatedCell,
+} from "@/components/features/admin/table/table-cells"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import {
   rowClient,
@@ -69,11 +74,9 @@ type Deduction =
 const deductionOf = ({ amounts: { deductions } }: AdminInvoice, pick: Deduction): number | null =>
   deductions.kind === "computed" ? deductions[pick] : null
 
-const formatCents = (cents: number | null) => (cents === null ? null : formatEuroCents(cents))
-
 const deducted = (pick: Deduction): CellSpec => ({
   sortValue: sortBy((invoice) => deductionOf(invoice, pick)),
-  cell: issued((invoice) => formatCents(deductionOf(invoice, pick))),
+  cell: issued((invoice) => formatEuroCents(deductionOf(invoice, pick))),
 })
 
 function missionCell(row: InvoiceTableRow) {
@@ -90,7 +93,7 @@ function missionCell(row: InvoiceTableRow) {
 function contributionsCell(publisherCompanyId: CompanyId | null) {
   return issued((invoice) => (
     <ContributionsAmount
-      amount={formatCents(deductionOf(invoice, "contributionsCents"))}
+      amount={formatEuroCents(deductionOf(invoice, "contributionsCents"))}
       rate={invoice.appliedRate}
       publisherCompanyId={publisherCompanyId}
     />
@@ -106,9 +109,6 @@ function fileCell({ number, file }: AdminInvoice) {
     />
   ) : null
 }
-
-const AMOUNT = { align: "right", className: "tabular-nums" } as const
-const DATE = { className: "tabular-nums" } as const
 
 interface Options {
   view: InvoiceView
@@ -165,7 +165,7 @@ export function invoiceColumns({
       cell: (row) => capitalize(formatMonth(rowMonth(row))),
     }),
     column("year", {
-      ...DATE,
+      ...DATE_COLUMN,
       sortValue: sortBy((invoice) => invoice.month.getUTCFullYear()),
       cell: issued((invoice) => String(invoice.month.getUTCFullYear())),
     }),
@@ -174,7 +174,7 @@ export function invoiceColumns({
     }),
     column("unit", { cell: issued((invoice) => INVOICE_UNIT_LABELS[invoice.unit]) }),
     column("quantity", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: (row) => (row.kind === "invoice" ? row.invoice.quantity : row.report.workedDays),
       cell: estimated(
         (invoice) => formatInvoiceQuantity(invoice.quantity, invoice.unit),
@@ -182,7 +182,7 @@ export function invoiceColumns({
       ),
     }),
     column("dailyRate", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: (row) => (row.kind === "invoice" ? row.invoice.dailyRate : row.report.dailyRate),
       cell: estimated(
         (invoice) => formatEuros(invoice.dailyRate),
@@ -190,7 +190,7 @@ export function invoiceColumns({
       ),
     }),
     column("ht", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: htCentsOf,
       cell: estimated(
         (invoice) => formatEuroCents(invoice.amounts.htCents),
@@ -198,49 +198,52 @@ export function invoiceColumns({
       ),
     }),
     column("vatRate", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: sortBy((invoice) => invoice.vatRateBp),
       cell: issued(({ vatRateBp }) => (vatRateBp === null ? null : formatBasisPoints(vatRateBp))),
     }),
     column("vat", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: sortBy(({ vatRateBp, amounts }) => (vatRateBp === null ? null : amounts.vatCents)),
       cell: issued(({ vatRateBp, amounts }) =>
         vatRateBp === null ? null : formatEuroCents(amounts.vatCents),
       ),
     }),
     column("ttc", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: sortBy(({ amounts }) => amounts.ttcCents),
-      cell: issued(({ amounts }) => formatCents(amounts.ttcCents)),
+      cell: issued(({ amounts }) => formatEuroCents(amounts.ttcCents)),
     }),
     column("contributionRate", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       sortValue: sortBy(({ appliedRate }) => appliedRate?.contributionRateBp ?? null),
       cell: issued(({ appliedRate }) =>
         appliedRate ? formatBasisPoints(appliedRate.contributionRateBp) : null,
       ),
     }),
     column("contributions", {
-      ...AMOUNT,
+      ...AMOUNT_COLUMN,
       ...deducted("contributionsCents"),
       cell: contributionsCell(publisherCompanyId),
     }),
-    column("netAfterContributions", { ...AMOUNT, ...deducted("netAfterContributionsCents") }),
-    column("taxProvision", { ...AMOUNT, ...deducted("taxProvisionCents") }),
-    column("net", { ...AMOUNT, ...deducted("netCents") }),
+    column("netAfterContributions", {
+      ...AMOUNT_COLUMN,
+      ...deducted("netAfterContributionsCents"),
+    }),
+    column("taxProvision", { ...AMOUNT_COLUMN, ...deducted("taxProvisionCents") }),
+    column("net", { ...AMOUNT_COLUMN, ...deducted("netCents") }),
     column("issuedOn", {
-      ...DATE,
+      ...DATE_COLUMN,
       sortValue: sortBy((invoice) => invoice.issuedOn.getTime()),
       cell: issued((invoice) => formatDateOnly(invoice.issuedOn)),
     }),
     column("dueOn", {
-      ...DATE,
+      ...DATE_COLUMN,
       sortValue: sortBy((invoice) => invoice.dueOn.getTime()),
       cell: issued((invoice) => formatDateOnly(invoice.dueOn)),
     }),
     column("paidOn", {
-      ...DATE,
+      ...DATE_COLUMN,
       sortValue: sortBy((invoice) => invoice.paidOn?.getTime() ?? null),
       cell: issued((invoice) => formatDateOnly(invoice.paidOn)),
     }),
