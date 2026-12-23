@@ -13,7 +13,7 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 | [BRAINSTORM.md](../docs/BRAINSTORM.md) | Vision, features, roadmap MVP | Comprendre le projet et son périmètre |
 | [ARCHITECTURE.md](../docs/ARCHITECTURE.md) | Architecture, ADRs, patterns | Décisions techniques et structure du code |
 | [VERSIONS.md](../docs/VERSIONS.md) | Versions exactes, compatibilité | Dépendances, breaking changes, setup |
-| [DESIGN.md](../docs/DESIGN.md) | Design system, typographie, couleurs | Conventions UI et mapping composants |
+| [DESIGN.md](../docs/DESIGN.md) | Design system : fondations, librairies UI, composants | Choisir un token ou un composant |
 | [PRODUCTION.md](../docs/PRODUCTION.md) | Release, déploiement, monitoring | Déployer, déboguer, gérer incidents |
 | [registre-traitements.md](../docs/registre-traitements.md) | Registre RGPD des traitements de données (art. 30) | Conformité données personnelles, document interne |
 | [aipd-prospection.md](../docs/aipd-prospection.md) | Analyse d'impact (AIPD) du profilage par agents en prospection | Risques, mesures et conditions de révision du score de qualification, document interne |
@@ -39,11 +39,11 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 
 ### Workflow Git
 
-Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto sur release (GHA → API Dokploy → build sur le VPS) | `hotfix/<slug>` → `main`, PR titrée `fix:`
+Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto au tag (Dokploy → build sur le VPS) | `hotfix/<slug>` → `main`, PR titrée `fix:`
 Commits, types et nommage des branches : convention Git commune (CLAUDE.md user § Git & intégration), opérations dans le skill `git-ops`
-PR de travail : toujours `gh pr create --base develop` (default branch GitHub = `main`, ne jamais la changer, release-please et Dokploy en dépendent)
-PR vers `main` : titre obligatoirement Conventional bumping (`feat:` / `fix:` / `feat!:`) sinon release-please skip → pas de tag → pas de deploy. Détails : [PRODUCTION.md § Convention Commits](../docs/PRODUCTION.md#convention-commits)
-Après merge d'une PR de travail : `/git-sync --base=develop` pour aligner develop local. Resync de `develop` après un tag : [PRODUCTION.md § Flux Release](../docs/PRODUCTION.md#flux-release), il ne passe pas par git-sync
+PR de travail : toujours `gh pr create --base develop` (default branch GitHub = `main`, ne jamais la changer, release-please en dépend)
+PR vers `main` (promotion ou hotfix), ce qui déclenche une release : [PRODUCTION.md § Convention Commits](../docs/PRODUCTION.md#convention-commits)
+Après merge d'une PR de travail : `/git-sync --base=develop` pour aligner develop local. Resync de `develop` après un tag : [PRODUCTION.md § Flux Release](../docs/PRODUCTION.md#flux-release), par `/git-promote` (après un hotfix : `--hotfix`), pas par git-sync
 
 **Discipline commit** : pas de `git commit` en cours de workflow d'implémentation, seulement une fois toutes les phases terminées. Les skills qui commitent à la volée (TDD red/green via subagent) restent tolérés dans leur scope interne.
 

@@ -19,6 +19,7 @@ import { toLeadLink } from "@/lib/crm/leads"
 import { toOpportunityLink } from "@/lib/crm/opportunities"
 import { findCompanyByIdForAdmin } from "@/server/queries/companies"
 import { listAdminAssets } from "@/server/queries/assets"
+import { findAccountingRatesForAdmin } from "@/server/queries/comptabilite"
 import { findLeadsOfCompany } from "@/server/queries/leads"
 import { launchCompanyJob } from "@/server/actions/agent-jobs"
 
@@ -29,6 +30,9 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
     findLeadsOfCompany(id),
   ])
   if (!company) notFound()
+  const accountingRates = company.legalEntity?.publisher
+    ? await findAccountingRatesForAdmin()
+    : undefined
 
   return (
     <AdminFormContent
@@ -37,6 +41,7 @@ async function EditCompanySection({ id }: { id: CompanyId }) {
       <CompanyForm
         company={company}
         logoAssets={logoAssets}
+        accountingRates={accountingRates}
         // La société du propriétaire n'a pas de pré-remplissage : les outils refusent d'écrire son entité légale.
         legalEntityAction={
           isOwnerCompany(company.types) ? null : (

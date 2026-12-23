@@ -3,14 +3,19 @@ import { z } from "zod"
 import { ContractStatus, OpportunityStatus, WorkMode } from "@/generated/prisma/browser"
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
 import { emptyToNull, nullableEnumField } from "@/lib/schemas/none-value"
-import { notesField, optionalId, optionalInt, optionalTextField } from "@/lib/schemas/fields"
+import {
+  notesField,
+  optionalId,
+  optionalInt,
+  optionalTextField,
+  POSTGRES_INT_MAX,
+} from "@/lib/schemas/fields"
 import { exceedsDaysPerWeek, isClientIntermediary } from "@/lib/crm/opportunities"
 import { ZONES } from "@/lib/crm/zones"
 import { isoDayToDate } from "@/lib/date-time"
 
 export const OPPORTUNITY_STATUSES = Object.values(OpportunityStatus)
 
-export const POSTGRES_INT_MAX = 2147483647
 export const TITLE_MAX_LENGTH = 120
 export const ROLE_MAX_LENGTH = 80
 export const DURATION_MONTHS_MAX = 60

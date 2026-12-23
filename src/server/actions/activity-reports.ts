@@ -81,6 +81,12 @@ function mapDomainError(
       return failure(values, {}, "opportunity_not_accepted", true)
     case "month_taken":
       return failure(values, { month: ["Un CRA existe déjà pour ce mois"] }, null)
+    case "month_invoiced":
+      return failure(
+        values,
+        { month: ["Ce CRA est facturé, supprimez d'abord sa facture pour changer de mois"] },
+        null,
+      )
     case "phase_not_in_mission":
       return failure(values, { phaseId: ["Cette phase n'appartient pas à cette mission"] }, null)
     case "phase_outside_month":

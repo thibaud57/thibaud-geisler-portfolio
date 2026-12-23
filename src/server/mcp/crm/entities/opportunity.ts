@@ -7,12 +7,8 @@ import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { assertNever } from "@/lib/assert-never"
 import { OPPORTUNITY_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import { companyIdSchema, opportunityIdSchema, personIdSchema } from "@/lib/ids"
-import {
-  DURATION_MONTHS_MAX,
-  POSTGRES_INT_MAX,
-  ROLE_MAX_LENGTH,
-  TITLE_MAX_LENGTH,
-} from "@/lib/schemas/opportunity"
+import { POSTGRES_INT_MAX } from "@/lib/schemas/fields"
+import { DURATION_MONTHS_MAX, ROLE_MAX_LENGTH, TITLE_MAX_LENGTH } from "@/lib/schemas/opportunity"
 import {
   createOpportunity,
   deleteOpportunity,
@@ -212,7 +208,7 @@ function opportunityWriteErrorMessage(error: OpportunityWriteError): string {
     case "intermediary_has_esn_interviews":
       return "An interview of this opportunity is run by the ESN, so the intermediary cannot be removed yet. Move each of them to the end client first: call crm_update with the entity interview and side CLIENT_FINAL (crm_fetch the opportunity to list its interviews), then call the tool again."
     case "has_mission_data":
-      return "This opportunity carries mission data (phases, activity reports or workstreams), so it must stay ACCEPTEE with the contract FREELANCE. Keep its status and its contract, then call the tool again."
+      return "This opportunity carries mission data (phases, activity reports, workstreams or invoices), so it must stay ACCEPTEE with the contract FREELANCE. Keep its status and its contract, then call the tool again."
     case "has_journal":
       return "This opportunity carries an engagement journal, so it must stay ACCEPTEE: a written journal is deleted by the owner only, from the admin, and an empty one with crm_delete (entity engagement-journal). Keep its status, or delete the journal first, then call the tool again."
     case "referrer_not_found":
@@ -236,7 +232,7 @@ function opportunityWriteErrorMessage(error: OpportunityWriteError): string {
 function opportunityDeleteErrorMessage(error: Refusable<OpportunityDeleteError>): string {
   switch (error.code) {
     case "has_mission_data":
-      return "This opportunity carries mission data (phases, activity reports or workstreams), so it cannot be deleted."
+      return "This opportunity carries mission data (phases, activity reports, workstreams or invoices), so it cannot be deleted."
     case "has_journal":
       return OPPORTUNITY_HAS_JOURNAL_REFUSAL
     default:

@@ -1,5 +1,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
+import { CircleAlert, TriangleAlert, type LucideIcon } from "lucide-react"
+
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
@@ -8,6 +10,7 @@ const alertVariants = cva(
     variants: {
       variant: {
         default: "bg-card text-card-foreground",
+        warning: "bg-card text-card-foreground *:[svg]:text-warning",
         destructive:
           "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
       },
@@ -18,18 +21,32 @@ const alertVariants = cva(
   },
 )
 
+type AlertVariant = NonNullable<VariantProps<typeof alertVariants>["variant"]>
+
+// Ajout du projet au composant shadcn : chaque ton porte son icône, `icon` la remplace.
+const VARIANT_ICONS: Record<AlertVariant, LucideIcon | null> = {
+  default: null,
+  warning: TriangleAlert,
+  destructive: CircleAlert,
+}
+
 function Alert({
   className,
-  variant,
+  variant = "default",
+  icon: Icon = VARIANT_ICONS[variant] ?? undefined,
+  children,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
+}: React.ComponentProps<"div"> & { variant?: AlertVariant; icon?: LucideIcon }) {
   return (
     <div
       data-slot="alert"
       role="alert"
       className={cn(alertVariants({ variant }), className)}
       {...props}
-    />
+    >
+      {Icon ? <Icon aria-hidden /> : null}
+      {children}
+    </div>
   )
 }
 

@@ -40,6 +40,10 @@ const TABLE_SCHEMAS = {
   DevCard: "dev_tracking",
   DevCardRun: "dev_tracking",
   DevPullRequest: "dev_tracking",
+  Invoice: "freelance",
+  AccountingRate: "freelance",
+  UrssafDeclaration: "freelance",
+  VatDeclaration: "freelance",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -63,3 +67,11 @@ export function truncateStatement(tables: NonEmptyTables): string {
 
 // Racines des tables du suivi de mission : CASCADE vide aussi les phases, CRA, outils, pièces et chantiers qui les référencent.
 export const MISSION_TEST_TABLES: NonEmptyTables = ["Company", "Opportunity", "Person"]
+
+// LegalEntity en plus : sa cascade vide Publisher puis AccountingRate. Les déclarations n'ont aucune clé étrangère.
+export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
+  ...MISSION_TEST_TABLES,
+  "LegalEntity",
+  "UrssafDeclaration",
+  "VatDeclaration",
+]

@@ -1,0 +1,836 @@
+[
+  {
+    "name": "comptabilite_search",
+    "title": "Search bookkeeping records by name",
+    "description": "Find a bookkeeping record by name, case and accents ignored. Call this first: comptabilite_fetch, comptabilite_update, comptabilite_delete and comptabilite_upload need the id it returns. Returns { results: [{ entity, id, label, hint }] }. It finds an invoice by its number, its contractor or its final client; a URSSAF period by its month in French (e.g. \"février 2027\"); a VAT period by its label or its type (e.g. \"Février 2027\", \"T2 2027\", \"Exercice 2026\", \"Acompte juillet 2027\"). The accounting rates have no name: list them with comptabilite_query.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name or part of the name, case and accents ignored (e.g. \"societe acm\")."
+        },
+        "entities": {
+          "description": "Record types to search. All by default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "invoice",
+              "accounting-rate",
+              "urssaf-declaration",
+              "vat-declaration"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum hits, 1 to 50. Defaults to 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "comptabilite_fetch",
+    "title": "Fetch a bookkeeping record",
+    "description": "Fetch one bookkeeping record by id. For an invoice: number, mission, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate and base, amounts (excluding tax, VAT, including tax, and after contributions and tax provision, or { kind: \"rate_missing\" } when no contribution rate is recorded for its date), applied rate, contractor, client, phase, notes and file name. For an accounting rate: the day it applies from, the contribution rate, whether it is the ACRE rate and the tax provision rate. For a URSSAF declaration, whose id is the key of its period (urssaf:YYYY-MM): label, month, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day, revenue received excluding tax and contributions, both in whole euros as the official form takes them (contributions { kind: \"rate_missing\" } when no rate is recorded, or when none was as the period was declared, the amount staying frozen: never guess one), applied rate, invoices paid in the month (id, number), record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments give now when it differs from the declared amount). For a VAT declaration, whose id is the key of its period (vat:<KIND>:YYYY-MM-DD): label, kind, periodStart, periodEnd, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day (null until typed), base excluding tax, collected, deductible, deposit (instalment only), depositsImputed (instalments taken off a CA12), payable (negative: a VAT credit), invoices, record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments give now when it differs from the declared amounts). Amounts are to the cent: the official forms take whole euros, so round each one once when reporting it. Get the id from comptabilite_search or comptabilite_query. Returns an error naming the id if nothing matches. Amounts are in euros, rates in percent, days YYYY-MM-DD, months YYYY-MM.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "accounting-rate",
+            "urssaf-declaration",
+            "vat-declaration"
+          ],
+          "description": "Type of bookkeeping record to fetch."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from comptabilite_search first."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "comptabilite_query",
+    "title": "List bookkeeping records",
+    "description": "List the bookkeeping records of one entity, filtered and paginated. Rows are, for an invoice (filters status, unpaid, year of the invoiced month, missionId) its id, number, missionId, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate, amounts, contractor and client; for an accounting rate (no filter) its id, first day, contribution rate, ACRE flag and tax provision rate; for a URSSAF period (filters status, year) its key as id and the same fields as comptabilite_fetch; for a VAT period (filters status, year, kind) its key as id and the same fields as comptabilite_fetch, with a notice beside the rows when the VAT return frequency is missing. Returns { rows, total }: rows and the total count before pagination. Page with offset. The sort argument is ignored: each entity has its own order, and order only picks its direction. Invoices are sorted by the rank of their number: asc (default) from the oldest, desc from the most recent. Rates are sorted by the day they apply from: asc (default) from the oldest. Declaration periods are sorted by their first day: asc (default) from the oldest. Amounts are in euros, rates in percent.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "accounting-rate",
+            "urssaf-declaration",
+            "vat-declaration"
+          ],
+          "description": "Type of bookkeeping record to list."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "invoice",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "PAYEE (paid), EN_ATTENTE (not paid, not due yet) or EN_RETARD (overdue).",
+                  "type": "string",
+                  "enum": [
+                    "PAYEE",
+                    "EN_ATTENTE",
+                    "EN_RETARD"
+                  ]
+                },
+                "unpaid": {
+                  "description": "true: only the invoices not paid, overdue or not. false: only the paid ones.",
+                  "type": "boolean"
+                },
+                "year": {
+                  "description": "Year of the invoiced month (the month of the work), not of the issue or the payment.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "missionId": {
+                  "description": "Only this mission. Get it from missions_search.",
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "accounting-rate",
+              "description": "A rate has no filter.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            },
+            {
+              "title": "urssaf-declaration",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "A_DECLARER (not declared yet, overdue or not), DECLAREE (declared, not debited yet) or PRELEVEE (debited).",
+                  "type": "string",
+                  "enum": [
+                    "A_DECLARER",
+                    "DECLAREE",
+                    "PRELEVEE"
+                  ]
+                },
+                "year": {
+                  "description": "Year of the first day of the period.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "vat-declaration",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "A_DECLARER (not declared yet, overdue or not), DECLAREE (declared, not debited yet) or PRELEVEE (debited).",
+                  "type": "string",
+                  "enum": [
+                    "A_DECLARER",
+                    "DECLAREE",
+                    "PRELEVEE"
+                  ]
+                },
+                "year": {
+                  "description": "Year of the first day of the period.",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "kind": {
+                  "description": "Only this type: a CA3 or CA12 return, or the 3514 instalments.",
+                  "type": "string",
+                  "enum": [
+                    "CA12",
+                    "CA3_MENSUELLE",
+                    "CA3_TRIMESTRIELLE",
+                    "ACOMPTE_3514"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
+        },
+        "sort": {
+          "description": "Sort key. Defaults to name.",
+          "type": "string",
+          "enum": [
+            "name",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "order": {
+          "description": "Sort direction. Defaults to asc.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Page size, 1 to 100. Defaults to 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of rows to skip. Defaults to 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "comptabilite_create",
+    "title": "Create a bookkeeping record",
+    "description": "Create a bookkeeping record. Call comptabilite_search or comptabilite_query first to check it does not exist yet. For an invoice: activityReportId, number, issuedOn and vatRate are required: read vatRate on the invoice, null only when it bears no VAT. It bills one report, a month of a mission has one invoice, and the contractor is the one of the phase. unit defaults to JOUR: send HEURE when the invoice counts hours. quantity is taken from the worked days of the report with JOUR only, and is required with HEURE. dailyRate defaults to the rate of the phase. Its PDF is attached afterwards with comptabilite_upload. For an accounting rate: validFrom, contributionRate, withAcre and taxProvisionRate are required. A rate applies until the next one: add a new record when it changes, never rewrite the past one. A rate is never deleted. A URSSAF or VAT declaration is never created here: call comptabilite_update with the key of its period, which creates its record. Returns the id of the new record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "accounting-rate",
+            "urssaf-declaration",
+            "vat-declaration"
+          ],
+          "description": "Type of bookkeeping record to create."
+        },
+        "data": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "invoice",
+              "description": "Fields of the invoice to create. Required: activityReportId, number, issuedOn and vatRate (null when the invoice bears no VAT). dailyRate defaults to the rate of the phase. quantity defaults to the worked days of the report with unit JOUR only, and is required with HEURE.",
+              "type": "object",
+              "properties": {
+                "activityReportId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the activity report (CRA) billed. Get it from missions_query (entity activity-report) on the mission."
+                },
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Number printed on the invoice: F, year and month of issuedOn, hyphen, rank (e.g. \"F202701-1\"). Unique."
+                },
+                "issuedOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Issue day, YYYY-MM-DD, not before the invoiced month."
+                },
+                "paidOn": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the payment was received, YYYY-MM-DD, not before issuedOn and not in the future. null: not paid."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unit": {
+                  "default": "JOUR",
+                  "type": "string",
+                  "enum": [
+                    "JOUR",
+                    "HEURE"
+                  ],
+                  "description": "Unit of quantity: JOUR (days) or HEURE (hours). Send HEURE when the invoice counts hours."
+                },
+                "quantity": {
+                  "description": "Days or hours billed, according to unit, two decimals at most. Only days can be taken from the report: required with HEURE.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in euros, a positive integer. An hourly line is billed at a seventh of it."
+                },
+                "vatRate": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "VAT rate in percent (20 for 20 %). 0: reverse charge. null: no VAT (franchise, article 293 B)."
+                },
+                "vatBase": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Mixed invoice only: part of the total excluding tax that bears VAT, in euros (5000.5). Needs a positive vatRate. null: the whole total."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters. null clears them."
+                }
+              },
+              "required": [
+                "activityReportId",
+                "number",
+                "issuedOn",
+                "vatRate"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "accounting-rate",
+              "description": "Fields of the rate to create, all required.",
+              "type": "object",
+              "properties": {
+                "validFrom": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day from which the rate applies, YYYY-MM-DD. One rate per day."
+                },
+                "contributionRate": {
+                  "description": "Social contribution rate (URSSAF) in percent of the turnover received (25.8 for 25.8 %).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "withAcre": {
+                  "type": "boolean",
+                  "description": "true: contributionRate is the reduced rate of the ACRE exemption."
+                },
+                "taxProvisionRate": {
+                  "description": "Share of the total excluding tax set aside for income tax, in percent (10 for 10 %).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "validFrom",
+                "contributionRate",
+                "withAcre",
+                "taxProvisionRate"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "urssaf-declaration",
+              "description": "Not used: a declaration is never created with this tool.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            {
+              "title": "vat-declaration",
+              "description": "Not used: a declaration is never created with this tool.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            }
+          ],
+          "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
+        }
+      },
+      "required": [
+        "entity",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "comptabilite_update",
+    "title": "Update a bookkeeping record",
+    "description": "Update a bookkeeping record by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call comptabilite_fetch first to read the current values. For an invoice: the same rules as at creation apply, checked against its stored values when you send one field only. A new unit needs its quantity. Its report and its mission cannot change. Its PDF is attached or replaced with comptabilite_upload. For an accounting rate: correct a rate that was typed wrong. For a URSSAF declaration: id is the key of the period, and the first update creates its record. declaredOn freezes the revenue and the contributions at what the payments give then, debitedOn needs declaredOn. Its receipt is attached with comptabilite_upload, once the period has a record. For a VAT declaration: id is the key of the period, and the first update creates its record. deductible goes on a CA3 or a CA12, deposit only on an instalment already recorded (no tool adds one). declaredOn freezes the base and the collected VAT, debitedOn needs declaredOn. Its receipt is attached with comptabilite_upload, once the period has a record. Returns the id of the record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "accounting-rate",
+            "urssaf-declaration",
+            "vat-declaration"
+          ],
+          "description": "Type of bookkeeping record to update."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from comptabilite_search first."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "invoice",
+              "description": "Fields to change. A field left out stays unchanged, null clears paidOn, vatRate, vatBase and notes.",
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Number printed on the invoice: F, year and month of issuedOn, hyphen, rank (e.g. \"F202701-1\"). Unique."
+                },
+                "issuedOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Issue day, YYYY-MM-DD, not before the invoiced month."
+                },
+                "paidOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the payment was received, YYYY-MM-DD, not before issuedOn and not in the future. null: not paid."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "unit": {
+                  "type": "string",
+                  "enum": [
+                    "JOUR",
+                    "HEURE"
+                  ],
+                  "description": "Unit of quantity: JOUR (days) or HEURE (hours). Send HEURE when the invoice counts hours."
+                },
+                "quantity": {
+                  "description": "Days or hours billed, according to unit, two decimals at most. Only days can be taken from the report: required with HEURE.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in euros, a positive integer. An hourly line is billed at a seventh of it."
+                },
+                "vatRate": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "VAT rate in percent (20 for 20 %). 0: reverse charge. null: no VAT (franchise, article 293 B)."
+                },
+                "vatBase": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Mixed invoice only: part of the total excluding tax that bears VAT, in euros (5000.5). Needs a positive vatRate. null: the whole total."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters. null clears them."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "accounting-rate",
+              "description": "Fields to change. A field left out stays unchanged.",
+              "type": "object",
+              "properties": {
+                "validFrom": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day from which the rate applies, YYYY-MM-DD. One rate per day."
+                },
+                "contributionRate": {
+                  "description": "Social contribution rate (URSSAF) in percent of the turnover received (25.8 for 25.8 %).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "withAcre": {
+                  "type": "boolean",
+                  "description": "true: contributionRate is the reduced rate of the ACRE exemption."
+                },
+                "taxProvisionRate": {
+                  "description": "Share of the total excluding tax set aside for income tax, in percent (10 for 10 %).",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "urssaf-declaration",
+              "description": "Fields to record. A field left out stays unchanged, null clears it.",
+              "type": "object",
+              "properties": {
+                "declaredOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the declaration was filed, YYYY-MM-DD: it marks the period declared and freezes its amounts. null: not declared."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "debitedOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the amount was debited, YYYY-MM-DD, not before declaredOn. null: not debited. On a debited (PRELEVEE) declaration an agent can change the day but not clear it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters. null clears them."
+                },
+                "dueOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Deadline, YYYY-MM-DD. null: back to the last day of the month after the period."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "vat-declaration",
+              "description": "Fields to record. A field left out stays unchanged, null clears it.",
+              "type": "object",
+              "properties": {
+                "declaredOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the declaration was filed, YYYY-MM-DD: it marks the period declared and freezes its amounts. null: not declared."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "debitedOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the amount was debited, YYYY-MM-DD, not before declaredOn. null: not debited. On a debited (PRELEVEE) declaration an agent can change the day but not clear it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters. null clears them."
+                },
+                "dueOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Deadline, YYYY-MM-DD. null clears it."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "deductible": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "CA3 or CA12 only: deductible VAT in euros (1000.5), 0 allowed. null clears it."
+                },
+                "deposit": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Instalment (ACOMPTE_3514) already recorded only: its amount in euros. It cannot be cleared."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "comptabilite_delete",
+    "title": "Delete a bookkeeping record",
+    "description": "Delete a bookkeeping record for good. Call comptabilite_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). An invoice is named by its number, and is deleted with its PDF. A URSSAF declaration is named by the label of its period, copied as search or query returns it (\"février 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts): a period deduced from the payments stays, back to A_DECLARER with amounts computed again, and an old month without payment, listed only for its record, disappears. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. A VAT declaration is named by the label of its period, copied as search or query returns it, case included (\"Février 2027\", \"T2 2027\", \"Exercice 2026\", \"Acompte juillet 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts, deductible VAT): a period of the current regime stays, back to A_DECLARER with amounts computed again, a period outside it disappears, and an instalment disappears from its CA12 and cannot be recreated by any tool. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "invoice",
+            "urssaf-declaration",
+            "vat-declaration"
+          ],
+          "description": "Type of bookkeeping record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from comptabilite_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "comptabilite_upload",
+    "title": "Upload a file to a bookkeeping record",
+    "description": "Upload a local file to a bookkeeping record, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call comptabilite_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PDF, PNG, JPG or WebP. Targets: { entity: \"invoice\", id, slot: \"pdf\" } attaches the PDF of an existing invoice (PDF only; comptabilite_search and comptabilite_query give its id). { entity: \"urssaf-declaration\" or \"vat-declaration\", id, slot: \"receipt\" } attaches the receipt of a declaration (PDF or image), id being the key of its period (urssaf:YYYY-MM or vat:<KIND>:YYYY-MM-DD); the period needs a record, which comptabilite_update creates. A record holds one file: the upload replaces the one it had. No target takes name, and there is no fixed file: leave name and file out. The answer of the upload gives the key of the stored file, and its cascade the key of the file it replaced.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Type of record that takes the file, with id and slot. Leave out with file.",
+          "type": "string",
+          "enum": [
+            "invoice",
+            "urssaf-declaration",
+            "vat-declaration"
+          ]
+        },
+        "id": {
+          "description": "Id of the record. Get it from comptabilite_search first. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slot": {
+          "description": "Which file of the record the upload replaces or adds. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "application/pdf",
+            "image/png",
+            "image/jpeg",
+            "image/webp"
+          ],
+          "description": "Type of the file you will send. The real content must match it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "description": "Size of the file in bytes, at most 33554432 (32 MiB)."
+        }
+      },
+      "required": [
+        "contentType",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  }
+]

@@ -131,14 +131,12 @@ graph LR
 ```mermaid
 graph LR
     Tag["Tag vX.Y.Z<br/>(release-please)"]
-    GHA["GitHub Actions<br/>(appel API)"]
     Dokploy["Dokploy<br/>(VPS IONOS)"]
     Next["Next.js App<br/>(container)"]
     PG["PostgreSQL<br/>(Dokploy Database)"]
     R2["Cloudflare R2<br/>(portfolio-backups)"]
 
-    Tag --> GHA
-    GHA -->|trigger deploy API| Dokploy
+    Tag -->|Autodeploy au tag| Dokploy
     Dokploy -->|build image + run container| Next
     PG -->|dump| Dokploy
     Dokploy -->|sauvegarde quotidienne, minuit| R2
@@ -179,7 +177,7 @@ Cf. [ADR-003](adrs/003-case-studies-pages-dedicees.md) pour le choix pages dédi
 |---------|------------------------|
 | **Partial Prerendering (PPR)** | Modèle par défaut Next 16 activé via `cacheComponents: true` : shell statique pré-rendu au build + zones dynamiques streamées au runtime (wrappées `<Suspense>`) |
 | **`'use cache'`** | Directive de cache opt-in sur queries Prisma (`cacheLife('hours' \| 'days' \| 'max')` + `cacheTag`) : Data Cache persistant en self-hosted, invalidation ciblée par tag |
-| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`, `src/server/dev/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
+| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`, `src/server/missions/`, `src/server/comptabilite/`, `src/server/dev/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
 | **Ordre d'affichage 1..n** | Toute entité ordonnable de l'espace admin garde une suite continue qui commence à 1, réécrite dans une transaction à chaque mutation, seules les lignes dont le rang change étant écrites (leur `updatedAt` porte la version de fiche). Calcul pur dans `src/lib/reorder.ts` |
 | **`saveEntity` / `deleteEntity`** | Mutations de l'espace admin factorisées dans `src/server/actions/_support/shared.ts` : validation Zod, persistance, puis invalidation des caches après le succès seulement (une invalidation avant un échec purgerait le cache sans raison) |
 | **`revalidatePersonLists`** | Toute écriture sur une personne (`src/server/crm/person-guards.ts`) revalide les listes qui l'affichent |
@@ -248,6 +246,8 @@ src/
 ├── i18n/                         # Setup next-intl (routing, request, locale-guard, navigation, localize-content)
 ├── lib/
 │   ├── crm/                      # Métier CRM : libellés, vues, rangs, calendriers, statuts déduits, par entité
+│   ├── comptabilite/             # Métier comptabilité : montants, numéro, échéance et statut d'une facture, taux datés,
+│   │                             # périodes et montants des déclarations URSSAF et TVA déduits des factures payées
 │   ├── dev/                      # Métier du suivi de développement : libellés, statuts, ordre, gabarit du bilan, adresses GitHub
 │   ├── missions/                 # Métier du suivi de mission : missions, phases, chantiers, comptes rendus d'activité
 │   ├── admin/                    # Outillage d'écran admin : routes, liens de vue détail, types des facettes et des
@@ -265,6 +265,9 @@ src/
 │   ├── assets/                   # Service d'un asset : validation de la clé, lecture R2, réponse
 │   ├── assistant/                # Conversations et tours de l'assistant interne : écriture, règlement d'un tour depuis le flux du run
 │   ├── company-logo/             # Récupération du logo d'une entreprise depuis son site (fetch gardé)
+│   ├── comptabilite/             # Logique de domaine des factures (PDF compris), des taux de la société et du
+│   │                             # suivi des déclarations URSSAF et TVA (justificatif compris), sans FormData,
+│   │                             # erreur attendue rendue en DomainResult
 │   ├── crm/                      # Logique de domaine du CRM, sans FormData : une fonction par écriture,
 │   │                             # erreur attendue rendue en DomainResult (result.ts), invalidation des caches par la
 │   │                             # primitive que l'adaptateur lui passe. Appelée par les Server Actions et par les
@@ -283,9 +286,10 @@ src/
 │       │                         # génériques d'un domaine (domain-tools.ts)
 │       ├── crm/                  # Domaine crm : configuration (domain.ts), registre des entités (registry.ts), une
 │       │                         # définition par entité (entities/), outil du logo
+│       ├── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
 │       ├── missions/             # Domaine missions : configuration (domain.ts), registre (registry.ts), entités (entities/)
 │       ├── dev/                  # Domaine dev : configuration (domain.ts), registre (registry.ts), entités (entities/)
-│       └── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
+│       └── comptabilite/         # Domaine comptabilite : configuration (domain.ts), registre (registry.ts), entités (entities/)
 ├── generated/                    # Sorties de générateurs, gitignored : client Prisma 7 (`prisma/`), types et schémas Zod
 │                                 # du contrat OpenAPI d'agent-os (`agent-os/`, openapi-ts), tous deux par `postinstall`
 ├── testing/                      # Helpers de test partagés (base de test, mocks Prisma, client MCP, matchers)
@@ -382,7 +386,7 @@ Data Cache Next 16 opt-in via directive `'use cache'`, sur les queries Prisma co
 
 Deux scopes sans tag : `cacheLife('max')` sur le calcul des années d'expérience, `cacheLife('days')` sur le JSON-LD de la page À propos.
 
-Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), le cache se remplit à la première requête. Invalidation par `updateTag` depuis les Server Actions de l'espace admin, pour les seuls tags `projects`, `tags` et `legal-entity`. Les outils MCP invalident par `revalidateTag(tag, 'max')` pour `projects`, `tags` (outils des tags et des projets du domaine `portfolio`) et `legal-entity` et par `revalidatePath` pour les listes du CRM, les pages admin des projets et des tags (et `revalidatePath(ADMIN_ASSETS_PATH)` pour `crm_fetch_company_logo`), `updateTag` n'étant permis que dans une Server Action. Les lectures du domaine CRM sont sans `'use cache'` (l'admin relit la base juste après ses mutations) et leurs actions les rafraîchissent par `revalidatePath`.
+Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), le cache se remplit à la première requête. Invalidation par `updateTag` depuis les Server Actions de l'espace admin, pour les seuls tags `projects`, `tags` et `legal-entity`. Les outils MCP invalident par `revalidateTag(tag, 'max')` pour `projects`, `tags` (outils des tags et des projets du domaine `portfolio`) et `legal-entity` et par `revalidatePath` pour les listes du CRM, les pages admin du suivi de mission, de la comptabilité, des projets et des tags (et `revalidatePath(ADMIN_ASSETS_PATH)` pour `crm_fetch_company_logo`), `updateTag` n'étant permis que dans une Server Action. Les lectures du domaine CRM sont sans `'use cache'` (l'admin relit la base juste après ses mutations) et leurs actions les rafraîchissent par `revalidatePath`.
 
 ### Files / Assets Storage
 
@@ -398,6 +402,8 @@ Deux familles de cache sur `/api/assets` (cf. [ADR-011](adrs/011-stockage-assets
 | `portfolio-admin` (back-office, servi authentifié) | `freelance/crm/entreprises/<slug>/` | Logo d'entreprise, lu sur le site de l'entreprise ([ADR-023](adrs/023-source-logos-entreprise.md)), seule clé du bucket que `/api/assets` sert aussi sans session, pour la page publique des projets |
 | `portfolio-admin` | `freelance/missions/pieces/` | Pièces contractuelles d'une mission, nommées par un jeton aléatoire, jamais servies sans session |
 | `portfolio-admin` | `freelance/missions/cra/<id du CRA>/` | Pièces justificatives d'un compte rendu d'activité, sous l'identifiant du CRA |
+| `portfolio-admin` | `freelance/comptabilite/factures/` | PDF d'une facture, nommé par un jeton aléatoire, jamais servi sans session |
+| `portfolio-admin` | `freelance/comptabilite/declarations/` | Justificatif d'une déclaration URSSAF ou TVA, nommé par un jeton aléatoire, jamais servi sans session |
 
 Les deux buckets se partagent sur l'accès en lecture, pas sur l'auteur, l'espace admin écrivant dans les deux : `portfolio-assets` porte ce qu'une route publique sert, `portfolio-admin` ce qui n'est lu qu'authentifié. Le partage reprend celui des schémas de la base ([ADR-018](adrs/018-cloisonnement-donnees.md)) : `public` ↔ `portfolio-assets`, `freelance` ↔ `portfolio-admin/freelance/`, un sous-dossier par domaine ajouté quand le besoin arrive : une clé d'objet dit ainsi à elle seule quel schéma la référence, quel bucket la porte, quelle route la sert et quel token y accède. Le logo d'entreprise fait exception, servi sans session seulement si l'entreprise a un projet publié : celui d'un prospect du CRM reste invisible. Chaque bucket, en juridiction `eu`, a son double `-dev` et son propre token. Un cinquième, `portfolio-backups`, porte les sauvegardes de la base.
 
@@ -505,7 +511,7 @@ sequenceDiagram
 
 ### Hébergement
 
-VPS IONOS, Dokploy self-hosted : Dokploy builde l'image sur le VPS depuis le dépôt (branche `main`, donc le commit de la release) et lance le `compose.yaml`, sans registre. Le build ne lit aucune base ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), ce qui le rend possible. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+VPS IONOS, Dokploy self-hosted : Dokploy builde l'image sur le VPS depuis le dépôt (tête de `main` au tag de release) et lance le `compose.yaml`, sans registre. Le build ne lit aucune base ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), ce qui le rend possible. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Conteneurisation
 
@@ -513,7 +519,7 @@ Docker + Docker Compose côté application (service `nextjs` uniquement). Postgr
 
 ### CI/CD
 
-GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit non bloquant) et release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que la CI de la PR tourne ; à la release, appel de l'API Dokploy qui builde et déploie, puis release Sentry). Le déploiement est piloté par les releases release-please, jamais par un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit non bloquant) et release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que la CI de la PR tourne ; à la release, release Sentry). Dokploy builde et déploie au tag de release, jamais sur un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Environnements
 

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin,
+  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin, storedKey,
 } from "./_common.mjs"
 
 const CV_KEY = "documents/cv/cv-thibaud-geisler-fr.pdf"
@@ -58,8 +58,6 @@ async function readAsset(key, ifNoneMatch) {
     bytes: Buffer.from(await response.arrayBuffer()),
   }
 }
-
-const storedKey = ({ first }) => (first.exit === 0 ? JSON.parse(first.body).key : "")
 
 // Le CV d'origine repasse par le même chemin que l'agent : ticket, puis curl. Un second essai prend un ticket neuf (le premier est à usage unique)
 async function restoreCv(report) {

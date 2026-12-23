@@ -3,6 +3,7 @@
 import { useId, useState } from "react"
 import { useRouter } from "next/navigation"
 
+import { AccountingRatesCard } from "@/components/features/admin/companies/AccountingRatesCard"
 import { CheckboxGroupField } from "@/components/features/admin/form/CheckboxGroupField"
 import { CompanyLogoCard } from "@/components/features/admin/companies/CompanyLogoCard"
 import { CompanyRelationCard } from "@/components/features/admin/companies/CompanyRelationCard"
@@ -37,6 +38,7 @@ import { createCompany, updateCompany } from "@/server/actions/companies"
 import { initialCompanyFormState, type CompanyFormState } from "@/server/actions/companies.types"
 import type { AssetEntry } from "@/server/queries/assets"
 import type { AdminCompanyDetail } from "@/server/queries/companies"
+import type { AdminAccountingRate } from "@/server/queries/comptabilite"
 
 const SECTOR_OPTIONS = COMPANY_SECTORS.map((value) => ({
   value,
@@ -48,6 +50,8 @@ interface Props {
   logoAssets: readonly AssetEntry[]
   relatedCards?: React.ReactNode
   legalEntityAction?: React.ReactNode
+  // Fourni pour la seule société de l'éditeur.
+  accountingRates?: readonly AdminAccountingRate[]
 }
 
 export function CompanyForm({ company, ...rest }: Props) {
@@ -78,6 +82,7 @@ function CompanyFormBody({
   logoAssets,
   relatedCards,
   legalEntityAction,
+  accountingRates,
   state,
   formAction,
   pending,
@@ -239,6 +244,8 @@ function CompanyFormBody({
             legalEntity={company?.legalEntity ?? null}
             action={legalEntityAction}
           />
+
+          {accountingRates ? <AccountingRatesCard rates={accountingRates} /> : null}
 
           <NotesCard
             formId={formId}

@@ -79,7 +79,7 @@ Le portfolio est un **hub** : chaque application développée a sa propre démo 
 
 * Hébergement : Dokploy (self-hosted)
 * Conteneurisation : Docker + Docker Compose. PostgreSQL provisionné comme Dokploy Database autonome, joint par le réseau interne
-* CI/CD : GitHub Actions, déploiement Dokploy à la release : appel API au tag, build de l'image par Dokploy sur le VPS (pipeline détaillé dans [ARCHITECTURE.md](ARCHITECTURE.md))
+* CI/CD : GitHub Actions, déploiement par Dokploy au tag de release, build de l'image sur le VPS (pipeline détaillé dans [ARCHITECTURE.md](ARCHITECTURE.md))
 * Domaine & SMTP : IONOS
 
 ## Services Externes
@@ -293,7 +293,7 @@ Ce qui demande du jugement dans l'espace admin, exécuté sur l'abonnement Claud
   
   Les autres domaines basculent leurs commandes dans leur feature
 * **Jobs déclenchés depuis l'admin** : l'IA propose, le propriétaire valide. L'espace admin dépose un job sur l'API interne d'`agent-os` ([ADR-015](adrs/015-decoupage-services.md), [ADR-019](adrs/019-communication-inter-services.md)), qui exécute une commande des skills freelance ; la session lit et écrit dans l'app par ses outils, sous les mêmes règles que l'admin, après la validation du propriétaire relayée sur Telegram. L'app reste seule à écrire dans ses schemas, chaque écriture passant par ses outils (ADR-010 d'`agent-os`). Jobs : ceux du contrat ci-dessus (Feature 8 d'`agent-os`). Arbitrages du 2026-11-15 :
-  * un bouton lance le job ; le badge du run ouvre son fil, où se lisent les étapes d'outils (nom et durée, sans leurs données) et se répondent les questions, aussi relayées sur Telegram
+  * un bouton lance le job ; le badge du run ouvre son fil, où se lisent les étapes d'outils et se répondent les questions, aussi relayées sur Telegram (rendu : Fil commun ci-dessous)
   * l'app garde l'identifiant du dernier run de chaque fiche, d'où viennent la colonne Run et l'état du bouton ; un job échoué ne se relance pas, le bouton en dépose un nouveau
   * les candidats du sourcing s'enregistrent dans l'app en fiches à part, triées dans la vue Sourcing des leads ; « garder » lance un ajout de lead par candidat, avec sa société seule quand il n'a pas de contact ; un candidat trié perd son contact et ne garde que de quoi ne pas être reproposé
   * l'entité légale se valide dans le fil puis s'écrit par les outils, sans état « suggéré » : les outils s'ouvrent à son écriture, sauf sur la société du propriétaire
@@ -303,6 +303,19 @@ Ce qui demande du jugement dans l'espace admin, exécuté sur l'abonnement Claud
 * **Assistant interne** : un chat ouvert par un bouton de l'espace admin, en fenêtre flottante que l'admin déplace et redimensionne pour ne jamais masquer la page, qui connaît la page en cours ; une page Conversations garde l'historique des conversations. Il tourne sur l'abonnement via `agent-os`, garde sa session d'un message à l'autre, pilote l'app par ses outils et propose ses écritures avant d'écrire, par exemple pour discuter chaque candidat du sourcing avant de le garder. Il passe par la fenêtre de l'admin ; Telegram n'en relaie que les questions et les propositions d'écriture. Il reçoit les skills et commandes freelance et les outils web des jobs (Feature 8 d'`agent-os`) : une demande en conversation (« ajoute Jane Doe de chez Acme ») suit la même procédure qu'un job, questions au fil de l'eau puis une proposition avant d'écrire, acceptée ou refusée ; une correction s'écrit dans le chat et remplace la proposition. La page en cours passe dans le texte du message. Un fichier (PDF, image) se joint à un message par le trombone de la saisie, `agent-os` le remettant à la session (sa feature « Pièces jointes des sessions »). Un message se dicte par un bouton micro voisin du trombone : la dictée locale de Chrome écrit le texte dans le champ au fil de la voix, à corriger avant l'envoi ; en repli, un provider de streaming auquel le navigateur envoie l'audio avec un token éphémère d'`ai-kit` (sa feature « Transcription audio »). Le bot Telegram comme seconde interface de l'assistant (ordres rapides depuis le téléphone, conversation reprise d'un côté à l'autre) relève du Post-MVP d'`agent-os` (feature « Pilotage depuis Telegram »)
 
 Client de l'API interne d'`agent-os`, à écrire avec cette feature : contrat OpenAPI (ADR-006 d'`agent-os`) et stream SSE (états, textes, questions, accords, étapes d'outils, entités écrites), repris par une PR à chaque changement du contrat (ADR-019).
+
+**Fil commun** (arbitrages du 2026-12-23) : le fil d'un job, l'assistant, le fil d'un run de dev ou d'un audit et la session du créateur de specs (Feature 9) rendent le même contrat avec les mêmes composants ; une surface ne ferme une capacité que pour une raison écrite à son spec :
+
+* saisie présente partout où un message peut partir, avec le trombone (cinq pièces au plus) et le micro ; pendant qu'un run travaille, le texte se prépare et l'envoi attend la prochaine question ou la fin
+* messages du propriétaire en bulle (message, réponse à une question, suite demandée), pièces jointes dessous ; la réponse de l'agent reste sans bulle ([DESIGN.md § Conversation](DESIGN.md))
+* texte de l'agent affiché au fil de l'eau et gardé en entier, run de dev compris
+* étapes d'outils groupées et dépliables, la fiche ou le fichier visé nommé : `agent-os` n'envoie que sa référence (entité et identifiant, chemin), jamais ses données, et l'app lit le nom de la fiche
+* liste de tâches en bandeau épinglé sous l'en-tête, dépliable
+* état d'une ligne (erreur, avertissement, information, succès) porté par la couleur de son glyphe seul
+* proposition d'écriture : le détail s'écrit dans le fil juste avant, la question reste brève et sa carte ne garde que les lignes de suppression ; une proposition remplacée se replie en une ligne
+* sur besoin constaté : message envoyé pendant qu'un run travaille et correction d'un job arrêté, portés par `agent-os` (sa feature « Attente longue et reprise »)
+
+Demande à `agent-os` les mêmes événements pour tous ses types de run (sa feature « Queue, état et API interne ») et les pièces jointes sur la réponse à une question et sur la suite (sa feature « Pièces jointes des sessions »).
 
 Données personnelles : destinataires et conservation au [registre des traitements](registre-traitements.md) (Traitement 7) ; ses 30 jours bornent la page Conversations et le fil d'un run, une session plus ancienne ne se reprenant plus. Le spec de cette feature met à jour la politique de confidentialité et l'évaluation d'impact.
 
@@ -333,7 +346,7 @@ Facturation et déclarations du freelance, écrans du groupe « Comptabilité »
 
 * **Facturation** (`isFacturation`) : une facture par mission et par mois, enregistrée depuis le CRA du mois avec son PDF Indy, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, au jour ou à l'heure ; numéro relevé sur la facture Indy, dont l'app contrôle l'unicité et la continuité ; statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
 * **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, TVA déductible saisie sur la déclaration et TVA à reverser
-* **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité y ajoute la date de début du régime et la périodicité des CA3, puis en déduit les périodes à déclarer (CA12 annuelle au réel simplifié, CA3 mensuelles ou trimestrielles au réel normal), comme les périodes URSSAF ; les acomptes 3514, dont l'existence dépend de la TVA de l'exercice, s'ajoutent à la main ; la TVA de chaque facture se décide facture par facture
+* **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité y ajoute la date de début du régime et la périodicité des CA3, puis en déduit les périodes à déclarer (CA12 annuelle au réel simplifié jusqu'à sa suppression au 1er janvier 2027, CA3 mensuelles ou trimestrielles ensuite et au réel normal), comme les périodes URSSAF ; la TVA de chaque facture se décide facture par facture
 * **Taux** : taux de cotisations et de provision d'impôt datés, sur la fiche de la société de l'éditeur à côté de son régime de TVA, saisis en base et jamais dans le dépôt (ils changent chaque année, la provision est une donnée personnelle) ; le taux en vigueur à l'encaissement s'applique, l'ACRE étant une période de taux réduit plutôt qu'une case par facture
 * **Pièces** : PDF des factures et justificatifs des déclarations déposés dans l'app (bucket admin) ; leur copie de secours relève des intégrations externes (Feature 13), leur affichage dans la Bibliothèque des documents personnels (Feature 12)
 

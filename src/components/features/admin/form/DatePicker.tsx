@@ -8,12 +8,14 @@ import type { Matcher } from "react-day-picker"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { describedBy } from "@/components/features/admin/form/field-aria"
 import { formatShortDate } from "@/lib/date-time"
 import { cn } from "@/lib/utils"
 
 interface Props {
-  // Porte le `htmlFor` du FormField parent et son `${id}-error`.
+  // Porte le `htmlFor` du FormField parent, son `${id}-error` et son `${id}-help`.
   id: string
+  help?: string
   value: Date | undefined
   onChange: (date: Date | undefined) => void
   invalid: boolean
@@ -30,6 +32,7 @@ interface Props {
 
 export function DatePicker({
   id,
+  help,
   value,
   onChange,
   invalid,
@@ -57,7 +60,7 @@ export function DatePicker({
           id={id}
           aria-label={ariaLabel}
           aria-invalid={invalid}
-          aria-describedby={`${id}-error`}
+          aria-describedby={describedBy(id, help)}
           className={cn(
             "w-full justify-start font-normal",
             !value && "text-muted-foreground",

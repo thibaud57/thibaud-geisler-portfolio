@@ -4,6 +4,10 @@
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode",
     "bradlc.vscode-tailwindcss",
-    "prisma.prisma"
+    "prisma.prisma",
+    "vitest.explorer",
+    "nefrob.vscode-just-syntax",
+    "ms-azuretools.vscode-containers",
+    "github.vscode-github-actions"
   ]
 }

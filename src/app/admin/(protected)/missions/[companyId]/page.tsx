@@ -18,7 +18,6 @@ import {
   viaLabel,
 } from "@/lib/missions/mission-view"
 import { proposedContractorIdOf } from "@/lib/missions/missions"
-import { billedAmount } from "@/lib/missions/phases"
 import { loadMissionPage } from "@/server/missions/mission-page"
 import { findCompanyOptions } from "@/server/queries/companies"
 import { findContractDocumentOptionsForAdmin } from "@/server/queries/missions"
@@ -66,7 +65,7 @@ async function MissionSection({
         phaseLabel={phaseOfDay(mission.phases, today)?.label ?? null}
         period={engagementPeriodLines(period, isEngagementOngoing(period, today), now)}
         dailyRate={displayedDailyRate(mission.phases, mission.dailyRate, today)}
-        billed={billedAmount(mission.phases, mission.activityReports)}
+        billed={mission.billedHtCents === null ? null : Math.round(mission.billedHtCents / 100)}
         daysPerWeek={mission.daysPerWeek}
         workMode={mission.workMode}
         onSiteDays={mission.onSiteDays}

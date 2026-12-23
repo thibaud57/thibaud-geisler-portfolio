@@ -172,6 +172,14 @@ function addressMutation(legal: LegalEntityDraft, current: CurrentLegalEntity | 
   return undefined
 }
 
+// Le formulaire ne montre la périodicité qu'au réel normal : quitter ce régime l'efface.
+function vatReturnFrequencyOf(data: Partial<CompanyInput>) {
+  const regime = data.legalEntityVatRegime
+  return regime === undefined || regime === "REEL_NORMAL"
+    ? data.legalEntityVatReturnFrequency
+    : null
+}
+
 function legalEntityUpsert(
   data: Partial<CompanyInput>,
   slug: string,
@@ -185,6 +193,8 @@ function legalEntityUpsert(
         update: {
           vatRegime: data.legalEntityVatRegime,
           vatLiableSince: data.legalEntityVatLiableSince,
+          vatRegimeSince: data.legalEntityVatRegimeSince,
+          vatReturnFrequency: vatReturnFrequencyOf(data),
         },
       }
     : undefined
@@ -428,7 +438,7 @@ export async function setCompanyLogo(
 
 type CompanyCauses = Pick<
   CompanyDeletionFacts,
-  "opportunities" | "projects" | "contractDocuments" | "phases"
+  "opportunities" | "projects" | "contractDocuments" | "phases" | "invoices"
 >
 
 export type CompanyDeleteError =
@@ -445,11 +455,30 @@ export interface CompanyDeleted {
   readonly removedFiles: readonly string[]
 }
 
-const companyInUse = ({ opportunities, projects, contractDocuments, phases }: CompanyCauses) =>
-  fail({ code: "company_in_use" as const, opportunities, projects, contractDocuments, phases })
+const companyInUse = ({
+  opportunities,
+  projects,
+  contractDocuments,
+  phases,
+  invoices,
+}: CompanyCauses) =>
+  fail({
+    code: "company_in_use" as const,
+    opportunities,
+    projects,
+    contractDocuments,
+    phases,
+    invoices,
+  })
 
-const isHeld = ({ opportunities, projects, contractDocuments, phases }: CompanyCauses): boolean =>
-  opportunities.length + projects.length + contractDocuments.length + phases.length > 0
+const isHeld = (causes: CompanyCauses): boolean =>
+  [
+    causes.opportunities,
+    causes.projects,
+    causes.contractDocuments,
+    causes.phases,
+    causes.invoices,
+  ].some((held) => held.length > 0)
 
 // Les signaux et les runs partent par cascade : leurs identifiants se lisent avant la suppression, pour que l'appelant les nomme.
 // L'entité légale part avec l'entreprise, sauf si elle sert aux pages légales (éditeur, sous-traitant) : sa suppression les emporterait par cascade.

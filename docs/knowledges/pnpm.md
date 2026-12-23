@@ -10,7 +10,7 @@ technologies: ["Node.js", "TypeScript", "Next.js"]
 
 # Description
 
-`pnpm` est le package manager utilisé dans le portfolio. Contrairement à npm/yarn, pnpm utilise un store content-addressable partagé et des symlinks, ce qui réduit drastiquement l'espace disque et le temps d'installation. Depuis la v10, les lifecycle scripts sont désactivés par défaut ; la v11 (avril 2026) durcit encore la chaîne d'approvisionnement : une dépendance à scripts de build non déclarée fait échouer l'install, et une version publiée depuis moins d'un jour est refusée par défaut. Le projet est passé de 10.33.0 à 11.28.2 le 9 octobre 2026, puis à 12.11.2 le 11 octobre 2026 (la v12 garde les commandes, réglages et format de lockfile de la v11).
+`pnpm` est le package manager utilisé dans le portfolio. Contrairement à npm/yarn, pnpm utilise un store content-addressable partagé et des symlinks, ce qui réduit drastiquement l'espace disque et le temps d'installation. Depuis la v10, les lifecycle scripts sont désactivés par défaut ; la v11 (avril 2026) durcit encore la chaîne d'approvisionnement : une dépendance à scripts de build non déclarée fait échouer l'install. Le délai d'adoption des versions publiées se lit dans `pnpm-workspace.yaml` (`minimumReleaseAge`). La v12 garde les commandes, réglages et format de lockfile de la v11.
 
 ---
 
@@ -40,11 +40,11 @@ pnpm store prune     # supprime les packages non utilisés
 
 ---
 
-## Builds autorisés (`allowBuilds`, `strictDepBuilds`)
+## Builds autorisés (`allowBuilds`)
 
 ### Description
 
-Depuis pnpm 10, les lifecycle scripts (`preinstall`, `install`, `postinstall`) des dépendances sont désactivés par défaut pour bloquer les attaques supply-chain. Ils s'autorisent dans `allowBuilds` du `pnpm-workspace.yaml` (map package → booléen, apparue en 10.26.0). pnpm 11 supprime les anciennes clés (`onlyBuiltDependencies`, `neverBuiltDependencies`, `ignoredBuiltDependencies`) et active **`strictDepBuilds`** : une dépendance à scripts de build absente de la liste ne se contente plus d'un warning, elle fait échouer l'install. Chaque dépendance concernée se déclare donc, à `true` si son script est nécessaire, à `false` si le projet s'en passe.
+Les lifecycle scripts (`preinstall`, `install`, `postinstall`) des dépendances s'autorisent dans `allowBuilds` du `pnpm-workspace.yaml` (map package → booléen, apparue en 10.26.0). pnpm 11 supprime les anciennes clés (`onlyBuiltDependencies`, `neverBuiltDependencies`, `ignoredBuiltDependencies`). Chaque dépendance concernée se déclare, à `true` si son script est nécessaire, à `false` si le projet s'en passe.
 
 ### Exemple
 
@@ -81,7 +81,7 @@ pnpm approve-builds '!esbuild'   # → esbuild: false
 
 ### Description
 
-pnpm 11 refuse par défaut d'installer une version publiée depuis moins de 1 440 minutes (un jour), pour laisser le temps à un paquet compromis d'être détecté et retiré. Le réglage par défaut n'est pas strict pour la résolution : si aucune version de la plage n'a l'âge requis, pnpm retombe sur la plus récente. En revanche, `pnpm install --frozen-lockfile` réapplique la règle à chaque entrée du lockfile et échoue sur une entrée trop jeune.
+pnpm refuse d'installer une version publiée depuis moins de `minimumReleaseAge` minutes (valeur : `pnpm-workspace.yaml`), pour laisser le temps à un paquet compromis d'être détecté et retiré. `pnpm install --frozen-lockfile` réapplique la règle à chaque entrée du lockfile et échoue sur une entrée trop jeune.
 
 ### Exemple
 
@@ -100,8 +100,7 @@ The lockfile contains entries that the active policies reject.
 ### Points Importants
 
 - `pnpm add` d'une version trop récente écrit seul des `minimumReleaseAgeExclude` (une entrée par paquet du même lot, `@sentry/*` en compte une quinzaine) : les retirer une fois le délai passé, puis vérifier par `pnpm install --frozen-lockfile`
-- Constaté le 9 octobre 2026 : sans ces exceptions, l'install figée de la CI et du Dockerfile échoue tant que le lockfile contient une version de moins de 24 h
-- Le cooldown de Dependabot (`dependabot.yml`) couvre ce délai pour les mises à jour de version. Ses mises à jour de sécurité y échappent : une PR de sécurité vers une version trop récente peut faire échouer la CI
+- Sans ces exceptions, l'install figée de la CI et du Dockerfile échoue tant que le lockfile contient une version plus jeune que `minimumReleaseAge`
 - `minimumReleaseAgeStrict: true` (implicite dès qu'on pose `minimumReleaseAge` explicitement) fait échouer la résolution au lieu de retomber sur une version trop jeune
 
 ---
@@ -126,7 +125,7 @@ pnpm dlx shadcn@latest add button
 - `pnpm <script>` fonctionne comme `pnpm run <script>` si le nom n'entre pas en conflit avec une commande pnpm. Depuis pnpm 11, un script nommé `clean`, `setup`, `deploy` ou `rebuild` masque la commande intégrée (`pnpm pm <nom>` pour l'atteindre)
 - `pnpm exec` lance sans préfixe `./node_modules/.bin/`
 - `pnpm dlx` pour les CLIs one-shot (shadcn, create-next-app)
-- Les scripts héritent des variables d'env du shell courant. Les réglages pnpm passés par variable s'écrivent `pnpm_config_*` depuis la v11 (`npm_config_*` n'est plus lu)
+- Les scripts héritent des variables d'env du shell courant
 
 ---
 
@@ -147,9 +146,11 @@ pnpm install --frozen-lockfile
 ```
 
 ```yaml
-# .github/workflows/ci.yml : sans `version:`, lue dans `devEngines.packageManager`
-- uses: pnpm/action-setup@<sha> # vX.Y.Z
-- run: pnpm install --frozen-lockfile
+# .github/workflows/ci.yml : sans `version:`, lue dans `devEngines.packageManager`. L'action installe aussi les dépendances
+- uses: pnpm/setup@<sha> # vX.Y.Z
+  with:
+    cache: true
+    require-lockfile: true # échec sur lockfile absent
 ```
 
 ### Points Importants
@@ -190,38 +191,8 @@ pnpm install
 
 ### Points Importants
 
-- Le champ est lu par pnpm lui-même et par `pnpm/action-setup` (sans `version:`). pnpm 11 remplace `managePackageManagerVersions` et `packageManagerStrict*` par `pmOnFail`
+- Le champ est lu par pnpm lui-même et par `pnpm/setup` (sans `version:`). pnpm 11 remplace `managePackageManagerVersions` et `packageManagerStrict*` par `pmOnFail`
 - Les métadonnées npm de pnpm 12.11.2 déclarent `engines.node >=18` (relevé le 2026-10-11)
-- `docker build --target deploy-prisma` passait avec Corepack le 2026-10-11 ; le passage à `npm install -g pnpm@12` du 2026-10-15 est vérifié par `docker build --target runner` du 2026-10-29 (Node 26)
-
----
-
-## Initialisation de projet
-
-### Description
-
-Création d'un nouveau `package.json` via `pnpm init`. En pratique, on utilise plutôt `pnpm dlx create-next-app` directement (scaffolding complet) ou `pnpm init --bare` pour un projet minimal.
-
-### Syntaxe
-
-```bash
-# Init standard (package.json avec prompts)
-pnpm init
-
-# Init minimal sans prompts, ESM, épingle pnpm
-pnpm init --bare --init-type module --init-package-manager
-
-# Scaffolding one-shot via dlx (pas d'installation pnpm globale)
-pnpm dlx create-next-app@latest my-app
-pnpm dlx shadcn@latest init -t next -b radix
-```
-
-### Points Importants
-
-- `--bare` (v10.25.0+) crée un `package.json` minimal sans prompts interactifs
-- `--init-type module` impose ESM (recommandé pour Next.js 16 + Prisma 7)
-- `--init-package-manager` ajoute `packageManager: pnpm@X.Y.Z` (équivalent à `corepack use pnpm@...`)
-- `pnpm dlx` est l'équivalent de `npx` : exécute un package sans l'installer en dépendance
 
 ---
 
@@ -241,13 +212,12 @@ pnpm add -E <package>                 # version exacte (sans ^ ou ~)
 pnpm remove <package>                 # supprime une dép
 pnpm update <package>                 # met à jour vers la dernière version compatible
 pnpm outdated                         # liste les deps obsolètes
-pnpm peers check                      # liste les peers non satisfaites (pnpm 11)
 ```
 
 ### Points Importants
 
 - `-D` pour les outils de build, test, types (pas en prod)
-- `-E` pour les versions sensibles (Next.js, React, Prisma)
+- `-E` pour les versions sensibles (Next.js, React)
 - `pnpm update --latest` : ignore les contraintes semver (à utiliser avec précaution : il tirerait aussi les rc publiées sur `latest`, comme Prisma 8)
 - Toujours vérifier les breaking changes après `update`
 - `pnpm peers check` signale les peers déclarées par `eslint-plugin-react`, `-import` et `-jsx-a11y` (ESLint <= 9) : attendu sous ESLint 10, `eslint-config-next` les patche
@@ -263,15 +233,14 @@ pnpm peers check                      # liste les peers non satisfaites (pnpm 11
 - Retirer les `minimumReleaseAgeExclude` une fois le délai passé
 - Utiliser `pnpm exec prisma` plutôt que `npx prisma` pour garantir la version du projet
 - `pnpm dlx` pour les CLIs one-shot (shadcn, create-next-app)
-- Mettre les réglages pnpm dans `pnpm-workspace.yaml` : depuis la v11, `.npmrc` ne porte plus que le registre et l'authentification
 
 ## ❌ Anti-Patterns
 
 - Ne pas activer `preserveSymlinks: true` dans tsconfig.json (casse la résolution des types)
 - Ne pas activer `shamefullyHoist=true` (masque les dépendances transitives implicites)
 - Ne pas utiliser `npx` dans un projet pnpm (risque de versions divergentes)
-- Ne pas laisser une version de moins de 24 h dans le lockfile poussé : la CI et le Dockerfile échoueraient
-- Ne pas passer `version:` à `pnpm/action-setup` ni ajouter un champ `packageManager` : un second pin diverge de `devEngines` au premier bump
+- Ne pas laisser dans le lockfile poussé une version plus jeune que `minimumReleaseAge` : la CI et le Dockerfile échoueraient
+- Ne pas passer `version:` à `pnpm/setup` ni ajouter un champ `packageManager` : un second pin diverge de `devEngines` au premier bump
 - Ne pas committer `node_modules/`
 
 ---

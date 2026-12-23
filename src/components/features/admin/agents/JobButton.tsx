@@ -64,7 +64,7 @@ export function ActiveJobButton({ job, label, size, run, target }: ActiveProps) 
   )
 }
 
-/** Au repos il lance le job, pendant son run il montre l'état et ouvre le fil (docs/DESIGN.md § Mapping Composants). */
+/** Au repos il lance le job, pendant son run il montre l'état et ouvre le fil (docs/DESIGN.md § Composants). */
 export function JobButton({ job, label, icon, size, lastRun, launch, target }: Props) {
   const { launching, launch: launchFromButton } = useJobButtonLaunch(job, target)
 

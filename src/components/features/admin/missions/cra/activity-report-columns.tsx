@@ -1,19 +1,23 @@
 import type { ReactNode } from "react"
-import { ExternalLink, FileDown, TriangleAlert } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 import {
   rowActionsColumn,
   type TableCardColumn,
 } from "@/components/features/admin/detail/TableCard"
+import { PdfDownloadLink } from "@/components/features/admin/display/PdfDownloadLink"
+import { InlineRecordLink } from "@/components/features/admin/display/record-links"
+import { WarningLabel } from "@/components/features/admin/display/WarningLabel"
 import { DeleteActivityReportDialog } from "@/components/features/admin/missions/cra/DeleteActivityReportDialog"
 import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
+import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
-import { activityReportPdfPath } from "@/lib/admin/routes"
+import { activityReportPdfPath, invoiceDetailHref } from "@/lib/admin/routes"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatDays } from "@/lib/crm/opportunities"
-import { formatDateOnly, formatMonthYear } from "@/lib/date-time"
+import { formatDateOnly, formatMonthYear, ofMonthYear } from "@/lib/date-time"
 import { reportRowsOf } from "@/lib/missions/activity-report-content"
 import { ACTIVITY_REPORT_FIELD_LABELS as LABELS } from "@/lib/missions/activity-reports"
 import { STANDALONE_LINK_CLASS } from "@/lib/typography"
@@ -26,6 +30,8 @@ const WIDTHS = {
   pdf: 96,
   // Les relevés passent à la ligne plutôt que d'élargir la colonne.
   documents: 256,
+  // Un numéro de facture entier ou le bouton « Facturer ».
+  invoice: 104,
 } as const
 
 // Le glyphe d'alerte remplace celui du type : « manquant » reste en infobulle et pour les lecteurs d'écran.
@@ -35,11 +41,12 @@ function MissingDocument({ label }: { label: string }) {
       <TooltipTrigger asChild>
         <span
           tabIndex={0}
-          className="inline-flex items-center gap-1.5 rounded-sm text-warning outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <TriangleAlert aria-hidden className="size-4" />
-          {label}
-          <span className="sr-only">{" manquant"}</span>
+          <WarningLabel>
+            {label}
+            <span className="sr-only">{" manquant"}</span>
+          </WarningLabel>
         </span>
       </TooltipTrigger>
       <TooltipContent>manquant</TooltipContent>
@@ -79,11 +86,45 @@ function reportDocumentsCell(report: ClientMissionReport): ReactNode {
   )
 }
 
+interface Actions {
+  onEdit: (report: ClientMissionReport) => void
+  onInvoice: (report: ClientMissionReport) => void
+}
+
+function reportInvoiceCell(
+  report: ClientMissionReport,
+  onInvoice: Actions["onInvoice"],
+): ReactNode {
+  if (report.invoice) {
+    return (
+      <span className="whitespace-nowrap tabular-nums">
+        <InlineRecordLink href={invoiceDetailHref(report.invoice.id)}>
+          {report.invoice.number}
+        </InlineRecordLink>
+      </span>
+    )
+  }
+  if (!report.toInvoice) return null
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-label={`Facturer ${formatMonthYear(report.month)}`}
+      onClick={() => {
+        onInvoice(report)
+      }}
+    >
+      Facturer
+    </Button>
+  )
+}
+
 export function activityReportColumns({
   onEdit,
-}: {
-  onEdit: (report: ClientMissionReport) => void
-}): TableCardColumn<ClientMissionReport>[] {
+  onInvoice,
+}: Actions): TableCardColumn<ClientMissionReport>[] {
   return [
     {
       key: "month",
@@ -120,15 +161,10 @@ export function activityReportColumns({
       header: LABELS.pdf,
       width: WIDTHS.pdf,
       cell: (report) => (
-        <a
+        <PdfDownloadLink
           href={activityReportPdfPath(report.id)}
-          download
-          aria-label={`PDF du CRA de ${formatMonthYear(report.month)}`}
-          className={cn("inline-flex items-center gap-1.5", STANDALONE_LINK_CLASS)}
-        >
-          <FileDown aria-hidden className="size-4" />
-          PDF
-        </a>
+          label={`PDF du CRA ${ofMonthYear(report.month)}`}
+        />
       ),
     },
     {
@@ -136,6 +172,12 @@ export function activityReportColumns({
       header: LABELS.documents,
       width: WIDTHS.documents,
       cell: reportDocumentsCell,
+    },
+    {
+      key: "invoice",
+      header: LABELS.invoice,
+      width: WIDTHS.invoice,
+      cell: (report) => reportInvoiceCell(report, onInvoice),
     },
     rowActionsColumn((report) => (
       <>
@@ -146,7 +188,11 @@ export function activityReportColumns({
           }}
         />
         <DeleteActivityReportDialog
-          report={{ id: report.id, name: formatMonthYear(report.month) }}
+          report={{
+            id: report.id,
+            name: formatMonthYear(report.month),
+            invoiced: report.invoice !== null,
+          }}
         />
       </>
     )),

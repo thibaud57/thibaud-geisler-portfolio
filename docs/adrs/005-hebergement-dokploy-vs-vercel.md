@@ -24,7 +24,7 @@ Quelle plateforme d'hébergement choisir pour déployer l'application Next.js av
 
 ## Option A : Dokploy self-hosted (VPS IONOS)
 
-**Description :** Dokploy (PaaS self-hosted open-source) installé sur un VPS IONOS. Déploiement automatique via webhook GitHub sur merge sur `main`. Docker Compose pour orchestrer les services.
+**Description :** Dokploy (PaaS self-hosted open-source) installé sur un VPS IONOS. Déploiement automatique via webhook GitHub. Docker Compose pour orchestrer les services.
 
 **Avantages :**
 - Coût fixe et prévisible (VPS IONOS déjà payé)
@@ -83,4 +83,4 @@ Le VPS IONOS est déjà payé. Dokploy permet d'héberger l'ensemble de la stack
 
 # 📝 Notes complémentaires
 
-**Build et déclencheur** : Dokploy builde l'image sur le VPS depuis `main`, sans registre, quand le job `deploy` de `release-please.yml` appelle son API (`compose.redeploy`) à la création de la release. Ni le merge sur `main` ni le push du tag ne déclenchent de déploiement. Le build n'est possible que parce qu'il ne lit aucune base ([ADR-022](022-rendu-public-sans-donnee-au-build.md)). Les services d'infrastructure (PostgreSQL, puis Umami et n8n) sont des applications Dokploy distinctes : le compose applicatif ne déclare que `nextjs`.
+**Build et déclencheur** : Dokploy builde l'image sur le VPS depuis `main`, sans registre, au tag `vX.Y.Z` posé par release-please (Autodeploy, Trigger Type « tag »). Le merge sur `main` ne déclenche rien. Le build n'est possible que parce qu'il ne lit aucune base ([ADR-022](022-rendu-public-sans-donnee-au-build.md)). Les services d'infrastructure (PostgreSQL, puis Umami et n8n) sont des applications Dokploy distinctes : le compose applicatif ne déclare que `nextjs`.

@@ -17,7 +17,7 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 ```
 
 - **Tag et déploiement** : release-please pose le tag `vX.Y.Z` depuis `main`, le tag déclenche le déploiement. Release, checklist et rollback : PRODUCTION.md.
-- **Resync de `develop`** : après chaque tag, flux normal ou hotfix : PRODUCTION.md § Flux Release.
+- **Resync de `develop`** : après chaque tag ou promotion sans release : PRODUCTION.md § Flux Release.
 
 ## Opérations
 
@@ -35,9 +35,7 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 ### Commit
 
 1. Lire `git diff --staged` pour comprendre les changements
-2. Proposer un message `type(scope): description` cohérent
-3. Demander validation avant `git commit -m`
-4. Jamais `--amend` sans demande explicite
+2. `git commit -m "type(scope): description"`
 
 ### PR de travail vers develop
 
@@ -47,33 +45,8 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 
 ### PR vers main (promotion develop ou hotfix)
 
-1. Push : `git push -u origin <branche>`
-2. `gh pr create --base main --title "..." --body "..."`
-3. Titre obligatoirement `feat:` / `fix:` / `feat!:`, sinon release-please skip : pas de tag, pas de déploiement. Un hotfix se titre `fix:`.
+Cf. PRODUCTION.md § Convention Commits.
 
 ### Merge
 
-Seulement CI verte : `gh pr merge <n> --squash`, le commit prend le titre de la PR.
-
-- **PR de travail et hotfix** : ajouter `--delete-branch`
-- **Promotion `develop → main`** : jamais `--delete-branch` (`delete_branch_on_merge` est désactivé, GitHub supprimerait `develop`)
-- **Version forcée** : `gh pr merge <n> --squash --body "Release-As: X.Y.Z"`
-
-### Revert d'un changement livré
-
-Jamais de commit direct sur `main` : une branche et une PR titrée `fix:`. `hotfix/<slug>` depuis `main` si la prod est touchée, sinon `fix/<slug>` depuis `develop`.
-
-### Dépendances
-
-- **Dependabot** : PRs en `chore(deps)`
-- **Montée à livrer** : `fix(deps)`
-- **PR de sécurité** (vers `main`) : retitrer `fix(deps):` avant le merge pour livrer le correctif
-
-## Règles
-
-- Jamais force push sur `main` (refuser et alerter)
-- Jamais `--no-verify` sans demande explicite
-- Jamais de tag manuel (`git tag`, `git push --tags`) : release-please les pose
-- Branche par défaut GitHub = `main`, ne jamais la changer
-- PR body obligatoire : Summary + Test plan
-- Ne jamais committer `.env` ou fichiers de secrets
+PR de travail et hotfix : `gh pr merge <n> --squash --body "" --delete-branch`.

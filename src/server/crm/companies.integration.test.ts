@@ -22,10 +22,12 @@ import {
   seedCompany,
   seedCompanyWithLegalEntity,
   seedContractDocument,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
   seedProject,
+  seedPublisher,
   storedCompanyVersion,
   storedCompanyWithLegalEntity,
 } from "@/testing/prisma"
@@ -422,21 +424,14 @@ describe("updateCompany with fields", () => {
       legalEntityVatLiableSince: new Date("2026-01-01"),
     })
 
-    function seedPublisher(legalEntityId: string, vatRegime: "REEL_NORMAL" | null = null) {
-      return prisma.publisher.create({
-        data: {
-          legalEntityId,
-          apeCode: "6201Z",
-          registrationType: "RCS",
-          publicEmail: "contact@example.com",
-          vatRegime,
-        },
-      })
-    }
+    const NORMAL_MONTHLY = { vatRegime: "REEL_NORMAL", vatReturnFrequency: "MENSUELLE" } as const
+
+    const seedEntityPublisher = async (data: Parameters<typeof seedPublisher>[0] = {}) =>
+      seedPublisher({ ...data, legalEntityId: (await loadCompany()).legalEntityId ?? "" })
 
     it("writes the publisher VAT fields when the entity has a publisher", async () => {
       const company = await seedCompanyWithLegalEntity()
-      await seedPublisher((await loadCompany()).legalEntityId ?? "")
+      await seedEntityPublisher()
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: vatFields })
 
@@ -448,11 +443,55 @@ describe("updateCompany with fields", () => {
 
     it("leaves the publisher VAT fields untouched when the patch omits them", async () => {
       const company = await seedCompanyWithLegalEntity()
-      await seedPublisher((await loadCompany()).legalEntityId ?? "", "REEL_NORMAL")
+      await seedEntityPublisher(NORMAL_MONTHLY)
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: legalEntityFields() })
 
-      expect((await loadCompany()).legalEntity?.publisher?.vatRegime).toBe("REEL_NORMAL")
+      expect((await loadCompany()).legalEntity?.publisher).toMatchObject({
+        vatRegime: "REEL_NORMAL",
+        vatReturnFrequency: "MENSUELLE",
+      })
+    })
+
+    it("writes the dated regime on the publisher only", async () => {
+      const company = await seedCompanyWithLegalEntity()
+      const publisherId = await seedEntityPublisher()
+      const other = await seedCompany({
+        slug: "globex",
+        name: "Globex",
+        legalEntity: { create: { slug: "globex", name: "Globex SAS" } },
+      })
+      const datedFields = legalEntityFields({
+        legalEntityVatNumber: "FR00000000000",
+        legalEntityVatRegime: "REEL_NORMAL",
+        legalEntityVatLiableSince: new Date("2026-01-01"),
+        legalEntityVatRegimeSince: new Date("2027-01-01"),
+        legalEntityVatReturnFrequency: "TRIMESTRIELLE",
+      })
+
+      await updateCompany(companyIdOf(company), { kind: "fields", fields: datedFields })
+      await updateCompany(companyIdOf(other), { kind: "fields", fields: datedFields })
+
+      expect(await prisma.publisher.findMany()).toMatchObject([
+        {
+          id: publisherId,
+          vatRegimeSince: new Date("2027-01-01"),
+          vatReturnFrequency: "TRIMESTRIELLE",
+        },
+      ])
+    })
+
+    // Le formulaire n'envoie la périodicité qu'au réel normal.
+    it("clears the CA3 frequency when the regime leaves the normal one", async () => {
+      const company = await seedCompanyWithLegalEntity()
+      await seedEntityPublisher(NORMAL_MONTHLY)
+
+      await updateCompany(companyIdOf(company), { kind: "fields", fields: vatFields })
+
+      expect((await loadCompany()).legalEntity?.publisher).toMatchObject({
+        vatRegime: "REEL_SIMPLIFIE",
+        vatReturnFrequency: null,
+      })
     })
 
     it("ignores the VAT fields when the entity has no publisher", async () => {
@@ -831,6 +870,7 @@ describe("deleteCompany", () => {
         projects: [{ id: project.id, slug: "alpha", titleFr: "Alpha" }],
         contractDocuments: [],
         phases: [],
+        invoices: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -974,8 +1014,30 @@ describe("deleteCompany", () => {
         projects: [],
         contractDocuments: [],
         phases: [],
+        invoices: [],
       },
     })
+  })
+
+  it("refuses deleting a company that is still the contractor of an invoice", async () => {
+    const acme = await seedCompany()
+    const globex = await seedCompany({ slug: "globex", name: "Globex" })
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme.id })
+    const phaseId = await seedMissionPhase(opportunityId, companyIdOf(globex))
+    const invoiceId = await seedInvoice({ opportunityId, phaseId, contractorId: globex.id })
+    await prisma.missionPhase.update({ where: { id: phaseId }, data: { contractorId: acme.id } })
+
+    const result = await deleteCompany(companyIdOf(globex))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: "company_in_use",
+        phases: [],
+        invoices: [{ id: invoiceId, number: "F202701-1" }],
+      },
+    })
+    expect(await prisma.company.count()).toBe(2)
   })
 
   it("refuses a contractor company and names its contract documents and phases", async () => {

@@ -150,6 +150,8 @@ function reportErrorMessage(error: ActivityReportError | ReportSectionError): st
       return "This opportunity is not a freelance mission (status ACCEPTEE and contract FREELANCE), so it has no reports. If it is one, fix its status or its contract with crm_update, then call the tool again."
     case "month_taken":
       return "A report already exists for this month on this mission. List them with missions_query (entity activity-report), then update that one."
+    case "month_invoiced":
+      return "This report is invoiced: its invoice follows the mission and the month, so the month cannot change. The owner deletes the invoice first."
     case "phase_not_in_mission":
       return "This phase belongs to another mission. Read the phases of the mission with missions_fetch, then send one of them."
     case "phase_outside_month":

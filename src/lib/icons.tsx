@@ -60,6 +60,7 @@ import {
   Network,
   Plug,
   Scale,
+  ReceiptEuro,
   ScanSearch,
   ShieldBan,
   ShieldHalf,
@@ -68,11 +69,16 @@ import {
   SquareFunction,
   UserRoundCheck,
   Workflow,
+  type LucideIcon,
 } from "lucide-react"
 
 import { keysOf } from "@/lib/keys-of"
 
 export type IconComponent = React.ComponentType<{ size?: number; className?: string }>
+
+// Glyphe de la facturation dans la maquette, que Lucide déprécie sans remplaçant : une montée majeure le retirera.
+// eslint-disable-next-line @typescript-eslint/no-deprecated
+export const BillingIcon: LucideIcon = ReceiptEuro
 
 const TAG_ICONS = {
   "simple-icons:android": SiAndroid,

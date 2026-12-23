@@ -1,7 +1,7 @@
 import { isOneOf } from "@/lib/is-one-of"
 
 // Sans server-only : le formulaire de création de clé l'importe côté client
-export const MCP_DOMAINS = ["crm", "portfolio", "missions", "dev"] as const
+export const MCP_DOMAINS = ["crm", "portfolio", "missions", "dev", "comptabilite"] as const
 
 export type McpDomain = (typeof MCP_DOMAINS)[number]
 
@@ -10,6 +10,7 @@ export const MCP_DOMAIN_LABELS: Record<McpDomain, string> = {
   portfolio: "Portfolio",
   missions: "Missions",
   dev: "Dev",
+  comptabilite: "Comptabilité",
 }
 
 export const MCP_DOMAIN_OPTIONS = MCP_DOMAINS.map((value) => ({

@@ -3,6 +3,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { FileText, Plus } from "lucide-react"
 
+import { InvoiceFormDialog } from "@/components/features/admin/comptabilite/facturation/InvoiceFormDialog"
 import { TableCard } from "@/components/features/admin/detail/TableCard"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { buildActivityReportDetail } from "@/components/features/admin/missions/cra/activity-report-detail"
@@ -13,9 +14,10 @@ import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatMonthYear, formatYear } from "@/lib/date-time"
-import type { PersonId } from "@/lib/ids"
+import type { ActivityReportId, PersonId } from "@/lib/ids"
 import { toolLabelOf } from "@/lib/missions/activity-report-content"
 import type { WorkstreamPeriodItems } from "@/lib/missions/workstreams"
+import type { InvoiceFormContext } from "@/server/queries/comptabilite"
 import type { ClientMission, ClientMissionReport } from "@/server/queries/missions"
 
 interface Props {
@@ -23,6 +25,7 @@ interface Props {
   mission: ClientMission
   candidates: readonly { id: PersonId; name: string; companyName: string | null }[]
   periodItems: readonly WorkstreamPeriodItems[]
+  invoiceFormContext: InvoiceFormContext
 }
 
 const TOOL_LIST = new Intl.ListFormat("fr", { type: "conjunction" })
@@ -37,12 +40,20 @@ function yearTotal(reports: readonly ClientMissionReport[]): string {
   return `${reports.length} CRA · ${formatDays(workedDays)}`
 }
 
-export function ActivityReportsCard({ clientName, mission, candidates, periodItems }: Props) {
+export function ActivityReportsCard({
+  clientName,
+  mission,
+  candidates,
+  periodItems,
+  invoiceFormContext,
+}: Props) {
   // undefined : formulaire fermé ; target null : création. Le détail ne se rouvre qu'après un
   // « Modifier » venu de lui (`fromDetail`), pas depuis le crayon de la table.
   const [form, setForm] = useState<
     { target: ClientMissionReport | null; fromDetail: boolean } | undefined
   >(undefined)
+
+  const [invoicing, setInvoicing] = useState<ActivityReportId | null>(null)
 
   // Du plus récent au plus ancien : le premier est celui dont la création reprend les destinataires.
   const reports = useMemo(
@@ -74,6 +85,9 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
       activityReportColumns({
         onEdit: (report) => {
           setForm({ target: report, fromDetail: false })
+        },
+        onInvoice: (report) => {
+          setInvoicing(report.id)
         },
       }),
     [],
@@ -108,6 +122,18 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
         }}
       />
       {dialog}
+      {invoicing ? (
+        <InvoiceFormDialog
+          key={invoicing}
+          invoice={null}
+          context={invoiceFormContext}
+          lockedReportId={invoicing}
+          open
+          onOpenChange={(isOpen) => {
+            if (!isOpen) setInvoicing(null)
+          }}
+        />
+      ) : null}
       {form !== undefined ? (
         <ActivityReportFormDialog
           key={form.target?.id ?? "new"}

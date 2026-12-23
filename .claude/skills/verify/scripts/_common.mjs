@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { PDFDocument } from "@cantoo/pdf-lib"
 import { chromium } from "playwright-core"
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..")
@@ -231,6 +232,36 @@ const COUNTER_KEYS = [
   "interviewsHeld",
   "activeLeads",
 ]
+
+// Le mois qui précède toute facture payée, toute déclaration et tout taux de la base : y jouer ne touche aucune fiche réelle
+export function unusedAccountingMonth() {
+  const firstUsed = one(`
+    select min(day)::text from (
+      select min("paidOn") as day from freelance."Invoice"
+      union all select min(month) from freelance."UrssafDeclaration"
+      union all select min("periodStart") from freelance."VatDeclaration"
+      union all select min("validFrom") from freelance."AccountingRate"
+    ) used
+  `)
+  const today = new Date()
+  const [year, monthIndex] = firstUsed
+    ? [Number(firstUsed.slice(0, 4)), Number(firstUsed.slice(5, 7)) - 1]
+    : [today.getFullYear(), today.getMonth()]
+  return { monthStart: new Date(year, monthIndex - 1, 1), monthEnd: new Date(year, monthIndex, 0) }
+}
+
+// Numéro d'une facture émise au mois de `day`, au rang qui suit le plus grand de la base
+export function nextInvoiceNumber(day) {
+  const rank = one(`select coalesce(max(substring(number from '-([0-9]+)$')::int), 0) + 1 from freelance."Invoice"`)
+  return `F${isoDay(day).slice(0, 7).replace("-", "")}-${rank}`
+}
+
+// PDF valide d'une page vierge, à déposer
+export async function blankPdf() {
+  const document = await PDFDocument.create()
+  document.addPage([300, 420])
+  return Buffer.from(await document.save())
+}
 
 const quoted = (list) => list.map((id) => `'${id}'`).join(",")
 
@@ -572,6 +603,9 @@ export function depositTool(call, tool, dirLabel) {
 
   return { deposit, removeDir: () => rmSync(dir, { recursive: true, force: true }) }
 }
+
+// Clé du fichier rangé par un dépôt, vide quand curl a échoué
+export const storedKey = ({ first }) => (first.exit === 0 ? JSON.parse(first.body).key : "")
 
 // Chaque étape de nettoyage passe même si la précédente a levé : une panne du serveur ne doit rien laisser derrière le passage
 export const cleanupStage = (report) => async (label, step) => {

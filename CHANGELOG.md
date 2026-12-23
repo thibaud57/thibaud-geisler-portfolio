@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.19.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.18.1...v2.19.0) (2026-12-23)
+
+
+### Features
+
+* **comptabilite:** domaine freelance Comptabilité, factures et déclarations URSSAF et TVA ([#381](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/381)) ([18999bc](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/18999bc0f27619ade3e8f3c03346f91747711039))
+
 ## [2.18.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.18.0...v2.18.1) (2026-12-23)
 
 
