@@ -11,11 +11,10 @@ interface Props {
   sizes: string
   // Vignette à gauche du nom plutôt qu'au-dessus : une ligne de vue détail, pas une tuile de grille.
   row?: boolean
+  caption?: { readonly name: string; readonly folder: string }
 }
 
-export function AssetPreview({ assetKey, sizes, row = false }: Props) {
-  const folder = folderLabelOfAssetKey(assetKey)
-
+export function AssetPreview({ assetKey, sizes, row = false, caption }: Props) {
   return (
     <div className={cn("flex min-w-0", row ? "items-center gap-3" : "flex-col gap-2")}>
       <AssetFrame
@@ -26,12 +25,17 @@ export function AssetPreview({ assetKey, sizes, row = false }: Props) {
 
       <div className="min-w-0">
         <TruncateTooltip className="block w-full text-sm font-medium">
-          {nameOfAssetKey(assetKey)}
+          {caption?.name ?? nameOfAssetKey(assetKey)}
         </TruncateTooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <span className="block truncate font-mono text-xs text-muted-foreground">
-              {folder}/
+            <span
+              className={cn(
+                "block truncate text-xs text-muted-foreground",
+                caption === undefined && "font-mono",
+              )}
+            >
+              {caption?.folder ?? `${folderLabelOfAssetKey(assetKey)}/`}
             </span>
           </TooltipTrigger>
           <TooltipContent>{assetKey}</TooltipContent>

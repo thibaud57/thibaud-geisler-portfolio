@@ -45,6 +45,7 @@ import {
 } from "@/lib/projects"
 import { CONTRACT_STATUS_ICONS, CONTRACT_STATUS_LABELS } from "@/lib/contract-terms"
 import { safeExternalUrl } from "@/lib/url"
+import { mergeSubsetOrder } from "@/lib/reorder"
 import { reorderProjects } from "@/server/actions/projects"
 import type { AdminProjectListItem } from "@/server/queries/projects"
 import {
@@ -250,6 +251,17 @@ export function ProjectsTable({ projects, view }: Props) {
     return type ? projects.filter((project) => project.type === type) : projects
   }, [projects, view])
 
+  const reorderView = useCallback(
+    (viewIds: readonly string[]) =>
+      reorderProjects(
+        mergeSubsetOrder(
+          projects.map(({ id }) => id),
+          viewIds,
+        ),
+      ),
+    [projects],
+  )
+
   const columns = useMemo<readonly Column<AdminProjectListItem>[]>(
     () => buildColumns(view, now),
     [view, now],
@@ -274,7 +286,7 @@ export function ProjectsTable({ projects, view }: Props) {
         orderValue={(project) => project.displayOrder}
         facets={facets}
         lockedFacets={PROJECT_VIEW_LOCKED_FACETS[view]}
-        onReorderAll={view === "all" ? reorderProjects : undefined}
+        onReorderAll={reorderView}
         onRowClick={open}
         rowLabel={(project) => project.titleFr}
         searchPlaceholder="Rechercher un titre ou un slug"

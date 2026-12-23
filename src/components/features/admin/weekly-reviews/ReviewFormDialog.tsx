@@ -153,6 +153,15 @@ function ReviewForm({
       }
       pending={pending}
       onSubmit={handleSubmit}
+      actions={[
+        {
+          key: "compute",
+          label: counting ? "Calcul..." : "Calculer",
+          icon: Calculator,
+          disabled: !day || counting,
+          onClick: handleCompute,
+        },
+      ]}
     >
       <RecordVersionField record={review} />
 
@@ -168,18 +177,6 @@ function ReviewForm({
           formatValue={fridayLabel}
           disabled={NOT_FRIDAY}
           required
-          action={
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!day || counting}
-              onClick={handleCompute}
-              className="w-full sm:flex-1"
-            >
-              <Calculator aria-hidden data-icon="inline-start" />
-              {counting ? "Calcul..." : "Calculer depuis le CRM"}
-            </Button>
-          }
         />
       </div>
 

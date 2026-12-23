@@ -134,18 +134,15 @@ interface EpicLineProps {
 
 function EpicLine({ name, open, count, actions }: EpicLineProps) {
   return (
-    <ItemLine
-      leading={
-        <ChevronRight
-          aria-hidden
-          data-state={open ? "open" : "closed"}
-          className="size-4 text-muted-foreground transition-transform data-[state=open]:rotate-90"
-        />
-      }
-      end={count}
-      actions={actions}
-    >
-      <CollapsibleTrigger className="block w-full rounded-sm text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+    <ItemLine end={count} actions={actions}>
+      <CollapsibleTrigger className="flex w-full gap-2 rounded-sm text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <span className="flex size-5 shrink-0 items-center justify-center">
+          <ChevronRight
+            aria-hidden
+            data-state={open ? "open" : "closed"}
+            className="size-4 text-muted-foreground transition-transform data-[state=open]:rotate-90"
+          />
+        </span>
         {name}
       </CollapsibleTrigger>
     </ItemLine>

@@ -148,23 +148,6 @@ function WorkstreamForm({
         defaultValue={workstream?.priority ?? "MOYENNE"}
         errors={state.errors.priority}
       />
-      <div className="sm:col-span-2">
-        <FormField id={typesId} label={LABELS.types} errors={state.errors.types} help={TYPES_HELP}>
-          <MultiSelectCombobox
-            id={typesId}
-            name="types"
-            options={TYPE_OPTIONS}
-            icons={WORKSTREAM_TYPE_ICONS}
-            selected={types}
-            onChange={setTypes}
-            placeholder="Ajouter"
-            searchPlaceholder="Rechercher…"
-            emptyMessage="Aucune valeur ne correspond."
-            ariaInvalid={!!state.errors.types?.length}
-            ariaDescribedby={describedBy(typesId, TYPES_HELP)}
-          />
-        </FormField>
-      </div>
       <NumberField
         id={`${formId}-estimatedDays`}
         name="estimatedDays"
@@ -185,6 +168,23 @@ function WorkstreamForm({
         placeholder="Choisir une date"
         errors={state.errors.takenOn}
       />
+      <div className="sm:col-span-2">
+        <FormField id={typesId} label={LABELS.types} errors={state.errors.types} help={TYPES_HELP}>
+          <MultiSelectCombobox
+            id={typesId}
+            name="types"
+            options={TYPE_OPTIONS}
+            icons={WORKSTREAM_TYPE_ICONS}
+            selected={types}
+            onChange={setTypes}
+            placeholder="Ajouter"
+            searchPlaceholder="Rechercher…"
+            emptyMessage="Aucune valeur ne correspond."
+            ariaInvalid={!!state.errors.types?.length}
+            ariaDescribedby={describedBy(typesId, TYPES_HELP)}
+          />
+        </FormField>
+      </div>
       <div className="sm:col-span-2">
         <FormField id={`${formId}-links`} label={LABELS.links}>
           <MultiSelectCombobox

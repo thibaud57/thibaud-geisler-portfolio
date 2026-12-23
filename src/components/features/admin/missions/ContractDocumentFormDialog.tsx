@@ -100,31 +100,29 @@ function ContractDocumentForm({ document, companies, onDone }: Props & { onDone:
     >
       <RecordVersionField record={document} />
 
-      <div className="sm:col-span-2">
-        {document ? (
-          // Une pièce reste chez son entreprise : la changer fausserait les phases qui la pointent. L'action de mise à jour ne lit pas l'entreprise.
-          <FieldInput
-            id={`${formId}-companyId`}
-            label="Entreprise"
-            value={document.companyName}
-            disabled
-            errors={undefined}
-          />
-        ) : (
-          <CompanyCombobox
-            id={`${formId}-companyId`}
-            label="Entreprise"
-            options={companies}
-            value={companyId}
-            onChange={(next) => {
-              setCompanyId(next)
-              setCompanyMissing(false)
-            }}
-            nullable={false}
-            errors={companyMissing ? ["Choisir une entreprise"] : undefined}
-          />
-        )}
-      </div>
+      {document ? (
+        // Une pièce reste chez son entreprise : la changer fausserait les phases qui la pointent. L'action de mise à jour ne lit pas l'entreprise.
+        <FieldInput
+          id={`${formId}-companyId`}
+          label="Entreprise"
+          value={document.companyName}
+          disabled
+          errors={undefined}
+        />
+      ) : (
+        <CompanyCombobox
+          id={`${formId}-companyId`}
+          label="Entreprise"
+          options={companies}
+          value={companyId}
+          onChange={(next) => {
+            setCompanyId(next)
+            setCompanyMissing(false)
+          }}
+          nullable={false}
+          errors={companyMissing ? ["Choisir une entreprise"] : undefined}
+        />
+      )}
       <ContractDocumentFields
         idPrefix={`${formId}-fields`}
         value={block}

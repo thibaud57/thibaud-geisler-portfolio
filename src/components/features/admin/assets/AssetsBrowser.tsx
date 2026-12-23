@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Copy, Images, Link as LinkIcon } from "lucide-react"
+import { Copy, ExternalLink, Images, Link as LinkIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { AssetPreview } from "@/components/features/admin/assets/AssetPreview"
@@ -17,23 +17,17 @@ import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-
 import type { Facet } from "@/lib/admin/facets"
 import {
   buildAssetUrl,
+  folderLabelOfAsset,
   isPdfAssetKey,
-  matchesAssetSearch,
-  nameOfAssetKey,
-  pathOfAssetKey,
+  matchesAssetTile,
+  type AssetTile as AssetTileData,
 } from "@/lib/assets"
 import { DEFAULT_PAGE_SIZE } from "@/lib/admin/pagination"
-import { ASSET_FOLDERS } from "@/lib/asset-keys"
-import type { AssetEntry } from "@/server/queries/assets"
+import { STORED_FOLDERS, storedFolderOf } from "@/lib/asset-keys"
 
 interface Props {
-  assets: readonly AssetEntry[]
-  usage: ReadonlyMap<string, readonly string[]>
+  assets: readonly AssetTileData[]
   initialSearch?: string
-}
-
-function folderOf(key: string): string {
-  return ASSET_FOLDERS.find((folder) => key.startsWith(`${folder}/`)) ?? pathOfAssetKey(key)
 }
 
 function kindOf(key: string): "image" | "pdf" {
@@ -44,12 +38,19 @@ function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024))} Ko`
 }
 
-const FACETS: readonly Facet<AssetEntry>[] = [
+const FACETS: readonly Facet<AssetTileData>[] = [
   {
     key: "folder",
     label: "Dossier",
-    options: ASSET_FOLDERS.map((folder) => ({ value: folder, label: `${folder}/` })),
-    values: (asset) => [folderOf(asset.key)],
+    options: STORED_FOLDERS.map(({ folder, domain, label }) => ({
+      value: folder,
+      label,
+      section: domain,
+    })),
+    values: (asset) => {
+      const stored = storedFolderOf(asset.key)
+      return stored ? [stored.folder] : []
+    },
   },
   {
     key: "nature",
@@ -62,7 +63,7 @@ const FACETS: readonly Facet<AssetEntry>[] = [
   },
 ]
 
-export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
+export function AssetsBrowser({ assets, initialSearch = "" }: Props) {
   const [filterOpen, setFilterOpen] = useState(false)
   const {
     search,
@@ -79,7 +80,7 @@ export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
     paginate,
   } = useFacetedSearch({
     rows: assets,
-    matchesSearch: matchesAssetSearch,
+    matchesSearch: matchesAssetTile,
     facets: FACETS,
     initialSearch,
     pageSize: DEFAULT_PAGE_SIZE,
@@ -87,7 +88,7 @@ export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
 
   const { currentPage, pageCount, pageItems: paginatedAssets } = paginate(filteredAssets)
 
-  function handleCopyPath(asset: AssetEntry) {
+  function handleCopyPath(asset: AssetTileData) {
     const path = buildAssetUrl(asset.key)
     navigator.clipboard
       .writeText(path)
@@ -151,7 +152,6 @@ export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
               <AssetTile
                 key={asset.key}
                 asset={asset}
-                usedBy={usage.get(asset.key) ?? []}
                 onCopyPath={() => {
                   handleCopyPath(asset)
                 }}
@@ -175,36 +175,37 @@ export function AssetsBrowser({ assets, usage, initialSearch = "" }: Props) {
   )
 }
 
-function AssetTile({
-  asset,
-  usedBy,
-  onCopyPath,
-}: {
-  asset: AssetEntry
-  usedBy: readonly string[]
-  onCopyPath: () => void
-}) {
-  const name = nameOfAssetKey(asset.key)
+function AssetTile({ asset, onCopyPath }: { asset: AssetTileData; onCopyPath: () => void }) {
+  const { key, name, usedBy } = asset
 
   return (
     <Card size="sm">
       <CardContent className="flex flex-col gap-2">
-        <AssetPreview assetKey={asset.key} sizes="200px" />
+        <AssetPreview
+          assetKey={key}
+          sizes="200px"
+          caption={{ name, folder: folderLabelOfAsset(key) }}
+        />
 
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{formatSize(asset.size)}</span>
           <span className="inline-flex gap-0">
+            <RowActionButton asChild aria-label={`Ouvrir ${name}`}>
+              <a href={buildAssetUrl(key)} target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="size-4" />
+              </a>
+            </RowActionButton>
             <RowActionButton aria-label={`Copier le chemin de ${name}`} onClick={onCopyPath}>
               <Copy className="size-4" />
             </RowActionButton>
-            <DeleteAssetDialog assetKey={asset.key} usedBy={usedBy} />
+            <DeleteAssetDialog assetKey={key} name={name} usedBy={usedBy} />
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2 text-muted-foreground">
+        <div className="flex items-center gap-1.5 border-t border-border pt-2 text-muted-foreground">
           <LinkIcon aria-hidden className="size-3 shrink-0" />
           {/* Rangée réservée sur toutes les tuiles : vide, elle ne montre rien, pas même un tiret. */}
-          <BadgeList labels={usedBy} noun="rattachements" empty={null} />
+          <BadgeList labels={usedBy} noun="rattachements" empty={null} max={1} singleRow />
         </div>
       </CardContent>
     </Card>

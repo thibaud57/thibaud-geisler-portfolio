@@ -5,6 +5,7 @@ import {
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PROJECTS_PATH,
   missionPagePath,
+  missionReportsPath,
 } from "@/lib/admin/routes"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
@@ -246,7 +247,7 @@ describe("findEngagementForAdmin", () => {
       },
       journal: "written",
       version: journalVersion(stored),
-      missionCounts: null,
+      missionTracking: null,
       opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, cdi),
       companyHref: detailHref(ADMIN_COMPANIES_PATH, acme),
     })
@@ -267,7 +268,7 @@ describe("findEngagementForAdmin", () => {
     })
   })
 
-  it("counts phases, reports and workstreams of a tracked mission", async () => {
+  it("counts phases, reports and workstreams of a tracked mission, with its billed amount", async () => {
     const umbrella = await seedUmbrella()
     const mission = await seedAcceptedOpportunity({ clientId: umbrella })
     const phaseId = await seedMissionPhase(mission, umbrella)
@@ -276,12 +277,16 @@ describe("findEngagementForAdmin", () => {
       startDate: isoDayToDate("2027-04-01"),
       endDate: isoDayToDate("2027-06-30"),
     })
-    await seedActivityReport(mission, phaseId)
+    await seedActivityReport(mission, phaseId, { sentAt: isoDayToDate("2027-02-01") })
     await seedWorkstream(mission)
 
     const page = await findEngagementForAdmin(mission, NOW)
 
-    expect(page?.missionCounts).toEqual({ phases: 2, activityReports: 1, workstreams: 1 })
+    expect(page?.missionTracking).toEqual({
+      counts: { phases: 2, activityReports: 1, workstreams: 1 },
+      reportsHref: missionReportsPath(umbrella, mission),
+      billed: 11700,
+    })
     expect(page?.missionHref).toBe(missionPagePath(umbrella, mission))
   })
 })

@@ -66,11 +66,11 @@ export const LEAD_INTEREST_LABELS: Record<LeadInterest, string> = {
   COLD: "Cold",
 }
 
-export const LEAD_INTEREST_ICONS: Record<LeadInterest, IconComponent | null> = {
-  HOT: Flame,
-  WARM: Sun,
-  COLD: Snowflake,
-}
+export const LEAD_INTEREST_ICONS: Record<LeadInterest, IconComponent | null> = tintedIcons({
+  HOT: [Flame, "destructive"],
+  WARM: [Sun, "warning"],
+  COLD: [Snowflake, "info"],
+})
 
 export const LEAD_CHANNEL_LABELS: Record<LeadChannel, string> = {
   LINKEDIN: "LinkedIn",
