@@ -472,7 +472,6 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Espacement d'un formulaire | 16px (`gap-4`) entre champs et entre rangées | En page comme en modale |
 | Grille d'un formulaire | deux colonnes dès `sm`, pleine largeur pour un champ seul ou un texte long | Chaque contrôle occupe la largeur de sa colonne |
 | Ordre d'un formulaire | nom ou titre, rattachements, qualification, chiffres, dates, textes longs | Formulaires semblables sur la même grille |
-| Ordre des données d'une fiche | le même en liste, en vue détail et en formulaire | Montants dans l'ordre de leur calcul, avant les dates |
 | Modale | 640px de large, plafond `85svh` | Formulaire ou lecture sur deux colonnes |
 | Cellule de table | 16px aux bords de la card, 8px ailleurs | Table bord à bord dans sa card |
 | Largeur d'une colonne de liste | multiple de 8, mesuré sur l'en-tête et le contenu réel | Minimum : le surplus se répartit, le débordement défile |
