@@ -278,7 +278,7 @@ check:
     @command -v actionlint >/dev/null 2>&1 || echo "⚠️ actionlint requis pour just lint-workflows (winget install rhysd.actionlint)"
     @command -v uv >/dev/null 2>&1 || echo "⚠️ uv requis pour just lint-workflows (zizmor via uvx, winget install astral-sh.uv)"
     @test -d node_modules || echo "⚠️ Dépendances absentes, lancer just install"
-    @test -d .next/types || echo "⚠️ Types Next absents, lancer just install (postinstall les génère)"
+    @test -d .next/types || echo "⚠️ Types Next absents, lancer just typecheck (son hook pretypecheck les génère)"
     @[ -n "${DATABASE_URL:-}" ] || echo "⚠️ DATABASE_URL manquant dans .env"
     @[ -n "${NEXT_PUBLIC_SITE_URL:-}" ] || echo "⚠️ NEXT_PUBLIC_SITE_URL manquant dans .env"
     @docker info > /dev/null 2>&1 || echo "⚠️ Docker non disponible"
