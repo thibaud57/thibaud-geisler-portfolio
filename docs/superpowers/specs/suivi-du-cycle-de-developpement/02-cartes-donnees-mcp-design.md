@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "cartes-donnees-mcp"
 goal: "Poser le modèle et la logique des cartes du Kanban de Dev, rattachées à un projet et à ce qu'elles font avancer (sub-project ou issue Sentry) et les ouvrir aux outils MCP du domaine dev."
-status: "approved"
+status: "implemented"
 complexity: "M"
 tdd_scope: "full"
 execution: "inline"
