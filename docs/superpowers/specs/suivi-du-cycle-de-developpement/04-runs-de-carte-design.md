@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "runs-de-carte"
 goal: "Lancer depuis une carte le run d'agent-os qui la fait avancer (implémentation, correction, clôture de feature), l'arrêter, le relancer ou l'abandonner. La carte suit son run."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -43,7 +43,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 - **À modifier** : `src/lib/agent-jobs/run-display.ts`, `run-display.test.ts` (libellés des raisons d'échec du worker dev)
 - **À créer** : `src/server/dev/card-runs.ts` (lancer, relancer, abandonner, faire avancer), `src/server/dev/dev-runs.ts` (lecture des runs)
 - **À modifier** : `src/server/agent-os/client.ts`, `client.test.ts` (carte jointe à `createRun`, `abandonRun`, signal des lectures), `src/server/agent-os/read-run.ts`
-- **À modifier** : `src/server/dev/dev-cards.ts` (suppression refusée pendant un run), `src/server/queries/dev-cards.ts` (dernier run d'une carte)
+- **À modifier** : `src/server/dev/dev-cards.ts` (suppression refusée tant qu'un run n'est pas soldé), `src/server/queries/dev-cards.ts` (dernier run d'une carte)
 - **À modifier** : `src/server/mcp/dev/entities/dev-card.ts` (refus de suppression, run rendu en lecture), `src/server/mcp/dev/tools.integration.test.ts`
 
 **Actions et composants**
@@ -67,15 +67,16 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 |---|---|
 | Sub-project, carte « Backlog », « Prêt » ou « En cours » | `implementation`, par la feature et le numéro de sa référence |
 | Issue Sentry, sans sub-project, carte « Backlog », « Prêt » ou « En cours » | `correction` de cette issue, sur la branche `fix/<titre en slug>` |
-| Sub-project, carte « En revue » ou « Fait », comme toutes celles de sa feature dans le projet | `finalize`, libellé « Clôturer la feature » |
+| Sub-project, carte « En revue », toutes celles de sa feature dans le projet étant « En revue » ou « Fait » | `finalize`, libellé « Clôturer la feature » |
 | Sub-project « En revue », feature pas finie | aucun bouton : il est déjà implémenté |
+| Carte « Fait » | aucun bouton |
 | Ni sub-project ni issue Sentry | aucun bouton (`createur-specs-lancement` y met « Rédiger la spec ») |
 | Projet sans dépôt | aucun bouton, « Ce projet n'a pas de dépôt. » dans la fiche |
 
-- **Clôture** : l'implémentation pousse la branche de la feature sans ouvrir de pull request, c'est la clôture qui l'ouvre (ADR-008 d'`agent-os`). Elle se lance depuis n'importe quelle carte de la feature, une fois toutes « En revue » ou « Fait »
+- **Clôture** : l'implémentation pousse la branche de la feature sans ouvrir de pull request, c'est la clôture qui l'ouvre (ADR-008 d'`agent-os`). Elle se lance depuis n'importe quelle carte « En revue » de la feature, une fois toutes « En revue » ou « Fait »
 - **Lancement** : immédiat, comme un job. Modèle et effort viennent du frontmatter de la spec, lu par `agent-os`. Un seul run par carte et par branche : c'est `agent-os` qui l'impose (`card_busy`, `branch_busy`), l'app traduit ses refus
-- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 06 retrouve la carte, dérivée de la demande pour un run découvert par la lecture), `status`, raison d'échec et date de reprise du quota, `abandonedAt`, `runCreatedAt` (création chez `agent-os`, seul ordre des runs d'une carte). La pull request que le run ouvre s'enregistre au 06. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
-- **Lecture** : en ouvrant le board, le journal ou la fiche, un seul appel lit les 100 derniers runs d'`agent-os` ; ceux qui portent une carte sont enregistrés ou mis à jour, un run relancé ou retouché depuis Telegram compris. Un run suivi, non terminé et absent de cette page est relu seul. Toute la lecture tient dans un délai de 3 s. Contrairement à un job, un run de dev échoué ou arrêté peut repartir : seuls « Terminé » et « Abandonné » ne se relisent plus. Un abandon fait hors de l'admin est recopié. Un run purgé par `agent-os` (30 jours) est soldé comme abandonné, sans déplacer sa carte : elle peut repartir
+- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 06 retrouve la carte, dérivée de la demande pour un run découvert par la lecture), `status`, raison d'échec et date de reprise du quota, `abandonedAt`, `runCreatedAt` (création chez `agent-os`, seul ordre des runs d'une carte), `runUpdatedAt` (mise à jour chez `agent-os` : une lecture plus ancienne n'écrase jamais un état plus récent). La pull request que le run ouvre s'enregistre au 06. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
+- **Lecture** : en ouvrant le board ou le journal (la fiche montre ce qu'ils ont lu), un seul appel lit les 100 derniers runs d'`agent-os` ; ceux qui portent une carte sont enregistrés ou mis à jour, un run relancé ou retouché depuis Telegram compris. Un run suivi, non terminé et absent de cette page est relu seul. Toute la lecture tient dans un délai de 3 s. Contrairement à un job, un run de dev échoué ou arrêté peut repartir : seuls « Terminé » et « Abandonné » ne se relisent plus. Un abandon fait hors de l'admin est recopié. Un run purgé par `agent-os` (30 jours) est soldé comme abandonné, sans déplacer sa carte : elle peut repartir
 - **La carte suit son run**, dans la même transaction que l'état lu :
 
 | Run | Carte |
@@ -85,11 +86,11 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 | échoué, arrêté | inchangée, badge du run |
 | abandonné | « Prêt » |
 
-  Une clôture ne déplace aucune carte. La carte n'avance que **quand l'état de son dernier run change**, jamais parce qu'un ancien run est relu : un déplacement à la main l'emporte toujours. Un run terminé hier ne redéplace pas une carte ramenée « En cours » aujourd'hui
+  Une clôture ne déplace aucune carte. La carte n'avance que **quand l'état de son dernier run change**, jamais parce qu'un ancien run est relu : un déplacement à la main l'emporte toujours. « Terminé » et « Abandonné » ne déplacent donc qu'une carte restée « En cours » (un run découvert déjà terminé : toute carte sauf « Fait »). Un run terminé hier ne redéplace pas une carte ramenée « En cours » aujourd'hui
 - **Actions de la fiche** : pendant un run, « Arrêter le run » (l'action d'arrêt des jobs, `StopRunDialog` ne recevant que ses textes) ; échoué ou arrêté, « Abandonner » et « Relancer » (`agent-os` reprend la session) ; sinon ce que donne le tableau ci-dessus
 - **Affichage** : board, badge du run au pied s'il est actif, échoué ou arrêté ; journal, `RunGlyph` devant le titre et facette « Run » ; fiche, ligne « Run » en tête des champs courts, avec la raison d'un échec, un libellé par raison du contrat
 - **`agent-os` injoignable** : les écrans montrent le dernier état connu, un toast à toute action, rien n'est bloqué
-- **Carte engagée** : son projet, son sub-project et son issue Sentry ne changent plus tant qu'un de ses runs n'est pas soldé, son run et sa branche appartenant au dépôt d'origine. Un agent ne supprime pas une carte qui a un run, quel que soit son statut
+- **Carte engagée** : son projet, son sub-project et son issue Sentry ne changent plus tant que son dernier run n'est pas soldé, son run et sa branche appartenant au dépôt d'origine. Elle ne se supprime pas non plus avant : le run ne s'abandonnerait plus depuis l'admin. Un agent ne supprime pas une carte qui a un run, quel que soit son statut
 - **Agents** : lancer un run reste au propriétaire, aucun outil MCP ne le fait. `dev_fetch` rend le dernier run d'une carte
 
 ## Acceptance criteria
@@ -156,7 +157,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
   - rattache un run relancé hors de l'admin, ignore un run sans carte ou d'une carte supprimée
   - deux runs d'une carte lus ensemble la première fois : le plus récent chez `agent-os` reste le dernier
   - abandonner rend la carte à « Prêt », depuis l'admin comme hors de lui
-  - refuse de supprimer une carte dont le run est actif
+  - refuse de supprimer une carte dont le run n'est pas soldé
 
 ## Edge cases
 
