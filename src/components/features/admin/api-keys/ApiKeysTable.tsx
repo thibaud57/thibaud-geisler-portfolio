@@ -2,7 +2,7 @@
 
 import { KeyRound } from "lucide-react"
 
-import { HEADER_BADGE_PROPS } from "@/components/features/admin/display/badges"
+import { BadgeList } from "@/components/features/admin/display/BadgeList"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { actionsColumn, dateTimeCell } from "@/components/features/admin/table/table-cells"
@@ -14,7 +14,6 @@ import {
   apiKeyDisplayName,
 } from "@/components/features/admin/api-keys/api-key-labels"
 import { API_KEY_COLUMN_WIDTHS } from "@/components/features/admin/api-keys/api-key-table-widths"
-import { Badge } from "@/components/ui/badge"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { MCP_DOMAIN_LABELS } from "@/lib/mcp-domains"
 import type { AdminApiKey } from "@/server/queries/api-keys"
@@ -39,13 +38,12 @@ const columns: readonly Column<AdminApiKey>[] = [
     header: API_KEY_FIELD_LABELS.domains,
     width: API_KEY_COLUMN_WIDTHS.domains,
     cell: (apiKey) => (
-      <span className="inline-flex gap-1">
-        {apiKey.domains.map((domain) => (
-          <Badge key={domain} {...HEADER_BADGE_PROPS}>
-            {MCP_DOMAIN_LABELS[domain]}
-          </Badge>
-        ))}
-      </span>
+      // Tous les domaines : ce qu'une clé ouvre ne se cache pas derrière un « +N ».
+      <BadgeList
+        labels={apiKey.domains.map((domain) => MCP_DOMAIN_LABELS[domain])}
+        noun="domaines"
+        max={Infinity}
+      />
     ),
   },
   {

@@ -21,7 +21,7 @@ Le portfolio en fait **deux usages qui ne se ressemblent pas** :
 
 Ces deux usages ne partagent que le compte Cloudflare. Buckets distincts, tokens distincts, pour qu'une compromission de l'application ne donne aucun accès aux sauvegardes.
 
-> La procédure de configuration côté Dokploy (Backup Destination, planification, restauration) vit dans [dokploy.md](dokploy.md). Cette fiche ne couvre que R2.
+> La stratégie de sauvegarde et la restauration vivent dans [PRODUCTION.md § Backup & Recovery](../PRODUCTION.md#-backup--recovery). Cette fiche ne couvre que R2.
 
 ---
 
@@ -88,6 +88,7 @@ export const r2 = new S3Client({
 ### Points Importants
 
 - Endpoint standard : `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`, l'account ID se lit dans le dashboard Cloudflare
+- Destination S3 de Dokploy : l'endpoint ne porte pas le nom du bucket, saisi dans un champ distinct
 - `region: 'auto'` est la valeur documentée. Les outils qui refusent `auto` acceptent une chaîne vide ou `us-east-1`, R2 n'en tient pas compte
 - `requestChecksumCalculation: 'WHEN_REQUIRED'` est **obligatoire** avec un SDK ≥ 3.729.0, sinon les écritures cassent. Source : [Cloudflare Community](https://community.cloudflare.com/t/aws-sdk-client-s3-v3-729-0-breaks-uploadpart-and-putobject-r2-s3-api-compatibility/758637), corroborée par une issue du dépôt `aws-sdk-js-v3`. Ce n'est pas documenté côté Cloudflare
 - Les deux styles d'adressage fonctionnent : virtual-hosted (`<bucket>.<account-id>.r2.cloudflarestorage.com`) et path-style (`<account-id>.r2.cloudflarestorage.com/<bucket>`)

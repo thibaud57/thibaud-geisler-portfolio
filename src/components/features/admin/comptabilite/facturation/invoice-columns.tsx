@@ -247,10 +247,10 @@ export function invoiceColumns({
       sortValue: sortBy((invoice) => invoice.paidOn?.getTime() ?? null),
       cell: issued((invoice) => formatDateOnly(invoice.paidOn)),
     }),
-    column("file", { cell: issued(fileCell) }),
     column("notes", {
       className: "text-muted-foreground",
       cell: issued((invoice) => truncatedCell(invoice.notes)),
     }),
+    column("file", { cell: issued(fileCell) }),
   ]
 }

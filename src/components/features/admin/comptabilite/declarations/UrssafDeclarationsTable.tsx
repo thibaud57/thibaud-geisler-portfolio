@@ -6,6 +6,7 @@ import { Landmark } from "lucide-react"
 import { ClearDeclarationDialog } from "@/components/features/admin/comptabilite/declarations/ClearDeclarationDialog"
 import { declarationFacets } from "@/components/features/admin/comptabilite/declarations/declaration-columns"
 import { buildUrssafDetail } from "@/components/features/admin/comptabilite/declarations/declaration-detail"
+import type { DeclarationColumnKey } from "@/components/features/admin/comptabilite/declarations/declaration-table-widths"
 import { urssafColumns } from "@/components/features/admin/comptabilite/declarations/urssaf-columns"
 import { UrssafDeclarationFormDialog } from "@/components/features/admin/comptabilite/declarations/UrssafDeclarationFormDialog"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
@@ -28,7 +29,10 @@ import type { CompanyId } from "@/lib/ids"
 import { clearUrssafDeclarationAction } from "@/server/actions/declarations"
 import type { AdminUrssafPeriod } from "@/server/queries/comptabilite"
 
-const SECTIONS: Sections<UrssafRow> = { ...yearSections(urssafYear), meta: urssafGroupMeta }
+const SECTIONS: Sections<UrssafRow, DeclarationColumnKey> = {
+  ...yearSections(urssafYear),
+  meta: urssafGroupMeta,
+}
 
 function footer(rows: readonly UrssafRow[]) {
   const { revenueEuros, contributionsEuros } = urssafTotals(rows)

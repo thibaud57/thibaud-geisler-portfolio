@@ -12,7 +12,7 @@ paths:
 - **Un chemin d'import de `cn` par origine** : le code écrit pour le projet importe `@/lib/utils`, un fichier livré par le registry garde son `import { cn } from "cn"`. Les deux désignent la même fonction depuis la migration `shadcn migrate cn` (9 octobre 2026), `src/lib/utils.ts` réexportant le paquet `cn` : ne réécrire ni l'un ni l'autre
 - Conserver le style **`radix-nova`** déclaré dans `components.json`, appliqué à tout le projet (métriques et arbitrage dans `DESIGN.md`)
 - **Philosophie ownership** : les composants sont versionnés dans git et **modifiables librement** (pas de wrapper, pas d'abstraction custom : modifier directement le fichier source si besoin)
-- Utiliser **`--dry-run`** avant **`--overwrite`** pour preview les changements lors d'une réinstallation (ex: après mise à jour shadcn upstream)
+- Utiliser **`--dry-run`** avant **`--overwrite`** lors d'une réinstallation : des fichiers de `ui/` portent des retouches du projet, signalées par un commentaire, à reporter dans la nouvelle version
 - **Relire chaque fichier livré par `add` avant de le committer** puis lancer `just typecheck` : le registry écrit du code que la configuration du projet refuse (cf. Gotchas)
 - Pour les **CSS variables tokens** (`--primary`, `--background`, OKLCH, `@theme inline`) : voir `tailwind/setup.md`
 

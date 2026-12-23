@@ -9,7 +9,7 @@ interface Props {
   meta?: string
   action?: ReactNode
   // Nombre d'éléments de la grille : la seule règle de disposition de l'admin, deux colonnes dès
-  // qu'il y en a plus d'un, vit ici et nulle part ailleurs (docs/DESIGN.md § Mapping Composants).
+  // qu'il y en a plus d'un, vit ici et nulle part ailleurs.
   count: number
   className?: string
   gridClassName?: string

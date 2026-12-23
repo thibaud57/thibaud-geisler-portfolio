@@ -13,7 +13,7 @@ export const STANDALONE_LINK_CLASS = "text-primary no-underline underline-offset
 // Le badge par défaut alourdirait un bouton sm.
 export const COUNTER_BADGE_CLASS = "h-4 min-w-4 px-[5px] text-[10px] leading-none"
 
-// Échelle markdown admin (docs/DESIGN.md, Champ markdown), commune éditeur/lecture.
+// Échelle markdown admin (docs/DESIGN.md § Scale Typographique), commune éditeur/lecture.
 // Retraits et marges des listes de tâches de `prose` annulés ici : le CSS de l'éditeur (couche components) perd contre ces utilitaires.
 export const ADMIN_MARKDOWN_CLASS = [
   "prose prose-sm max-w-none dark:prose-invert text-sm leading-relaxed",

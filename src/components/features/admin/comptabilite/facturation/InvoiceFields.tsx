@@ -69,17 +69,6 @@ export function InvoiceFields({
         help="Tel qu'imprimé sur la facture Indy"
         errors={errors.number}
       />
-      <DateField
-        id={`${idPrefix}-issuedOn`}
-        name="issuedOn"
-        label={LABELS.issuedOn}
-        value={value.issuedOn}
-        onChange={(issuedOn) => {
-          onChange({ ...value, issuedOn })
-        }}
-        help={value.issuedOn ? dueHelp(value.issuedOn) : undefined}
-        errors={errors.issuedOn}
-      />
       <RadioField
         id={`${idPrefix}-unit`}
         name="unit"
@@ -134,6 +123,17 @@ export function InvoiceFields({
         defaultValue={hundredths(invoice?.vatBaseCents ?? null)}
         help="Seulement pour une facture mixte"
         errors={errors.vatBaseCents}
+      />
+      <DateField
+        id={`${idPrefix}-issuedOn`}
+        name="issuedOn"
+        label={LABELS.issuedOn}
+        value={value.issuedOn}
+        onChange={(issuedOn) => {
+          onChange({ ...value, issuedOn })
+        }}
+        help={value.issuedOn ? dueHelp(value.issuedOn) : undefined}
+        errors={errors.issuedOn}
       />
       <OptionalDateField
         id={`${idPrefix}-paidOn`}

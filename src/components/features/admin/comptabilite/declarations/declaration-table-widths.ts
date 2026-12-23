@@ -15,11 +15,11 @@ export const DECLARATION_COLUMN_WIDTHS = {
   deductible: 104,
   depositsImputed: 104,
   payable: 104,
-  declaredOn: 104,
   dueOn: 104,
+  declaredOn: 104,
   debitedOn: 104,
-  file: 96,
   notes: 160,
+  file: 96,
 } as const
 
 export type DeclarationColumnKey = keyof typeof DECLARATION_COLUMN_WIDTHS

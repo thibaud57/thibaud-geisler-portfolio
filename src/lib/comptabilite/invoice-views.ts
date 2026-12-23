@@ -120,6 +120,7 @@ export interface InvoiceSections {
   readonly key: (row: InvoiceTableRow) => string
   readonly label: (key: string) => string
   readonly compare: (a: string, b: string) => number
+  readonly column: "mission" | "year"
 }
 
 // L'entreprise principale est le client, à défaut le cocontractant, intermédiaire quand il en diffère.
@@ -154,6 +155,7 @@ function clientSections(rows: readonly InvoiceTableRow[]): InvoiceSections {
     key: (row) => groupCompany(row).id,
     label: nameOf,
     compare: (a, b) => nameOf(a).localeCompare(nameOf(b), "fr"),
+    column: "mission",
   }
 }
 
