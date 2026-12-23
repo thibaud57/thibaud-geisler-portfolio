@@ -113,11 +113,9 @@ jobs:
           NEXT_PUBLIC_SITE_URL=http://localhost:3000
           EOF
 
-      # Versions de pnpm et de Node lues dans devEngines de package.json ; installe aussi les dependances
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           cache: true
-          # L'install de l'action remplace celui du workflow : ce flag garde l'echec sur lockfile absent.
           require-lockfile: true
 
       - uses: ./.github/actions/setup-just
