@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md", "07-webhook-pull-request-design.md", "10-createur-specs-lancement-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md", "03-ecran-kanban-design.md", "04-runs-de-carte-design.md", "05-fil-run-dev-design.md", "06-webhook-pull-request-design.md", "09-createur-specs-lancement-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,12 +25,12 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projets, en-tête d'une page de fiche
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, un sub-project par carte
-- `04-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, adresse d'un fichier du dépôt
-- `05-runs-de-carte-design.md` (statut: approved) : refus traduits, abandon, run qu'une carte peut lancer
-- `06-fil-run-dev-design.md` (statut: approved) : chaîne de runs, tâches, sous-agents, images, réponses
-- `07-webhook-pull-request-design.md` (statut: approved) : enregistrement et état d'une pull request
-- `10-createur-specs-lancement-design.md` (statut: approved) : sessions, liste, carte d'origine
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, un sub-project par carte
+- `03-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, adresse d'un fichier du dépôt
+- `04-runs-de-carte-design.md` (statut: approved) : refus traduits, abandon, run qu'une carte peut lancer
+- `05-fil-run-dev-design.md` (statut: approved) : chaîne de runs, tâches, sous-agents, images, réponses
+- `06-webhook-pull-request-design.md` (statut: approved) : enregistrement et état d'une pull request
+- `09-createur-specs-lancement-design.md` (statut: approved) : sessions, liste, carte d'origine
 
 ## Références de design
 
@@ -61,14 +61,14 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 
 ## Architecture approach
 
-- **Une page, pas une fenêtre** : une session est un échange de plusieurs questions, comme sur la maquette. Le panneau des runs et la carte y mènent ; la fenêtre du 06 reste aux cartes et aux audits
+- **Une page, pas une fenêtre** : une session est un échange de plusieurs questions, comme sur la maquette. Le panneau des runs et la carte y mènent ; la fenêtre du 05 reste aux cartes et aux audits
 - **Échange** : la consigne du propriétaire, puis dans l'ordre les messages de la session, ses sous-agents, ses images, ses questions avec la réponse donnée. Tout le texte est gardé à l'écran, message par message (`agent-os` marque le début de chacun, livré par `fil-run-dev`), contrairement au fil d'une carte, qui ne montre que le dernier. Le message en cours se tape et « Le run travaille… » s'affiche au pied, comme dans ce fil
 - **Répondre** : une question par ses options ou la saisie, plusieurs par le questionnaire. Ici ou sur Telegram, la première réponse compte
 - **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram apparaît sans son texte, que l'app n'a pas. Les tours suivent la date de création d'`agent-os`
 - **Session en échec ou arrêtée** : la saisie reste ouverte, seul moyen de répondre à une question restée en texte. `agent-os` relance le même run avec le message : aucun tour de plus, le message est gardé sur le tour. S'il le refuse (`not_retouchable`), seul « Relancer » reste
 - **Saisie fermée** : pendant que la session travaille, puis une fois sa pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »). Une session abandonnée n'a plus de saisie
 - **À droite** : « Avancement » (tâches de la session), « Sources » (noms gardés au lancement), « Résultat » (pull request et son état, specs écrites, cartes)
-- **Pull request** : rattachée à la fin du run par l'adresse qu'il rend. Le webhook du 07 enregistre aussi les branches `docs/…` d'un dépôt suivi, pour qu'un merge lu avant la fin du run ne se perde pas
+- **Pull request** : rattachée à la fin du run par l'adresse qu'il rend. Le webhook du 06 enregistre aussi les branches `docs/…` d'un dépôt suivi, pour qu'un merge lu avant la fin du run ne se perde pas
 - **Cartes** : posées à la fin d'un découpage ou d'une spec rapide, une par spec produite :
   - titre et objectif de la spec, type Feature, priorité Moyenne, « Backlog », ses dépendances dans les notes ;
   - une spec dont le sub-project a déjà une carte n'en crée pas : une retouche n'ajoute que les nouvelles ;

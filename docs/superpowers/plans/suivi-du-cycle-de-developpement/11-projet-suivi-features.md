@@ -8,7 +8,7 @@
 
 **Tech Stack:** `agent-os` : Python, FastAPI, githubkit (GraphQL). Portfolio : Next.js 16 (`'use cache'`), Prisma 7, client généré du contrat OpenAPI, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/12-projet-suivi-features-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isDevProjects`, `isDevProject`, `featureDetail`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/11-projet-suivi-features-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isDevProjects`, `isDevProject`, `featureDetail`.
 
 ## Global Constraints
 
@@ -62,7 +62,7 @@
 - Modify: `src/server/agent-os/openapi.json`, `src/server/agent-os/client.ts`, `client.test.ts`, `src/app/api/webhooks/github/route.ts`, `route.test.ts`
 
 **Interfaces:**
-- Consumes : Task 1 ; `listFeatures` (10), `readPullRequestEvent` (07).
+- Consumes : Task 1 ; `listFeatures` (09), `readPullRequestEvent` (06).
 - Produces :
   - `listRepoSpecs(repo: string): Promise<AgentOsResult<AgentOsRepoSpec[]>>` ;
   - `src/lib/dev/features.ts` : `type SubprojectState = "A_FAIRE" | "EN_COURS" | "LIVRE"`, `type FeatureState = "A_CADRER" | "CADREE" | "EN_COURS" | "LIVREE"`, `type Phase = "MVP" | "POST_MVP" | "SANS_FEATURE"` ; `interface RepoFeature { phase: Phase; number: number | null; title: string; slug: string; specs: readonly { subproject: string; number: string; title: string; delivered: boolean; specPath: string; planPath: string | null }[] }` (`subproject` au format d'une carte, `<feature>/<NN>-<slug>`) ; `repoFeaturesOf(features, specs): RepoFeature[]` ; `featureProgress(feature: RepoFeature, cards: readonly { id; number; status: DevCardStatus; subproject: string | null }[]): { state: FeatureState; done: number; total: number; next: string | null; openCards: number; subprojects: readonly { …; state: SubprojectState; card: { id; number; status } | null }[] }` ; `phaseProgress(features): readonly { phase: Phase; done: number; total: number }[]` ; `currentFeature(features)` ; libellés et glyphes ;
@@ -80,7 +80,7 @@
 - Modify: `src/app/admin/(protected)/dev/projets/[id]/page.tsx`, `[id]/loading.tsx`, `src/server/queries/dev-projects.ts`, `src/server/queries/dev-audits.ts`, `.claude/skills/verify/scripts/_agent-os.mjs`
 
 **Interfaces:**
-- Consumes : Task 2 ; `openFindings` (08), `FactGrid`, `FactCard`, `StackedValue`, `CardHeading`, `CardTable`, `ListToolbar`, `FacetFilter`, `useFacetedSearch`, `DetailDialog`, `RelatedLinksList`, `ProgressCircle`, `githubFileUrl`.
+- Consumes : Task 2 ; `openFindings` (07), `FactGrid`, `FactCard`, `StackedValue`, `CardHeading`, `CardTable`, `ListToolbar`, `FacetFilter`, `useFacetedSearch`, `DetailDialog`, `RelatedLinksList`, `ProgressCircle`, `githubFileUrl`.
 - Produces :
   - `findProjectActivity(id: DevProjectId): Promise<{ cards: readonly DevCardRow[]; waitingRuns: number; activeRuns: number; lastAudit: { at: Date; status: DevRunStatus } | null; openFindings: number; auditCount: number; sessionCount: number }>` ;
   - `PhaseRings({ phases })` : un anneau par phase, MVP puis Post-MVP, infobulle « MVP : 2 sur 3 livrées » ; aucun anneau pour une phase à total nul (`ProgressCircle.max` est strictement positif), `EmptyValue` sans phase ;
@@ -98,12 +98,12 @@
 - Modify: `src/app/admin/(protected)/dev/projets/[id]/page.tsx`, `DevProjectLinksCard.tsx`, `src/components/features/admin/dev/cards/DevCardFormDialog.tsx`, `src/components/features/admin/dev/specs/NewSpecSessionDialog.tsx`, `SpecSessionsTable.tsx`, `src/components/features/admin/dev/audits/AuditsTable.tsx`, `src/app/admin/(protected)/dev/specs/page.tsx`, `src/app/admin/(protected)/dev/audits/page.tsx`, `src/lib/admin/routes.ts`
 
 **Interfaces:**
-- Consumes : `DevCardsBoard`, `devCardColumns`, `devCardsWithinPeriod`, `useDevCardDetail` (04).
+- Consumes : `DevCardsBoard`, `devCardColumns`, `devCardsWithinPeriod`, `useDevCardDetail` (03).
 - Produces :
   - `ProjectCardsCard({ project, cards, projectOptions })` : sa propre barre (recherche, facettes, période, bascule Table et Board) ; `DevCardsBoard` avec `showProject={false}`, sans `fillHeight` ; `useDevCardDetail({ cards, projectOptions, inUrl: false })`, seule la vue complète recevant `?detail=` ;
   - `DevCardFormDialog` accepte `defaultProjectId: DevProjectId | null` ;
-  - `preset` de `NewSpecSessionDialog` (10) gagne la variante `{ kind: "split"; projectId: DevProjectId; feature: string | null }` ;
-  - `NewSpecSessionDialog` gagne `onLaunched?: (id: DevSpecSessionId) => void`, par lequel la page du projet ouvre `devSpecSessionPath(id)` (11) ;
+  - `preset` de `NewSpecSessionDialog` (09) gagne la variante `{ kind: "split"; projectId: DevProjectId; feature: string | null }` ;
+  - `NewSpecSessionDialog` gagne `onLaunched?: (id: DevSpecSessionId) => void`, par lequel la page du projet ouvre `devSpecSessionPath(id)` (10) ;
   - `devSpecSessionsPath(projectId?: DevProjectId): Route`, `devAuditsPath(projectId?: DevProjectId): Route`.
 
 - [ ] **Step 1 : card Kanban** : barre et bascule sur le modèle de `WorkstreamsCard` ; table Carte, Type, Priorité, Statut, PR, composée des colonnes de `dev-card-columns.tsx` ; board à cinq colonnes, `PeriodSelect` compris. Sans carte : « Un découpage de feature en pose une par sub-project. »
@@ -125,6 +125,6 @@
 - Modify: `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/VERSIONS.md`, `.claude/rules/nextjs/rendering-caching.md`, `.claude/skills/verify/SKILL.md`
 
 - [ ] **Step 1 : docs** : ARCHITECTURE (skill `architecture-doc`) : features lues dans le dépôt, cache et rafraîchissement au merge ; DESIGN (skill `design-doc`) : anneaux par phase, glyphes d'état d'une feature et d'un sub-project ; rule de cache (skill `rules-doc`) : un Route Handler passe par `{ expire: 0 }` quand le premier affichage suivant doit être à jour, `max` sinon.
-- [ ] **Step 2 : recette** (skill `verify-creator`) : parcours des Tasks 3 à 5 contre le faux `agent-os`, merge par `_github-event.mjs` (07), dans « Flux par zone ».
+- [ ] **Step 2 : recette** (skill `verify-creator`) : parcours des Tasks 3 à 5 contre le faux `agent-os`, merge par `_github-event.mjs` (06), dans « Flux par zone ».
 - [ ] **Step 3 : release d'`agent-os` (propriétaire)**, avant celle de l'app : PR `develop` vers `main` titrée `feat:`, PR release-please (tag), Deploy lancé à la main sans run en cours.
 - [ ] **Step 4 : contrat sur le tag** : `just agent-os-contract` sur ce tag, diff vide contre la copie de la Task 2, ligne agent-os de `docs/VERSIONS.md` par `versions-doc`.

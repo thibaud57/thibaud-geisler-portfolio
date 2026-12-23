@@ -11,7 +11,7 @@
 
 **Tech Stack:** Claude Code (commande, Playwright, PageSpeed Insights) ; Python 3.14, pydantic, Alembic et pytest pour `agent-os` ; Next.js 16, Prisma 7, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/09-audits-de-site-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isAudits`, `dlgAuditForm`, `isDevProjectForm`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/08-audits-de-site-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isAudits`, `dlgAuditForm`, `isDevProjectForm`.
 
 ## Global Constraints
 

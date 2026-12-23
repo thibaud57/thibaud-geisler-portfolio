@@ -8,7 +8,7 @@ tdd_scope: "partial"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["04-ecran-kanban-design.md", "05-runs-de-carte-design.md"]
+depends_on: ["03-ecran-kanban-design.md", "04-runs-de-carte-design.md"]
 date: "2026-12-22"
 ---
 
@@ -24,8 +24,8 @@ Couvre dans `ai-kit` le rattachement d'un appel d'outil à son sous-agent, dans 
 
 ## Dependencies
 
-- `04-ecran-kanban-design.md` (statut: approved) : board et fiche d'une carte
-- `05-runs-de-carte-design.md` (statut: approved) : run d'une carte, sa lecture groupée, arrêt, relance
+- `03-ecran-kanban-design.md` (statut: approved) : board et fiche d'une carte
+- `04-runs-de-carte-design.md` (statut: approved) : run d'une carte, sa lecture groupée, arrêt, relance
 
 ## Références de design
 
@@ -80,7 +80,7 @@ Couvre dans `ai-kit` le rattachement d'un appel d'outil à son sous-agent, dans 
 - **Événements** : côté client, les blocs de texte consécutifs d'un même message se fondent en une seule entrée. Le nombre d'entrées reste celui des messages et des étapes ; la reprise reste celle d'`EventSource`, à l'identifiant du dernier bloc reçu
 - **Contenu du fil**, dans l'ordre de la maquette :
   - marqueur d'origine, lien vers la carte (`?detail=<id>`) ;
-  - lien vers la spec quand elle existe ; le 07 y ajoute la pull request ;
+  - lien vers la spec quand elle existe ; le 06 y ajoute la pull request ;
   - card « Avancement » : tâches de la session, « x sur y » ;
   - sous-agents, avec leur durée une fois finis ;
   - dernier message seulement, un texte qui commence un message remplaçant le précédent : une session de plusieurs heures en écrit des centaines ;
@@ -97,7 +97,7 @@ Couvre dans `ai-kit` le rattachement d'un appel d'outil à son sous-agent, dans 
   - un libellé reformulé est une nouvelle tâche, deux libellés identiques s'apparient par rang d'occurrence ;
   - la durée est murale, attente d'une réponse comprise
 - **Répondre** : saisie ouverte seulement pendant une question. Une question unique offre ses options dans sa carte et la réponse libre dans la saisie, comme dans le fil d'un job. Une réponse arrivée d'abord par Telegram ferme la question ici, le conflit recharge le fil comme pour un job
-- **Arrêter** : bouton de l'en-tête, avec la confirmation du 05. « Relancer » et « Abandonner » restent sur la carte, où mène l'origine. Une relance gardant le même run, le fil resté ouvert se remonte pour rouvrir son flux
+- **Arrêter** : bouton de l'en-tête, avec la confirmation du 04. « Relancer » et « Abandonner » restent sur la carte, où mène l'origine. Une relance gardant le même run, le fil resté ouvert se remonte pour rouvrir son flux
 - **Images** : la route relaie les octets d'`agent-os` derrière `getCurrentUser()`, images seules, type repris de la réponse, `nosniff`. Vignette avec sa légende, ouverte en grand dans un nouvel onglet
 - **Carte** : pendant un run, échoué ou arrêté compris, anneau `ProgressCircle` devant le badge et section « Avancement » dans la fiche, même liste que dans le fil. Le badge de la ligne « Run » ouvre le fil
 - **Panneau des runs actifs** : jobs et runs de dev dans la même liste, « Implémentation » au-dessus de « C-22 · Agent de veille ». Un clic ouvre le fil. Un échec y reste tant qu'il n'est ni relancé ni abandonné ; « Relancer » reprend sa session. Hauteur bornée à 520 px, la liste défile dedans

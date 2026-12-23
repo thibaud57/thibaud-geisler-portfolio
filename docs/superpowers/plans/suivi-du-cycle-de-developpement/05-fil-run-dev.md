@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16 (Route Handlers, SSE), React 19, Zod 4, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/06-fil-run-dev-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `devThreadPanel`, `kbDetail` (section Avancement), `kbColumnsOf` (anneau).
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/05-fil-run-dev-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `devThreadPanel`, `kbDetail` (section Avancement), `kbColumnsOf` (anneau).
 
 ## Global Constraints
 
@@ -145,7 +145,7 @@
 - Modify: `src/server/dev/dev-runs.ts`, `src/server/dev/card-runs.integration.test.ts`, `src/lib/agent-jobs/active-runs.ts`, `active-runs.test.ts`, `src/lib/schemas/active-runs.ts`, `src/app/admin/(protected)/api/runs/active/route.ts`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `ActiveRunsButton.tsx`, `ActiveRunsProvider.tsx`
 
 **Interfaces:**
-- Consumes : `findActiveJobRuns`, `syncDevRuns` et `retryDevCardRun` (05).
+- Consumes : `findActiveJobRuns`, `syncDevRuns` et `retryDevCardRun` (04).
 - Produces :
   - `signatureOf`, déplacé de `ActiveRunsProvider.tsx` vers `src/lib/agent-jobs/active-runs.ts`, avancement compris ;
   - `syncDevRuns(): Promise<{ stale: boolean; tasks: ReadonlyMap<string, readonly RunTask[]> }>` (clé : `runId`, runs non soldés seulement) ;

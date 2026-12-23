@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "inline"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md", "03-ecran-kanban-design.md", "04-runs-de-carte-design.md", "05-fil-run-dev-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,10 +25,10 @@ Couvre la route qui reçoit l'événement `pull_request` de la GitHub App, le co
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projet et son dépôt, verrou de sa ligne
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : cartes, projet et dépôt, référence d'un sub-project
-- `04-ecran-kanban-design.md` (statut: approved) : board, journal et fiche
-- `05-runs-de-carte-design.md` (statut: approved) : branche et pull request d'un run
-- `06-fil-run-dev-design.md` (statut: approved) : fil d'un run et panneau des runs actifs
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : cartes, projet et dépôt, référence d'un sub-project
+- `03-ecran-kanban-design.md` (statut: approved) : board, journal et fiche
+- `04-runs-de-carte-design.md` (statut: approved) : branche et pull request d'un run
+- `05-fil-run-dev-design.md` (statut: approved) : fil d'un run et panneau des runs actifs
 
 Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL du webhook, secret et abonnement à l'événement « Pull request ».
 

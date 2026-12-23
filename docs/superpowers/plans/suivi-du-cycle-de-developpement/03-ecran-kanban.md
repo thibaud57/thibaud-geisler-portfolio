@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16, React 19, shadcn/ui, ReUI Kanban, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/04-ecran-kanban-design.md`. Maquette « Espace admin », copie locale `.design-sync/maquette/` du checkout principal (ignorée par git, donc absente d'un worktree) : écran `isKanban`, fiche `kbDetail`, formulaire `dlgKbForm`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/03-ecran-kanban-design.md`. Maquette « Espace admin », copie locale `.design-sync/maquette/` du checkout principal (ignorée par git, donc absente d'un worktree) : écran `isKanban`, fiche `kbDetail`, formulaire `dlgKbForm`.
 
 ## Global Constraints
 

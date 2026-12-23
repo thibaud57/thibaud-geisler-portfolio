@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md", "03-ecran-kanban-design.md", "04-runs-de-carte-design.md", "05-fil-run-dev-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,10 +25,10 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projets et leur dépôt
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, suppression d'un projet
-- `04-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire, libellé de l'origine d'une carte
-- `05-runs-de-carte-design.md` (statut: approved) : lecture groupée des runs, refus traduits, raisons d'échec
-- `06-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, liste de tâches, panneau des runs actifs
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, suppression d'un projet
+- `03-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire, libellé de l'origine d'une carte
+- `04-runs-de-carte-design.md` (statut: approved) : lecture groupée des runs, refus traduits, raisons d'échec
+- `05-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, liste de tâches, panneau des runs actifs
 
 `DataTable` à `sections` et `FactCard` à `icon` viennent de `domaine-freelance-comptabilite/02`. S'il n'est pas livré, ce sub-project les livre au même contrat, écrit dans son plan.
 
@@ -65,7 +65,7 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 
 - **`DevAudit`** : projet (`Restrict`), `runId` unique, état et raison d'échec du run, date de création du run chez `agent-os`, début et fin. Le « dernier audit » se décide sur cette date, jamais sur celle de l'enregistrement local. **`DevFinding`** : audit (`Cascade`), catégorie, gravité, titre, détail, chemin, ligne, état (`OUVERT`, `CORRIGE`, `ACCEPTE`), carte facultative (`SetNull`)
 - **Constats gardés dans l'app** : `agent-os` les purge au bout de 30 jours et ne connaît pas leur état. Ils s'enregistrent d'un bloc à la première lecture du run terminé, dans la transaction qui le solde ; sans eux, l'audit reste à relire
-- **Lecture des runs** : la page de 100 runs du 05 sert les cartes et les audits. Un audit lancé hors de l'admin sur un dépôt suivi est rattaché à son projet
+- **Lecture des runs** : la page de 100 runs du 04 sert les cartes et les audits. Un audit lancé hors de l'admin sur un dépôt suivi est rattaché à son projet
 - **Gravité** : les quatre niveaux d'`agent-os`, avec les mots de la priorité : Critique, Haute, Moyenne, Basse. La maquette n'en montre que trois (Bloquant, Majeur, Mineur), qui perdraient un niveau. Même règle de glyphe : barres de signal teintées
 - **État affiché** : « Carte créée » tant que sa carte est ouverte, « Corrigé » quand elle est faite, sinon l'état enregistré. Carte supprimée : le constat redevient « Ouvert »
 - **« Constats » montre ce qui reste à traiter** : chaque audit relit tout le dépôt, donc les constats du dernier audit terminé de chaque projet, plus les constats plus anciens dont la carte est encore ouverte. Les autres restent sur la page de leur audit. Sans cette règle, un même problème s'ajouterait à chaque audit

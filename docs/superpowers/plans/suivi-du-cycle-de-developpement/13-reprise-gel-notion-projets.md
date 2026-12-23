@@ -8,7 +8,7 @@
 
 **Tech Stack:** MCP `dev` et `portfolio` de production, export Markdown de Notion, `gh`, Node pour les contrôles d'empreinte.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/02-reprise-gel-notion-projets-design.md`. Modèle : `docs/superpowers/plans/domaine-freelance-missions/12-historique-journal-engagements.md`, Task 12.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/13-reprise-gel-notion-projets-design.md`. Modèle : `docs/superpowers/plans/domaine-freelance-missions/12-historique-journal-engagements.md`, Task 12.
 
 ## Global Constraints
 

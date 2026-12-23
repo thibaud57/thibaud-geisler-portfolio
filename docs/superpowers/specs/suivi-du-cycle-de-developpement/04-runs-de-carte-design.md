@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md"]
+depends_on: ["02-cartes-donnees-mcp-design.md", "03-ecran-kanban-design.md"]
 date: "2026-12-22"
 ---
 
@@ -24,8 +24,8 @@ Couvre le lancement d'un run depuis la fiche d'une carte, son enregistrement, la
 
 ## Dependencies
 
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : carte, référence d'un sub-project, écritures sous verrou
-- `04-ecran-kanban-design.md` (statut: approved) : board, journal, fiche et formulaire d'une carte
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : carte, référence d'un sub-project, écritures sous verrou
+- `03-ecran-kanban-design.md` (statut: approved) : board, journal, fiche et formulaire d'une carte
 
 Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent.
 
@@ -74,7 +74,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 
 - **Clôture** : l'implémentation pousse la branche de la feature sans ouvrir de pull request, c'est la clôture qui l'ouvre (ADR-008 d'`agent-os`). Elle se lance depuis n'importe quelle carte de la feature, une fois toutes « En revue » ou « Fait »
 - **Lancement** : immédiat, comme un job. Modèle et effort viennent du frontmatter de la spec, lu par `agent-os`. Un seul run par carte et par branche : c'est `agent-os` qui l'impose (`card_busy`, `branch_busy`), l'app traduit ses refus
-- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 07 retrouve la carte, dérivée de la demande pour un run découvert par la lecture), `status`, raison d'échec et date de reprise du quota, `abandonedAt`, `runCreatedAt` (création chez `agent-os`, seul ordre des runs d'une carte). La pull request que le run ouvre s'enregistre au 07. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
+- **`DevCardRun`** : `runId` unique, `cardId` (`onDelete: Cascade`), `type`, `branch` (branche de travail, par laquelle le 06 retrouve la carte, dérivée de la demande pour un run découvert par la lecture), `status`, raison d'échec et date de reprise du quota, `abandonedAt`, `runCreatedAt` (création chez `agent-os`, seul ordre des runs d'une carte). La pull request que le run ouvre s'enregistre au 06. La carte garde ainsi son dernier run après la purge d'`agent-os` (30 jours)
 - **Lecture** : en ouvrant le board, le journal ou la fiche, un seul appel lit les 100 derniers runs d'`agent-os` ; ceux qui portent une carte sont enregistrés ou mis à jour, un run relancé ou retouché depuis Telegram compris. Un run suivi, non terminé et absent de cette page est relu seul. Toute la lecture tient dans un délai de 3 s. Contrairement à un job, un run de dev échoué ou arrêté peut repartir : seuls « Terminé » et « Abandonné » ne se relisent plus. Un abandon fait hors de l'admin est recopié. Un run purgé par `agent-os` (30 jours) est soldé comme abandonné, sans déplacer sa carte : elle peut repartir
 - **La carte suit son run**, dans la même transaction que l'état lu :
 
@@ -168,7 +168,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 - **Titre sans lettre latine** : la branche de correction prend l'identifiant Sentry en slug
 - **Correction sans rien à pousser** : run terminé sans pull request, la carte passe quand même « En revue »
 - **Sub-project sans carte dans la feature** : l'app ne le voit pas, `finalize-feature` contrôle elle-même la couverture et pose la question sur Telegram
-- **Run lancé hors de l'admin puis suivi de cent autres** (jobs et tours de l'assistant compris) avant toute lecture : il n'est pas rattaché. Le 06, qui relit les runs toutes les 15 secondes, rend le cas rare
+- **Run lancé hors de l'admin puis suivi de cent autres** (jobs et tours de l'assistant compris) avant toute lecture : il n'est pas rattaché. Le 05, qui relit les runs toutes les 15 secondes, rend le cas rare
 - **Deux clics sur « Lancer »** : même clé d'idempotence, un seul run
 
 ## Architectural decisions

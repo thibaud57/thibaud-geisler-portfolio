@@ -4,11 +4,11 @@
 
 **Goal:** lancer un audit sur un projet, suivre son run, garder ses constats dans l'app et transformer en carte ceux que le propriétaire retient.
 
-**Architecture:** `DevAudit` et `DevFinding` à côté des cartes ; la lecture groupée des runs du 05 devient commune aux cartes et aux audits ; règles pures (état affiché d'un constat, constats à traiter) ; deux listes groupées par projet et une page d'audit, sur les cadres communs.
+**Architecture:** `DevAudit` et `DevFinding` à côté des cartes ; la lecture groupée des runs du 04 devient commune aux cartes et aux audits ; règles pures (état affiché d'un constat, constats à traiter) ; deux listes groupées par projet et une page d'audit, sur les cadres communs.
 
 **Tech Stack:** Next.js 16, Prisma 7, client `agent-os` généré du contrat OpenAPI, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/08-audits-depots-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isAudits`, `isAuditRun`, `dlgAuditForm`, `dlgFindingForm`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/07-audits-depots-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isAudits`, `isAuditRun`, `dlgAuditForm`, `dlgFindingForm`.
 
 ## Global Constraints
 
@@ -47,7 +47,7 @@
   - `DevFinding { id uuid(7), auditId, audit DevAudit @relation(onDelete: Cascade), position Int, severity DevFindingSeverity, category DevFindingCategory, title, detail, path String?, line Int?, state DevFindingState @default(OUVERT), cardId String? @unique, card DevCard? @relation(onDelete: SetNull), createdAt, updatedAt, @@unique([auditId, position]) }` ;
   - `DevIgnoredRun { runId String @id, createdAt }` : run d'un audit supprimé, que la lecture des runs saute ;
   - `enum DevFindingSeverity { CRITIQUE HAUTE MOYENNE BASSE }`, `enum DevFindingCategory { SECURITY DEPENDENCY QUALITY TESTS DOCS FEATURE }`, `enum DevFindingState { OUVERT CORRIGE ACCEPTE }`, `DevCardOrigin.AUDIT` (libellé « Audit » dans `DEV_CARD_ORIGIN_LABELS`) ;
-  - `src/lib/dev/audits.ts` : libellés, glyphes, `type ShownFindingState = "OUVERT" | "CARTE_CREEE" | "CORRIGE" | "ACCEPTE"`, `shownFindingState(finding: { state: DevFindingState; card: { status: DevCardStatus } | null }): ShownFindingState`, `openFindings<T extends { auditId: string; card: { status: DevCardStatus } | null }>(findings: readonly T[], audits: readonly { id: string; projectId: string; status: DevRunStatus; runCreatedAt: Date }[]): T[]`, `cardPriorityOf(severity: DevFindingSeverity): DevCardPriority`, `cardNotesOf(finding: { detail: string; path: string | null; line: number | null }): string`, `cardTitleOf(title: string): string` (retours à la ligne ramenés à une espace), `compareFindings` (gravité, puis position), `AUDIT_STATUS_TEXTS: ThreadStatusTexts` (06) et `AUDIT_STOP_TEXTS: { description: string; requestedToast: string }` ;
+  - `src/lib/dev/audits.ts` : libellés, glyphes, `type ShownFindingState = "OUVERT" | "CARTE_CREEE" | "CORRIGE" | "ACCEPTE"`, `shownFindingState(finding: { state: DevFindingState; card: { status: DevCardStatus } | null }): ShownFindingState`, `openFindings<T extends { auditId: string; card: { status: DevCardStatus } | null }>(findings: readonly T[], audits: readonly { id: string; projectId: string; status: DevRunStatus; runCreatedAt: Date }[]): T[]`, `cardPriorityOf(severity: DevFindingSeverity): DevCardPriority`, `cardNotesOf(finding: { detail: string; path: string | null; line: number | null }): string`, `cardTitleOf(title: string): string` (retours à la ligne ramenés à une espace), `compareFindings` (gravité, puis position), `AUDIT_STATUS_TEXTS: ThreadStatusTexts` (05) et `AUDIT_STOP_TEXTS: { description: string; requestedToast: string }` ;
   - `seedDevAudit`, `seedDevFinding`.
 
 - [ ] **Step 1 : tests** : `it.each` de `shownFindingState` (carte ouverte, carte faite, sans carte, accepté) ; `it("keeps the findings of the last finished audit of each project")` ; `it("adds older findings whose card is still open")` ; `it("ignores a failed audit when choosing the last one")` ; `it("picks the last audit by the creation date of its run")` ; `it("brings the title of a card back to one line")` ; `it("maps the severity to the priority of a card")` ; `it("writes the detail then the path and line in the notes")` (`src/feed.ts:42`) ; `it("leaves the path out when there is none")`.
@@ -62,13 +62,13 @@
 - Modify: `src/server/agent-os/client.ts`, `client.test.ts`, `src/server/dev/dev-runs.ts`, `src/server/dev/dev-projects.ts`, `dev-projects.integration.test.ts`, `src/server/actions/dev-projects.ts`, `dev-projects.types.ts`, `src/server/mcp/dev/delete-refusals.ts`, `src/server/mcp/dev/entities/dev-project.ts`, `src/server/crm/agent-jobs.ts` (exporter `LAUNCH_TRANSACTION_TIMEOUT_MS`), `src/server/crm/job-runs.ts` (portée `audit:<id>` au commentaire de `lockLaunches`)
 
 **Interfaces:**
-- Consumes : Task 1 ; `createRun`, `listRuns(page, signal?)`, `getRunIfKept` (05), `lockLaunches` (`src/server/crm/job-runs.ts`), `lockRow`, `createDevCardIn` (03), `installFakeAgentOs` et `src/testing/agent-os-fixtures.ts`.
+- Consumes : Task 1 ; `createRun`, `listRuns(page, signal?)`, `getRunIfKept` (04), `lockLaunches` (`src/server/crm/job-runs.ts`), `lockRow`, `createDevCardIn` (02), `installFakeAgentOs` et `src/testing/agent-os-fixtures.ts`.
 - Produces :
   - `listFindings(runId: string, signal?: AbortSignal): Promise<AgentOsResult<AgentOsFinding[]>>`, sous le signal unique de la lecture des runs ;
-  - `syncDevRuns` (05, 06) couvre aussi les audits, dans la même page de runs, signature inchangée ;
+  - `syncDevRuns` (04, 05) couvre aussi les audits, dans la même page de runs, signature inchangée ;
   - `launchAudit(projectId: DevProjectId, idempotencyKey: string): Promise<DomainResult<{ id: DevAuditId; runId: string }, { code: "project_not_found" } | { code: "no_repo" } | { code: "audit_active" } | { code: "agent_os"; error: AgentOsError }>>` ;
   - `createFindingCard(id: DevFindingId): Promise<DomainResult<{ cardId: DevCardId; number: number }, NotFound | { code: "card_exists"; number: number }>>`, `updateFinding(id, patch: { state: DevFindingState; severity: DevFindingSeverity }, expectedVersion?)`, `deleteFinding(id)`, `deleteAudit(id): Promise<DomainResult<…, NotFound | { code: "run_active" }>>` ;
-  - `deleteDevProject` rend aussi `{ code: "has_audits"; count: number }` ; `devProjectRefusal` (03) gagne `auditCount: number` : « This project has <n> audits, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead. »
+  - `deleteDevProject` rend aussi `{ code: "has_audits"; count: number }` ; `devProjectRefusal` (02) gagne `auditCount: number` : « This project has <n> audits, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead. »
 
 - [ ] **Step 1 : tests** (`installFakeAgentOs`) : `it("refuses a second audit while one runs on the project")` ; `it("launches when the last audit finished without being read")` ; `it("refuses a project without repository")` ; `it("stores the findings once under two simultaneous reads")` ; `it("keeps the audit to read again when its findings cannot be read")` ; `it("marks an audit purged before its findings were read as failed")` ; `it("attaches an audit launched outside the admin to its project")` ; `it("ignores an audit of a repository nobody follows")` ; `it("creates one card for a finding under two clicks")` ; `it("reopens a finding whose card was deleted")` ; `it("deletes an audit with its findings and keeps their cards")` ; `it("does not bring back a deleted audit at the next read")` ; `it("refuses to delete a running audit")` ; `it("starts a new run when an audit is launched again after a failure")` ; `it("refuses to delete a project that has an audit")` ; les tests de `card-runs` passent inchangés dans leurs attentes.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/server/dev src/server/agent-os/client.test.ts`. Expected: FAIL.
@@ -82,11 +82,11 @@
 - Modify: `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`, `src/lib/agent-jobs/active-runs.ts`, `active-runs.test.ts`, `src/lib/schemas/active-runs.ts`, `src/server/queries/active-runs.ts`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/projects/DeleteDevProjectDialog.tsx` (`denials` : `has_audits`)
 
 **Interfaces:**
-- Consumes : Task 2 ; `findDevProjectOptions` (04), `ActiveRun` (06), `devRunRefusalMessage` (05), `classifyJobError`, `createIdempotencyKeys`. L'arrêt passe par `stopJobRun`, sans action propre.
+- Consumes : Task 2 ; `findDevProjectOptions` (03), `ActiveRun` (05), `devRunRefusalMessage` (04), `classifyJobError`, `createIdempotencyKeys`. L'arrêt passe par `stopJobRun`, sans action propre.
 - Produces :
   - `launchAuditAction(prev, formData)` (projet et clé d'idempotence dans le `formData`), `relaunchAuditAction(projectId, idempotencyKey)`, `createFindingCardAction(id)`, `updateFindingAction(id, prev, formData)`, `deleteFindingAction(id)`, `deleteAuditAction(id)` ;
   - `findDevAudits()`, `findDevAudit(id)`, `findOpenDevFindings()`, `AuditRow`, `FindingRow`, `AuditIndicators { open: number; critical: number; last: { at: Date; projectName: string } | null; running: number; projects: number }` ;
-  - `ActiveDevRun` devient une union : cible carte (06) ou audit `{ id: DevAuditId; projectId: DevProjectId; projectName: string }`.
+  - `ActiveDevRun` devient une union : cible carte (05) ou audit `{ id: DevAuditId; projectId: DevProjectId; projectName: string }`.
 
 - [ ] **Step 1 : tests** : `it("says an audit is already running on the project")` ; `it("names the card created from a finding")` ; `it("refuses an unauthenticated call before reading its input")` ; dans `active-runs.test.ts`, `it("drops a failed audit once a newer one exists on the project")`.
 - [ ] **Step 2 : constater l'échec** : Run: `just vitest src/server/actions/dev-audits.test.ts src/lib/agent-jobs/active-runs.test.ts`. Expected: FAIL.
@@ -114,7 +114,7 @@
 - Modify: `src/server/queries/dev-audits.ts`, `.claude/skills/verify/scripts/_agent-os.mjs`
 
 **Interfaces:**
-- Consumes : Tasks 3 et 4 ; `AdminBreadcrumb`, `RecordPageHeader`, `CardTable`, `RunProgressList` (06), `useDevRunThread` (06, dont le fil porte le texte en direct et « Le run travaille… »), `syncDevRuns` (`tasks`, 06), `runTasksOf` (06), `getRunIfKept`, `StopRunDialog`.
+- Consumes : Tasks 3 et 4 ; `AdminBreadcrumb`, `RecordPageHeader`, `CardTable`, `RunProgressList` (05), `useDevRunThread` (05, dont le fil porte le texte en direct et « Le run travaille… »), `syncDevRuns` (`tasks`, 05), `runTasksOf` (05), `getRunIfKept`, `StopRunDialog`.
 
 - [ ] **Step 1 : page** : fil d'Ariane « Audits > Audit du <jour> · <projet> » ; badge du run qui ouvre le fil (`name` « Audit · <projet> », origine « Lancé depuis l'audit du <jour> · <projet> », `stopTexts` et `statusTexts` de l'audit) ; constats, « Avancement » et « Résultat » ; « Avancement » : `tasks` de `syncDevRuns` pour un run ouvert, sinon `runTasksOf` du run relu par `getRunIfKept`, section absente quand le run est purgé ; actions de la spec ; états vides selon l'état du run.
 - [ ] **Step 2 : vérifier** : Run: `just typecheck`. Expected: aucune erreur ; le faux `agent-os` gagne le run d'audit et la liste de ses constats, en échec réglable ; contre lui : lancement, avancement, audit sans constat, constats à la fin, constat avec balises HTML affiché en texte, carte créée, échec puis relance, constats illisibles puis relus ; comparaison à la maquette à 1280 et 390 px.

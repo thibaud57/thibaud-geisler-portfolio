@@ -8,7 +8,7 @@ tdd_scope: "partial"
 execution: "subagent-driven"
 model: "sonnet"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,7 +25,7 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projets, routes `/admin/dev/…`, adresses GitHub
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : modèle, écritures, lectures et ordre des cartes, référence d'un sub-project
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : modèle, écritures, lectures et ordre des cartes, référence d'un sub-project
 
 ## Références de design
 
@@ -59,7 +59,7 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 ## Architecture approach
 
 - **Routes** (`.claude/rules/shadcn-ui/admin.md`, vues d'une liste) : `/admin/dev/kanban` sert le journal, vue complète qui reçoit `?detail=<id>` ; `/admin/dev/kanban/board` sert le board, vue d'arrivée. Sous-entrées « Board » puis « Journal », comme les actions de prospection
-- **Board** (`StatusBoard`, pleine hauteur comme le pipeline des actions) : cinq colonnes dans l'ordre Backlog, Prêt, En cours, En revue, Fait ; cartes dans l'ordre du 03. Au-dessus, `ListToolbar` sans « Colonnes » : recherche (titre, numéro), facettes Projet et Type
+- **Board** (`StatusBoard`, pleine hauteur comme le pipeline des actions) : cinq colonnes dans l'ordre Backlog, Prêt, En cours, En revue, Fait ; cartes dans l'ordre du 02. Au-dessus, `ListToolbar` sans « Colonnes » : recherche (titre, numéro), facettes Projet et Type
 - **Découpage** : le board ne porte que ses colonnes et reçoit des cartes déjà filtrées, comme le board des chantiers. Barre d'outils, facettes, période, état vide et fiche appartiennent à la vue de la page. Les colonnes du journal se définissent à part, pour la table des cartes d'un projet
 - **Carte** : le gabarit de la carte d'un chantier. Titre et `PriorityGlyph`, « type · projet » en texte, numéro au pied. Le pied droit reste vide jusqu'aux runs et aux pull requests
 - **Période** : `PeriodSelect` en fin de barre d'outils, aux valeurs du pipeline des actions (7 jours, 30 jours, toute la période), 30 jours par défaut. Elle ne filtre que « Fait », sur la dernière modification ; le journal garde tout

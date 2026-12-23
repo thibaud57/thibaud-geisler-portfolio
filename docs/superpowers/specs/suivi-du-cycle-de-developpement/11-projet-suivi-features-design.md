@@ -8,7 +8,7 @@ tdd_scope: "full"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "04-ecran-kanban-design.md", "05-runs-de-carte-design.md", "07-webhook-pull-request-design.md", "08-audits-depots-design.md", "10-createur-specs-lancement-design.md", "11-createur-specs-session-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md", "03-ecran-kanban-design.md", "04-runs-de-carte-design.md", "06-webhook-pull-request-design.md", "07-audits-depots-design.md", "09-createur-specs-lancement-design.md", "10-createur-specs-session-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,13 +25,13 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : liste et page d'un projet, dépôt, fiches rattachées
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : cartes, leur statut et leur référence
-- `04-ecran-kanban-design.md` (statut: approved) : board, fiche et formulaire d'une carte
-- `05-runs-de-carte-design.md` (statut: approved) : état du run d'une carte
-- `07-webhook-pull-request-design.md` (statut: approved) : merge d'une pull request
-- `08-audits-depots-design.md` (statut: approved) : dernier audit, constats ouverts
-- `10-createur-specs-lancement-design.md` (statut: approved) : formulaire « Nouvelle session »
-- `11-createur-specs-session-design.md` (statut: approved) : page d'une session, lien vers une spec
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : cartes, leur statut et leur référence
+- `03-ecran-kanban-design.md` (statut: approved) : board, fiche et formulaire d'une carte
+- `04-runs-de-carte-design.md` (statut: approved) : état du run d'une carte
+- `06-webhook-pull-request-design.md` (statut: approved) : merge d'une pull request
+- `07-audits-depots-design.md` (statut: approved) : dernier audit, constats ouverts
+- `09-createur-specs-lancement-design.md` (statut: approved) : formulaire « Nouvelle session »
+- `10-createur-specs-session-design.md` (statut: approved) : page d'une session, lien vers une spec
 
 ## Références de design
 

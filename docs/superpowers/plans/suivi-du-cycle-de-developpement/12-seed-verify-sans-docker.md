@@ -8,7 +8,7 @@
 
 **Tech Stack:** just 1.58, Prisma 7, `pg`, `tsx`, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/13-seed-verify-sans-docker-design.md`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/12-seed-verify-sans-docker-design.md`.
 
 ## Global Constraints
 

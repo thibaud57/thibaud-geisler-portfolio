@@ -8,7 +8,7 @@
 
 **Tech Stack:** Prisma 7, Zod 4, SDK MCP TypeScript, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/03-cartes-donnees-mcp-design.md`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/02-cartes-donnees-mcp-design.md`.
 
 ## Global Constraints
 

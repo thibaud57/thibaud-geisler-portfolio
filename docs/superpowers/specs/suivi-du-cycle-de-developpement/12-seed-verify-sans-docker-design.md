@@ -8,7 +8,7 @@ tdd_scope: "partial"
 execution: "subagent-driven"
 model: "opus"
 effort: "medium"
-depends_on: ["01-projets-fiche-journal-design.md", "03-cartes-donnees-mcp-design.md", "05-runs-de-carte-design.md", "06-fil-run-dev-design.md", "07-webhook-pull-request-design.md", "08-audits-depots-design.md", "10-createur-specs-lancement-design.md", "11-createur-specs-session-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "02-cartes-donnees-mcp-design.md", "04-runs-de-carte-design.md", "05-fil-run-dev-design.md", "06-webhook-pull-request-design.md", "07-audits-depots-design.md", "09-createur-specs-lancement-design.md", "10-createur-specs-session-design.md"]
 date: "2026-12-22"
 ---
 
@@ -25,13 +25,13 @@ Couvre une base et un port propres à chaque worktree quand l'app tourne dans le
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : projets de Dev
-- `03-cartes-donnees-mcp-design.md` (statut: approved) : cartes
-- `05-runs-de-carte-design.md` (statut: approved) : runs d'une carte
-- `06-fil-run-dev-design.md` (statut: approved) : captures montrées dans le fil
-- `07-webhook-pull-request-design.md` (statut: approved) : pull requests
-- `08-audits-depots-design.md` (statut: approved) : audits et constats
-- `10-createur-specs-lancement-design.md` (statut: approved) : sessions de specs
-- `11-createur-specs-session-design.md` (statut: approved) : tours d'une session
+- `02-cartes-donnees-mcp-design.md` (statut: approved) : cartes
+- `04-runs-de-carte-design.md` (statut: approved) : runs d'une carte
+- `05-fil-run-dev-design.md` (statut: approved) : captures montrées dans le fil
+- `06-webhook-pull-request-design.md` (statut: approved) : pull requests
+- `07-audits-depots-design.md` (statut: approved) : audits et constats
+- `09-createur-specs-lancement-design.md` (statut: approved) : sessions de specs
+- `10-createur-specs-session-design.md` (statut: approved) : tours d'une session
 
 Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le réalignement des missions.
 

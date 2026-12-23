@@ -8,7 +8,7 @@
 
 **Tech Stack:** Next.js 16, Prisma 7, client `agent-os` généré du contrat OpenAPI, Vitest.
 
-**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/05-runs-de-carte-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isKanban`, `kbDetail` (`kbActions`), `dlgRunStop`, `dlgRunAbandon`.
+**Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/04-runs-de-carte-design.md`. Maquette, copie locale `.design-sync/maquette/` du checkout principal : `isKanban`, `kbDetail` (`kbActions`), `dlgRunStop`, `dlgRunAbandon`.
 
 ## Global Constraints
 

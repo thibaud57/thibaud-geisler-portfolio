@@ -8,7 +8,7 @@ tdd_scope: "partial"
 execution: "subagent-driven"
 model: "opus"
 effort: "high"
-depends_on: ["01-projets-fiche-journal-design.md", "04-ecran-kanban-design.md", "08-audits-depots-design.md"]
+depends_on: ["01-projets-fiche-journal-design.md", "03-ecran-kanban-design.md", "07-audits-depots-design.md"]
 date: "2026-12-22"
 ---
 
@@ -30,8 +30,8 @@ Exclut : l'audit du dépôt (`audits-depots`), une page derrière une connexion,
 ## Dependencies
 
 - `01-projets-fiche-journal-design.md` (statut: approved) : formulaire et page d'un projet, outils `dev_*`
-- `04-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire
-- `08-audits-depots-design.md` (statut: approved) : audits, constats, écrans, carte d'un constat
+- `03-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire
+- `07-audits-depots-design.md` (statut: approved) : audits, constats, écrans, carte d'un constat
 
 ## Références de design
 
