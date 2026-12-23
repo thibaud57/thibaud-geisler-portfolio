@@ -340,7 +340,7 @@
   },
   "LegalMentions": {
     "title": "Mentions légales",
-    "lastUpdated": "Dernière mise à jour : 28 avril 2026",
+    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
     "identity": {
       "title": "1. Identité de l'éditeur",
       "intro": "Le présent site est édité par :",
@@ -354,6 +354,7 @@
       "apeValue": "{code} - {label}",
       "addressLabel": "Adresse",
       "emailLabel": "Contact",
+      "phoneLabel": "Téléphone",
       "directorLabel": "Directeur de la publication",
       "vatNotApplicable": "TVA non applicable, article 293 B du Code général des impôts (régime de la franchise en base).",
       "vatNumberLabel": "Numéro de TVA intracommunautaire"
@@ -371,7 +372,7 @@
   },
   "PrivacyPolicy": {
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : 15 décembre 2026",
+    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
     "recipients": {
       "title": "3. Destinataires et sous-traitants",
       "intro": "Les données personnelles peuvent être transmises aux destinataires suivants pour les finalités décrites :",
@@ -432,12 +433,11 @@
     },
     "retention": {
       "logs1Year": "Durée de la prestation d'hébergement ; logs techniques conservés 1 an maximum",
-      "logs30Days": "30 jours (logs SMTP), suppression automatique",
       "errors30Days": "30 jours (traces d'erreurs), suppression automatique",
       "telegramChat": "Jusqu'à la suppression du chat, ou 18 mois d'inactivité du compte",
-      "noContentRetention": "Aucune conservation des contenus (journalisation désactivée)",
+      "noContentRetention": "Pas de conservation des contenus par OpenRouter (journalisation désactivée), hors contenu signalé pour abus",
       "apiContent30Days": "30 jours (entrées et sorties de l'API), suppression automatique",
-      "session13Months": "Durée de la session, plus 13 mois (cookie de consentement)",
+      "session12Months": "Durée de la session, plus 12 mois (cookie de consentement)",
       "recipientTerms": "Selon les conditions du destinataire",
       "backups30Days": "Une donnée supprimée de la base subsiste jusqu'à 30 jours dans les sauvegardes quotidiennes",
       "missionDocuments": "Pièces et comptes rendus qui justifient une facture : 10 ans à compter du 31 décembre de l'année de la pièce. Autres pièces contractuelles : durée du contrat, plus 5 ans"

@@ -340,7 +340,7 @@
   },
   "LegalMentions": {
     "title": "Legal notice",
-    "lastUpdated": "Last updated: April 28, 2026",
+    "lastUpdated": "Last updated: December 24, 2026",
     "identity": {
       "title": "1. Publisher identity",
       "intro": "This site is published by:",
@@ -354,6 +354,7 @@
       "apeValue": "{code} - {label}",
       "addressLabel": "Address",
       "emailLabel": "Contact",
+      "phoneLabel": "Phone",
       "directorLabel": "Publication director",
       "vatNotApplicable": "VAT not applicable, article 293 B of the French General Tax Code (basic exemption regime).",
       "vatNumberLabel": "Intra-Community VAT number"
@@ -371,7 +372,7 @@
   },
   "PrivacyPolicy": {
     "title": "Privacy policy",
-    "lastUpdated": "Last updated: December 15, 2026",
+    "lastUpdated": "Last updated: December 24, 2026",
     "recipients": {
       "title": "3. Recipients and processors",
       "intro": "Personal data may be shared with the following recipients for the described purposes:",
@@ -432,12 +433,11 @@
     },
     "retention": {
       "logs1Year": "Duration of the hosting service; technical logs kept for up to 1 year",
-      "logs30Days": "30 days (SMTP logs), automatic deletion",
       "errors30Days": "30 days (error traces), automatic deletion",
       "telegramChat": "Until the chat is deleted, or after 18 months of account inactivity",
-      "noContentRetention": "No content retention (logging disabled)",
+      "noContentRetention": "No content retention by OpenRouter (logging disabled), except content flagged for abuse",
       "apiContent30Days": "30 days (API inputs and outputs), automatic deletion",
-      "session13Months": "Session duration, plus 13 months (consent cookie)",
+      "session12Months": "Session duration, plus 12 months (consent cookie)",
       "recipientTerms": "Per the recipient's terms",
       "backups30Days": "Data deleted from the database remains for up to 30 days in the daily backups",
       "missionDocuments": "Documents and activity reports backing an invoice: 10 years from 31 December of the year of the document. Other contractual documents: term of the contract, plus 5 years"
