@@ -43,41 +43,12 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token }}
 
-  # Dokploy builde main, donc le commit de la release, puis recrée le container
-  deploy:
-    name: Déploiement
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true' && github.repository == 'thibaud57/thibaud-geisler-portfolio'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-
-    steps:
-      # Secrets passés par `env:` : interpolés dans `run:`, ils seraient injectés dans le script
-      # avant son exécution par le shell.
-      - name: Trigger Dokploy compose deploy
-        env:
-          DOKPLOY_URL: ${{ secrets.DOKPLOY_URL }}
-          DOKPLOY_TOKEN: ${{ secrets.DOKPLOY_TOKEN }}
-          DOKPLOY_COMPOSE_ID: ${{ secrets.DOKPLOY_COMPOSE_ID }}
-        run: |
-          for i in 1 2 3; do
-            curl -fsSL --max-time 30 -X POST \
-              "$DOKPLOY_URL/api/compose.deploy" \
-              -H "x-api-key: $DOKPLOY_TOKEN" \
-              -H "Content-Type: application/json" \
-              -d "{\"composeId\":\"$DOKPLOY_COMPOSE_ID\"}" && exit 0
-            echo "Attempt $i failed, retrying in $((i*5))s..."
-            sleep $((i*5))
-          done
-          exit 1
-
   # La release Sentry naît au build (withSentryConfig, source maps) sans git dans l'image : ce job
-  # lui rattache ses commits et le déploiement production, une fois le déploiement demandé
+  # lui rattache ses commits et le déploiement production
   sentry-release:
     name: Release Sentry
-    needs: [release-please, deploy]
-    if: needs.release-please.outputs.release_created == 'true' && needs.deploy.result == 'success'
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
