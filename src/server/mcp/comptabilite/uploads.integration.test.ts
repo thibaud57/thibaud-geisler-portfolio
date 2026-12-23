@@ -20,6 +20,7 @@ vi.mock("@/lib/r2", () => ({
 import { revalidatePath } from "next/cache"
 
 import { PUT } from "@/app/api/mcp/uploads/[ticket]/route"
+import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
@@ -37,6 +38,7 @@ import {
   seedJulyDeposit,
   seedMonthlyVatPublisher,
   seedUrssafDeclaration,
+  storedInvoice,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys, imageOf, mockedAdminR2Send, uploadedKeys, type Bytes } from "@/testing/upload"
@@ -92,8 +94,6 @@ const seedInvoiceOnly = async (
   data: Parameters<Awaited<ReturnType<typeof seedInvoicedMission>>>[0] = {},
 ) => (await seedInvoicedMission())(data)
 
-const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
-
 const seedUrssafRecord = async () => {
   await seedFebruaryPayments()
   return seedUrssafDeclaration({ notes: "Accusé à joindre" })
@@ -138,7 +138,7 @@ describe("comptabilite_upload on an invoice", () => {
     expect(stored.fileName).toBe("F202701-1.pdf")
     expect(uploadedKeys()).toEqual([stored.fileKey])
     expect(second.status).toBe(404)
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
   it("replaces the previous PDF and names it in the cascade", async () => {
@@ -218,7 +218,7 @@ describe("comptabilite_upload on a declaration", () => {
       status: 200,
       body: { key: records[0]?.fileKey, path: null, cascade: [] },
     })
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/declarations", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
   it("keeps the tracking and the frozen amounts of a declared period", async () => {

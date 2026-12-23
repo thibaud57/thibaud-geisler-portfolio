@@ -5,7 +5,7 @@ import type { z } from "zod"
 import { assertNever } from "@/lib/assert-never"
 import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
 import { invoiceIdSchema, type InvoiceId } from "@/lib/ids"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import {
   saveUrssafDeclaration,
   saveVatDeclaration,
@@ -187,7 +187,7 @@ function writeRejection(
 
 function attached(change: StoredFileChange | null): DomainResult<StoredUpload, UploadStoreError> {
   if (change === null) throw new Error("A write with a file returns the change of its file")
-  return stored(change, invalidateAccountingCaches)
+  return stored(change, revalidateAdminPages)
 }
 
 export const comptabiliteUploads: DomainUploads = {

@@ -6,7 +6,6 @@ import {
   invoiceDueOn,
   invoiceIndicators,
   invoiceStatus,
-  invoiceTotals,
   isReportToInvoice,
   missingInvoiceRanks,
 } from "./invoices"
@@ -50,21 +49,6 @@ describe("missingInvoiceRanks", () => {
     expect(missingInvoiceRanks([1, 2, 4])).toEqual([3])
     expect(missingInvoiceRanks([2, 1, 3])).toEqual([])
     expect(missingInvoiceRanks([])).toEqual([])
-  })
-})
-
-describe("invoiceTotals", () => {
-  it("totals billed, collected and pending amounts", () => {
-    const invoices = [
-      { paidOn: new Date("2027-02-15T00:00:00Z"), htCents: 1170000, ttcCents: 1404000 },
-      { paidOn: null, htCents: 259273, ttcCents: null },
-    ]
-
-    expect(invoiceTotals(invoices)).toEqual({
-      billed: { htCents: 1429273, ttcCents: 1663273 },
-      collected: { htCents: 1170000, ttcCents: 1404000 },
-      pending: { htCents: 259273, ttcCents: 259273 },
-    })
   })
 })
 

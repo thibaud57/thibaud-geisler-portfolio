@@ -454,8 +454,7 @@ export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclara
     readVatRegime(),
   ])
   const today = zonedToday(now)
-  const { periods, regimeIncomplete } = vatPeriods(regime, rows, today)
-  const { periods: derived } = vatPeriods(regime, [], today)
+  const { periods, derived, regimeIncomplete } = vatPeriods(regime, rows, today)
   return {
     periods: periods.map(({ kind, periodStart, periodEnd }) => {
       const period = { kind, periodStart, periodEnd }

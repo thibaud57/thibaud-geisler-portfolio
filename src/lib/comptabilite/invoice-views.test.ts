@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  activityReportIdSchema,
-  invoiceIdSchema,
-  missionPhaseIdSchema,
-  opportunityIdSchema,
-} from "@/lib/ids"
+import { opportunityIdSchema } from "@/lib/ids"
 import type { AdminInvoice, AdminReportToInvoice, BillingData } from "@/server/queries/comptabilite"
+import {
+  adminInvoice as invoice,
+  adminReport as report,
+  CLIENT,
+  month,
+} from "@/testing/comptabilite"
 
 import {
   invoiceGroupMeta,
@@ -16,66 +17,6 @@ import {
   missingRanksMessage,
   rowStatus,
 } from "./invoice-views"
-
-const CONTRACTOR = { id: "globex", name: "Globex", logoFilename: null }
-const CLIENT = { id: "acme", name: "Acme", logoFilename: null }
-
-function month(value: string): Date {
-  return new Date(`${value}-01T00:00:00.000Z`)
-}
-
-function invoice({
-  id,
-  mission = "ongoing",
-  ...overrides
-}: Partial<Omit<AdminInvoice, "id">> & { id: string; mission?: string }): AdminInvoice {
-  return {
-    id: invoiceIdSchema.parse(id),
-    version: "v1",
-    opportunityId: opportunityIdSchema.parse(mission),
-    phaseId: missionPhaseIdSchema.parse("phase"),
-    phaseLabel: "Phase 1",
-    month: month("2027-01"),
-    number: "F202701-1",
-    rank: 1,
-    issuedOn: month("2027-02"),
-    dueOn: month("2027-03"),
-    paidOn: null,
-    status: "EN_ATTENTE",
-    unit: "JOUR",
-    quantity: 10,
-    dailyRate: 600,
-    vatRateBp: null,
-    vatBaseCents: null,
-    amounts: {
-      htCents: 600_000,
-      hourlyRateCents: null,
-      vatCents: 0,
-      ttcCents: null,
-      deductions: { kind: "rate_missing" },
-    },
-    appliedRate: null,
-    contractor: CONTRACTOR,
-    client: CLIENT,
-    notes: null,
-    file: null,
-    ...overrides,
-  }
-}
-
-function report(id: string, mission = "ongoing"): AdminReportToInvoice {
-  return {
-    id: activityReportIdSchema.parse(id),
-    opportunityId: opportunityIdSchema.parse(mission),
-    month: month("2027-03"),
-    workedDays: 19,
-    dailyRate: 600,
-    estimatedHtCents: 1_140_000,
-    phaseLabel: "Phase 1",
-    contractor: CONTRACTOR,
-    client: CLIENT,
-  }
-}
 
 function billingData(
   invoices: AdminInvoice[],
@@ -173,8 +114,8 @@ describe("rowStatus", () => {
 describe("invoiceSections", () => {
   it("orders client groups by name and keeps namesakes apart", () => {
     const data = billingData([
-      invoice({ id: "zeta", client: { ...CLIENT, id: "zeta", name: "Zeta" } }),
-      invoice({ id: "accented", client: { ...CLIENT, id: "accented", name: "Écho" } }),
+      invoice({ id: "initech", client: { ...CLIENT, id: "initech", name: "Initech" } }),
+      invoice({ id: "accented", client: { ...CLIENT, id: "accented", name: "Éditions Acme" } }),
       invoice({ id: "acme" }),
       invoice({ id: "namesake", client: { ...CLIENT, id: "acme-2" } }),
       invoice({ id: "direct", client: null }),
@@ -184,7 +125,7 @@ describe("invoiceSections", () => {
 
     const groups = [...new Set(rows.map(key))].sort(compare)
 
-    expect(groups.map(label)).toEqual(["Acme", "Acme", "Écho", "Globex", "Zeta"])
+    expect(groups.map(label)).toEqual(["Acme", "Acme", "Éditions Acme", "Globex", "Initech"])
   })
 
   it("orders year groups from the latest", () => {

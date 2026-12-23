@@ -329,13 +329,29 @@ export const seedJulyDeposit = (data: VatDeclarationData = {}) =>
     ...data,
   })
 
-// Mission d'Acme portée par Globex, cocontractant de la phase : rend de quoi y poser des factures.
-export async function seedInvoicedMission() {
-  const { globex, opportunityId } = await seedClientMission()
-  const phaseId = await seedMissionPhase(opportunityId, globex)
-  return (data: Partial<Prisma.InvoiceUncheckedCreateInput> = {}) =>
-    seedInvoice({ opportunityId, phaseId, contractorId: globex, ...data })
+// Mission d'Acme portée par Globex (`data` comme `seedClientMission`), avec sa phase contractée par Globex et de quoi y poser des factures.
+export async function seedClientPhase(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
+  const mission = await seedClientMission(data)
+  const phaseId = await seedMissionPhase(mission.opportunityId, mission.globex)
+  const invoice = (overrides: Partial<Prisma.InvoiceUncheckedCreateInput> = {}) =>
+    seedInvoice({
+      opportunityId: mission.opportunityId,
+      phaseId,
+      contractorId: mission.globex,
+      ...overrides,
+    })
+  return { ...mission, phaseId, invoice }
 }
+
+export async function seedReportedMission(
+  report: Partial<Prisma.ActivityReportUncheckedCreateInput> = {},
+) {
+  const mission = await seedClientPhase()
+  const reportId = await seedActivityReport(mission.opportunityId, mission.phaseId, report)
+  return { ...mission, reportId }
+}
+
+export const seedInvoicedMission = async () => (await seedClientPhase()).invoice
 
 // Une facture par mission et par mois, numéro unique : chaque rang prend son mois de 2027.
 export const invoiceOfRank = (rank: number) => ({
@@ -722,6 +738,8 @@ export const storedLead = (personId: string) =>
   prisma.lead.findUniqueOrThrow({ where: { personId } })
 
 export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThrow({ where: { id } })
+
+export const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })

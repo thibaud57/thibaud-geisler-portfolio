@@ -12,12 +12,12 @@ import {
   seedAcceptedOpportunity,
   seedActivityReport,
   seedActivityReportDocument,
+  seedClientPhase,
   seedCompanyId,
   seedCompanyTool,
   seedContractDocument,
   seedGlobex,
   seedInitech,
-  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -280,18 +280,10 @@ describe("findClientMissionsForAdmin", () => {
 })
 
 describe("invoices of a mission", () => {
-  async function seedMission() {
-    const acme = await seedCompanyId()
-    const globex = await seedGlobex()
-    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
-    const phaseId = await seedMissionPhase(opportunityId, globex)
-    const invoice = (data: Partial<Parameters<typeof seedInvoice>[0]>) =>
-      seedInvoice({ opportunityId, phaseId, contractorId: globex, ...data })
-    return { acme, opportunityId, phaseId, invoice }
-  }
+  const seedDirectMission = () => seedClientPhase({ intermediaryId: null })
 
   it("reads invoice numbers per phase and the invoice of each report", async () => {
-    const { acme, opportunityId, phaseId, invoice } = await seedMission()
+    const { acme, opportunityId, phaseId, invoice } = await seedDirectMission()
     await seedActivityReport(opportunityId, phaseId)
     await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-02-01") })
     await seedActivityReport(opportunityId, phaseId, {
@@ -317,7 +309,7 @@ describe("invoices of a mission", () => {
   })
 
   it("sums the invoiced total of a mission", async () => {
-    const { acme, invoice } = await seedMission()
+    const { acme, invoice } = await seedDirectMission()
     await invoice(invoiceOfRank(1))
     await invoice({ ...invoiceOfRank(2), unit: "HEURE", quantity: 30.25 })
 
@@ -327,7 +319,7 @@ describe("invoices of a mission", () => {
   })
 
   it("leaves the invoiced total empty without invoice, even with a sent report", async () => {
-    const { acme, opportunityId, phaseId } = await seedMission()
+    const { acme, opportunityId, phaseId } = await seedDirectMission()
     await seedActivityReport(opportunityId, phaseId, { sentAt: isoDayToDate("2027-01-31") })
 
     const mission = only(await findClientMissionsForAdmin(acme, NOW))

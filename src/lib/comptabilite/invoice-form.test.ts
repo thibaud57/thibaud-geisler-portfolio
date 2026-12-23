@@ -1,19 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import type { AdminInvoice, AdminReportToInvoice } from "@/server/queries/comptabilite"
+import { adminInvoice, adminReport } from "@/testing/comptabilite"
 
 import { hundredths, initialValue, quantityOf } from "./invoice-form"
 
-const buildInvoice = () =>
-  ({
-    issuedOn: new Date("2027-02-01T00:00:00.000Z"),
-    paidOn: null,
-    unit: "JOUR",
-    quantity: 12.5,
-    dailyRate: 600,
-  }) as AdminInvoice
+const buildInvoice = () => adminInvoice({ id: "edited", quantity: 12.5 })
 
-const buildReport = () => ({ workedDays: 19, dailyRate: 550 }) as AdminReportToInvoice
+const buildReport = () => ({ ...adminReport("to-issue"), dailyRate: 550 })
 
 describe("quantityOf", () => {
   it.each([

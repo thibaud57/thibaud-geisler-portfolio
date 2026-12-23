@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate as day } from "@/lib/date-time"
+import { JANUARY_RETURN as JANUARY } from "@/testing/comptabilite"
 
 import {
   declarationRowStatus,
@@ -41,11 +42,6 @@ const EXEMPT: VatRegimeTimeline = {
   vatReturnFrequency: null,
 }
 
-const JANUARY: VatPeriodKey = {
-  kind: "CA3_MENSUELLE",
-  periodStart: day("2027-01-01"),
-  periodEnd: day("2027-01-31"),
-}
 const FEBRUARY: VatPeriodKey = {
   kind: "CA3_MENSUELLE",
   periodStart: day("2027-02-01"),
@@ -296,7 +292,7 @@ describe("vatPeriods", () => {
       false,
     ],
   ])("lists %s", (_case, regime, stored, today, periods, regimeIncomplete) => {
-    expect(vatPeriods(regime, stored, day(today))).toEqual({ periods, regimeIncomplete })
+    expect(vatPeriods(regime, stored, day(today))).toMatchObject({ periods, regimeIncomplete })
   })
 })
 

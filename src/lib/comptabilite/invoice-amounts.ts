@@ -1,5 +1,6 @@
 import type { InvoiceUnit } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
+import { sumOrNull } from "@/lib/sum"
 
 import type { DatedRate } from "./accounting-rates"
 
@@ -48,13 +49,10 @@ export function htCents(line: Pick<InvoiceLine, "unit" | "quantity" | "dailyRate
   }
 }
 
-// `null` sans facture : « rien de facturé » ne s'affiche pas comme un zéro.
 export function totalHtCents(
   invoices: readonly Pick<InvoiceLine, "unit" | "quantity" | "dailyRate">[],
 ): number | null {
-  return invoices.length === 0
-    ? null
-    : invoices.reduce((total, invoice) => total + htCents(invoice), 0)
+  return sumOrNull(invoices.map(htCents))
 }
 
 export function vatCents(

@@ -3,7 +3,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { accountingRateIdSchema, type AccountingRateId } from "@/lib/ids"
@@ -84,7 +84,7 @@ function saveAccountingRate(
     input: values,
     persist,
     successLogFields: (_data, written) => ({ id: written.id }),
-    invalidateCaches: invalidateAccountingCaches,
+    invalidateCaches: revalidateAdminPages,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers<AccountingRateFormValues>(values),
   })
@@ -115,7 +115,7 @@ export async function updateAccountingRateAction(
     accountingRateIdSchema,
     stringField(formData, "id"),
     () => mapDomainError({ code: "not_found" }, values),
-    invalidateAccountingCaches,
+    revalidateAdminPages,
   )
   if (!parsedId.ok) return parsedId.state
   const rateId = parsedId.id
@@ -140,6 +140,6 @@ export async function deleteAccountingRateAction(id: string): Promise<DeleteStat
     idSchema: accountingRateIdSchema,
     successLogFields: (rateId) => ({ id: rateId }),
     run: deleteAccountingRate,
-    ...deleteResult(invalidateAccountingCaches),
+    ...deleteResult(revalidateAdminPages),
   })
 }

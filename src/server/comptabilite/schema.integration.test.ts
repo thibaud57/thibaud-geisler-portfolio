@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
+import { JANUARY_RETURN as JANUARY } from "@/testing/comptabilite"
 import { checkViolation } from "@/testing/matchers"
 import {
   invoiceOfRank,
@@ -111,12 +112,6 @@ describe("invoice and accounting rate constraints", () => {
     ])
   })
 })
-
-const JANUARY = {
-  kind: "CA3_MENSUELLE",
-  periodStart: new Date("2027-01-01"),
-  periodEnd: new Date("2027-01-31"),
-} as const
 
 describe("declaration constraints", () => {
   it("rejects unordered periods", async () => {

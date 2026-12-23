@@ -18,10 +18,8 @@ import {
   holdWrite,
   prisma,
   resetDatabase,
-  seedActivityReport,
-  seedClientMission,
-  seedInvoice,
-  seedMissionPhase,
+  seedReportedMission,
+  storedInvoice,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
@@ -39,15 +37,7 @@ const PARIS_MIDNIGHT_PASSED = new Date("2027-02-14T23:30:00Z")
 
 const pdf = (name = "facture.pdf") => pdfFile(name)
 
-// Acme cliente, Globex intermédiaire et cocontractant de la phase, CRA de janvier 2027.
-async function seedMission(workedDays = 19.5) {
-  const { acme, globex, opportunityId } = await seedClientMission()
-  const phaseId = await seedMissionPhase(opportunityId, globex)
-  const reportId = await seedActivityReport(opportunityId, phaseId, { workedDays })
-  return { acme, globex, opportunityId, phaseId, reportId }
-}
-
-type Mission = Awaited<ReturnType<typeof seedMission>>
+type Mission = Awaited<ReturnType<typeof seedReportedMission>>
 
 function createInput(
   mission: Pick<Mission, "reportId">,
@@ -66,22 +56,8 @@ function createInput(
   }
 }
 
-function seedMissionInvoice(
-  mission: Mission,
-  data: Partial<Parameters<typeof seedInvoice>[0]> = {},
-) {
-  return seedInvoice({
-    opportunityId: mission.opportunityId,
-    phaseId: mission.phaseId,
-    contractorId: mission.globex,
-    ...data,
-  })
-}
-
 const seedStoredPdfInvoice = (mission: Mission) =>
-  seedMissionInvoice(mission, { fileKey: PREVIOUS_KEY, fileName: "old.pdf", size: 10 })
-
-const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
+  mission.invoice({ fileKey: PREVIOUS_KEY, fileName: "old.pdf", size: 10 })
 
 const storedVersion = (id: string) => storedRecordVersion(storedInvoice(id))
 
@@ -94,7 +70,7 @@ beforeEach(async () => {
 
 describe("createInvoice", () => {
   it("creates an invoice from a report with its defaults", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
 
     const result = await createInvoice(createInput(mission), null, NOW)
 
@@ -113,7 +89,7 @@ describe("createInvoice", () => {
   })
 
   it("keeps the entered quantity and daily rate and stores the PDF", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
 
     await createInvoice(
       createInput(mission, { unit: "HEURE", quantity: 30.25, dailyRate: 700 }),
@@ -137,7 +113,7 @@ describe("createInvoice", () => {
   interface Refusal {
     readonly title: string
     readonly code: string
-    readonly workedDays?: number
+    readonly report?: Parameters<typeof seedReportedMission>[0]
     readonly arrange?: (mission: Mission) => Promise<unknown>
     readonly overrides?: Partial<InvoiceCreateInput>
     readonly beforeDeposit?: true
@@ -158,12 +134,12 @@ describe("createInvoice", () => {
     {
       title: "a report already invoiced",
       code: "invoice_exists",
-      arrange: (mission) => seedMissionInvoice(mission, { number: "F202701-9" }),
+      arrange: (mission) => mission.invoice({ number: "F202701-9" }),
     },
     {
       title: "a number already taken",
       code: "number_taken",
-      arrange: (mission) => seedMissionInvoice(mission, { month: isoDayToDate("2026-12-01") }),
+      arrange: (mission) => mission.invoice({ month: isoDayToDate("2026-12-01") }),
     },
     {
       title: "a malformed number",
@@ -177,7 +153,11 @@ describe("createInvoice", () => {
       overrides: { number: "F202702-2" },
       beforeDeposit: true,
     },
-    { title: "a report without any worked day", code: "quantity_required", workedDays: 0 },
+    {
+      title: "a report without any worked day",
+      code: "quantity_required",
+      report: { workedDays: 0 },
+    },
     { title: "hours without a quantity", code: "quantity_required", overrides: { unit: "HEURE" } },
     {
       title: "a taxable base above the total",
@@ -198,8 +178,8 @@ describe("createInvoice", () => {
 
   it.each(refusals)(
     "refuses $title and leaves nothing behind",
-    async ({ code, workedDays, arrange, overrides, beforeDeposit }) => {
-      const mission = await seedMission(workedDays)
+    async ({ code, report, arrange, overrides, beforeDeposit }) => {
+      const mission = await seedReportedMission(report)
       await arrange?.(mission)
       const count = await prisma.invoice.count()
 
@@ -213,7 +193,7 @@ describe("createInvoice", () => {
   )
 
   it("accepts a payment dated today in Paris", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const input = createInput(mission, { paidOn: isoDayToDate("2027-02-15") })
 
     const result = await createInvoice(input, null, PARIS_MIDNIGHT_PASSED)
@@ -222,7 +202,7 @@ describe("createInvoice", () => {
   })
 
   it("refuses a payment dated tomorrow and leaves nothing behind", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const input = createInput(mission, { paidOn: isoDayToDate("2027-02-16") })
 
     const result = await createInvoice(input, pdf(), PARIS_MIDNIGHT_PASSED)
@@ -234,7 +214,7 @@ describe("createInvoice", () => {
   })
 
   it("refuses a report deleted while the creation was waiting for the lock", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const held = await holdWrite(async (tx) => {
       await lockRow(tx, "Opportunity", mission.opportunityId)
       await tx.activityReport.delete({ where: { id: mission.reportId } })
@@ -248,8 +228,8 @@ describe("createInvoice", () => {
 
 describe("updateInvoice", () => {
   it("updates a paid invoice and refuses a stale version", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission, { paidOn: isoDayToDate("2027-02-15") })
+    const mission = await seedReportedMission()
+    const id = await mission.invoice({ paidOn: isoDayToDate("2027-02-15") })
     const openedVersion = await storedVersion(id)
 
     const first = await updateInvoice(id, { dailyRate: 650 }, null, NOW, openedVersion)
@@ -261,8 +241,8 @@ describe("updateInvoice", () => {
   })
 
   it("clears the fields patched to null and keeps the absent ones", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission, {
+    const mission = await seedReportedMission()
+    const id = await mission.invoice({
       paidOn: isoDayToDate("2027-02-15"),
       notes: "Note",
       vatBaseCents: 500_000,
@@ -279,8 +259,8 @@ describe("updateInvoice", () => {
   })
 
   it("refuses moving the issue date to another month", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
 
     const result = await updateInvoice(id, { issuedOn: isoDayToDate("2027-02-01") }, null, NOW)
 
@@ -288,8 +268,8 @@ describe("updateInvoice", () => {
   })
 
   it("refuses a payment date before the stored issue date", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
 
     const result = await updateInvoice(id, { paidOn: isoDayToDate("2027-01-30") }, null, NOW)
 
@@ -297,8 +277,8 @@ describe("updateInvoice", () => {
   })
 
   it("accepts a payment dated today in Paris", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
     const patch = { paidOn: isoDayToDate("2027-02-15") }
 
     const result = await updateInvoice(id, patch, null, PARIS_MIDNIGHT_PASSED)
@@ -307,8 +287,8 @@ describe("updateInvoice", () => {
   })
 
   it("refuses a payment dated tomorrow and removes the new PDF", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
     const before = await storedInvoice(id)
     const patch = { paidOn: isoDayToDate("2027-02-16") }
 
@@ -355,9 +335,9 @@ describe("updateInvoice", () => {
   ]
 
   it.each(refusals)("refuses $title and removes the new PDF", async ({ patch, code }) => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission, { vatBaseCents: 500_000 })
-    await seedMissionInvoice(mission, { number: "F202701-2", month: isoDayToDate("2026-12-01") })
+    const mission = await seedReportedMission()
+    const id = await mission.invoice({ vatBaseCents: 500_000 })
+    await mission.invoice({ number: "F202701-2", month: isoDayToDate("2026-12-01") })
     const before = await storedInvoice(id)
 
     const result = await updateInvoice(id, patch, pdf(), NOW)
@@ -369,8 +349,8 @@ describe("updateInvoice", () => {
   })
 
   it("accepts a unit change that carries its quantity", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
 
     await updateInvoice(id, { unit: "HEURE", quantity: 30.25 }, null, NOW)
 
@@ -385,8 +365,8 @@ describe("updateInvoice", () => {
   })
 
   it("answers not_found for an invoice deleted while the update was waiting for the lock", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
     const held = await holdWrite(async (tx) => {
       await lockRow(tx, "Opportunity", mission.opportunityId)
       await tx.invoice.delete({ where: { id } })
@@ -398,8 +378,8 @@ describe("updateInvoice", () => {
   })
 
   it("keeps its contractor when the phase contractor changes", async () => {
-    const mission = await seedMission()
-    const id = await seedMissionInvoice(mission)
+    const mission = await seedReportedMission()
+    const id = await mission.invoice()
     await updateMissionPhase(mission.phaseId, { contractorId: mission.acme })
 
     await updateInvoice(id, { notes: "Note" }, null, NOW)
@@ -408,7 +388,7 @@ describe("updateInvoice", () => {
   })
 
   it("keeps the stored PDF when no file is sent", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const id = await seedStoredPdfInvoice(mission)
 
     await updateInvoice(id, { notes: "Note" }, null, NOW)
@@ -418,7 +398,7 @@ describe("updateInvoice", () => {
   })
 
   it("replaces the PDF and removes the previous object", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const id = await seedStoredPdfInvoice(mission)
 
     const result = await updateInvoice(id, {}, pdf("new.pdf"), NOW)
@@ -437,7 +417,7 @@ describe("updateInvoice", () => {
 
 describe("deleteInvoice", () => {
   it("keeps the invoice when its report is deleted", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     await createInvoice(createInput(mission), null, NOW)
 
     await deleteActivityReport(mission.reportId)
@@ -451,7 +431,7 @@ describe("deleteInvoice", () => {
   })
 
   it("deletes the invoice and its PDF", async () => {
-    const mission = await seedMission()
+    const mission = await seedReportedMission()
     const id = await seedStoredPdfInvoice(mission)
 
     const result = await deleteInvoice(id)

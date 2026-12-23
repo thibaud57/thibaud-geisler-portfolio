@@ -15,6 +15,7 @@ vi.mock("@/server/comptabilite/declarations", () => ({
 
 import { revalidatePath } from "next/cache"
 
+import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { isoDayToDate } from "@/lib/date-time"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { vatDeclarationIdSchema } from "@/lib/ids"
@@ -92,7 +93,7 @@ describe("declaration actions", () => {
       null,
       objectMatch({ expectedVersion }),
     )
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/declarations", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
   it.each([
@@ -134,7 +135,7 @@ describe("declaration actions", () => {
     expect(state).toMatchObject({ ok: false, message: "period_not_found" })
     expect(saveUrssafDeclaration).not.toHaveBeenCalled()
     expect(saveVatDeclaration).not.toHaveBeenCalled()
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/declarations", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
   it("clears the period named by its kind and its start", async () => {

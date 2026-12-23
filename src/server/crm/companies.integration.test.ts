@@ -27,6 +27,7 @@ import {
   seedOpportunity,
   seedPerson,
   seedProject,
+  seedPublisher,
   storedCompanyVersion,
   storedCompanyWithLegalEntity,
 } from "@/testing/prisma"
@@ -423,22 +424,14 @@ describe("updateCompany with fields", () => {
       legalEntityVatLiableSince: new Date("2026-01-01"),
     })
 
-    function seedPublisher(legalEntityId: string, vatRegime: "REEL_NORMAL" | null = null) {
-      return prisma.publisher.create({
-        data: {
-          legalEntityId,
-          apeCode: "6201Z",
-          registrationType: "RCS",
-          publicEmail: "contact@example.com",
-          vatRegime,
-          vatReturnFrequency: vatRegime === "REEL_NORMAL" ? "MENSUELLE" : null,
-        },
-      })
-    }
+    const NORMAL_MONTHLY = { vatRegime: "REEL_NORMAL", vatReturnFrequency: "MENSUELLE" } as const
+
+    const seedEntityPublisher = async (data: Parameters<typeof seedPublisher>[0] = {}) =>
+      seedPublisher({ ...data, legalEntityId: (await loadCompany()).legalEntityId ?? "" })
 
     it("writes the publisher VAT fields when the entity has a publisher", async () => {
       const company = await seedCompanyWithLegalEntity()
-      await seedPublisher((await loadCompany()).legalEntityId ?? "")
+      await seedEntityPublisher()
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: vatFields })
 
@@ -450,7 +443,7 @@ describe("updateCompany with fields", () => {
 
     it("leaves the publisher VAT fields untouched when the patch omits them", async () => {
       const company = await seedCompanyWithLegalEntity()
-      await seedPublisher((await loadCompany()).legalEntityId ?? "", "REEL_NORMAL")
+      await seedEntityPublisher(NORMAL_MONTHLY)
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: legalEntityFields() })
 
@@ -462,7 +455,7 @@ describe("updateCompany with fields", () => {
 
     it("writes the dated regime on the publisher only", async () => {
       const company = await seedCompanyWithLegalEntity()
-      const publisher = await seedPublisher((await loadCompany()).legalEntityId ?? "")
+      const publisherId = await seedEntityPublisher()
       const other = await seedCompany({
         slug: "globex",
         name: "Globex",
@@ -481,7 +474,7 @@ describe("updateCompany with fields", () => {
 
       expect(await prisma.publisher.findMany()).toMatchObject([
         {
-          id: publisher.id,
+          id: publisherId,
           vatRegimeSince: new Date("2027-01-01"),
           vatReturnFrequency: "TRIMESTRIELLE",
         },
@@ -491,7 +484,7 @@ describe("updateCompany with fields", () => {
     // Le formulaire n'envoie la périodicité qu'au réel normal.
     it("clears the CA3 frequency when the regime leaves the normal one", async () => {
       const company = await seedCompanyWithLegalEntity()
-      await seedPublisher((await loadCompany()).legalEntityId ?? "", "REEL_NORMAL")
+      await seedEntityPublisher(NORMAL_MONTHLY)
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: vatFields })
 

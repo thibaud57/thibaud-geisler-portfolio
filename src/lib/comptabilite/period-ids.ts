@@ -1,5 +1,6 @@
 import { VatDeclarationKind } from "@/generated/prisma/browser"
 import { assertNever } from "@/lib/assert-never"
+import { toMonthValue } from "@/lib/crm/opportunities"
 import { dateColumnIsoDay, isoDayToDate } from "@/lib/date-time"
 import { vatPeriodSchema } from "@/lib/schemas/vat-declaration"
 
@@ -26,7 +27,7 @@ export type PeriodKey = `urssaf:${string}` | `vat:${VatDeclarationKind}:${string
 export function formatPeriodId(id: PeriodId): PeriodKey {
   switch (id.kind) {
     case "urssaf":
-      return `urssaf:${dateColumnIsoDay(id.month).slice(0, 7)}`
+      return `urssaf:${toMonthValue(id.month)}`
     case "vat":
       return `vat:${id.declarationKind}:${dateColumnIsoDay(id.periodStart)}`
     default:

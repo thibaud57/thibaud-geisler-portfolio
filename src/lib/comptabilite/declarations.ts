@@ -294,12 +294,13 @@ export function vatPeriods(
   regime: VatRegimeTimeline,
   stored: readonly VatPeriodKey[],
   today: Date,
-): { periods: VatPeriodKey[]; regimeIncomplete: boolean } {
+): { periods: VatPeriodKey[]; derived: VatPeriodKey[]; regimeIncomplete: boolean } {
   const start = regimeStart(regime)
   const derived = start === null ? [] : derivedPeriods(regime, start, today)
   const outside = stored.filter((record) => !derived.some((key) => isSameVatPeriod(key, record)))
   return {
     periods: [...derived, ...outside].toSorted(latestVatFirst),
+    derived,
     regimeIncomplete:
       start !== null && regime.vatRegime === "REEL_NORMAL" && regime.vatReturnFrequency === null,
   }

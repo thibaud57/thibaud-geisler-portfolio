@@ -3,7 +3,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -131,7 +131,7 @@ export async function createInvoiceAction(
     input: values,
     persist: (data) => createInvoice(data, file, new Date()),
     successLogFields: (_data, written) => ({ id: written.id, ...(file && { size: file.size }) }),
-    invalidateCaches: invalidateAccountingCaches,
+    invalidateCaches: revalidateAdminPages,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers<InvoiceFormValues>(values),
   })
@@ -148,7 +148,7 @@ export async function updateInvoiceAction(
     invoiceIdSchema,
     stringField(formData, "id"),
     () => mapDomainError({ code: "not_found" }, values),
-    invalidateAccountingCaches,
+    revalidateAdminPages,
   )
   if (!parsedId.ok) return parsedId.state
   const invoiceId = parsedId.id
@@ -171,7 +171,7 @@ export async function updateInvoiceAction(
       id: written.id,
       ...(written.file && { key: written.file.fileKey }),
     }),
-    invalidateCaches: invalidateAccountingCaches,
+    invalidateCaches: revalidateAdminPages,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers<InvoiceFormValues>(values),
   })
@@ -187,6 +187,6 @@ export async function deleteInvoiceAction(id: string): Promise<DeleteState> {
     idSchema: invoiceIdSchema,
     successLogFields: (invoiceId) => ({ id: invoiceId }),
     run: deleteInvoice,
-    ...deleteResult(invalidateAccountingCaches),
+    ...deleteResult(revalidateAdminPages),
   })
 }

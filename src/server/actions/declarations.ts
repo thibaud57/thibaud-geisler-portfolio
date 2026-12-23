@@ -5,7 +5,7 @@ import "server-only"
 import { z } from "zod"
 
 import { assertNever } from "@/lib/assert-never"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { dateColumnIsoDay } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -131,7 +131,7 @@ function saveDeclaration<TInput extends Partial<VatDeclarationInput>, TId extend
       id: written.id,
       ...(written.file && { key: written.file.fileKey }),
     }),
-    invalidateCaches: invalidateAccountingCaches,
+    invalidateCaches: revalidateAdminPages,
     onDomainError: (error) => mapDomainError(error, values),
     ...formStateHandlers<DeclarationFormValues>(values),
   })
@@ -152,7 +152,7 @@ export async function saveUrssafDeclarationAction(
     requiredDateField,
     month,
     periodNotFound(values),
-    invalidateAccountingCaches,
+    revalidateAdminPages,
   )
   if (!parsed.ok) return parsed.state
 
@@ -181,7 +181,7 @@ export async function saveVatDeclarationAction(
     vatPeriodSchema,
     { kind, periodStart },
     periodNotFound(values),
-    invalidateAccountingCaches,
+    revalidateAdminPages,
   )
   if (!parsed.ok) return parsed.state
   const period = parsed.id
@@ -209,7 +209,7 @@ export async function clearUrssafDeclarationAction(month: string): Promise<Delet
     idSchema: requiredDateField,
     successLogFields: (period) => ({ period: dateColumnIsoDay(period) }),
     run: clearUrssafDeclaration,
-    ...deleteResult(invalidateAccountingCaches),
+    ...deleteResult(revalidateAdminPages),
   })
 }
 
@@ -226,6 +226,6 @@ export async function clearVatDeclarationAction(
     idSchema: vatPeriodSchema,
     successLogFields: vatLogKey,
     run: (period) => clearVatDeclaration(period.kind, period.periodStart),
-    ...deleteResult(invalidateAccountingCaches),
+    ...deleteResult(revalidateAdminPages),
   })
 }

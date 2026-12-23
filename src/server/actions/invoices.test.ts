@@ -14,6 +14,7 @@ vi.mock("@/server/comptabilite/invoices", () => ({
 
 import { revalidatePath } from "next/cache"
 
+import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { createInvoice, deleteInvoice, updateInvoice } from "@/server/comptabilite/invoices"
 import { fail } from "@/server/result"
@@ -90,6 +91,6 @@ describe("invoice actions", () => {
 
     expect(state).toMatchObject({ ok: false, message: "invoice_not_found" })
     expect(updateInvoice).not.toHaveBeenCalled()
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 })

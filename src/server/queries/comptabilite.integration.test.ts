@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
+import { JANUARY_RETURN as JANUARY } from "@/testing/comptabilite"
 import {
   invoiceOfRank,
   prisma,
@@ -8,16 +9,16 @@ import {
   seedAcceptedOpportunity,
   seedAccountingRate,
   seedActivityReport,
-  seedClientMission,
   seedCompanyId,
   seedFebruaryPayments,
-  seedInvoice,
   seedInvoicedMission,
   seedMissionPhase,
   seedMonthlyVatPublisher,
   seedPublisher,
+  seedReportedMission,
   seedUrssafDeclaration,
   seedVatDeclaration,
+  storedInvoice,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
@@ -40,9 +41,7 @@ describe("findInvoicesForAdmin", () => {
     const seed = await seedInvoicedMission()
     await seedAccountingRate()
     const invoiceId = await seed()
-    const version = await storedRecordVersion(
-      prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } }),
-    )
+    const version = await storedRecordVersion(storedInvoice(invoiceId))
 
     const { invoices } = await findInvoicesForAdmin(NOW)
 
@@ -214,22 +213,18 @@ describe("findAccountingRatesForAdmin", () => {
 })
 
 // Une mission d'Acme portée par Globex, avec le CRA envoyé de mars 2027.
-async function seedReportedMission() {
-  const { globex, opportunityId } = await seedClientMission()
-  const phaseId = await seedMissionPhase(opportunityId, globex)
-  const reportId = await seedActivityReport(opportunityId, phaseId, {
+const seedMarchReport = () =>
+  seedReportedMission({
     month: isoDayToDate("2027-03-01"),
     workedDays: 19,
     sentAt: isoDayToDate("2027-03-31"),
   })
-  return { globex, opportunityId, phaseId, reportId }
-}
 
 describe("findBillingDataForAdmin", () => {
   it("lists reports to invoice with their estimated total", async () => {
-    const { globex, opportunityId, phaseId, reportId } = await seedReportedMission()
+    const { opportunityId, phaseId, reportId, invoice } = await seedMarchReport()
     await seedActivityReport(opportunityId, phaseId)
-    await seedInvoice({ opportunityId, phaseId, contractorId: globex })
+    await invoice()
     // Le mois en cours, non envoyé, n'est pas encore à facturer.
     await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-04-01") })
 
@@ -253,7 +248,7 @@ describe("findBillingDataForAdmin", () => {
 
 describe("findBillingDataForAdmin on missions and publisher", () => {
   it("keeps the report of a finished mission while listing only ongoing missions", async () => {
-    const finished = await seedReportedMission()
+    const finished = await seedMarchReport()
     const initech = await seedCompanyId({ slug: "initech", name: "Initech" })
     const ongoing = await seedAcceptedOpportunity({ clientId: initech })
     await seedMissionPhase(ongoing, initech, { endDate: isoDayToDate("2027-06-30") })
@@ -282,7 +277,7 @@ describe("findBillingDataForAdmin on missions and publisher", () => {
 
 describe("findInvoiceFormContextForAdmin", () => {
   it("offers every worked report without invoice to the form", async () => {
-    const { opportunityId, phaseId, reportId } = await seedReportedMission()
+    const { opportunityId, phaseId, reportId } = await seedMarchReport()
     const running = await seedActivityReport(opportunityId, phaseId, {
       month: isoDayToDate("2027-04-01"),
     })
@@ -297,11 +292,8 @@ describe("findInvoiceFormContextForAdmin", () => {
   })
 
   it("offers no report when all are invoiced", async () => {
-    const { globex, opportunityId, phaseId } = await seedReportedMission()
-    await seedInvoice({
-      opportunityId,
-      phaseId,
-      contractorId: globex,
+    const { invoice } = await seedMarchReport()
+    await invoice({
       month: isoDayToDate("2027-03-01"),
       number: "F202703-1",
       issuedOn: isoDayToDate("2027-03-31"),
@@ -432,11 +424,6 @@ describe("findUrssafDeclarationsForAdmin", () => {
 })
 
 describe("findVatDeclarationsForAdmin", () => {
-  const JANUARY = {
-    kind: "CA3_MENSUELLE",
-    periodStart: isoDayToDate("2027-01-01"),
-    periodEnd: isoDayToDate("2027-01-31"),
-  } as const
   const MARCH = new Date("2027-03-10T10:00:00Z")
 
   // Janvier 2027 : 11 700 € HT à 20 % et 5 000 € HT en franchise.

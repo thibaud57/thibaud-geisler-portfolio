@@ -12,7 +12,7 @@ import {
   type DeclarationStatus,
 } from "@/lib/comptabilite/declarations"
 import { keysOf } from "@/lib/keys-of"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import type { DeclarationWriteError } from "@/server/comptabilite/declarations"
 import { notes } from "@/server/mcp/crm/fields"
 import { dateColumnDay } from "@/server/mcp/day-fields"
@@ -184,7 +184,7 @@ export const writePeriod = ({
       error.code === "debit_kept"
         ? UNDEBIT_REFUSAL
         : declarationErrorMessage(error, periodNotFound),
-    invalidate: invalidateAccountingCaches,
+    invalidate: revalidateAdminPages,
     logged: () => ({ id }),
     rendered: () => ({ id }),
   })
@@ -226,6 +226,6 @@ export const clearPeriod = ({
     run,
     ctx,
     texts,
-    invalidate: invalidateAccountingCaches,
+    invalidate: revalidateAdminPages,
     cascade: ({ removedFile }) => fileCascade(removedFile === null ? [] : [removedFile]),
   })

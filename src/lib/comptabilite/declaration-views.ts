@@ -1,6 +1,7 @@
 import { formatEuroCents, formatEuros } from "@/lib/currency"
 import type { UrssafDeclarationId, VatDeclarationId } from "@/lib/ids"
 import { sum, sumOrNull } from "@/lib/sum"
+import { countOf } from "@/lib/text"
 import type {
   AdminUrssafPeriod,
   AdminVatPeriod,
@@ -74,8 +75,6 @@ export function contributionsDisplayOf({
   if (appliedRate === null) return known ? "amount_only" : "missing_rate"
   return known ? "with_rate" : "absent"
 }
-
-const countOf = (count: number, noun: string) => `${count} ${count > 1 ? `${noun}s` : noun}`
 
 type UrssafFigures = Pick<AdminUrssafPeriod, "revenueEuros" | "contributions">
 

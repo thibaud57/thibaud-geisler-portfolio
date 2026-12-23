@@ -8,7 +8,7 @@ import { INVOICE_STATUSES } from "@/lib/comptabilite/invoices"
 import { toMonthValue } from "@/lib/crm/opportunities"
 import { activityReportIdSchema, invoiceIdSchema, opportunityIdSchema } from "@/lib/ids"
 import { POSTGRES_INT_MAX } from "@/lib/schemas/fields"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import {
   createInvoice,
   deleteInvoice,
@@ -269,7 +269,7 @@ export const invoiceEntity = defineEntity({
       texts: WRITES.create,
       logContext: { activityReportId: input.activityReportId },
       errorMessage: (error) => invoiceErrorMessage(error, MISSING_QUANTITY[input.unit]),
-      invalidate: invalidateAccountingCaches,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -288,7 +288,7 @@ export const invoiceEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: (error) => invoiceErrorMessage(error, NEW_UNIT_QUANTITY),
-      invalidate: invalidateAccountingCaches,
+      invalidate: revalidateAdminPages,
       logged: ({ id: written }) => ({ id: written }),
       rendered: ({ id: written }) => ({ id: written }),
     })
@@ -307,7 +307,7 @@ export const invoiceEntity = defineEntity({
       run: () => deleteInvoice(id),
       ctx,
       texts: WRITES.delete,
-      invalidate: invalidateAccountingCaches,
+      invalidate: revalidateAdminPages,
       cascade: ({ removedFile }) => fileCascade(removedFile === null ? [] : [removedFile]),
     }),
 })

@@ -1,9 +1,10 @@
 import { yearSections } from "@/lib/admin/year-sections"
 import { assertNever } from "@/lib/assert-never"
-import { invoiceTotals, type InvoiceRowStatus } from "@/lib/comptabilite/invoices"
+import type { InvoiceRowStatus } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
 import type { ActivityReportId, InvoiceId, OpportunityId } from "@/lib/ids"
-import { sumOrNull } from "@/lib/sum"
+import { sum, sumOrNull } from "@/lib/sum"
+import { countOf } from "@/lib/text"
 import type { AdminInvoice, AdminReportToInvoice, BillingData } from "@/server/queries/comptabilite"
 
 export const INVOICE_VIEWS = ["clients-actifs", "annee", "en-attente", "all"] as const
@@ -174,7 +175,6 @@ export const invoicesOf = (rows: readonly InvoiceTableRow[]): AdminInvoice[] =>
   rows.flatMap((row) => (row.kind === "invoice" ? [row.invoice] : []))
 
 export interface InvoiceRowTotals {
-  // Une colonne sans rien à sommer reste vide : `null`, jamais zéro.
   readonly htCents: number | null
   readonly vatCents: number | null
   readonly ttcCents: number | null
@@ -186,13 +186,6 @@ export interface InvoiceRowTotals {
 
 export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTotals {
   const invoices = invoicesOf(rows)
-  const { billed } = invoiceTotals(
-    invoices.map(({ paidOn, amounts }) => ({
-      paidOn,
-      htCents: amounts.htCents,
-      ttcCents: amounts.ttcCents,
-    })),
-  )
   // Sans taux, une facture n'entre dans aucun des montants qui en dépendent.
   const deductions = invoices.flatMap(({ amounts }) =>
     amounts.deductions.kind === "computed" ? [amounts.deductions] : [],
@@ -200,9 +193,12 @@ export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTo
   const vatable = invoices.some(({ amounts }) => amounts.ttcCents !== null)
 
   return {
-    htCents: invoices.length === 0 ? null : billed.htCents,
+    htCents: sumOrNull(invoices.map(({ amounts }) => amounts.htCents)),
     vatCents: vatable ? sumOrNull(invoices.map(({ amounts }) => amounts.vatCents)) : null,
-    ttcCents: vatable ? billed.ttcCents : null,
+    // TTC vide (franchise) compté au HT : c'est la somme réellement reçue.
+    ttcCents: vatable
+      ? sum(invoices.map(({ amounts }) => amounts.ttcCents ?? amounts.htCents))
+      : null,
     contributionsCents: sumOrNull(deductions.map((item) => item.contributionsCents)),
     netAfterContributionsCents: sumOrNull(
       deductions.map((item) => item.netAfterContributionsCents),
@@ -216,8 +212,7 @@ export function invoiceGroupMeta(rows: readonly InvoiceTableRow[]): string {
   const count = invoicesOf(rows).length
   const { htCents } = invoiceRowTotals(rows)
   if (htCents === null) return "À établir"
-  const noun = count > 1 ? "factures" : "facture"
-  return `${count} ${noun} · ${formatEuroCents(htCents)} HT`
+  return `${countOf(count, "facture")} · ${formatEuroCents(htCents)} HT`
 }
 
 const RANK_LIST = new Intl.ListFormat("fr", { type: "conjunction" })

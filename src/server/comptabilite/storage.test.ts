@@ -7,7 +7,7 @@ vi.mock("@/lib/r2", () => ({
 
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { fail, ok } from "@/server/result"
-import { pdfBytes } from "@/testing/files"
+import { pdfFile } from "@/testing/files"
 import { deletedKeys, imageOf, uploadedKeys } from "@/testing/upload"
 
 import { withStoredInvoiceFile } from "./storage"
@@ -16,7 +16,7 @@ const INVOICE_KEY = /^freelance\/comptabilite\/factures\/[0-9a-f-]+\.pdf$/
 
 describe("withStoredInvoiceFile", () => {
   it("accepts a PDF and writes it under the accounting folder", async () => {
-    const file = new File([pdfBytes()], "f.pdf")
+    const file = pdfFile("f.pdf")
 
     await withStoredInvoiceFile(file, (stored) => Promise.resolve(ok(stored)))
 
@@ -51,7 +51,7 @@ describe("withStoredInvoiceFile", () => {
   })
 
   it("removes the stored object when the write fails", async () => {
-    const file = new File([pdfBytes()], "f.pdf")
+    const file = pdfFile("f.pdf")
 
     await withStoredInvoiceFile(file, () => Promise.resolve(fail({ code: "not_found" })))
 

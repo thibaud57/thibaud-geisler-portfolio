@@ -3,11 +3,11 @@ import { addDays } from "date-fns"
 import { CircleAlert, CircleCheck, CircleDashed, Clock } from "lucide-react"
 
 import type { InvoiceUnit } from "@/generated/prisma/client"
-import { formatDayCount, formatDays } from "@/lib/crm/opportunities"
+import { formatDayCount, formatDays, toMonthValue } from "@/lib/crm/opportunities"
 import { assertNever } from "@/lib/assert-never"
-import { dateColumnIsoDay } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { monthBounds } from "@/lib/missions/phases"
+import { sum } from "@/lib/sum"
 import { tintedIcons } from "@/lib/tinted-icon"
 
 export const INVOICE_STATUSES = ["PAYEE", "EN_ATTENTE", "EN_RETARD"] as const
@@ -105,7 +105,7 @@ function parseInvoiceNumber(number: string): { month: string; rank: number } | n
 export function checkInvoiceNumber(number: string, issuedOn: Date): InvoiceNumberCheck {
   const parsed = parseInvoiceNumber(number)
   if (parsed === null) return { ok: false, code: "number_invalid" }
-  if (parsed.month !== dateColumnIsoDay(issuedOn).slice(0, 7)) {
+  if (parsed.month !== toMonthValue(issuedOn)) {
     return { ok: false, code: "number_month_mismatch" }
   }
   return { ok: true, rank: parsed.rank }
@@ -121,42 +121,6 @@ export function missingInvoiceRanks(ranks: readonly number[]): number[] {
   return Array.from({ length: Math.max(0, ...ranks) }, (_, index) => index + 1).filter(
     (rank) => !known.has(rank),
   )
-}
-
-export interface AmountPair {
-  readonly htCents: number
-  readonly ttcCents: number
-}
-
-export interface InvoiceTotals {
-  readonly billed: AmountPair
-  readonly collected: AmountPair
-  readonly pending: AmountPair
-}
-
-interface TotalledInvoice {
-  readonly paidOn: Date | null
-  readonly htCents: number
-  readonly ttcCents: number | null
-}
-
-// TTC vide (franchise) compté au HT : c'est la somme réellement reçue.
-function sumAmounts(invoices: readonly TotalledInvoice[]): AmountPair {
-  return invoices.reduce<AmountPair>(
-    (total, invoice) => ({
-      htCents: total.htCents + invoice.htCents,
-      ttcCents: total.ttcCents + (invoice.ttcCents ?? invoice.htCents),
-    }),
-    { htCents: 0, ttcCents: 0 },
-  )
-}
-
-export function invoiceTotals(invoices: readonly TotalledInvoice[]): InvoiceTotals {
-  return {
-    billed: sumAmounts(invoices),
-    collected: sumAmounts(invoices.filter((invoice) => invoice.paidOn !== null)),
-    pending: sumAmounts(invoices.filter((invoice) => invoice.paidOn === null)),
-  }
 }
 
 export function invoiceDefaultsFor(
@@ -190,10 +154,6 @@ export interface InvoiceIndicators {
   readonly pendingCents: number
 }
 
-function sumHtCents(invoices: readonly { readonly htCents: number }[]): number {
-  return invoices.reduce((total, invoice) => total + invoice.htCents, 0)
-}
-
 // L'attente couvre toutes les années : un impayé ancien reste dû.
 export function invoiceIndicators(
   invoices: readonly {
@@ -203,13 +163,10 @@ export function invoiceIndicators(
   }[],
   year: number,
 ): InvoiceIndicators {
+  const htOf = (selected: typeof invoices) => sum(selected.map(({ htCents }) => htCents))
   return {
-    billedCents: sumHtCents(
-      invoices.filter((invoice) => invoice.issuedOn.getUTCFullYear() === year),
-    ),
-    collectedCents: sumHtCents(
-      invoices.filter((invoice) => invoice.paidOn?.getUTCFullYear() === year),
-    ),
-    pendingCents: sumHtCents(invoices.filter((invoice) => invoice.paidOn === null)),
+    billedCents: htOf(invoices.filter(({ issuedOn }) => issuedOn.getUTCFullYear() === year)),
+    collectedCents: htOf(invoices.filter(({ paidOn }) => paidOn?.getUTCFullYear() === year)),
+    pendingCents: htOf(invoices.filter(({ paidOn }) => paidOn === null)),
   }
 }

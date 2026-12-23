@@ -16,6 +16,7 @@ vi.mock("next/cache", () => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }
 
 import { revalidatePath } from "next/cache"
 
+import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
@@ -27,10 +28,8 @@ import {
   resetDatabase,
   seedAccountingRate,
   seedActivityReport,
-  seedClientMission,
-  seedInvoice,
-  seedMissionPhase,
   seedPublisher,
+  seedReportedMission,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys } from "@/testing/upload"
@@ -52,16 +51,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-// Acme cliente via Globex, qui contracte la phase : un CRA de 19,5 jours en janvier 2027.
-async function seedReport() {
-  const { globex, opportunityId } = await seedClientMission({ title: "Plateforme data" })
-  const phaseId = await seedMissionPhase(opportunityId, globex)
-  const reportId = await seedActivityReport(opportunityId, phaseId)
-  const invoice = (data: Partial<Parameters<typeof seedInvoice>[0]> = {}) =>
-    seedInvoice({ opportunityId, phaseId, contractorId: globex, ...data })
-  return { globex, opportunityId, phaseId, reportId, invoice }
-}
-
 const createInvoiceCall = (data: Record<string, unknown>) =>
   call("comptabilite_create", {
     entity: "invoice",
@@ -72,7 +61,7 @@ const storedInvoices = () => prisma.invoice.findMany()
 
 describe("invoice", () => {
   it("creates an invoice from a report with its defaults", async () => {
-    const { globex, reportId } = await seedReport()
+    const { globex, reportId } = await seedReportedMission()
 
     const result = await createInvoiceCall({ activityReportId: reportId, vatRate: 20 })
 
@@ -87,15 +76,22 @@ describe("invoice", () => {
       paidOn: null,
       contractorId: globex,
     })
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
-  it("stores a taxable base given in euros to the cent", async () => {
-    const { reportId } = await seedReport()
+  it.each([
+    [
+      "a taxable base given in euros to the cent",
+      { vatRate: 8.5, vatBase: 5000.55 },
+      { vatRateBp: 850, vatBaseCents: 500055 },
+    ],
+    ["no VAT when the agent says so", { vatRate: null }, { vatRateBp: null }],
+  ])("stores %s", async (_label, fields, expected) => {
+    const { reportId } = await seedReportedMission()
 
-    await createInvoiceCall({ activityReportId: reportId, vatRate: 8.5, vatBase: 5000.55 })
+    await createInvoiceCall({ activityReportId: reportId, ...fields })
 
-    expect(await storedInvoices()).toMatchObject([{ vatRateBp: 850, vatBaseCents: 500055 }])
+    expect(await storedInvoices()).toMatchObject([expected])
   })
 
   it.each([
@@ -104,7 +100,7 @@ describe("invoice", () => {
     ["a taxable base with three decimals", { vatRate: 20, vatBase: 100.005 }, "two decimals"],
     ["a quantity with three decimals", { quantity: 1.125 }, "two decimals"],
   ])("refuses %s", async (_label, fields, message) => {
-    const { reportId } = await seedReport()
+    const { reportId } = await seedReportedMission()
 
     const result = await createInvoiceCall({ activityReportId: reportId, ...fields })
 
@@ -115,21 +111,13 @@ describe("invoice", () => {
 
   // `undefined` disparaît du JSON envoyé : l'agent a oublié le champ.
   it("refuses a creation without its VAT rate", async () => {
-    const { reportId } = await seedReport()
+    const { reportId } = await seedReportedMission()
 
     const result = await createInvoiceCall({ activityReportId: reportId, vatRate: undefined })
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("data.vatRate")
     expect(await storedInvoices()).toEqual([])
-  })
-
-  it("records no VAT when the agent says so", async () => {
-    const { reportId } = await seedReport()
-
-    await createInvoiceCall({ activityReportId: reportId, vatRate: null })
-
-    expect(await storedInvoices()).toMatchObject([{ vatRateBp: null }])
   })
 
   it.each([
@@ -141,7 +129,7 @@ describe("invoice", () => {
     ],
     ["a report without a worked day", 0, {}, "Do not invent a quantity"],
   ])("says what to do for %s", async (_label, workedDays, fields, message) => {
-    const { reportId } = await seedReport()
+    const { reportId } = await seedReportedMission()
     await prisma.activityReport.update({ where: { id: reportId }, data: { workedDays } })
 
     const result = await createInvoiceCall({ activityReportId: reportId, ...fields })
@@ -152,7 +140,7 @@ describe("invoice", () => {
   })
 
   it("asks for the quantity of a new unit", async () => {
-    const { invoice } = await seedReport()
+    const { invoice } = await seedReportedMission()
     const id = await invoice()
 
     const result = await call("comptabilite_update", {
@@ -166,7 +154,7 @@ describe("invoice", () => {
   })
 
   it("returns domain refusals as tool errors", async () => {
-    const { opportunityId, phaseId, reportId, invoice } = await seedReport()
+    const { opportunityId, phaseId, reportId, invoice } = await seedReportedMission()
     await invoice(invoiceOfRank(2))
     const marchReportId = await seedActivityReport(opportunityId, phaseId, {
       month: isoDayToDate("2027-03-01"),
@@ -202,7 +190,7 @@ describe("invoice", () => {
   })
 
   it("searches invoices by number, contractor and final client", async () => {
-    const { invoice } = await seedReport()
+    const { invoice } = await seedReportedMission()
     const id = await invoice()
 
     const results = await Promise.all(
@@ -221,7 +209,7 @@ describe("invoice", () => {
   })
 
   it("fetches an invoice with its amounts and parties", async () => {
-    const { globex, opportunityId, phaseId, invoice } = await seedReport()
+    const { globex, opportunityId, phaseId, invoice } = await seedReportedMission()
     await seedAccountingRate()
     const id = await invoice({ notes: "Virement attendu" })
 
@@ -271,7 +259,7 @@ describe("invoice", () => {
   })
 
   it("says that the contribution rate is missing instead of giving an amount", async () => {
-    const { invoice } = await seedReport()
+    const { invoice } = await seedReportedMission()
     const id = await invoice()
 
     const fetched = await call("comptabilite_fetch", { entity: "invoice", id })
@@ -295,7 +283,7 @@ describe("invoice", () => {
     ],
     ["another mission", () => ({ missionId: "0193c0de-0000-7000-8000-000000000001" }), []],
   ])("queries %s", async (_label, filtersOf, numbers) => {
-    const { opportunityId, invoice } = await seedReport()
+    const { opportunityId, invoice } = await seedReportedMission()
     await invoice()
     await invoice({ ...invoiceOfRank(2), paidOn: isoDayToDate("2027-03-01") })
     // Prestation de décembre 2026, émise en 2027
@@ -317,7 +305,7 @@ describe("invoice", () => {
   })
 
   it("updates an invoice by patch, null clearing a field", async () => {
-    const { invoice } = await seedReport()
+    const { invoice } = await seedReportedMission()
     const id = await invoice({ notes: "Relance à faire" })
 
     const result = await call("comptabilite_update", {
@@ -339,7 +327,7 @@ describe("invoice", () => {
   })
 
   it("deletes an invoice by its exact number only", async () => {
-    const { invoice } = await seedReport()
+    const { invoice } = await seedReportedMission()
     const fileKey = "freelance/comptabilite/factures/facture-fictive.pdf"
     const id = await invoice({ fileKey, fileName: "F202701-1.pdf", size: 1024 })
 
@@ -356,7 +344,7 @@ describe("invoice", () => {
     })
     expect(await storedInvoices()).toEqual([])
     expect(deletedKeys()).toEqual([fileKey])
-    expect(revalidatePath).toHaveBeenCalledWith("/admin/facturation", "layout")
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 })
 
@@ -399,7 +387,7 @@ describe("accounting-rate", () => {
       { contributionRateBp: 1290, withAcre: true, taxProvisionRateBp: 1000 },
     ])
     const refreshed = vi.mocked(revalidatePath).mock.calls.map(([path]) => path)
-    expect(refreshed.filter((path) => path === "/admin/entreprises")).toHaveLength(2)
+    expect(refreshed.filter((path) => path === ADMIN_ROOT)).toHaveLength(2)
     const deleteTool = tools.find(({ name }) => name === "comptabilite_delete")
     expect(deleteTool?.inputSchema).toMatchObject({
       properties: { entity: { enum: ["invoice", "urssaf-declaration", "vat-declaration"] } },

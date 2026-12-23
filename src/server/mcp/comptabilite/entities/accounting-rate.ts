@@ -3,7 +3,7 @@ import { z } from "zod"
 
 import { assertNever } from "@/lib/assert-never"
 import { accountingRateIdSchema } from "@/lib/ids"
-import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
+import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import {
   createAccountingRate,
   updateAccountingRate,
@@ -119,7 +119,7 @@ export const accountingRateEntity = defineEntity({
       texts: WRITES.create,
       logContext: {},
       errorMessage: rateErrorMessage,
-      invalidate: invalidateAccountingCaches,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
@@ -137,7 +137,7 @@ export const accountingRateEntity = defineEntity({
       texts: WRITES.update,
       logContext: { id },
       errorMessage: rateErrorMessage,
-      invalidate: invalidateAccountingCaches,
+      invalidate: revalidateAdminPages,
       ...byId,
     })
   },
