@@ -23,6 +23,7 @@ const ADMIN_USER_ID = "seed-admin"
 const SEED_MARKER_TAG_ID = id(101)
 // Slug que lisent les pages légales (src/server/queries/legal.ts)
 const PUBLISHER_SLUG = "thibaud"
+const PUBLISHER_ENTITY_ID = id(12)
 
 const TAGS: readonly WithId<Prisma.TagUncheckedCreateInput>[] = [
   {
@@ -150,6 +151,15 @@ const COMPANIES: readonly WithId<Prisma.CompanyUncheckedCreateInput>[] = [
     size: "PME",
     types: ["CLIENT_FINAL"],
     zones: ["GRAND_EST"],
+  },
+  // Société du propriétaire : l'export PDF d'un CRA y lit le nom du consultant
+  {
+    id: id(206),
+    slug: "jane-doe",
+    name: "Jane Doe",
+    types: ["MA_SOCIETE"],
+    zones: ["GRAND_EST"],
+    legalEntityId: PUBLISHER_ENTITY_ID,
   },
 ]
 
@@ -1029,7 +1039,7 @@ async function seedLegal(): Promise<void> {
   await prisma.legalEntity.createMany({
     data: [
       {
-        id: id(12),
+        id: PUBLISHER_ENTITY_ID,
         slug: PUBLISHER_SLUG,
         name: "Jane Doe",
         legalForm: "ENTREPRENEUR_INDIVIDUEL",
@@ -1049,7 +1059,7 @@ async function seedLegal(): Promise<void> {
   await prisma.publisher.create({
     data: {
       id: id(13),
-      legalEntityId: id(12),
+      legalEntityId: PUBLISHER_ENTITY_ID,
       apeCode: "6201Z",
       registrationType: "RNE",
       publicEmail: "contact@example.com",
