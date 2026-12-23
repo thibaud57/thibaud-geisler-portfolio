@@ -22,7 +22,7 @@
 - Justificatif : `MISSION_DOCUMENT_EXTENSIONS`, `checkDeposit`, clé `freelance/comptabilite/declarations/<uuid>.<ext>`
 - Verrou d'une période : `pg_advisory_xact_lock(hashtext(<clé>))` en premier ordre de transaction, clé `urssaf:<AAAA-MM>` ou `vat:<kind>:<AAAA-MM-JJ>`
 - Logs `urssaf_declaration:*`, `vat_declaration:*`, ids et clés seulement
-- Tests : AAA, noms en anglais, données fictives ; `just vitest <fichier>`, `just db` pour l'intégration
+- Tests : AAA, noms en anglais, données fictives ; `just vitest <fichier>` (Postgres déjà lancé par le checkout principal ; depuis un worktree, jamais `just db` ni `docker compose`, qui viseraient un autre projet Compose et un volume vide)
 - Aucun `git commit` pendant l'exécution
 
 ## Review Focus
@@ -58,7 +58,7 @@
 Run : `just vitest src/server/comptabilite/schema.integration.test.ts`
 Expected : FAIL.
 
-- [ ] **Step 3 : implémenter** : modèles, `pnpm prisma migrate dev --create-only --name declarations`, `CHECK` ajoutés à la main (`"periodEnd" >= "periodStart"` ; colonnes de montant ≥ 0 sauf `declaredPayableCents` ; `("kind" = 'ACOMPTE_3514') = ("depositCents" IS NOT NULL)` ; `"debitedOn" IS NULL OR "declaredOn" IS NOT NULL AND "debitedOn" >= "declaredOn"` ; `size > 0`), `pnpm prisma migrate dev`, `pnpm prisma generate`, puis ids et helpers.
+- [ ] **Step 3 : implémenter** : modèles, `pnpm prisma migrate dev --create-only --name declarations`, `CHECK` ajoutés à la main (`"periodEnd" >= "periodStart"` ; colonnes de montant ≥ 0 sauf `declaredPayableCents` ; `("kind" = 'ACOMPTE_3514') = ("depositCents" IS NOT NULL)` ; `"debitedOn" IS NULL OR "declaredOn" IS NOT NULL AND "debitedOn" >= "declaredOn"` ; `size > 0`), puis `pnpm prisma migrate deploy` et `pnpm prisma generate`. Prisma qui propose de réinitialiser la base (écart d'historique) : refuser et s'arrêter, jamais `migrate reset`. Enfin puis ids et helpers.
 
 - [ ] **Step 4 : lancer, constater le succès**
 

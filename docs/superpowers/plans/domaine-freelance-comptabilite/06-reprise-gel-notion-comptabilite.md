@@ -20,8 +20,9 @@
 
 - **Prérequis** : plans 01 à 05 implémentés et déployés, PR du toolkit du 05 ouverte et non fusionnée, reprise des missions chargée en production, tables `Invoice`, `UrssafDeclaration` et `VatDeclaration` de production vides (fiches d'essai du 05 supprimées).
 - **Données hors du dépôt** : `reprise.json`, `releve.md`, `essai.json` et `fichiers/` sous `~/reprise-comptabilite/` ; dumps dans `dumps/` (ignoré par git). Aucun nom réel, identifiant Notion ou Drive, montant ni taux personnel dans un fichier du dépôt ou un message de commit.
-- **Gardes du script** : il refuse toute `DATABASE_URL` dont l'hôte n'est pas `localhost` ou `127.0.0.1` ou dont la base n'est pas `portfolio_dev`, avant toute lecture du fichier. `--write` refuse aussi un `R2_ADMIN_BUCKET` autre que `portfolio-admin-dev`.
-- **Fenêtre** : jusqu'au gel (Task 3), la comptabilité continue dans Notion par le skill, jamais dans l'app (ni admin, ni assistant). Du gel au chargement (Task 5), aucune écriture comptable nulle part. La PR du toolkit se fusionne après le chargement. Le script s'écrit et s'essaie (Task 1) avant le gel.
+- **Gardes du script** : il refuse toute `DATABASE_URL` dont l'hôte n'est pas `localhost` ou `127.0.0.1` ou dont la base n'est pas `portfolio_reprise`, avant toute lecture du fichier. `--write` refuse aussi un `R2_ADMIN_BUCKET` autre que `portfolio-admin-dev`.
+- **Base à part** : tout se joue dans `portfolio_reprise`, créée pour la reprise et supprimée à la fin (Task 7), seule base locale à recevoir des données réelles. Aucune base de dev n'est vidée ni rechargée, ni `portfolio_dev`, partagée entre les checkouts, ni celle du worktree. `just db-restore` et `just db-dump` visent `portfolio_dev` en dur : ne pas les employer ici. Les commandes du plan nomment la base et le conteneur (`docker exec`), pas `docker compose`, qui vise un autre projet depuis un worktree. Une base se recrée par `dropdb` puis `createdb` à son nom, jamais par `migrate reset`, qui vide celle de la `DATABASE_URL` quelle qu'elle soit.
+- **Fenêtre** : jusqu'au gel (Task 3), la comptabilité continue dans Notion par le skill, jamais dans l'app (ni admin, ni assistant), dont les lignes « À établir » s'affichent pourtant dès la mise en production du 02 : une seule facture enregistrée là bloque la reprise. De la copie de la production (Task 3) au chargement (Task 5), aucune écriture comptable nulle part et aucun CRA, phase, mission ni entreprise modifié ou supprimé en production, les factures s'y rattachant. La PR du toolkit se fusionne après le chargement. Le script s'écrit et s'essaie (Task 1) avant le gel.
 - **Quota Notion** : le mode `sql` de `notion-query-data-sources` est partagé par tout l'espace de travail. Il ne sert qu'au relevé de gel (compte et plus récente « Dernière modification »), une requête par base. Deux relevés sont espacés d'une heure au moins. Quota atteint : arrêt, attente, reprise à la requête interrompue, jamais un relevé estimé. Les fiches se lisent en mode `view` ou `rows`.
 - **Correspondances et règles** : tableau et règles de reprise du spec. Aucune date ni aucun montant inventé. Un point non tranché passe au relevé.
 - **Commentaires** : le pourquoi seulement, en français.
@@ -60,7 +61,7 @@
 - [ ] **Step 3 : écrire `index.ts`** :
   - **simulation par défaut** : `prepare`, `checkReferences`, puis `writeAll` et `checkAmounts` dans une transaction sans fichiers, comptes relus, puis annulation. Rapport : comptes par table, `Issue` ouvertes puis acceptées ;
   - **`--write`** : refus s'il reste une `Issue` ouverte, puis garde du bucket, `assertAccountingTablesEmpty`, `uploadFiles`, transaction, `removeUploaded` si elle échoue.
-- [ ] **Step 4 : semer la base de dev** : `just db-reset && just db-seed` (le seed crée l'éditeur fictif, qu'aucun écran ne crée). M1 à M5 désignent les cinq derniers mois écoulés au jour de l'essai, du plus ancien au plus récent, pour que périodes et statuts ne dépendent pas de l'horloge. Puis dans l'admin : Acme, Globex, une mission Acme via Globex (phase de TJM 600, CRA de M1 à M5, 19,5 jours en M1 et 20 ensuite), l'entreprise rattachée à l'entité légale de l'éditeur (à rattacher si le seed ne le fait pas), un taux au 1er de M1 (25,8 %, provision 10 %)
+- [ ] **Step 4 : créer la base de reprise et la semer** : `docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'createdb -U "$POSTGRES_USER" portfolio_reprise'` ; le propriétaire met `portfolio_reprise` comme nom de base dans la `DATABASE_URL` du `.env` du checkout, valeur d'origine notée ; `just --command pnpm prisma migrate status` nomme `portfolio_reprise`, sinon arrêt ; puis `just --command pnpm prisma migrate deploy` et `just db-seed` (le seed crée l'éditeur fictif, qu'aucun écran ne crée). M1 à M5 désignent les cinq derniers mois écoulés au jour de l'essai, du plus ancien au plus récent, pour que périodes et statuts ne dépendent pas de l'horloge. Puis dans l'admin : Acme, Globex, une mission Acme via Globex (phase de TJM 600, CRA de M1 à M5, 19,5 jours en M1 et 20 ensuite), l'entreprise rattachée à l'entité légale de l'éditeur (à rattacher si le seed ne le fait pas), un taux au 1er de M1 (25,8 %, provision 10 %)
 - [ ] **Step 5 : fichier d'essai fictif** `~/reprise-comptabilite/essai.json` :
   - facture de M1 (`F<AAAAMM de M1>-1`, émise le dernier jour de M1, payée en M2), TVA 20 %, montants du scénario 1 du spec 01, avec un PDF ; facture de M2 (`F<AAAAMM de M2>-2`) en franchise, impayée ;
   - déclaration URSSAF de M2 déclarée, un acompte 3514 et la CA12 de l'exercice précédent ;
@@ -70,7 +71,7 @@
 Run: `just reprise-comptabilite ~/reprise-comptabilite/essai.json`
 Expected: les quatre `Issue` ci-dessus, l'écart d'un centime montrant ses deux valeurs, comptes par table, aucune écriture.
 
-- [ ] **Step 7 : écrire l'essai corrigé** (fiches fautives retirées), sous le bucket de dev
+- [ ] **Step 7 : écrire l'essai corrigé** (fiches fautives retirées), sous le bucket de dev ; `--write` affiche chaque clé déposée, copiée dans `releve.md` pour la suppression de la Task 7 (le bucket de dev est partagé, son préfixe `freelance/comptabilite/` ne se vide jamais en bloc)
 
 Run: `just reprise-comptabilite ~/reprise-comptabilite/essai.json --write`
 Expected: les deux factures dans le Journal aux montants du fichier, le PDF ouvrable, la déclaration de M2 « Déclarée » à ses montants figés, la CA12 qui impute l'acompte.
@@ -99,12 +100,21 @@ Expected: les deux factures dans le Journal aux montants du fichier, le PDF ouvr
 - [ ] **Step 1 : contrôle d'avant gel (session)** : chaque exercice de TVA antérieur au régime saisi en Task 2 a ses lignes dans la base Déclarations TVA (CA12 et acomptes, « À déclarer » compris) ; une ligne manquante se crée dans Notion avant le verrou, ces périodes n'entrant dans l'app que par la reprise. Puis point de reprise (propriétaire) : propriété « Dernière modification » ajoutée aux bases qui ne l'ont pas, bases Facturation, Déclarations URSSAF et Déclarations TVA verrouillées, date du gel notée dans `~/reprise-comptabilite/releve.md`.
 - [ ] **Step 2 : relevé d'avant l'export** : compte et plus récente « Dernière modification » de chaque base (§ Quota Notion), notés dans `releve.md`.
 - [ ] **Step 3 : dump de la production (propriétaire, guidé)** :
+  - le checkout est à la version déployée : même dernière migration des deux côtés (`_prisma_migrations`), sinon arrêt ;
   - sur le VPS, `pg_dump -Fc --data-only --exclude-schema=auth --exclude-schema=dev` dans le conteneur de la base, puis `docker cp` et `scp` vers `dumps/prod-<AAAA-MM-JJ>.dump` ;
   - `count(*)` des trois tables comptables de production, tous nuls, notés dans `releve.md`.
-- [ ] **Step 4 : charger en dev**
+- [ ] **Step 4 : charger dans `portfolio_reprise`**, app arrêtée, après le même contrôle du nom de la base qu'en Task 1, Step 4. Les migrations remplissent déjà `Address`, `LegalEntity` et `DataProcessing` : sans les vider, la restauration échoue sur leurs clés.
 
-Run: `just db-reset && just db-restore dumps/prod-<AAAA-MM-JJ>.dump`
-Expected: les missions, leurs CRA et les taux de la Task 2 présents dans l'admin local.
+```bash
+docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" portfolio_reprise && createdb -U "$POSTGRES_USER" portfolio_reprise'
+just --command pnpm prisma migrate deploy
+docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'psql -U "$POSTGRES_USER" -d portfolio_reprise -v ON_ERROR_STOP=1' <<'SQL'
+truncate public."Address", public."LegalEntity", public."DataProcessing" cascade;
+SQL
+docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'pg_restore -U "$POSTGRES_USER" -d portfolio_reprise --data-only --disable-triggers --single-transaction' < dumps/prod-<AAAA-MM-JJ>.dump
+```
+
+Expected: restauration sans erreur (une seule l'annule entière) ; les missions, leurs CRA et les taux de la Task 2 présents dans l'admin local, où le compte se recrée à la première connexion Google, le dump excluant `auth`.
 
 ---
 
@@ -129,7 +139,7 @@ Expected: aucune erreur de validation ; `Issue` reportées au relevé, chaque é
 - [ ] **Step 5 : écrire**, le relevé de la Task 3 refait une dernière fois et inchangé
 
 Run: `just reprise-comptabilite ~/reprise-comptabilite/reprise.json --write`
-Expected: écriture faite, fichiers déposés dans `portfolio-admin-dev`.
+Expected: écriture faite, fichiers déposés dans `portfolio-admin-dev`, leurs clés copiées dans `releve.md`.
 
 - [ ] **Step 6 : contrôler en dev**, résultats notés dans `releve.md` : comptes égaux à ceux du JSON ; total HT, TVA et net réel du Journal égaux aux sommes Notion, aux écarts acceptés près ; aucun rang manquant non expliqué ; chaque PDF et justificatif s'ouvre.
 
@@ -139,14 +149,14 @@ Expected: écriture faite, fichiers déposés dans `portfolio-admin-dev`.
 
 **Files:** aucun dans le dépôt (`dumps/`)
 
-- [ ] **Step 1 : contrôle (propriétaire, guidé)** : `count(*)` nul sur les trois tables de production et préfixe `freelance/comptabilite/` de `portfolio-admin` vide, notés dans `releve.md` (ce relevé autorise le retour arrière de la Step 6) ; sinon arrêt.
-- [ ] **Step 2 : dump des tables comptables de dev** (noms cités entre guillemets doubles, sans quoi `pg_dump` les plie en minuscules)
+- [ ] **Step 1 : contrôle (propriétaire, guidé)** : sauvegarde Dokploy de `portfolio-db` lancée à la main et réussie, datée du jour (`docs/PRODUCTION.md` § Backup & Recovery) ; `sudo docker ps --format '{{.Names}}' | grep portfolio-db` rend un seul conteneur ; `count(*)` nul sur les trois tables de production et préfixe `freelance/comptabilite/` de `portfolio-admin` vide, notés dans `releve.md` (ce relevé autorise le retour arrière de la Step 6) ; sinon arrêt.
+- [ ] **Step 2 : dump des tables comptables de `portfolio_reprise`** (noms cités entre guillemets doubles, sans quoi `pg_dump` les plie en minuscules)
 
 ```bash
-docker compose exec -T postgres sh -c 'set --; for t in Invoice UrssafDeclaration VatDeclaration; do set -- "$@" -t "freelance.\"$t\""; done; pg_dump -U "$POSTGRES_USER" -d portfolio_dev -Fc --data-only "$@"' > dumps/comptabilite-<AAAA-MM-JJ>.dump
+docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'set --; for t in Invoice UrssafDeclaration VatDeclaration; do set -- "$@" -t "freelance.\"$t\""; done; pg_dump -U "$POSTGRES_USER" -d portfolio_reprise -Fc --data-only "$@"' > dumps/comptabilite-<AAAA-MM-JJ>.dump
 ```
 
-Contrôle : `docker compose exec -T postgres sh -c 'pg_restore -l' < dumps/comptabilite-<AAAA-MM-JJ>.dump | grep -c "TABLE DATA"` rend `3`.
+Contrôle : `docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'pg_restore -l' < dumps/comptabilite-<AAAA-MM-JJ>.dump | grep -c "TABLE DATA"` rend `3`.
 
 - [ ] **Step 3 : chargement (propriétaire, guidé)**, avant les fichiers : `scp` vers le VPS, `docker cp` vers `/tmp/comptabilite.dump`, puis
 
@@ -193,7 +203,11 @@ Expected: les trois bases gelées et datées, plus aucune écriture Notion permi
 - Delete: `scripts/reprise-comptabilite/`
 - Modify: `Justfile` (recette `reprise-comptabilite` retirée)
 
-- [ ] **Step 1 : retirer** le script et sa recette, puis `~/reprise-comptabilite/`, les dumps de `dumps/` et les objets d'essai du bucket de dev
+- [ ] **Step 1 : retirer**, une fois la production vérifiée (Task 5, Step 5), dans cet ordre :
+  - du bucket `portfolio-admin-dev`, chaque clé notée dans `releve.md` (essai et vraies pièces, déposées là avant leur copie en production), une à une ;
+  - du VPS, les dumps de la Task 3 et de la Task 5, sur l'hôte et dans `/tmp` du conteneur ;
+  - en local, les dumps de `dumps/` ; le propriétaire remet la `DATABASE_URL` d'origine, puis `docker exec -i thibaud-geisler-portfolio-postgres-1 sh -c 'dropdb -U "$POSTGRES_USER" portfolio_reprise'` ;
+  - le script, sa recette, puis `~/reprise-comptabilite/` en dernier, `releve.md` portant la liste des clés. Plus aucune donnée réelle hors de la production
 - [ ] **Step 2 : vérifier**
 
 Run: `git status --short && test ! -d scripts/reprise-comptabilite && ! grep -n "reprise-comptabilite" Justfile`
