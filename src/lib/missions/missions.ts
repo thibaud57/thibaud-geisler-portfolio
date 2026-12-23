@@ -3,7 +3,7 @@ import { addMonths, subDays } from "date-fns"
 import type { Route } from "next"
 
 import type { ContractStatus, OpportunityStatus, Prisma } from "@/generated/prisma/client"
-import { missionPagePath } from "@/lib/admin/routes"
+import { missionPagePath, missionReportsPath } from "@/lib/admin/routes"
 import { companyIdSchema, opportunityIdSchema, type CompanyId } from "@/lib/ids"
 
 import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
@@ -120,12 +120,23 @@ export function missionTrackingCompanyIdOf(
   return isMissionOpportunity(opportunity) ? missionClientIdOf(opportunity) : null
 }
 
-// La page de suivi de l'opportunité, ouverte sur sa mission.
-export function missionHrefOf(opportunity: MissionLinkSource): Route | null {
+function missionRouteOf(
+  opportunity: MissionLinkSource,
+  path: typeof missionPagePath,
+): Route | null {
   const companyId = missionTrackingCompanyIdOf(opportunity)
   return companyId === null
     ? null
-    : missionPagePath(companyIdSchema.parse(companyId), opportunityIdSchema.parse(opportunity.id))
+    : path(companyIdSchema.parse(companyId), opportunityIdSchema.parse(opportunity.id))
+}
+
+// La page de suivi de l'opportunité, ouverte sur sa mission.
+export function missionHrefOf(opportunity: MissionLinkSource): Route | null {
+  return missionRouteOf(opportunity, missionPagePath)
+}
+
+export function missionReportsHrefOf(opportunity: MissionLinkSource): Route | null {
+  return missionRouteOf(opportunity, missionReportsPath)
 }
 
 // Avec un intermédiaire, c'est lui qui contracte ; sinon le client.

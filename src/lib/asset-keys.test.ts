@@ -10,6 +10,7 @@ import {
   isOverwritableAssetKey,
   isProjectAssetKey,
   projectAssetFolder,
+  storedFolderOf,
 } from "./asset-keys"
 
 describe("mission keys", () => {
@@ -26,6 +27,24 @@ describe("mission keys", () => {
     ])
     expect(keys.map(isGuardedAssetKey)).toEqual([true, true])
     expect(keys.map((key) => validateAssetPath(key.split("/")).ok)).toEqual([true, true])
+  })
+})
+
+describe("storedFolderOf", () => {
+  it("finds the folder of a file, however deep it is stored", () => {
+    const keys = [
+      "branding/portrait.jpg",
+      "projets/client/acme/cover.webp",
+      activityReportDocumentKey("report1" as ActivityReportId, "0b9e6f2a", "png"),
+    ]
+
+    const labels = keys.map((key) => storedFolderOf(key)?.label)
+
+    expect(labels).toEqual(["Branding", "Projets client", "Relevés de CRA"])
+  })
+
+  it("leaves a key outside the declared folders without a folder", () => {
+    expect(storedFolderOf("inconnu/fichier.png")).toBeNull()
   })
 })
 

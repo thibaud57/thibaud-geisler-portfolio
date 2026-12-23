@@ -23,7 +23,13 @@ import {
   type EngagementNoteId,
   type OpportunityId,
 } from "@/lib/ids"
-import { missionClientOf, missionHrefOf, viaCompanyOf } from "@/lib/missions/missions"
+import {
+  missionClientOf,
+  missionHrefOf,
+  missionReportsHrefOf,
+  viaCompanyOf,
+} from "@/lib/missions/missions"
+import { billedAmount } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { journalVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
@@ -72,11 +78,15 @@ export interface EngagementPageData extends EngagementRow {
   readonly zone: Zone | null
   readonly startMonth: Date | null
   readonly notes: readonly EngagementNoteItem[]
-  // Seule une mission freelance suivie a des phases, des CRA et des chantiers à compter.
-  readonly missionCounts: {
-    readonly phases: number
-    readonly activityReports: number
-    readonly workstreams: number
+  // Seule une mission freelance suivie a des phases, des CRA et des chantiers.
+  readonly missionTracking: {
+    readonly counts: {
+      readonly phases: number
+      readonly activityReports: number
+      readonly workstreams: number
+    }
+    readonly reportsHref: Route
+    readonly billed: number | null
   } | null
   readonly opportunityHref: Route
   readonly companyHref: Route | null
@@ -130,7 +140,9 @@ const engagementPageSelect = {
       },
     },
   },
-  _count: { select: { phases: true, activityReports: true, workstreams: true } },
+  phases: { select: { id: true, dailyRate: true, startDate: true, endDate: true } },
+  activityReports: { select: { phaseId: true, workedDays: true, sentAt: true } },
+  _count: { select: { workstreams: true } },
 } as const
 
 type EngagementQueryRow = Prisma.OpportunityGetPayload<{ select: typeof engagementSelect }>
@@ -212,6 +224,7 @@ const toEngagementPage = (
 ): EngagementPageData => {
   const base = toEngagementRow(row, projectLinks, now)
   const company = base.company
+  const reportsHref = missionReportsHrefOf(row)
   return {
     ...base,
     daysPerWeek: row.daysPerWeek,
@@ -220,7 +233,18 @@ const toEngagementPage = (
     zone: row.zone,
     startMonth: row.startMonth,
     notes: (row.journal?.notes ?? []).map(toNoteItem),
-    missionCounts: base.missionHref === null ? null : row._count,
+    missionTracking:
+      reportsHref === null
+        ? null
+        : {
+            counts: {
+              phases: row.phases.length,
+              activityReports: row.activityReports.length,
+              workstreams: row._count.workstreams,
+            },
+            reportsHref,
+            billed: billedAmount(row.phases, row.activityReports),
+          },
     opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, row.id),
     companyHref: company && detailHref(ADMIN_COMPANIES_PATH, company.id),
   }

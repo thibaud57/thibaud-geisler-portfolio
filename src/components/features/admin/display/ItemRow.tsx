@@ -71,7 +71,7 @@ export function ItemTextField({ multiline = false, ...props }: ItemTextFieldProp
 
 interface ItemLineProps {
   // État ou glyphe de l'élément.
-  leading: ReactNode
+  leading?: ReactNode
   children: ReactNode
   // Référence ou fichier, avant la fin de ligne.
   extra?: ReactNode
@@ -85,7 +85,9 @@ interface ItemLineProps {
 export function ItemLine({ leading, children, extra, end, actions }: ItemLineProps) {
   return (
     <li className="group/row -mx-2 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
-      <span className="flex size-5 shrink-0 items-center justify-center">{leading}</span>
+      {leading ? (
+        <span className="flex size-5 shrink-0 items-center justify-center">{leading}</span>
+      ) : null}
       <div className="min-w-40 flex-1">{children}</div>
       <div className="ml-auto flex max-w-full min-w-0 shrink-0 items-start gap-2">
         {extra}

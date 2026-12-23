@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   computeIdsAtPosition,
   computeReorderedIds,
+  mergeSubsetOrder,
   currentOrdersOf,
   idsOf,
   removeId,
@@ -38,6 +39,20 @@ describe("computeReorderedIds", () => {
     const result = computeReorderedIds(["a", "b", "c"], "a", "z")
 
     expect(result).toEqual(["a", "b", "c"])
+  })
+})
+
+describe("mergeSubsetOrder", () => {
+  it("moves the reordered items onto their own ranks and leaves the others in place", () => {
+    const allIds = ["client-a", "perso-1", "perso-2", "perso-3", "client-b", "client-c"]
+
+    const merged = mergeSubsetOrder(allIds, ["client-c", "client-a", "client-b"])
+
+    expect(merged).toEqual(["client-c", "perso-1", "perso-2", "perso-3", "client-a", "client-b"])
+  })
+
+  it("returns the new order as is when the whole list is reordered", () => {
+    expect(mergeSubsetOrder(["a", "b", "c"], ["c", "a", "b"])).toEqual(["c", "a", "b"])
   })
 })
 

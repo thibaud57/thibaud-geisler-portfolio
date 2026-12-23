@@ -1,5 +1,6 @@
 import type { ProjectType } from "@/generated/prisma/client"
 import type { ActivityReportId } from "@/lib/ids"
+import { keysOf } from "@/lib/keys-of"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
@@ -68,9 +69,11 @@ export function isHardcodedAssetKey(key: string): boolean {
 // Pièces de mission (bucket admin) : gardées par la route admin, hors `ASSET_FOLDERS` car le jeton
 // de la clé, et non un nom saisi, fait le fichier.
 export const MISSION_FOLDER = "freelance/missions"
+const CONTRACT_DOCUMENT_FOLDER = `${MISSION_FOLDER}/pieces` as const
+const ACTIVITY_REPORT_DOCUMENT_FOLDER = `${MISSION_FOLDER}/cra` as const
 
 export function contractDocumentKey(token: string, extension: MissionDocumentExtension): string {
-  return `${MISSION_FOLDER}/pieces/${token}.${extension}`
+  return `${CONTRACT_DOCUMENT_FOLDER}/${token}.${extension}`
 }
 
 export function activityReportDocumentKey(
@@ -78,7 +81,34 @@ export function activityReportDocumentKey(
   token: string,
   extension: MissionDocumentExtension,
 ): string {
-  return `${MISSION_FOLDER}/cra/${reportId}/${token}.${extension}`
+  return `${ACTIVITY_REPORT_DOCUMENT_FOLDER}/${reportId}/${token}.${extension}`
+}
+
+type RecordFolder = typeof CONTRACT_DOCUMENT_FOLDER | typeof ACTIVITY_REPORT_DOCUMENT_FOLDER
+
+interface FolderCaption {
+  readonly domain: string
+  readonly label: string
+}
+
+const FOLDER_CAPTIONS: Record<AssetFolder | RecordFolder, FolderCaption> = {
+  branding: { domain: "Portfolio", label: "Branding" },
+  "documents/cv": { domain: "Portfolio", label: "CV" },
+  "projets/client": { domain: "Portfolio", label: "Projets client" },
+  "projets/personal": { domain: "Portfolio", label: "Projets personnels" },
+  [COMPANY_LOGO_FOLDER]: { domain: "CRM", label: "Logos d'entreprise" },
+  [CONTRACT_DOCUMENT_FOLDER]: { domain: "Suivi mission", label: "Pièces contractuelles" },
+  [ACTIVITY_REPORT_DOCUMENT_FOLDER]: { domain: "Suivi mission", label: "Relevés de CRA" },
+}
+
+// Dépôt à la main : `ASSET_FOLDERS` seulement.
+export const STORED_FOLDERS = keysOf(FOLDER_CAPTIONS).map((folder) => ({
+  folder,
+  ...FOLDER_CAPTIONS[folder],
+}))
+
+export function storedFolderOf(key: string): (typeof STORED_FOLDERS)[number] | null {
+  return STORED_FOLDERS.find(({ folder }) => key.startsWith(`${folder}/`)) ?? null
 }
 
 // Seules les clés servies sans le cache d'un an s'écrasent : clés fixes (revalidées par ETag) et logos d'entreprise (jamais en cache).

@@ -69,8 +69,7 @@ export function useFacetedSearch<T, FacetKey extends string = string>({
         key: facet.key,
         label: facet.label,
         options: facet.options.map((option) => ({
-          value: option.value,
-          label: option.label,
+          ...option,
           count: counts.get(option.value) ?? 0,
         })),
       }

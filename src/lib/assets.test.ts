@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import { isHardcodedAssetKey } from "./asset-keys"
-import { assetKeyMatchesQuery, buildAssetUrl, buildCvUrl, FIXED_ASSETS } from "./assets"
+import {
+  assetKeyMatchesQuery,
+  buildAssetUrl,
+  buildCvUrl,
+  FIXED_ASSETS,
+  folderLabelOfAsset,
+  matchesAssetTile,
+} from "./assets"
 
 describe("buildAssetUrl", () => {
   it("serves a company logo through the public route despite its admin bucket", () => {
@@ -39,6 +46,39 @@ describe("assetKeyMatchesQuery", () => {
     const result = assetKeyMatchesQuery(key, "logo.png")
 
     expect(result).toBe(false)
+  })
+})
+
+describe("matchesAssetTile", () => {
+  const buildTile = () => ({
+    key: "freelance/missions/cra/report1/0b9e6f2a.png",
+    size: 10,
+    name: "2027-01_Acme_presence.png",
+    usedBy: ["CRA février 2027 · Acme"],
+  })
+
+  it.each([
+    ["its original file name", "acme_presence"],
+    ["its folder label", "relevés de cra"],
+    ["the record that uses it", "février 2027"],
+    ["text typed without accents", "releves"],
+    ["its storage path", "missions/cra"],
+  ])("finds a file by %s", (_case, query) => {
+    expect(matchesAssetTile(buildTile(), query)).toBe(true)
+  })
+
+  it("leaves out a file that shows none of the searched text", () => {
+    expect(matchesAssetTile(buildTile(), "globex")).toBe(false)
+  })
+})
+
+describe("folderLabelOfAsset", () => {
+  it("names a declared folder in plain words, and keeps the path of any other", () => {
+    const labels = ["projets/client/acme/cover.webp", "inconnu/dossier/fichier.png"].map(
+      folderLabelOfAsset,
+    )
+
+    expect(labels).toEqual(["Projets client", "inconnu/dossier"])
   })
 })
 

@@ -114,7 +114,7 @@ export default defineConfig({
 - Utiliser `process.env.DATABASE_URL!` plutôt que le helper `env('DATABASE_URL')` de `prisma/config` : ce dernier throw `PrismaConfigEnvError` au chargement du fichier config et casse `prisma generate` (issue #28590). `process.env.X!` est lu paresseusement
 - Les flags `--schema` et `--url` sont supprimés en v7
 - `datasource.url` retombe sur `""` quand `DATABASE_URL` est absente : `generate` n'en a pas besoin, mais un throw au chargement du config le casserait, et le stage `deps` du Dockerfile n'a pas cette variable
-- Aucune clé `migrations.seed` : le projet ne porte pas de seed (ADR-022), les données de développement viennent d'un dump
+- Aucune clé `migrations.seed` : ni le build ni la production ne lisent de seed (ADR-022), `prisma/seed.ts` se lance par `just db-seed`
 
 ---
 
@@ -210,17 +210,18 @@ type ProjectWithTags = Prisma.ProjectGetPayload<{
 
 ---
 
-## Données de développement par dump
+## Données de développement
 
 ### Description
 
-Le projet ne porte pas de seed : le contenu est saisi dans l'espace admin, et une base de développement se remplit en restaurant un dump des données réelles (ADR-022). Le dump exclut le schéma `auth`, dont les sessions et comptes OAuth n'ont de sens que sur l'instance qui les a émis.
+`prisma/seed.ts` remplit une base neuve de données fictives. Un dump ne sert qu'à sauvegarder une base locale. Il exclut le schéma `auth`, dont les sessions et comptes OAuth n'ont de sens que sur l'instance qui les a émis.
 
 ### Exemple
 
 ```bash
-just db-dump                                   # dumps/portfolio_dev-<horodatage>.dump
 just db-reset                                  # drop, recreate, migrate, sans données
+just db-seed                                   # données fictives, refuse une base qui porte déjà des projets
+just db-dump                                   # dumps/portfolio_dev-<horodatage>.dump
 just db-restore dumps/portfolio_dev-<...>.dump
 ```
 
@@ -236,7 +237,7 @@ pg_restore -U "$POSTGRES_USER" -d portfolio_dev --data-only --disable-triggers
 - `--disable-triggers` à la restauration : les contraintes de clé étrangère rejetteraient les lignes insérées avant leur parent, l'ordre du dump ne suivant pas le graphe des relations
 - `--exclude-schema=auth` : restaurer une session ou un compte OAuth d'une autre instance n'a aucun sens, le schéma `auth` se repeuple à la première connexion Google (compte, session), mais pas les clés d'API des agents, absentes du dump : elles se recréent depuis `/admin/cles-api`
 - Restaurer sur une base vidée par `just db-reset` : `--data-only` n'efface rien, restaurer par-dessus des données existantes viole les contraintes d'unicité
-- `dumps/` est ignoré par git : un dump porte des données réelles
+- `dumps/` est ignoré par git : un dump peut porter des données réelles
 
 ---
 

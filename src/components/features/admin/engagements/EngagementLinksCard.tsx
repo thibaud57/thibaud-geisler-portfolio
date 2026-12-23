@@ -1,9 +1,10 @@
-import { Building2, ClipboardList, Handshake } from "lucide-react"
+import { Building2, CalendarCheck, ClipboardList, Handshake } from "lucide-react"
 
 import { publicProjectLinks } from "@/components/features/admin/detail/public-project-links"
 import { RelatedLinksCard } from "@/components/features/admin/detail/RelatedLinksCard"
 import type { RelatedLink } from "@/lib/admin/related-links"
 import { toLinkMarker } from "@/lib/crm/link-marker"
+import { formatEuros } from "@/lib/currency"
 import { MISSION_LINK_LABEL } from "@/lib/missions/missions"
 import type { EngagementPageData } from "@/server/queries/engagements"
 
@@ -11,20 +12,31 @@ const countLabel = (count: number, one: string, many: string): string =>
   `${count} ${count > 1 ? many : one}`
 
 function linksOf(engagement: EngagementPageData): RelatedLink[] {
-  const { missionHref, missionCounts, projects, company, companyHref } = engagement
+  const { missionHref, missionTracking, projects, company, companyHref } = engagement
   return [
-    ...(missionHref && missionCounts
+    ...(missionHref && missionTracking
       ? [
           {
             id: "mission",
             href: missionHref,
             label: MISSION_LINK_LABEL,
             meta: [
-              countLabel(missionCounts.phases, "phase", "phases"),
-              countLabel(missionCounts.activityReports, "CRA", "CRA"),
-              countLabel(missionCounts.workstreams, "chantier", "chantiers"),
+              countLabel(missionTracking.counts.phases, "phase", "phases"),
+              countLabel(missionTracking.counts.workstreams, "chantier", "chantiers"),
             ].join(" · "),
             marker: toLinkMarker(ClipboardList),
+          },
+          {
+            id: "reports",
+            href: missionTracking.reportsHref,
+            label: "CRA",
+            meta: [
+              countLabel(missionTracking.counts.activityReports, "CRA", "CRA"),
+              ...(missionTracking.billed === null
+                ? []
+                : [`${formatEuros(missionTracking.billed)} facturés`]),
+            ].join(" · "),
+            marker: toLinkMarker(CalendarCheck),
           },
         ]
       : []),
