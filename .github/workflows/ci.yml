@@ -40,8 +40,7 @@ jobs:
               - '!**/*.md'
               - '!docs/**'
 
-  # Seul job à avoir besoin de PostgreSQL. À part de `quality` : en parallèle, l'attente d'une PR
-  # est celle du plus long des deux (306 s en un job, 184 s en deux, médianes du 2026-12-23)
+  # À part de `quality` pour tourner en parallèle
   tests:
     needs: changes
     if: needs.changes.outputs.source == 'true'
