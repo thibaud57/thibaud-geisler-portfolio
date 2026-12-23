@@ -28,6 +28,8 @@ import { GroupRow } from "@/components/features/admin/table/GroupRow"
 import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { OptionsPopover } from "@/components/features/admin/table/OptionsPopover"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
+import { arrangeSections, type Sections } from "@/components/features/admin/table/sections"
+import { TotalsFooter } from "@/components/features/admin/table/TotalsFooter"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import {
@@ -113,21 +115,35 @@ const REORDER_FAILURE_TOASTS: Record<ReorderFailureMessage, string> = {
 
 type SortDirection = "asc" | "desc"
 type SortState = { key: string; direction: SortDirection } | null
-type RenderItem<T, K extends string> =
-  { type: "row"; row: T } | { type: "group"; key: K; count: number }
+type RenderItem<T> =
+  { type: "row"; row: T } | { type: "group"; key: string; label: ReactNode; meta: ReactNode }
 
-interface Props<T, K extends string = string, FacetKey extends string = string> {
+// Les groupes d'affichage excluent l'ordre éditable, qui porte ses propres groupes.
+type GroupingProps<T, K extends string> =
+  | {
+      sections?: never
+      footer?: never
+      // Omis : pas de colonne #, pas de groupement ni de drag-and-drop ; l'ordre d'affichage est celui des lignes reçues.
+      orderValue?: (row: T) => number
+      groupBy?: GroupBy<T, K>
+    }
+  | {
+      sections?: Sections<T>
+      // Une cellule par `Column.key`, calculée sur toute la liste filtrée.
+      footer?: (filteredRows: readonly T[]) => Partial<Record<string, ReactNode>>
+      orderValue?: never
+      groupBy?: never
+    }
+
+interface BaseProps<T, K extends string, FacetKey extends string> {
   rows: readonly T[]
   columns: readonly Column<T>[]
   getRowId: (row: T) => string
-  // Omis : pas de colonne #, pas de groupement ni de drag-and-drop ; l'ordre d'affichage est celui des lignes reçues.
-  orderValue?: (row: T) => number
   empty: EmptyStateContent
   searchPlaceholder: string
   noun: string
   // Restreint aux options du sélecteur : une autre valeur laisserait son libellé vide.
   pageSize?: (typeof PAGE_SIZE_OPTIONS)[number]
-  groupBy?: GroupBy<T, K>
   facets?: readonly Facet<T, FacetKey>[]
   lockedFacets?: readonly FacetKey[]
   defaultFacetSelections?: Record<string, readonly string[]>
@@ -139,7 +155,12 @@ interface Props<T, K extends string = string, FacetKey extends string = string> 
   // (titre de projet, nom de tag, nom d'entreprise) pour que le tabIndex ajouté par onRowClick
   // porte une annonce lecteur d'écran, pas un arrêt muet.
   rowLabel?: (row: T) => string
+  // Libellé entier de la ligne ; `undefined` garde celui de `rowLabel`.
+  rowAriaLabel?: (row: T) => string | undefined
 }
+
+type Props<T, K extends string, FacetKey extends string> = BaseProps<T, K, FacetKey> &
+  GroupingProps<T, K>
 
 export function DataTable<T, K extends string = string, FacetKey extends string = string>({
   rows,
@@ -151,6 +172,8 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
   noun,
   pageSize = DEFAULT_PAGE_SIZE,
   groupBy,
+  sections,
+  footer,
   facets: allFacets,
   lockedFacets,
   defaultFacetSelections,
@@ -158,6 +181,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
   onReorderAll,
   onRowClick,
   rowLabel,
+  rowAriaLabel,
 }: Props<T, K, FacetKey>) {
   const hasOrderColumn = orderValue !== undefined
   const colSpanOffset = hasOrderColumn ? 1 : 0
@@ -336,23 +360,48 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     })
   }, [isOrderView, orderedRows, sort, facetFilteredRows, visibleColumns])
 
-  const { currentPage, pageCount, pageItems: paginatedRows } = paginateRows(sortedRows)
+  const sectioned = useMemo(
+    () => (sections ? arrangeSections(sortedRows, sections) : null),
+    [sections, sortedRows],
+  )
 
-  const renderItems = useMemo((): RenderItem<T, K>[] => {
+  const {
+    currentPage,
+    pageCount,
+    pageItems: paginatedRows,
+  } = paginateRows(sectioned?.rows ?? sortedRows)
+
+  const renderItems = useMemo((): RenderItem<T>[] => {
+    // L'en-tête se répète sur chaque page où son groupe a des lignes.
+    function withGroupRows<G extends string>(
+      keyOf: (row: T) => G,
+      headerOf: (key: G) => { label: ReactNode; meta: ReactNode },
+    ) {
+      return paginatedRows.flatMap((row, index): RenderItem<T>[] => {
+        const key = keyOf(row)
+        const previous = paginatedRows[index - 1]
+        if (previous !== undefined && keyOf(previous) === key) return [{ type: "row", row }]
+        return [
+          { type: "group", key, ...headerOf(key) },
+          { type: "row", row },
+        ]
+      })
+    }
+
+    if (sections) {
+      return withGroupRows(sections.key, (key) => ({
+        label: sections.label(key),
+        meta: sectioned?.metaByKey.get(key),
+      }))
+    }
     if (!isOrderView || !groupBy || !hasOrderColumn) {
       return paginatedRows.map((row) => ({ type: "row", row }))
     }
-    return paginatedRows.flatMap((row, index): RenderItem<T, K>[] => {
-      const key = groupBy.key(row)
-      const previous = paginatedRows[index - 1]
-      if (previous !== undefined && groupBy.key(previous) === key) return [{ type: "row", row }]
-      const count = rows.filter((candidate) => groupBy.key(candidate) === key).length
-      return [
-        { type: "group", key, count },
-        { type: "row", row },
-      ]
-    })
-  }, [isOrderView, groupBy, hasOrderColumn, paginatedRows, rows])
+    return withGroupRows(groupBy.key, (key) => ({
+      label: groupBy.label(key),
+      meta: rows.filter((candidate) => groupBy.key(candidate) === key).length,
+    }))
+  }, [sections, sectioned, isOrderView, groupBy, hasOrderColumn, paginatedRows, rows])
 
   function handleSort(key: string) {
     setSort((current) => {
@@ -503,7 +552,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
 
   // Un clic parasite après un drop (Firefox notamment) ne doit pas ouvrir le détail.
   function buildClickRowProps(row: T) {
-    const props = clickableRowProps(row, { onRowClick, rowLabel })
+    const props = clickableRowProps(row, { onRowClick, rowLabel, rowAriaLabel })
     const { onClick } = props
     if (!onClick) return props
     return {
@@ -513,6 +562,18 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
         onClick(event)
       },
     }
+  }
+
+  // Partagée avec le pied de totaux : même alignement, même bord et même collage que le corps.
+  function cellClassName(column: Column<T>, index: number) {
+    return cn(
+      column.align === "right" && "text-right",
+      index === 0 && !hasOrderColumn && "pl-4",
+      isPinnedStart(index) && [STICKY_BODY_CELL, STICKY_START],
+      index === visibleColumns.length - 1 && "pr-4",
+      column.rowActions && [STICKY_BODY_CELL, STICKY_END],
+      column.className,
+    )
   }
 
   function renderDataRow(row: T) {
@@ -544,14 +605,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
             key={column.key}
             {...{ [ROW_ACTIONS_ATTRIBUTE]: column.rowActions ? "" : undefined }}
             style={stickyStyle(index)}
-            className={cn(
-              column.align === "right" && "text-right",
-              index === 0 && !hasOrderColumn && "pl-4",
-              isPinnedStart(index) && [STICKY_BODY_CELL, STICKY_START],
-              index === visibleColumns.length - 1 && "pr-4",
-              column.rowActions && [STICKY_BODY_CELL, STICKY_END],
-              column.className,
-            )}
+            className={cellClassName(column, index)}
           >
             {column.cell(row) ?? <EmptyValue />}
           </TableCell>
@@ -670,8 +724,8 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
                     <GroupRow
                       key={`group-${item.key}`}
                       colSpan={visibleColumns.length + colSpanOffset}
-                      label={groupBy?.label(item.key)}
-                      meta={item.count}
+                      label={item.label}
+                      meta={item.meta}
                     />
                   ) : (
                     renderDataRow(item.row)
@@ -679,6 +733,16 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
                 )
               )}
             </TableBody>
+            {footer && facetFilteredRows.length > 0 ? (
+              <TotalsFooter
+                columns={visibleColumns.map((column, index) => ({
+                  key: column.key,
+                  className: cellClassName(column, index),
+                  style: stickyStyle(index),
+                }))}
+                totals={footer(facetFilteredRows)}
+              />
+            ) : null}
           </Table>
         </Card>
       </div>

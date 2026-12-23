@@ -104,6 +104,9 @@ export function viaLabel(o: {
   return viaLabelOf(viaCompanyOf(o)?.name ?? null)
 }
 
+export const phasePeriodLabel = ({ startDate, endDate }: PhasePeriod): string =>
+  `${formatDateOnly(startDate)} → ${formatDateOnly(endDate)}`
+
 export const viaLabelOf = (name: string | null): string | null =>
   name === null ? null : `via ${name}`
 

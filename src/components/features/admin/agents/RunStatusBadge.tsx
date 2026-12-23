@@ -5,7 +5,7 @@ import { TONE_TEXT_CLASS } from "@/lib/tone"
 
 import { RUN_STATUS_ICONS, RUN_STATUS_TONES } from "./run-status-display"
 
-/** Badge `secondary` neutre : seul le glyphe porte la couleur de l'état (docs/DESIGN.md § Icônes). */
+/** Badge `secondary` neutre : seul le glyphe porte la couleur de l'état (docs/DESIGN.md § Composants, Badges). */
 export function RunStatusBadge({ status }: { status: RunStatus }) {
   const Icon = RUN_STATUS_ICONS[status]
 

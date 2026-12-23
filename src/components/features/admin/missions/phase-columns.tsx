@@ -3,8 +3,7 @@ import { enumBadge } from "@/components/features/admin/display/badges"
 import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { formatEuros } from "@/lib/currency"
-import { formatDateOnly } from "@/lib/date-time"
-import { dayProgressLabel } from "@/lib/missions/mission-view"
+import { dayProgressLabel, phasePeriodLabel } from "@/lib/missions/mission-view"
 import {
   PHASE_FIELD_LABELS as LABELS,
   PHASE_STATUS_ICONS,
@@ -41,9 +40,7 @@ export function phaseColumns<T extends PhaseRow>() {
       header: LABELS.period,
       width: WIDTHS.period,
       cell: (phase) => (
-        <span className="text-muted-foreground tabular-nums">
-          {formatDateOnly(phase.startDate)} → {formatDateOnly(phase.endDate)}
-        </span>
+        <span className="text-muted-foreground tabular-nums">{phasePeriodLabel(phase)}</span>
       ),
     },
     dailyRate: {

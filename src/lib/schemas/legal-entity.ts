@@ -1,6 +1,11 @@
 import { z } from "zod"
 
-import { CAPITAL_CURRENCIES, LEGAL_FORMS, VAT_REGIMES } from "@/lib/crm/legal-entities"
+import {
+  CAPITAL_CURRENCIES,
+  LEGAL_FORMS,
+  VAT_REGIMES,
+  VAT_RETURN_FREQUENCIES,
+} from "@/lib/crm/legal-entities"
 import { optionalDateField, optionalTextField } from "@/lib/schemas/fields"
 import {
   emptyToNull,
@@ -50,6 +55,8 @@ export const legalEntityFields = {
   // Les champs de TVA appartiennent au Publisher, ils ne comptent jamais comme une valeur de l'entité.
   legalEntityVatLiableSince: optionalDateField.optional(),
   legalEntityVatRegime: nullableEnum(VAT_REGIMES, "Régime de TVA inconnu"),
+  legalEntityVatRegimeSince: optionalDateField.optional(),
+  legalEntityVatReturnFrequency: nullableEnum(VAT_RETURN_FREQUENCIES, "Périodicité inconnue"),
   legalEntityRcsCity: optionalText,
   legalEntityRcsNumber: optionalText,
   legalEntityPhone: optionalText,
@@ -124,5 +131,22 @@ export function refineLegalEntity(data: LegalEntityValues, ctx: z.RefinementCtx)
   }
   if (data.legalEntityVatLiableSince && data.legalEntityVatRegime && !data.legalEntityVatNumber) {
     issue("legalEntityVatNumber", "Le numéro de TVA est requis une fois assujetti")
+  }
+
+  if (data.legalEntityVatRegime === "REEL_NORMAL" && !data.legalEntityVatReturnFrequency) {
+    issue("legalEntityVatReturnFrequency", "Choisissez la périodicité des CA3")
+  }
+  if (data.legalEntityVatRegime !== "REEL_NORMAL" && data.legalEntityVatReturnFrequency) {
+    issue("legalEntityVatReturnFrequency", "La périodicité des CA3 ne vaut qu'au réel normal")
+  }
+  if (data.legalEntityVatRegimeSince && !data.legalEntityVatLiableSince) {
+    issue("legalEntityVatRegimeSince", "À laisser vide sans assujettissement")
+  }
+  if (
+    data.legalEntityVatLiableSince &&
+    data.legalEntityVatRegimeSince &&
+    data.legalEntityVatRegimeSince < data.legalEntityVatLiableSince
+  ) {
+    issue("legalEntityVatRegimeSince", "Le régime ne peut pas précéder l'assujettissement")
   }
 }

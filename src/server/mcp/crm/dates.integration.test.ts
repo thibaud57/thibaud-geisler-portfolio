@@ -51,6 +51,7 @@ async function seedDatedRecords() {
         registrationType: "RCS",
         publicEmail: "contact@example.com",
         vatLiableSince: new Date("2026-01-15T00:00:00Z"),
+        vatRegimeSince: new Date("2026-02-15T00:00:00Z"),
       },
     },
   })
@@ -191,6 +192,7 @@ const DATE_CASES: readonly DateCase[] = [
   companyFetch(["opportunitiesAsClient", 0, "startMonth"], "2026-11"),
   esnFetch(["opportunitiesAsIntermediary", 0, "startMonth"], "2026-11"),
   companyFetch(["legalEntity", "publisher", "vatLiableSince"], "2026-01-15"),
+  companyFetch(["legalEntity", "publisher", "vatRegimeSince"], "2026-02-15"),
   companyFetch(["opportunitiesAsClient", 0, "createdAt"], ISO_INSTANT),
   inQuery("company", () => ({ types: ["ESN_RECRUTEMENT"] }))("updatedAt", ISO_INSTANT),
   leadFetch(["metAt"], "2026-10-05"),
@@ -264,6 +266,7 @@ const DAY_KEYS = new Set([
   "lastContactAt",
   "lastInteractionAt",
   "vatLiableSince",
+  "vatRegimeSince",
   "closingFriday",
   "date",
 ])

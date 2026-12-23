@@ -1,4 +1,4 @@
-import { CircleAlert, ShieldBan } from "lucide-react"
+import { ShieldBan } from "lucide-react"
 import { Suspense } from "react"
 
 import { GoogleSignInButton } from "@/components/layout/admin/GoogleSignInButton"
@@ -14,15 +14,15 @@ async function LoginError({ searchParams }: Pick<PageProps<"/admin/login">, "sea
 
   if (!error) return null
 
-  const { Icon, message } =
-    error === "FORBIDDEN"
-      ? { Icon: ShieldBan, message: "Ce compte Google n'est pas autorisé à accéder à cet espace." }
-      : { Icon: CircleAlert, message: "La connexion a échoué. Réessayez." }
-
-  return (
+  return error === "FORBIDDEN" ? (
+    <Alert variant="destructive" icon={ShieldBan}>
+      <AlertDescription>
+        Ce compte Google n&apos;est pas autorisé à accéder à cet espace.
+      </AlertDescription>
+    </Alert>
+  ) : (
     <Alert variant="destructive">
-      <Icon aria-hidden />
-      <AlertDescription>{message}</AlertDescription>
+      <AlertDescription>La connexion a échoué. Réessayez.</AlertDescription>
     </Alert>
   )
 }

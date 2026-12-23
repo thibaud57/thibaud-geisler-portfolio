@@ -31,7 +31,10 @@ export type MissionPhaseWriteError =
   | { code: "activity_reports_outside_period" }
   | StaleError
 
-export type MissionPhaseError = MissionPhaseWriteError | { code: "has_activity_reports" }
+// Ce qui retient une phase : la clé étrangère `Restrict` de ses CRA et de ses factures.
+export type MissionPhaseHeldCode = "has_activity_reports" | "has_invoices"
+
+export type MissionPhaseDeleteError = { code: "not_found" } | { code: MissionPhaseHeldCode }
 
 interface CheckedPhase extends PhasePeriod {
   readonly contractorId: CompanyId
@@ -169,16 +172,17 @@ export async function updateMissionPhase(
 
 export async function deleteMissionPhase(
   id: MissionPhaseId,
-): Promise<
-  DomainResult<true, Extract<MissionPhaseError, { code: "not_found" | "has_activity_reports" }>>
-> {
+): Promise<DomainResult<true, MissionPhaseDeleteError>> {
   try {
     await prisma.missionPhase.delete({ where: { id } })
     return ok(true)
   } catch (err) {
     if (isPrismaError(err, "P2025")) return fail({ code: "not_found" })
-    // Seuls les CRA référencent une phase (`onDelete: Restrict`) : la clé étrangère tranche aussi face à un CRA en cours de création.
-    if (isPrismaError(err, "P2003")) return fail({ code: "has_activity_reports" })
+    // CRA et factures référencent une phase (`onDelete: Restrict`). La contrainte nommée suit l'ordre des triggers : les factures se comptent, et priment.
+    if (isPrismaError(err, "P2003")) {
+      const invoices = await prisma.invoice.count({ where: { phaseId: id } })
+      return fail({ code: invoices > 0 ? "has_invoices" : "has_activity_reports" })
+    }
     throw err
   }
 }

@@ -1,7 +1,7 @@
 "use client"
 
 import { useId } from "react"
-import { Copy, TriangleAlert } from "lucide-react"
+import { Copy } from "lucide-react"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -71,8 +71,7 @@ export function ApiKeyCreatedView({ name, value, onDone }: Props) {
             Le client MCP l&apos;envoie en en-tête Authorization: Bearer.
           </p>
         </div>
-        <Alert>
-          <TriangleAlert aria-hidden />
+        <Alert variant="warning">
           <AlertTitle>Affichée une seule fois</AlertTitle>
           <AlertDescription>
             Perdue, elle ne se récupère pas : supprimez-la et créez-en une autre.

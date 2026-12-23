@@ -131,6 +131,18 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Facturation livrée, Déclarations alignées (envoyé le 2026-12-23)** : système et maquette, à la demande du
+  propriétaire, avec le code de `domaine-freelance-comptabilite/02` et le spec 04 corrigé.
+  - **Système** : ton `warning` d'`Alert`, chaque ton portant son glyphe ; `sections`, `footer` et `rowAriaLabel` de
+    `DataTable`, `icon` de `FactCard` ne sont plus en avance sur le code.
+  - **Maquette** : Facturation (colonnes Facture et Client, largeurs de l'app, formulaire et vue détail, avis des numéros
+    manquants), page Mission (phases, colonne Factures) et onglet CRA (colonne Facture), card des taux de la société,
+    Déclarations (type de TVA sous la période, montants à reporter dans la vue détail, formulaires, « Nouvel acompte ») ;
+    détail dans son `github.md`. Reste à l'ancien dessin : la ligne de groupe d'Investissement.
+  - **Contrôle** : `_ds_src/` recompilé à l'identique avant la modification, seul le bloc d'`Alert` change ensuite ;
+    écrans et modales ouverts à 1440, 1280 et 390 px sans débordement de page ; fichiers relus en ligne identiques à la
+    copie locale.
+
 - **Assets lisibles et filtre par domaine (envoyé le 2026-12-22)** : système et maquette réalignés sur le code
   (branche `fix/acces-cra-historique`).
   - **Système** : `singleRow` sur `BadgeList` (badge tronqué sous `TruncateTooltip`), `section` sur une option
@@ -164,6 +176,19 @@ propriétaire le demande ; chaque ligne part une fois faite.
     défilant dans leur colonne, plus de poignée de colonne.
   - **Contrôle** : largeurs mesurées de 390 à 1920 px, aucun débordement dès 1280 px ; fichiers relus en ligne
     identiques à la copie locale.
+
+- **Écrans comptables (envoyé le 2026-12-22)** : système et maquette, à la demande du propriétaire, sur
+  les arbitrages de `docs/DESIGN.md` et les specs 02 et 04 de `domaine-freelance-comptabilite`.
+  - **Système** (version 44) : `DataTable` gagne `footer` (pied de totaux sur la liste filtrée) et
+    `rowAriaLabel`, au contrat de la spec 02 ; bloc du bundle recompilé.
+  - **Maquette** (version 33) : Facturation et Déclarations sur `DataTable` à `sections` et `footer`,
+    indicateurs en `FactCard`, statut des déclarations à glyphe teinté, factures liées en `BadgeList`,
+    ni colonne ni switch ACRE ; glyphe `file-plus` ajouté, `_ds_src/` recompilé. Restent à l'ancien
+    dessin : les autres champs des formulaires de facture et de déclaration, les lignes « Franchise en
+    base » de la TVA, la ligne de groupe d'Investissement.
+  - **Contrôle** : écrans capturés avant et après à 1440 et 390 px, sans erreur console ; Tags et
+    Audits identiques au pixel.
+  - **Envoi** : fichiers relus en ligne identiques à la copie locale.
 
 - **Écrans de Dev et listes communes (envoyé le 2026-12-22)** : système et maquette, à la demande du
   propriétaire, avant les specs de la Feature 9 du `docs/BRAINSTORM.md`.

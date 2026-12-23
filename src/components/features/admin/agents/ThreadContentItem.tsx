@@ -24,6 +24,7 @@ import {
   type ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
+import { accountingRecordHref, isAccountingEntity } from "@/lib/comptabilite/record-links"
 import { progressSummaryOf } from "@/lib/dev/run-progress"
 import type { IconComponent } from "@/lib/icons"
 import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
@@ -148,6 +149,7 @@ function SmoothedText({ markdown }: { markdown: string }) {
 
 const entityHref = (entity: string, id: string): Route | null => {
   if (isMissionEntity(entity)) return missionRecordPath(entity, id)
+  if (isAccountingEntity(entity)) return accountingRecordHref(entity, id)
   switch (entity) {
     case "company":
       return detailHref(ADMIN_COMPANIES_PATH, id)

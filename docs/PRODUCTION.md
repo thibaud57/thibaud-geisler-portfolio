@@ -17,7 +17,7 @@ technologies: ["Next.js", "TypeScript", "PostgreSQL", "Prisma", "Docker", "Dokpl
 - `MINOR` : nouvelle fonctionnalité rétrocompatible (nouvelle page, nouvelle section)
 - `PATCH` : correction de bug ou ajustement mineur
 
-> **Régime `2.x` actif depuis le 25 septembre 2026** (`v2.0.0`, back-office single-user et base multi-schéma, cf. [CHANGELOG.md](../CHANGELOG.md)) : une rupture de l'interface publique du site ou du schéma de base de données impose un MAJOR. Les bumps sont calculés par release-please depuis les commits Conventional (`feat:` → MINOR, `fix:` → PATCH, `feat!:` ou `BREAKING CHANGE` → MAJOR) ; la version courante vit dans le CHANGELOG, jamais dans cette prose.
+> **Régime `2.x` actif depuis le 25 septembre 2026** (`v2.0.0`, back-office single-user et base multi-schéma, cf. [CHANGELOG.md](../CHANGELOG.md)) : une rupture de l'interface publique du site ou du schéma de base de données impose un MAJOR. Les bumps sont calculés par release-please depuis les commits Conventional (`feat:` → MINOR, `fix:` → PATCH, `feat!:` → MAJOR) ; la version courante vit dans le CHANGELOG, jamais dans cette prose.
 
 ## Workflow Release
 
@@ -36,19 +36,19 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 |-------|--------|---------------|-------------|
 | Développement | `<type>/<slug>` | Local | - |
 | Intégration | `develop` | Local | Merge `<type>/<slug>` → develop |
-| Mise en production | `main` | Production (Dokploy) | Merge develop → main (epic terminé) |
+| Intégration prod | `main` | Aucun déploiement | Merge develop → main (epic terminé) |
 | PR release (CHANGELOG + bump version) | `release-please--branches--main--*` | - | Auto à chaque merge sur `main` (release-please) |
-| Tag release | - | - | Auto au merge de la PR release-please |
-| Resync develop | `develop` | Local | Après tag, depuis `develop` : `git pull origin main` puis `git push origin develop` |
+| Tag release + **mise en production** | - | Production (Dokploy) | Merge de la PR release-please → tag |
+| Resync develop | `develop` | - | Merge de `main` par l'API GitHub, après le tag ou une promotion sans release |
 
 ### Flux Hotfix (bug critique prod)
 
 | Étape | Branch | Environnement | Déclencheur |
 |-------|--------|---------------|-------------|
 | Fix | `hotfix/<slug>` depuis `main` | Local | - |
-| Mise en production | `main` | Production (Dokploy) | Merge `hotfix/<slug>` → main (PR titrée `fix:`) |
-| Tag release | - | - | Auto au merge de la PR release-please |
-| Resync develop | `develop` | Local | Après tag, depuis `develop` : `git pull origin main` puis `git push origin develop` |
+| Intégration prod | `main` | Aucun déploiement | Merge `hotfix/<slug>` → main (PR titrée `fix:`) |
+| Tag release + **mise en production** | - | Production (Dokploy) | Merge de la PR release-please (PATCH) → tag |
+| Resync develop | `develop` | - | Merge de `main` par l'API GitHub, après le tag |
 
 ## Convention Commits
 
@@ -57,7 +57,7 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 | Type | Usage | release-please |
 |------|-------|----------------|
 | `feat` | Nouvelle fonctionnalité (`feat(projets): add case study page`) | **MINOR bump** |
-| `feat!` | Breaking change ou refonte majeure (footer `BREAKING CHANGE:` accepté aussi) | **MAJOR bump** |
+| `feat!` | Breaking change ou refonte majeure, marqué par `!` (un footer `BREAKING CHANGE:` se perd au squash) | **MAJOR bump** |
 | `fix` | Correction de bug (`fix(contact): handle SMTP timeout`) | **PATCH bump** |
 | `docs` | Documentation uniquement | skip |
 | `refactor` | Refactoring sans changement fonctionnel | skip |
@@ -65,9 +65,7 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 | `chore` | Maintenance, dépendances, configuration Docker/Dokploy | skip |
 | `ci` | Workflows GitHub Actions | skip |
 
-> **PR vers `main`** (promotion `develop → main` ou hotfix) : le squash-merge crée 1 commit sur `main` dont le titre est le **titre de la PR**. Titre obligatoirement `feat:` / `fix:` / `feat!:` sinon release-please skip → pas de PR de release → pas de tag → pas de deploy. Dépôt en squash seul, commit = titre de la PR, corps vide. Forcer une version : `gh pr merge <n> --squash --body "Release-As: X.Y.Z"`.
-
-> **Suppression de branche** : `delete_branch_on_merge` est désactivé, GitHub supprimerait `develop` au merge de la promotion. Une PR de travail se merge avec `--delete-branch`, jamais la promotion `develop → main`.
+> **PR vers `main`** : dépôt en squash seul, commit = titre de la PR, corps vide. Promotion `develop → main` : la description de la PR est le bloc `BEGIN_COMMIT_OVERRIDE` / `END_COMMIT_OVERRIDE`, une ligne `<titre> (#<numéro>)` par PR mergée dans `develop` depuis la promotion précédente, release-please calcule version et CHANGELOG sur ces lignes, pas sur le titre de la promotion. Hotfix : sur le titre de la PR, `fix:`. Sans `feat`, `fix` ni breaking change : pas de PR de release → pas de tag → pas de deploy. Forcer une version : `Release-As: X.Y.Z` en dernière ligne du bloc après une ligne vide (promotion), `gh pr merge <n> --squash --body "Release-As: X.Y.Z"` (hotfix).
 
 ## Checklist Release
 
@@ -76,22 +74,22 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 - [ ] Build sans erreurs TypeScript
 - [ ] `just audit` lu, même s'il ne bloque pas (§ Dépendances)
 
-> ℹ️ Le job `quality` est **sauté** sur un diff purement documentaire (`**/*.md`, `docs/**`) et sur la PR de release : le check `ci` passe quand même, rien n'a été exécuté, c'est normal. Le code a été testé par la PR qui l'a amené, la promotion `develop → main` comprise.
+> ℹ️ Les jobs `tests` et `quality` sont **sautés** sur un diff purement documentaire (`**/*.md`, `docs/**`) et sur la PR de release : le check `ci` passe quand même, rien n'a été exécuté, c'est normal. Le code a été testé par la PR qui l'a amené, la promotion `develop → main` comprise.
 
 **Manuel :**
-Dans l'ordre où ils s'exécutent, la création de la release déclenchant le déploiement :
+Dans l'ordre où ils s'exécutent, le tag de release déclenchant le déploiement :
 
 - [ ] Variables d'environnement à jour dans l'Environment du Compose Dokploy, `NEXT_PUBLIC_*` et secret de build compris : le build les lit
 - [ ] Si la release embarque une migration qui déplace ou transforme des données existantes : dernière sauvegarde réussie et datée du jour dans Dokploy (Database `portfolio-db` → Backups), le rollback du code ne défaisant pas une migration (§ Rollback)
 - [ ] Merge vers `main` validé (develop → main fin d'epic, ou `hotfix/<slug>` → main pour bug critique)
-- [ ] PR release-please mergée → release et tag `vX.Y.Z` auto-créés → job `deploy` de `release-please.yml` déclenché
+- [ ] PR release-please mergée → release et tag `vX.Y.Z` auto-créés → déploiement lancé par Dokploy
 - [ ] Déploiement confirmé (Compose `Portfolio-app` → Deployments → statut ✅, logs de build sans erreur)
 - [ ] Migrations Prisma appliquées, à vérifier dans les logs au démarrage du container
-- [ ] Smoke test : accueil, `/projets`, formulaire contact, `POST /api/mcp/crm`, `POST /api/mcp/portfolio`, `POST /api/mcp/missions` et `POST /api/mcp/dev` sans clé → `401`
-- [ ] Smoke test MCP authentifié, sans écriture, avec la clé d'API du poste (jamais écrite dans une commande) : `tools/list`, `crm_query` et `crm_fetch` sur chaque entité, `portfolio_query` sur `tag` et `project`, `portfolio_fetch` d'un projet publié (client et tags dans l'ordre), `missions_query` sur `phase` d'une mission puis `missions_fetch` d'une mission, `dev_query` sur `dev-project` puis `dev_fetch` d'un projet dès qu'il en existe un, refus sans écriture, ce contrôle servant aussi à vérifier une clé neuve avant de la poser, `keyId` de la clé dans les `mcp:request` des logs (§ Logging), `curl -T <fichier>` vers `PUT /api/mcp/uploads/<jeton inconnu>` → `404` (route de dépôt joignable, rien écrit ; derrière le reverse proxy, un PUT sans corps répond aussi `404`). Détail : recette `verify`
+- [ ] Smoke test : accueil, `/projets`, formulaire contact, `POST /api/mcp/crm`, `POST /api/mcp/portfolio`, `POST /api/mcp/missions`, `POST /api/mcp/comptabilite` et `POST /api/mcp/dev` sans clé → `401`
+- [ ] Smoke test MCP authentifié, sans écriture, avec la clé d'API du poste (jamais écrite dans une commande) : `tools/list`, `crm_query` et `crm_fetch` sur chaque entité, `portfolio_query` sur `tag` et `project`, `portfolio_fetch` d'un projet publié (client et tags dans l'ordre), `missions_query` sur `phase` d'une mission puis `missions_fetch` d'une mission, `comptabilite_query` puis `comptabilite_fetch` d'une fiche s'il en rend une, `dev_query` sur `dev-project` puis `dev_fetch` d'un projet dès qu'il en existe un, refus sans écriture, ce contrôle servant aussi à vérifier une clé neuve avant de la poser, `keyId` de la clé dans les `mcp:request` des logs (§ Logging), `curl -T <fichier>` vers `PUT /api/mcp/uploads/<jeton inconnu>` → `404` (route de dépôt joignable, rien écrit ; derrière le reverse proxy, un PUT sans corps répond aussi `404`). Détail : recette `verify`
 - [ ] Security headers vérifiés si `next.config.ts` a changé (`curl -I https://thibaud-geisler.com/fr`)
 
-> **Politique de tagging** : les tags sont générés par release-please au merge de la PR de release sur `main` (fin d'epic ou hotfix critique) ; les merges `<type>/<slug> → develop` ne déclenchent rien. **La release précède la validation prod** : sa création déclenche le déploiement, rien n'est en ligne avant. Le tag atteste donc qu'une version est *mise* en production, pas qu'elle y est *validée*. Smoke test rouge → `hotfix/<slug>` → `main` → nouveau tag, jamais de suppression du tag fautif : elle fausserait le CHANGELOG sans rien redéployer.
+> **Politique de tagging** : les tags sont générés par release-please au merge de la PR de release sur `main` (fin d'epic ou hotfix critique) ; les merges `<type>/<slug> → develop` ne déclenchent rien. **La release précède la validation prod** : son tag déclenche le déploiement, rien n'est en ligne avant. Le tag atteste donc qu'une version est *mise* en production, pas qu'elle y est *validée*. Smoke test rouge → `hotfix/<slug>` → `main` → nouveau tag, jamais de suppression du tag fautif : elle fausserait le CHANGELOG sans rien redéployer.
 
 ---
 
@@ -102,7 +100,7 @@ Dans l'ordre où ils s'exécutent, la création de la release déclenchant le d�
 | Env | URL | Branch | Auto-deploy |
 |-----|-----|--------|-------------|
 | development | `http://localhost:3000` (`just dev`) | - | Non |
-| production | `https://thibaud-geisler.com` | `main` (tag `v*` créé par release-please) | Oui (GHA → API Dokploy deploy → build sur le VPS) |
+| production | `https://thibaud-geisler.com` | `main` (tag `v*` créé par release-please) | Oui (au tag : Dokploy → build sur le VPS) |
 
 ### Accès Dashboard Dokploy
 
@@ -117,7 +115,9 @@ Dans l'ordre où ils s'exécutent, la création de la release déclenchant le d�
 
 > **Validation runtime** : toutes les vars typées et validées via `src/env.ts` (`@t3-oss/env-nextjs` + Zod), server vs client séparés. Bypass par `SKIP_ENV_VALIDATION` pour le build CI/Docker et les tests Vitest : **toute valeur non vide suffit**, la variable n'est pas comparée à `true`.
 
-> ⚠️ **Une variable requise manquante ne fait pas tomber le container** (constaté le 2026-09-25) : les migrations s'appliquent, puis chaque requête répond 500, `/api/health` compris, et le domaine passe en 404. Correctif : poser la variable, puis Redeploy.
+> ⚠️ **Une variable requise manquante ne fait pas tomber le container** (constaté le 2026-09-25) : les migrations s'appliquent, puis chaque requête répond 500, `/api/health` compris, et le domaine passe en 404. Correctif : poser la variable, puis Rebuild.
+
+> ⚠️ **Une variable de build absente de l'Environment arrive vide au build**, sans erreur : le log du déploiement ne porte qu'un avertissement « variable is not set ».
 
 > **Une variable ne se configure pas** : `NEXT_PUBLIC_BUILD_YEAR` est injectée au build par `next.config.ts`, calculée automatiquement, jamais posée dans l'Environment Dokploy.
 
@@ -197,9 +197,7 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 - ✅ **Les secrets vivent dans l'Environment du Compose Dokploy**, jamais dans le dépôt
 - ✅ **Toute variable ajoutée est documentée ici** et déclarée dans `src/env.ts`, sinon l'app répond 500 à chaque requête
-- ✅ **Toute variable serveur est listée dans `environment:` de `compose.yaml`** : le service ne charge pas l'onglet Environment entier (pas d'`env_file`), une variable saisie dans Dokploy sans y figurer n'atteint jamais le container
 - ✅ **`NEXT_PUBLIC_` uniquement pour ce qui est exposé au navigateur**, et à déclarer en `build.args` de `compose.yaml` puisque la valeur est inlinée au build
-- ✅ **`SENTRY_AUTH_TOKEN` reste un secret de build** : déclaré dans `secrets:` de `compose.yaml` et monté par BuildKit, jamais dans `environment:` ni en `ARG`
 
 ### Anti-Patterns
 
@@ -214,25 +212,22 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 | Trigger | Étapes | Cible |
 |---------|--------|-------|
-| PR vers `main` ou `develop` (la promotion `develop → main` teste l'état combiné de `develop`) | lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, tests, build (avec cache `.next/cache`, clé sur le lockfile et les sources), `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule et sur la PR de release (versions seules), `ci` agrégé (workflow `ci.yml`) | - |
+| PR vers `main` ou `develop` (la promotion `develop → main` teste l'état combiné de `develop`) | deux jobs en parallèle : `tests` (avec PostgreSQL) ; `quality`, soit lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, build (avec cache `.next/cache`, clé sur le lockfile et les sources) et `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule et sur la PR de release (versions seules), `ci` agrégé (workflow `ci.yml`) | - |
 | Push sur `main` | job `caches` : réinstalle les dépendances pour écrire les caches que lisent les PR, sans rien tester (le code a passé la CI de sa PR) | - |
 | Merge sur `main` | release-please ouvre/maj la PR de release (CHANGELOG + bump) | - |
 | Merge de la PR release-please | release-please crée le tag `vX.Y.Z` et la release (GitHub App de release) | - |
-| Même run, une fois la release créée | trigger Dokploy deploy (job `deploy` de `release-please.yml`), puis release Sentry (job `sentry-release`) | Production |
+| Tag `vX.Y.Z` posé | Dokploy builde et déploie, hors GitHub Actions | Production |
+| Même run, une fois la release créée | release Sentry (job `sentry-release`) | Production |
 
-> Dokploy builde l'image sur le VPS depuis `main`, sans registre : GitHub Actions ne construit ni ne publie rien. Le déploiement est strictement piloté par les releases release-please, jamais par un merge direct sur `main` : l'Autodeploy du Compose reste coupé, l'appel API du job `deploy` est le seul déclencheur.
-
-> ⚠️ **release-please s'authentifie par le token de la GitHub App `thibaud57-release`**, jamais par `GITHUB_TOKEN` : la CI de la PR de release tourne sans approbation.
+> Dokploy builde l'image sur le VPS depuis `main`, sans registre : GitHub Actions ne construit ni ne publie rien. Le déploiement est strictement piloté par les releases release-please, jamais par un merge direct sur `main`.
 
 ## Étapes de Déploiement (Automatiques)
 
-**Côté GHA (job `deploy` de `release-please.yml`)** : release créée → curl POST `api/compose.deploy` Dokploy avec retry 3×. Aucune image n'est buildée ni publiée par GitHub.
-
-**Côté Dokploy** : clone de `main`, dont HEAD est le commit de la release tant qu'aucun autre merge n'atterrit sur `main` avant le clone → build de l'image `thibaud-geisler-portfolio` sur le VPS d'après `compose.yaml` (`build:`, `NEXT_PUBLIC_*` en `build.args` et `SENTRY_AUTH_TOKEN` en secret de build, lus dans l'Environment du Compose) → recreate du container → CMD `prisma migrate deploy && exec node server.js`. Le `exec` fait de Node le destinataire du `SIGTERM` de l'arrêt du container : il s'arrête en moins d'une seconde au lieu d'être tué au bout de 10 s. Le build ne touche aucune base : le site public ne cuit pas de contenu au prerender ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)).
+**Côté Dokploy** : au tag, clone de la tête de `main` → build de l'image `thibaud-geisler-portfolio` sur le VPS d'après `compose.yaml` (`build:`, `NEXT_PUBLIC_*` en `build.args` et `SENTRY_AUTH_TOKEN` en secret de build, lus dans l'Environment du Compose) → recreate du container → CMD `prisma migrate deploy && exec node server.js`. Le `exec` fait de Node le destinataire du `SIGTERM` de l'arrêt du container : il s'arrête en moins d'une seconde au lieu d'être tué au bout de 10 s. Le build ne touche aucune base : le site public ne cuit pas de contenu au prerender ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)).
 
 > ⚠️ **Le build prend CPU et RAM du VPS partagé, sans plafond mémoire** : le service qui tourne et les autres services de la machine en subissent la pression. Coût mesuré le 2026-12-03 (relevé SSH, 4 vCPU, 7,9 Go) sur un build partiel de 4 min 40, coupé avant `next build` : CPU en pic à 99 %, RAM disponible minimale 1,4 Go contre 3,3 Go au repos. Le build complet n'a pas encore été mesuré.
 
-> ⚠️ **Le déploiement coupe brièvement le service, en `404`** : un Compose recrée le container, il n'y a pas de rolling update, et Traefik ne route que vers un container `healthy` ([knowledges/dokploy.md](knowledges/dokploy.md#traefik-et-lets-encrypt)). Le temps du `prisma migrate deploy` puis du démarrage Next, le domaine répond `404` : c'est une protection, pas une panne (moins de 10 s mesurées au redeploy du 2026-09-21, sans migration). Une migration lourde (`ALTER TABLE` sur table volumineuse) allonge d'autant la fenêtre : dans ce cas, l'appliquer manuellement avant le déploiement.
+> ⚠️ **Le déploiement coupe brièvement le service, en `404`** : un Compose recrée le container, il n'y a pas de rolling update et Traefik ne route que vers un container `healthy`. Le temps du `prisma migrate deploy` puis du démarrage Next, le domaine répond `404` : c'est une protection, pas une panne (moins de 10 s mesurées au redeploy du 2026-09-21, sans migration). Une migration lourde (`ALTER TABLE` sur table volumineuse) allonge d'autant la fenêtre : dans ce cas, l'appliquer manuellement avant le déploiement.
 
 > ℹ️ **Healthcheck** : `compose.yaml` interroge `/api/health` toutes les 30 s, et toutes les 5 s (défaut Docker) pendant le `start_period` de 60 s qui couvre les migrations. Il conditionne le routage Traefik et rend l'état du container observable : `docker ps` le montre `unhealthy`, et c'est ce que sonde le monitoring externe (§ Observabilité).
 
@@ -240,7 +235,7 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 > ⚠️ **`/api/health` est un contrôle de vie, pas de disponibilité** : la route retourne `{ status: 'ok' }` sans interroger la base, exécutée à chaque requête par `await connection()` (sans lui, `cacheComponents` la prérendait au build et le healthcheck lisait un fichier figé). Postgres injoignable pendant que le process Node tient, et le container reste `healthy`, la sonde externe ne voit rien. Une panne BDD se détecte donc dans les logs (§ Incident Response), jamais par le healthcheck. L'y ajouter un `SELECT 1` reviendrait à faire redémarrer l'app à chaque hoquet réseau de la base : c'est un arbitrage, pas un oubli.
 
-> ℹ️ **Provider Dokploy** : Provider `GitHub`, branche `main`, Autodeploy coupé. Sans cela, chaque merge sur `main` lancerait un build sur le VPS, hors release.
+> ℹ️ **Provider Dokploy** : Provider `GitHub`, branche `main`, Autodeploy activé, Trigger Type « tag » : la GitHub App de Dokploy reçoit le tag de release.
 
 ## Rollback
 
@@ -248,13 +243,13 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 **Procédure** : Dokploy ne build que HEAD de `main` et, sans registre, l'onglet Deployments ne rejoue aucun déploiement passé. Le retour arrière est donc un roll-*forward* :
 1. Identifier le dernier tag sain (`gh release list`, ou [CHANGELOG.md](../CHANGELOG.md))
-2. `git revert` des commits fautifs sur `hotfix/<slug>` depuis `main` → PR titrée `fix:` vers `main` → merge de la PR release-please → nouveau tag `PATCH` → le job `deploy` déclenche le build et le redeploy
+2. `git revert` des commits fautifs sur `hotfix/<slug>` depuis `main` → PR titrée `fix:` vers `main` → merge de la PR release-please → nouveau tag `PATCH`, qui déclenche le déploiement
 3. Vérifier le statut dans Dokploy → Compose `Portfolio-app` → onglet Deployments, puis smoke test
 4. Corriger la cause à la racine sur `<type>/<slug>`, puis release normale. Jamais de suppression du tag fautif, jamais de commit direct sur `main`
 
-> ℹ️ **« Deploy » dans Dokploy** (`dokploy compose deploy --composeId <id>`) reclone `main` puis builde : geste de reprise quand le `curl` du job `deploy` a échoué, ou après un build tombé pour une cause externe (registre npm injoignable, variable de build absente).
+> ℹ️ **« Deploy » dans Dokploy** (`dokploy compose deploy --composeId <id>`) reclone `main` puis builde : geste de reprise quand aucun déploiement n'est parti au tag.
 
-> ⚠️ **« Rebuild » (`compose.redeploy` de l'API) ne reclone pas** : il reconstruit le code du déploiement précédent, `compose.yaml` compris. Il ne sert qu'à relancer le container sur la même version, jamais à livrer un merge (constaté le 2026-12-04).
+> ⚠️ **« Rebuild » (`compose.redeploy` de l'API) ne reclone pas** : il reconstruit le code déjà cloné, `compose.yaml` compris. Il rejoue un build tombé pour une cause externe (registre npm injoignable, variable de build absente) ou relance la même version, jamais il ne livre un merge (constaté le 2026-12-04).
 
 > ⚠️ **Attention BDD** : le rollback du code ne défait pas les migrations Prisma déjà appliquées. Si la migration contenait un changement destructeur (`DROP COLUMN`, etc.), restaurer la BDD depuis le dernier backup (voir § Backup & Recovery) avant ou après le rollback.
 
@@ -329,9 +324,8 @@ Items effectués une fois, après le premier déploiement validé : ils exigeaie
 | Next.js, Prisma (major) | Sur release majeure | PR dédiée, jamais groupée : suivre le guide de migration → build de l'image → smoke test prod | Dev |
 | Image Docker Node | Au fil des PRs Dependabot | Le `FROM` du `Dockerfile` est surveillé par l'écosystème `docker` de Dependabot → pris en compte au prochain build de release par Dokploy. `devEngines.runtime` n'est pas monté par Dependabot (dependabot-core#13722) : monter les deux ensemble à la main | Dev |
 | Contrat OpenAPI d'`agent-os` | À chaque PR de contrat d'`agent-os` | Rafraîchir la copie hors ligne selon [VERSIONS.md](VERSIONS.md) (ligne agent-os), relire le diff de `src/server/agent-os/openapi.json`, puis PR dans ce dépôt. Les types sont régénérés au `postinstall` et dans l'image. Un nouveau type de run (ex. jobs de mission) se déploie dans `agent-os` avant l'app, qui sinon reçoit un `422` au lancement | Dev |
-| Image Docker Postgres | Trimestrielle | **Production** : image de la Database Dokploy, déclarée dans Dokploy et non dans le dépôt, donc hors de portée de Dependabot : changer `dockerImage` sur la Database → redeploy. **Dev local et CI** : `postgres:18-alpine`, déclarée dans `compose.override.yaml` et `ci.yml`, versionnée dans le dépôt (cf. [VERSIONS.md § PostgreSQL](VERSIONS.md)) | Dev |
+| Image Docker Postgres | Trimestrielle | **Production** : image de la Database Dokploy, déclarée dans Dokploy et non dans le dépôt, donc hors de portée de Dependabot : changer `dockerImage` sur la Database → Deploy. **Dev local et CI** : `postgres:18-alpine`, déclarée dans `compose.override.yaml` et `ci.yml`, versionnée dans le dépôt (cf. [VERSIONS.md § PostgreSQL](VERSIONS.md)) | Dev |
 
-> ✅ **Toujours vérifier le build et les tests avant de merger une mise à jour de dépendances**
 > ❌ **Ne jamais mettre à jour Next.js et Prisma simultanément** : isoler les mises à jour critiques
 
 ## Plateforme d'hébergement
@@ -342,7 +336,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 |-----------|---------------------|--------------------|
 | Docker Engine | builde l'image de l'app et exécute les conteneurs de l'app et de la Database | SSH, `docker version --format '{{.Server.Version}}'` |
 | Docker Compose | builde et lance le Compose `Portfolio-app` | SSH, `docker compose version --short` |
-| Dokploy | builde et redéploie le Compose à l'appel du job `deploy` de `release-please.yml`, porte la Database et ses backups | UI Dokploy |
+| Dokploy | builde et déploie le Compose au tag de release, porte la Database et ses backups | UI Dokploy |
 | Traefik (embarqué par Dokploy) | TLS et routage du domaine | SSH, `docker ps --filter name=traefik --format '{{.Image}}'` |
 | Cloudflare R2 | assets et sauvegardes | managed service, sans version |
 
@@ -350,8 +344,6 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 
 **Pièges de montée**, à lire avant d'y toucher :
 
-- **Dokploy** : depuis la v0.26 les rollbacks sont registry-based, sans objet ici faute de registre : le retour arrière est un roll-forward (cf. § Rollback). L'auto-update par l'UI est parfois défaillant, préférer le script d'update officiel.
-- **Traefik** : Dokploy ne monte jamais son image, mais peut recréer le container sur une version plus ancienne lors de ses propres mises à jour. Relever l'image après chaque montée de Dokploy ([knowledges/dokploy.md](knowledges/dokploy.md#traefik-et-lets-encrypt)).
 - **Docker Engine 29** : API minimale v1.44, un client antérieur à la v25 ne parle plus au daemon. `ulimit nofile` par défaut tombé de 1048576 à 1024, sans avertissement : `compose.yaml` ne déclare aucun `ulimits` et la valeur du `daemon.json` du VPS n'est pas relevée (2026-11-10), à régler par `ulimits.nofile` du service ou `daemon.json` si une erreur `EMFILE` apparaît.
 - **Docker Compose v5** : le build passe par Docker Bake, le builder interne a disparu ; le champ `version:` du YAML est ignoré.
 - **Cloudflare R2** : service managé, aucune version à suivre, donc aucune montée à préparer. Ses limites structurelles (pas de versioning, Bucket Locks ≠ Object Lock WORM, facturation arrondie) conditionnent la stratégie de sauvegarde et sont documentées dans [knowledges/cloudflare-r2.md](knowledges/cloudflare-r2.md).
@@ -369,8 +361,7 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 | Credentials SMTP | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (transporter Nodemailer) |
 | `DATABASE_URL` | Dokploy : Environment du Compose | Via `env` (client Prisma) |
 | `IP_HASH_SALT` | Dokploy : Environment du Compose | Via `env`, côté serveur uniquement (hachage des IP dans les logs) |
-| `DOKPLOY_URL` / `DOKPLOY_TOKEN` / `DOKPLOY_COMPOSE_ID` | GitHub : Repository Secrets | Job `deploy` de `release-please.yml` (curl trigger deploy via API Dokploy) |
-| `SENTRY_AUTH_TOKEN` | Dokploy : Environment du Compose (build) et GitHub : Repository Secrets (job) | Secret de **build** : lu par `compose.yaml` (`secrets:`), monté via BuildKit (`--mount=type=secret`) dans `Dockerfile` pour l'upload des source maps. Lu aussi par le job `sentry-release` de `release-please.yml` (commits et déploiement `production` rattachés à la release, après la demande de redéploiement). Absent de `environment:` : le container n'en a pas besoin |
+| `SENTRY_AUTH_TOKEN` | Dokploy : Environment du Compose (build) et GitHub : Repository Secrets (job) | Secret de **build** : lu par `compose.yaml` (`secrets:`), monté via BuildKit (`--mount=type=secret`) dans `Dockerfile` pour l'upload des source maps. Lu aussi par le job `sentry-release` de `release-please.yml` (commits et déploiement `production` rattachés à la release). Absent de `environment:` : le container n'en a pas besoin |
 | `RELEASE_APP_CLIENT_ID` (Variable) + `RELEASE_APP_PRIVATE_KEY` (Secret) | GitHub : Repository Variables et Secrets | Workflow `release-please.yml` via `actions/create-github-app-token`, appelée par SHA. L'App `thibaud57-release` porte Contents / Issues / Pull requests en read-write et Metadata en read, bornées aux dépôts où elle est installée (le portfolio en fait partie). Token d'installation frappé à chaque run, restreint par les inputs `permission-*` aux trois droits de release-please. Indispensable pour que la CI de la PR de release tourne sans approbation |
 | `BETTER_AUTH_URL` / `BETTER_AUTH_SECRET` | Dokploy : Environment du Compose | Via `env` (`src/lib/auth.ts`), construction des redirect URIs OAuth ; `BETTER_AUTH_SECRET` côté serveur uniquement (signature des sessions et jetons) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Dokploy : Environment du Compose | Via `env`, provider Google OAuth ; `GOOGLE_CLIENT_SECRET` côté serveur uniquement |
@@ -379,32 +370,30 @@ Docker Engine, Docker Compose, Dokploy et Traefik tournent sur le VPS, **aucun f
 
 > **Lecture des secrets dans le code** : toujours via `env` (`src/env.ts`, `@t3-oss/env-nextjs`), jamais `process.env` : la validation Zod est ce qui garantit le typage et une erreur explicite dès le démarrage quand une variable manque. Deux exceptions : `prisma.config.ts`, exécuté par la CLI Prisma hors du runtime Next, qui lit `process.env.DATABASE_URL`, et `src/instrumentation-client.ts`, chargé par le navigateur sur toutes les pages publiques, où `@/env` embarquerait Zod. Détail de la convention : [.claude/rules/zod/validation.md](../.claude/rules/zod/validation.md).
 
-> ℹ️ **Secrets dans un `run:`** : toujours par `env:` du step (`$DOKPLOY_TOKEN`), jamais par `${{ secrets.X }}` interpolé dans le script, qui l'écrirait dans le script avant que le shell ne le lise.
-
 ### Rotation
 
 | Secret | Fréquence | Procédure |
 |--------|-----------|-----------|
-| `SMTP_PASS` | En cas de compromission ou changement de mot de passe IONOS | Mettre à jour dans Dokploy → redéploiement automatique |
-| `DATABASE_URL` (mot de passe) | En cas de compromission | Régénérer le password sur la Database `portfolio-db` → **recopier la nouvelle URL** dans l'Environment du Compose → Redeploy. Rien ne propage automatiquement : Database et Compose sont deux services distincts, l'URL y est un littéral. Sans la recopie, l'app redémarre avec l'ancienne et ne se connecte plus |
+| `SMTP_PASS` | En cas de compromission ou changement de mot de passe IONOS | Mettre à jour dans Dokploy → Rebuild |
+| `DATABASE_URL` (mot de passe) | En cas de compromission | Régénérer le password sur la Database `portfolio-db` → **recopier la nouvelle URL** dans l'Environment du Compose → Rebuild. Rien ne propage automatiquement : Database et Compose sont deux services distincts, l'URL y est un littéral. Sans la recopie, l'app redémarre avec l'ancienne et ne se connecte plus |
 | `IP_HASH_SALT` | En cas de compromission | Régénérer (`openssl rand -hex 32`) → Dokploy → les nouveaux logs utilisent le nouveau sel, les hashs déjà écrits restent inchangés |
 | Clé privée de la GitHub App de release | **Aucune expiration, donc aucune échéance à surveiller.** Rotation sur compromission uniquement | Settings → Developer settings → GitHub Apps → `thibaud57-release` → Credentials → Key pairs → New key, puis remplacer `RELEASE_APP_PRIVATE_KEY` par le contenu intégral du `.pem` (lignes `BEGIN`/`END` incluses) dans chaque dépôt où l'App est installée. Supprimer l'ancienne clé dans l'App et le `.pem` du disque. Dernière rotation : 27 octobre 2026 |
-| `DOKPLOY_TOKEN` | En cas de compromission | Régénérer dans Dokploy UI (Settings → API tokens) → mettre à jour le secret repo GitHub |
 | `SENTRY_AUTH_TOKEN` | En cas de compromission | Sentry → Settings → Auth Tokens → nouveau Organization Token → Environment du Compose Dokploy **et** secret repo GitHub → révoquer l'ancien |
-| `BETTER_AUTH_SECRET` | En cas de compromission | Régénérer (`openssl rand -base64 32`) → Dokploy → Redeploy. Invalide toutes les sessions actives, la prochaine connexion les recrée |
-| `GOOGLE_CLIENT_SECRET` | En cas de compromission | Google Cloud Console → Credentials → régénérer le secret du client OAuth → recopier dans Dokploy → Redeploy |
-| `ADMIN_EMAIL` | En cas de changement du compte administrateur | Mettre à jour dans Dokploy → Redeploy. Le hook de whitelist n'autorise plus le précédent compte qu'à la prochaine tentative de création |
+| `BETTER_AUTH_SECRET` | En cas de compromission | Régénérer (`openssl rand -base64 32`) → Dokploy → Rebuild. Invalide toutes les sessions actives, la prochaine connexion les recrée |
+| `GOOGLE_CLIENT_SECRET` | En cas de compromission | Google Cloud Console → Credentials → régénérer le secret du client OAuth → recopier dans Dokploy → Rebuild |
+| `ADMIN_EMAIL` | En cas de changement du compte administrateur | Mettre à jour dans Dokploy → Rebuild. Le hook de whitelist n'autorise plus le précédent compte qu'à la prochaine tentative de création |
 | `AGENT_OS_SERVICE_TOKEN` | En cas de compromission | Générer la nouvelle valeur, la poser des deux côtés (Environment du Compose `Portfolio-app` et `SERVICE_TOKEN` d'`agent-os`), puis redéployer les deux : l'appariement n'est vérifié qu'à l'appel, un seul côté changé fait refuser les appels |
-| Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Domaines par clé : `crm`, `portfolio`, `missions` et `dev` sur la clé du poste. La clé d'`agent-os` porte les domaines que ses workers déclarent (`crm`, puis `missions` une fois ouvert selon l'ordre ci-dessous), `portfolio` et `dev` jamais. Le domaine `missions` (outils `missions_*`, dont la suppression et le dépôt de fichiers vers le bucket admin par la route de dépôt) ne s'ouvre aux jobs d'`agent-os` que par cet ordre |
+| Clé d'API d'un client MCP (poste, `agent-os`) | En cas de compromission, ou à l'expiration choisie à la création | Créer la nouvelle clé depuis `/admin/cles-api` (valeur affichée une seule fois), la poser dans la configuration MCP du client, puis supprimer l'ancienne depuis la même page : la suppression la rend aussitôt invalide (`401`). Aucune variable d'environnement n'est en jeu. Domaines par clé : `crm`, `portfolio`, `missions`, `comptabilite` et `dev` sur la clé du poste. La clé d'`agent-os` porte les domaines que ses workers déclarent (`crm`, puis `missions` et `comptabilite` une fois ouverts selon l'ordre ci-dessous), `portfolio` et `dev` jamais. Ses workers la partagent : `comptabilite` est réservé à l'assistant par les serveurs que déclare son profil, pas par la clé, aucun job ne le déclare. `missions` (outils `missions_*`) et `comptabilite` (outils `comptabilite_*`), qui suppriment et déposent des fichiers vers le bucket admin par la route de dépôt, ne s'ouvrent à `agent-os` que par cet ordre |
 
 > ℹ️ **Ouvrir un domaine à `agent-os`** : les workers se connectent à chaque domaine de leur clé, sans ce domaine côté portfolio ils resteraient vivants sans écouter. Ordre :
 > 1. Garde globale des écritures (hook `app_write_guard.py` et son entrée de `settings.json` dans la configuration globale de Claude Code) commitée et servie aux workers d'`agent-os` (ADR-009 d'`agent-os`) avant que le domaine leur soit ouvert et avant le merge de la PR du dépôt des skills : les jobs tournent sans demande de permission, sans la garde une écriture passe sans proposition.
-> 2. Release du portfolio qui porte le domaine, smoke test MCP authentifié vert (§ Checklist Release).
+> 2. Release du portfolio qui porte le domaine, puis nouvelle clé du poste avec ce domaine créée dans `/admin/cles-api`, posée une fois le smoke test MCP authentifié vert avec elle (§ Checklist Release).
 > 3. Serveur MCP du domaine ajouté sur le poste, nommé comme son domaine (`mcp__<domaine>__<domaine>_*`) : sous un autre nom la garde ne reconnaît pas ses outils.
 > 4. Nouvelle clé d'`agent-os` avec le domaine créée dans `/admin/cles-api`, essayée par ce smoke test sur chaque domaine qu'elle porte avant d'être posée.
 > 5. `APP_MCP_API_KEY` mise à jour dans l'Environment Dokploy d'`agent-os` avant la release : le worker déjà déployé accepte une clé qui porte plus de domaines que ceux qu'il déclare.
 > 6. Release d'`agent-os` selon le `docs/PRODUCTION.md` d'`agent-os` : workers recréés et à l'écoute.
-> 7. Ancienne clé d'`agent-os` supprimée.
+> 7. Anciennes clés du poste et d'`agent-os` supprimées.
+> 8. Domaine dont les données sont à reprendre d'une autre source : PR du dépôt des skills mergée après leur chargement. D'ici là, rien ne s'écrit dans ses tables de production hors des fiches d'essai, supprimées ensuite.
 
 ## Demandes RGPD
 
@@ -465,13 +454,13 @@ Aucune politique CORS : le site sert ses propres pages et ses Server Actions, la
 | Domaine, toutes routes | 600 requêtes, rafale 200 | 1 min | Middleware Traefik `rate-limit-strict@file`, posé sur le domaine, par IP source (IPv6 regroupées par `/64`). Dépassement → `429` |
 | Défaut du VPS, tous sites | 3000 requêtes, rafale 1000 | 1 min | Middleware Traefik `rate-limit@file`, posé sur le point d'entrée `websecure` |
 
-> ⚠️ **Ne jamais référencer `rate-limit@file` sur le domaine** : le point d'entrée l'applique déjà, traversé deux fois il compterait double. Les deux couches Traefik se cumulent, la plus stricte l'emporte. Repère de réglage : une page du site demande 49 requêtes (mesuré le 2026-09-20).
+> ℹ️ Les deux couches Traefik se cumulent, la plus stricte l'emporte. Repère de réglage : une page du site demande 49 requêtes (mesuré le 2026-09-20).
 
 > **Chatbot (post-MVP)** : son quota ne se fixe pas ici. La route ne vivra pas dans ce dépôt mais dans le service `portfolio-chatbot`, c'est sa propre documentation d'exploitation qui la portera ([ADR-014](adrs/014-rate-limiting-chatbot.md) pour la décision).
 
 ## Taille des requêtes
 
-Un seul plafond de fichier pour toute l'app : `MAX_FILE_BYTES` (**32 Mio**, `src/lib/file-limits.ts`), aligné sur celui de l'ADR-017 d'`agent-os`, lui-même sur la limite de 32 Mo d'une requête PDF de Claude (décision du 2026-12-15). Il vaut pour les assets admin, les pièces de mission, les pièces jointes de l'assistant et le dépôt des agents, seuls les formats acceptés varient par cible. Le corps HTTP brut d'une requête qui porte un fichier ajoute l'overhead multipart : `MAX_REQUEST_BODY_BYTES` (plafond plus 1 Mio) fixe `serverActions.bodySizeLimit` et `proxyClientMaxBodySize` dans `next.config.ts`, contre 1 Mo et 10 Mo par défaut. Sans cette marge, un fichier proche du plafond subirait le rejet générique du framework au lieu du message du plafond. Ces deux réglages sont globaux : une requête publique (formulaire de contact) peut donc porter ce plafond, mis en mémoire avant son refus. Risque accepté : site mono-utilisateur, contact limité en débit.
+Un seul plafond de fichier pour toute l'app : `MAX_FILE_BYTES` (**32 Mio**, `src/lib/file-limits.ts`), aligné sur celui de l'ADR-017 d'`agent-os`, lui-même sur la limite de 32 Mo d'une requête PDF de Claude (décision du 2026-12-15). Il vaut pour les assets admin, les pièces de mission, les PDF de facture (extension `pdf` seule), les justificatifs de déclaration (formats des pièces de mission), les pièces jointes de l'assistant et le dépôt des agents, seuls les formats acceptés varient par cible. Le corps HTTP brut d'une requête qui porte un fichier ajoute l'overhead multipart : `MAX_REQUEST_BODY_BYTES` (plafond plus 1 Mio) fixe `serverActions.bodySizeLimit` et `proxyClientMaxBodySize` dans `next.config.ts`, contre 1 Mo et 10 Mo par défaut. Sans cette marge, un fichier proche du plafond subirait le rejet générique du framework au lieu du message du plafond. Ces deux réglages sont globaux : une requête publique (formulaire de contact) peut donc porter ce plafond, mis en mémoire avant son refus. Risque accepté : site mono-utilisateur, contact limité en débit.
 
 Les types de fichiers viennent d'un catalogue unique (`src/lib/file-types.ts`) : une entrée par extension (type MIME, preuve sur les octets, service `inline` ou `attachment`, lecture par Claude), chaque destination en déclare un sous-ensemble. Tout dépôt prouve les octets avant d'écrire (`src/server/file-proof.ts`) et refuse un fichier dont les octets ne sont pas ceux de son extension. Les pièces jointes de l'assistant font exception : relayées en flux, elles ne sont pas lues ici, `agent-os` en vérifie les octets. Le SVG n'est servi nulle part : absent des assets, il n'entre que dans le logo d'entreprise, rendu en PNG sans charger de ressource externe.
 
@@ -483,7 +472,7 @@ Le PDF d'un CRA se télécharge par `GET /admin/api/activity-reports/[id]/pdf`, 
 
 ## Domaine & Redirection
 
-`www.thibaud-geisler.com` redirige vers `thibaud-geisler.com` via un middleware Traefik custom (`redirect-www-to-apex`, depuis le 2026-09-04), le domaine principal restant l'unique adresse indexée. Config et procédure : [knowledges/dokploy.md § Middleware Traefik custom](knowledges/dokploy.md#middleware-traefik-custom-redirection-www).
+`www.thibaud-geisler.com` redirige vers `thibaud-geisler.com` via un middleware Traefik custom (`redirect-www-to-apex@file`, depuis le 2026-09-04) posé sur le domaine `www` du Compose, le domaine principal restant l'unique adresse indexée.
 
 > ✅ **Vérifié le 2026-09-04** : `curl -IL https://www.thibaud-geisler.com/` → `308 Permanent Redirect` vers `https://thibaud-geisler.com/` (Traefik `permanent: true` répond 301 en GET, 308 sur les autres méthodes dont `HEAD`, celle utilisée par `curl -I`)
 
@@ -608,6 +597,7 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 - ❌ **Ne jamais logger le contenu des messages de contact** ni l'identité de l'émetteur (nom, email, société), ni `ADMIN_EMAIL` (seul élément identifiant la cible d'une tentative d'accès) : données personnelles, RGPD
 - ❌ **Ne jamais logger le texte d'une réponse ni d'une demande de suite à un job** : les events `agent_job:*` ne portent que le job, la nature de la cible, l'id du run, des comptes et un code, jamais le nom ni la société d'un lead, d'un candidat ou d'une entreprise. Ce texte peut citer une personne (registre, Traitement 7)
 - ❌ **Ne jamais logger le texte d'un message ni d'une réponse de l'assistant, ni le nom d'une pièce jointe** : les events `assistant:*` ne portent que des ids (conversation, run), une issue et des comptes. Une conversation peut citer un lead (registre, Traitement 7)
+- ❌ **Ne jamais logger un montant, un taux ni un nom d'entreprise de la comptabilité** : les events `invoice:*`, `accounting_rate:*`, `urssaf_declaration:*`, `vat_declaration:*` et `declaration:*` ne portent que des ids, des périodes, des clés et des tailles
 - ❌ **Ne jamais logger une clé d'API ni le bearer d'une requête MCP** : seulement `keyId`. Une clé fuitée ouvre ses domaines jusqu'à sa révocation
 - ❌ **Ne jamais logger une IP en clair** : toujours le hash salé tronqué (`hashIp`). Un hash d'IP non salé se casse par force brute, l'espace IPv4 étant fini
 
@@ -633,7 +623,7 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 4. **Dernier déploiement** → Compose `Portfolio-app` → onglet Deployments : quel tag a précédé l'incident ?
 5. **Rollback** si la cause est la dernière version déployée → voir § CI/CD & Déploiement > Rollback
 
-> ℹ️ **En SSH sur le VPS**, ne jamais écrire un nom de container en dur : le Compose suffixe ses services (`-nextjs-1`) et la Database Dokploy tourne en Swarm avec un identifiant de tâche qui change à chaque redémarrage. Résoudre par nom partiel : `docker ps -qf name=portfolio-`. Détail du fonctionnement Dokploy : [knowledges/dokploy.md](knowledges/dokploy.md).
+> ℹ️ **En SSH sur le VPS**, ne jamais écrire un nom de container en dur : le Compose suffixe ses services (`-nextjs-1`) et la Database Dokploy tourne en Swarm avec un identifiant de tâche qui change à chaque redémarrage. Résoudre par nom partiel : `docker ps -qf name=portfolio-`.
 
 ## Contacts
 
@@ -674,7 +664,7 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 
 ## Stratégie Backup
 
-**En place**, mécanisme natif Dokploy (`pg_dump` puis transfert rclone), sans script ni cron sur le VPS, destination `r2 portfolio-backups` (nom relevé dans Dokploy le 2026-09-21). Une restauration d'essai a été réalisée et validée le 2026-09-20, et Healthchecks surveille le silence : une sauvegarde qui ne se signale pas déclenche une alerte. Marche à suivre pour recréer la configuration : [knowledges/dokploy.md](knowledges/dokploy.md).
+**En place**, mécanisme natif Dokploy (`pg_dump` puis transfert rclone), sans script ni cron sur le VPS, destination `r2 portfolio-backups` (nom relevé dans Dokploy le 2026-09-21). Une restauration d'essai a été réalisée et validée le 2026-09-20 et Healthchecks surveille le silence : une sauvegarde qui ne se signale pas déclenche une alerte. Côté R2 (bucket, token, endpoint) : [knowledges/cloudflare-r2.md](knowledges/cloudflare-r2.md).
 
 | Ressource | Mécanisme | Fréquence | Rétention | Localisation |
 |-----------|-----------|-----------|-----------|--------------|
@@ -700,8 +690,8 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 ### Procédure : Restauration BDD
 
 1. Suspendre les écritures le temps de la restauration, en SSH : `docker pause $(docker ps -qf name=nextjs)`
-2. **Vérifier d'abord sur une base jetable** : `pg_restore` n'écrase pas la base cible, il exige qu'elle existe déjà. Créer une base de contrôle (`CREATE DATABASE`), restaurer dessus, comparer un comptage de référence, avant de toucher à `portfolio-db`
-3. Database `portfolio-db` → onglet Backups → choisir la sauvegarde, **vérifier son horodatage**, lancer la restauration (détail du mécanisme : [knowledges/dokploy.md](knowledges/dokploy.md))
+2. **Vérifier d'abord sur une base jetable** : `pg_restore` ne crée pas la base cible, il exige qu'elle existe déjà. Créer une base de contrôle (`CREATE DATABASE`), restaurer dessus, comparer un comptage de référence, avant de toucher à `portfolio-db`
+3. Database `portfolio-db` → onglet Backups → choisir la sauvegarde, **vérifier son horodatage**, lancer la restauration
 4. Relancer l'app : `docker unpause $(docker ps -qf name=nextjs)`
 5. Smoke test : accueil, `/projets`, formulaire de contact
 6. **Rejouer les demandes RGPD survenues depuis l'horodatage de la sauvegarde restaurée** (§ Demandes RGPD) : les oppositions et effacements à partir de `Person.optedOutAt` et `Person.exchangesErasedAt`, les rectifications à partir du journal des demandes. Les sauvegardes gardent 30 jours, une restauration peut ramener des données déjà traitées
@@ -710,15 +700,14 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 
 ### Procédure : Perte VPS Totale
 
-1. Créer un nouveau VPS IONOS avec la même spec, installer Dokploy (procédure : [knowledges/dokploy.md](knowledges/dokploy.md) ; choix de la plateforme : [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md))
-2. Recréer le projet `Portfolio` : la Database Postgres, puis le Compose `Portfolio-app` (provider GitHub, branche `main`, `compose.yaml`, Autodeploy coupé), enfin les domaines et leurs certificats
+1. Créer un nouveau VPS IONOS avec la même spec, installer Dokploy ([guide officiel](https://docs.dokploy.com/docs/core/installation) ; choix de la plateforme : [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md))
+2. Recréer le projet `Portfolio` : la Database Postgres, puis le Compose `Portfolio-app` (provider GitHub, branche `main`, `compose.yaml`, Autodeploy activé, Trigger Type « tag »), enfin les domaines et leurs certificats
 3. Reposer l'Environment du Compose (§ Environnements), valeurs de build comprises (`NEXT_PUBLIC_*`, `SENTRY_AUTH_TOKEN`) et `DATABASE_URL` pointant la nouvelle Database
 4. **Recréer la Backup Destination** (`r2 portfolio-backups`) et la sauvegarde planifiée sur la nouvelle Database : les tokens R2 survivent à la perte du VPS, la destination Dokploy non
-5. Générer un token API Dokploy, relever le `composeId` du Compose, mettre à jour les secrets GitHub `DOKPLOY_URL`, `DOKPLOY_TOKEN` et `DOKPLOY_COMPOSE_ID` : sans eux, le job `deploy` ne peut plus déclencher de redéploiement
-6. Deploy du Compose depuis Dokploy (onglet General) : build sur le nouveau VPS depuis HEAD de `main`, qui porte le dernier tag, les migrations Prisma se jouent au démarrage du container
-7. Restaurer la BDD depuis le dernier backup (voir procédure ci-dessus). Les buckets R2 ne vivent pas sur le VPS : rien à restaurer côté assets
-8. Reposer `/etc/logrotate.d/docker-containers`, le défaut de log dans `/etc/docker/daemon.json` (§ Rétention) et la configuration Traefik du VPS, middlewares `security-headers`, `rate-limit`, `rate-limit-strict`, `redirect-www-to-apex`, `compress-br` et options TLS (§ Sécurité & Configuration) : aucun fichier du dépôt ne les porte
-9. Smoke test complet
+5. Deploy du Compose depuis Dokploy (onglet General) : build sur le nouveau VPS depuis HEAD de `main`, qui porte le dernier tag, les migrations Prisma se jouent au démarrage du container
+6. Restaurer la BDD depuis le dernier backup (voir procédure ci-dessus). Les buckets R2 ne vivent pas sur le VPS : rien à restaurer côté assets
+7. Reposer `/etc/logrotate.d/docker-containers`, le défaut de log dans `/etc/docker/daemon.json` (§ Rétention) et la configuration Traefik du VPS, middlewares `security-headers`, `rate-limit`, `rate-limit-strict`, `redirect-www-to-apex`, `compress-br` et options TLS (§ Sécurité & Configuration) : aucun fichier du dépôt ne les porte
+8. Smoke test complet
 
 ---
 
@@ -750,12 +739,12 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 - [x] **CLS desktop** : `0,288 → 0,012` en prod au 2026-09-04 (`v1.6.1`). Cause : la coquille PPR ne contenait que navbar et footer, que `mt-auto` collait en bas de fenêtre, repoussés de plus de 2000 px par le contenu streamé. Corrigé en réservant la hauteur du contenu dans le layout racine
 - [x] Police : fallback calibré (`Sansation` en `next/font/local`, `size-adjust` généré) et `Sansation-Bold` en woff2 pour le navigateur, 45 → 16 Ko ([.claude/rules/nextjs/fonts.md](../.claude/rules/nextjs/fonts.md))
 - [x] Bandeau de consentement sorti du chemin critique : surfaces UI en `next/dynamic` (`ssr: false`), CSS importé dans `src/components/cookies/consent-ui.tsx` et non dans `providers.tsx` (un import CSS ne se conditionne pas, 71 Ko de feuille bloquaient le premier rendu)
-- [x] **Brotli** servi depuis le 2026-09-05 : middleware Traefik `compress-br` sur l'apex + `compress: false` côté Next, HTML 68,3 → 39,7 Ko ([knowledges/dokploy.md](knowledges/dokploy.md#compression-brotli-via-traefik))
+- [x] **Brotli** servi depuis le 2026-09-05 : la compression est faite par le middleware Traefik `compress-br@file` du domaine apex. Next a `compress: false` pour cette raison : Traefik ne recompresse pas une réponse déjà encodée. HTML 68,3 → 39,7 Ko
 - [x] `will-change` et import `motion` inutiles retirés (`v1.6.4`) ; Zod sorti du bundle public (`v2.0.1`), JS inutilisé de `/fr` 102 → 42 Kio ([baselines/cwv-2026-09-25.md](baselines/cwv-2026-09-25.md))
 - [x] Baseline Core Web Vitals reprise sur les pages clés × 2 locales ([baselines/](baselines/)). L'élément LCP est le `H1`, donc un texte. L'INP n'est pas mesurable ici : il demande du terrain, et CrUX reste vide
 - [ ] **LCP mobile de l'accueil** : cible 2,5 s, mesure en § Benchmarks. Cause : le thread principal (hydratation `react-dom` 700 ms, `motion` 359 ms), non le réseau (TTFB 40 ms contre 2 310 ms de délai d'affichage du `H1`). Les 216 cellules de `BackgroundRippleEffect` ne pèsent que 55 ms : écartées. Détail et pistes : [baselines/cwv-2026-09-05.md](baselines/cwv-2026-09-05.md)
 
-> ⚠️ **`compress-br` exclut `text/event-stream`** : le relais SSE de `/admin/api/runs/[id]/events` traverse l'apex, et un flux compressé arrive par paquets. Réglage du `dynamic/middlewares.yml` de Traefik sur le VPS (contexte du middleware : [knowledges/dokploy.md](knowledges/dokploy.md#compression-brotli-via-traefik)) :
+> ⚠️ **`compress-br` exclut `text/event-stream`** : le relais SSE de `/admin/api/runs/[id]/events` traverse l'apex et un flux compressé arrive par paquets. Réglage du `dynamic/middlewares.yml` de Traefik sur le VPS :
 >
 > ```yaml
 > http:
@@ -770,7 +759,7 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 
 > ℹ️ **Remplacer un asset fixe** (`branding/`, `documents/cv/`) : servi `no-cache` avec `ETag`, il se revalide à chaque visite, mais un visiteur qui l'a chargé quand il était encore servi avec le cache d'un an (`immutable`) garde cette copie jusqu'à un an. Les images servies par `/_next/image` (portrait, logos, favicons) suivent le TTL de l'optimiseur ([`images.minimumCacheTTL`](../.claude/rules/nextjs/images.md)) : une image de branding remplacée n'apparaît qu'après ce délai.
 
-> Cache `'use cache'` en mémoire : une écriture faite hors de l'app (chargement SQL compris) n'invalide rien, un Redeploy le vide. Tags et invalidation : [ARCHITECTURE.md § Cache](ARCHITECTURE.md#cache).
+> Cache `'use cache'` en mémoire : une écriture faite hors de l'app (chargement SQL compris) n'invalide rien, un Rebuild le vide. Tags et invalidation : [ARCHITECTURE.md § Cache](ARCHITECTURE.md#cache).
 
 ---
 

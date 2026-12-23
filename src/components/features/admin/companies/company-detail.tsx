@@ -39,6 +39,7 @@ import {
   LEGAL_FORM_LABELS,
   registrationLabel,
   VAT_REGIME_LABELS,
+  VAT_RETURN_FREQUENCY_LABELS,
 } from "@/lib/crm/legal-entities"
 import { ADMIN_CONTACTS_PATH, ADMIN_LEADS_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
 import { toContactLink } from "@/lib/crm/contacts"
@@ -140,6 +141,18 @@ function legalEntitySection(company: AdminCompany): DetailSection {
               label: LEGAL_ENTITY_FIELD_LABELS.vatRegime,
               value: labelBadge(
                 publisher.vatRegime ? VAT_REGIME_LABELS[publisher.vatRegime] : null,
+              ),
+            },
+            {
+              label: LEGAL_ENTITY_FIELD_LABELS.vatRegimeSince,
+              value: formatDateOnly(publisher.vatRegimeSince),
+            },
+            {
+              label: LEGAL_ENTITY_FIELD_LABELS.vatReturnFrequency,
+              value: labelBadge(
+                publisher.vatReturnFrequency
+                  ? VAT_RETURN_FREQUENCY_LABELS[publisher.vatReturnFrequency]
+                  : null,
               ),
             },
           ]

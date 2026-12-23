@@ -169,7 +169,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 - Magic UI : le CLI shadcn > 2.8.0 peut générer des imports sans alias `@/`, à vérifier après ajout. `magicui-cli` est dormant, ne pas l'utiliser.
 - Aceternity UI : `motion` v12+, jamais `framer-motion`. Le paquet npm `aceternity-ui` est abandonné, syntaxe `@aceternity/<component>`.
 - Chart : `add chart` épingle un `recharts` plus ancien que le dernier stable (3.8.0 relevé le 2026-12-16) et laisse pnpm résoudre son peer `react-is` en 16 ou 17, d'avant React 19. Remonter `recharts` après l'ajout et déclarer `react-is` à la version de React (doc shadcn « React 19 »). Le fichier livré échoue au lint du projet (payloads en `any`, `verticalAlign` déprécié depuis Recharts 3.10) : corrigé dans le fichier.
-- Chat (`message`, `bubble`, `message-scroller`, `marker`, `questionnaire`, `trace`, `item`) : `shadcn add` propose d'écraser `button` et `separator` : refuser. Son installation de `@shadcn/react` échoue sous Windows : faire `pnpm add -E @shadcn/react` avant. Réglage de l'échelle admin : DESIGN.md § Mapping Composants.
+- Chat (`message`, `bubble`, `message-scroller`, `marker`, `questionnaire`, `trace`, `item`) : `shadcn add` propose d'écraser `button` et `separator` : refuser. Son installation de `@shadcn/react` échoue sous Windows : faire `pnpm add -E @shadcn/react` avant. Réglage de l'échelle admin : DESIGN.md § Composants > Conversation.
 
 ### 3. next-intl
 
@@ -191,7 +191,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 **Pièges** :
 - Le paquet à installer est `c15t` (`c15t`, `c15t/next`, `c15t/react`) : `@c15t/nextjs` n'exporte pas le transport `local()` dont le provider a besoin. Fiche : [knowledges/c15t.md](knowledges/c15t.md).
 - `local({ policyRules })` remplace `mode: 'offline'` (`offline()` est déprécié, `@typescript-eslint/no-deprecated` casse le lint, retiré en v4). La v4 rendra `acknowledgeNoRecords: true` obligatoire, que `src/app/providers.tsx` n'appelle pas : à décider avant la v4 (il ne change que le `console.warn` du mode développement).
-- `options.theme` ne génère plus de CSS : tokens rendus par `ConsentTheme` côté serveur. Les classes de c15t 3 se doublent (spécificité 0,2,0) : un slot de layout demande le suffixe `!`. Arbitrage visuel : [DESIGN.md](DESIGN.md) § Mapping Composants > Overlays.
+- `options.theme` ne génère plus de CSS : tokens rendus par `ConsentTheme` côté serveur. Les classes de c15t 3 se doublent (spécificité 0,2,0) : un slot de layout demande le suffixe `!`. Rendu de référence : [knowledges/c15t.md](knowledges/c15t.md).
 
 ### 2. Sentry (`@sentry/nextjs`)
 

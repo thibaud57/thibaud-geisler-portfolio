@@ -1,4 +1,4 @@
-// Teinte d'un glyphe d'état (docs/DESIGN.md § Icônes) : une catégorie ou un niveau n'en a pas.
+// Teinte d'un glyphe d'état (docs/DESIGN.md § Composants, Badges) : une catégorie ou un niveau n'en a pas.
 export type Tone = "muted" | "info" | "success" | "primary" | "warning" | "destructive"
 
 export const TONE_TEXT_CLASS: Record<Tone, string> = {

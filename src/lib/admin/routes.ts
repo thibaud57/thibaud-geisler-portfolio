@@ -1,10 +1,13 @@
 import type { Route } from "next"
 
+import { detailHref } from "@/lib/admin/detail-links"
+import type { InvoiceView } from "@/lib/comptabilite/invoice-views"
 import type {
   ActivityReportId,
   CompanyId,
   DevProjectId,
   EngagementNoteId,
+  InvoiceId,
   OpportunityId,
 } from "@/lib/ids"
 
@@ -29,6 +32,21 @@ export const ADMIN_DEV_PROJECTS_PATH = "/admin/dev/projets"
 export const ADMIN_DEV_PROJECT_NEW_PATH = "/admin/dev/projets/nouveau"
 export const ADMIN_DEV_CARDS_PATH = "/admin/dev/kanban"
 export const ADMIN_DEV_BOARD_PATH = "/admin/dev/kanban/board"
+export const ADMIN_BILLING_PATH = "/admin/facturation"
+export const ADMIN_ACCOUNTING_RATES_PATH = `${ADMIN_BILLING_PATH}/taux`
+export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
+export const ADMIN_DECLARATIONS_URSSAF_PATH = `${ADMIN_DECLARATIONS_PATH}/urssaf`
+export const ADMIN_DECLARATIONS_VAT_PATH = `${ADMIN_DECLARATIONS_PATH}/tva`
+
+export const ADMIN_BILLING_VIEW_PATHS: Record<InvoiceView, Route> = {
+  "clients-actifs": `${ADMIN_BILLING_PATH}/clients-actifs`,
+  annee: `${ADMIN_BILLING_PATH}/annee`,
+  "en-attente": `${ADMIN_BILLING_PATH}/en-attente`,
+  all: ADMIN_BILLING_PATH,
+}
+
+// Le détail d'une facture ne s'ouvre que sur le Journal, qui les porte toutes.
+export const invoiceDetailHref = (id: InvoiceId) => detailHref(ADMIN_BILLING_PATH, id)
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_ROOT || pathname.startsWith(`${ADMIN_ROOT}/`)

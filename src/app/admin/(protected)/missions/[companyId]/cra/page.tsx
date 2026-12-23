@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { missionHeaderProps } from "@/lib/missions/mission-view"
 import { missionPeriod } from "@/lib/missions/missions"
 import { loadMissionPage } from "@/server/missions/mission-page"
+import { findInvoiceFormContextForAdmin } from "@/server/queries/comptabilite"
 import { findRecipientCandidatesForAdmin } from "@/server/queries/missions"
 import { findWorkstreamItemsInPeriod } from "@/server/queries/workstreams"
 
@@ -24,7 +25,10 @@ async function ActivityReportsSection({
   missionParam: string | undefined
   now: Date
 }) {
-  const page = await loadMissionPage(companyId, missionParam, now)
+  const [page, invoiceFormContext] = await Promise.all([
+    loadMissionPage(companyId, missionParam, now),
+    findInvoiceFormContextForAdmin(now),
+  ])
   const { mission } = page
   const today = zonedToday(now)
   const period = missionPeriod(mission)
@@ -53,6 +57,7 @@ async function ActivityReportsSection({
         mission={mission}
         candidates={candidates}
         periodItems={periodItems}
+        invoiceFormContext={invoiceFormContext}
       />
     </div>
   )

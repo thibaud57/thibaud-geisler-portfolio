@@ -126,6 +126,12 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
+// « de septembre 2026 », « d'octobre 2026 » : avril, août et octobre s'élident.
+export function ofMonthYear(date: Date): string {
+  const month = formatMonthYear(date)
+  return /^[ao]/.test(month) ? `d'${month}` : `de ${month}`
+}
+
 // « avr. 2022 » : une colonne `@db.Date` (minuit UTC) se lit en UTC pour garder son mois.
 const SHORT_MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
   month: "short",

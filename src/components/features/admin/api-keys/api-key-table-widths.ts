@@ -4,7 +4,7 @@ import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 
 export const API_KEY_COLUMN_WIDTHS = {
   name: 240,
-  domains: 120,
+  domains: 184,
   createdAt: 112,
   lastRequest: 120,
   expiresAt: 136,

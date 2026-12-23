@@ -4,6 +4,30 @@ const EUROS = new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 0,
 })
 
-export function formatEuros(amount: number): string {
-  return EUROS.format(amount)
+// Un montant absent reste absent : la cellule, le détail ou le pied montre alors sa valeur vide.
+export function formatEuros(amount: number): string
+export function formatEuros(amount: number | null): string | null
+export function formatEuros(amount: number | null): string | null {
+  return amount === null ? null : EUROS.format(amount)
+}
+
+const EURO_CENTS = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+})
+
+export function formatEuroCents(cents: number): string
+export function formatEuroCents(cents: number | null): string | null
+export function formatEuroCents(cents: number | null): string | null {
+  return cents === null ? null : EURO_CENTS.format(cents / 100)
+}
+
+const BASIS_POINTS = new Intl.NumberFormat("fr-FR", {
+  style: "percent",
+  maximumFractionDigits: 2,
+})
+
+export function formatBasisPoints(bp: number): string {
+  return BASIS_POINTS.format(bp / 10000)
 }

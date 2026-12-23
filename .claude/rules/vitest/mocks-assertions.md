@@ -18,7 +18,6 @@ paths:
 ## Gotchas
 - **Vitest 5 : `clearMocks` passe à `true` par défaut.** Seul l'historique d'appels est vidé avant chaque test, les implémentations posées par `mockResolvedValue` restent en place
 - **Vitest 5 : `vi.mock` appelé hors du top-level lève une erreur** (simple warning en v4)
-- **Vitest 5 : une assertion asynchrone non attendue** (`resolves`, `rejects`, `toMatchFileSnapshot`) fait échouer le test, `expect.poll` rejette si son callback ne se stabilise pas avant `timeout`
 
 ## Exemples
 ```typescript
@@ -31,7 +30,4 @@ vi.mock('@/lib/mailer', async (orig) => ({
 // ✅ Valeur partagée avec la factory via vi.hoisted
 const { fakeUser } = vi.hoisted(() => ({ fakeUser: { id: '1' } }))
 vi.mock('@/lib/auth', () => ({ getUser: () => fakeUser }))
-
-// ❌ Assertion async non attendue : le test échoue depuis Vitest 5
-expect(asyncFn()).rejects.toThrow()
 ```

@@ -7,6 +7,12 @@ import type {
   WorkMode,
 } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
+import { totalHtCents } from "@/lib/comptabilite/invoice-amounts"
+import {
+  invoiceNumberRank,
+  isInvoiceOfReport,
+  isReportToInvoice,
+} from "@/lib/comptabilite/invoices"
 import { personDisplayName } from "@/lib/crm/persons"
 import { zonedToday } from "@/lib/date-time"
 import {
@@ -15,6 +21,7 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
@@ -23,6 +30,7 @@ import {
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
+  type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
   type PersonId,
@@ -81,6 +89,11 @@ type PhaseRowSource = Omit<PhaseRow, "id" | "amount" | "consumedDays" | "status"
   readonly document: { readonly signedAt: Date | null } | null
 }
 
+interface MissionInvoiceRef {
+  readonly id: InvoiceId
+  readonly number: string
+}
+
 export interface ClientMissionPhase extends PhaseRow {
   readonly contractor: MissionCompany
   readonly document: {
@@ -91,6 +104,7 @@ export interface ClientMissionPhase extends PhaseRow {
     readonly fileKey: string | null
     readonly fileName: string | null
   } | null
+  readonly invoices: readonly MissionInvoiceRef[]
   readonly version: string
 }
 
@@ -110,6 +124,8 @@ export interface ClientMissionReport {
   readonly sentAt: Date | null
   readonly content: string | null
   readonly version: string
+  readonly invoice: MissionInvoiceRef | null
+  readonly toInvoice: boolean
   // Une personne sortie de ses entreprises reste destinataire d'un CRA déjà établi, sans entreprise à afficher.
   readonly recipients: readonly {
     readonly id: PersonId
@@ -149,6 +165,8 @@ export interface ClientMission {
   readonly documents: readonly ClientMissionDocument[]
   readonly activityReports: readonly ClientMissionReport[]
   readonly expectedTools: readonly ExpectedTool[]
+  // Somme HT des factures de la mission, `null` tant qu'elle n'en a aucune.
+  readonly billedHtCents: number | null
 }
 
 // Ses rôles et le logo de son entreprise : le détail d'un CRA rend chaque destinataire en lien vers sa fiche.
@@ -225,6 +243,17 @@ const missionSelect = {
           size: true,
         },
       },
+    },
+  },
+  invoices: {
+    select: {
+      id: true,
+      number: true,
+      month: true,
+      phaseId: true,
+      unit: true,
+      quantity: true,
+      dailyRate: true,
     },
   },
 } as const
@@ -330,12 +359,21 @@ const toPhaseRow = (
   status: phaseStatus(row, today),
 })
 
+const toInvoiceRef = (invoice: { id: string; number: string }): MissionInvoiceRef => ({
+  id: invoiceIdSchema.parse(invoice.id),
+  number: invoice.number,
+})
+
 const toMissionPhase = (
   row: MissionQueryRow["phases"][number],
-  reports: MissionQueryRow["activityReports"],
+  mission: MissionQueryRow,
   today: Date,
 ): ClientMissionPhase => ({
-  ...toPhaseRow(row, reports, today),
+  ...toPhaseRow(row, mission.activityReports, today),
+  invoices: mission.invoices
+    .filter((invoice) => invoice.phaseId === row.id)
+    .toSorted((a, b) => (invoiceNumberRank(a.number) ?? 0) - (invoiceNumberRank(b.number) ?? 0))
+    .map(toInvoiceRef),
   contractor: toCompanyRef(row.contractor),
   document: row.document && {
     ...row.document,
@@ -356,7 +394,9 @@ const toMissionReport = (
   row: MissionQueryRow["activityReports"][number],
   mission: MissionQueryRow,
   tools: readonly CompanyToolRow[],
+  today: Date,
 ): ClientMissionReport => {
+  const invoice = mission.invoices.find((candidate) => isInvoiceOfReport(candidate, row))
   return {
     id: activityReportIdSchema.parse(row.id),
     month: row.month,
@@ -365,6 +405,8 @@ const toMissionReport = (
     sentAt: row.sentAt,
     content: row.content,
     version: recordVersion([row.updatedAt]),
+    invoice: invoice ? toInvoiceRef(invoice) : null,
+    toInvoice: isReportToInvoice(row, invoice !== undefined, today),
     recipients: row.recipients.map(toRecipient),
     documents: row.documents.map((document) => ({
       ...document,
@@ -396,16 +438,19 @@ const toClientMission = (
     intermediary: row.intermediary && toCompanyRef(row.intermediary),
     ongoing: isMissionOngoing(row, today),
     companyIds,
-    phases: row.phases.map((phase) => toMissionPhase(phase, row.activityReports, today)),
+    phases: row.phases.map((phase) => toMissionPhase(phase, row, today)),
     documents: documents
       .filter((document) => companyIds.includes(document.companyId))
       .map(toMissionDocument),
-    activityReports: row.activityReports.map((report) => toMissionReport(report, row, tools)),
+    activityReports: row.activityReports.map((report) =>
+      toMissionReport(report, row, tools, today),
+    ),
     expectedTools: expectedToolsOf(
       tools,
       row,
       row.phases.map((phase) => phase.contractor.id),
     ),
+    billedHtCents: totalHtCents(row.invoices),
   }
 }
 

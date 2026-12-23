@@ -75,7 +75,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // Traefik sert le brotli (`compress-br@file`) et ne compresse pas une réponse portant déjà
   // un Content-Encoding : le gzip de Next l'en empêcherait. Sans ce middleware, plus rien
-  // n'est compressé. Cf. docs/knowledges/dokploy.md § Compression Brotli
+  // n'est compressé. Cf. docs/PRODUCTION.md § Optimisations
   compress: false,
   images: {
     formats: ["image/avif", "image/webp"],

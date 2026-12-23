@@ -34,6 +34,7 @@ export const PHASE_FIELD_LABELS = {
   amount: "Montant",
   soldAmount: "Montant vendu",
   document: "Pièce contractuelle",
+  invoices: "Factures",
   status: "Statut",
 } as const
 
@@ -49,21 +50,6 @@ export function phaseAmount(phase: { dailyRate: number; soldDays: number }): num
 
 export function consumedDays(reports: readonly { workedDays: number }[]): number {
   return reports.reduce((total, report) => total + report.workedDays, 0)
-}
-
-// Facturé à ce jour : les jours des CRA envoyés au TJM de leur phase, un brouillon ne se facture pas
-// encore. `null` tant qu'aucun CRA n'est envoyé.
-export function billedAmount(
-  phases: readonly { id: string; dailyRate: number }[],
-  reports: readonly { phaseId: string; workedDays: number; sentAt: Date | null }[],
-): number | null {
-  const sent = reports.filter((report) => report.sentAt !== null)
-  if (sent.length === 0) return null
-  return phases.reduce(
-    (total, { id, dailyRate }) =>
-      total + dailyRate * consumedDays(sent.filter((report) => report.phaseId === id)),
-    0,
-  )
 }
 
 // Une phase sans pièce signée reste à signer, même échue : sa période n'engage personne.

@@ -2,6 +2,8 @@ import "server-only"
 import { McpServer } from "@modelcontextprotocol/server"
 
 import type { McpDomain } from "@/lib/mcp-domains"
+import { comptabiliteDomain } from "@/server/mcp/comptabilite/domain"
+import { COMPTABILITE_ENTITY_NAMES } from "@/server/mcp/comptabilite/registry"
 import { crmDomain } from "@/server/mcp/crm/domain"
 import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 import { devDomain } from "@/server/mcp/dev/domain"
@@ -44,6 +46,10 @@ const DOMAINS: Record<
   dev: {
     instructions: `Development tracking of this app (the private development projects of the owner, not their public case studies), entities: ${DEV_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a development project, its journal or a card of its Kanban.${deleteInstructions("dev", devDomain)}${uploadInstructions("dev")}`,
     registerTools: domainToolsOf(devDomain),
+  },
+  comptabilite: {
+    instructions: `Accounting of the owner's freelance company, entities: ${COMPTABILITE_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about an invoice, an accounting rate or a URSSAF or VAT declaration.${deleteInstructions("comptabilite", comptabiliteDomain)}${uploadInstructions("comptabilite")}`,
+    registerTools: domainToolsOf(comptabiliteDomain),
   },
 }
 
