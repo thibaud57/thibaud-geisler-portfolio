@@ -6,7 +6,6 @@ import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { DEV_PROJECT_GONE_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
 import { devCardRef } from "@/lib/dev/dev-cards"
-import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { devCardIdSchema, type DevCardId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
@@ -17,9 +16,10 @@ import {
   deleteDevCard,
   setDevCardStatus,
   updateDevCard,
+  type DevCardRemovalError,
   type DevCardWriteError,
 } from "@/server/dev/dev-cards"
-import type { DomainResult, NotFound } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -34,7 +34,12 @@ import {
   saveEntity,
   type ActionEvents,
 } from "./_support/shared"
-import type { DevCardFormMessage, DevCardFormState, DevCardStatusState } from "./dev-cards.types"
+import type {
+  DevCardDeleteState,
+  DevCardFormMessage,
+  DevCardFormState,
+  DevCardStatusState,
+} from "./dev-cards.types"
 
 function collectValues(formData: FormData) {
   return {
@@ -67,6 +72,9 @@ function mapDomainError(
         { subproject: [`Déjà sur la carte ${devCardRef(error.number)}`] },
         error.code,
       )
+    // Aucun champ en cause à lui seul : le formulaire le dit en bas, d'après le code.
+    case "run_not_settled":
+      return failure(values, {}, error.code)
     default:
       return assertNever(error)
   }
@@ -160,10 +168,10 @@ export async function setDevCardStatusAction(
   })
 }
 
-export async function deleteDevCardAction(id: string): Promise<DeleteState> {
+export async function deleteDevCardAction(id: string): Promise<DevCardDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<DeleteState, DevCardId, NotFound>({
+  return deleteEntity<DevCardDeleteState, DevCardId, DevCardRemovalError>({
     ...deleteResult(revalidateAdminPages),
     actionName: "deleteDevCard",
     events: { success: "dev_card:deleted", failure: "dev_card:delete_failed" },
@@ -171,5 +179,6 @@ export async function deleteDevCardAction(id: string): Promise<DeleteState> {
     idSchema: devCardIdSchema,
     successLogFields: (cardId) => ({ id: cardId }),
     run: deleteDevCard,
+    refuse: ({ code }) => ({ ok: false, message: code }),
   })
 }

@@ -106,6 +106,18 @@ describe("updateDevCardAction", () => {
   })
 })
 
+describe("updateDevCardAction on an engaged card", () => {
+  it("explains why a card with a run keeps its project", async () => {
+    vi.mocked(updateDevCard).mockResolvedValue(fail({ code: "run_not_settled" }))
+
+    const state = await updateDevCardAction("c1", INITIAL_FORM_STATE, form(fields()))
+
+    const { [RECORD_VERSION_FIELD]: _version, ...input } = fields()
+    expect(state).toEqual({ ok: false, errors: {}, message: "run_not_settled", values: input })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})
+
 describe("setDevCardStatusAction", () => {
   it("reports a card gone during a move", async () => {
     vi.mocked(setDevCardStatus).mockResolvedValue(fail({ code: "not_found" }))

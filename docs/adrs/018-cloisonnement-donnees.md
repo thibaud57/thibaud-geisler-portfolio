@@ -93,7 +93,7 @@ Base "documents-prives"           nouvelle, credentials distincts
 
 **Un seul propriétaire par schema.** Les services qui calculent et retournent ne persistent rien dans un schema qu'ils ne possèdent pas. Le portfolio est propriétaire de `public`, `auth`, `freelance` et `dev_tracking` ; `agent-os` de `dev` ; `portfolio-chatbot` de `rag_public` ; `rag-documents` de sa base entière.
 
-**Le suivi de développement a deux schemas.** Les fiches que l'espace admin écrit (projets, cartes, etc.) vivent dans `dev_tracking`, migré par Prisma ; les runs et leurs résultats dans `dev`, migré par Alembic, que Prisma ne déclare pas. Le portfolio lit les runs par l'API d'`agent-os` ([ADR-019](019-communication-inter-services.md)), jamais par une jointure.
+**Le suivi de développement a deux schemas.** Les fiches que l'espace admin écrit (projets, cartes, etc.) vivent dans `dev_tracking`, migré par Prisma ; les runs et leurs résultats dans `dev`, migré par Alembic, que Prisma ne déclare pas. Le portfolio lit les runs par l'API d'`agent-os` ([ADR-019](019-communication-inter-services.md)), jamais par une jointure. Il garde dans `dev_tracking` une copie datée des runs qu'il suit et de leurs résultats, pour les montrer quand `agent-os` est arrêté ou les a purgés : `agent-os` reste leur source, la copie ne se modifie que d'après une de ses réponses, ou se solde quand il ne connaît plus le run.
 
 ---
 

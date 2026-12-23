@@ -23,7 +23,7 @@ import type { Facet } from "@/lib/admin/facets"
 import type { DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import type { LastRun } from "@/lib/agent-jobs/jobs"
+import { JOB_STOP_TEXTS, jobGlyphRunOf, type LastRun } from "@/lib/agent-jobs/jobs"
 import { groupByPersonRecentFirst } from "@/lib/crm/action-views"
 import { ADMIN_LEADS_PATH } from "@/lib/admin/routes"
 import {
@@ -93,7 +93,7 @@ function buildDataColumns(
 ): readonly Column<AdminLead>[] {
   const visibleByDefault = LEAD_VIEW_DEFAULT_VISIBLE_COLUMNS[view]
   const person = personColumns<AdminLead>(LEAD_COLUMN_WIDTHS, visibleByDefault, (lead) => (
-    <RunGlyph run={lastRuns[lead.id] ?? null} />
+    <RunGlyph run={jobGlyphRunOf(lastRuns[lead.id] ?? null)} />
   ))
   return [
     person.name,
@@ -330,6 +330,7 @@ export function LeadsTable({ leads, lastRuns, view, actions }: Props) {
       {dialog}
       {formDialog}
       <StopRunDialog
+        {...JOB_STOP_TEXTS}
         target={stopTarget}
         onClose={(reason) => {
           handleStopClose(reason, (lead) => {

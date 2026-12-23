@@ -5,6 +5,7 @@ import { useMemo } from "react"
 import {
   DEV_CARDS_EMPTY,
   DEV_CARD_PRIORITY_FACET,
+  DEV_CARD_RUN_FACET,
   DEV_CARD_STATUS_FACET,
   DEV_CARD_TYPE_FACET,
   devCardColumns,
@@ -40,6 +41,7 @@ export function DevCardsTable({ cards, projectOptions }: Props) {
       DEV_CARD_TYPE_FACET,
       DEV_CARD_PRIORITY_FACET,
       DEV_CARD_STATUS_FACET,
+      DEV_CARD_RUN_FACET,
     ],
     [cards],
   )

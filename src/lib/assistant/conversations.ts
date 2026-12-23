@@ -1,7 +1,7 @@
 import type { RunOut } from "@/generated/agent-os"
 import type { RunEvent } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { DAY_MS } from "@/lib/date-time"
+import { DAY_MS, dateOrNull } from "@/lib/date-time"
 
 export const CONVERSATION_RETENTION_DAYS = 30
 
@@ -68,7 +68,7 @@ export function turnSettlementOf(
       return {
         outcome: "FAILED",
         failureReason: run.failure_reason,
-        quotaResetsAt: run.quota_resets_at === null ? null : new Date(run.quota_resets_at),
+        quotaResetsAt: dateOrNull(run.quota_resets_at),
       }
     default:
       return assertNever(run.status)

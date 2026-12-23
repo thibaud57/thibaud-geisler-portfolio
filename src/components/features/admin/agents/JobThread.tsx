@@ -9,7 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_LABELS, launchedFromText, withTarget } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS, JOB_STOP_TEXTS, launchedFromText, withTarget } from "@/lib/agent-jobs/jobs"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import { answerJobRun, followUpJobRun } from "@/server/actions/agent-jobs"
@@ -184,6 +184,7 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
         </ThreadScroller>
       </FloatingPanel>
       <StopRunDialog
+        {...JOB_STOP_TEXTS}
         target={stopTarget}
         onClose={() => {
           setStopOpen(false)

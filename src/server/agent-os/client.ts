@@ -25,6 +25,7 @@ import {
   zTranscriptionOut,
 } from "@/generated/agent-os/zod.gen"
 import { contentDispositionOf } from "@/lib/content-disposition"
+import type { DevCardId } from "@/lib/ids"
 import { TRANSCRIPTION_CONTENT_TYPE } from "@/lib/assistant/transcription"
 import { logger } from "@/lib/logger"
 import { fail, ok } from "@/server/result"
@@ -128,9 +129,11 @@ const call = async <T>(
   path: string,
   accepted: Accepted<T>,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<AgentOsResult<T>> => {
   const response = await agentOsFetch(path, {
     method,
+    signal,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   return readResponse(path, response, accepted)
@@ -159,20 +162,29 @@ const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
   503: zHealthDownOut.transform(({ stopped }) => ({ up: false, stopped })),
 }
 
-export const createRun = (request: RunCreate["request"], idempotencyKey: string) =>
-  call("POST", "/runs", REPLAYABLE_RUN, { request, idempotency_key: idempotencyKey })
+export const createRun = (
+  request: RunCreate["request"],
+  idempotencyKey: string,
+  cardId?: DevCardId,
+) =>
+  call("POST", "/runs", REPLAYABLE_RUN, {
+    request,
+    idempotency_key: idempotencyKey,
+    card_id: cardId,
+  })
 
-export const getRun = (runId: string) => call("GET", runPath(runId), RUN)
+export const getRun = (runId: string, signal?: AbortSignal) =>
+  call("GET", runPath(runId), RUN, undefined, signal)
 
-export function listRuns(page: {
-  limit?: number
-  before?: string
-}): Promise<AgentOsResult<AgentOsRunPage>> {
+export function listRuns(
+  page: { limit?: number; before?: string },
+  signal?: AbortSignal,
+): Promise<AgentOsResult<AgentOsRunPage>> {
   const query = new URLSearchParams()
   if (page.limit !== undefined) query.set("limit", String(page.limit))
   if (page.before !== undefined) query.set("before", page.before)
   const suffix = query.size === 0 ? "" : `?${query.toString()}`
-  return call("GET", `/runs${suffix}`, RUN_PAGE)
+  return call("GET", `/runs${suffix}`, RUN_PAGE, undefined, signal)
 }
 
 export const stopRun = (runId: string) => call("POST", runPath(runId, "stop"), STOP)
@@ -184,6 +196,8 @@ export const decideRun = (runId: string, approvalId: string, decision: DecisionI
   call("POST", runPath(runId, "decision"), RUN, { approval_id: approvalId, decision })
 
 export const retryRun = (runId: string) => call("POST", runPath(runId, "retry"), RUN)
+
+export const abandonRun = (runId: string) => call("POST", runPath(runId, "abandon"), RUN)
 
 export const sendRunMessage = (runId: string, message: string, idempotencyKey: string) =>
   call("POST", runPath(runId, "messages"), RUN_OR_CREATED, {

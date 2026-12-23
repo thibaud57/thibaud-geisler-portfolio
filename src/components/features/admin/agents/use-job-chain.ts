@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { RunStatus } from "@/generated/agent-os"
 import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
+import { dateOrNull } from "@/lib/date-time"
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 
 import { useRunEvents } from "./use-run-events"
@@ -19,8 +20,6 @@ type Chain =
     }
 
 const NO_RUN_IDS: readonly string[] = []
-
-const resetsAtOf = (iso: string | null): Date | null => (iso === null ? null : new Date(iso))
 
 interface JobChain {
   /** Message de la chaîne illisible, `null` sinon. */
@@ -59,7 +58,7 @@ export function useJobChain(runId: string): JobChain {
               phase: "ready",
               runIds: result.value.runIds,
               status: result.value.status,
-              quotaResetsAt: resetsAtOf(result.value.quotaResetsAt),
+              quotaResetsAt: dateOrNull(result.value.quotaResetsAt),
             }
           : { phase: "unreadable", message: result.message },
       )
@@ -90,7 +89,7 @@ export function useJobChain(runId: string): JobChain {
     if (!failedRun) return
     let ignore = false
     void readJobRunChain(latestRunId).then((result) => {
-      const resetsAt = result.ok ? resetsAtOf(result.value.quotaResetsAt) : null
+      const resetsAt = result.ok ? dateOrNull(result.value.quotaResetsAt) : null
       if (ignore || resetsAt === null) return
       setChain((current) =>
         current.phase === "ready" ? { ...current, quotaResetsAt: resetsAt } : current,

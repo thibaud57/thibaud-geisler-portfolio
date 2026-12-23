@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { devCardIdSchema } from "@/lib/ids"
 import { closedPortUrl, FAKE_TOKEN, installFakeAgentOs } from "@/testing/agent-os"
 import {
   ATTACHMENT_CONTENT as CONTENT,
@@ -10,6 +11,7 @@ import {
 } from "@/testing/agent-os-fixtures"
 
 import {
+  abandonRun,
   agentOsFetch,
   answerRun,
   createRun,
@@ -32,6 +34,8 @@ vi.mock("@/env", () => ({ env: config }))
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 const CONVERSATION_ID = "5c1d9a40-7e2b-4a8f-b3d6-2f9e8c4a1d77"
+
+const CARD_ID = devCardIdSchema.parse("card-22")
 
 const fake = installFakeAgentOs(config)
 
@@ -56,6 +60,18 @@ describe("createRun", () => {
     const result = await createRun({ type: "enrich_company", company_id: "c-1" }, "key-2")
 
     expect(result).toMatchObject({ ok: true, value: { created: true } })
+  })
+
+  it("joins the card to the run it creates", async () => {
+    fake.reply("POST", "/runs", { status: 201, body: runOut({ status: "queued" }) })
+
+    await createRun({ type: "enrich_company", company_id: "c-1" }, "key-4", CARD_ID)
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      request: { type: "enrich_company", company_id: "c-1" },
+      idempotency_key: "key-4",
+      card_id: CARD_ID,
+    })
   })
 
   it("reads a validation refusal as an invalid request", async () => {
@@ -194,6 +210,30 @@ describe("request timeout", () => {
     const response = await agentOsFetch("/runs", { signal: AbortSignal.timeout(50) })
 
     expect(response).toBeNull()
+  })
+})
+
+describe("caller's signal", () => {
+  it.each([
+    { path: `/runs/${RUN_ID}`, read: (signal: AbortSignal) => getRun(RUN_ID, signal) },
+    { path: "/runs", read: (signal: AbortSignal) => listRuns({}, signal) },
+  ])("aborts a run read on the caller's signal ($path)", async ({ path, read }) => {
+    fake.reply("GET", path, { hang: true })
+
+    const result = await read(AbortSignal.timeout(50))
+
+    expect(result).toEqual({ ok: false, error: { code: "unreachable" } })
+  })
+})
+
+describe("abandonRun", () => {
+  it("posts the abandon without a body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/abandon`, { status: 200, body: runOut() })
+
+    const result = await abandonRun(RUN_ID)
+
+    expect(result.ok).toBe(true)
+    expect(fake.requests.at(-1)).toMatchObject({ method: "POST", body: undefined })
   })
 })
 

@@ -4,7 +4,7 @@ import { NewDevCardButton } from "@/components/features/admin/dev/cards/NewDevCa
 import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { findDevCards } from "@/server/queries/dev-cards"
+import { findSyncedDevCards } from "@/server/dev/dev-runs"
 import { findDevProjectOptions } from "@/server/queries/dev-projects"
 
 async function DevCardsSection({
@@ -12,7 +12,7 @@ async function DevCardsSection({
 }: {
   projectOptions: Promise<SingleSelectOption[]>
 }) {
-  const [cards, options] = await Promise.all([findDevCards(), projectOptions])
+  const [cards, options] = await Promise.all([findSyncedDevCards(), projectOptions])
   return <DevCardsTable cards={cards} projectOptions={options} />
 }
 

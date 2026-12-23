@@ -7,10 +7,30 @@ import type {
   DevCardType,
   Prisma,
 } from "@/generated/prisma/client"
+import { cardLaunchOf, type CardLaunch } from "@/lib/dev/card-runs"
 import { compareDevCards } from "@/lib/dev/dev-cards"
+import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { devCardIdSchema, devProjectIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
+
+export const devCardRunSummarySelect = {
+  runId: true,
+  type: true,
+  status: true,
+  failureReason: true,
+  quotaResetsAt: true,
+} as const satisfies Prisma.DevCardRunSelect
+
+export type DevCardRunSummary = Readonly<
+  Prisma.DevCardRunGetPayload<{ select: typeof devCardRunSummarySelect }>
+>
+
+/** Le dernier run d'une carte, celui qu'elle montre et qui l'engage : un abandonné ne compte plus. */
+export const LATEST_DEV_RUN = {
+  where: { abandonedAt: null },
+  orderBy: { runCreatedAt: "desc" },
+} as const satisfies Prisma.DevCardRunFindManyArgs
 
 export interface DevCardRow {
   readonly id: DevCardId
@@ -28,6 +48,8 @@ export interface DevCardRow {
     readonly name: string
     readonly repo: string | null
   }
+  readonly run: DevCardRunSummary | null
+  readonly launch: CardLaunch
   readonly updatedAt: Date
   readonly version: string
 }
@@ -53,16 +75,35 @@ const devCardSelect = {
   notes: true,
   updatedAt: true,
   project: { select: { id: true, name: true, repo: true } },
+  runs: { ...LATEST_DEV_RUN, take: 1, select: devCardRunSummarySelect },
 } as const satisfies Prisma.DevCardSelect
 
 type DevCardQueryRow = Prisma.DevCardGetPayload<{ select: typeof devCardSelect }>
 
-const toDevCardRow = ({ id, project, ...row }: DevCardQueryRow): DevCardRow => ({
-  ...row,
-  id: devCardIdSchema.parse(id),
-  project: { ...project, id: devProjectIdSchema.parse(project.id) },
-  version: recordVersion([row.updatedAt]),
-})
+const featureKeyOf = (projectId: string, subproject: string | null): string | null =>
+  subproject === null ? null : `${projectId}/${parseSubprojectRef(subproject).featureSlug}`
+
+// Le lancement d'une carte se juge sur toute sa feature, cartes que les filtres écartent comprises.
+async function toDevCardRows(rows: readonly DevCardQueryRow[]): Promise<DevCardRow[]> {
+  const projectIds = rows.flatMap((row) => (row.subproject === null ? [] : [row.project.id]))
+  const siblings = await prisma.devCard.findMany({
+    where: { projectId: { in: [...new Set(projectIds)] }, subproject: { not: null } },
+    select: { projectId: true, subproject: true, status: true },
+  })
+  const features = Map.groupBy(siblings, (card) => featureKeyOf(card.projectId, card.subproject))
+
+  return rows.map(({ id, project, runs, ...row }) => ({
+    ...row,
+    id: devCardIdSchema.parse(id),
+    project: { ...project, id: devProjectIdSchema.parse(project.id) },
+    run: runs[0] ?? null,
+    launch: cardLaunchOf(
+      { ...row, repo: project.repo },
+      features.get(featureKeyOf(project.id, row.subproject)) ?? [],
+    ),
+    version: recordVersion([row.updatedAt]),
+  }))
+}
 
 export async function findDevCards({ projectId, status, type, open }: DevCardFilters = {}): Promise<
   DevCardRow[]
@@ -73,14 +114,20 @@ export async function findDevCards({ projectId, status, type, open }: DevCardFil
     // Départage les ex æquo du tri : sans lui, deux pages pourraient répéter une carte.
     orderBy: { number: "asc" },
   })
-  return rows.map(toDevCardRow).toSorted(compareDevCards)
+  return (await toDevCardRows(rows)).toSorted(compareDevCards)
 }
 
 export async function findDevCard(id: DevCardId): Promise<DevCardRow | null> {
   const row = await prisma.devCard.findUnique({ where: { id }, select: devCardSelect })
-  return row && toDevCardRow(row)
+  if (row === null) return null
+  const [card = null] = await toDevCardRows([row])
+  return card
 }
 
 export function countDevCards(projectId: DevProjectId): Promise<number> {
   return prisma.devCard.count({ where: { projectId } })
+}
+
+export function countDevCardRuns(cardId: DevCardId): Promise<number> {
+  return prisma.devCardRun.count({ where: { cardId } })
 }

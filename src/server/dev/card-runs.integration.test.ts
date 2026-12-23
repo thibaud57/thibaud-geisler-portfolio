@@ -1,0 +1,718 @@
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+import type { DevRunStatus } from "@/generated/prisma/client"
+import { devCardIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
+import { logger } from "@/lib/logger"
+import {
+  abandonRun,
+  createRun,
+  getRun,
+  listRuns,
+  retryRun,
+  type AgentOsRun,
+} from "@/server/agent-os/client"
+import { findDevCard, findDevCards } from "@/server/queries/dev-cards"
+import { lockRow } from "@/server/record-version"
+import { ok } from "@/server/result"
+import { eventually } from "@/testing/agent-os"
+import {
+  agentOsRun,
+  rejected,
+  RUN_1,
+  RUN_2,
+  RUN_3,
+  runNotFound,
+  unreachable,
+} from "@/testing/agent-os-fixtures"
+import {
+  prisma,
+  resetDatabase,
+  seedDevCard,
+  seedDevCardRun,
+  seedDevProject,
+} from "@/testing/prisma"
+
+import { abandonCardRun, launchCardRun, retryCardRun } from "./card-runs"
+import { deleteDevCard, deleteUnstartedDevCard, updateDevCard } from "./dev-cards"
+import { syncDevRuns } from "./dev-runs"
+
+vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
+vi.mock("@/server/agent-os/client", () => ({
+  abandonRun: vi.fn(),
+  createRun: vi.fn(),
+  getRun: vi.fn(),
+  listRuns: vi.fn(),
+  retryRun: vi.fn(),
+}))
+
+const REPO = "acme/agent-veille"
+const EARLIER = "2027-01-04T09:00:00Z"
+const LATER = "2027-01-05T09:00:00Z"
+
+let projectId: DevProjectId
+
+beforeEach(async () => {
+  await resetDatabase(["DevProject"])
+  projectId = await seedDevProject({ repo: REPO })
+  vi.mocked(listRuns).mockResolvedValue(listing())
+  vi.mocked(getRun).mockResolvedValue(unreachable())
+})
+
+const implementation: AgentOsRun["request"] = {
+  type: "implementation",
+  repo: REPO,
+  feature_slug: "alertes",
+  subproject: "01",
+}
+
+const devRun = (cardId: string, overrides: Partial<AgentOsRun> = {}): AgentOsRun =>
+  agentOsRun({
+    id: RUN_1,
+    worker: "dev",
+    card_id: cardId,
+    request: implementation,
+    created_at: EARLIER,
+    updated_at: LATER,
+    ...overrides,
+  })
+
+const listing = (...items: AgentOsRun[]) => ok({ items, next_before: null })
+
+const seedCard = (data: Partial<Parameters<typeof seedDevCard>[0]> = {}) =>
+  seedDevCard({ projectId, subproject: "alertes/01-schema", status: "PRET", ...data })
+
+const seedRun = (cardId: string, data: Partial<Parameters<typeof seedDevCardRun>[0]> = {}) =>
+  seedDevCardRun({ cardId, runId: RUN_1, ...data })
+
+const storedCard = (id: string) => prisma.devCard.findUniqueOrThrow({ where: { id } })
+
+const statusOf = async (id: string) => (await storedCard(id)).status
+
+const storedRun = (runId: string = RUN_1) =>
+  prisma.devCardRun.findUniqueOrThrow({ where: { runId } })
+
+// Une connexion de la base attend un verrou : la lecture est arrêtée sur la carte.
+const untilAWriteWaits = () =>
+  eventually(async () => {
+    const [{ waiting }] = await prisma.$queryRaw<[{ waiting: number }]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`
+    expect(waiting).toBeGreaterThan(0)
+  })
+
+describe("launchCardRun", () => {
+  it("records the run and starts the card in one transaction", async () => {
+    const id = await seedCard()
+    vi.mocked(createRun).mockResolvedValue(
+      ok({ run: devRun(id, { status: "queued" }), created: true }),
+    )
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(createRun).toHaveBeenCalledWith(implementation, "key-1", id)
+    expect(await storedRun()).toMatchObject({
+      cardId: id,
+      type: "IMPLEMENTATION",
+      branch: "feat/alertes",
+      status: "QUEUED",
+      runCreatedAt: new Date(EARLIER),
+    })
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it.each([
+    {
+      kind: "a correction",
+      card: {
+        subproject: null,
+        sentryIssue: "ACME-WEB-16",
+        title: "Alerte envoyée deux fois",
+      },
+      request: {
+        type: "correction",
+        repo: REPO,
+        slug: "alerte-envoyee-deux-fois",
+        refs: [{ kind: "sentry_issue", short_id: "ACME-WEB-16" }],
+      },
+      status: "EN_COURS",
+    },
+    {
+      kind: "the closing of the feature",
+      card: { status: "EN_REVUE" },
+      request: { type: "finalize", repo: REPO, feature_slug: "alertes" },
+      status: "EN_REVUE",
+    },
+  ] as const)("asks for $kind", async ({ card, request, status }) => {
+    const id = await seedCard(card)
+    const answered = request.type === "correction" ? { ...request, refs: [] } : request
+    vi.mocked(createRun).mockResolvedValue(
+      ok({ run: devRun(id, { request: answered, status: "queued" }), created: true }),
+    )
+
+    await launchCardRun(id, "key-1")
+
+    expect(createRun).toHaveBeenCalledWith(request, "key-1", id)
+    expect(await statusOf(id)).toBe(status)
+  })
+
+  it("writes nothing when agent-os refuses", async () => {
+    const id = await seedCard()
+    vi.mocked(createRun).mockResolvedValue(rejected("branch_busy", 409))
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "agent_os", error: { reason: "branch_busy" } },
+    })
+    expect(await prisma.devCardRun.count()).toBe(0)
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it("records the run found again by the same key after a lost write", async () => {
+    const id = await seedCard()
+    vi.mocked(createRun)
+      .mockResolvedValueOnce(ok({ run: devRun(id), created: true }))
+      .mockResolvedValueOnce(ok({ run: devRun(id), created: false }))
+    const write = vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("write lost"))
+    await expect(launchCardRun(id, "key-1")).rejects.toThrow("write lost")
+    write.mockRestore()
+    expect(await prisma.devCardRun.count()).toBe(0)
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(vi.mocked(createRun).mock.calls.map(([, key]) => key)).toEqual(["key-1", "key-1"])
+    expect((await storedRun()).cardId).toBe(id)
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it.each([
+    { refusal: { code: "not_found" }, card: null },
+    { refusal: { code: "blocked", reason: "no_repo" }, card: { repo: null } },
+    { refusal: { code: "nothing_to_launch" }, card: { status: "FAIT" } },
+  ] as const)("refuses with $refusal.code without calling agent-os", async ({ refusal, card }) => {
+    const owner = card && "repo" in card ? await seedDevProject({ name: "Sans dépôt" }) : projectId
+    const id =
+      card === null
+        ? devCardIdSchema.parse("unknown")
+        : await seedCard({ projectId: owner, status: "status" in card ? card.status : "PRET" })
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: false, error: refusal })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
+  it.each(["FAILED", "INTERRUPTED"] as const)(
+    "starts no run over a %s one still to settle",
+    async (status) => {
+      const id = await seedCard({ status: "EN_COURS" })
+      await seedRun(id, { status })
+
+      const result = await launchCardRun(id, "key-1")
+
+      expect(result).toEqual({ ok: false, error: { code: "nothing_to_launch" } })
+      expect(createRun).not.toHaveBeenCalled()
+    },
+  )
+})
+
+describe("retryCardRun", () => {
+  it("restarts the last run of the card, which starts again", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", failureReason: "session_error" })
+    vi.mocked(retryRun).mockResolvedValue(ok(devRun(id, { status: "queued" })))
+
+    const result = await retryCardRun(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(retryRun).toHaveBeenCalledWith(RUN_1)
+    expect(await storedRun()).toMatchObject({ status: "QUEUED", failureReason: null })
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it("writes nothing when agent-os refuses", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED" })
+    vi.mocked(retryRun).mockResolvedValue(rejected("not_retryable", 409))
+
+    const result = await retryCardRun(id)
+
+    expect(result).toMatchObject({ ok: false, error: { code: "agent_os" } })
+    expect((await storedRun()).status).toBe("FAILED")
+  })
+})
+
+describe("abandonCardRun", () => {
+  it("sends the card back to ready when its run is abandoned", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id, { status: "FAILED" })
+    vi.mocked(abandonRun).mockResolvedValue(
+      ok(devRun(id, { status: "failed", abandoned_at: LATER, updated_at: EARLIER })),
+    )
+
+    const result = await abandonCardRun(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1, cardStatus: "PRET" } })
+    expect(abandonRun).toHaveBeenCalledWith(RUN_1)
+    expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it("settles a run agent-os has purged and lets the card start again", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id, { status: "FAILED" })
+    vi.mocked(abandonRun).mockResolvedValue(runNotFound())
+
+    const result = await abandonCardRun(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1, cardStatus: "EN_COURS" } })
+    expect((await storedRun()).abandonedAt).not.toBeNull()
+    expect(await findDevCard(id)).toMatchObject({
+      status: "EN_COURS",
+      run: null,
+      launch: { kind: "implementation" },
+    })
+  })
+})
+
+describe.each([
+  { action: "retryCardRun", act: retryCardRun },
+  { action: "abandonCardRun", act: abandonCardRun },
+])("$action without a run to act on", ({ act }) => {
+  it("leaves agent-os alone", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", abandonedAt: new Date(LATER) })
+
+    const result = await act(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "nothing_to_launch" } })
+    expect(retryRun).not.toHaveBeenCalled()
+    expect(abandonRun).not.toHaveBeenCalled()
+  })
+})
+
+describe("syncDevRuns", () => {
+  it("moves a card to review once its run is read as done, and only once", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
+    await syncDevRuns()
+    const moved = await storedCard(id)
+    const recorded = await storedRun()
+
+    const reading = await syncDevRuns()
+
+    expect(reading).toEqual({ stale: false })
+    expect(moved.status).toBe("EN_REVUE")
+    expect((await storedCard(id)).updatedAt).toEqual(moved.updatedAt)
+    expect((await storedRun()).updatedAt).toEqual(recorded.updatedAt)
+  })
+
+  it("advances a card once under two readings at the same time", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
+
+    const readings = await Promise.all([syncDevRuns(), syncDevRuns()])
+
+    expect(readings).toEqual([{ stale: false }, { stale: false }])
+    expect(await statusOf(id)).toBe("EN_REVUE")
+  })
+
+  it.each([
+    { moment: "during the run", stored: "RUNNING", moved: "BACKLOG" },
+    { moment: "after the run", stored: "DONE", moved: "EN_COURS" },
+  ] as const)("keeps a card moved by hand $moment", async ({ stored, moved }) => {
+    const id = await seedCard({ status: moved })
+    await seedRun(id, { status: stored })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
+
+    await syncDevRuns()
+
+    expect(await statusOf(id)).toBe(moved)
+  })
+
+  it("picks up a failed run restarted outside the admin", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", failureReason: "session_error" })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "running" })))
+
+    await syncDevRuns()
+
+    expect(await storedRun()).toMatchObject({ status: "RUNNING", failureReason: null })
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it("ignores a run without card and a run of a deleted card", async () => {
+    const id = await seedCard()
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(
+        devRun(id, { card_id: null }),
+        devRun("deleted-card", { id: RUN_2 }),
+        devRun(id, { id: RUN_3, request: { type: "enrich_company", company_id: "c-1" } }),
+      ),
+    )
+
+    const reading = await syncDevRuns()
+
+    expect(reading).toEqual({ stale: false })
+    expect(await prisma.devCardRun.count()).toBe(0)
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it("records the branch of a run first seen by a reading", async () => {
+    const id = await seedCard({ subproject: null, sentryIssue: "ACME-WEB-16" })
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(
+        devRun(id, {
+          request: { type: "correction", repo: REPO, slug: "alerte-en-double", refs: [] },
+        }),
+      ),
+    )
+
+    await syncDevRuns()
+
+    expect(await storedRun()).toMatchObject({
+      type: "CORRECTION",
+      branch: "fix/alerte-en-double",
+    })
+  })
+
+  it.each([
+    { newest: "running", expected: "EN_COURS" },
+    { newest: "failed", expected: "PRET" },
+  ] as const)(
+    "keeps the newest run as the latest when two are first read together, the newest $newest",
+    async ({ newest, expected }) => {
+      const id = await seedCard()
+      vi.mocked(listRuns).mockResolvedValue(
+        listing(
+          devRun(id, { id: RUN_2, status: newest, created_at: LATER }),
+          devRun(id, { status: "done" }),
+        ),
+      )
+
+      await syncDevRuns()
+
+      expect(await prisma.devCardRun.count()).toBe(2)
+      expect(await statusOf(id)).toBe(expected)
+    },
+  )
+
+  it("does not move a card on a run older than one already recorded", async () => {
+    const id = await seedCard()
+    await seedRun(id, { runId: RUN_2, status: "FAILED", runCreatedAt: new Date(LATER) })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
+    vi.mocked(getRun).mockResolvedValue(
+      ok(devRun(id, { id: RUN_2, status: "failed", created_at: LATER })),
+    )
+
+    await syncDevRuns()
+
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it("reads alone a followed run missing from the page", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    await seedRun(id, { runId: RUN_2, status: "DONE" })
+    await seedRun(id, { runId: RUN_3, status: "FAILED", abandonedAt: new Date(LATER) })
+    vi.mocked(getRun).mockResolvedValue(ok(devRun(id, { status: "done" })))
+
+    const reading = await syncDevRuns()
+
+    const [, pageSignal] = vi.mocked(listRuns).mock.calls[0] ?? []
+    expect(reading).toEqual({ stale: false })
+    expect(listRuns).toHaveBeenCalledWith({ limit: 100 }, expect.any(AbortSignal))
+    expect(vi.mocked(getRun).mock.calls).toEqual([[RUN_1, pageSignal]])
+    expect((await storedRun()).status).toBe("DONE")
+  })
+
+  it("keeps the last known state when agent-os is unreachable", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(unreachable())
+
+    const reading = await syncDevRuns()
+
+    expect(reading).toEqual({ stale: true })
+    expect((await storedRun()).status).toBe("RUNNING")
+    expect(await statusOf(id)).toBe("EN_COURS")
+    expect(logger.warn).toHaveBeenCalledWith({
+      event: "dev_run:sync_unavailable",
+      errors: [{ code: "unreachable" }],
+    })
+  })
+
+  it("records what it could read when a followed run does not answer", async () => {
+    const followed = await seedCard({ status: "EN_COURS" })
+    await seedRun(followed)
+    const listed = await seedCard({ subproject: "alertes/02-envoi" })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(listed, { id: RUN_2 })))
+
+    const reading = await syncDevRuns()
+
+    expect(reading).toEqual({ stale: true })
+    expect((await storedRun()).status).toBe("RUNNING")
+    expect(await statusOf(listed)).toBe("EN_COURS")
+  })
+
+  it("settles a run agent-os has purged without moving its card", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(getRun).mockResolvedValue(runNotFound())
+
+    const reading = await syncDevRuns()
+
+    expect(reading).toEqual({ stale: false })
+    expect((await storedRun()).abandonedAt).not.toBeNull()
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it("sends the card back to ready when its run was abandoned outside the admin", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id, { status: "FAILED" })
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(devRun(id, { status: "failed", abandoned_at: LATER })),
+    )
+
+    await syncDevRuns()
+
+    expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it("sends the card back to ready on an abandon that left the update date unchanged", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id, { status: "FAILED", runUpdatedAt: new Date(EARLIER) })
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(devRun(id, { status: "failed", updated_at: EARLIER, abandoned_at: LATER })),
+    )
+
+    await syncDevRuns()
+
+    expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
+    expect(await statusOf(id)).toBe("PRET")
+  })
+
+  it.each([
+    { seen: "done", stored: "DONE", card: "FAIT", older: "running" },
+    { seen: "restarted", stored: "QUEUED", card: "EN_COURS", older: "failed" },
+  ] as const)(
+    "ignores an older reading of a run already seen $seen",
+    async ({ stored, card, older }) => {
+      const id = await seedCard({ status: card })
+      await seedRun(id, { status: stored, runUpdatedAt: new Date(LATER) })
+      vi.mocked(listRuns).mockResolvedValue(
+        listing(devRun(id, { status: older, updated_at: EARLIER })),
+      )
+      const before = await storedRun()
+
+      await syncDevRuns()
+
+      expect(await storedRun()).toEqual(before)
+      expect(await statusOf(id)).toBe(card)
+    },
+  )
+
+  it("leaves the form version of a card alone when its run fails", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "failed" })))
+    const before = await storedCard(id)
+
+    await syncDevRuns()
+
+    expect((await storedRun()).status).toBe("FAILED")
+    expect((await storedCard(id)).updatedAt).toEqual(before.updatedAt)
+  })
+
+  it("keeps a move made by hand while a reading waits for the card", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
+
+    const { reading } = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "DevCard", id)
+      const waiting = syncDevRuns()
+      await untilAWriteWaits()
+      await tx.devCard.update({ where: { id }, data: { status: "BACKLOG" } })
+      return { reading: waiting }
+    })
+    await reading
+
+    expect((await storedRun()).status).toBe("DONE")
+    expect(await statusOf(id)).toBe("BACKLOG")
+  })
+
+  it("does not revive an abandoned run from a later reading", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", abandonedAt: new Date(LATER) })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "failed" })))
+
+    await syncDevRuns()
+
+    expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
+  })
+})
+
+describe("a card engaged by a run", () => {
+  const SETTLED_RUNS = [
+    { state: "done", run: { status: "DONE" } },
+    { state: "abandoned", run: { status: "FAILED", abandonedAt: new Date(LATER) } },
+  ] as const
+
+  it.each([
+    { field: "project", patch: async () => ({ projectId: await seedDevProject({ name: "Tri" }) }) },
+    { field: "sub-project", patch: () => Promise.resolve({ subproject: "alertes/02-envoi" }) },
+    { field: "Sentry issue", patch: () => Promise.resolve({ sentryIssue: "ACME-WEB-16" }) },
+  ])("refuses to change the $field while a run is not settled", async ({ patch }) => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED" })
+    const before = await storedCard(id)
+
+    const result = await updateDevCard(id, await patch())
+
+    expect(result).toEqual({ ok: false, error: { code: "run_not_settled" } })
+    expect(await storedCard(id)).toEqual(before)
+  })
+
+  it("accepts its own references sent back with another field", async () => {
+    const id = await seedCard()
+    await seedRun(id)
+
+    const result = await updateDevCard(id, {
+      projectId,
+      subproject: "alertes/01-schema",
+      sentryIssue: null,
+      priority: "BASSE",
+    })
+
+    expect(result.ok).toBe(true)
+  })
+
+  it.each(SETTLED_RUNS)("changes the sub-project once its run is $state", async ({ run }) => {
+    const id = await seedCard()
+    await seedRun(id, run)
+
+    const result = await updateDevCard(id, { subproject: "alertes/02-envoi" })
+
+    expect(result.ok).toBe(true)
+  })
+
+  it.each([
+    { state: "active", run: { status: "RUNNING" } },
+    { state: "failed", run: { status: "FAILED" } },
+    { state: "stopped", run: { status: "INTERRUPTED" } },
+  ] as const)("refuses to delete a card whose run is $state", async ({ run }) => {
+    const id = await seedCard()
+    await seedRun(id, run)
+
+    const result = await deleteDevCard(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "run_not_settled" } })
+    expect(await prisma.devCard.count()).toBe(1)
+  })
+
+  it.each(SETTLED_RUNS)("lets the owner delete a card whose run is $state", async ({ run }) => {
+    const id = await seedCard()
+    await seedRun(id, run)
+
+    const result = await deleteDevCard(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await prisma.devCardRun.count()).toBe(0)
+  })
+
+  // L'ordre d'insertion est inversé : seul `runCreatedAt` désigne le dernier run.
+  const seedRunsInTurn = async (cardId: string, older: DevRunStatus, newer: DevRunStatus) => {
+    await seedRun(cardId, { runId: RUN_2, status: newer, runCreatedAt: new Date(LATER) })
+    await seedRun(cardId, { status: older })
+  }
+
+  const HELD_WRITES = [
+    {
+      write: "change its sub-project",
+      act: (id: DevCardId) => updateDevCard(id, { subproject: "alertes/02-envoi" }),
+    },
+    { write: "delete it", act: (id: DevCardId) => deleteDevCard(id) },
+  ]
+
+  it.each(HELD_WRITES)(
+    "lets the owner $write once a finished run follows an old failure",
+    async ({ act }) => {
+      const id = await seedCard()
+      await seedRunsInTurn(id, "FAILED", "DONE")
+
+      const result = await act(id)
+
+      expect(result.ok).toBe(true)
+    },
+  )
+
+  it.each(HELD_WRITES)(
+    "does not let the owner $write when the last run failed after a finished one",
+    async ({ act }) => {
+      const id = await seedCard()
+      await seedRunsInTurn(id, "DONE", "FAILED")
+
+      const result = await act(id)
+
+      expect(result).toEqual({ ok: false, error: { code: "run_not_settled" } })
+    },
+  )
+
+  it("keeps from an agent a card that has a run, even abandoned", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", abandonedAt: new Date(LATER) })
+
+    const result = await deleteUnstartedDevCard(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_run" } })
+    expect(await prisma.devCard.count()).toBe(1)
+  })
+})
+
+describe("the run and the launch of a card row", () => {
+  it("shows the last run that was not abandoned", async () => {
+    const id = await seedCard()
+    await seedRun(id, { status: "DONE" })
+    await seedRun(id, { runId: RUN_2, status: "FAILED", runCreatedAt: new Date(LATER) })
+    await seedRun(id, {
+      runId: RUN_3,
+      abandonedAt: new Date(LATER),
+      runCreatedAt: new Date("2027-01-06T09:00:00Z"),
+    })
+
+    const card = await findDevCard(id)
+
+    expect(card?.run).toEqual({
+      runId: RUN_2,
+      type: "IMPLEMENTATION",
+      status: "FAILED",
+      failureReason: null,
+      quotaResetsAt: null,
+    })
+  })
+
+  it.each([
+    { sibling: "done", status: "FAIT", launch: { kind: "finalize", featureSlug: "alertes" } },
+    { sibling: "not started", status: "PRET", launch: { kind: "none" } },
+  ] as const)(
+    "judges the closing run on the whole feature, the other card $sibling and filtered out",
+    async ({ status, launch }) => {
+      await seedCard({ status: "EN_REVUE" })
+      await seedCard({ subproject: "alertes/02-envoi", status })
+      await seedCard({ subproject: "alertes-mail/01-schema", status: "BACKLOG" })
+      const otherId = await seedDevProject({ name: "Tri" })
+      await seedCard({ projectId: otherId, subproject: "alertes/02-envoi", status: "BACKLOG" })
+
+      const [card] = await findDevCards({ projectId, status: "EN_REVUE" })
+
+      expect(card?.launch).toEqual(launch)
+    },
+  )
+})

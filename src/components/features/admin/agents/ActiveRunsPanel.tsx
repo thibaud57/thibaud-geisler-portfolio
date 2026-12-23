@@ -15,7 +15,7 @@ import {
   type Relaunch,
 } from "@/lib/agent-jobs/active-runs"
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS, jobGlyphRunOf } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import {
@@ -64,7 +64,7 @@ function RunRow({
         }}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left hover:bg-muted"
       >
-        <RunGlyph run={run} size="md" decorative />
+        <RunGlyph run={jobGlyphRunOf(run)} size="md" decorative />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="text-sm font-medium">{JOB_LABELS[run.job]}</span>
           {run.targetLabel ? (

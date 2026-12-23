@@ -31,6 +31,7 @@ export const DEV_CARD_FIELD_LABELS = {
   sentryIssue: "Issue Sentry",
   notes: "Notes",
   updatedAt: "Mise à jour",
+  run: "Run",
 } as const
 
 // L'ordre de l'enum est celui des colonnes du board.

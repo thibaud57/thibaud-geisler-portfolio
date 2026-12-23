@@ -47,6 +47,15 @@ export const JOB_LABELS: Readonly<Record<CrmJob, string>> = {
   MISSION_CRA: "CRA de la semaine",
 }
 
+export const jobGlyphRunOf = (run: Pick<LastRun, "job" | "status"> | null) =>
+  run === null ? null : { label: JOB_LABELS[run.job], status: run.status }
+
+export const JOB_STOP_TEXTS = {
+  description:
+    "Le job s'interrompt tout de suite. Les écritures déjà acceptées restent, son bouton en lance un nouveau.",
+  requestedToast: "Le job s'arrête à la fin de l'étape en cours.",
+} as const
+
 export const JOB_LAUNCHED_TOASTS: Readonly<Record<CrmJob, string>> = {
   ADD_LEAD: "Ajout de lead lancé",
   SOURCE_LEADS: "Sourcing lancé",

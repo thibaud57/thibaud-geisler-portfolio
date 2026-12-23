@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react"
 
 import { buildDevCardDetail } from "@/components/features/admin/dev/cards/dev-card-detail"
 import { DevCardFormDialog } from "@/components/features/admin/dev/cards/DevCardFormDialog"
+import { useDevCardRun } from "@/components/features/admin/dev/cards/use-dev-card-run"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import type { DevCardRow } from "@/server/queries/dev-cards"
@@ -28,12 +29,17 @@ export function useDevCardDetail({ cards, projectOptions, inUrl }: Options): Dev
   // Survit à la désélection : « Modifier » ferme la vue détail avant d'ouvrir le formulaire.
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
 
+  const { actionsOf, renderDialogs } = useDevCardRun()
+
   const build = useCallback(
     (card: DevCardRow) =>
-      buildDevCardDetail(card, () => {
-        setFormTarget({ card, fromDetail: true })
+      buildDevCardDetail(card, {
+        onEdit: () => {
+          setFormTarget({ card, fromDetail: true })
+        },
+        actions: actionsOf(card),
       }),
-    [],
+    [actionsOf],
   )
   const openEdit = useCallback((card: DevCardRow) => {
     setFormTarget({ card, fromDetail: false })
@@ -44,6 +50,7 @@ export function useDevCardDetail({ cards, projectOptions, inUrl }: Options): Dev
   const dialogs = (
     <>
       {dialog}
+      {renderDialogs(openAfterClose)}
       {formTarget ? (
         <DevCardFormDialog
           key={formTarget.card.id}

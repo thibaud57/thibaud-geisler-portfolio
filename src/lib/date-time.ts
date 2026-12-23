@@ -5,6 +5,8 @@ export function timeOf(date: Date): string {
   return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`
 }
 
+export const dateOrNull = (iso: string | null): Date | null => (iso === null ? null : new Date(iso))
+
 // Accesseurs locaux : l'instant porte le décalage du navigateur, heure d'été comprise. Une chaîne « AAAA-MM-JJTHH:MM » sans décalage serait lue en UTC par le serveur.
 export function toInstant(date: Date | undefined, time: string): string | null {
   if (!date || !/^\d{2}:\d{2}$/.test(time)) return null

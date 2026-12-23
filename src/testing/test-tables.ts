@@ -38,6 +38,7 @@ const TABLE_SCHEMAS = {
   DevProject: "dev_tracking",
   DevProjectPublicProject: "dev_tracking",
   DevCard: "dev_tracking",
+  DevCardRun: "dev_tracking",
   session: "auth",
   account: "auth",
   verification: "auth",

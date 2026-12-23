@@ -290,6 +290,22 @@ export async function seedDevCard(
   return devCardIdSchema.parse(row.id)
 }
 
+export function seedDevCardRun(
+  data: { cardId: string } & Partial<Prisma.DevCardRunUncheckedCreateInput>,
+) {
+  return prisma.devCardRun.create({
+    data: {
+      runId: crypto.randomUUID(),
+      type: "IMPLEMENTATION",
+      branch: "feat/alertes",
+      status: "RUNNING",
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+}
+
 export async function seedPublicProjects(
   type: "CLIENT" | "PERSONAL" = "PERSONAL",
 ): Promise<[ProjectId, ProjectId]> {

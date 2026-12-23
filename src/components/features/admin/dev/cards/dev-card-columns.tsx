@@ -1,5 +1,6 @@
 import { Columns3 } from "lucide-react"
 
+import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { DeleteDevCardDialog } from "@/components/features/admin/dev/cards/DeleteDevCardDialog"
 import { DEV_CARD_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/cards/dev-card-table-widths"
 import { enumBadge } from "@/components/features/admin/display/badges"
@@ -13,7 +14,10 @@ import {
   truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
+import { DevRunStatus } from "@/generated/prisma/browser"
 import type { Facet } from "@/lib/admin/facets"
+import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
+import { DEV_RUN_TYPE_LABELS, runStatusOf } from "@/lib/dev/card-runs"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
   DEV_CARD_PRIORITIES,
@@ -38,6 +42,15 @@ export const DEV_CARDS_EMPTY: EmptyStateContent = {
 export const devCardSearchText = (card: DevCardRow): string =>
   `${card.title} ${devCardRef(card.number)}`
 
+// Le statut du run d'une carte, au vocabulaire des badges et des glyphes.
+export const devCardRunStatus = ({ run }: DevCardRow) => run && runStatusOf(run.status)
+
+const runGlyph = ({ run }: DevCardRow) => (
+  <RunGlyph
+    run={run && { label: DEV_RUN_TYPE_LABELS[run.type], status: runStatusOf(run.status) }}
+  />
+)
+
 // Nommées une à une : chaque table compose les siennes.
 export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void }) {
   return {
@@ -48,7 +61,9 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
       identity: true,
       sortValue: (card) => card.title,
       searchValue: devCardSearchText,
-      cell: (card) => <TitleCell title={card.title} subtitle={devCardRef(card.number)} />,
+      cell: (card) => (
+        <TitleCell title={card.title} subtitle={devCardRef(card.number)} status={runGlyph(card)} />
+      ),
     },
     project: {
       key: "project",
@@ -141,4 +156,12 @@ export const DEV_CARD_STATUS_FACET: Facet<DevCardRow, "status"> = enumFacet(
   DEV_CARD_STATUSES,
   DEV_CARD_STATUS_LABELS,
   (card: DevCardRow) => card.status,
+)
+
+export const DEV_CARD_RUN_FACET: Facet<DevCardRow, "run"> = enumFacet(
+  "run",
+  LABELS.run,
+  Object.values(DevRunStatus).map(runStatusOf),
+  RUN_STATUS_LABELS,
+  devCardRunStatus,
 )

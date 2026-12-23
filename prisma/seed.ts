@@ -322,6 +322,30 @@ const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
   },
 ]
 
+// Un run en cours et un run terminé, inconnus d'agent-os : le premier est soldé dès qu'une lecture l'atteint.
+const DEV_CARD_RUNS: readonly WithId<Prisma.DevCardRunUncheckedCreateInput>[] = [
+  {
+    id: id(1301),
+    runId: id(1311),
+    cardId: id(1201),
+    type: "IMPLEMENTATION",
+    branch: "feat/alertes",
+    status: "RUNNING",
+    runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+    runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
+  },
+  {
+    id: id(1302),
+    runId: id(1312),
+    cardId: id(1202),
+    type: "CORRECTION",
+    branch: "fix/corriger-la-lecture-d-une-date-de-sortie-absente",
+    status: "DONE",
+    runCreatedAt: new Date("2027-01-03T14:00:00Z"),
+    runUpdatedAt: new Date("2027-01-03T15:00:00Z"),
+  },
+]
+
 const CLIENT_METAS: readonly WithId<Prisma.ClientMetaUncheckedCreateInput>[] = [
   {
     id: id(311),
@@ -1174,6 +1198,7 @@ async function seedDev(): Promise<void> {
   await prisma.devProject.createMany({ data: [...DEV_PROJECTS] })
   await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
   await prisma.devCard.createMany({ data: [...DEV_CARDS] })
+  await prisma.devCardRun.createMany({ data: [...DEV_CARD_RUNS] })
 }
 
 async function seedCrm(): Promise<void> {

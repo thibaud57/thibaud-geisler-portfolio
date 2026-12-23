@@ -1,19 +1,43 @@
 import "server-only"
 
 import type { DevCardOrigin, DevCardStatus, Prisma } from "@/generated/prisma/client"
-import { UNSTARTED_DEV_CARD_STATUSES } from "@/lib/dev/dev-cards"
+import { isEngagingRun } from "@/lib/dev/card-runs"
+import { isUnstartedDevCard, UNSTARTED_DEV_CARD_STATUSES } from "@/lib/dev/dev-cards"
 import { devCardIdSchema, devProjectIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { DevCardInput } from "@/lib/schemas/dev-card"
+import { LATEST_DEV_RUN } from "@/server/queries/dev-cards"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 type PlacementError = { code: "project_not_found" } | { code: "subproject_taken"; number: number }
 
-export type DevCardWriteError = NotFound | StaleError | PlacementError
+export type DevCardWriteError = NotFound | StaleError | PlacementError | { code: "run_not_settled" }
 
-export type DevCardDeleteError = NotFound | { code: "started"; status: DevCardStatus }
+export type DevCardRemovalError = NotFound | { code: "run_not_settled" }
+
+export type DevCardDeleteError =
+  NotFound | { code: "started"; status: DevCardStatus } | { code: "has_run" }
+
+// Les runs d'une carte et leurs branches restent ceux du dépôt et de la référence d'origine.
+const rebinds = (
+  patch: Partial<DevCardInput>,
+  current: { projectId: string; subproject: string | null; sentryIssue: string | null },
+): boolean =>
+  (["projectId", "subproject", "sentryIssue"] as const).some(
+    (field) => patch[field] !== undefined && patch[field] !== current[field],
+  )
+
+// Un échec qu'un run plus récent recouvre ne repart plus : seul le dernier run engage la carte.
+async function isEngaged(tx: Prisma.TransactionClient, cardId: DevCardId): Promise<boolean> {
+  const latest = await tx.devCardRun.findFirst({
+    where: { cardId, ...LATEST_DEV_RUN.where },
+    orderBy: LATEST_DEV_RUN.orderBy,
+    select: { status: true },
+  })
+  return isEngagingRun(latest)
+}
 
 interface DevCardWritten {
   readonly id: DevCardId
@@ -80,11 +104,19 @@ export function updateDevCard(
       await lockRow(tx, "DevCard", id)
       const current = await tx.devCard.findUnique({
         where: { id },
-        select: { projectId: true, subproject: true, updatedAt: true },
+        select: {
+          projectId: true,
+          subproject: true,
+          sentryIssue: true,
+          updatedAt: true,
+        },
       })
       const version = checkRowVersion(current, expectedVersion)
       if (!version.ok) return version
       if (current === null) return fail({ code: "not_found" })
+      if (rebinds(patch, current) && (await isEngaged(tx, id))) {
+        return fail({ code: "run_not_settled" })
+      }
 
       if (patch.projectId !== undefined || patch.subproject !== undefined) {
         const projectId = patch.projectId ?? devProjectIdSchema.parse(current.projectId)
@@ -109,22 +141,40 @@ export async function setDevCardStatus(
   return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }
 
-export async function deleteDevCard(
+export function deleteDevCard(
   id: DevCardId,
-): Promise<DomainResult<DevCardWritten, NotFound>> {
-  const { count } = await prisma.devCard.deleteMany({ where: { id } })
-  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+): Promise<DomainResult<DevCardWritten, DevCardRemovalError>> {
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<DevCardWritten, DevCardRemovalError>> => {
+      await lockRow(tx, "DevCard", id)
+      // Supprimée, sa carte ne permettrait plus d'abandonner le run depuis l'admin.
+      if (await isEngaged(tx, id)) return fail({ code: "run_not_settled" })
+
+      const { count } = await tx.devCard.deleteMany({ where: { id } })
+      return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+    },
+  )
 }
 
-// La suppression d'un agent : le statut se juge dans la même instruction, la carte ayant pu avancer depuis sa lecture.
-export async function deleteUnstartedDevCard(
+// La suppression d'un agent, jugée sous le verrou : la carte a pu avancer ou recevoir un run depuis sa lecture.
+export function deleteUnstartedDevCard(
   id: DevCardId,
 ): Promise<DomainResult<DevCardWritten, DevCardDeleteError>> {
-  const { count } = await prisma.devCard.deleteMany({
-    where: { id, status: { in: [...UNSTARTED_DEV_CARD_STATUSES] } },
-  })
-  if (count > 0) return ok({ id })
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<DevCardWritten, DevCardDeleteError>> => {
+      await lockRow(tx, "DevCard", id)
+      const { count } = await tx.devCard.deleteMany({
+        where: { id, status: { in: [...UNSTARTED_DEV_CARD_STATUSES] }, runs: { none: {} } },
+      })
+      if (count > 0) return ok({ id })
 
-  const card = await prisma.devCard.findUnique({ where: { id }, select: { status: true } })
-  return fail(card ? { code: "started", status: card.status } : { code: "not_found" })
+      const card = await tx.devCard.findUnique({ where: { id }, select: { status: true } })
+      if (card === null) return fail({ code: "not_found" })
+      return fail(
+        isUnstartedDevCard(card.status)
+          ? { code: "has_run" }
+          : { code: "started", status: card.status },
+      )
+    },
+  )
 }

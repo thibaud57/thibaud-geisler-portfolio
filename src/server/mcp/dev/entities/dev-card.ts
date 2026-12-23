@@ -26,10 +26,15 @@ import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
-import { findDevCard, findDevCards, type DevCardRow } from "@/server/queries/dev-cards"
+import {
+  countDevCardRuns,
+  findDevCard,
+  findDevCards,
+  type DevCardRow,
+} from "@/server/queries/dev-cards"
 
 import { optionalText } from "../../crm/fields"
-import { devCardRefusal, startedCardRefusal } from "../delete-refusals"
+import { CARD_WITH_RUN_REFUSAL, devCardRefusal, startedCardRefusal } from "../delete-refusals"
 
 const entityField = z
   .literal("dev-card")
@@ -138,6 +143,8 @@ function devCardWriteErrorMessage(error: DevCardWriteError): string {
       const holder = devCardRef(error.number)
       return `The card ${holder} of this project already carries this sub-project. Update that card instead (dev_search "${holder}"), or send another subproject.`
     }
+    case "run_not_settled":
+      return "The last run of this card is neither done nor abandoned, so its projectId, subproject and sentryIssue cannot change. Send the other fields alone, or ask the owner to finish or abandon the run from the admin."
     default:
       return assertNever(error)
   }
@@ -154,7 +161,7 @@ export const devCardEntity = defineEntity({
     search:
       'For a dev-card (a card of the Kanban, found by title or number, "C-22" or "22"), hint is "C-<number> · project · status".',
     fetch:
-      "For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes and project.",
+      "For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project and run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null).",
     queryRow:
       "for a dev-card id, card, title, type, priority, status, subproject, sentryIssue and project (filters projectId, status, type and open)",
     querySort:
@@ -163,7 +170,7 @@ export const devCardEntity = defineEntity({
       "A dev-card is one thing to do on a development project. Before creating one, call dev_search for the project, then dev_query with its projectId and open, to avoid a duplicate. It starts in BACKLOG unless status is sent.",
     update: "A dev-card has no Details: send fields, status included to move it on the board.",
     delete:
-      "A dev-card is named by its exact title, and deleted only while BACKLOG or PRET: afterwards only the owner deletes it, from the admin.",
+      "A dev-card is named by its exact title, and deleted only while BACKLOG or PRET and without any run: otherwise only the owner deletes it, from the admin.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -181,7 +188,7 @@ export const devCardEntity = defineEntity({
   },
   async fetch(id) {
     const card = await findDevCard(devCardIdSchema.parse(id))
-    return card && { ...rowView(card), origin: card.origin, notes: card.notes }
+    return card && { ...rowView(card), origin: card.origin, notes: card.notes, run: card.run }
   },
   querySchema,
   async query({ filters, order, limit, offset }) {
@@ -219,10 +226,13 @@ export const devCardEntity = defineEntity({
       label,
       current: async () => {
         const card = await findDevCard(id)
-        return card && { label: card.title, refusal: devCardRefusal(card.status) }
+        if (card === null) return null
+        const hasRun = (await countDevCardRuns(card.id)) > 0
+        return { label: card.title, refusal: devCardRefusal({ status: card.status, hasRun }) }
       },
       run: () => deleteUnstartedDevCard(id),
-      errorMessage: ({ status }) => startedCardRefusal(status),
+      errorMessage: (error) =>
+        error.code === "has_run" ? CARD_WITH_RUN_REFUSAL : startedCardRefusal(error.status),
       ctx,
       texts: WRITES.delete,
       invalidate: revalidateAdminPages,

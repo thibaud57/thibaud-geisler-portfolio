@@ -38,7 +38,6 @@ import {
 } from "@/lib/schemas/agent-job"
 import { createActionLogger, type ActionContext } from "@/lib/server-utils"
 import { answerRun, decideRun, sendRunMessage, stopRun } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
 import {
   followUpRefusalOf,
   launchJob,
@@ -55,6 +54,7 @@ import {
 import { revalidateCandidateLists, triageSourcingCandidate } from "@/server/crm/sourcing-candidates"
 import { ok } from "@/server/result"
 
+import { failure, refusal } from "./_support/job-results"
 import {
   classifyJobError,
   INVALID_REQUEST_MESSAGE,
@@ -101,12 +101,6 @@ const FOLLOW_UP_REVALIDATED_PATHS: Readonly<Record<JobRunTarget["kind"], readonl
   candidate: [ADMIN_SOURCING_PATH],
   mission: [ADMIN_MISSIONS_PATH],
   page: [],
-}
-
-const refusal = (message: string): JobActionResult<never> => ({ ok: false, message })
-const failure = (error: AgentOsError): JobActionResult<never> => {
-  const { message, conflict } = classifyJobError(error)
-  return conflict ? { ok: false, message, conflict: true } : { ok: false, message }
 }
 
 // Le message d'un texte que le schéma refuse (« Sans guillemet double ») ; une entrée qui n'a pas la forme attendue reste « Demande invalide ».

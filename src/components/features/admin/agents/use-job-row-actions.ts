@@ -105,18 +105,21 @@ export function useJobRowActions<Row extends { id: string }>({
   return { launchJob, detailRun, stopTarget, handleStopClose }
 }
 
+/** L'arrêt d'un run au pied d'une vue détail, job comme run de dev. */
+export const stopRunAction = (onClick: () => void): FooterAction => ({
+  key: "stop",
+  label: "Arrêter le run",
+  icon: OctagonX,
+  variant: "destructive",
+  onClick,
+})
+
 /** Action du pied de la vue détail : un run actif ne se relance pas, la fiche propose de l'arrêter, sinon de lancer. */
 export function runDetailAction(
   { lastRun, onStop }: { lastRun: LastRun | null; onStop: () => void },
   launch: Pick<FooterAction, "key" | "label" | "icon" | "onClick">,
 ): FooterAction {
   return lastRun !== null && isActiveRunStatus(lastRun.status)
-    ? {
-        key: "stop",
-        label: "Arrêter le run",
-        icon: OctagonX,
-        variant: "destructive",
-        onClick: onStop,
-      }
+    ? stopRunAction(onStop)
     : { ...launch, variant: "outline" }
 }

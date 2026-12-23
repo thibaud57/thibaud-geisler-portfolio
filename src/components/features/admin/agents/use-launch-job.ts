@@ -22,15 +22,20 @@ interface JobLaunchRequest {
   run: (idempotencyKey: string) => Promise<JobActionResult<{ runId: string }>>
 }
 
-/** Rend `true` si le run est lancé. */
-export function useLaunchJob(launchKeys: IdempotencyKeys) {
-  const { open } = useJobThread()
-  const { refresh: refreshRuns } = useActiveRuns()
+/**
+ * Un lancement à la fois, sous la clé de sa demande, oubliée au succès ; un refus passe en toast.
+ * Rend `true` si le run est lancé.
+ */
+export function useIdempotentLaunch(launchKeys: IdempotencyKeys) {
   // Garde-fou du double clic : l'appelant ne peut pas toujours désactiver son bouton (la vue détail se ferme avant l'appel).
   const launching = useRef(false)
 
   return useCallback(
-    async ({ job, scope, target, run }: JobLaunchRequest): Promise<boolean> => {
+    async (
+      scope: string,
+      run: JobLaunchRequest["run"],
+      onLaunched: (runId: string) => void,
+    ): Promise<boolean> => {
       if (launching.current) return false
       launching.current = true
       try {
@@ -41,15 +46,30 @@ export function useLaunchJob(launchKeys: IdempotencyKeys) {
         }
         launchKeys.forget(scope)
 
-        toast.success(JOB_LAUNCHED_TOASTS[job], { description: launchedToastDescription(target) })
-        open({ runId: result.value.runId, from: JOB_DEFAULT_ORIGINS[job], target, job })
-        refreshRuns()
+        onLaunched(result.value.runId)
         return true
       } finally {
         launching.current = false
       }
     },
-    [launchKeys, open, refreshRuns],
+    [launchKeys],
+  )
+}
+
+/** Rend `true` si le run est lancé. */
+export function useLaunchJob(launchKeys: IdempotencyKeys) {
+  const { open } = useJobThread()
+  const { refresh: refreshRuns } = useActiveRuns()
+  const launchOnce = useIdempotentLaunch(launchKeys)
+
+  return useCallback(
+    ({ job, scope, target, run }: JobLaunchRequest): Promise<boolean> =>
+      launchOnce(scope, run, (runId) => {
+        toast.success(JOB_LAUNCHED_TOASTS[job], { description: launchedToastDescription(target) })
+        open({ runId, from: JOB_DEFAULT_ORIGINS[job], target, job })
+        refreshRuns()
+      }),
+    [launchOnce, open, refreshRuns],
   )
 }
 

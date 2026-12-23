@@ -19,6 +19,7 @@ import {
   prisma,
   resetDatabase,
   seedDevCard,
+  seedDevCardRun,
   seedDevProject,
   seedPublicProjects,
 } from "@/testing/prisma"
@@ -268,6 +269,48 @@ describe("dev-card", () => {
     expect(deleted.isError).toBeFalsy()
     expect(textOf(refused)).toContain("only the owner deletes it")
     expect(await prisma.devCard.findMany({ select: { id: true } })).toEqual([{ id: reviewed }])
+  })
+
+  it("returns the last run of a card, null without one", async () => {
+    const projectId = await seedDevProject()
+    const bare = await seedDevCard({ projectId })
+    const run = await seedDevCard({ projectId })
+    const { runId } = await seedDevCardRun({ cardId: run, status: "FAILED" })
+
+    const fetched = await Promise.all(
+      [bare, run].map((id) => call("dev_fetch", { entity: "dev-card", id })),
+    )
+
+    expect(fetched.map(jsonOf)).toMatchObject([
+      { run: null },
+      { run: { runId, type: "IMPLEMENTATION", status: "FAILED" } },
+    ])
+  })
+
+  it("refuses to delete a card that has a run, whatever its status", async () => {
+    const projectId = await seedDevProject()
+    const id = await seedDevCard({ projectId, title: "Ouverte" })
+    await seedDevCardRun({ cardId: id, status: "DONE" })
+
+    const refused = await call("dev_delete", deleteArgs("dev-card", id, "Ouverte"))
+
+    expect(textOf(refused)).toContain("This card has a run")
+    expect(await prisma.devCard.count()).toBe(1)
+  })
+
+  it("says why the sub-project of a card with a run cannot change", async () => {
+    const projectId = await seedDevProject()
+    const id = await seedDevCard({ projectId, subproject: "alertes/01-schema" })
+    await seedDevCardRun({ cardId: id })
+
+    const refused = await call("dev_update", {
+      entity: "dev-card",
+      id,
+      fields: { subproject: "alertes/02-envoi" },
+    })
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("neither done nor abandoned")
   })
 
   it("refuses to delete a project that has cards, with their count", async () => {

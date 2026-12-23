@@ -2,12 +2,17 @@
 
 import { useMemo } from "react"
 
+import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
 import { BoardCardContent } from "@/components/features/admin/board/BoardCardContent"
 import { StatusBoard } from "@/components/features/admin/board/StatusBoard"
 import { useStatusMove } from "@/components/features/admin/board/use-status-move"
+import { devCardRunStatus } from "@/components/features/admin/dev/cards/dev-card-columns"
 import type { DevCardStatus } from "@/generated/prisma/client"
 import { DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
+import { glyphStatus } from "@/lib/agent-jobs/active-runs"
+import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import {
+  DEV_CARD_FIELD_LABELS,
   DEV_CARD_STATUS_ICONS,
   DEV_CARD_STATUS_LABELS,
   DEV_CARD_TYPE_LABELS,
@@ -23,6 +28,9 @@ function cardFacts(card: DevCardRow, showProject: boolean): string[] {
   const type = DEV_CARD_TYPE_LABELS[card.type]
   return showProject ? [type, card.project.name] : [type]
 }
+
+// Comme le glyphe du journal : rien pour un run terminé.
+const shownRunStatus = (card: DevCardRow) => glyphStatus(devCardRunStatus(card))
 
 interface Props {
   // À mémoïser par l'appelant : le board se réaligne sur chaque nouveau tableau.
@@ -57,23 +65,29 @@ export function DevCardsBoard({ cards, onOpen, showProject, fillHeight }: Props)
     <StatusBoard
       key={resyncKey}
       columns={columns}
-      renderCard={(card) => (
-        <BoardCardContent
-          title={card.title}
-          priority={card.priority}
-          subtitle={cardFacts(card, showProject).join(" · ")}
-          footerStart={devCardRef(card.number)}
-        />
-      )}
+      renderCard={(card) => {
+        const runStatus = shownRunStatus(card)
+        return (
+          <BoardCardContent
+            title={card.title}
+            priority={card.priority}
+            subtitle={cardFacts(card, showProject).join(" · ")}
+            footerStart={devCardRef(card.number)}
+            footerEnd={runStatus && <RunStatusBadge status={runStatus} />}
+          />
+        )
+      }}
       // Le nom accessible de la carte reprend ce qu'elle montre.
-      cardLabel={(card) =>
-        [
+      cardLabel={(card) => {
+        const runStatus = shownRunStatus(card)
+        return [
           card.title,
           WORKSTREAM_PRIORITY_LABELS[card.priority],
           ...cardFacts(card, showProject),
           devCardRef(card.number),
+          ...(runStatus ? [`${DEV_CARD_FIELD_LABELS.run} : ${RUN_STATUS_LABELS[runStatus]}`] : []),
         ].join(", ")
-      }
+      }}
       onMove={handleMove}
       onOpen={onOpen}
       fillHeight={fillHeight}

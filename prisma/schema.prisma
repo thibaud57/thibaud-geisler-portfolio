@@ -1461,10 +1461,54 @@ model DevCard {
   sentryIssue String?
   origin      DevCardOrigin
   notes       String?
+  runs        DevCardRun[]
   createdAt   DateTime        @default(now()) @db.Timestamptz
   updatedAt   DateTime        @updatedAt @db.Timestamptz
 
   @@unique([projectId, subproject])
   @@index([status])
+  @@schema("dev_tracking")
+}
+
+enum DevRunType {
+  IMPLEMENTATION
+  CORRECTION
+  FINALIZE
+
+  @@schema("dev_tracking")
+}
+
+enum DevRunStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  DONE
+  FAILED
+  INTERRUPTED
+
+  @@schema("dev_tracking")
+}
+
+// Run d'agent-os lancé sur une carte, qui en reste la source : ici une copie, gardée après sa purge.
+model DevCardRun {
+  id            String       @id @default(uuid(7))
+  runId         String       @unique
+  cardId        String
+  card          DevCard      @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  type          DevRunType
+  // Branche de travail, par laquelle une pull request retrouve la carte.
+  branch        String
+  status        DevRunStatus
+  failureReason String?
+  quotaResetsAt DateTime?    @db.Timestamptz
+  abandonedAt   DateTime?    @db.Timestamptz
+  // Création chez agent-os, seul ordre des runs d'une carte.
+  runCreatedAt  DateTime     @db.Timestamptz
+  // Mise à jour chez agent-os, qui ordonne deux lectures d'un même run.
+  runUpdatedAt  DateTime     @db.Timestamptz
+  createdAt     DateTime     @default(now()) @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @db.Timestamptz
+
+  @@index([cardId, runCreatedAt])
   @@schema("dev_tracking")
 }

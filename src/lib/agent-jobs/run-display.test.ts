@@ -1,4 +1,5 @@
 import type { RunStatus } from "@/generated/agent-os"
+import { zFailureReason } from "@/generated/agent-os/zod.gen"
 import { formatShortDateTime } from "@/lib/date-time"
 
 import { failureText, RUN_STATUS_LABELS } from "./run-display"
@@ -42,6 +43,14 @@ describe("failureText", () => {
     const text = failureText(reason, null)
 
     expect(text).toBe(expected)
+  })
+
+  it("names every failure reason of the contract", () => {
+    const unnamed = zFailureReason.options.filter(
+      (reason) => failureText(reason, null) === "erreur de la session",
+    )
+
+    expect(unnamed).toEqual([])
   })
 
   it.each([

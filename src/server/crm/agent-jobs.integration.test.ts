@@ -551,7 +551,7 @@ describe("followUpRefusalOf", () => {
     const refusal = await followUpRefusalOf({ job: "ENRICH_COMPANY", target })
 
     expect(refusal).toEqual({ code: "run_active", job: "PREFILL_LEGAL_ENTITY" })
-    expect(getRun).toHaveBeenCalledWith(RUN_2)
+    expect(getRun).toHaveBeenCalledWith(RUN_2, undefined)
   })
 
   it("refuses the follow-up of a qualification once the lead opted out, without calling agent-os", async () => {

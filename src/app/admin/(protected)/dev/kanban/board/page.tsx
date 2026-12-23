@@ -8,11 +8,11 @@ import { ADMIN_FULL_HEIGHT_CLASS, AdminPageShell } from "@/components/layout/adm
 import { Skeleton } from "@/components/ui/skeleton"
 import { DEV_CARD_STATUSES } from "@/lib/dev/dev-cards"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { findDevCards } from "@/server/queries/dev-cards"
+import { findSyncedDevCards } from "@/server/dev/dev-runs"
 import { findDevProjectOptions } from "@/server/queries/dev-projects"
 
 async function BoardSection({ projectOptions }: { projectOptions: Promise<SingleSelectOption[]> }) {
-  const [cards, options] = await Promise.all([findDevCards(), projectOptions])
+  const [cards, options] = await Promise.all([findSyncedDevCards(), projectOptions])
   return <DevCardsBoardView cards={cards} projectOptions={options} />
 }
 

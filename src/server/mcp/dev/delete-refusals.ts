@@ -24,5 +24,16 @@ export function devProjectRefusal({
 export const startedCardRefusal = (status: DevCardStatus): string =>
   `This card is ${status}: only the owner deletes it, from the admin.`
 
-export const devCardRefusal = (status: DevCardStatus): string | null =>
-  isUnstartedDevCard(status) ? null : startedCardRefusal(status)
+export const CARD_WITH_RUN_REFUSAL =
+  "This card has a run: only the owner deletes it, from the admin."
+
+export function devCardRefusal({
+  status,
+  hasRun,
+}: {
+  status: DevCardStatus
+  hasRun: boolean
+}): string | null {
+  if (!isUnstartedDevCard(status)) return startedCardRefusal(status)
+  return hasRun ? CARD_WITH_RUN_REFUSAL : null
+}

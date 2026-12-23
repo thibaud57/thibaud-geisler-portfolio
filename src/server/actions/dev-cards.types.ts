@@ -11,4 +11,6 @@ export type DevCardFormMessage =
 
 export type DevCardStatusState = DeleteState<"dev_card_not_found">
 
+export type DevCardDeleteState = DeleteState<"run_not_settled">
+
 export type DevCardFormState = FormActionState<DevCardInput, DevCardFormMessage>

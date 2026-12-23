@@ -1,0 +1,300 @@
+import type { RunOut } from "@/generated/agent-os"
+import type { DevCardStatus, DevRunStatus } from "@/generated/prisma/client"
+
+import {
+  cardLaunchOf,
+  cardRunActions,
+  cardRunTargetOf,
+  cardStatusAfter,
+  isEngagingRun,
+  type CardLaunch,
+  type CardRunAction,
+} from "./card-runs"
+
+type LaunchableCard = Parameters<typeof cardLaunchOf>[0]
+type RunState = Parameters<typeof cardStatusAfter>[0]["after"]
+
+const card = (overrides: Partial<LaunchableCard> = {}): LaunchableCard => ({
+  status: "PRET",
+  subproject: null,
+  sentryIssue: null,
+  title: "Alerte envoyée deux fois",
+  repo: "acme/agent-veille",
+  ...overrides,
+})
+
+const subprojectCard = (status: DevCardStatus) => card({ status, subproject: "alertes/01-schema" })
+const sentryCard = (status: DevCardStatus) => card({ status, sentryIssue: "ACME-WEB-16" })
+
+const featureOf = (...statuses: DevCardStatus[]) => statuses.map((status) => ({ status }))
+
+const IMPLEMENTATION: CardLaunch = {
+  kind: "implementation",
+  featureSlug: "alertes",
+  subproject: "01",
+}
+const CORRECTION: CardLaunch = {
+  kind: "correction",
+  slug: "alerte-envoyee-deux-fois",
+  sentryIssue: "ACME-WEB-16",
+}
+const FINALIZE: CardLaunch = { kind: "finalize", featureSlug: "alertes" }
+const NONE: CardLaunch = { kind: "none" }
+const BLOCKED: CardLaunch = { kind: "blocked", reason: "no_repo" }
+
+const run = (status: DevRunStatus, abandoned = false): RunState => ({ status, abandoned })
+
+describe("cardLaunchOf", () => {
+  it.each(
+    [
+      {
+        case: "a sub-project in backlog",
+        input: subprojectCard("BACKLOG"),
+        launch: IMPLEMENTATION,
+      },
+      { case: "a ready sub-project", input: subprojectCard("PRET"), launch: IMPLEMENTATION },
+      {
+        case: "a sub-project in progress",
+        input: subprojectCard("EN_COURS"),
+        launch: IMPLEMENTATION,
+      },
+      { case: "a Sentry issue in backlog", input: sentryCard("BACKLOG"), launch: CORRECTION },
+      { case: "a ready Sentry issue", input: sentryCard("PRET"), launch: CORRECTION },
+      { case: "a Sentry issue in progress", input: sentryCard("EN_COURS"), launch: CORRECTION },
+      {
+        case: "a sub-project carrying a Sentry issue",
+        input: card({ subproject: "alertes/01-schema", sentryIssue: "ACME-WEB-16" }),
+        launch: IMPLEMENTATION,
+      },
+      { case: "a finished feature", input: subprojectCard("EN_REVUE"), launch: FINALIZE },
+      {
+        case: "a project without repository",
+        input: card({ subproject: "alertes/01-schema", repo: null }),
+        launch: BLOCKED,
+      },
+      {
+        case: "a done card of a project without repository",
+        input: card({ status: "FAIT", repo: null }),
+        launch: BLOCKED,
+      },
+    ].map((row) => ({ ...row, kind: row.launch.kind })),
+  )("launches $kind for $case", ({ input, launch }) => {
+    const result = cardLaunchOf(input, featureOf(input.status))
+
+    expect(result).toEqual(launch)
+  })
+
+  it.each<[DevCardStatus, CardLaunch]>([
+    ["EN_REVUE", FINALIZE],
+    ["FAIT", FINALIZE],
+    ["BACKLOG", NONE],
+    ["PRET", NONE],
+    ["EN_COURS", NONE],
+  ])(
+    "offers the closing run only when every card of the feature is in review or done (%s)",
+    (sibling, launch) => {
+      const result = cardLaunchOf(subprojectCard("EN_REVUE"), featureOf("EN_REVUE", sibling))
+
+      expect(result).toEqual(launch)
+    },
+  )
+
+  it.each([
+    ["a done sub-project", subprojectCard("FAIT")],
+    ["a done Sentry issue", sentryCard("FAIT")],
+    ["a card without reference", card()],
+    ["a card in review without reference", card({ status: "EN_REVUE" })],
+  ])("offers no launch on a done card, nor on a card without reference: %s", (_case, input) => {
+    const result = cardLaunchOf(input, featureOf(input.status))
+
+    expect(result).toEqual(NONE)
+  })
+
+  it("does not implement again a sub-project already in review", () => {
+    const result = cardLaunchOf(subprojectCard("EN_REVUE"), featureOf("EN_REVUE", "PRET"))
+
+    expect(result).toEqual(NONE)
+  })
+
+  it("builds the correction slug from the title", () => {
+    const result = cardLaunchOf(sentryCard("PRET"), [])
+
+    expect(result).toMatchObject({ slug: "alerte-envoyee-deux-fois" })
+  })
+
+  it("falls back to the Sentry id when the title gives no slug", () => {
+    const result = cardLaunchOf(card({ title: "???", sentryIssue: "ACME_WEB-16" }), [])
+
+    expect(result).toMatchObject({ slug: "acme-web-16" })
+  })
+
+  it("offers no correction on a card already in review", () => {
+    const result = cardLaunchOf(sentryCard("EN_REVUE"), [])
+
+    expect(result).toEqual(NONE)
+  })
+})
+
+describe("cardRunActions", () => {
+  it.each<[string, RunState | null, CardLaunch, CardRunAction[]]>([
+    ["a queued run", run("QUEUED"), IMPLEMENTATION, ["stop"]],
+    ["a running run", run("RUNNING"), IMPLEMENTATION, ["stop"]],
+    ["a waiting run", run("WAITING"), IMPLEMENTATION, ["stop"]],
+    ["a running run with nothing to launch", run("RUNNING"), NONE, ["stop"]],
+    ["a failed run", run("FAILED"), IMPLEMENTATION, ["abandon", "retry"]],
+    ["a stopped run", run("INTERRUPTED"), IMPLEMENTATION, ["abandon", "retry"]],
+    ["a failed run with nothing to launch", run("FAILED"), NONE, ["abandon", "retry"]],
+    ["a done run of a finished feature", run("DONE"), FINALIZE, ["launch"]],
+    ["a done run with nothing left", run("DONE"), NONE, []],
+    ["a card never run", null, CORRECTION, ["launch"]],
+    ["a card with nothing to run", null, NONE, []],
+    ["a project without repository", null, BLOCKED, []],
+  ])("offers the actions of %s", (_case, lastRun, launch, actions) => {
+    const result = cardRunActions(lastRun, launch)
+
+    expect(result).toEqual(actions)
+  })
+})
+
+describe("cardStatusAfter", () => {
+  const change = (before: RunState | null, after: RunState) => ({
+    type: "IMPLEMENTATION" as const,
+    before,
+    after,
+  })
+
+  it.each<[string, RunState | null, RunState]>([
+    ["launched", null, run("QUEUED")],
+    ["restarted after a failure", run("FAILED"), run("QUEUED")],
+    ["restarted after a stop", run("INTERRUPTED"), run("RUNNING")],
+  ])("starts the card when its run is %s", (_case, before, after) => {
+    const result = cardStatusAfter(change(before, after), "PRET")
+
+    expect(result).toBe("EN_COURS")
+  })
+
+  it("moves a card in progress to review when its run is done", () => {
+    const result = cardStatusAfter(change(run("RUNNING"), run("DONE")), "EN_COURS")
+
+    expect(result).toBe("EN_REVUE")
+  })
+
+  it.each<DevCardStatus>(["FAIT", "BACKLOG"])(
+    "does not move a %s card to review when its followed run is done",
+    (card) => {
+      const result = cardStatusAfter(change(run("RUNNING"), run("DONE")), card)
+
+      expect(result).toBe(card)
+    },
+  )
+
+  it.each<[DevCardStatus, DevCardStatus]>([
+    ["PRET", "EN_REVUE"],
+    ["FAIT", "FAIT"],
+  ])("reads a run first seen done on a %s card as %s", (card, expected) => {
+    const result = cardStatusAfter(change(null, run("DONE")), card)
+
+    expect(result).toBe(expected)
+  })
+
+  it.each<DevRunStatus>(["FAILED", "INTERRUPTED"])("leaves the card of a %s run", (status) => {
+    const result = cardStatusAfter(change(run("RUNNING"), run(status)), "EN_COURS")
+
+    expect(result).toBe("EN_COURS")
+  })
+
+  it.each<[DevRunStatus, DevRunStatus]>([
+    ["QUEUED", "RUNNING"],
+    ["RUNNING", "WAITING"],
+    ["WAITING", "RUNNING"],
+    ["RUNNING", "RUNNING"],
+  ])("leaves a card moved by hand where it is (%s then %s)", (before, after) => {
+    const result = cardStatusAfter(change(run(before), run(after)), "BACKLOG")
+
+    expect(result).toBe("BACKLOG")
+  })
+
+  it("does not move a card brought back in progress when its old run is read again", () => {
+    const result = cardStatusAfter(change(run("DONE"), run("DONE")), "EN_COURS")
+
+    expect(result).toBe("EN_COURS")
+  })
+
+  it("sends an abandoned card back to ready", () => {
+    const result = cardStatusAfter(change(run("FAILED"), run("FAILED", true)), "EN_COURS")
+
+    expect(result).toBe("PRET")
+  })
+
+  it.each<DevCardStatus>(["FAIT", "BACKLOG"])(
+    "leaves a %s card when its run is abandoned",
+    (card) => {
+      const result = cardStatusAfter(change(run("FAILED"), run("FAILED", true)), card)
+
+      expect(result).toBe(card)
+    },
+  )
+
+  it("moves no card for an abandoned run read again with another status", () => {
+    const result = cardStatusAfter(change(run("RUNNING", true), run("FAILED", true)), "EN_COURS")
+
+    expect(result).toBe("EN_COURS")
+  })
+
+  it("moves no card for a run first seen abandoned", () => {
+    const result = cardStatusAfter(change(null, run("FAILED", true)), "EN_COURS")
+
+    expect(result).toBe("EN_COURS")
+  })
+
+  it.each<[RunState | null, RunState]>([
+    [null, run("QUEUED")],
+    [run("RUNNING"), run("DONE")],
+    [run("FAILED"), run("FAILED", true)],
+  ])("moves no card for a closing run", (before, after) => {
+    const result = cardStatusAfter(
+      { ...change(before, after), type: "FINALIZE" },
+      before === null ? "EN_REVUE" : "EN_COURS",
+    )
+
+    expect(result).toBe(before === null ? "EN_REVUE" : "EN_COURS")
+  })
+})
+
+describe("isEngagingRun", () => {
+  it.each<[string, DevRunStatus | null, boolean]>([
+    ["no run", null, false],
+    ["a done run", "DONE", false],
+    ["a failed run", "FAILED", true],
+    ["a stopped run", "INTERRUPTED", true],
+    ["a waiting run", "WAITING", true],
+  ])("tells whether %s holds its card", (_case, status, engaged) => {
+    const result = isEngagingRun(status && { status })
+
+    expect(result).toBe(engaged)
+  })
+})
+
+describe("cardRunTargetOf", () => {
+  const repo = "acme/agent-veille"
+
+  it.each<[RunOut["request"], ReturnType<typeof cardRunTargetOf>]>([
+    [
+      { type: "implementation", repo, feature_slug: "alertes", subproject: "01" },
+      { type: "IMPLEMENTATION", branch: "feat/alertes" },
+    ],
+    [
+      { type: "finalize", repo, feature_slug: "alertes" },
+      { type: "FINALIZE", branch: "feat/alertes" },
+    ],
+    [
+      { type: "correction", repo, slug: "alerte-envoyee", refs: [] },
+      { type: "CORRECTION", branch: "fix/alerte-envoyee" },
+    ],
+    [{ type: "audit", repo }, null],
+  ])("derives the type and the branch of a run from its request (%o)", (request, target) => {
+    const result = cardRunTargetOf(request)
+
+    expect(result).toEqual(target)
+  })
+})

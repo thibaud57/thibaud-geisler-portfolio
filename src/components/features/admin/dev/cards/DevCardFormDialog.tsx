@@ -14,7 +14,7 @@ import {
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
+import { DEV_CARD_ENGAGED_TOAST, DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
   DEV_CARD_PRIORITIES,
@@ -86,6 +86,12 @@ function DevCardForm({
           },
         ]
 
+  // Le refus vaut pour la saisie envoyée : retoucher un champ qu'un run retient l'efface.
+  const [dismissed, setDismissed] = useState<DevCardFormState | null>(null)
+  const dismissRefusal = () => {
+    setDismissed(state)
+  }
+
   useSaveFeedback(state, {
     saved: card ? "Carte mise à jour" : "Carte créée",
     onSaved: () => {
@@ -123,7 +129,10 @@ function DevCardForm({
         label={LABELS.projectId}
         options={options}
         value={projectId}
-        onChange={setProjectId}
+        onChange={(next) => {
+          setProjectId(next)
+          dismissRefusal()
+        }}
         errors={state.errors.projectId}
         modal
         placeholder="Choisir un projet"
@@ -168,6 +177,7 @@ function DevCardForm({
         defaultValue={card?.subproject ?? ""}
         placeholder="feature/01-sub-project"
         className="font-mono"
+        onChange={dismissRefusal}
         help="Le sub-project à implémenter : sa spec et son plan."
         errors={state.errors.subproject}
       />
@@ -177,6 +187,7 @@ function DevCardForm({
         label={LABELS.sentryIssue}
         defaultValue={card?.sentryIssue ?? ""}
         placeholder="PROJET-16"
+        onChange={dismissRefusal}
         help="Identifiant court de l'issue, pour une correction."
         errors={state.errors.sentryIssue}
       />
@@ -192,6 +203,11 @@ function DevCardForm({
           errors={state.errors.notes}
         />
       </div>
+      {state.message === "run_not_settled" && dismissed !== state ? (
+        <p role="alert" className="text-sm text-destructive sm:col-span-2">
+          {DEV_CARD_ENGAGED_TOAST}
+        </p>
+      ) : null}
     </FormDialogForm>
   )
 }
