@@ -5,6 +5,7 @@ vi.mock("@/lib/r2", () => ({
   R2_ADMIN_BUCKET: "test-admin-bucket",
 }))
 
+import { MISSION_FOLDER } from "@/lib/asset-keys"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2 } from "@/lib/r2"
 import { pdfBytes, svgBytes } from "@/testing/files"
@@ -59,7 +60,7 @@ describe("putMissionFile", () => {
   it("puts the bytes on the admin bucket under their key", async () => {
     const key = "freelance/missions/pieces/0b9e6f2a.pdf"
 
-    await putMissionFile(key, pdfBytes(), "application/pdf")
+    await putMissionFile(key, pdfBytes(), "application/pdf", MISSION_FOLDER)
 
     expect(adminR2.send).toHaveBeenCalledWith(
       objectMatch({
@@ -78,6 +79,7 @@ describe("putMissionFile", () => {
       "freelance/crm/entreprises/acme/logo.png",
       new Uint8Array(8),
       "image/png",
+      MISSION_FOLDER,
     )
 
     await expect(put).rejects.toThrow()

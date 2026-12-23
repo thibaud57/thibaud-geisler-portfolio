@@ -3,6 +3,8 @@ import { z } from "zod"
 import { zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
 import { isAdminPath } from "@/lib/admin/routes"
 import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
+import { PERIOD_ID_PATTERN } from "@/lib/comptabilite/period-ids"
+import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { assistantConversationIdSchema } from "@/lib/ids"
 import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 
@@ -20,6 +22,7 @@ export const ASSISTANT_ENTITIES = [
   "weekly-review",
   "sourcing-candidate",
   ...MISSION_ENTITIES,
+  ...ACCOUNTING_ENTITIES,
 ] as const
 
 export type AssistantEntity = (typeof ASSISTANT_ENTITIES)[number]
@@ -53,12 +56,12 @@ export const assistantMessageSchema = z
       .max(PAGE_PATHNAME_MAX_LENGTH)
       .regex(PAGE_PATHNAME_PATTERN)
       .refine(isAdminPath),
-    // Fiches du CRM en uuid : un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte de l'agent.
+    // Fiche en uuid, période d'une déclaration en clé fermée : un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte de l'agent.
     // Un `?detail=` vide n'ouvre aucune fiche, il ne bloque pas l'envoi.
     detailId: z
       .literal("")
       .transform(() => null)
-      .or(z.uuid().nullable()),
+      .or(z.union([z.uuid(), z.string().regex(PERIOD_ID_PATTERN)]).nullable()),
     // L'entité de la fiche publiée par la page : absente, celle du chemin s'applique.
     detailEntity: z.enum(ASSISTANT_ENTITIES).optional(),
     // La fiche que la page présente (la mission d'une page « Suivi mission »), nommée avec la vue détail ouverte en dernier.

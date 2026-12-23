@@ -20,7 +20,7 @@ import {
   seedMissionPhase,
   storedRecordVersion,
 } from "@/testing/prisma"
-import { pdfBytes } from "@/testing/files"
+import { pdfFile } from "@/testing/files"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys, uploadedKeys } from "@/testing/upload"
 
@@ -33,7 +33,7 @@ const documentFields = (overrides: Partial<ContractDocumentInput> = {}): Contrac
   ...overrides,
 })
 
-const pdf = (name = "bc-0002.pdf") => new File([pdfBytes()], name)
+const pdf = (name = "bc-0002.pdf") => pdfFile(name)
 
 const formInput = (
   contractorId: CompanyId,

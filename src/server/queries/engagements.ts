@@ -16,6 +16,7 @@ import {
   ADMIN_PROJECTS_PATH,
 } from "@/lib/admin/routes"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
+import { totalHtCents } from "@/lib/comptabilite/invoice-amounts"
 import {
   compareEngagements,
   engagementPeriod,
@@ -40,7 +41,6 @@ import {
   missionReportsHrefOf,
   viaCompanyOf,
 } from "@/lib/missions/missions"
-import { billedAmount } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { journalVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
@@ -103,7 +103,7 @@ export interface EngagementPageData extends EngagementRow {
       readonly workstreams: number
     }
     readonly reportsHref: Route
-    readonly billed: number | null
+    readonly billedHtCents: number | null
   } | null
   readonly opportunityHref: Route
   readonly companyHref: Route | null
@@ -157,9 +157,8 @@ const engagementPageSelect = {
       },
     },
   },
-  phases: { select: { id: true, dailyRate: true, startDate: true, endDate: true } },
-  activityReports: { select: { phaseId: true, workedDays: true, sentAt: true } },
-  _count: { select: { workstreams: true } },
+  invoices: { select: { unit: true, quantity: true, dailyRate: true } },
+  _count: { select: { activityReports: true, workstreams: true } },
 } as const
 
 type EngagementQueryRow = Prisma.OpportunityGetPayload<{ select: typeof engagementSelect }>
@@ -261,11 +260,11 @@ const toEngagementPage = (
         : {
             counts: {
               phases: row.phases.length,
-              activityReports: row.activityReports.length,
+              activityReports: row._count.activityReports,
               workstreams: row._count.workstreams,
             },
             reportsHref,
-            billed: billedAmount(row.phases, row.activityReports),
+            billedHtCents: totalHtCents(row.invoices),
           },
     opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, row.id),
     companyHref: company && detailHref(ADMIN_COMPANIES_PATH, company.id),

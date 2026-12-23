@@ -2,7 +2,7 @@
 // un second passage se reconnaît et ne fait rien. Les dates relatives (entretien à venir, mission en cours) suivent le jour du passage.
 import { env } from "@/env"
 import type { Prisma } from "@/generated/prisma/client"
-import { DAY_MS, zonedToday } from "@/lib/date-time"
+import { dateColumnIsoDay, DAY_MS, zonedToday } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
 
 const id = (n: number): string => `019b2c00-0000-7000-8000-${String(n).padStart(12, "0")}`
@@ -24,6 +24,7 @@ const SEED_MARKER_TAG_ID = id(101)
 // Slug que lisent les pages légales (src/server/queries/legal.ts)
 const PUBLISHER_SLUG = "thibaud"
 const PUBLISHER_ENTITY_ID = id(12)
+const PUBLISHER_ID = id(13)
 
 const TAGS: readonly WithId<Prisma.TagUncheckedCreateInput>[] = [
   {
@@ -1003,6 +1004,128 @@ const CANDIDATES: readonly WithId<Prisma.SourcingCandidateUncheckedCreateInput>[
   },
 ]
 
+const ACCOUNTING_RATES: readonly WithId<Prisma.AccountingRateUncheckedCreateInput>[] = [
+  {
+    id: id(2201),
+    publisherId: PUBLISHER_ID,
+    validFrom: new Date("2026-01-01"),
+    contributionRateBp: 2500,
+    withAcre: false,
+    taxProvisionRateBp: 1000,
+  },
+]
+
+const invoiceNumber = (issuedOn: Date, rank: number): string =>
+  `F${dateColumnIsoDay(issuedOn).slice(0, 7).replace("-", "")}-${rank}`
+
+// Une par CRA envoyé ; le dernier mois reste à facturer.
+const INVOICES: readonly WithId<Prisma.InvoiceUncheckedCreateInput>[] = [
+  {
+    id: id(2301),
+    opportunityId: id(502),
+    phaseId: id(1401),
+    contractorId: id(203),
+    month: new Date("2026-01-01"),
+    number: "F202601-1",
+    issuedOn: new Date("2026-01-31"),
+    paidOn: new Date("2026-02-27"),
+    unit: "JOUR",
+    quantity: 10,
+    dailyRate: 700,
+    vatRateBp: 2000,
+  },
+  {
+    id: id(2302),
+    opportunityId: id(502),
+    phaseId: id(1401),
+    contractorId: id(203),
+    month: new Date("2026-02-01"),
+    number: "F202602-2",
+    issuedOn: new Date("2026-02-28"),
+    paidOn: new Date("2026-03-27"),
+    unit: "JOUR",
+    quantity: 10,
+    dailyRate: 700,
+    vatRateBp: 2000,
+  },
+  {
+    id: id(2303),
+    opportunityId: id(502),
+    phaseId: id(1402),
+    contractorId: id(203),
+    month: new Date("2026-03-01"),
+    number: "F202603-3",
+    issuedOn: new Date("2026-03-31"),
+    paidOn: new Date("2026-04-29"),
+    unit: "JOUR",
+    quantity: 13,
+    dailyRate: 700,
+    vatRateBp: 2000,
+  },
+  {
+    id: id(2304),
+    opportunityId: id(502),
+    phaseId: id(1402),
+    contractorId: id(203),
+    month: new Date("2026-04-01"),
+    number: "F202604-4",
+    issuedOn: new Date("2026-04-30"),
+    paidOn: new Date("2026-05-29"),
+    unit: "JOUR",
+    quantity: 12,
+    dailyRate: 700,
+    vatRateBp: 2000,
+  },
+  {
+    id: id(2305),
+    opportunityId: id(504),
+    phaseId: id(1403),
+    contractorId: id(202),
+    month: monthStart(-2),
+    number: invoiceNumber(monthEnd(-2), 5),
+    issuedOn: monthEnd(-2),
+    unit: "JOUR",
+    quantity: 16.5,
+    dailyRate: 600,
+    vatRateBp: 2000,
+  },
+]
+
+// Les périodes suivantes se déduisent des factures payées, sans fiche.
+const URSSAF_DECLARATIONS: readonly WithId<Prisma.UrssafDeclarationUncheckedCreateInput>[] = [
+  {
+    id: id(2401),
+    month: new Date("2026-02-01"),
+    dueOn: new Date("2026-03-31"),
+    declaredOn: new Date("2026-03-10"),
+    debitedOn: new Date("2026-03-31"),
+    declaredRevenueEuros: 7000,
+    declaredContributionsEuros: 1750,
+  },
+  {
+    id: id(2402),
+    month: new Date("2026-03-01"),
+    dueOn: new Date("2026-04-30"),
+    declaredOn: new Date("2026-04-10"),
+    declaredRevenueEuros: 7000,
+    declaredContributionsEuros: 1750,
+  },
+]
+
+const VAT_DECLARATIONS: readonly WithId<Prisma.VatDeclarationUncheckedCreateInput>[] = [
+  {
+    id: id(2501),
+    kind: "CA3_TRIMESTRIELLE",
+    periodStart: new Date("2026-01-01"),
+    periodEnd: new Date("2026-03-31"),
+    declaredOn: new Date("2026-04-15"),
+    debitedOn: new Date("2026-04-24"),
+    deductibleCents: 20000,
+    declaredBaseCents: 1400000,
+    declaredCollectedCents: 280000,
+  },
+]
+
 async function seedAdmin(): Promise<void> {
   const now = new Date()
   await prisma.user.create({
@@ -1044,6 +1167,7 @@ async function seedLegal(): Promise<void> {
         name: "Jane Doe",
         legalForm: "ENTREPRENEUR_INDIVIDUEL",
         siret: "00000000000000",
+        vatNumber: "FR00000000000",
         addressId: id(11),
       },
       {
@@ -1058,11 +1182,14 @@ async function seedLegal(): Promise<void> {
   })
   await prisma.publisher.create({
     data: {
-      id: id(13),
+      id: PUBLISHER_ID,
       legalEntityId: PUBLISHER_ENTITY_ID,
       apeCode: "6201Z",
       registrationType: "RNE",
       publicEmail: "contact@example.com",
+      vatLiableSince: new Date("2026-01-01"),
+      vatRegime: "REEL_NORMAL",
+      vatReturnFrequency: "TRIMESTRIELLE",
     },
   })
   await prisma.dataProcessing.create({
@@ -1136,6 +1263,13 @@ async function seedMissions(): Promise<void> {
   await prisma.engagementNote.createMany({ data: [...JOURNAL_NOTES] })
 }
 
+async function seedAccounting(): Promise<void> {
+  await prisma.accountingRate.createMany({ data: [...ACCOUNTING_RATES] })
+  await prisma.invoice.createMany({ data: [...INVOICES] })
+  await prisma.urssafDeclaration.createMany({ data: [...URSSAF_DECLARATIONS] })
+  await prisma.vatDeclaration.createMany({ data: [...VAT_DECLARATIONS] })
+}
+
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien
 const alreadySeeded = (await prisma.tag.findUnique({ where: { id: SEED_MARKER_TAG_ID } })) !== null
 if (alreadySeeded) {
@@ -1148,6 +1282,7 @@ if (alreadySeeded) {
   await seedCatalog()
   await seedCrm()
   await seedMissions()
+  await seedAccounting()
   console.log("Seed de dev appliqué")
 }
 await prisma.$disconnect()

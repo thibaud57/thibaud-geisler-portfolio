@@ -5,6 +5,7 @@ const MCP_DOMAIN_PLACES: Record<McpDomain, string> = {
   crm: "le CRM",
   portfolio: "le portfolio",
   missions: "le suivi de mission",
+  comptabilite: "la comptabilité",
 }
 
 const TOOL_LABELS: ReadonlyMap<string, string> = new Map(

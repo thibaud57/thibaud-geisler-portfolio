@@ -36,3 +36,16 @@ if (typeof window !== "undefined" && typeof window.IntersectionObserver === "und
 if (typeof Element !== "undefined" && typeof Element.prototype.scrollIntoView === "undefined") {
   Element.prototype.scrollIntoView = () => undefined
 }
+
+// jsdom n'implémente pas ResizeObserver, par lequel les tables admin mesurent leur largeur.
+// Voir https://github.com/jsdom/jsdom/issues/3368.
+if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: class {
+      observe = () => undefined
+      unobserve = () => undefined
+      disconnect = () => undefined
+    },
+  })
+}

@@ -94,7 +94,7 @@ function mapDomainError(
         values,
         {
           status: [
-            "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée en freelance",
+            "Cette opportunité porte des phases, des CRA, des chantiers ou des factures : elle reste acceptée en freelance",
           ],
         },
         "has_mission_data",

@@ -12,6 +12,7 @@ import {
   seedCompany,
   seedEsn,
   seedInterview,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
@@ -340,6 +341,23 @@ describe("opportunity carrying mission data", () => {
     const result = await updateOpportunity(id, { status: "EN_PAUSE" })
 
     expect(result).toEqual({ ok: false, error: { code: "has_mission_data" } })
+  })
+
+  it("refuses leaving accepted or deleting with an invoice", async () => {
+    const acme = await seedCompany({ types: ["CLIENT_FINAL"] })
+    const id = await seedAcceptedOpportunity({ clientId: acme.id })
+    const otherId = await seedAcceptedOpportunity({ title: "Refonte portail" })
+    // La phase d'une autre mission isole la facture : sa propre phase suffirait au refus.
+    const phaseId = await seedMissionPhase(otherId, companyIdOf(acme))
+    await seedInvoice({ opportunityId: id, phaseId, contractorId: acme.id })
+
+    const left = await updateOpportunity(id, { status: "EN_PAUSE" })
+    const deleted = await deleteOpportunity(id)
+
+    expect([left, deleted]).toEqual([
+      { ok: false, error: { code: "has_mission_data" } },
+      { ok: false, error: { code: "has_mission_data" } },
+    ])
   })
 
   it("leaves an accepted opportunity free to change client and keep its status", async () => {

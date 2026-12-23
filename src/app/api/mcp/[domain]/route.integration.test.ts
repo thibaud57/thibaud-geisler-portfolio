@@ -228,6 +228,7 @@ describe("POST /api/mcp/[domain]", () => {
   it.each([
     ["crm", "crm_fetch"],
     ["portfolio", "portfolio_fetch"],
+    ["comptabilite", "comptabilite_fetch"],
   ])("serves %s tools/list to a key that carries the domain", async (domain, tool) => {
     const { key } = await createKey({ permissions: { [domain]: ["read", "write"] } })
     const client = new Client(
@@ -253,8 +254,9 @@ describe("POST /api/mcp/[domain]", () => {
   it.each([
     ["portfolio", { crm: ["read", "write"] }],
     ["crm", { portfolio: ["read", "write"] }],
+    ["comptabilite", { crm: ["read", "write"] }],
   ])(
-    "answers 403 on /api/mcp/%s to a key limited to the other domain",
+    "answers 403 on /api/mcp/%s to a key limited to another domain",
     async (domain, permissions) => {
       const { key } = await createKey({ permissions })
 

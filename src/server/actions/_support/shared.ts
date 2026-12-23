@@ -132,7 +132,7 @@ export function failureState<TState>(
 // Un id illisible ne désigne aucune cible : même réponse que le `not_found` du domaine, invalidation comprise.
 export function parseIdOrNotFound<TSchema extends z.ZodType, TState>(
   schema: TSchema,
-  raw: string,
+  raw: unknown,
   notFound: () => DomainFailure<TState>,
   invalidateCaches: () => void,
 ): { ok: true; id: z.output<TSchema> } | { ok: false; state: TState } {
@@ -238,7 +238,8 @@ interface DeleteEntityConfig<TState> {
 interface DeleteDomainEntityConfig<TState, TId, E extends { code: string }> {
   actionName: string
   events: ActionEvents
-  rawId: string
+  // Texte d'un id, ou les parties d'une clé composée que `idSchema` réunit.
+  rawId: unknown
   // Un id illisible ne désigne aucune cible : même réponse que l'échec de domaine équivalent, sans appeler le domaine.
   idSchema: { safeParse: (raw: unknown) => { success: true; data: TId } | { success: false } }
   successLogFields: (id: TId) => Record<string, unknown>

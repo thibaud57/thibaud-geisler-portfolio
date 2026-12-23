@@ -179,6 +179,7 @@ describe("createActivityReportAction", () => {
 
   it.each([
     ["month_taken", "month"],
+    ["month_invoiced", "month"],
     ["phase_not_in_mission", "phaseId"],
     ["phase_outside_month", "phaseId"],
     ["recipient_not_candidate", "recipientIds"],

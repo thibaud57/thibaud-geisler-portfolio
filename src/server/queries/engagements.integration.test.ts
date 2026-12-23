@@ -22,6 +22,7 @@ import {
   seedEngagementNote,
   seedGlobex,
   seedInitech,
+  seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedProject,
@@ -278,6 +279,7 @@ describe("findEngagementForAdmin", () => {
       endDate: isoDayToDate("2027-06-30"),
     })
     await seedActivityReport(mission, phaseId, { sentAt: isoDayToDate("2027-02-01") })
+    await seedInvoice({ opportunityId: mission, phaseId, contractorId: umbrella })
     await seedWorkstream(mission)
 
     const page = await findEngagementForAdmin(mission, NOW)
@@ -285,7 +287,7 @@ describe("findEngagementForAdmin", () => {
     expect(page?.missionTracking).toEqual({
       counts: { phases: 2, activityReports: 1, workstreams: 1 },
       reportsHref: missionReportsPath(umbrella, mission),
-      billed: 11700,
+      billedHtCents: 1170000,
     })
     expect(page?.missionHref).toBe(missionPagePath(umbrella, mission))
   })

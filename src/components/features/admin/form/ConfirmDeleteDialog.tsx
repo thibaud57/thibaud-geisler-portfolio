@@ -25,6 +25,10 @@ interface Props<M extends string> {
   trigger?: ReactNode
   // Nom de l'élément, pour « Supprimer « X » ? » : le titre nomme l'élément, jamais son type.
   name: string
+  // Les trois libellés ne se donnent que pour un effacement qui ne supprime pas l'élément.
+  title?: string
+  confirmLabel?: string
+  pendingLabel?: string
   description?: ReactNode
   // Refus connu au rendu (compteur de rattachements) ; le retour serveur reste la seule protection
   // si un rattachement survient entre l'affichage et la confirmation.
@@ -37,6 +41,9 @@ interface Props<M extends string> {
 
 export function ConfirmDeleteDialog<M extends string>({
   name,
+  title = `Supprimer « ${name} » ?`,
+  confirmLabel = "Supprimer",
+  pendingLabel = "Suppression...",
   trigger = (
     <RowActionButton aria-label={`Supprimer ${name}`}>
       <Trash2 className="size-4" />
@@ -92,7 +99,7 @@ export function ConfirmDeleteDialog<M extends string>({
           <AlertDialogMedia>
             <TriangleAlert className="size-8 text-destructive" />
           </AlertDialogMedia>
-          <AlertDialogTitle>Supprimer « {name} » ?</AlertDialogTitle>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
           {/* aria-live : le refus détecté par le serveur arrive après l'ouverture, dans ce même texte. */}
           <AlertDialogDescription
             aria-live="polite"
@@ -108,7 +115,7 @@ export function ConfirmDeleteDialog<M extends string>({
             disabled={pending || deniedMessage !== null}
             onClick={handleConfirm}
           >
-            {pending ? "Suppression..." : "Supprimer"}
+            {pending ? pendingLabel : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

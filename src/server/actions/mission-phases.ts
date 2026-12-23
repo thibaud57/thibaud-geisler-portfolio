@@ -8,7 +8,11 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { missionPhaseIdSchema, opportunityIdSchema, type MissionPhaseId } from "@/lib/ids"
 import { phaseFormSchema, type PhaseFormInput } from "@/lib/schemas/mission-phase"
 import { stringField } from "@/lib/server-utils"
-import { deleteMissionPhase } from "@/server/missions/phases"
+import {
+  deleteMissionPhase,
+  type MissionPhaseDeleteError,
+  type MissionPhaseHeldCode,
+} from "@/server/missions/phases"
 import {
   savePhaseWithDocument,
   type PhaseTarget,
@@ -233,21 +237,17 @@ export async function updateMissionPhaseAction(
 
 export async function deleteMissionPhaseAction(
   id: string,
-): Promise<DeleteState<"has_activity_reports">> {
+): Promise<DeleteState<MissionPhaseHeldCode>> {
   await getCurrentUser()
 
-  return deleteEntity<
-    DeleteState<"has_activity_reports">,
-    MissionPhaseId,
-    { code: "not_found" | "has_activity_reports" }
-  >({
+  return deleteEntity<DeleteState<MissionPhaseHeldCode>, MissionPhaseId, MissionPhaseDeleteError>({
     actionName: "deleteMissionPhase",
     events: { success: "mission_phase:deleted", failure: "mission_phase:delete_failed" },
     rawId: id,
     idSchema: missionPhaseIdSchema,
     successLogFields: (phaseId) => ({ id: phaseId }),
     run: deleteMissionPhase,
-    refuse: () => ({ ok: false, message: "has_activity_reports" }),
+    refuse: ({ code }) => ({ ok: false, message: code }),
     invalidateCaches: revalidateAdminPages,
     onSuccess: () => ({ ok: true, message: null }),
     onUnknownError: () => ({ ok: false, message: "unknown_error" }),

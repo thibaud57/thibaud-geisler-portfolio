@@ -25,13 +25,24 @@ interface Props extends PickerProps {
   value: Date | undefined
   onChange: (date: Date | undefined) => void
   errors: readonly string[] | undefined
+  help?: string
 }
 
-export function DateField({ id, name, label, value, onChange, errors, ...pickerProps }: Props) {
+export function DateField({
+  id,
+  name,
+  label,
+  value,
+  onChange,
+  errors,
+  help,
+  ...pickerProps
+}: Props) {
   return (
-    <FormField id={id} label={label} errors={errors}>
+    <FormField id={id} label={label} errors={errors} help={help}>
       <DatePicker
         id={id}
+        help={help}
         value={value}
         onChange={onChange}
         invalid={!!errors?.length}

@@ -74,7 +74,7 @@ export const OWNER_COMPANY_REFUSAL =
 
 type CompanyLinks = Pick<
   CompanyDeletionFacts,
-  "persons" | "opportunities" | "projects" | "contractDocuments" | "phases"
+  "persons" | "opportunities" | "projects" | "contractDocuments" | "phases" | "invoices"
 >
 
 const listed = (items: readonly string[]): string => items.join(", ")
@@ -86,6 +86,7 @@ export function companyLinksRefusal({
   projects,
   contractDocuments,
   phases,
+  invoices,
 }: CompanyLinks): string | null {
   const causes = [
     ...(persons.length > 0
@@ -106,6 +107,11 @@ export function companyLinksRefusal({
     ...(phases.length > 0
       ? [
           `${counted(phases.length, "mission phase")} (${listed(phases.map(({ id, label }) => `"${label}" (${id})`))}): give each another contractorId with missions_update (entity phase), or delete it with missions_delete`,
+        ]
+      : []),
+    ...(invoices.length > 0
+      ? [
+          `${counted(invoices.length, "invoice")} (${listed(invoices.map(({ id, number }) => `${number} (${id})`))}): the contractor of an invoice is fixed at creation, so these invoices have to be deleted first, with comptabilite_delete (entity invoice) or by the owner in the admin`,
         ]
       : []),
     ...(contractDocuments.length > 0

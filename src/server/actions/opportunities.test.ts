@@ -230,7 +230,7 @@ describe("domain errors", () => {
       { code: "has_mission_data" },
       "has_mission_data",
       "status",
-      "Cette opportunité porte des phases, des CRA ou des chantiers : elle reste acceptée en freelance",
+      "Cette opportunité porte des phases, des CRA, des chantiers ou des factures : elle reste acceptée en freelance",
     ],
     [
       { code: "has_journal" },
