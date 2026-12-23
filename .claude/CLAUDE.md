@@ -13,7 +13,7 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 | [BRAINSTORM.md](../docs/BRAINSTORM.md) | Vision, features, roadmap MVP | Comprendre le projet et son périmètre |
 | [ARCHITECTURE.md](../docs/ARCHITECTURE.md) | Architecture, ADRs, patterns | Décisions techniques et structure du code |
 | [VERSIONS.md](../docs/VERSIONS.md) | Versions exactes, compatibilité | Dépendances, breaking changes, setup |
-| [DESIGN.md](../docs/DESIGN.md) | Design system, typographie, couleurs | Conventions UI et mapping composants |
+| [DESIGN.md](../docs/DESIGN.md) | Design system : fondations, librairies UI, composants | Choisir un token ou un composant |
 | [PRODUCTION.md](../docs/PRODUCTION.md) | Release, déploiement, monitoring | Déployer, déboguer, gérer incidents |
 | [registre-traitements.md](../docs/registre-traitements.md) | Registre RGPD des traitements de données (art. 30) | Conformité données personnelles, document interne |
 | [aipd-prospection.md](../docs/aipd-prospection.md) | Analyse d'impact (AIPD) du profilage par agents en prospection | Risques, mesures et conditions de révision du score de qualification, document interne |
