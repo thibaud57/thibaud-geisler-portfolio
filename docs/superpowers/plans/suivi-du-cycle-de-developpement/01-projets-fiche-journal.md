@@ -105,13 +105,13 @@
 
 **Files:**
 - Create: `src/server/queries/dev-projects.ts`, `src/server/queries/public-project-link.ts`, `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`, `src/server/actions/dev-projects.test.ts`
-- Create: `src/lib/admin/journal.ts`, `src/lib/admin/journal.test.ts` ; Modify: `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/server/queries/engagements.ts` et les importeurs de `JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`, `JOURNAL_EMPTY_LABEL`
+- Create: `src/lib/admin/journal.ts`, `src/lib/admin/journal.test.ts` ; Modify: `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/server/queries/engagements.ts` et les importeurs de `JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`
 - Modify: `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`
 
 **Interfaces:**
 - Consumes : Tasks 2 et 3 ; `saveEntity`, `deleteEntity`, `domainFailure`, `parseIdOrNotFound`, `withFormVersion` (`src/server/actions/_support/`) ; `revalidateAdminPages`.
 - Produces :
-  - `src/lib/admin/journal.ts` : les quatre exports déplacés, sans réexport depuis `engagements.ts` ;
+  - `src/lib/admin/journal.ts` : les trois exports déplacés, sans réexport depuis `engagements.ts` ;
   - `ADMIN_DEV_PROJECTS_PATH`, `ADMIN_DEV_PROJECT_NEW_PATH`, `devProjectPagePath(id: DevProjectId): Route` ; `DEV_PROJECT_GONE_TOAST = "Ce projet n'existe plus"` ;
   - `public-project-link.ts` : `interface PublicProjectLink { id: ProjectId; title: string; status: ProjectStatus; href: Route }`, `toPublicProjectLink(project: { id: string; titleFr: string; status: ProjectStatus }): PublicProjectLink`, sortis de `queries/engagements.ts` (`EngagementProject`, `toProject`), qui les reprend ;
   - `interface DevProjectRow { id: DevProjectId; name: string; description: string; status: DevProjectStatus; repo: string | null; journal: JournalState; publicProjects: readonly PublicProjectLink[] }` ; `interface DevProjectPageData extends DevProjectRow { details: string | null; version: string }` ;

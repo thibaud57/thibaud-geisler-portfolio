@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "projets-fiche-journal"
 goal: "Tenir dans l'espace admin une fiche par projet de développement du propriétaire (nom, description, statut, dépôt, projets publics) avec son journal privé, depuis le groupe Dev du menu et par les outils MCP d'un nouveau domaine dev."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -48,7 +48,7 @@ Aucune : ce sub-project est autoporté.
 - **À modifier** : `prisma/schema.prisma` (schéma `dev_tracking` du `datasource`, enum `DevProjectStatus`, modèles `DevProject` et `DevProjectPublicProject`, relation `devProjectLink` de `Project`)
 - **À créer** : `prisma/migrations/<horodatage>_dev_projects/migration.sql` (généré par `prisma migrate dev`)
 - **À modifier** : `prisma/seed.ts` (deux projets fictifs, un « Actif » lié au projet personnel du seed, un « Conception » sans dépôt)
-- **À créer** : `src/lib/dev/dev-projects.ts` (libellés, glyphes de statut, ordre de la liste, gabarit du bilan, adresses GitHub)
+- **À créer** : `src/lib/dev/dev-projects.ts` (libellés, glyphes de statut, ordre de la liste, adresses GitHub), `src/lib/dev/details-template.ts` (gabarit du bilan, chargé aussi par le seed)
 - **À créer** : `src/lib/schemas/dev-project.ts` (saisie du formulaire)
 - **À modifier** : `src/lib/ids.ts` (`devProjectIdSchema`, `DevProjectId`)
 - **À créer** : `src/server/dev/dev-projects.ts` (création, modification, remplacement d'une section, suppression), `src/server/dev/repos.ts` (dépôts de la GitHub App, dépôt choisi ramené à son nom exact)
@@ -58,12 +58,15 @@ Aucune : ce sub-project est autoporté.
 - **À créer** : `src/server/actions/dev-projects.ts`, `src/server/actions/dev-projects.types.ts`
 
 **Composants partagés**, rendu des écrans existants inchangé
-- **À créer** : `src/lib/admin/journal.ts` (`JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`, `JOURNAL_EMPTY_LABEL`, sortis de `src/lib/crm/engagements.ts`), `src/lib/admin/journal.test.ts` (leurs cas, sortis de `engagements.test.ts`)
+- **À créer** : `src/lib/admin/journal.ts` (`JournalState`, `journalState`, `JOURNAL_WRITTEN_BADGE`, sortis de `src/lib/crm/engagements.ts`), `src/lib/admin/journal.test.ts` (leurs cas, sortis de `engagements.test.ts`)
 - **À créer** : `src/components/features/admin/display/RecordPageHeader.tsx` (`RecordHeading` : vignette, `h1`, badges, sous-titre ; `RecordPageHeader` : le même avec des actions)
 - **À créer** : `src/components/features/admin/display/GlyphTile.tsx` (vignette à glyphe, aux tailles et bordures de `CompanyLogoTile`)
 - **À modifier** : `src/components/features/admin/display/CompanyLogoTile.tsx` (tailles partagées avec `GlyphTile`), `src/components/features/admin/display/CompanyPageHeader.tsx` (`CompanyHeading` et `CompanyPageHeader` les composent)
 - **À modifier** : `src/lib/admin/related-links.ts`, `src/components/features/admin/detail/RelatedLinkRow.tsx` (lien externe, ouvert dans un nouvel onglet)
 - **À modifier** : `src/lib/crm/engagements.ts`, `src/lib/crm/engagements.test.ts`, `src/components/features/admin/engagements/EngagementsTable.tsx`, `src/server/queries/engagements.ts` (imports de `journal.ts` et de `public-project-link.ts`)
+- **À créer** : `src/components/features/admin/display/tile-sizes.ts` (tailles de vignette lisibles côté serveur)
+- **À modifier** : `src/components/features/admin/display/record-links.tsx` (pile de liens d'une cellule, commune à l'Historique), `src/components/features/admin/form/FormPage.tsx`, `OptionSelect.tsx`, `SingleSelectCombobox.tsx`, `MultiSelectCombobox.tsx` (champs reliés au formulaire par `form`), `ReadOnlyField.tsx` (aide)
+- **À modifier** : `src/components/features/admin/form/RecordFormShell.tsx`, `src/hooks/use-save-feedback.ts` (page rouverte à neuf après un enregistrement, retour annoncé une seule fois), `src/components/features/admin/interviews/InterviewForm.tsx` (page de retour remise à neuf avec le formulaire)
 
 **Écrans**
 - **À modifier** : `src/lib/admin/routes.ts` (`ADMIN_DEV_PROJECTS_PATH`, `ADMIN_DEV_PROJECT_NEW_PATH`, `devProjectPagePath`), `src/lib/admin/toasts.ts` (`DEV_PROJECT_GONE_TOAST`)
@@ -204,7 +207,7 @@ Aucune : ce sub-project est autoporté.
 - **Dépôt retiré de la GitHub App** : le projet le garde et reste modifiable, la liste ne le propose plus à un autre
 - **Projet actif renommé** : le menu suit à la même navigation
 - **Identifiant inconnu** : la page rend « introuvable »
-- **Page quittée sans enregistrer** : rien n'est gardé, comme sur la fiche d'une expérience
+- **Page quittée sans enregistrer** : la saisie est encore là au retour, comme sur la fiche d'une expérience. Après un enregistrement, la page rouvre à neuf
 
 ## Architectural decisions
 
