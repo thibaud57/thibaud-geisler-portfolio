@@ -76,7 +76,7 @@ Types et nommage des branches : convention Git commune (CLAUDE.md user § Git & 
 - [ ] Build sans erreurs TypeScript
 - [ ] `just audit` lu, même s'il ne bloque pas (§ Dépendances)
 
-> ℹ️ Le job `quality` est **sauté** sur un diff purement documentaire (`**/*.md`, `docs/**`) et sur la PR de release : le check `ci` passe quand même, rien n'a été exécuté, c'est normal. Le code a été testé par la PR qui l'a amené, la promotion `develop → main` comprise.
+> ℹ️ Les jobs `tests` et `quality` sont **sautés** sur un diff purement documentaire (`**/*.md`, `docs/**`) et sur la PR de release : le check `ci` passe quand même, rien n'a été exécuté, c'est normal. Le code a été testé par la PR qui l'a amené, la promotion `develop → main` comprise.
 
 **Manuel :**
 Dans l'ordre où ils s'exécutent, le tag de release déclenchant le déploiement :
@@ -214,7 +214,7 @@ SENTRY_AUTH_TOKEN=                 # Organization Auth Token de portée minimale
 
 | Trigger | Étapes | Cible |
 |---------|--------|-------|
-| PR vers `main` ou `develop` (la promotion `develop → main` teste l'état combiné de `develop`) | lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, tests, build (avec cache `.next/cache`, clé sur le lockfile et les sources), `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule et sur la PR de release (versions seules), `ci` agrégé (workflow `ci.yml`) | - |
+| PR vers `main` ou `develop` (la promotion `develop → main` teste l'état combiné de `develop`) | deux jobs en parallèle : `tests` (avec PostgreSQL) ; `quality`, soit lint (ESLint, Prettier, `prisma validate`, `actionlint`, zizmor), typecheck, build (avec cache `.next/cache`, clé sur le lockfile et les sources) et `pnpm audit` non bloquant ; tout sauté sur une PR de doc seule et sur la PR de release (versions seules), `ci` agrégé (workflow `ci.yml`) | - |
 | Push sur `main` | job `caches` : réinstalle les dépendances pour écrire les caches que lisent les PR, sans rien tester (le code a passé la CI de sa PR) | - |
 | Merge sur `main` | release-please ouvre/maj la PR de release (CHANGELOG + bump) | - |
 | Merge de la PR release-please | release-please crée le tag `vX.Y.Z` et la release (GitHub App de release) | - |
