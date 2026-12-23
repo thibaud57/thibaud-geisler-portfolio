@@ -33,11 +33,15 @@ import {
   seedDevCard,
   seedDevCardRun,
   seedDevProject,
+  seedDevPullRequest,
+  storedCardPullRequest,
 } from "@/testing/prisma"
+import { pullRequestFact } from "@/testing/pull-requests"
 
 import { abandonCardRun, launchCardRun, retryCardRun } from "./card-runs"
 import { deleteDevCard, deleteUnstartedDevCard, updateDevCard } from "./dev-cards"
 import { findSyncedDevCards, syncDevRuns } from "./dev-runs"
+import { recordPullRequest } from "./pull-requests"
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 vi.mock("@/server/agent-os/client", () => ({
@@ -96,13 +100,13 @@ const statusOf = async (id: string) => (await storedCard(id)).status
 const storedRun = (runId: string = RUN_1) =>
   prisma.devCardRun.findUniqueOrThrow({ where: { runId } })
 
-// Une connexion de la base attend un verrou : la lecture est arrêtée sur la carte.
-const untilAWriteWaits = () =>
+// Des connexions de la base attendent un verrou : les écritures lancées sont arrêtées dessus.
+const untilAWriteWaits = (writes = 1) =>
   eventually(async () => {
     const [{ waiting }] = await prisma.$queryRaw<[{ waiting: number }]>`
       SELECT count(*)::int AS waiting FROM pg_stat_activity
       WHERE datname = current_database() AND wait_event_type = 'Lock'`
-    expect(waiting).toBeGreaterThan(0)
+    expect(waiting).toBeGreaterThanOrEqual(writes)
   })
 
 describe("launchCardRun", () => {
@@ -601,6 +605,143 @@ describe("syncDevRuns", () => {
     await syncDevRuns()
 
     expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
+  })
+})
+
+describe("the pull request of a finished run", () => {
+  const PR_URL = `https://github.com/${REPO}/pull/148`
+  const merge = () => pullRequestFact({ state: "MERGED", eventAt: new Date(BETWEEN) })
+
+  it("links the pull request a finished run returns", async () => {
+    const id = await seedCard({
+      subproject: null,
+      sentryIssue: "ACME-WEB-16",
+      status: "EN_COURS",
+    })
+    const other = await seedCard({ subproject: null, status: "EN_COURS" })
+    const request: AgentOsRun["request"] = {
+      type: "correction",
+      repo: REPO,
+      slug: "alerte",
+      refs: [],
+    }
+    await seedRun(id, { type: "CORRECTION", branch: "fix/alerte" })
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(devRun(id, { request, status: "done", pr_url: PR_URL })),
+    )
+
+    await syncDevRuns()
+
+    expect(await storedCardPullRequest(id)).toEqual({ status: "EN_REVUE", pullRequest: "148 OPEN" })
+    expect(await storedCardPullRequest(other)).toEqual({ status: "EN_COURS", pullRequest: null })
+  })
+
+  it("links the pull request of a closing to every card of the feature", async () => {
+    const ids = [
+      await seedCard({ status: "EN_REVUE" }),
+      await seedCard({ subproject: "alertes/02-envoi", status: "EN_REVUE" }),
+    ]
+    const request = { type: "finalize", repo: REPO, feature_slug: "alertes" } as const
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(devRun(ids[0] ?? "", { request, status: "done", pr_url: PR_URL })),
+    )
+
+    await syncDevRuns()
+
+    expect(await Promise.all(ids.map(storedCardPullRequest))).toEqual([
+      { status: "EN_REVUE", pullRequest: "148 OPEN" },
+      { status: "EN_REVUE", pullRequest: "148 OPEN" },
+    ])
+  })
+
+  // Le merge peut précéder la fin du run : GitHub le renvoie alors à la main, après la lecture du run.
+  it.each([
+    { first: "the run", order: ["run", "merge"] },
+    { first: "the merge", order: ["merge", "run"] },
+  ] as const)("ends in the same state when $first is read first", async ({ order }) => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(
+      listing(devRun(id, { status: "done", pr_url: PR_URL, updated_at: LATER })),
+    )
+    const reads = {
+      run: () => syncDevRuns(),
+      merge: () => recordPullRequest(merge()),
+    }
+
+    for (const read of order) await reads[read]()
+
+    expect(await storedCardPullRequest(id)).toEqual({ status: "FAIT", pullRequest: "148 MERGED" })
+  })
+
+  it("ends in the same state when the run and the merge wait for the same project", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done", pr_url: PR_URL })))
+
+    // Le projet tenu arrête les deux écritures sur le même verrou : elles repartent ensemble.
+    const writes = await prisma.$transaction(async (tx) => {
+      await lockRow(tx, "DevProject", projectId)
+      const started = [syncDevRuns(), recordPullRequest(merge())]
+      await untilAWriteWaits(2)
+      return { started }
+    })
+    await Promise.all(writes.started)
+
+    expect(await storedCardPullRequest(id)).toEqual({ status: "FAIT", pullRequest: "148 MERGED" })
+  })
+
+  it("links the pull request of a finished run that a newer one follows", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id, { runId: RUN_2, runCreatedAt: new Date(LATER) })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done", pr_url: PR_URL })))
+
+    await syncDevRuns()
+
+    expect((await storedCardPullRequest(id)).pullRequest).toBe("148 OPEN")
+  })
+
+  it("ignores the pull request of a repository its project left", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+    await seedRun(id)
+    await prisma.devProject.update({ where: { id: projectId }, data: { repo: "acme/tri" } })
+    const heir = await seedDevProject({ name: "Reprise", repo: REPO })
+    const elsewhere = await seedCard({ projectId: heir, status: "EN_COURS" })
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done", pr_url: PR_URL })))
+
+    await syncDevRuns()
+
+    expect(await storedCardPullRequest(id)).toEqual({ status: "EN_REVUE", pullRequest: null })
+    expect(await storedCardPullRequest(elsewhere)).toEqual({
+      status: "EN_COURS",
+      pullRequest: null,
+    })
+  })
+
+  it("does not reopen a merged pull request when a later run ends", async () => {
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId, state: "MERGED" })
+    const done = await seedCard({ status: "FAIT", pullRequestId })
+    const started = await seedCard({ subproject: "alertes/02-envoi", status: "EN_COURS" })
+    await seedRun(done)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(done, { status: "done", pr_url: PR_URL })))
+
+    await syncDevRuns()
+
+    expect(await storedCardPullRequest(done)).toEqual({ status: "FAIT", pullRequest: "148 MERGED" })
+    expect(await storedCardPullRequest(started)).toEqual({ status: "EN_COURS", pullRequest: null })
+  })
+
+  it("links a card to the open pull request its run went on with", async () => {
+    await seedDevPullRequest({ projectId })
+    const id = await seedCard({ status: "EN_COURS" })
+    const byHand = await seedCard({ subproject: "alertes/02-envoi", status: "EN_COURS" })
+    await seedRun(id)
+    vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done", pr_url: PR_URL })))
+
+    await syncDevRuns()
+
+    expect(await storedCardPullRequest(id)).toEqual({ status: "EN_REVUE", pullRequest: "148 OPEN" })
+    expect((await storedCardPullRequest(byHand)).status).toBe("EN_COURS")
   })
 })
 

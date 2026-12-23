@@ -194,6 +194,23 @@ describe("signatureOf", () => {
     expect(after).not.toBe(before)
   })
 
+  it.each([
+    { change: "arrives", from: null, to: "OPEN" },
+    { change: "is merged", from: "OPEN", to: "MERGED" },
+  ] as const)("changes the signature when a pull request $change", ({ from, to }) => {
+    const { card, ...rest } = devRun("dev", "failed", "2026-12-02T09:00:00Z")
+    const url = "https://github.com/acme/agent-veille/pull/148"
+    const withPullRequest = (state: "OPEN" | "MERGED" | null) =>
+      signatureOf([
+        { ...rest, card: { ...card, pullRequest: state && { number: 148, url, state } } },
+      ])
+
+    const before = withPullRequest(from)
+    const after = withPullRequest(to)
+
+    expect(after).not.toBe(before)
+  })
+
   it("keeps the signature of the same runs read in another order", () => {
     const before = signatureOf(advancing(2))
 

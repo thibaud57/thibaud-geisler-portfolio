@@ -2,7 +2,7 @@
 // rechargement, sa référence de sub-project refusée à une seconde carte, une carte faite de 31 jours absente du board sur
 // 30 jours mais présente au journal, puis supprimée par le journal. Tout porte le préfixe du passage.
 
-import { cleanupStage, closeAdmin, flat, one, openAdmin, play, runPrefix, sampleErrors, sql } from "./_common.mjs"
+import { cleanupStage, closeAdmin, flat, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevProject, sql } from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -22,7 +22,7 @@ const state = { ref: "" }
 
 const stored = (title, column) => one(`select ${column} from dev_tracking."DevCard" where "projectId" = '${projectId}' and title = '${title}'`)
 const cardCount = () => one(`select count(*) from dev_tracking."DevCard" where "projectId" = '${projectId}'`)
-const boardCard = (title, status) => screens.column(status).locator("[data-slot=kanban-item]", { hasText: title })
+const { boardCard } = screens
 
 // Formulaire ouvert depuis l'en-tête du board, projet et référence saisis, sans enregistrer
 async function fillNewCard(title) {
@@ -38,10 +38,7 @@ await play(
   "kanban-dev",
   [
     ["préparation", async (report) => {
-      sql(`
-        insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
-          values ('${projectId}', '${names.project}', 'Projet fictif de vérification.', 'CONCEPTION', 'acme/${prefix}-agent-veille', now());
-      `)
+      seedDevProject({ id: projectId, name: names.project, repo: `acme/${prefix}-agent-veille` })
       report.check(one(`select count(*) from dev_tracking."DevProject" where id = '${projectId}'`) === "1", "projet semé", names.project)
     }],
     ["création par l'écran", async (report) => {
@@ -120,13 +117,7 @@ await play(
   async (report) => {
     const stage = cleanupStage(report)
     await stage("données", () => {
-      // Les cartes d'abord : le projet en restreint la suppression
-      sql(`
-        delete from dev_tracking."DevCard" where "projectId" = '${projectId}';
-        delete from dev_tracking."DevProject" where id = '${projectId}';
-      `)
-      const left = one(`select (select count(*) from dev_tracking."DevCard" where "projectId" = '${projectId}')
-        || ' ' || (select count(*) from dev_tracking."DevProject" where id = '${projectId}')`)
+      const left = purgeDevProject(projectId)
       report.check(left === "0 0", "nettoyage : ni carte ni projet restant", left)
     })
     await stage("déconnexion", async () => {

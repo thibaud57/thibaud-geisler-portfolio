@@ -270,6 +270,19 @@ const DEV_PROJECT_LINKS: readonly Prisma.DevProjectPublicProjectUncheckedCreateI
   { projectId: id(303), devProjectId: id(1101) },
 ]
 
+const DEV_PULL_REQUESTS: readonly WithId<Prisma.DevPullRequestUncheckedCreateInput>[] = [
+  {
+    id: id(1321),
+    projectId: id(1101),
+    repo: "acme/veille-musicale",
+    number: 148,
+    url: "https://github.com/acme/veille-musicale/pull/148",
+    branch: "fix/corriger-la-lecture-d-une-date-de-sortie-absente",
+    state: "OPEN",
+    eventAt: new Date("2027-01-03T15:00:00Z"),
+  },
+]
+
 // Une carte par statut, réparties sur les deux projets.
 const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
   {
@@ -290,6 +303,7 @@ const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
     priority: "HAUTE",
     status: "EN_REVUE",
     sentryIssue: "ACME-WEB-16",
+    pullRequestId: id(1321),
     origin: "ADMIN",
   },
   {
@@ -1197,6 +1211,7 @@ async function seedCatalog(): Promise<void> {
 async function seedDev(): Promise<void> {
   await prisma.devProject.createMany({ data: [...DEV_PROJECTS] })
   await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
+  await prisma.devPullRequest.createMany({ data: [...DEV_PULL_REQUESTS] })
   await prisma.devCard.createMany({ data: [...DEV_CARDS] })
   await prisma.devCardRun.createMany({ data: [...DEV_CARD_RUNS] })
 }

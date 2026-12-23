@@ -50,6 +50,8 @@ import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
+import { pullRequestFact } from "./pull-requests"
+
 // `tables` : celles que le fichier écrit, la liste complète coûte un TRUNCATE de 26 tables par test.
 export async function resetDatabase(tables: NonEmptyTables = ALL_TEST_TABLES): Promise<void> {
   const [{ name }] = await prisma.$queryRaw<[{ name: string }]>`SELECT current_database() AS name`
@@ -304,6 +306,21 @@ export function seedDevCardRun(
       ...data,
     },
   })
+}
+
+export function seedDevPullRequest(
+  data: { projectId: string } & Partial<Prisma.DevPullRequestUncheckedCreateInput>,
+) {
+  return prisma.devPullRequest.create({ data: { ...pullRequestFact(), ...data } })
+}
+
+/** Le statut d'une carte et sa pull request, « 148 OPEN ». */
+export async function storedCardPullRequest(id: string) {
+  const { status, pullRequest } = await prisma.devCard.findUniqueOrThrow({
+    where: { id },
+    select: { status: true, pullRequest: { select: { number: true, state: true } } },
+  })
+  return { status, pullRequest: pullRequest && `${pullRequest.number} ${pullRequest.state}` }
 }
 
 export async function seedPublicProjects(

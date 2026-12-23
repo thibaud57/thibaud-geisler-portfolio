@@ -623,6 +623,7 @@ Chaque lib UI a son sous-dossier dans `src/components/` pour la séparation visu
 - **Toast d'enregistrement d'une fiche** : le titre seul (« Projet mis à jour »), là où la maquette (`isDevProject`) y ajoute le nom de la fiche. Décidé le 2026-12-23
 - **Mise à jour d'une carte de Dev** : date et heure dans la colonne du journal, là où la maquette (`isKanban`) montre la date seule. Décidé le 2026-12-23
 - **Anneau d'une carte de Dev** : à droite du numéro, au pied à gauche, le badge d'état restant seul à droite, gardé après un échec ou un arrêt tant que le run n'est ni relancé ni abandonné, là où la maquette (`isKanban`) le pose devant le badge et seulement pendant le run. Décidé le 2026-12-23
+- **Pull request d'une carte de Dev** : absente du board, où le badge du run reste seul à droite du pied ; elle se lit dans la fiche, au journal et dans le fil du run, là où la maquette (`isKanban`) écrit son numéro devant le badge. Décidé le 2026-12-23
 - **Facette « Projet » des cartes de Dev** : les seuls projets qui ont des cartes, au journal comme au board, là où la maquette (`isKanban`) les liste tous. Décidé le 2026-12-23
 
 ## Documentation Officielle

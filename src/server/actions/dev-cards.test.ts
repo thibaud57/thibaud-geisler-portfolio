@@ -107,13 +107,16 @@ describe("updateDevCardAction", () => {
 })
 
 describe("updateDevCardAction on an engaged card", () => {
-  it("explains why a card with a run keeps its project", async () => {
-    vi.mocked(updateDevCard).mockResolvedValue(fail({ code: "run_not_settled" }))
+  it.each([
+    ["a run keeps its project", "run_not_settled"],
+    ["an open pull request keeps its reference", "open_pull_request"],
+  ] as const)("explains why a card with %s", async (_name, code) => {
+    vi.mocked(updateDevCard).mockResolvedValue(fail({ code }))
 
     const state = await updateDevCardAction("c1", INITIAL_FORM_STATE, form(fields()))
 
     const { [RECORD_VERSION_FIELD]: _version, ...input } = fields()
-    expect(state).toEqual({ ok: false, errors: {}, message: "run_not_settled", values: input })
+    expect(state).toEqual({ ok: false, errors: {}, message: code, values: input })
     expect(revalidatePath).not.toHaveBeenCalled()
   })
 })

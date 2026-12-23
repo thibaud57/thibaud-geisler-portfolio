@@ -15,6 +15,7 @@ export const activeDevRun = (
     projectName: "Agent de veille",
     repo: "acme/agent-veille",
     subproject: "alertes/01-schema",
+    pullRequest: null,
   },
   progress: null,
   ...overrides,

@@ -8,6 +8,7 @@ export const DEV_CARD_COLUMN_WIDTHS = {
   type: 104,
   priority: 104,
   status: 104,
+  pullRequest: 64,
   updatedAt: 128,
   notes: 200,
   actions: ACTIONS_COLUMN_WIDTH,
@@ -16,5 +17,5 @@ export const DEV_CARD_COLUMN_WIDTHS = {
 export const DEV_CARD_SKELETON_WIDTHS: readonly number[] = skeletonWidths(
   DEV_CARD_COLUMN_WIDTHS,
   ["card"],
-  ["project", "type", "priority", "status", "updatedAt", "notes"],
+  ["project", "type", "priority", "status", "pullRequest", "updatedAt", "notes"],
 )

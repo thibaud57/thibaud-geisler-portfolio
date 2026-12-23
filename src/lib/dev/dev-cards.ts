@@ -32,6 +32,7 @@ export const DEV_CARD_FIELD_LABELS = {
   notes: "Notes",
   updatedAt: "Mise à jour",
   run: "Run",
+  pullRequest: "Pull request",
 } as const
 
 // L'ordre de l'enum est celui des colonnes du board.

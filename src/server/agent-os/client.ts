@@ -28,9 +28,10 @@ import { contentDispositionOf } from "@/lib/content-disposition"
 import type { DevCardId } from "@/lib/ids"
 import { TRANSCRIPTION_CONTENT_TYPE } from "@/lib/assistant/transcription"
 import { logger } from "@/lib/logger"
+import { parseJsonOrUndefined } from "@/lib/json"
 import { fail, ok } from "@/server/result"
 
-import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
+import { readErrorResponse, unexpected, type AgentOsResult } from "./errors"
 
 export const AGENT_OS_TIMEOUT_MS = 10_000
 // Le corps est relayé au rythme où le navigateur l'envoie : 32 Mio sur une connexion lente dépassent de loin 10 s

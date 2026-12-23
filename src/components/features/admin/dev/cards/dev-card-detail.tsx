@@ -24,6 +24,7 @@ import {
   devCardRef,
 } from "@/lib/dev/dev-cards"
 import { githubFileUrl } from "@/lib/dev/dev-projects"
+import { pullRequestLabel } from "@/lib/dev/pull-requests"
 import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
@@ -43,11 +44,24 @@ function fileLink(label: string, repo: string, path: string): DetailRow {
   }
 }
 
-function linkRows({ subproject, sentryIssue, project: { repo } }: DevCardRow): DetailRow[] {
+function linkRows({
+  subproject,
+  sentryIssue,
+  pullRequest,
+  project: { repo },
+}: DevCardRow): DetailRow[] {
   const files = subproject && repo ? { repo, ...parseSubprojectRef(subproject) } : null
   return [
     ...(files
       ? [fileLink("Spec", files.repo, files.specPath), fileLink("Plan", files.repo, files.planPath)]
+      : []),
+    ...(pullRequest
+      ? [
+          {
+            label: LABELS.pullRequest,
+            value: <ExternalUrl url={pullRequest.url}>{pullRequestLabel(pullRequest)}</ExternalUrl>,
+          },
+        ]
       : []),
     ...(sentryIssue
       ? [

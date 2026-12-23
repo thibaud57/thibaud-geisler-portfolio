@@ -18,6 +18,7 @@ import {
   zToolEventOut,
 } from "@/generated/agent-os/zod.gen"
 import { logger } from "@/lib/logger"
+import { parseJsonOrUndefined } from "@/lib/json"
 import { ok } from "@/server/result"
 
 import {
@@ -26,7 +27,7 @@ import {
   openAgentOsStream,
   zOpenFailureReason,
 } from "./client"
-import { parseJsonOrUndefined, type AgentOsResult } from "./errors"
+import type { AgentOsResult } from "./errors"
 
 /** Les genres d'événement du contrat : tout autre est sauté. */
 export const agentOsEventSchema = z.discriminatedUnion("kind", [

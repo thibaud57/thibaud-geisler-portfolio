@@ -9,7 +9,7 @@ import { AGENT_OS_TIMEOUT_MS } from "@/server/agent-os/client"
 import { syncDevRuns, UNSETTLED_DEV_RUN, type DevRunsReading } from "@/server/dev/dev-runs"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { LATEST_DEV_RUN } from "./dev-cards"
+import { devPullRequestSelect, LATEST_DEV_RUN } from "./dev-cards"
 import { findActiveJobRuns } from "./job-runs"
 
 // Seul le dernier run d'une carte se relance : un échec qu'un autre run a suivi n'est plus au panneau
@@ -21,6 +21,7 @@ async function findPanelDevRuns(tasks: DevRunsReading["tasks"]): Promise<ActiveD
       number: true,
       subproject: true,
       project: { select: { name: true, repo: true } },
+      pullRequest: { select: devPullRequestSelect },
       runs: {
         ...LATEST_DEV_RUN,
         take: 1,
@@ -29,7 +30,7 @@ async function findPanelDevRuns(tasks: DevRunsReading["tasks"]): Promise<ActiveD
     },
   })
 
-  return cards.flatMap(({ id, number, subproject, project, runs: [run] }) => {
+  return cards.flatMap(({ id, number, subproject, project, pullRequest, runs: [run] }) => {
     if (run === undefined || run.status === "DONE") return []
     const list = tasks.get(run.runId)
     return [
@@ -45,6 +46,7 @@ async function findPanelDevRuns(tasks: DevRunsReading["tasks"]): Promise<ActiveD
           projectName: project.name,
           repo: project.repo,
           subproject,
+          pullRequest,
         },
         progress: list ? progressOf(list) : null,
       },

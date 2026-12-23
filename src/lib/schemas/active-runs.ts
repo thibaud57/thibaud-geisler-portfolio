@@ -1,7 +1,7 @@
 import * as z from "zod"
 
 import { zRunStatus } from "@/generated/agent-os/zod.gen"
-import { CrmJob, DevRunType } from "@/generated/prisma/browser"
+import { CrmJob, DevPullRequestState, DevRunType } from "@/generated/prisma/browser"
 import type { ActiveRun } from "@/lib/agent-jobs/active-runs"
 import { devCardIdSchema } from "@/lib/ids"
 
@@ -39,6 +39,9 @@ const activeRunSchema: z.ZodType<ActiveRun> = z.discriminatedUnion("kind", [
       projectName: z.string(),
       repo: z.string().nullable(),
       subproject: z.string().nullable(),
+      pullRequest: z
+        .object({ number: z.int(), url: z.string(), state: z.enum(DevPullRequestState) })
+        .nullable(),
     }),
     progress: z.object({ done: z.int(), running: z.int(), total: z.int() }).nullable(),
   }),

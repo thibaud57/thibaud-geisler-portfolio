@@ -8,7 +8,7 @@ import { createServer as createTcpServer, type AddressInfo } from "node:net"
 
 import { afterAll, beforeAll, beforeEach, vi } from "vitest"
 
-import { parseJsonOrUndefined } from "@/server/agent-os/errors"
+import { parseJsonOrUndefined } from "@/lib/json"
 
 export const FAKE_TOKEN = "fake-agent-os-token-0123456789ab"
 

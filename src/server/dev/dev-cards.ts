@@ -13,14 +13,22 @@ import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 type PlacementError = { code: "project_not_found" } | { code: "subproject_taken"; number: number }
 
-export type DevCardWriteError = NotFound | StaleError | PlacementError | { code: "run_not_settled" }
+export type DevCardWriteError =
+  | NotFound
+  | StaleError
+  | PlacementError
+  | { code: "run_not_settled" }
+  | { code: "open_pull_request" }
 
 export type DevCardRemovalError = NotFound | { code: "run_not_settled" }
 
 export type DevCardDeleteError =
-  NotFound | { code: "started"; status: DevCardStatus } | { code: "has_run" }
+  | NotFound
+  | { code: "started"; status: DevCardStatus }
+  | { code: "has_run" }
+  | { code: "has_pull_request" }
 
-// Les runs d'une carte et leurs branches restent ceux du dépôt et de la référence d'origine.
+// Les runs d'une carte, leurs branches et sa pull request restent ceux du dépôt et de la référence d'origine.
 const rebinds = (
   patch: Partial<DevCardInput>,
   current: { projectId: string; subproject: string | null; sentryIssue: string | null },
@@ -37,6 +45,21 @@ async function isEngaged(tx: Prisma.TransactionClient, cardId: DevCardId): Promi
     select: { status: true },
   })
   return isEngagingRun(latest)
+}
+
+/**
+ * Verrouille le projet d'une carte, celui qu'elle vise, puis la carte : l'ordre de toute écriture qui tient les
+ * deux, celle d'une pull request comprise.
+ */
+export async function lockDevCard(
+  tx: Prisma.TransactionClient,
+  id: DevCardId,
+  targetProjectId?: DevProjectId,
+): Promise<void> {
+  const card = await tx.devCard.findUnique({ where: { id }, select: { projectId: true } })
+  const projectIds = new Set([card?.projectId, targetProjectId].filter((p) => p !== undefined))
+  for (const projectId of [...projectIds].toSorted()) await lockRow(tx, "DevProject", projectId)
+  await lockRow(tx, "DevCard", id)
 }
 
 interface DevCardWritten {
@@ -101,32 +124,36 @@ export function updateDevCard(
 ): Promise<DomainResult<DevCardWritten, DevCardWriteError>> {
   return prisma.$transaction(
     async (tx): Promise<DomainResult<DevCardWritten, DevCardWriteError>> => {
-      await lockRow(tx, "DevCard", id)
+      await lockDevCard(tx, id, patch.projectId)
       const current = await tx.devCard.findUnique({
         where: { id },
         select: {
           projectId: true,
           subproject: true,
           sentryIssue: true,
+          pullRequest: { select: { state: true } },
           updatedAt: true,
         },
       })
       const version = checkRowVersion(current, expectedVersion)
       if (!version.ok) return version
       if (current === null) return fail({ code: "not_found" })
-      if (rebinds(patch, current) && (await isEngaged(tx, id))) {
-        return fail({ code: "run_not_settled" })
+      const rebound = rebinds(patch, current)
+      if (rebound) {
+        if (await isEngaged(tx, id)) return fail({ code: "run_not_settled" })
+        if (current.pullRequest?.state === "OPEN") return fail({ code: "open_pull_request" })
       }
 
       if (patch.projectId !== undefined || patch.subproject !== undefined) {
         const projectId = patch.projectId ?? devProjectIdSchema.parse(current.projectId)
         const subproject = patch.subproject === undefined ? current.subproject : patch.subproject
-        await lockRow(tx, "DevProject", projectId)
         const refused = await placementError(tx, projectId, subproject, id)
         if (refused) return fail(refused)
       }
 
-      await tx.devCard.update({ where: { id }, data: patch })
+      // Sa pull request, close, reste celle de l'ancienne référence : rouverte, elle déplacerait encore la carte.
+      const data = rebound ? { ...patch, pullRequestId: null } : patch
+      await tx.devCard.update({ where: { id }, data })
       return ok({ id })
     },
   )
@@ -164,17 +191,22 @@ export function deleteUnstartedDevCard(
     async (tx): Promise<DomainResult<DevCardWritten, DevCardDeleteError>> => {
       await lockRow(tx, "DevCard", id)
       const { count } = await tx.devCard.deleteMany({
-        where: { id, status: { in: [...UNSTARTED_DEV_CARD_STATUSES] }, runs: { none: {} } },
+        where: {
+          id,
+          status: { in: [...UNSTARTED_DEV_CARD_STATUSES] },
+          runs: { none: {} },
+          pullRequestId: null,
+        },
       })
       if (count > 0) return ok({ id })
 
-      const card = await tx.devCard.findUnique({ where: { id }, select: { status: true } })
+      const card = await tx.devCard.findUnique({
+        where: { id },
+        select: { status: true, pullRequestId: true },
+      })
       if (card === null) return fail({ code: "not_found" })
-      return fail(
-        isUnstartedDevCard(card.status)
-          ? { code: "has_run" }
-          : { code: "started", status: card.status },
-      )
+      if (!isUnstartedDevCard(card.status)) return fail({ code: "started", status: card.status })
+      return fail({ code: card.pullRequestId === null ? "has_run" : "has_pull_request" })
     },
   )
 }

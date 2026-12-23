@@ -17,6 +17,9 @@ export const DEV_CARD_GONE_TOAST = "Cette carte n'existe plus"
 export const DEV_CARD_ENGAGED_TOAST =
   "Cette carte a un run en cours ou à solder : terminez-le ou abandonnez-le d'abord."
 
+export const DEV_CARD_OPEN_PULL_REQUEST_TOAST =
+  "La pull request de cette carte est ouverte : son projet et sa référence ne changent pas."
+
 export const STALE_RECORD_TOAST = "La fiche a changé depuis son ouverture : rechargez la page"
 
 type FailureCode<TState extends { ok: boolean; message: string | null }> = Extract<

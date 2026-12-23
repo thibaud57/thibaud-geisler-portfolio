@@ -21,6 +21,7 @@ import {
   seedDevCard,
   seedDevCardRun,
   seedDevProject,
+  seedDevPullRequest,
   seedPublicProjects,
 } from "@/testing/prisma"
 
@@ -287,6 +288,22 @@ describe("dev-card", () => {
     ])
   })
 
+  it("returns the pull request of a card, null without one", async () => {
+    const projectId = await seedDevProject()
+    const { id: pullRequestId, url } = await seedDevPullRequest({ projectId, state: "CLOSED" })
+    const bare = await seedDevCard({ projectId })
+    const linked = await seedDevCard({ projectId, pullRequestId })
+
+    const fetched = await Promise.all(
+      [bare, linked].map((id) => call("dev_fetch", { entity: "dev-card", id })),
+    )
+
+    expect(fetched.map(jsonOf)).toMatchObject([
+      { pullRequest: null },
+      { pullRequest: { number: 148, url, state: "CLOSED" } },
+    ])
+  })
+
   it("refuses to delete a card that has a run, whatever its status", async () => {
     const projectId = await seedDevProject()
     const id = await seedDevCard({ projectId, title: "Ouverte" })
@@ -296,6 +313,32 @@ describe("dev-card", () => {
 
     expect(textOf(refused)).toContain("This card has a run")
     expect(await prisma.devCard.count()).toBe(1)
+  })
+
+  it("refuses an agent delete of a card with a pull request", async () => {
+    const projectId = await seedDevProject()
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId })
+    const id = await seedDevCard({ projectId, pullRequestId, title: "Ouverte" })
+
+    const refused = await call("dev_delete", deleteArgs("dev-card", id, "Ouverte"))
+
+    expect(textOf(refused)).toContain("This card has a pull request")
+    expect(await prisma.devCard.count()).toBe(1)
+  })
+
+  it("says why the sub-project of a card with an open pull request cannot change", async () => {
+    const projectId = await seedDevProject()
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId })
+    const id = await seedDevCard({ projectId, pullRequestId, subproject: "alertes/01-schema" })
+
+    const refused = await call("dev_update", {
+      entity: "dev-card",
+      id,
+      fields: { subproject: "alertes/02-envoi" },
+    })
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("pull request of this card is open")
   })
 
   it("says why the sub-project of a card with a run cannot change", async () => {

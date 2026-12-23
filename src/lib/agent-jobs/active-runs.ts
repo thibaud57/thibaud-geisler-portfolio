@@ -3,6 +3,7 @@ import type { CrmJob, DevRunType } from "@/generated/prisma/client"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
+import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunProgress } from "@/lib/dev/run-progress"
 import type { DevCardId } from "@/lib/ids"
 
@@ -36,6 +37,7 @@ export interface ActiveDevRun {
     projectName: string
     repo: string | null
     subproject: string | null
+    pullRequest: PullRequestSummary | null
   }
   /** `null` pour un run sans liste de tâches. */
   progress: RunProgress | null
@@ -149,7 +151,13 @@ export const signatureOf = (runs: readonly ActiveRun[]): string =>
   runs
     .map((run) => {
       const progress = run.kind === "dev" ? run.progress : null
-      return `${run.runId}:${run.status}:${progress ? `${progress.done}+${progress.running}/${progress.total}` : ""}`
+      const pullRequest = run.kind === "dev" ? run.card.pullRequest : null
+      return [
+        run.runId,
+        run.status,
+        progress ? `${progress.done}+${progress.running}/${progress.total}` : "",
+        pullRequest ? `${pullRequest.number}-${pullRequest.state}` : "",
+      ].join(":")
     })
     .sort()
     .join("|")

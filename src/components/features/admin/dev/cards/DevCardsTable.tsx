@@ -30,10 +30,11 @@ export function DevCardsTable({ cards, projectOptions }: Props) {
     [cards],
   )
   const columns = useMemo(() => {
-    const { card, project, type, priority, status, updatedAt, notes, actions } = devCardColumns({
-      onEdit: openEdit,
-    })
-    return [card, project, type, priority, status, updatedAt, notes, actions]
+    const { card, project, type, priority, status, pullRequest, updatedAt, notes, actions } =
+      devCardColumns({
+        onEdit: openEdit,
+      })
+    return [card, project, type, priority, status, pullRequest, updatedAt, notes, actions]
   }, [openEdit])
   const facets = useMemo(
     () => [

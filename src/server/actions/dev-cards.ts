@@ -74,6 +74,7 @@ function mapDomainError(
       )
     // Aucun champ en cause à lui seul : le formulaire le dit en bas, d'après le code.
     case "run_not_settled":
+    case "open_pull_request":
       return failure(values, {}, error.code)
     default:
       return assertNever(error)

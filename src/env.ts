@@ -26,6 +26,7 @@ export const env = createEnv({
     ADMIN_EMAIL: z.email(),
     AGENT_OS_URL: z.url(),
     AGENT_OS_SERVICE_TOKEN: z.string().min(32),
+    GITHUB_WEBHOOK_SECRET: z.string().min(32),
   },
   client: {
     NEXT_PUBLIC_SITE_URL: z.url(),
@@ -58,6 +59,7 @@ export const env = createEnv({
     ADMIN_EMAIL: process.env["ADMIN_EMAIL"],
     AGENT_OS_URL: process.env["AGENT_OS_URL"],
     AGENT_OS_SERVICE_TOKEN: process.env["AGENT_OS_SERVICE_TOKEN"],
+    GITHUB_WEBHOOK_SECRET: process.env["GITHUB_WEBHOOK_SECRET"],
     NEXT_PUBLIC_SITE_URL: process.env["NEXT_PUBLIC_SITE_URL"],
     NEXT_PUBLIC_CALENDLY_URL_FR: process.env["NEXT_PUBLIC_CALENDLY_URL_FR"],
     NEXT_PUBLIC_CALENDLY_URL_EN: process.env["NEXT_PUBLIC_CALENDLY_URL_EN"],

@@ -15,7 +15,7 @@ import {
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { resolveRepo, type RepoError } from "./repos"
+import { resolveRepo, sameRepo, type RepoError } from "./repos"
 
 type PublicProjectError =
   | { code: "public_project_not_found" }
@@ -46,10 +46,6 @@ async function publicProjectError(
   )
   return taken ? { code: "public_project_taken" } : null
 }
-
-// Sans casse, comme GitHub et l'écran. La comparaison passe par ILIKE, que Prisma n'échappe pas : `_`, permis dans un nom de dépôt, y serait un joker.
-const sameRepo = (repo: string) =>
-  ({ equals: repo.replaceAll("_", "\\_"), mode: "insensitive" }) satisfies Prisma.StringFilter
 
 const linksOf = (ids: readonly ProjectId[]) => ids.map((projectId) => ({ projectId }))
 

@@ -7,6 +7,7 @@ import {
   resetDatabase,
   seedDevCard,
   seedDevProject,
+  seedDevPullRequest,
   storedRecordVersion,
 } from "@/testing/prisma"
 
@@ -162,6 +163,74 @@ describe("updateDevCard", () => {
   })
 })
 
+describe("a card whose pull request is open", () => {
+  const seedLinked = async (state: "OPEN" | "MERGED" | "CLOSED") => {
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId, state })
+    return seedDevCard({
+      projectId,
+      pullRequestId,
+      subproject: "alertes/01-schema",
+      status: "EN_REVUE",
+    })
+  }
+
+  it("refuses to change the project of a card whose pull request is open", async () => {
+    const id = await seedLinked("OPEN")
+
+    const result = await updateDevCard(id, { projectId: otherProjectId })
+
+    expect(result).toEqual({ ok: false, error: { code: "open_pull_request" } })
+    expect((await storedCard(id)).projectId).toBe(projectId)
+  })
+
+  it("refuses to change the reference of a card whose pull request is open", async () => {
+    const id = await seedLinked("OPEN")
+
+    const result = await updateDevCard(id, { subproject: "alertes/02-envoi" })
+
+    expect(result).toEqual({ ok: false, error: { code: "open_pull_request" } })
+    expect((await storedCard(id)).subproject).toBe("alertes/01-schema")
+  })
+
+  it.each(["MERGED", "CLOSED"] as const)(
+    "changes the reference once its pull request is %s",
+    async (state) => {
+      const id = await seedLinked(state)
+
+      const result = await updateDevCard(id, { subproject: "alertes/02-envoi" })
+
+      expect(result.ok).toBe(true)
+    },
+  )
+
+  it.each([
+    ["another reference", () => ({ subproject: "resume/01-schema" })],
+    ["another project", () => ({ projectId: otherProjectId })],
+  ])("leaves its closed pull request behind with %s", async (_name, patch) => {
+    const id = await seedLinked("CLOSED")
+
+    await updateDevCard(id, patch())
+
+    expect((await storedCard(id)).pullRequestId).toBeNull()
+  })
+
+  it("keeps its pull request with another field", async () => {
+    const id = await seedLinked("CLOSED")
+
+    await updateDevCard(id, { priority: "BASSE", subproject: "alertes/01-schema" })
+
+    expect((await storedCard(id)).pullRequestId).not.toBeNull()
+  })
+
+  it("accepts another field", async () => {
+    const id = await seedLinked("OPEN")
+
+    const result = await updateDevCard(id, { priority: "BASSE" })
+
+    expect(result.ok).toBe(true)
+  })
+})
+
 describe("setDevCardStatus", () => {
   it("changes the status alone", async () => {
     const id = await seedDevCard({ projectId, subproject: "alertes/01-schema", notes: "Notes" })
@@ -190,6 +259,16 @@ describe("deleteUnstartedDevCard", () => {
     const result = await deleteUnstartedDevCard(id)
 
     expect(result).toEqual({ ok: false, error: { code: "started", status: "EN_COURS" } })
+    expect(await storedCard(id)).toBeDefined()
+  })
+
+  it("keeps a card that received a pull request since it was read", async () => {
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId, state: "CLOSED" })
+    const id = await seedDevCard({ projectId, pullRequestId, status: "PRET" })
+
+    const result = await deleteUnstartedDevCard(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_pull_request" } })
     expect(await storedCard(id)).toBeDefined()
   })
 

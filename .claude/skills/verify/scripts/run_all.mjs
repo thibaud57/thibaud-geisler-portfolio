@@ -30,6 +30,7 @@ const SCENARIOS = [
   "historique-experiences",
   "projets-dev",
   "kanban-dev",
+  "pull-request-dev",
   "signaux",
   "contacts",
   "opposition",

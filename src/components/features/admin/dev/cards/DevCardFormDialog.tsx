@@ -14,7 +14,11 @@ import {
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { DEV_CARD_ENGAGED_TOAST, DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
+import {
+  DEV_CARD_ENGAGED_TOAST,
+  DEV_CARD_GONE_TOAST,
+  DEV_CARD_OPEN_PULL_REQUEST_TOAST,
+} from "@/lib/admin/toasts"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
   DEV_CARD_PRIORITIES,
@@ -28,10 +32,16 @@ import {
 import { INITIAL_FORM_STATE } from "@/lib/form-state"
 import { WORKSTREAM_PRIORITY_ICONS, WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import { createDevCardAction, updateDevCardAction } from "@/server/actions/dev-cards"
-import type { DevCardFormState } from "@/server/actions/dev-cards.types"
+import type { DevCardFormMessage, DevCardFormState } from "@/server/actions/dev-cards.types"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
 const NO_PROJECT_MESSAGE = "Aucun projet. Créez-en un d'abord."
+
+// Un refus qu'aucun champ ne porte à lui seul se lit en bas du formulaire.
+const ENGAGED_REFUSALS: Readonly<Partial<Record<DevCardFormMessage, string>>> = {
+  run_not_settled: DEV_CARD_ENGAGED_TOAST,
+  open_pull_request: DEV_CARD_OPEN_PULL_REQUEST_TOAST,
+}
 
 interface BaseProps {
   projectOptions: readonly SingleSelectOption[]
@@ -86,11 +96,13 @@ function DevCardForm({
           },
         ]
 
-  // Le refus vaut pour la saisie envoyée : retoucher un champ qu'un run retient l'efface.
+  // Le refus vaut pour la saisie envoyée : retoucher un champ que retient un run ou une pull request l'efface.
   const [dismissed, setDismissed] = useState<DevCardFormState | null>(null)
   const dismissRefusal = () => {
     setDismissed(state)
   }
+
+  const refusal = state.message && dismissed !== state ? ENGAGED_REFUSALS[state.message] : undefined
 
   useSaveFeedback(state, {
     saved: card ? "Carte mise à jour" : "Carte créée",
@@ -203,9 +215,9 @@ function DevCardForm({
           errors={state.errors.notes}
         />
       </div>
-      {state.message === "run_not_settled" && dismissed !== state ? (
+      {refusal ? (
         <p role="alert" className="text-sm text-destructive sm:col-span-2">
-          {DEV_CARD_ENGAGED_TOAST}
+          {refusal}
         </p>
       ) : null}
     </FormDialogForm>

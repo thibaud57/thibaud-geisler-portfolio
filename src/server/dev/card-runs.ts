@@ -11,13 +11,16 @@ import {
   type CardLaunch,
 } from "@/lib/dev/card-runs"
 import { dateOrNull } from "@/lib/date-time"
+import { parsePullRequestUrl } from "@/lib/dev/pull-requests"
 import type { DevCardId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { abandonRun, createRun, retryRun, type AgentOsRun } from "@/server/agent-os/client"
 import { isRunNotFound, type AgentOsError } from "@/server/agent-os/errors"
 import { devCardRunSummarySelect, findDevCard } from "@/server/queries/dev-cards"
-import { lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
+
+import { lockDevCard } from "./dev-cards"
+import { recordPullRequestIn, type PullRequestFact } from "./pull-requests"
 
 export type CardRunError =
   | NotFound
@@ -71,32 +74,73 @@ export function isNewDevRunState(stored: StoredDevRun | undefined, run: AgentOsR
   return read !== null && hasNews(stored, read)
 }
 
+/** La pull request que rend un run terminé, `null` sans elle. */
+function pullRequestFactOf(run: AgentOsRun): PullRequestFact | null {
+  const { pr_url: url } = run
+  if (url === null || run.status !== "done") return null
+
+  const target = cardRunTargetOf(run.request)
+  const pullRequest = parsePullRequestUrl(url)
+  if (target === null || pullRequest === null) return null
+  return {
+    ...pullRequest,
+    url,
+    branch: target.branch,
+    state: "OPEN",
+    // Le départ du run, pas sa fin : un merge survenu entre les deux, reçu après cette lecture, passe encore.
+    eventAt: new Date(run.created_at),
+  }
+}
+
 const stateOf = (run: { status: DevRunStatus; abandonedAt: Date | null }) => ({
   status: run.status,
   abandoned: run.abandonedAt !== null,
 })
 
+// Seul le dernier run créé chez agent-os déplace la carte, quel que soit l'ordre de lecture.
+function statusAfterRuns(
+  card: { status: DevCardStatus; runs: readonly StoredDevRun[] },
+  changed: readonly DevRunCopy[],
+): DevCardStatus {
+  const latestAt = Math.max(
+    ...[...card.runs, ...changed].map(({ runCreatedAt }) => runCreatedAt.getTime()),
+  )
+  const latest = changed.find(({ runCreatedAt }) => runCreatedAt.getTime() === latestAt)
+  if (latest === undefined) return card.status
+
+  const before = card.runs.find(({ runId }) => runId === latest.runId)
+  return cardStatusAfter(
+    { type: latest.type, before: before ? stateOf(before) : null, after: stateOf(latest) },
+    card.status,
+  )
+}
+
 /**
- * Recopie les runs d'une carte et l'avance d'autant, sous son verrou. Rend le statut où la transaction
- * la laisse, `null` pour une carte supprimée.
+ * Recopie les runs d'une carte et l'avance d'autant, sous son verrou, puis enregistre les pull requests qu'ils
+ * rendent. Rend le statut où ses runs la mènent, `null` pour une carte supprimée.
  */
 export function recordCardRuns(
   cardId: DevCardId,
   runs: readonly AgentOsRun[],
 ): Promise<DevCardStatus | null> {
   return prisma.$transaction(async (tx) => {
-    await lockRow(tx, "DevCard", cardId)
+    await lockDevCard(tx, cardId)
     const card = await tx.devCard.findUnique({
       where: { id: cardId },
-      select: { status: true, runs: { select: storedDevRunSelect } },
+      select: {
+        status: true,
+        project: { select: { id: true, repo: true } },
+        runs: { select: storedDevRunSelect },
+      },
     })
     if (card === null) return null
 
     const stored = new Map(card.runs.map((run) => [run.runId, run]))
-    const changed = runs
-      .flatMap((run) => devRunOf(run) ?? [])
-      .filter((read) => hasNews(stored.get(read.runId), read))
-    for (const read of changed) {
+    const news = runs.flatMap((run) => {
+      const read = devRunOf(run)
+      return read && hasNews(stored.get(read.runId), read) ? [{ run, read }] : []
+    })
+    for (const { read } of news) {
       await tx.devCardRun.upsert({
         where: { runId: read.runId },
         create: { ...read, cardId },
@@ -104,24 +148,15 @@ export function recordCardRuns(
       })
     }
 
-    // Seul le dernier run créé chez agent-os déplace la carte, quel que soit l'ordre de lecture.
-    const latestAt = Math.max(
-      ...[...card.runs, ...changed].map(({ runCreatedAt }) => runCreatedAt.getTime()),
-    )
-    const latest = changed.find(({ runCreatedAt }) => runCreatedAt.getTime() === latestAt)
-    if (latest === undefined) return card.status
-
-    const before = stored.get(latest.runId)
-    const status = cardStatusAfter(
-      {
-        type: latest.type,
-        before: before ? stateOf(before) : null,
-        after: stateOf(latest),
-      },
-      card.status,
+    const status = statusAfterRuns(
+      card,
+      news.map(({ read }) => read),
     )
     // Sans écriture inutile : `updatedAt` est la version du formulaire.
     if (status !== card.status) await tx.devCard.update({ where: { id: cardId }, data: { status } })
+    for (const fact of news.flatMap(({ run }) => pullRequestFactOf(run) ?? [])) {
+      await recordPullRequestIn(tx, card.project, fact, "run")
+    }
     return status
   })
 }

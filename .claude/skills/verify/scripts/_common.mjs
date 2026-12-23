@@ -182,6 +182,19 @@ export const personId = (email) => one(`select id from freelance."Person" where 
 export const companyId = (slug) => one(`select id from freelance."Company" where slug = '${slug}'`)
 export const opportunityId = (title) => one(`select id from freelance."Opportunity" where title = '${title}'`)
 
+// Projet de Dev d'un scénario, semé en SQL : son dépôt se contrôle auprès d'agent-os quand il passe par l'écran
+export const seedDevProject = ({ id, name, repo }) =>
+  sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
+    values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
+
+// Les cartes d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
+export function purgeDevProject(id) {
+  sql(`delete from dev_tracking."DevCard" where "projectId" = '${id}';
+    delete from dev_tracking."DevProject" where id = '${id}';`)
+  return one(`select (select count(*) from dev_tracking."DevCard" where "projectId" = '${id}')
+    || ' ' || (select count(*) from dev_tracking."DevProject" where id = '${id}')`)
+}
+
 export const isoDay = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 
@@ -269,6 +282,7 @@ export function adminScreens(page) {
   const rows = () => page.locator("table:visible tbody tr")
   const toasts = () => page.locator("[data-sonner-toast]")
   const column = (status) => page.locator(`[data-slot=kanban-column][data-value="${status}"]`)
+  const boardCard = (title, status) => column(status).locator("[data-slot=kanban-item]", { hasText: title })
   const goto = (path) => page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 120_000 })
 
   // Une liste admin charge en différé : lignes présentes, puis hydratation avant le premier clic
@@ -475,7 +489,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, titledDialog, rows, toasts, column, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }

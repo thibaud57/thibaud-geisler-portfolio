@@ -9,6 +9,7 @@ import type {
 } from "@/generated/prisma/client"
 import { cardLaunchOf, type CardLaunch } from "@/lib/dev/card-runs"
 import { compareDevCards } from "@/lib/dev/dev-cards"
+import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunTask } from "@/lib/dev/run-progress"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { devCardIdSchema, devProjectIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
@@ -22,6 +23,12 @@ export const devCardRunSummarySelect = {
   failureReason: true,
   quotaResetsAt: true,
 } as const satisfies Prisma.DevCardRunSelect
+
+export const devPullRequestSelect = {
+  number: true,
+  url: true,
+  state: true,
+} as const satisfies Prisma.DevPullRequestSelect
 
 export type DevCardRunSummary = Readonly<
   Prisma.DevCardRunGetPayload<{ select: typeof devCardRunSummarySelect }>
@@ -53,6 +60,8 @@ export interface DevCardRow {
   /** Liste de session de son run non soldé, `null` tant qu'aucune lecture d'agent-os ne la porte. */
   readonly tasks: readonly RunTask[] | null
   readonly launch: CardLaunch
+  /** La dernière pull request qui porte le travail de la carte. */
+  readonly pullRequest: PullRequestSummary | null
   readonly updatedAt: Date
   readonly version: string
 }
@@ -78,6 +87,7 @@ const devCardSelect = {
   notes: true,
   updatedAt: true,
   project: { select: { id: true, name: true, repo: true } },
+  pullRequest: { select: devPullRequestSelect },
   runs: { ...LATEST_DEV_RUN, take: 1, select: devCardRunSummarySelect },
 } as const satisfies Prisma.DevCardSelect
 

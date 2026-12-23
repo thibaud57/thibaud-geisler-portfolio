@@ -1393,6 +1393,7 @@ model DevProject {
   details        String?
   publicProjects DevProjectPublicProject[]
   cards          DevCard[]
+  pullRequests   DevPullRequest[]
   createdAt      DateTime                  @default(now()) @db.Timestamptz
   updatedAt      DateTime                  @updatedAt @db.Timestamptz
 
@@ -1448,25 +1449,57 @@ enum DevCardOrigin {
 
 // Carte du Kanban de Dev. `number` sort d'une séquence : un numéro supprimé ne resert pas.
 model DevCard {
-  id          String          @id @default(uuid(7))
-  number      Int             @unique @default(autoincrement())
-  projectId   String
-  project     DevProject      @relation(fields: [projectId], references: [id], onDelete: Restrict)
-  title       String
-  type        DevCardType
-  priority    DevCardPriority
-  status      DevCardStatus   @default(BACKLOG)
+  id            String          @id @default(uuid(7))
+  number        Int             @unique @default(autoincrement())
+  projectId     String
+  project       DevProject      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title         String
+  type          DevCardType
+  priority      DevCardPriority
+  status        DevCardStatus   @default(BACKLOG)
   // `<feature>/<NN>-<slug>`, le nom des fichiers de `docs/superpowers/` du dépôt.
-  subproject  String?
-  sentryIssue String?
-  origin      DevCardOrigin
-  notes       String?
-  runs        DevCardRun[]
-  createdAt   DateTime        @default(now()) @db.Timestamptz
-  updatedAt   DateTime        @updatedAt @db.Timestamptz
+  subproject    String?
+  sentryIssue   String?
+  origin        DevCardOrigin
+  notes         String?
+  runs          DevCardRun[]
+  // La dernière pull request qui porte son travail.
+  pullRequestId String?
+  pullRequest   DevPullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  createdAt     DateTime        @default(now()) @db.Timestamptz
+  updatedAt     DateTime        @updatedAt @db.Timestamptz
 
   @@unique([projectId, subproject])
   @@index([status])
+  @@index([pullRequestId])
+  @@schema("dev_tracking")
+}
+
+enum DevPullRequestState {
+  OPEN
+  MERGED
+  CLOSED
+
+  @@schema("dev_tracking")
+}
+
+model DevPullRequest {
+  id        String              @id @default(uuid(7))
+  projectId String
+  project   DevProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // En minuscules. Un projet peut changer de dépôt, dont les numéros repartent de 1.
+  repo      String
+  number    Int
+  url       String
+  branch    String
+  state     DevPullRequestState
+  // Date GitHub du dernier événement retenu : un événement plus ancien ne change plus rien.
+  eventAt   DateTime            @db.Timestamptz
+  cards     DevCard[]
+  createdAt DateTime            @default(now()) @db.Timestamptz
+  updatedAt DateTime            @updatedAt @db.Timestamptz
+
+  @@unique([projectId, repo, number])
   @@schema("dev_tracking")
 }
 

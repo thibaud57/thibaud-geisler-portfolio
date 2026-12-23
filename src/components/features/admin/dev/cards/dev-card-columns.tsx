@@ -4,6 +4,7 @@ import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { DeleteDevCardDialog } from "@/components/features/admin/dev/cards/DeleteDevCardDialog"
 import { DEV_CARD_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/cards/dev-card-table-widths"
 import { enumBadge } from "@/components/features/admin/display/badges"
+import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import type { Column } from "@/components/features/admin/table/DataTable"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import type { EmptyStateContent } from "@/components/features/admin/table/EmptyState"
@@ -29,6 +30,7 @@ import {
   DEV_CARD_TYPES,
   devCardRef,
 } from "@/lib/dev/dev-cards"
+import { pullRequestRef } from "@/lib/dev/pull-requests"
 import { WORKSTREAM_PRIORITY_ICONS, WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
@@ -91,6 +93,16 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
       header: LABELS.status,
       width: WIDTHS.status,
       cell: (card) => enumBadge(card.status, DEV_CARD_STATUS_LABELS, DEV_CARD_STATUS_ICONS),
+    },
+    pullRequest: {
+      key: "pullRequest",
+      header: "PR",
+      width: WIDTHS.pullRequest,
+      className: "tabular-nums",
+      cell: ({ pullRequest }) =>
+        pullRequest && (
+          <ExternalUrl url={pullRequest.url}>{pullRequestRef(pullRequest)}</ExternalUrl>
+        ),
     },
     updatedAt: {
       key: "updatedAt",

@@ -18,6 +18,7 @@ import {
   createDevCard,
   deleteUnstartedDevCard,
   updateDevCard,
+  type DevCardDeleteError,
   type DevCardWriteError,
 } from "@/server/dev/dev-cards"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
@@ -34,7 +35,12 @@ import {
 } from "@/server/queries/dev-cards"
 
 import { optionalText } from "../../crm/fields"
-import { CARD_WITH_RUN_REFUSAL, devCardRefusal, startedCardRefusal } from "../delete-refusals"
+import {
+  CARD_WITH_PULL_REQUEST_REFUSAL,
+  CARD_WITH_RUN_REFUSAL,
+  devCardRefusal,
+  startedCardRefusal,
+} from "../delete-refusals"
 
 const entityField = z
   .literal("dev-card")
@@ -145,6 +151,23 @@ function devCardWriteErrorMessage(error: DevCardWriteError): string {
     }
     case "run_not_settled":
       return "The last run of this card is neither done nor abandoned, so its projectId, subproject and sentryIssue cannot change. Send the other fields alone, or ask the owner to finish or abandon the run from the admin."
+    case "open_pull_request":
+      return "The pull request of this card is open, so its projectId, subproject and sentryIssue cannot change until it is merged or closed. Send the other fields alone."
+    default:
+      return assertNever(error)
+  }
+}
+
+function devCardDeleteErrorMessage(
+  error: Exclude<DevCardDeleteError, { code: "not_found" }>,
+): string {
+  switch (error.code) {
+    case "started":
+      return startedCardRefusal(error.status)
+    case "has_run":
+      return CARD_WITH_RUN_REFUSAL
+    case "has_pull_request":
+      return CARD_WITH_PULL_REQUEST_REFUSAL
     default:
       return assertNever(error)
   }
@@ -161,7 +184,7 @@ export const devCardEntity = defineEntity({
     search:
       'For a dev-card (a card of the Kanban, found by title or number, "C-22" or "22"), hint is "C-<number> · project · status".',
     fetch:
-      "For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project and run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null).",
+      "For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project, run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null) and pullRequest (the last GitHub pull request that carries its work: number, url, state OPEN, MERGED or CLOSED, or null).",
     queryRow:
       "for a dev-card id, card, title, type, priority, status, subproject, sentryIssue and project (filters projectId, status, type and open)",
     querySort:
@@ -170,7 +193,7 @@ export const devCardEntity = defineEntity({
       "A dev-card is one thing to do on a development project. Before creating one, call dev_search for the project, then dev_query with its projectId and open, to avoid a duplicate. It starts in BACKLOG unless status is sent.",
     update: "A dev-card has no Details: send fields, status included to move it on the board.",
     delete:
-      "A dev-card is named by its exact title, and deleted only while BACKLOG or PRET and without any run: otherwise only the owner deletes it, from the admin.",
+      "A dev-card is named by its exact title, and deleted only while BACKLOG or PRET, without any run or pull request: otherwise only the owner deletes it, from the admin.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -188,7 +211,9 @@ export const devCardEntity = defineEntity({
   },
   async fetch(id) {
     const card = await findDevCard(devCardIdSchema.parse(id))
-    return card && { ...rowView(card), origin: card.origin, notes: card.notes, run: card.run }
+    if (card === null) return null
+    const { origin, notes, run, pullRequest } = card
+    return { ...rowView(card), origin, notes, run, pullRequest }
   },
   querySchema,
   async query({ filters, order, limit, offset }) {
@@ -227,12 +252,15 @@ export const devCardEntity = defineEntity({
       current: async () => {
         const card = await findDevCard(id)
         if (card === null) return null
-        const hasRun = (await countDevCardRuns(card.id)) > 0
-        return { label: card.title, refusal: devCardRefusal({ status: card.status, hasRun }) }
+        const refusal = devCardRefusal({
+          status: card.status,
+          hasRun: (await countDevCardRuns(card.id)) > 0,
+          hasPullRequest: card.pullRequest !== null,
+        })
+        return { label: card.title, refusal }
       },
       run: () => deleteUnstartedDevCard(id),
-      errorMessage: (error) =>
-        error.code === "has_run" ? CARD_WITH_RUN_REFUSAL : startedCardRefusal(error.status),
+      errorMessage: devCardDeleteErrorMessage,
       ctx,
       texts: WRITES.delete,
       invalidate: revalidateAdminPages,

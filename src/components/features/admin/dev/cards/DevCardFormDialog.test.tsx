@@ -31,6 +31,7 @@ const card: DevCardRow = {
   run: null,
   tasks: null,
   launch: { kind: "none" },
+  pullRequest: null,
   updatedAt: new Date("2027-01-04T09:00:00Z"),
   version: "2027-01-04T09:00:00.000Z",
 }
