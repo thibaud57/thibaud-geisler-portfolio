@@ -2,6 +2,7 @@ import "server-only"
 import { ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3"
 
 import { nameOfAssetKey, type AssetTile } from "@/lib/assets"
+import { vatDeclarationName } from "@/lib/comptabilite/declarations"
 import { formatMonthYear } from "@/lib/date-time"
 import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
 import { missionClientOf } from "@/lib/missions/missions"
@@ -87,53 +88,79 @@ export interface AssetReferences {
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies, contractDocuments, activityReportDocuments, invoices] =
-    await Promise.all([
-      prisma.project.findMany({
-        select: {
-          titleFr: true,
-          coverFilename: true,
-          caseStudyMarkdownFr: true,
-          caseStudyMarkdownEn: true,
-        },
-      }),
-      prisma.company.findMany({ select: { name: true, logoFilename: true } }),
-      prisma.contractDocument.findMany({
-        where: { fileKey: { not: null } },
-        select: { fileKey: true, fileName: true, kind: true, company: { select: { name: true } } },
-      }),
-      prisma.activityReportDocument.findMany({
-        select: {
-          fileKey: true,
-          fileName: true,
-          report: {
-            select: {
-              month: true,
-              opportunity: {
-                select: {
-                  client: { select: { name: true } },
-                  intermediary: { select: { name: true } },
-                },
+  const [
+    projects,
+    companies,
+    contractDocuments,
+    activityReportDocuments,
+    invoices,
+    urssafDeclarations,
+    vatDeclarations,
+  ] = await Promise.all([
+    prisma.project.findMany({
+      select: {
+        titleFr: true,
+        coverFilename: true,
+        caseStudyMarkdownFr: true,
+        caseStudyMarkdownEn: true,
+      },
+    }),
+    prisma.company.findMany({ select: { name: true, logoFilename: true } }),
+    prisma.contractDocument.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, kind: true, company: { select: { name: true } } },
+    }),
+    prisma.activityReportDocument.findMany({
+      select: {
+        fileKey: true,
+        fileName: true,
+        report: {
+          select: {
+            month: true,
+            opportunity: {
+              select: {
+                client: { select: { name: true } },
+                intermediary: { select: { name: true } },
               },
             },
           },
         },
-      }),
-      prisma.invoice.findMany({
-        where: { fileKey: { not: null } },
-        select: {
-          fileKey: true,
-          fileName: true,
-          number: true,
-          opportunity: {
-            select: {
-              client: { select: { name: true } },
-              intermediary: { select: { name: true } },
-            },
+      },
+    }),
+    prisma.invoice.findMany({
+      where: { fileKey: { not: null } },
+      select: {
+        fileKey: true,
+        fileName: true,
+        number: true,
+        opportunity: {
+          select: {
+            client: { select: { name: true } },
+            intermediary: { select: { name: true } },
           },
         },
-      }),
-    ])
+      },
+    }),
+    prisma.urssafDeclaration.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, month: true },
+    }),
+    prisma.vatDeclaration.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, kind: true, periodStart: true },
+    }),
+  ])
+  const declarations = [
+    ...urssafDeclarations.map(({ month, ...file }) => ({
+      ...file,
+      usage: `Déclaration URSSAF ${formatMonthYear(month)}`,
+    })),
+    ...vatDeclarations.map((declaration) => ({
+      fileKey: declaration.fileKey,
+      fileName: declaration.fileName,
+      usage: vatDeclarationName(declaration),
+    })),
+  ]
   return {
     projects,
     companies,
@@ -173,6 +200,11 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
           ] as const,
         ]
       }),
+      ...declarations.flatMap(({ fileKey, fileName, usage }) =>
+        fileKey === null
+          ? []
+          : [[fileKey, { name: fileName ?? nameOfAssetKey(fileKey), usage }] as const],
+      ),
     ]),
   }
 }

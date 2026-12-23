@@ -415,14 +415,16 @@ describe("updateCompany", () => {
     )
   })
 
-  it("forwards the VAT liability date and regime", async () => {
+  it("forwards the VAT liability date and the dated regime", async () => {
     await updateCompany(
       "c1",
       initialCompanyFormState,
       buildFormData(
         withLegalEntity({
           legalEntityVatLiableSince: "2026-01-01",
-          legalEntityVatRegime: "REEL_SIMPLIFIE",
+          legalEntityVatRegime: "REEL_NORMAL",
+          legalEntityVatRegimeSince: "2027-01-01",
+          legalEntityVatReturnFrequency: "MENSUELLE",
           legalEntityVatNumber: "FR00000000000",
         }),
       ),
@@ -434,7 +436,9 @@ describe("updateCompany", () => {
         kind: "fields",
         fields: objectMatch({
           legalEntityVatLiableSince: new Date("2026-01-01"),
-          legalEntityVatRegime: "REEL_SIMPLIFIE",
+          legalEntityVatRegime: "REEL_NORMAL",
+          legalEntityVatRegimeSince: new Date("2027-01-01"),
+          legalEntityVatReturnFrequency: "MENSUELLE",
         }),
       },
       VERSION,

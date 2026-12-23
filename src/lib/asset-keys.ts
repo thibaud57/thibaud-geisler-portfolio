@@ -85,16 +85,24 @@ export function activityReportDocumentKey(
   return `${ACTIVITY_REPORT_DOCUMENT_FOLDER}/${reportId}/${token}.${extension}`
 }
 
-// Factures (bucket admin), sur le même principe que les pièces de mission.
+// Factures et justificatifs de déclaration (bucket admin), sur le même principe que les pièces de mission.
 export const ACCOUNTING_FOLDER = "freelance/comptabilite"
 const INVOICE_FOLDER = `${ACCOUNTING_FOLDER}/factures` as const
+const DECLARATION_FOLDER = `${ACCOUNTING_FOLDER}/declarations` as const
 
 export function invoiceFileKey(token: string, extension: InvoiceFileExtension): string {
   return `${INVOICE_FOLDER}/${token}.${extension}`
 }
 
+export function declarationFileKey(token: string, extension: MissionDocumentExtension): string {
+  return `${DECLARATION_FOLDER}/${token}.${extension}`
+}
+
 type RecordFolder =
-  typeof CONTRACT_DOCUMENT_FOLDER | typeof ACTIVITY_REPORT_DOCUMENT_FOLDER | typeof INVOICE_FOLDER
+  | typeof CONTRACT_DOCUMENT_FOLDER
+  | typeof ACTIVITY_REPORT_DOCUMENT_FOLDER
+  | typeof INVOICE_FOLDER
+  | typeof DECLARATION_FOLDER
 
 interface FolderCaption {
   readonly domain: string
@@ -110,6 +118,7 @@ const FOLDER_CAPTIONS: Record<AssetFolder | RecordFolder, FolderCaption> = {
   [CONTRACT_DOCUMENT_FOLDER]: { domain: "Suivi mission", label: "Pièces contractuelles" },
   [ACTIVITY_REPORT_DOCUMENT_FOLDER]: { domain: "Suivi mission", label: "Relevés de CRA" },
   [INVOICE_FOLDER]: { domain: "Comptabilité", label: "Factures" },
+  [DECLARATION_FOLDER]: { domain: "Comptabilité", label: "Déclarations" },
 }
 
 // Dépôt à la main : `ASSET_FOLDERS` seulement.

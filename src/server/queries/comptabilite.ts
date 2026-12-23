@@ -1,7 +1,23 @@
 import "server-only"
 
-import type { InvoiceUnit, Prisma } from "@/generated/prisma/client"
+import type {
+  InvoiceUnit,
+  Prisma,
+  UrssafDeclaration,
+  VatDeclaration,
+} from "@/generated/prisma/client"
 import { rateAt, rateDateOf, type DatedRate } from "@/lib/comptabilite/accounting-rates"
+import {
+  declarationStatus,
+  hasDrift,
+  isSameVatPeriod,
+  urssafDefaultDueOn,
+  urssafMonths,
+  vatPeriods,
+  type Contributions,
+  type DeclarationStatus,
+  type VatPeriodKey,
+} from "@/lib/comptabilite/declarations"
 import { htCents, invoiceAmounts, type InvoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
 import {
   invoiceDefaultsFor,
@@ -20,12 +36,16 @@ import {
   invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
+  urssafDeclarationIdSchema,
+  vatDeclarationIdSchema,
   type AccountingRateId,
   type ActivityReportId,
   type CompanyId,
   type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
+  type UrssafDeclarationId,
+  type VatDeclarationId,
 } from "@/lib/ids"
 import { isVatLiable } from "@/lib/legal/vat-status"
 import {
@@ -35,12 +55,22 @@ import {
 } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
-import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
+import { readPublisherRates } from "@/server/comptabilite/accounting-rates"
 import {
-  findPublisherCompanyId,
-  findPublisherId,
-  findPublisherVatLiableSince,
-} from "@/server/queries/legal"
+  readPaidInvoices,
+  readVatRegime,
+  urssafPeriodAmounts,
+  vatPeriodAmounts,
+  type InvoiceRef,
+} from "@/server/comptabilite/declaration-amounts"
+import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
+import { findPublisherCompanyId } from "@/server/queries/legal"
+
+interface StoredFile {
+  readonly fileKey: string
+  readonly fileName: string
+  readonly size: number
+}
 
 export interface AdminInvoice {
   readonly id: InvoiceId
@@ -65,11 +95,7 @@ export interface AdminInvoice {
   readonly contractor: CompanyRef
   readonly client: CompanyRef | null
   readonly notes: string | null
-  readonly file: {
-    readonly fileKey: string
-    readonly fileName: string
-    readonly size: number
-  } | null
+  readonly file: StoredFile | null
 }
 
 export interface AdminReportToInvoice {
@@ -137,30 +163,21 @@ const invoiceSelect = {
 
 type InvoiceRow = Prisma.InvoiceGetPayload<{ select: typeof invoiceSelect }>
 
-// Éditeur unique : ses taux sont les seuls, et une base sans éditeur n'en a aucun.
-async function readPublisherRates() {
-  const publisherId = await findPublisherId()
-  if (publisherId === null) return []
-  return prisma.accountingRate.findMany({
-    where: { publisherId },
-    orderBy: { validFrom: "asc" },
-    select: {
-      id: true,
-      validFrom: true,
-      contributionRateBp: true,
-      withAcre: true,
-      taxProvisionRateBp: true,
-      updatedAt: true,
-    },
-  })
-}
-
 const toAppliedRate = (rate: DatedRate): DatedRate => ({
   validFrom: rate.validFrom,
   withAcre: rate.withAcre,
   contributionRateBp: rate.contributionRateBp,
   taxProvisionRateBp: rate.taxProvisionRateBp,
 })
+
+const toStoredFile = ({
+  fileKey,
+  fileName,
+  size,
+}: {
+  readonly [K in keyof StoredFile]: StoredFile[K] | null
+}): StoredFile | null =>
+  fileKey !== null && fileName !== null && size !== null ? { fileKey, fileName, size } : null
 
 const toAdminInvoice = (
   row: InvoiceRow,
@@ -191,10 +208,7 @@ const toAdminInvoice = (
     contractor: row.contractor,
     client: missionClientOf(row.opportunity),
     notes: row.notes,
-    file:
-      row.fileKey !== null && row.fileName !== null && row.size !== null
-        ? { fileKey: row.fileKey, fileName: row.fileName, size: row.size }
-        : null,
+    file: toStoredFile(row),
   }
 }
 
@@ -297,7 +311,7 @@ const toFormContext = (reports: readonly ReportRow[], vatLiable: boolean): Invoi
 })
 
 async function isPublisherVatLiable(today: Date): Promise<boolean> {
-  return isVatLiable(await findPublisherVatLiableSince(), today)
+  return isVatLiable(await readVatRegime(), today)
 }
 
 export async function findBillingDataForAdmin(now: Date): Promise<BillingData> {
@@ -335,4 +349,144 @@ export async function findInvoiceFormContextForAdmin(now: Date): Promise<Invoice
     isPublisherVatLiable(zonedToday(now)),
   ])
   return toFormContext(reports, vatLiable)
+}
+
+export interface DeclarationRecord<Id extends UrssafDeclarationId | VatDeclarationId> {
+  readonly id: Id
+  readonly version: string
+  readonly declaredOn: Date | null
+  readonly debitedOn: Date | null
+  readonly notes: string | null
+  readonly file: StoredFile | null
+}
+
+// Une période déclarée porte ses montants figés ; `drift` donne alors ce que les factures disent aujourd'hui.
+export interface AdminUrssafPeriod {
+  readonly month: Date
+  readonly status: DeclarationStatus
+  readonly dueOn: Date
+  readonly revenueEuros: number
+  readonly contributions: Contributions
+  readonly invoices: readonly InvoiceRef[]
+  readonly record: DeclarationRecord<UrssafDeclarationId> | null
+  readonly appliedRate: Pick<DatedRate, "contributionRateBp" | "withAcre"> | null
+  readonly drift: { readonly currentRevenueEuros: number } | null
+}
+
+export interface AdminVatPeriod extends VatPeriodKey {
+  // Faux pour une période qui n'existe que par sa fiche : acompte, régime antérieur.
+  readonly derived: boolean
+  readonly status: DeclarationStatus
+  readonly dueOn: Date | null
+  readonly baseCents: number
+  readonly collectedCents: number
+  readonly deductibleCents: number | null
+  readonly depositCents: number | null
+  readonly depositsImputedCents: number
+  readonly payableCents: number
+  readonly invoices: readonly InvoiceRef[]
+  readonly record: DeclarationRecord<VatDeclarationId> | null
+  readonly drift: {
+    readonly currentBaseCents: number
+    readonly currentCollectedCents: number
+  } | null
+}
+
+const toDeclarationRecord = <Id extends UrssafDeclarationId | VatDeclarationId>(
+  id: Id,
+  row: UrssafDeclaration | VatDeclaration,
+): DeclarationRecord<Id> => ({
+  id,
+  version: recordVersion([row.updatedAt]),
+  declaredOn: row.declaredOn,
+  debitedOn: row.debitedOn,
+  notes: row.notes,
+  file: toStoredFile(row),
+})
+
+const declaredContributions = (euros: number | null): Contributions =>
+  euros === null ? { kind: "rate_missing" } : { kind: "computed", euros }
+
+export async function findUrssafDeclarationsForAdmin(now: Date): Promise<AdminUrssafPeriod[]> {
+  const [rows, invoices, rates] = await Promise.all([
+    prisma.urssafDeclaration.findMany(),
+    readPaidInvoices(),
+    readPublisherRates(),
+  ])
+  const months = urssafMonths(
+    invoices.map(({ paidOn }) => paidOn),
+    rows.map(({ month }) => month),
+    zonedToday(now),
+  )
+  return months.map((month) => {
+    const row = rows.find((stored) => stored.month.getTime() === month.getTime()) ?? null
+    const current = urssafPeriodAmounts(month, invoices, rates)
+    const frozen = { revenueEuros: row?.declaredRevenueEuros ?? null }
+    return {
+      month,
+      status: declarationStatus(row),
+      dueOn: row?.dueOn ?? urssafDefaultDueOn(month),
+      revenueEuros: frozen.revenueEuros ?? current.revenueEuros,
+      contributions: row?.declaredOn
+        ? declaredContributions(row.declaredContributionsEuros)
+        : current.contributions,
+      invoices: current.invoices,
+      record: row && toDeclarationRecord(urssafDeclarationIdSchema.parse(row.id), row),
+      appliedRate: current.rate && {
+        contributionRateBp: current.rate.contributionRateBp,
+        withAcre: current.rate.withAcre,
+      },
+      drift: hasDrift(frozen, current) ? { currentRevenueEuros: current.revenueEuros } : null,
+    }
+  })
+}
+
+export async function findVatDeclarationsForAdmin(now: Date): Promise<{
+  periods: AdminVatPeriod[]
+  regimeIncomplete: boolean
+  vatLiable: boolean
+}> {
+  const [rows, invoices, regime] = await Promise.all([
+    prisma.vatDeclaration.findMany(),
+    readPaidInvoices(),
+    readVatRegime(),
+  ])
+  const today = zonedToday(now)
+  const { periods, regimeIncomplete } = vatPeriods(regime, rows, today)
+  const { periods: derived } = vatPeriods(regime, [], today)
+  return {
+    periods: periods.map(({ kind, periodStart, periodEnd }) => {
+      const period = { kind, periodStart, periodEnd }
+      const row = rows.find((stored) => isSameVatPeriod(stored, period)) ?? null
+      const current = vatPeriodAmounts(period, invoices, row, rows)
+      const frozen = {
+        baseCents: row?.declaredBaseCents ?? null,
+        collectedCents: row?.declaredCollectedCents ?? null,
+      }
+      const collectedCents = frozen.collectedCents ?? current.collectedCents
+      return {
+        ...period,
+        derived: derived.some((known) => isSameVatPeriod(known, period)),
+        status: declarationStatus(row),
+        dueOn: row?.dueOn ?? null,
+        baseCents: frozen.baseCents ?? current.baseCents,
+        collectedCents,
+        deductibleCents: row?.deductibleCents ?? null,
+        depositCents: row?.depositCents ?? null,
+        depositsImputedCents: current.depositsImputedCents,
+        // Suit la collectée figée ; la déductible et les acomptes restent ceux saisis.
+        payableCents: current.payableCents + collectedCents - current.collectedCents,
+        invoices: current.invoices,
+        record: row && toDeclarationRecord(vatDeclarationIdSchema.parse(row.id), row),
+        drift: hasDrift(frozen, current)
+          ? {
+              currentBaseCents: current.baseCents,
+              currentCollectedCents: current.collectedCents,
+            }
+          : null,
+      }
+    }),
+    regimeIncomplete,
+    vatLiable: isVatLiable(regime, today),
+  }
 }

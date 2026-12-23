@@ -431,6 +431,7 @@ describe("updateCompany with fields", () => {
           registrationType: "RCS",
           publicEmail: "contact@example.com",
           vatRegime,
+          vatReturnFrequency: vatRegime === "REEL_NORMAL" ? "MENSUELLE" : null,
         },
       })
     }
@@ -453,7 +454,51 @@ describe("updateCompany with fields", () => {
 
       await updateCompany(companyIdOf(company), { kind: "fields", fields: legalEntityFields() })
 
-      expect((await loadCompany()).legalEntity?.publisher?.vatRegime).toBe("REEL_NORMAL")
+      expect((await loadCompany()).legalEntity?.publisher).toMatchObject({
+        vatRegime: "REEL_NORMAL",
+        vatReturnFrequency: "MENSUELLE",
+      })
+    })
+
+    it("writes the dated regime on the publisher only", async () => {
+      const company = await seedCompanyWithLegalEntity()
+      const publisher = await seedPublisher((await loadCompany()).legalEntityId ?? "")
+      const other = await seedCompany({
+        slug: "globex",
+        name: "Globex",
+        legalEntity: { create: { slug: "globex", name: "Globex SAS" } },
+      })
+      const datedFields = legalEntityFields({
+        legalEntityVatNumber: "FR00000000000",
+        legalEntityVatRegime: "REEL_NORMAL",
+        legalEntityVatLiableSince: new Date("2026-01-01"),
+        legalEntityVatRegimeSince: new Date("2027-01-01"),
+        legalEntityVatReturnFrequency: "TRIMESTRIELLE",
+      })
+
+      await updateCompany(companyIdOf(company), { kind: "fields", fields: datedFields })
+      await updateCompany(companyIdOf(other), { kind: "fields", fields: datedFields })
+
+      expect(await prisma.publisher.findMany()).toMatchObject([
+        {
+          id: publisher.id,
+          vatRegimeSince: new Date("2027-01-01"),
+          vatReturnFrequency: "TRIMESTRIELLE",
+        },
+      ])
+    })
+
+    // Le formulaire n'envoie la périodicité qu'au réel normal.
+    it("clears the CA3 frequency when the regime leaves the normal one", async () => {
+      const company = await seedCompanyWithLegalEntity()
+      await seedPublisher((await loadCompany()).legalEntityId ?? "", "REEL_NORMAL")
+
+      await updateCompany(companyIdOf(company), { kind: "fields", fields: vatFields })
+
+      expect((await loadCompany()).legalEntity?.publisher).toMatchObject({
+        vatRegime: "REEL_SIMPLIFIE",
+        vatReturnFrequency: null,
+      })
     })
 
     it("ignores the VAT fields when the entity has no publisher", async () => {

@@ -114,11 +114,11 @@ export function optionalPercentBasisPointsField(message: string) {
   return optionalTextField.pipe(percentBasisPointsField(message).nullable())
 }
 
-export function optionalEuroCentsField(message: string) {
+export function optionalEuroCentsField(message: string, minimumCents = 1) {
   return optionalTextField.pipe(
     twoDecimalsField(message)
       .transform((euros) => Math.round(euros * 100))
-      .refine((cents) => cents > 0 && cents <= POSTGRES_INT_MAX, { error: message })
+      .refine((cents) => cents >= minimumCents && cents <= POSTGRES_INT_MAX, { error: message })
       .nullable(),
   )
 }

@@ -6,6 +6,7 @@ import { validateAssetPath } from "@/server/assets/serve-asset"
 import {
   activityReportDocumentKey,
   contractDocumentKey,
+  declarationFileKey,
   invoiceFileKey,
   isGuardedAssetKey,
   isOverwritableAssetKey,
@@ -56,6 +57,17 @@ describe("invoice keys", () => {
     expect(key).toBe("freelance/comptabilite/factures/0b9e6f2a.pdf")
     expect(isGuardedAssetKey(key)).toBe(true)
     expect(validateAssetPath(key.split("/")).ok).toBe(true)
+  })
+})
+
+describe("declaration keys", () => {
+  it("guards declaration keys, keeps them valid asset paths and files them in their folder", () => {
+    const key = declarationFileKey("0192f3a0-eeee-7000-8000-000000000005", "png")
+
+    expect(key).toBe("freelance/comptabilite/declarations/0192f3a0-eeee-7000-8000-000000000005.png")
+    expect(isGuardedAssetKey(key)).toBe(true)
+    expect(validateAssetPath(key.split("/")).ok).toBe(true)
+    expect(storedFolderOf(key)).toMatchObject({ domain: "Comptabilité", label: "Déclarations" })
   })
 })
 

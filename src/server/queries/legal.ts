@@ -23,15 +23,6 @@ export async function findPublisherCompanyId(): Promise<CompanyId | null> {
   return company ? companyIdSchema.parse(company.id) : null
 }
 
-export async function findPublisherVatLiableSince(): Promise<{
-  vatLiableSince: Date | null
-} | null> {
-  return prisma.publisher.findFirst({
-    where: { legalEntity: { slug: PUBLISHER_SLUG } },
-    select: { vatLiableSince: true },
-  })
-}
-
 export async function getPublisher() {
   "use cache"
   cacheLife("days")

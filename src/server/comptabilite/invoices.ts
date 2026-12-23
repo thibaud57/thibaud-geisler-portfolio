@@ -13,16 +13,12 @@ import {
   lockOwnedRow,
   readOwnerOpportunityId,
 } from "@/server/missions/locks"
-import type {
-  MissionFileError,
-  StoredFileChange,
-  StoredMissionFile,
-} from "@/server/missions/storage"
+import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
 import { notFoundOnMissing } from "@/server/missions/workstream-writes"
 import { checkRowVersion } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { discardInvoiceFile, withStoredInvoiceFile } from "./storage"
+import { discardInvoiceFile, withOptionalFile, withStoredInvoiceFile } from "./storage"
 
 export type InvoiceWriteError =
   | { code: "not_found" }
@@ -94,14 +90,6 @@ async function refusingTaken<T>(
   }
 }
 
-// Le PDF est facultatif : sans lui, rien à déposer.
-function withOptionalFile<T, E extends { code: string }>(
-  file: File | null,
-  write: (stored: StoredMissionFile | null) => Promise<DomainResult<T, E>>,
-): Promise<DomainResult<T, E | MissionFileError>> {
-  return file === null ? write(null) : withStoredInvoiceFile(file, write)
-}
-
 export async function createInvoice(
   input: InvoiceCreateInput,
   file: File | null,
@@ -112,7 +100,7 @@ export async function createInvoice(
 
   const { activityReportId, ...entered } = input
 
-  return withOptionalFile(file, async (stored) => {
+  return withOptionalFile(file, withStoredInvoiceFile, async (stored) => {
     const opportunityId = await readOwnerOpportunityId("ActivityReport", activityReportId)
     if (!opportunityId) return fail<InvoiceWriteError>({ code: "report_not_found" })
 
@@ -197,7 +185,7 @@ export async function updateInvoice(
   const opportunityId = await readOwnerOpportunityId("Invoice", id)
   if (!opportunityId) return fail({ code: "not_found" })
 
-  const result = await withOptionalFile(file, (stored) =>
+  const result = await withOptionalFile(file, withStoredInvoiceFile, (stored) =>
     refusingTaken(() =>
       prisma.$transaction(
         async (tx): Promise<DomainResult<{ file: StoredFileChange | null }, InvoiceWriteError>> => {

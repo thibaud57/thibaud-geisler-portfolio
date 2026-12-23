@@ -27,6 +27,8 @@ import {
   signalIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
+  urssafDeclarationIdSchema,
+  vatDeclarationIdSchema,
   weeklyReviewIdSchema,
   workstreamEpicIdSchema,
   workstreamIdSchema,
@@ -42,6 +44,8 @@ import {
   type MissionPhaseId,
   type OpportunityId,
   type PublisherId,
+  type UrssafDeclarationId,
+  type VatDeclarationId,
   type WorkstreamEpicId,
   type WorkstreamId,
   type WorkstreamTaskId,
@@ -284,6 +288,23 @@ export async function seedInvoice(
   return invoiceIdSchema.parse(row.id)
 }
 
+export async function seedUrssafDeclaration(
+  data: Partial<Prisma.UrssafDeclarationUncheckedCreateInput> = {},
+): Promise<UrssafDeclarationId> {
+  const row = await prisma.urssafDeclaration.create({
+    data: { month: new Date("2027-02-01"), dueOn: new Date("2027-03-31"), ...data },
+  })
+  return urssafDeclarationIdSchema.parse(row.id)
+}
+
+export async function seedVatDeclaration(
+  data: Pick<Prisma.VatDeclarationUncheckedCreateInput, "kind" | "periodStart" | "periodEnd"> &
+    Partial<Prisma.VatDeclarationUncheckedCreateInput>,
+): Promise<VatDeclarationId> {
+  const row = await prisma.vatDeclaration.create({ data })
+  return vatDeclarationIdSchema.parse(row.id)
+}
+
 // Mission d'Acme portée par Globex, cocontractant de la phase : rend de quoi y poser des factures.
 export async function seedInvoicedMission() {
   const { globex, opportunityId } = await seedClientMission()
@@ -298,6 +319,25 @@ export const invoiceOfRank = (rank: number) => ({
   issuedOn: new Date(`2027-0${rank}-28`),
   number: `F20270${rank}-${rank}`,
 })
+
+// 11 700 € et 12 000 € HT payés en février 2027.
+export async function seedFebruaryPayments() {
+  const seed = await seedInvoicedMission()
+  const first = await seed({ paidOn: new Date("2027-02-15") })
+  const second = await seed({
+    ...invoiceOfRank(2),
+    quantity: 20,
+    paidOn: new Date("2027-02-28"),
+  })
+  return { first, second }
+}
+
+export const seedMonthlyVatPublisher = () =>
+  seedPublisher({
+    vatLiableSince: new Date("2027-01-01"),
+    vatRegime: "REEL_NORMAL",
+    vatReturnFrequency: "MENSUELLE",
+  })
 
 export async function seedWorkstream(
   opportunityId: OpportunityId,

@@ -10,10 +10,14 @@ import {
   seedActivityReport,
   seedClientMission,
   seedCompanyId,
+  seedFebruaryPayments,
   seedInvoice,
   seedInvoicedMission,
   seedMissionPhase,
+  seedMonthlyVatPublisher,
   seedPublisher,
+  seedUrssafDeclaration,
+  seedVatDeclaration,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
@@ -23,6 +27,8 @@ import {
   findBillingDataForAdmin,
   findInvoiceFormContextForAdmin,
   findInvoicesForAdmin,
+  findUrssafDeclarationsForAdmin,
+  findVatDeclarationsForAdmin,
 } from "./comptabilite"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -319,4 +325,248 @@ describe("findInvoiceFormContextForAdmin", () => {
       expect(defaultVatRateBp).toBe(expected)
     },
   )
+})
+
+describe("findUrssafDeclarationsForAdmin", () => {
+  const APRIL = new Date("2027-04-10T10:00:00Z")
+
+  it("derives URSSAF months with revenue and contributions", async () => {
+    const { first, second } = await seedFebruaryPayments()
+    await seedAccountingRate()
+
+    const periods = await findUrssafDeclarationsForAdmin(APRIL)
+
+    const appliedRate = { contributionRateBp: 2580, withAcre: false }
+    expect(periods).toEqual([
+      {
+        month: isoDayToDate("2027-03-01"),
+        status: "A_DECLARER",
+        dueOn: isoDayToDate("2027-04-30"),
+        revenueEuros: 0,
+        contributions: { kind: "computed", euros: 0 },
+        invoices: [],
+        record: null,
+        appliedRate,
+        drift: null,
+      },
+      {
+        month: isoDayToDate("2027-02-01"),
+        status: "A_DECLARER",
+        dueOn: isoDayToDate("2027-03-31"),
+        revenueEuros: 23700,
+        contributions: { kind: "computed", euros: 6115 },
+        invoices: [
+          { id: first, number: "F202701-1" },
+          { id: second, number: "F202702-2" },
+        ],
+        record: null,
+        appliedRate,
+        drift: null,
+      },
+    ])
+  })
+
+  it("keeps the frozen amounts and flags the drift after a payment moves", async () => {
+    const { second } = await seedFebruaryPayments()
+    await seedAccountingRate()
+    await seedUrssafDeclaration({
+      declaredOn: isoDayToDate("2027-03-20"),
+      declaredRevenueEuros: 23700,
+      declaredContributionsEuros: 6115,
+    })
+    await prisma.invoice.update({
+      where: { id: second },
+      data: { paidOn: isoDayToDate("2027-03-02") },
+    })
+
+    const periods = await findUrssafDeclarationsForAdmin(APRIL)
+
+    expect(periods).toMatchObject([
+      { month: isoDayToDate("2027-03-01"), revenueEuros: 12000, drift: null },
+      {
+        month: isoDayToDate("2027-02-01"),
+        status: "DECLAREE",
+        revenueEuros: 23700,
+        contributions: { kind: "computed", euros: 6115 },
+        drift: { currentRevenueEuros: 11700 },
+      },
+    ])
+  })
+
+  it("reads the record of a month with its postponed due date and its file", async () => {
+    await seedFebruaryPayments()
+    const file = {
+      fileKey: "freelance/comptabilite/declarations/fevrier.pdf",
+      fileName: "attestation.pdf",
+      size: 1024,
+    }
+    const id = await seedUrssafDeclaration({
+      ...file,
+      dueOn: isoDayToDate("2027-04-30"),
+      declaredOn: isoDayToDate("2027-04-02"),
+      debitedOn: isoDayToDate("2027-04-30"),
+      declaredRevenueEuros: 23700,
+      notes: "Report de début d'activité",
+    })
+    const version = await storedRecordVersion(
+      prisma.urssafDeclaration.findUniqueOrThrow({ where: { id } }),
+    )
+
+    const periods = await findUrssafDeclarationsForAdmin(APRIL)
+
+    expect(periods[1]).toMatchObject({
+      status: "PRELEVEE",
+      dueOn: isoDayToDate("2027-04-30"),
+      contributions: { kind: "rate_missing" },
+      appliedRate: null,
+      record: {
+        id,
+        version,
+        declaredOn: isoDayToDate("2027-04-02"),
+        debitedOn: isoDayToDate("2027-04-30"),
+        notes: "Report de début d'activité",
+        file,
+      },
+    })
+  })
+})
+
+describe("findVatDeclarationsForAdmin", () => {
+  const JANUARY = {
+    kind: "CA3_MENSUELLE",
+    periodStart: isoDayToDate("2027-01-01"),
+    periodEnd: isoDayToDate("2027-01-31"),
+  } as const
+  const MARCH = new Date("2027-03-10T10:00:00Z")
+
+  // Janvier 2027 : 11 700 € HT à 20 % et 5 000 € HT en franchise.
+  async function seedJanuaryPayments() {
+    const seed = await seedInvoicedMission()
+    const taxed = await seed({ paidOn: isoDayToDate("2027-01-31") })
+    await seed({
+      month: isoDayToDate("2026-12-01"),
+      number: "F202612-2",
+      issuedOn: isoDayToDate("2026-12-31"),
+      paidOn: isoDayToDate("2027-01-20"),
+      quantity: 10,
+      dailyRate: 500,
+      vatRateBp: null,
+    })
+    return taxed
+  }
+
+  it("derives monthly CA3 with base, collected and payable VAT", async () => {
+    await seedMonthlyVatPublisher()
+    const taxed = await seedJanuaryPayments()
+    await seedVatDeclaration({ ...JANUARY, deductibleCents: 20000 })
+
+    const data = await findVatDeclarationsForAdmin(MARCH)
+
+    expect(data).toMatchObject({ regimeIncomplete: false, vatLiable: true })
+    expect(data.periods).toMatchObject([
+      {
+        kind: "CA3_MENSUELLE",
+        periodStart: isoDayToDate("2027-02-01"),
+        derived: true,
+        status: "A_DECLARER",
+        dueOn: null,
+        baseCents: 0,
+        payableCents: 0,
+        record: null,
+      },
+      {
+        ...JANUARY,
+        derived: true,
+        baseCents: 1170000,
+        collectedCents: 234000,
+        deductibleCents: 20000,
+        depositCents: null,
+        payableCents: 214000,
+        invoices: [{ id: taxed, number: "F202701-1" }],
+        drift: null,
+      },
+    ])
+  })
+
+  it("keeps the declared VAT, less the entered deductible, and flags the drift when an invoice disappears", async () => {
+    await seedMonthlyVatPublisher()
+    await seedVatDeclaration({
+      ...JANUARY,
+      declaredOn: isoDayToDate("2027-02-15"),
+      declaredBaseCents: 1170000,
+      declaredCollectedCents: 234000,
+      deductibleCents: 20000,
+    })
+
+    const { periods } = await findVatDeclarationsForAdmin(MARCH)
+
+    expect(periods[1]).toMatchObject({
+      status: "DECLAREE",
+      baseCents: 1170000,
+      collectedCents: 234000,
+      payableCents: 214000,
+      drift: { currentBaseCents: 0, currentCollectedCents: 0 },
+    })
+  })
+
+  it("imputes the stored deposits of the exercise in its CA12, even declared", async () => {
+    await seedPublisher({
+      vatLiableSince: isoDayToDate("2026-04-01"),
+      vatRegime: "REEL_SIMPLIFIE",
+    })
+    const seed = await seedInvoicedMission()
+    await seed({
+      month: isoDayToDate("2026-04-01"),
+      number: "F202604-1",
+      issuedOn: isoDayToDate("2026-04-30"),
+      paidOn: isoDayToDate("2026-05-10"),
+      quantity: 20,
+      dailyRate: 975,
+    })
+    const july = {
+      kind: "ACOMPTE_3514",
+      periodStart: isoDayToDate("2026-07-01"),
+      periodEnd: isoDayToDate("2026-07-31"),
+    } as const
+    await seedVatDeclaration({ ...july, depositCents: 100000 })
+    await seedVatDeclaration({
+      ...july,
+      periodStart: isoDayToDate("2025-07-01"),
+      periodEnd: isoDayToDate("2025-07-31"),
+      depositCents: 70000,
+    })
+    await seedVatDeclaration({
+      kind: "CA12",
+      periodStart: isoDayToDate("2026-01-01"),
+      periodEnd: isoDayToDate("2026-12-31"),
+      declaredOn: isoDayToDate("2027-03-01"),
+      declaredBaseCents: 1950000,
+      declaredCollectedCents: 390000,
+    })
+
+    const { periods } = await findVatDeclarationsForAdmin(MARCH)
+
+    expect(periods).toMatchObject([
+      { ...july, derived: false, depositCents: 100000, payableCents: 100000, invoices: [] },
+      {
+        kind: "CA12",
+        derived: true,
+        collectedCents: 390000,
+        depositsImputedCents: 100000,
+        payableCents: 290000,
+        drift: null,
+      },
+      { kind: "ACOMPTE_3514", periodStart: isoDayToDate("2025-07-01"), derived: false },
+    ])
+  })
+
+  it("lists nothing under the exemption", async () => {
+    await seedJanuaryPayments()
+
+    expect(await findVatDeclarationsForAdmin(MARCH)).toEqual({
+      periods: [],
+      regimeIncomplete: false,
+      vatLiable: false,
+    })
+  })
 })

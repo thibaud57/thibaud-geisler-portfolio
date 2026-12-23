@@ -1,0 +1,292 @@
+import type { Publisher, VatDeclarationKind, VatReturnFrequency } from "@/generated/prisma/client"
+import { assertNever } from "@/lib/assert-never"
+import { formatMonthYear } from "@/lib/date-time"
+import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
+
+import type { DatedRate } from "./accounting-rates"
+
+// Tous les jours sont ceux des colonnes `@db.Date` : minuit UTC.
+
+export type DeclarationStatus = "A_DECLARER" | "DECLAREE" | "PRELEVEE"
+
+export const DECLARATION_STATUS_LABELS: Record<DeclarationStatus, string> = {
+  A_DECLARER: "À déclarer",
+  DECLAREE: "Déclarée",
+  PRELEVEE: "Prélevée",
+}
+
+export const VAT_DECLARATION_KIND_LABELS: Record<VatDeclarationKind, string> = {
+  CA12: "CA12 annuelle",
+  CA3_MENSUELLE: "CA3 mensuelle",
+  CA3_TRIMESTRIELLE: "CA3 trimestrielle",
+  ACOMPTE_3514: "Acompte 3514",
+}
+
+// Nom d'une déclaration de TVA dans un texte suivi, par exemple la fiche à laquelle appartient un fichier.
+export function vatDeclarationName({
+  kind,
+  periodStart,
+}: Pick<VatPeriodKey, "kind" | "periodStart">): string {
+  switch (kind) {
+    case "CA12":
+      return `Déclaration de TVA ${periodStart.getUTCFullYear()}`
+    case "CA3_MENSUELLE":
+      return `Déclaration de TVA ${formatMonthYear(periodStart)}`
+    case "CA3_TRIMESTRIELLE":
+      return `Déclaration de TVA T${periodStart.getUTCMonth() / 3 + 1} ${periodStart.getUTCFullYear()}`
+    case "ACOMPTE_3514":
+      return `Acompte de TVA ${formatMonthYear(periodStart)}`
+    default:
+      return assertNever(kind)
+  }
+}
+
+export function declarationStatus(
+  record: { readonly declaredOn: Date | null; readonly debitedOn: Date | null } | null,
+): DeclarationStatus {
+  if (!record?.declaredOn) return "A_DECLARER"
+  return record.debitedOn ? "PRELEVEE" : "DECLAREE"
+}
+
+// Période de `months` mois civils commençant au premier du mois de `start`, décalée de `offset` mois.
+function monthSpan(start: Date, offset: number, months: number) {
+  const year = start.getUTCFullYear()
+  const index = start.getUTCMonth() + offset
+  return {
+    periodStart: new Date(Date.UTC(year, index, 1)),
+    periodEnd: new Date(Date.UTC(year, index + months, 0)),
+  }
+}
+
+// Périodes successives depuis `start`, la dernière étant déjà terminée au jour `today`.
+function endedSpans(start: Date, months: number, today: Date) {
+  const elapsedMonths =
+    (today.getUTCFullYear() - start.getUTCFullYear()) * 12 +
+    today.getUTCMonth() -
+    start.getUTCMonth()
+  const count = Math.max(0, Math.floor(elapsedMonths / months))
+  return Array.from({ length: count }, (_, index) => monthSpan(start, index * months, months))
+}
+
+const latestFirst = (a: Date, b: Date) => b.getTime() - a.getTime()
+
+// Un mois sans encaissement se déclare aussi, à 0 €.
+export function urssafMonths(
+  paidMonths: readonly Date[],
+  storedMonths: readonly Date[],
+  today: Date,
+): Date[] {
+  const active = [...paidMonths, ...storedMonths].map((day) => day.getTime())
+  if (active.length === 0) return []
+
+  const { startDate: first } = monthBounds(new Date(Math.min(...active)))
+  const months = [
+    ...endedSpans(first, 1, today).map(({ periodStart }) => periodStart),
+    ...storedMonths,
+  ]
+  return [...new Set(months.map((month) => month.getTime()))]
+    .map((time) => new Date(time))
+    .toSorted(latestFirst)
+}
+
+export function urssafDefaultDueOn(month: Date): Date {
+  return monthSpan(month, 1, 1).periodEnd
+}
+
+export type Contributions =
+  { readonly kind: "computed"; readonly euros: number } | { readonly kind: "rate_missing" }
+
+export interface UrssafAmounts {
+  readonly revenueEuros: number
+  readonly contributions: Contributions
+}
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
+
+export function urssafAmounts(
+  paidHtCents: readonly number[],
+  rate: Pick<DatedRate, "contributionRateBp"> | null,
+): UrssafAmounts {
+  const revenueEuros = Math.round(sum(paidHtCents) / 100)
+  return {
+    revenueEuros,
+    contributions:
+      rate === null
+        ? { kind: "rate_missing" }
+        : { kind: "computed", euros: Math.round((revenueEuros * rate.contributionRateBp) / 10000) },
+  }
+}
+
+export interface VatPeriodKey {
+  readonly kind: VatDeclarationKind
+  readonly periodStart: Date
+  readonly periodEnd: Date
+}
+
+export type VatRegimeTimeline = Readonly<
+  Pick<Publisher, "vatLiableSince" | "vatRegime" | "vatRegimeSince" | "vatReturnFrequency">
+>
+
+// Premier jour du régime en vigueur ; nul en franchise.
+function regimeStart({ vatLiableSince, vatRegimeSince }: VatRegimeTimeline): Date | null {
+  if (vatLiableSince === null) return null
+  return vatRegimeSince === null ? vatLiableSince : latest(vatRegimeSince, vatLiableSince)
+}
+
+type DerivedKind = Exclude<VatDeclarationKind, "ACOMPTE_3514">
+
+const PERIOD_MONTHS: Record<DerivedKind, number> = {
+  CA3_MENSUELLE: 1,
+  CA3_TRIMESTRIELLE: 3,
+  CA12: 12,
+}
+
+const KIND_OF_FREQUENCY: Record<VatReturnFrequency, DerivedKind> = {
+  MENSUELLE: "CA3_MENSUELLE",
+  TRIMESTRIELLE: "CA3_TRIMESTRIELLE",
+}
+
+// Réel simplifié de TVA supprimé à cette date : l'administration passe d'office l'entreprise aux CA3, trimestrielles par défaut (https://entreprendre.service-public.gouv.fr/actualites/A19171).
+const SIMPLIFIED_REGIME_END = new Date(Date.UTC(2027, 0, 1))
+
+const earliest = (a: Date, b: Date) => (a < b ? a : b)
+const latest = (a: Date, b: Date) => (a > b ? a : b)
+
+function endedPeriods(start: Date, kind: DerivedKind, today: Date): VatPeriodKey[] {
+  const months = PERIOD_MONTHS[kind]
+  // Trimestre et exercice civils : la période qui contient le début du régime se déclare en entier.
+  const { periodStart } = monthSpan(start, -(start.getUTCMonth() % months), months)
+  return endedSpans(periodStart, months, today).map((span) => ({ kind, ...span }))
+}
+
+function derivedPeriods(regime: VatRegimeTimeline, start: Date, today: Date): VatPeriodKey[] {
+  switch (regime.vatRegime) {
+    case null:
+      return []
+    case "REEL_SIMPLIFIE":
+      return [
+        ...endedPeriods(start, "CA12", earliest(today, SIMPLIFIED_REGIME_END)),
+        ...endedPeriods(latest(start, SIMPLIFIED_REGIME_END), "CA3_TRIMESTRIELLE", today),
+      ]
+    case "REEL_NORMAL":
+      return regime.vatReturnFrequency === null
+        ? []
+        : endedPeriods(start, KIND_OF_FREQUENCY[regime.vatReturnFrequency], today)
+    default:
+      return assertNever(regime.vatRegime)
+  }
+}
+
+export const isSameVatPeriod = (
+  a: Pick<VatPeriodKey, "kind" | "periodStart">,
+  b: Pick<VatPeriodKey, "kind" | "periodStart">,
+): boolean => a.kind === b.kind && a.periodStart.getTime() === b.periodStart.getTime()
+
+// Une fiche stockée hors du régime en vigueur (régime antérieur, acompte) reste listée.
+export function vatPeriods(
+  regime: VatRegimeTimeline,
+  stored: readonly VatPeriodKey[],
+  today: Date,
+): { periods: VatPeriodKey[]; regimeIncomplete: boolean } {
+  const start = regimeStart(regime)
+  const derived = start === null ? [] : derivedPeriods(regime, start, today)
+  const outside = stored.filter((record) => !derived.some((key) => isSameVatPeriod(key, record)))
+  return {
+    periods: [...derived, ...outside].toSorted((a, b) => latestFirst(a.periodStart, b.periodStart)),
+    regimeIncomplete:
+      start !== null && regime.vatRegime === "REEL_NORMAL" && regime.vatReturnFrequency === null,
+  }
+}
+
+export interface VatInvoiceLine {
+  readonly paidOn: Date
+  readonly vatRateBp: number | null
+  readonly vatBaseCents: number | null
+  readonly htCents: number
+  readonly vatCents: number
+}
+
+export interface VatAmounts {
+  readonly baseCents: number
+  readonly collectedCents: number
+  readonly depositsImputedCents: number
+  readonly payableCents: number
+}
+
+// Factures payées dans la période et soumises à TVA. Un acompte 3514 ne porte que son montant.
+export function vatInvoicesOf<T extends Pick<VatInvoiceLine, "paidOn" | "vatRateBp">>(
+  { kind, periodStart, periodEnd }: VatPeriodKey,
+  invoices: readonly T[],
+): T[] {
+  if (kind === "ACOMPTE_3514") return []
+  const period = { startDate: periodStart, endDate: periodEnd }
+  return invoices.filter(
+    (invoice) => invoice.vatRateBp !== null && dayInPeriod(invoice.paidOn, period),
+  )
+}
+
+// Signé : négatif, c'est un crédit de TVA.
+export function vatPayableCents(
+  collectedCents: number,
+  deductibleCents: number,
+  depositsImputedCents: number,
+): number {
+  return collectedCents - deductibleCents - depositsImputedCents
+}
+
+export interface StoredVatPeriod extends VatPeriodKey {
+  readonly depositCents: number | null
+}
+
+// Tous les acomptes de l'exercice s'imputent sur sa CA12, déclarés ou non.
+export function exerciseDepositsCents(
+  { kind, periodStart, periodEnd }: VatPeriodKey,
+  stored: readonly StoredVatPeriod[],
+): number[] {
+  if (kind !== "CA12") return []
+  const exercise = { startDate: periodStart, endDate: periodEnd }
+  return stored.flatMap((record) =>
+    record.kind === "ACOMPTE_3514" &&
+    record.depositCents !== null &&
+    dayInPeriod(record.periodStart, exercise)
+      ? [record.depositCents]
+      : [],
+  )
+}
+
+export function vatAmounts(
+  period: VatPeriodKey,
+  invoices: readonly VatInvoiceLine[],
+  record: { readonly deductibleCents: number | null; readonly depositCents: number | null } | null,
+  imputedDepositsCents: readonly number[],
+): VatAmounts {
+  const taxed = vatInvoicesOf(period, invoices)
+  const collectedCents = sum(taxed.map((invoice) => invoice.vatCents))
+  const depositsImputedCents = sum(imputedDepositsCents)
+  return {
+    baseCents: sum(taxed.map((invoice) => invoice.vatBaseCents ?? invoice.htCents)),
+    collectedCents,
+    depositsImputedCents,
+    payableCents:
+      period.kind === "ACOMPTE_3514"
+        ? (record?.depositCents ?? 0)
+        : vatPayableCents(collectedCents, record?.deductibleCents ?? 0, depositsImputedCents),
+  }
+}
+
+type CurrentAmounts = Partial<
+  Pick<UrssafAmounts, "revenueEuros"> & Pick<VatAmounts, "baseCents" | "collectedCents">
+>
+
+type FrozenAmounts = { readonly [K in keyof CurrentAmounts]: number | null }
+
+// Un montant jamais figé ne dérive pas : sa période n'est pas déclarée.
+export function hasDrift(frozen: FrozenAmounts, current: CurrentAmounts): boolean {
+  const differs = (declared: number | null | undefined, computed: number | undefined) =>
+    declared !== null && declared !== undefined && declared !== computed
+  return (
+    differs(frozen.revenueEuros, current.revenueEuros) ||
+    differs(frozen.baseCents, current.baseCents) ||
+    differs(frozen.collectedCents, current.collectedCents)
+  )
+}

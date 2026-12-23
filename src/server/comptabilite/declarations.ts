@@ -1,0 +1,284 @@
+import "server-only"
+
+import type { Prisma, VatDeclarationKind } from "@/generated/prisma/client"
+import {
+  isSameVatPeriod,
+  urssafDefaultDueOn,
+  urssafMonths,
+  vatPeriods,
+} from "@/lib/comptabilite/declarations"
+import { dateColumnIsoDay, zonedToday } from "@/lib/date-time"
+import {
+  urssafDeclarationIdSchema,
+  vatDeclarationIdSchema,
+  type UrssafDeclarationId,
+  type VatDeclarationId,
+} from "@/lib/ids"
+import { prisma } from "@/lib/prisma"
+import type { StaleError } from "@/lib/record-version"
+import { debitIssue } from "@/lib/schemas/declaration-tracking"
+import type { UrssafDeclarationInput } from "@/lib/schemas/urssaf-declaration"
+import type { VatDeclarationInput } from "@/lib/schemas/vat-declaration"
+import type {
+  MissionFileError,
+  StoredFileChange,
+  StoredMissionFile,
+} from "@/server/missions/storage"
+import { notFoundOnMissing } from "@/server/missions/workstream-writes"
+import { checkRowVersion } from "@/server/record-version"
+import { fail, ok, type DomainResult } from "@/server/result"
+
+import { readPublisherRates } from "./accounting-rates"
+import {
+  readPaidInvoices,
+  readVatRegime,
+  urssafPeriodAmounts,
+  vatPeriodAmounts,
+} from "./declaration-amounts"
+import { discardDeclarationFile, withOptionalFile, withStoredDeclarationFile } from "./storage"
+
+export type DeclarationWriteError =
+  | { code: "period_not_found" }
+  | { code: "debit_without_declaration" }
+  | { code: "deposit_required" }
+  | { code: "deposit_not_allowed" }
+  | { code: "deductible_not_allowed" }
+  | StaleError
+
+export interface SaveOptions {
+  // Les périodes déclarables dépendent du jour.
+  readonly now: Date
+  // Version à l'ouverture du formulaire, `null` si la période n'avait pas de fiche ; absente (chemin agent), aucun contrôle.
+  readonly expectedVersion?: string | null
+}
+
+export type SaveResult<Id> = DomainResult<
+  { id: Id; file: StoredFileChange | null },
+  DeclarationWriteError | MissionFileError
+>
+
+// Une période sans fiche n'a aucune ligne à verrouiller : la clé nomme la période.
+async function lockPeriod(tx: Prisma.TransactionClient, key: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`
+}
+
+const urssafLockKey = (month: Date) => `urssaf:${dateColumnIsoDay(month).slice(0, 7)}`
+
+const vatLockKey = (kind: VatDeclarationKind, periodStart: Date) =>
+  `vat:${kind}:${dateColumnIsoDay(periodStart)}`
+
+function isStaleRecord(
+  row: { updatedAt: Date } | null,
+  expected: SaveOptions["expectedVersion"],
+): boolean {
+  if (expected === null) return row !== null
+  return !checkRowVersion(row, expected).ok
+}
+
+// Champ absent du patch : valeur stockée ; `null` efface.
+const merged = <T>(entered: T | null | undefined, stored: T | null | undefined): T | null =>
+  entered === undefined ? (stored ?? null) : entered
+
+// Copie des montants : posée à la première déclaration, gardée ensuite, effacée avec elle.
+async function frozenAmounts<T extends Record<string, number | null>>(
+  stored: { readonly declaredOn: Date | null } | null,
+  declaredOn: Date | null,
+  current: () => Promise<T>,
+  cleared: Record<keyof T, null>,
+): Promise<T | Record<keyof T, null> | undefined> {
+  if (declaredOn === null) return cleared
+  return stored?.declaredOn ? undefined : current()
+}
+
+async function saveInPeriod<Id>(
+  lockKey: string,
+  file: File | null,
+  write: (
+    tx: Prisma.TransactionClient,
+    stored: StoredMissionFile | null,
+  ) => Promise<DomainResult<{ id: Id; previousFileKey: string | null }, DeclarationWriteError>>,
+): Promise<SaveResult<Id>> {
+  const result = await withOptionalFile(file, withStoredDeclarationFile, (stored) =>
+    prisma.$transaction(
+      async (
+        tx,
+      ): Promise<
+        DomainResult<{ id: Id; file: StoredFileChange | null }, DeclarationWriteError>
+      > => {
+        await lockPeriod(tx, lockKey)
+        const written = await write(tx, stored)
+        if (!written.ok) return written
+        const { id, previousFileKey } = written.value
+        return ok({ id, file: stored && { fileKey: stored.fileKey, previousFileKey } })
+      },
+    ),
+  )
+  // Après le commit seulement : un remplacement annulé garde son ancien fichier.
+  if (result.ok && result.value.file?.previousFileKey) {
+    await discardDeclarationFile(result.value.file.previousFileKey)
+  }
+  return result
+}
+
+export function saveUrssafDeclaration(
+  month: Date,
+  patch: Partial<UrssafDeclarationInput>,
+  file: File | null,
+  { now, expectedVersion }: SaveOptions,
+): Promise<SaveResult<UrssafDeclarationId>> {
+  return saveInPeriod(urssafLockKey(month), file, async (tx, stored) => {
+    const records = await tx.urssafDeclaration.findMany()
+    const row = records.find((record) => record.month.getTime() === month.getTime()) ?? null
+    if (isStaleRecord(row, expectedVersion)) return fail({ code: "stale" })
+
+    const invoices = await readPaidInvoices(tx)
+    const months = urssafMonths(
+      invoices.map(({ paidOn }) => paidOn),
+      records.map((record) => record.month),
+      zonedToday(now),
+    )
+    if (!months.some((known) => known.getTime() === month.getTime())) {
+      return fail({ code: "period_not_found" })
+    }
+
+    const tracking = {
+      declaredOn: merged(patch.declaredOn, row?.declaredOn),
+      debitedOn: merged(patch.debitedOn, row?.debitedOn),
+      dueOn: merged(patch.dueOn, row?.dueOn) ?? urssafDefaultDueOn(month),
+      notes: merged(patch.notes, row?.notes),
+    }
+    if (debitIssue(tracking) !== null) return fail({ code: "debit_without_declaration" })
+
+    const data = {
+      ...tracking,
+      ...stored,
+      ...(await frozenAmounts(
+        row,
+        tracking.declaredOn,
+        async () => {
+          const rates = await readPublisherRates(tx)
+          const { revenueEuros, contributions } = urssafPeriodAmounts(month, invoices, rates)
+          return {
+            declaredRevenueEuros: revenueEuros,
+            declaredContributionsEuros:
+              contributions.kind === "computed" ? contributions.euros : null,
+          }
+        },
+        { declaredRevenueEuros: null, declaredContributionsEuros: null },
+      )),
+    }
+    const saved = await tx.urssafDeclaration.upsert({
+      where: { month },
+      create: { month, ...data },
+      update: data,
+      select: { id: true },
+    })
+    return ok({
+      id: urssafDeclarationIdSchema.parse(saved.id),
+      previousFileKey: row?.fileKey ?? null,
+    })
+  })
+}
+
+// Un acompte ne se déduit d'aucun régime : seul celui déjà stocké se modifie.
+export function saveVatDeclaration(
+  kind: VatDeclarationKind,
+  periodStart: Date,
+  patch: Partial<VatDeclarationInput>,
+  file: File | null,
+  { now, expectedVersion }: SaveOptions,
+): Promise<SaveResult<VatDeclarationId>> {
+  return saveInPeriod(vatLockKey(kind, periodStart), file, async (tx, stored) => {
+    const records = await tx.vatDeclaration.findMany()
+    const row = records.find((record) => isSameVatPeriod(record, { kind, periodStart })) ?? null
+    if (isStaleRecord(row, expectedVersion)) return fail({ code: "stale" })
+
+    const regime = await readVatRegime(tx)
+    const period = vatPeriods(regime, records, zonedToday(now)).periods.find((known) =>
+      isSameVatPeriod(known, { kind, periodStart }),
+    )
+    if (!period) return fail({ code: "period_not_found" })
+
+    const entered = {
+      declaredOn: merged(patch.declaredOn, row?.declaredOn),
+      debitedOn: merged(patch.debitedOn, row?.debitedOn),
+      dueOn: merged(patch.dueOn, row?.dueOn),
+      notes: merged(patch.notes, row?.notes),
+      deductibleCents: merged(patch.deductibleCents, row?.deductibleCents),
+      depositCents: merged(patch.depositCents, row?.depositCents),
+    }
+    if (debitIssue(entered) !== null) return fail({ code: "debit_without_declaration" })
+    if (kind === "ACOMPTE_3514") {
+      if (entered.depositCents === null) return fail({ code: "deposit_required" })
+      if (entered.deductibleCents !== null) return fail({ code: "deductible_not_allowed" })
+    } else if (entered.depositCents !== null) {
+      return fail({ code: "deposit_not_allowed" })
+    }
+
+    const data = {
+      ...entered,
+      ...stored,
+      ...(await frozenAmounts(
+        row,
+        entered.declaredOn,
+        async () => {
+          const invoices = await readPaidInvoices(tx)
+          const amounts = vatPeriodAmounts(period, invoices, entered, records)
+          return {
+            declaredBaseCents: amounts.baseCents,
+            declaredCollectedCents: amounts.collectedCents,
+          }
+        },
+        { declaredBaseCents: null, declaredCollectedCents: null },
+      )),
+    }
+    const saved = await tx.vatDeclaration.upsert({
+      where: { kind_periodStart: { kind, periodStart } },
+      create: { kind, periodStart, periodEnd: period.periodEnd, ...data },
+      update: data,
+      select: { id: true },
+    })
+    return ok({
+      id: vatDeclarationIdSchema.parse(saved.id),
+      previousFileKey: row?.fileKey ?? null,
+    })
+  })
+}
+
+type ClearResult = DomainResult<{ removedFile: string | null }, { code: "not_found" }>
+
+async function clearInPeriod(
+  lockKey: string,
+  remove: (tx: Prisma.TransactionClient) => Promise<{ fileKey: string | null }>,
+): Promise<ClearResult> {
+  const removed = await notFoundOnMissing(() =>
+    prisma.$transaction(async (tx) => {
+      await lockPeriod(tx, lockKey)
+      return remove(tx)
+    }),
+  )
+  if (!removed.ok) return removed
+
+  const removedFile = removed.value.fileKey
+  // Après le commit seulement : une suppression annulée garde son objet.
+  if (removedFile !== null) await discardDeclarationFile(removedFile)
+  return ok({ removedFile })
+}
+
+export function clearUrssafDeclaration(month: Date): Promise<ClearResult> {
+  return clearInPeriod(urssafLockKey(month), (tx) =>
+    tx.urssafDeclaration.delete({ where: { month }, select: { fileKey: true } }),
+  )
+}
+
+export function clearVatDeclaration(
+  kind: VatDeclarationKind,
+  periodStart: Date,
+): Promise<ClearResult> {
+  return clearInPeriod(vatLockKey(kind, periodStart), (tx) =>
+    tx.vatDeclaration.delete({
+      where: { kind_periodStart: { kind, periodStart } },
+      select: { fileKey: true },
+    }),
+  )
+}

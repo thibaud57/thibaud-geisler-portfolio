@@ -1,0 +1,117 @@
+import "server-only"
+
+import type { Prisma } from "@/generated/prisma/client"
+import { rateAt, type DatedRate } from "@/lib/comptabilite/accounting-rates"
+import {
+  exerciseDepositsCents,
+  urssafAmounts,
+  vatAmounts,
+  vatInvoicesOf,
+  type StoredVatPeriod,
+  type UrssafAmounts,
+  type VatAmounts,
+  type VatInvoiceLine,
+  type VatPeriodKey,
+  type VatRegimeTimeline,
+} from "@/lib/comptabilite/declarations"
+import { invoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
+import { invoiceIdSchema, type InvoiceId } from "@/lib/ids"
+import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
+import { prisma } from "@/lib/prisma"
+import { PUBLISHER_SLUG } from "@/server/queries/legal"
+
+export interface InvoiceRef {
+  readonly id: InvoiceId
+  readonly number: string
+}
+
+export interface PaidInvoice extends InvoiceRef, VatInvoiceLine {}
+
+// Lues une fois : toutes les périodes se calculent ensuite en mémoire.
+export async function readPaidInvoices(
+  client: Prisma.TransactionClient = prisma,
+): Promise<PaidInvoice[]> {
+  const rows = await client.invoice.findMany({
+    where: { paidOn: { not: null } },
+    orderBy: [{ paidOn: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      number: true,
+      paidOn: true,
+      unit: true,
+      quantity: true,
+      dailyRate: true,
+      vatRateBp: true,
+      vatBaseCents: true,
+    },
+  })
+  return rows.flatMap((row) => {
+    if (row.paidOn === null) return []
+    const { htCents, vatCents } = invoiceAmounts(row, null)
+    return [
+      {
+        id: invoiceIdSchema.parse(row.id),
+        number: row.number,
+        paidOn: row.paidOn,
+        vatRateBp: row.vatRateBp,
+        vatBaseCents: row.vatBaseCents,
+        htCents,
+        vatCents,
+      },
+    ]
+  })
+}
+
+const EXEMPTION: VatRegimeTimeline = {
+  vatLiableSince: null,
+  vatRegime: null,
+  vatRegimeSince: null,
+  vatReturnFrequency: null,
+}
+
+export async function readVatRegime(
+  client: Prisma.TransactionClient = prisma,
+): Promise<VatRegimeTimeline> {
+  const publisher = await client.publisher.findFirst({
+    where: { legalEntity: { slug: PUBLISHER_SLUG } },
+    select: {
+      vatLiableSince: true,
+      vatRegime: true,
+      vatRegimeSince: true,
+      vatReturnFrequency: true,
+    },
+  })
+  return publisher ?? EXEMPTION
+}
+
+const toInvoiceRef = ({ id, number }: PaidInvoice): InvoiceRef => ({ id, number })
+
+export function urssafPeriodAmounts(
+  month: Date,
+  invoices: readonly PaidInvoice[],
+  rates: readonly DatedRate[],
+): UrssafAmounts & { readonly rate: DatedRate | null; readonly invoices: InvoiceRef[] } {
+  const paid = invoices.filter(({ paidOn }) => dayInPeriod(paidOn, monthBounds(month)))
+  const rate = rateAt(rates, month)
+  return {
+    ...urssafAmounts(
+      paid.map(({ htCents }) => htCents),
+      rate,
+    ),
+    rate,
+    invoices: paid.map(toInvoiceRef),
+  }
+}
+
+// `record` porte les montants saisis, tels qu'ils seront en base ; `stored` donne les acomptes de l'exercice.
+export function vatPeriodAmounts(
+  period: VatPeriodKey,
+  invoices: readonly PaidInvoice[],
+  record: Parameters<typeof vatAmounts>[2],
+  stored: readonly StoredVatPeriod[],
+): VatAmounts & { readonly invoices: InvoiceRef[] } {
+  return {
+    ...vatAmounts(period, invoices, record, exerciseDepositsCents(period, stored)),
+    invoices: vatInvoicesOf(period, invoices).map(toInvoiceRef),
+  }
+}

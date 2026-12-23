@@ -10,7 +10,7 @@ import { companyIdSchema, contractDocumentIdSchema } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { adminR2 } from "@/lib/r2"
 import type { ContractDocumentInput } from "@/lib/schemas/contract-document"
-import { pdfBytes } from "@/testing/files"
+import { pdfBytes, pdfFile } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import {
   prisma,
@@ -36,7 +36,7 @@ function documentInput(overrides: Partial<ContractDocumentInput> = {}): Contract
   return { kind: "CONTRAT", reference: null, signedAt: null, ...overrides }
 }
 
-const pdf = (name = "contrat.pdf") => new File([pdfBytes()], name)
+const pdf = (name = "contrat.pdf") => pdfFile(name)
 
 const storedVersion = (id: string) =>
   storedRecordVersion(prisma.contractDocument.findUniqueOrThrow({ where: { id } }))

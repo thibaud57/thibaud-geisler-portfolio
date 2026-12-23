@@ -172,6 +172,14 @@ function addressMutation(legal: LegalEntityDraft, current: CurrentLegalEntity | 
   return undefined
 }
 
+// Le formulaire ne montre la périodicité qu'au réel normal : quitter ce régime l'efface.
+function vatReturnFrequencyOf(data: Partial<CompanyInput>) {
+  const regime = data.legalEntityVatRegime
+  return regime === undefined || regime === "REEL_NORMAL"
+    ? data.legalEntityVatReturnFrequency
+    : null
+}
+
 function legalEntityUpsert(
   data: Partial<CompanyInput>,
   slug: string,
@@ -185,6 +193,8 @@ function legalEntityUpsert(
         update: {
           vatRegime: data.legalEntityVatRegime,
           vatLiableSince: data.legalEntityVatLiableSince,
+          vatRegimeSince: data.legalEntityVatRegimeSince,
+          vatReturnFrequency: vatReturnFrequencyOf(data),
         },
       }
     : undefined

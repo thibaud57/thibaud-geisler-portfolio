@@ -68,6 +68,8 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
     legalEntityCountry: optionalStringField(formData, "legalEntityCountry"),
     legalEntityVatLiableSince: optionalStringField(formData, "legalEntityVatLiableSince"),
     legalEntityVatRegime: optionalStringField(formData, "legalEntityVatRegime"),
+    legalEntityVatRegimeSince: optionalStringField(formData, "legalEntityVatRegimeSince"),
+    legalEntityVatReturnFrequency: optionalStringField(formData, "legalEntityVatReturnFrequency"),
   }
 }
 

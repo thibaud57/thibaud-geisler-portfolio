@@ -1,17 +1,34 @@
 import "server-only"
 
+import type { Prisma } from "@/generated/prisma/client"
 import { accountingRateIdSchema, type AccountingRateId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { AccountingRateInput } from "@/lib/schemas/accounting-rate"
 import { isPrismaError, violatedConstraint } from "@/lib/server-utils"
 import { writeItem } from "@/server/missions/workstream-writes"
-import { findPublisherId } from "@/server/queries/legal"
+import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 export type AccountingRateError =
   { code: "not_found" } | { code: "publisher_not_found" } | { code: "rate_date_taken" } | StaleError
+
+// Éditeur unique : ses taux sont les seuls, et une base sans éditeur n'en a aucun.
+export function readPublisherRates(client: Prisma.TransactionClient = prisma) {
+  return client.accountingRate.findMany({
+    where: { publisher: { legalEntity: { slug: PUBLISHER_SLUG } } },
+    orderBy: { validFrom: "asc" },
+    select: {
+      id: true,
+      validFrom: true,
+      contributionRateBp: true,
+      withAcre: true,
+      taxProvisionRateBp: true,
+      updatedAt: true,
+    },
+  })
+}
 
 // Attribution par contrainte : seule l'unicité (éditeur, date d'effet) vaut « date déjà prise ».
 function isDateTaken(err: unknown): boolean {

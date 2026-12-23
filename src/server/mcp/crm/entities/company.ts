@@ -468,7 +468,9 @@ export const companyEntity = defineEntity({
       ),
       legalEntity: legalEntity && {
         ...legalEntity,
-        publisher: legalEntity.publisher && withDays(legalEntity.publisher, ["vatLiableSince"]),
+        publisher:
+          legalEntity.publisher &&
+          withDays(legalEntity.publisher, ["vatLiableSince", "vatRegimeSince"]),
       },
       opportunitiesAsIntermediary: record.opportunitiesAsIntermediary.map(withMonth),
       opportunitiesAsClient: record.opportunitiesAsClient.map(withMonth),

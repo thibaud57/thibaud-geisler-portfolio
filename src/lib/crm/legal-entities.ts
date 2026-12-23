@@ -1,4 +1,4 @@
-import { VatRegime } from "@/generated/prisma/browser"
+import { VatRegime, VatReturnFrequency } from "@/generated/prisma/browser"
 import type { LegalForm } from "@/generated/prisma/client"
 
 export const LEGAL_FORM_GROUPS: readonly {
@@ -67,6 +67,13 @@ export const VAT_REGIME_LABELS: Record<VatRegime, string> = {
   REEL_NORMAL: "Réel normal",
 }
 
+export const VAT_RETURN_FREQUENCIES = Object.values(VatReturnFrequency)
+
+export const VAT_RETURN_FREQUENCY_LABELS: Record<VatReturnFrequency, string> = {
+  MENSUELLE: "Mensuelle",
+  TRIMESTRIELLE: "Trimestrielle",
+}
+
 // En France, le SIREN tiré du SIRET tient lieu de numéro RCS.
 export function isFrenchCountry(code: string | null | undefined): boolean {
   return code === "FR"
@@ -123,8 +130,10 @@ export const LEGAL_ENTITY_FIELD_LABELS = {
   city: "Ville",
   country: "Pays",
   vatSectionTitle: "TVA de l'éditeur",
-  vatLiableSince: "Assujetti à la TVA depuis le",
+  vatLiableSince: "Assujetti depuis le",
   vatRegime: "Régime",
+  vatRegimeSince: "Régime depuis le",
+  vatReturnFrequency: "Périodicité des CA3",
 } as const
 
 // Champs du bloc « Autres informations », replié par défaut : une valeur ou une erreur sur l'un d'eux l'ouvre.

@@ -13,7 +13,7 @@ import type { InvoiceCreateInput, InvoiceUpdateInput } from "@/lib/schemas/invoi
 import { deleteActivityReport } from "@/server/missions/activity-reports"
 import { updateMissionPhase } from "@/server/missions/phases"
 import { lockRow } from "@/server/record-version"
-import { pdfBytes } from "@/testing/files"
+import { pdfBytes, pdfFile } from "@/testing/files"
 import {
   holdWrite,
   prisma,
@@ -37,7 +37,7 @@ const NOW = new Date("2027-03-15T12:00:00Z")
 // Déjà le 15 février à Paris, encore le 14 en UTC.
 const PARIS_MIDNIGHT_PASSED = new Date("2027-02-14T23:30:00Z")
 
-const pdf = (name = "facture.pdf") => new File([pdfBytes()], name)
+const pdf = (name = "facture.pdf") => pdfFile(name)
 
 // Acme cliente, Globex intermédiaire et cocontractant de la phase, CRA de janvier 2027.
 async function seedMission(workedDays = 19.5) {

@@ -7,6 +7,8 @@ import {
   resetDatabase,
   seedAccountingRate,
   seedInvoicedMission,
+  seedUrssafDeclaration,
+  seedVatDeclaration,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 
@@ -107,5 +109,48 @@ describe("invoice and accounting rate constraints", () => {
       [19.5, 2000],
       [36.25, 0],
     ])
+  })
+})
+
+const JANUARY = {
+  kind: "CA3_MENSUELLE",
+  periodStart: new Date("2027-01-01"),
+  periodEnd: new Date("2027-01-31"),
+} as const
+
+describe("declaration constraints", () => {
+  it("rejects unordered periods", async () => {
+    const creation = seedVatDeclaration({ ...JANUARY, periodEnd: new Date("2026-12-31") })
+
+    await expect(creation).rejects.toMatchObject(checkViolation("VatDeclaration_period_check"))
+  })
+
+  it("rejects negative amounts", async () => {
+    await expect(seedVatDeclaration({ ...JANUARY, deductibleCents: -1 })).rejects.toMatchObject(
+      checkViolation("VatDeclaration_deductibleCents_check"),
+    )
+    await expect(seedUrssafDeclaration({ declaredRevenueEuros: -1 })).rejects.toMatchObject(
+      checkViolation("UrssafDeclaration_declaredRevenueEuros_check"),
+    )
+  })
+
+  it("allows a deposit amount on a deposit only", async () => {
+    await expect(seedVatDeclaration({ ...JANUARY, depositCents: 100000 })).rejects.toMatchObject(
+      checkViolation("VatDeclaration_depositCents_check"),
+    )
+    await expect(seedVatDeclaration({ ...JANUARY, kind: "ACOMPTE_3514" })).rejects.toMatchObject(
+      checkViolation("VatDeclaration_depositCents_check"),
+    )
+  })
+
+  it("rejects a debit without a declaration or before it", async () => {
+    const debitedOn = new Date("2027-03-01")
+
+    await expect(seedUrssafDeclaration({ debitedOn })).rejects.toMatchObject(
+      checkViolation("UrssafDeclaration_debitedOn_check"),
+    )
+    await expect(
+      seedVatDeclaration({ ...JANUARY, debitedOn, declaredOn: new Date("2027-03-02") }),
+    ).rejects.toMatchObject(checkViolation("VatDeclaration_debitedOn_check"))
   })
 })

@@ -14,12 +14,20 @@ vi.mock("@/lib/prisma", () => ({
     contractDocument: { findMany: vi.fn(() => []) },
     activityReportDocument: { findMany: vi.fn(() => []) },
     invoice: { findMany: vi.fn(() => []) },
+    urssafDeclaration: { findMany: vi.fn(() => []) },
+    vatDeclaration: { findMany: vi.fn(() => []) },
   },
 }))
 
 import { prisma } from "@/lib/prisma"
 import { r2 } from "@/lib/r2"
-import { activityReportDocumentRow, contractDocumentRow, invoiceRow } from "@/testing/assets"
+import {
+  activityReportDocumentRow,
+  contractDocumentRow,
+  invoiceRow,
+  urssafDeclarationRow,
+  vatDeclarationRow,
+} from "@/testing/assets"
 
 import { listAssets, loadAssetReferences, matchAssetUsage, toAssetTiles } from "./assets"
 
@@ -76,6 +84,37 @@ describe("matchAssetUsage", () => {
     expect(usage.get("freelance/missions/cra/r1/b.png")).toEqual(["CRA janvier 2027 · Acme"])
     expect(usage.get("freelance/comptabilite/factures/d.pdf")).toEqual(["Facture F202701-1 · Acme"])
     expect(usage.get("freelance/missions/pieces/free.pdf")).toEqual([])
+  })
+
+  it("names the declaration that holds a file by its period", async () => {
+    const key = (name: string) => `freelance/comptabilite/declarations/${name}.pdf`
+    vi.mocked(prisma.urssafDeclaration.findMany).mockResolvedValue([
+      urssafDeclarationRow(key("urssaf")),
+    ] as never)
+    vi.mocked(prisma.vatDeclaration.findMany).mockResolvedValue([
+      vatDeclarationRow(key("ca3")),
+      vatDeclarationRow(key("t2"), {
+        kind: "CA3_TRIMESTRIELLE",
+        periodStart: new Date("2027-04-01"),
+      }),
+      vatDeclarationRow(key("ca12"), { kind: "CA12", periodStart: new Date("2027-01-01") }),
+      vatDeclarationRow(key("deposit"), {
+        kind: "ACOMPTE_3514",
+        periodStart: new Date("2027-07-01"),
+      }),
+    ] as never)
+    const keys = ["urssaf", "ca3", "t2", "ca12", "deposit"].map(key)
+
+    const references = await loadAssetReferences()
+
+    expect([...matchAssetUsage(references, keys).values()]).toEqual([
+      ["Déclaration URSSAF février 2027"],
+      ["Déclaration de TVA janvier 2027"],
+      ["Déclaration de TVA T2 2027"],
+      ["Déclaration de TVA 2027"],
+      ["Acompte de TVA juillet 2027"],
+    ])
+    expect(references.recordFiles.get(key("urssaf"))?.name).toBe("attestation.pdf")
   })
 
   it("resolves a key cited in a project's case study markdown to that project's title", async () => {
