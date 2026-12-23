@@ -131,14 +131,12 @@ graph LR
 ```mermaid
 graph LR
     Tag["Tag vX.Y.Z<br/>(release-please)"]
-    GHA["GitHub Actions<br/>(appel API)"]
     Dokploy["Dokploy<br/>(VPS IONOS)"]
     Next["Next.js App<br/>(container)"]
     PG["PostgreSQL<br/>(Dokploy Database)"]
     R2["Cloudflare R2<br/>(portfolio-backups)"]
 
-    Tag --> GHA
-    GHA -->|trigger deploy API| Dokploy
+    Tag -->|Autodeploy au tag| Dokploy
     Dokploy -->|build image + run container| Next
     PG -->|dump| Dokploy
     Dokploy -->|sauvegarde quotidienne, minuit| R2
@@ -497,7 +495,7 @@ sequenceDiagram
 
 ### Hébergement
 
-VPS IONOS, Dokploy self-hosted : Dokploy builde l'image sur le VPS depuis le dépôt (branche `main`, donc le commit de la release) et lance le `compose.yaml`, sans registre. Le build ne lit aucune base ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), ce qui le rend possible. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+VPS IONOS, Dokploy self-hosted : Dokploy builde l'image sur le VPS depuis le dépôt (tête de `main` au tag de release) et lance le `compose.yaml`, sans registre. Le build ne lit aucune base ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), ce qui le rend possible. Cf. [ADR-005](adrs/005-hebergement-dokploy-vs-vercel.md), exploitation dans [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Conteneurisation
 
@@ -505,7 +503,7 @@ Docker + Docker Compose côté application (service `nextjs` uniquement). Postgr
 
 ### CI/CD
 
-GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit non bloquant) et release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que la CI de la PR tourne ; à la release, appel de l'API Dokploy qui builde et déploie, puis release Sentry). Le déploiement est piloté par les releases release-please, jamais par un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
+GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit non bloquant) et release-please (PR de release puis tag `vX.Y.Z`, authentifié par GitHub App pour que la CI de la PR tourne ; à la release, release Sentry). Dokploy builde et déploie au tag de release, jamais sur un merge `main` direct. Détail : [PRODUCTION.md § CI/CD & Déploiement](PRODUCTION.md#-cicd--déploiement).
 
 ### Environnements
 

@@ -1,8 +1,8 @@
 ---
 title: "Dokploy : Self-hosted PaaS"
 version: "0.30"
-description: "Référence technique pour Dokploy : déploiement par API, Traefik, environments et CLI."
-date: "2026-12-04"
+description: "Référence technique pour Dokploy : déploiement au tag, Traefik, environments et CLI."
+date: "2026-12-23"
 keywords: ["dokploy", "paas", "self-hosted", "traefik", "deployment"]
 scope: ["docs"]
 technologies: ["Docker", "Docker Compose", "Traefik", "GitHub"]
@@ -48,25 +48,22 @@ docker service update --publish-rm "published=3000,target=3000,mode=host" dokplo
 
 ### Description
 
-Dokploy sait déployer seul sur un événement GitHub (Autodeploy, Trigger Type « push » ou « tag ») ou sur appel de son API. Le portfolio utilise uniquement l'API : le job `deploy` de `release-please.yml` appelle `compose.redeploy` à la création de la release, et Dokploy builde alors `main`. L'Autodeploy du Compose est coupé (relevé du 2026-09-25 : `autoDeploy = false`, `triggerType = tag`, Provider GitHub, branche `main`), sans quoi chaque merge sur `main` ou le push du tag lancerait un build sur le VPS, hors du déclencheur voulu.
+Dokploy sait déployer seul sur un événement GitHub (Autodeploy, Trigger Type « push » ou « tag ») ou sur appel de son API. Le portfolio déploie au tag de release : [PRODUCTION.md § CI/CD & Déploiement](../PRODUCTION.md#-cicd--déploiement).
 
 ### Exemple
 
-```bash
-# Appel fait par le job `deploy` de release-please.yml
-curl -X POST https://<dokploy-domain>/api/compose.deploy \
-  -H "x-api-key: ${DOKPLOY_TOKEN}" \
-  -H "Content-Type: application/json" \
-  -d '{"composeId": "${DOKPLOY_COMPOSE_ID}"}'
+```sql
+-- Réglages du Compose, sans exposer de secret : container `dokploy-postgres`, utilisateur et base `dokploy`
+select name, "autoDeploy", "triggerType", branch from compose;
 ```
 
 ### Points Importants
 
 - Un Compose se déclenche par `compose.deploy` + `composeId`, une Application par `application.deploy` + `applicationId` : confondre les deux renvoie une erreur
 - ⚠️ `compose.redeploy` est le « Rebuild » du dashboard : il reconstruit le code déjà cloné, `compose.yaml` compris, sans relire la branche. Seul `compose.deploy` (« Deploy ») reclone (constaté le 2026-12-04 : un redeploy après un merge a remis l'image du déploiement précédent, en 11 s)
-- À chaque déploiement, Dokploy clone la branche configurée et lit son `compose.yaml` (copie dans `/etc/dokploy/compose/<appName>/code/`) : un changement de `compose.yaml` part donc avec le prochain déploiement, quel qu'en soit le déclencheur
+- À chaque déploiement, Dokploy clone la branche configurée et lit son `compose.yaml` (copie dans `/etc/dokploy/compose/<appName>/code/`) : un changement de `compose.yaml` part donc avec le prochain `Deploy`
 - Un Compose à `build:` est construit sur le VPS à chaque déploiement, sans registre ni image conservée : `build.args` et `secrets:` y lisent les variables de l'onglet Environment du Compose, et `Deploy` rebuild le HEAD de la branche. Une variable de build absente de l'onglet Environment arrive vide au build, sans erreur de Compose au-delà d'un avertissement « variable is not set » dans le log du déploiement
-- Les réglages du Compose se lisent sans exposer de secret dans la base de Dokploy : `select name, "autoDeploy", "triggerType", branch from compose;` sur le container `dokploy-postgres` (utilisateur et base `dokploy`)
+- ⚠️ Aucun déploiement au tag : lire les Recent Deliveries de la GitHub App de Dokploy sur GitHub, son webhook doit viser `<URL du panneau Dokploy>/api/deploy/github`
 
 ---
 
@@ -316,7 +313,6 @@ dokploy compose deploy --composeId <id>
 
 - Installer via le script officiel : `curl -sSL https://dokploy.com/install.sh | sh`
 - Retirer l'exposition publique du port 3000 après config
-- Laisser l'Autodeploy coupé quand un workflow appelle l'API : les deux déclencheurs se concurrenceraient
 - Configurer un registry pour les rollbacks si un retour arrière sans rebuild devient nécessaire (Docker Hub ou GHCR) : le portfolio s'en passe
 - Utiliser les variables au niveau project/environment pour la hiérarchie
 - Préférer l'UI Domains aux labels Traefik manuels

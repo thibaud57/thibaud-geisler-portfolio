@@ -47,7 +47,6 @@ next-env.d.ts
 dumps/
 
 # IDE
-.history/
 # On versionne ce qui décrit le projet, pas ce qui décrit la machine
 .vscode/*
 !.vscode/settings.json

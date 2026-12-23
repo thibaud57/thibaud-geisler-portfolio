@@ -45,8 +45,6 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
-    // Historique local VSCode (deja gitignore, jamais du code source)
-    ".history/**",
     // Code généré (client Prisma, types et schémas Zod d'agent-os), gitignoré : non maintenu à la main
     "src/generated/**",
     // Rapport de couverture de Vitest (gitignoré) : ses scripts portent des eslint-disable inutiles
