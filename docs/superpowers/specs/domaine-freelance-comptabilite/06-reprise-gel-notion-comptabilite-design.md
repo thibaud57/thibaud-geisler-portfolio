@@ -2,7 +2,7 @@
 feature: "Feature 6 : Domaine freelance Comptabilité"
 subproject: "reprise-gel-notion-comptabilite"
 goal: "Reprendre dans l'app les factures et les déclarations URSSAF et TVA tenues dans Notion avec leurs PDF du Drive, en contrôlant les montants calculés contre les formules Notion, les charger en production et geler les trois bases de comptabilité."
-status: "draft"
+status: "implemented"
 complexity: "M"
 tdd_scope: "none"
 execution: "inline"
