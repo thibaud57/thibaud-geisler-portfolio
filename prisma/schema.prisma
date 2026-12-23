@@ -1392,6 +1392,7 @@ model DevProject {
   repo           String?                   @unique
   details        String?
   publicProjects DevProjectPublicProject[]
+  cards          DevCard[]
   createdAt      DateTime                  @default(now()) @db.Timestamptz
   updatedAt      DateTime                  @updatedAt @db.Timestamptz
 
@@ -1407,5 +1408,63 @@ model DevProjectPublicProject {
   devProject   DevProject @relation(fields: [devProjectId], references: [id], onDelete: Cascade)
 
   @@index([devProjectId])
+  @@schema("dev_tracking")
+}
+
+enum DevCardType {
+  FEATURE
+  BUG
+  AUDIT
+  DETTE
+  DOCS
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardPriority {
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardStatus {
+  BACKLOG
+  PRET
+  EN_COURS
+  EN_REVUE
+  FAIT
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardOrigin {
+  ADMIN
+  CLAUDE_CODE
+
+  @@schema("dev_tracking")
+}
+
+// Carte du Kanban de Dev. `number` sort d'une séquence : un numéro supprimé ne resert pas.
+model DevCard {
+  id          String          @id @default(uuid(7))
+  number      Int             @unique @default(autoincrement())
+  projectId   String
+  project     DevProject      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title       String
+  type        DevCardType
+  priority    DevCardPriority
+  status      DevCardStatus   @default(BACKLOG)
+  // `<feature>/<NN>-<slug>`, le nom des fichiers de `docs/superpowers/` du dépôt.
+  subproject  String?
+  sentryIssue String?
+  origin      DevCardOrigin
+  notes       String?
+  createdAt   DateTime        @default(now()) @db.Timestamptz
+  updatedAt   DateTime        @updatedAt @db.Timestamptz
+
+  @@unique([projectId, subproject])
+  @@index([status])
   @@schema("dev_tracking")
 }

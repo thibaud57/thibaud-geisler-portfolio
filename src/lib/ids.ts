@@ -19,6 +19,7 @@ export const assistantConversationIdSchema = nonEmptyId().brand<"AssistantConver
 export const tagIdSchema = nonEmptyId().brand<"TagId">()
 export const projectIdSchema = nonEmptyId().brand<"ProjectId">()
 export const devProjectIdSchema = nonEmptyId().brand<"DevProjectId">()
+export const devCardIdSchema = nonEmptyId().brand<"DevCardId">()
 export const contractDocumentIdSchema = nonEmptyId().brand<"ContractDocumentId">()
 export const missionPhaseIdField = (message?: string) =>
   nonEmptyId(message).brand<"MissionPhaseId">()
@@ -45,6 +46,7 @@ export type AssistantConversationId = z.infer<typeof assistantConversationIdSche
 export type TagId = z.infer<typeof tagIdSchema>
 export type ProjectId = z.infer<typeof projectIdSchema>
 export type DevProjectId = z.infer<typeof devProjectIdSchema>
+export type DevCardId = z.infer<typeof devCardIdSchema>
 export type ContractDocumentId = z.infer<typeof contractDocumentIdSchema>
 export type MissionPhaseId = z.infer<typeof missionPhaseIdSchema>
 export type ActivityReportId = z.infer<typeof activityReportIdSchema>

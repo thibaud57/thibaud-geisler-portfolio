@@ -1,0 +1,53 @@
+import { z } from "zod"
+
+import { DevCardPriority, DevCardStatus, DevCardType } from "@/generated/prisma/browser"
+import { SUBPROJECT_REF_PATTERN } from "@/lib/dev/subproject-ref"
+import { devProjectIdSchema } from "@/lib/ids"
+import { optionalTextField, toSingleLine } from "@/lib/schemas/fields"
+
+// La longueur du titre d'un constat d'audit.
+export const DEV_CARD_TITLE_MAX_LENGTH = 200
+
+// Format de `corrections.py` d'agent-os.
+export const SENTRY_ISSUE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*-[A-Z0-9]+$/
+export const SENTRY_ISSUE_MAX_LENGTH = 60
+
+const titleField = z
+  .string()
+  .overwrite(toSingleLine)
+  .min(1, "Le titre est requis")
+  .max(
+    DEV_CARD_TITLE_MAX_LENGTH,
+    `Le titre ne peut pas dépasser ${DEV_CARD_TITLE_MAX_LENGTH} caractères`,
+  )
+
+const subprojectField = optionalTextField.pipe(
+  z
+    .string()
+    .regex(SUBPROJECT_REF_PATTERN, "Référence attendue au format feature/01-sub-project")
+    .nullable(),
+)
+
+const sentryIssueMessage = "Identifiant court attendu, par exemple ACME-WEB-16"
+
+const sentryIssueField = optionalTextField.pipe(
+  z
+    .string()
+    .max(SENTRY_ISSUE_MAX_LENGTH, sentryIssueMessage)
+    .regex(SENTRY_ISSUE_PATTERN, sentryIssueMessage)
+    .nullable(),
+)
+
+export const devCardInputSchema = z.object({
+  projectId: devProjectIdSchema,
+  title: titleField,
+  type: z.enum(DevCardType, { error: "Type inconnu" }),
+  priority: z.enum(DevCardPriority, { error: "Priorité inconnue" }),
+  status: z.enum(DevCardStatus, { error: "Statut inconnu" }),
+  subproject: subprojectField,
+  sentryIssue: sentryIssueField,
+  // Sans la limite des notes courtes : un constat d'audit y entre en entier.
+  notes: optionalTextField,
+})
+
+export type DevCardInput = z.infer<typeof devCardInputSchema>

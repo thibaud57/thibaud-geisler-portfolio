@@ -270,6 +270,58 @@ const DEV_PROJECT_LINKS: readonly Prisma.DevProjectPublicProjectUncheckedCreateI
   { projectId: id(303), devProjectId: id(1101) },
 ]
 
+// Une carte par statut, réparties sur les deux projets.
+const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
+  {
+    id: id(1201),
+    projectId: id(1101),
+    title: "Alerter sur les sorties d'un label",
+    type: "FEATURE",
+    priority: "HAUTE",
+    status: "EN_COURS",
+    subproject: "alertes/01-schema",
+    origin: "CLAUDE_CODE",
+  },
+  {
+    id: id(1202),
+    projectId: id(1101),
+    title: "Corriger la lecture d'une date de sortie absente",
+    type: "BUG",
+    priority: "HAUTE",
+    status: "EN_REVUE",
+    sentryIssue: "ACME-WEB-16",
+    origin: "ADMIN",
+  },
+  {
+    id: id(1203),
+    projectId: id(1101),
+    title: "Documenter la configuration des labels",
+    type: "DOCS",
+    priority: "BASSE",
+    status: "FAIT",
+    origin: "ADMIN",
+  },
+  {
+    id: id(1204),
+    projectId: id(1102),
+    title: "Importer les temps saisis",
+    type: "FEATURE",
+    priority: "MOYENNE",
+    status: "PRET",
+    origin: "ADMIN",
+    notes: "Repartir d'un export CSV avant toute synchronisation.",
+  },
+  {
+    id: id(1205),
+    projectId: id(1102),
+    title: "Isoler le calcul des montants",
+    type: "DETTE",
+    priority: "BASSE",
+    status: "BACKLOG",
+    origin: "ADMIN",
+  },
+]
+
 const CLIENT_METAS: readonly WithId<Prisma.ClientMetaUncheckedCreateInput>[] = [
   {
     id: id(311),
@@ -1121,6 +1173,7 @@ async function seedCatalog(): Promise<void> {
 async function seedDev(): Promise<void> {
   await prisma.devProject.createMany({ data: [...DEV_PROJECTS] })
   await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
+  await prisma.devCard.createMany({ data: [...DEV_CARDS] })
 }
 
 async function seedCrm(): Promise<void> {

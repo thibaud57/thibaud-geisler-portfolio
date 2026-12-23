@@ -15,6 +15,7 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  devCardIdSchema,
   devProjectIdSchema,
   engagementNoteIdSchema,
   missionPhaseIdSchema,
@@ -272,6 +273,21 @@ export async function seedDevProject(data: Partial<Prisma.DevProjectUncheckedCre
     },
   })
   return devProjectIdSchema.parse(row.id)
+}
+
+export async function seedDevCard(
+  data: { projectId: string } & Partial<Prisma.DevCardUncheckedCreateInput>,
+) {
+  const row = await prisma.devCard.create({
+    data: {
+      title: "Notifier les alertes",
+      type: "FEATURE",
+      priority: "MOYENNE",
+      origin: "ADMIN",
+      ...data,
+    },
+  })
+  return devCardIdSchema.parse(row.id)
 }
 
 export async function seedPublicProjects(

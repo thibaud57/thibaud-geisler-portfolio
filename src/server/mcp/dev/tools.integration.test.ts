@@ -15,7 +15,13 @@ import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { listRepos } from "@/server/agent-os/client"
 import { installedRepos } from "@/testing/agent-os-fixtures"
 import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
-import { prisma, resetDatabase, seedDevProject, seedPublicProjects } from "@/testing/prisma"
+import {
+  prisma,
+  resetDatabase,
+  seedDevCard,
+  seedDevProject,
+  seedPublicProjects,
+} from "@/testing/prisma"
 
 const REPO = "acme/agent-veille"
 
@@ -46,6 +52,13 @@ const updateArgs = (id: string, rest: Record<string, unknown>) => ({
 
 const fetchRecord = async (id: string) =>
   recordSchema.parse(jsonOf(await call("dev_fetch", { entity: "dev-project", id })))
+
+// Une colonne des lignes de `dev_query`, dans leur ordre.
+const listed = async (entity: string, column: string, args: Record<string, unknown>) =>
+  z
+    .object({ rows: z.array(z.looseObject({})) })
+    .parse(jsonOf(await call("dev_query", { entity, ...args })))
+    .rows.map((row) => row[column])
 
 describe("dev_create", () => {
   it("creates then fetches a project with the template", async () => {
@@ -106,11 +119,7 @@ describe("dev_query", () => {
     await seedDevProject({ name: "Beta", status: "CONCEPTION" })
     await seedDevProject({ name: "Zeta", status: "ACTIF" })
     await seedDevProject({ name: "Alpha", status: "CONCEPTION" })
-    const namesOf = async (args: Record<string, unknown>) =>
-      z
-        .object({ rows: z.array(z.object({ name: z.string() })) })
-        .parse(jsonOf(await call("dev_query", { entity: "dev-project", ...args })))
-        .rows.map(({ name }) => name)
+    const namesOf = (args: Record<string, unknown>) => listed("dev-project", "name", args)
 
     const all = await namesOf({})
     const designed = await namesOf({ filters: { status: "CONCEPTION" } })
@@ -132,6 +141,146 @@ describe("dev_delete", () => {
     expect(textOf(refused)).toContain("only the owner deletes it")
     expect(deleted.isError).toBeFalsy()
     expect(await prisma.devProject.findMany({ select: { id: true } })).toEqual([{ id: written }])
+  })
+})
+
+const cardArgs = (projectId: string, data: Record<string, unknown> = {}) => ({
+  entity: "dev-card",
+  data: {
+    projectId,
+    title: "Notifier les alertes",
+    type: "FEATURE",
+    priority: "HAUTE",
+    ...data,
+  },
+})
+
+const createdCardSchema = z.object({ id: z.string(), card: z.string() })
+
+const hitsSchema = z.object({ results: z.array(z.object({ id: z.string(), label: z.string() })) })
+
+const listTitles = (filters: Record<string, unknown>) => listed("dev-card", "title", { filters })
+
+describe("dev-card", () => {
+  it("creates a card from its project and marks its origin", async () => {
+    const projectId = await seedDevProject()
+
+    const created = await call(
+      "dev_create",
+      cardArgs(projectId, { title: "Notifier\nles alertes" }),
+    )
+
+    const { id, card } = createdCardSchema.parse(jsonOf(created))
+    const fetched = await call("dev_fetch", { entity: "dev-card", id })
+    expect(jsonOf(fetched)).toMatchObject({
+      card,
+      title: "Notifier les alertes",
+      status: "BACKLOG",
+      origin: "CLAUDE_CODE",
+      project: { id: projectId, name: "Agent de veille" },
+    })
+  })
+
+  it("finds a card by its number before the titles that contain it", async () => {
+    const projectId = await seedDevProject()
+    const numbered = await seedDevCard({ projectId, number: 22, title: "Zéro alerte perdue" })
+    await seedDevCard({ projectId, number: 30, title: "22 alertes en attente" })
+
+    const found = await call("dev_search", { query: "22" })
+
+    const { results } = hitsSchema.parse(jsonOf(found))
+    expect(results.map(({ label }) => label)).toEqual([
+      "Zéro alerte perdue",
+      "22 alertes en attente",
+    ])
+    expect(results[0]?.id).toBe(numbered)
+    expect(textOf(found)).not.toContain("exact")
+  })
+
+  it("lists the open cards of a project by priority", async () => {
+    const projectId = await seedDevProject()
+    const otherId = await seedDevProject({ name: "Assistant de facturation" })
+    await seedDevCard({ projectId, title: "Basse", priority: "BASSE" })
+    await seedDevCard({ projectId, title: "Haute", priority: "HAUTE" })
+    await seedDevCard({ projectId, title: "Moyenne", priority: "MOYENNE" })
+    await seedDevCard({ projectId, title: "Faite", priority: "HAUTE", status: "FAIT" })
+    await seedDevCard({ projectId: otherId, title: "Ailleurs" })
+
+    const open = await listTitles({ projectId, open: true })
+
+    expect(open).toEqual(["Haute", "Moyenne", "Basse"])
+  })
+
+  it("lists cards of equal priority and date by number", async () => {
+    const projectId = await seedDevProject()
+    const updatedAt = new Date("2026-01-05T09:00:00Z")
+    await seedDevCard({ projectId, number: 30, title: "Trente", updatedAt })
+    await seedDevCard({ projectId, number: 22, title: "Vingt-deux", updatedAt })
+
+    const listed = await listTitles({ projectId })
+
+    expect(listed).toEqual(["Vingt-deux", "Trente"])
+  })
+
+  it("moves a card on the board with its status alone", async () => {
+    const projectId = await seedDevProject()
+    const id = await seedDevCard({ projectId, notes: "Notes" })
+
+    await call("dev_update", { entity: "dev-card", id, fields: { status: "PRET" } })
+
+    expect(await prisma.devCard.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: "PRET",
+      notes: "Notes",
+    })
+  })
+
+  it("refuses an origin sent by the agent", async () => {
+    const projectId = await seedDevProject()
+
+    const refused = await call("dev_create", cardArgs(projectId, { origin: "ADMIN" }))
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("origin")
+    expect(await prisma.devCard.count()).toBe(0)
+  })
+
+  it("names the card that already carries the sub-project", async () => {
+    const projectId = await seedDevProject()
+    await seedDevCard({ projectId, number: 22, subproject: "alertes/01-schema" })
+
+    const refused = await call(
+      "dev_create",
+      cardArgs(projectId, { subproject: "alertes/01-schema" }),
+    )
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("C-22")
+  })
+
+  it("deletes a card in the backlog and refuses one in review", async () => {
+    const projectId = await seedDevProject()
+    const open = await seedDevCard({ projectId, title: "Ouverte" })
+    const reviewed = await seedDevCard({ projectId, title: "En revue", status: "EN_REVUE" })
+
+    const deleted = await call("dev_delete", deleteArgs("dev-card", open, "Ouverte"))
+    const refused = await call("dev_delete", deleteArgs("dev-card", reviewed, "En revue"))
+
+    expect(deleted.isError).toBeFalsy()
+    expect(textOf(refused)).toContain("only the owner deletes it")
+    expect(await prisma.devCard.findMany({ select: { id: true } })).toEqual([{ id: reviewed }])
+  })
+
+  it("refuses to delete a project that has cards, with their count", async () => {
+    const projectId = await seedDevProject()
+    await seedDevCard({ projectId, status: "FAIT" })
+
+    const refused = await call(
+      "dev_delete",
+      deleteArgs("dev-project", projectId, "Agent de veille"),
+    )
+
+    expect(textOf(refused)).toContain("This project has 1 card")
+    expect(await prisma.devProject.count()).toBe(1)
   })
 })
 

@@ -182,10 +182,20 @@ export async function updateDevProject(
   )
 }
 
-// Les liens partent en cascade, les projets publics restent.
-export async function deleteDevProject(
+export type DevProjectDeleteError = NotFound | { code: "has_cards"; count: number }
+
+// Les liens partent en cascade, les projets publics restent. Le verrou range la suppression et la création d'une carte dans un ordre.
+export function deleteDevProject(
   id: DevProjectId,
-): Promise<DomainResult<DevProjectWritten, NotFound>> {
-  const { count } = await prisma.devProject.deleteMany({ where: { id } })
-  return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+): Promise<DomainResult<DevProjectWritten, DevProjectDeleteError>> {
+  return prisma.$transaction(
+    async (tx): Promise<DomainResult<DevProjectWritten, DevProjectDeleteError>> => {
+      await lockRow(tx, "DevProject", id)
+      const cards = await tx.devCard.count({ where: { projectId: id } })
+      if (cards > 0) return fail({ code: "has_cards", count: cards })
+
+      const { count } = await tx.devProject.deleteMany({ where: { id } })
+      return count === 0 ? fail({ code: "not_found" }) : ok({ id })
+    },
+  )
 }

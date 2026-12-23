@@ -29,9 +29,10 @@ import {
   findDevProjectsForAdmin,
   type DevProjectRow,
 } from "@/server/queries/dev-projects"
+import { countDevCards } from "@/server/queries/dev-cards"
 
 import { details, detailsErrorMessage } from "../../crm/fields"
-import { devProjectRefusal } from "../delete-refusals"
+import { devProjectRefusal, hasCardsRefusal } from "../delete-refusals"
 
 const entityField = z
   .literal("dev-project")
@@ -174,7 +175,7 @@ export const devProjectEntity = defineEntity({
   entity: "dev-project",
   docs: {
     search:
-      '"repository · status" for a dev-project (found by name or repository). A dev-project is the private development project of the owner: its public case study is another record, found with portfolio_search.',
+      '"repository · status" for a dev-project (found by name or repository). A dev-project is the private development project of the owner: its public case study is another record, found with portfolio_search. Pass entities ["dev-project"] to look for a project alone, so that cards do not crowd it out.',
     fetch:
       "For a dev-project: name, description, status, repository, its journal (details, markdown) and its public portfolio projects (id, title, publication status).",
     queryRow:
@@ -186,7 +187,7 @@ export const devProjectEntity = defineEntity({
     update:
       "For a dev-project, detailsSection fills one section of its journal (Technique, Ressenti or Pitch), and publicProjectIds replaces the whole list of public projects.",
     delete:
-      "A dev-project is named by its name, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay.",
+      "A dev-project is named by its name, refused while it has cards, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -252,10 +253,18 @@ export const devProjectEntity = defineEntity({
       id,
       label,
       current: async () => {
-        const project = await findDevProjectForAdmin(id)
-        return project && { label: project.name, refusal: devProjectRefusal(project.journal) }
+        const [project, cardCount] = await Promise.all([
+          findDevProjectForAdmin(id),
+          countDevCards(id),
+        ])
+        if (!project) return null
+        return {
+          label: project.name,
+          refusal: devProjectRefusal({ journal: project.journal, cardCount }),
+        }
       },
       run: () => deleteDevProject(id),
+      errorMessage: ({ count }) => hasCardsRefusal(count),
       ctx,
       texts: WRITES.delete,
       invalidate: revalidateAdminPages,

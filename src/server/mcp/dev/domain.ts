@@ -5,7 +5,7 @@ import { docsOf, type McpDomainConfig } from "@/server/mcp/domain-tools"
 
 import { DEV_ENTITIES, DEV_ENTITY_BY_NAME, type DevEntity } from "./registry"
 
-const SEARCH_DESCRIPTION = `Find a development project by an approximate name or repository, case and accents ignored. Call this first: dev_fetch, dev_update and dev_delete need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint is ${docsOf(DEV_ENTITIES, ({ search }) => search).join(" ")}`
+const SEARCH_DESCRIPTION = `Find a development project or a card of its Kanban, case and accents ignored: a project by an approximate name or repository, a card by its title or number. Call this first: dev_fetch, dev_update and dev_delete need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint is ${docsOf(DEV_ENTITIES, ({ search }) => search).join(" ")}`
 
 const FETCH_DESCRIPTION = `Fetch one record of the development tracking by id. ${docsOf(DEV_ENTITIES, ({ fetch }) => fetch).join(" ")} Call dev_search first to get the id. Returns an error naming the id if nothing matches.`
 
@@ -26,7 +26,7 @@ export const devDomain: McpDomainConfig<DevEntity> = {
     readFailure:
       "The development tracking could not be read because of an internal error. Call the tool again once; if it fails again, stop and report the error.",
     queryOrderDescription: "Sort direction. Defaults to asc, the order of the admin.",
-    search: { title: "Search development projects by name", description: SEARCH_DESCRIPTION },
+    search: { title: "Search development projects and cards", description: SEARCH_DESCRIPTION },
     fetch: { title: "Fetch a development tracking record", description: FETCH_DESCRIPTION },
     query: { title: "List development tracking records", description: QUERY_DESCRIPTION },
     create: { title: "Create a development tracking record", description: CREATE_DESCRIPTION },

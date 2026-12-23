@@ -11,6 +11,8 @@ export interface SearchHit<E extends string = string> {
   id: string
   label: string
   hint: string
+  // Autres écritures qui désignent la fiche (numéro), comparées en entier pour le classement, absentes de la réponse
+  exact?: readonly string[]
   // Personne opposée à la prospection : l'agent sait qu'il ne doit pas la recréer
   optedOut?: true
 }

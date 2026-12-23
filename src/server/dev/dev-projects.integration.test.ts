@@ -11,6 +11,7 @@ import {
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedDevCard,
   seedDevProject,
   seedPublicProjects,
   storedRecordVersion,
@@ -239,5 +240,15 @@ describe("deleteDevProject", () => {
     expect([linked, unlinked, deleted]).toEqual(Array(3).fill({ ok: true, value: { id } }))
     expect(await prisma.devProject.count()).toBe(0)
     expect(await publicRows()).toEqual(before)
+  })
+
+  it("refuses to delete a project that has a card, even done", async () => {
+    const id = await seedDevProject()
+    await seedDevCard({ projectId: id, status: "FAIT" })
+
+    const result = await deleteDevProject(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_cards", count: 1 } })
+    expect(await storedProject(id)).toBeDefined()
   })
 })

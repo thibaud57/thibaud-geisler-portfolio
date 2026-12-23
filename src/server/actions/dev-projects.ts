@@ -6,7 +6,6 @@ import type { z } from "zod"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { assertNever } from "@/lib/assert-never"
-import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { devProjectIdSchema, type DevProjectId } from "@/lib/ids"
 import type { StaleError } from "@/lib/record-version"
@@ -21,9 +20,10 @@ import {
   createDevProject,
   deleteDevProject,
   updateDevProject,
+  type DevProjectDeleteError,
   type DevProjectWriteError,
 } from "@/server/dev/dev-projects"
-import type { DomainResult, NotFound } from "@/server/result"
+import type { DomainResult } from "@/server/result"
 
 import { withFormVersion } from "./_support/record-version"
 import {
@@ -35,7 +35,11 @@ import {
   saveEntity,
   type ActionEvents,
 } from "./_support/shared"
-import type { DevProjectFormMessage, DevProjectFormState } from "./dev-projects.types"
+import type {
+  DevProjectDeleteState,
+  DevProjectFormMessage,
+  DevProjectFormState,
+} from "./dev-projects.types"
 
 type DevProjectError = DevProjectWriteError | DetailsSectionError | StaleError
 
@@ -154,11 +158,12 @@ export async function updateDevProjectAction(
   )
 }
 
-export async function deleteDevProjectAction(rawId: string): Promise<DeleteState> {
+export async function deleteDevProjectAction(rawId: string): Promise<DevProjectDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<DeleteState, DevProjectId, NotFound>({
+  return deleteEntity<DevProjectDeleteState, DevProjectId, DevProjectDeleteError>({
     ...deleteResult(revalidateAdminPages),
+    refuse: ({ code }) => ({ ok: false, message: code }),
     actionName: "deleteDevProject",
     events: { success: "dev_project:deleted", failure: "dev_project:delete_failed" },
     rawId,

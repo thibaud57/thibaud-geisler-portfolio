@@ -42,7 +42,7 @@ const DOMAINS: Record<
     registerTools: domainToolsOf(missionsDomain),
   },
   dev: {
-    instructions: `Development tracking of this app (the private development projects of the owner, not their public case studies), entities: ${DEV_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a development project or its journal.${deleteInstructions("dev", devDomain)}${uploadInstructions("dev")}`,
+    instructions: `Development tracking of this app (the private development projects of the owner, not their public case studies), entities: ${DEV_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a development project, its journal or a card of its Kanban.${deleteInstructions("dev", devDomain)}${uploadInstructions("dev")}`,
     registerTools: domainToolsOf(devDomain),
   },
 }

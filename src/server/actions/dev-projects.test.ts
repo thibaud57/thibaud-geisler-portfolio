@@ -194,3 +194,14 @@ describe("writes", () => {
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 })
+
+describe("deleteDevProjectAction", () => {
+  it("reports a project that has cards", async () => {
+    vi.mocked(deleteDevProject).mockResolvedValueOnce(fail({ code: "has_cards", count: 2 }))
+
+    const state = await deleteDevProjectAction("d1")
+
+    expect(state).toEqual({ ok: false, message: "has_cards" })
+    expect(revalidatePath).not.toHaveBeenCalled()
+  })
+})

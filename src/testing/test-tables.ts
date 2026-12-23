@@ -37,6 +37,7 @@ const TABLE_SCHEMAS = {
   EngagementNote: "freelance",
   DevProject: "dev_tracking",
   DevProjectPublicProject: "dev_tracking",
+  DevCard: "dev_tracking",
   session: "auth",
   account: "auth",
   verification: "auth",
