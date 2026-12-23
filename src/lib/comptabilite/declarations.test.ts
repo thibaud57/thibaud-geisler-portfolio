@@ -111,11 +111,9 @@ describe("vatPeriodLabel", () => {
 
 describe("vatPeriodTitle", () => {
   it("names an instalment by its month alone, its kind being written below", () => {
-    const title = vatPeriodTitle({
-      kind: "ACOMPTE_3514",
-      periodStart: new Date("2026-12-01"),
-      periodEnd: new Date("2026-12-31"),
-    })
+    const period = depositOf("2026-12-01", "2026-12-31")
+
+    const title = vatPeriodTitle(period)
 
     expect(title).toBe("Décembre 2026")
   })

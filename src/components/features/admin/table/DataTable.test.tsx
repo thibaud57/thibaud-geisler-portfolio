@@ -42,6 +42,7 @@ const SECTIONS: Sections<Line> = {
   key: (line) => line.client,
   label: (key) => key,
   compare: (a, b) => a.localeCompare(b, "fr"),
+  column: "client",
   meta: (lines) => `${lines.length} lignes`,
   pinned: (line) => line.draft === true,
 }
@@ -127,14 +128,14 @@ describe("DataTable", () => {
         {...BASE_PROPS}
         columns={[...COLUMNS, clientColumn]}
         rows={buildLines()}
-        sections={{ ...SECTIONS, column: "client" }}
+        sections={SECTIONS}
       />,
     )
 
     await user.click(screen.getByRole("button", { name: "Client" }))
     await user.click(screen.getByRole("button", { name: "Client" }))
 
-    expect(bodyRowTexts().filter((text) => text?.includes("lignes"))).toEqual([
+    expect(bodyRowTexts().filter((text) => text.includes("lignes"))).toEqual([
       "Globex- 1 lignes",
       "Acme- 3 lignes",
     ])

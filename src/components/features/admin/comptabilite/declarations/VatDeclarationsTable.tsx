@@ -7,6 +7,7 @@ import { Landmark } from "lucide-react"
 import { ClearDeclarationDialog } from "@/components/features/admin/comptabilite/declarations/ClearDeclarationDialog"
 import { declarationFacets } from "@/components/features/admin/comptabilite/declarations/declaration-columns"
 import { buildVatDetail } from "@/components/features/admin/comptabilite/declarations/declaration-detail"
+import type { DeclarationColumnKey } from "@/components/features/admin/comptabilite/declarations/declaration-table-widths"
 import {
   vatColumns,
   vatTypeFacet,
@@ -35,7 +36,10 @@ import type { CompanyId } from "@/lib/ids"
 import { clearVatDeclarationAction } from "@/server/actions/declarations"
 import type { VatDeclarationsData } from "@/server/queries/comptabilite"
 
-const SECTIONS: Sections<VatRow> = { ...yearSections(vatYear), meta: vatGroupMeta }
+const SECTIONS: Sections<VatRow, DeclarationColumnKey> = {
+  ...yearSections(vatYear),
+  meta: vatGroupMeta,
+}
 
 function footer(rows: readonly VatRow[]) {
   const totals = vatTotals(rows)

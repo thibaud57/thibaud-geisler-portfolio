@@ -120,7 +120,7 @@ export interface InvoiceSections {
   readonly key: (row: InvoiceTableRow) => string
   readonly label: (key: string) => string
   readonly compare: (a: string, b: string) => number
-  readonly column: string
+  readonly column: "mission" | "year"
 }
 
 // L'entreprise principale est le client, à défaut le cocontractant, intermédiaire quand il en diffère.
