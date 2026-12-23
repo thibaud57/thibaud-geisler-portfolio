@@ -2,6 +2,7 @@ import "server-only"
 import { ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3"
 
 import { nameOfAssetKey, type AssetTile } from "@/lib/assets"
+import { vatDeclarationName } from "@/lib/comptabilite/declarations"
 import { formatMonthYear } from "@/lib/date-time"
 import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
 import { missionClientOf } from "@/lib/missions/missions"
@@ -87,7 +88,15 @@ export interface AssetReferences {
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies, contractDocuments, activityReportDocuments] = await Promise.all([
+  const [
+    projects,
+    companies,
+    contractDocuments,
+    activityReportDocuments,
+    invoices,
+    urssafDeclarations,
+    vatDeclarations,
+  ] = await Promise.all([
     prisma.project.findMany({
       select: {
         titleFr: true,
@@ -118,7 +127,40 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
         },
       },
     }),
+    prisma.invoice.findMany({
+      where: { fileKey: { not: null } },
+      select: {
+        fileKey: true,
+        fileName: true,
+        number: true,
+        opportunity: {
+          select: {
+            client: { select: { name: true } },
+            intermediary: { select: { name: true } },
+          },
+        },
+      },
+    }),
+    prisma.urssafDeclaration.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, month: true },
+    }),
+    prisma.vatDeclaration.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, kind: true, periodStart: true },
+    }),
   ])
+  const declarations = [
+    ...urssafDeclarations.map(({ month, ...file }) => ({
+      ...file,
+      usage: `Déclaration URSSAF ${formatMonthYear(month)}`,
+    })),
+    ...vatDeclarations.map((declaration) => ({
+      fileKey: declaration.fileKey,
+      fileName: declaration.fileName,
+      usage: vatDeclarationName(declaration),
+    })),
+  ]
   return {
     projects,
     companies,
@@ -144,6 +186,25 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
           { name: fileName, usage: client ? `${month} · ${client.name}` : month },
         ] as const
       }),
+      ...invoices.flatMap(({ fileKey, fileName, number, opportunity }) => {
+        if (fileKey === null) return []
+        const client = missionClientOf(opportunity)
+        const label = `Facture ${number}`
+        return [
+          [
+            fileKey,
+            {
+              name: fileName ?? nameOfAssetKey(fileKey),
+              usage: client ? `${label} · ${client.name}` : label,
+            },
+          ] as const,
+        ]
+      }),
+      ...declarations.flatMap(({ fileKey, fileName, usage }) =>
+        fileKey === null
+          ? []
+          : [[fileKey, { name: fileName ?? nameOfAssetKey(fileKey), usage }] as const],
+      ),
     ]),
   }
 }

@@ -16,7 +16,7 @@ import { FormField } from "@/components/ui/form-field"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { toMonthValue } from "@/lib/crm/opportunities"
-import { dateOnlyToLocal, formatMonthYear, zonedToday } from "@/lib/date-time"
+import { dateOnlyToLocal, ofMonthYear, zonedToday } from "@/lib/date-time"
 import type { ActivityReportId, MissionPhaseId, OpportunityId, PersonId } from "@/lib/ids"
 import {
   ACTIVITY_REPORT_TEMPLATE,
@@ -149,7 +149,7 @@ function ActivityReportForm({
 
   return (
     <FormDialogForm
-      title={report ? `Modifier le CRA de ${formatMonthYear(report.month)}` : "Nouveau CRA"}
+      title={report ? `Modifier le CRA ${ofMonthYear(report.month)}` : "Nouveau CRA"}
       description={
         report ? "Modifier les informations de ce CRA." : `Créer le CRA du mois pour ${clientName}.`
       }

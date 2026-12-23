@@ -33,6 +33,7 @@ export type ActivityReportError =
   | { code: "not_found" }
   | { code: "opportunity_not_accepted" }
   | { code: "month_taken" }
+  | { code: "month_invoiced" }
   | { code: "phase_not_in_mission" }
   | { code: "phase_outside_month" }
   | { code: "recipient_not_candidate" }
@@ -160,6 +161,17 @@ async function phaseRefusal(
   return coversMonth(phase, month) ? null : { code: "phase_outside_month" }
 }
 
+// La facture suit son CRA par la mission et le mois : le déplacer le rendrait « À établir » une seconde fois.
+async function leavesInvoicedMonth(
+  tx: Prisma.TransactionClient,
+  opportunityId: OpportunityId,
+  stored: Date,
+  month: Date | undefined,
+): Promise<boolean> {
+  if (month === undefined || month.getTime() === stored.getTime()) return false
+  return (await tx.invoice.count({ where: { opportunityId, month: stored } })) > 0
+}
+
 export async function createActivityReport(
   opportunityId: OpportunityId,
   input: ActivityReportInput,
@@ -219,6 +231,10 @@ export async function updateActivityReport(
         const version = checkRowVersion(stored, expectedVersion)
         if (!version.ok) return version
         if (!stored) return fail({ code: "not_found" })
+
+        if (await leavesInvoicedMonth(tx, opportunityId, stored.month, patch.month)) {
+          return fail({ code: "month_invoiced" })
+        }
 
         // Le patch est déjà parsé : seule la règle de la phase fusionnée se revérifie, quand le mois ou la phase change.
         if (patch.month !== undefined || patch.phaseId !== undefined) {

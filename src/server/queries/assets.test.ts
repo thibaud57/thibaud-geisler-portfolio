@@ -13,12 +13,21 @@ vi.mock("@/lib/prisma", () => ({
     company: { findMany: vi.fn(() => []) },
     contractDocument: { findMany: vi.fn(() => []) },
     activityReportDocument: { findMany: vi.fn(() => []) },
+    invoice: { findMany: vi.fn(() => []) },
+    urssafDeclaration: { findMany: vi.fn(() => []) },
+    vatDeclaration: { findMany: vi.fn(() => []) },
   },
 }))
 
 import { prisma } from "@/lib/prisma"
 import { r2 } from "@/lib/r2"
-import { activityReportDocumentRow, contractDocumentRow } from "@/testing/assets"
+import {
+  activityReportDocumentRow,
+  contractDocumentRow,
+  invoiceRow,
+  urssafDeclarationRow,
+  vatDeclarationRow,
+} from "@/testing/assets"
 
 import { listAssets, loadAssetReferences, matchAssetUsage, toAssetTiles } from "./assets"
 
@@ -50,25 +59,62 @@ describe("matchAssetUsage", () => {
     vi.mocked(prisma.company.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([] as never)
     vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([] as never)
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([] as never)
   })
 
-  it("names the record that holds a mission document", async () => {
+  it("names the record that holds a mission document or an invoice", async () => {
     vi.mocked(prisma.contractDocument.findMany).mockResolvedValue([
       contractDocumentRow("freelance/missions/pieces/a.pdf"),
     ] as never)
     vi.mocked(prisma.activityReportDocument.findMany).mockResolvedValue([
       activityReportDocumentRow("freelance/missions/cra/r1/b.png"),
     ] as never)
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([
+      invoiceRow("freelance/comptabilite/factures/d.pdf"),
+    ] as never)
 
     const usage = matchAssetUsage(await loadAssetReferences(), [
       "freelance/missions/pieces/a.pdf",
       "freelance/missions/cra/r1/b.png",
+      "freelance/comptabilite/factures/d.pdf",
       "freelance/missions/pieces/free.pdf",
     ])
 
     expect(usage.get("freelance/missions/pieces/a.pdf")).toEqual(["Contrat · Acme"])
     expect(usage.get("freelance/missions/cra/r1/b.png")).toEqual(["CRA janvier 2027 · Acme"])
+    expect(usage.get("freelance/comptabilite/factures/d.pdf")).toEqual(["Facture F202701-1 · Acme"])
     expect(usage.get("freelance/missions/pieces/free.pdf")).toEqual([])
+  })
+
+  it("names the declaration that holds a file by its period", async () => {
+    const key = (name: string) => `freelance/comptabilite/declarations/${name}.pdf`
+    vi.mocked(prisma.urssafDeclaration.findMany).mockResolvedValue([
+      urssafDeclarationRow(key("urssaf")),
+    ] as never)
+    vi.mocked(prisma.vatDeclaration.findMany).mockResolvedValue([
+      vatDeclarationRow(key("ca3")),
+      vatDeclarationRow(key("t2"), {
+        kind: "CA3_TRIMESTRIELLE",
+        periodStart: new Date("2027-04-01"),
+      }),
+      vatDeclarationRow(key("ca12"), { kind: "CA12", periodStart: new Date("2027-01-01") }),
+      vatDeclarationRow(key("deposit"), {
+        kind: "ACOMPTE_3514",
+        periodStart: new Date("2027-07-01"),
+      }),
+    ] as never)
+    const keys = ["urssaf", "ca3", "t2", "ca12", "deposit"].map(key)
+
+    const references = await loadAssetReferences()
+
+    expect([...matchAssetUsage(references, keys).values()]).toEqual([
+      ["Déclaration URSSAF février 2027"],
+      ["Déclaration de TVA janvier 2027"],
+      ["Déclaration de TVA T2 2027"],
+      ["Déclaration de TVA 2027"],
+      ["Acompte de TVA juillet 2027"],
+    ])
+    expect(references.recordFiles.get(key("urssaf"))?.name).toBe("attestation.pdf")
   })
 
   it("resolves a key cited in a project's case study markdown to that project's title", async () => {

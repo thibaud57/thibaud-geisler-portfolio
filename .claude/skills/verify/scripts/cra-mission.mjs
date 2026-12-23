@@ -274,17 +274,10 @@ await play(
       report.check(text.includes("Envoyé le"), "le détail du CRA envoyé dit « Envoyé le … »", text.slice(0, 120))
     }],
     ["total facturé", async (report) => {
-      const setSent = (value) => sql(`update freelance."ActivityReport" set "sentAt" = ${value} where id = '${state.id}'`)
-      const rateFact = async () => {
-        await screens.goto(`/admin/missions/${ids.client}`)
-        await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
-        return (await factTexts(page)).find((text) => text.startsWith("TJM")) ?? ""
-      }
-      const sent = await rateFact()
-      report.check(/7\s200\s€ facturés/.test(sent), "la carte TJM totalise le facturé d'un CRA envoyé : 12 jours au TJM de la phase", sent)
-      setSent("null")
-      const draft = await rateFact()
-      report.check(!draft.includes("facturés"), "un CRA en brouillon ne compte pas dans le facturé", draft)
+      await screens.goto(`/admin/missions/${ids.client}`)
+      await page.getByRole("heading", { level: 1, name: names.client }).waitFor()
+      const rate = (await factTexts(page)).find((text) => text.startsWith("TJM")) ?? ""
+      report.check(rate !== "" && !rate.includes("facturés"), "un CRA envoyé sans facture ne compte pas dans le facturé de la carte TJM", rate)
     }],
     ["suppression", async (report) => {
       await openReports()

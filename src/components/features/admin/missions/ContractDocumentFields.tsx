@@ -101,7 +101,8 @@ export function ContractDocumentFields({
         <FileDropZone
           id={`${idPrefix}-file`}
           accept={FILE_ACCEPT}
-          hint={currentFileName ? `Fichier actuel : ${currentFileName} · ${FILE_HINT}` : FILE_HINT}
+          hint={FILE_HINT}
+          currentFileName={currentFileName}
           file={file}
           onSelect={onFileSelect}
           errors={errors.file}

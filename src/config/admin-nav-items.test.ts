@@ -1,11 +1,45 @@
 import { describe, expect, it } from "vitest"
 
-import { ADMIN_NAV_GROUPS, MISSION_NAV_LABEL, missionNavItems } from "@/config/admin-nav-items"
+import {
+  ADMIN_NAV_GROUPS,
+  entryHref,
+  MISSION_NAV_LABEL,
+  missionNavItems,
+} from "@/config/admin-nav-items"
+import { BillingIcon } from "@/lib/icons"
 import { companyIdSchema } from "@/lib/ids"
 
 const ACME_ID = companyIdSchema.parse("0193c0de-0000-7000-8000-000000000001")
 
 describe("ADMIN_NAV_GROUPS", () => {
+  it("opens billing on active clients and lists the journal last", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+
+    const billing = items.find((item) => item.label === "Facturation")
+
+    expect(billing?.icon).toBe(BillingIcon)
+    expect(billing?.subItems?.map((item) => item.label)).toEqual([
+      "Clients actifs",
+      "Année",
+      "En attente",
+      "Journal",
+    ])
+    expect(billing?.href && entryHref({ ...billing, href: billing.href })).toBe(
+      "/admin/facturation/clients-actifs",
+    )
+  })
+
+  it("opens declarations on URSSAF then lists VAT", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+
+    const declarations = items.find((item) => item.label === "Déclarations")
+
+    expect(declarations?.subItems?.map((item) => item.label)).toEqual(["URSSAF", "TVA"])
+    expect(declarations?.href && entryHref({ ...declarations, href: declarations.href })).toBe(
+      "/admin/declarations/urssaf",
+    )
+  })
+
   it("ends the mission group with the Historique entry", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => "missionClients" in candidate)
 

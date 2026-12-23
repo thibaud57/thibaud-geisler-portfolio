@@ -68,6 +68,8 @@ function collectValues(formData: FormData): CompanyFormState["values"] {
     legalEntityCountry: optionalStringField(formData, "legalEntityCountry"),
     legalEntityVatLiableSince: optionalStringField(formData, "legalEntityVatLiableSince"),
     legalEntityVatRegime: optionalStringField(formData, "legalEntityVatRegime"),
+    legalEntityVatRegimeSince: optionalStringField(formData, "legalEntityVatRegimeSince"),
+    legalEntityVatReturnFrequency: optionalStringField(formData, "legalEntityVatReturnFrequency"),
   }
 }
 
@@ -230,6 +232,7 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
         projects: error.projects,
         contractDocuments: error.contractDocuments,
         phases: error.phases,
+        invoices: error.invoices,
       }
     default:
       return assertNever(error)

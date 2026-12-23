@@ -16,7 +16,7 @@ interface Props {
   phaseLabel: string | null
   period: StackedLines
   dailyRate: number | null
-  // Total facturé à ce jour, `null` tant qu'aucun CRA n'est envoyé.
+  // Somme HT des factures de la mission, `null` sans facture.
   billed: number | null
   daysPerWeek: number | null
   workMode: WorkMode | null

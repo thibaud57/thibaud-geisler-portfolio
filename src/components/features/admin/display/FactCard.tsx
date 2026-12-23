@@ -4,18 +4,34 @@ import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { Card, CardContent } from "@/components/ui/card"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { weeklyRhythmLines } from "@/lib/crm/opportunities"
+import type { IconComponent } from "@/lib/icons"
 import { LABEL_CLASS } from "@/lib/typography"
+import { cn } from "@/lib/utils"
 import type { WorkMode } from "@/generated/prisma/client"
 
 export function FactGrid({ children }: { children: ReactNode }) {
   return <div className="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">{children}</div>
 }
 
-export function FactCard({ label, children }: { label: string; children: ReactNode }) {
+interface FactCardProps {
+  label: string
+  // Glyphe déjà teinté par l'appelant (`tintedIcon`).
+  icon?: IconComponent
+  children: ReactNode
+}
+
+export function FactCard({ label, icon: Icon, children }: FactCardProps) {
   return (
     <Card size="sm">
       <CardContent className="flex flex-col gap-0.5">
-        <span className={LABEL_CLASS}>{label}</span>
+        <span className={cn(LABEL_CLASS, Icon && "flex items-center gap-1.5")}>
+          {Icon ? (
+            <span aria-hidden className="shrink-0">
+              <Icon size={16} />
+            </span>
+          ) : null}
+          {label}
+        </span>
         {children}
       </CardContent>
     </Card>

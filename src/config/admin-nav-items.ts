@@ -15,7 +15,6 @@ import {
   ImageIcon,
   Landmark,
   MessageCircle,
-  ReceiptText,
   Search,
   Send,
   ShieldCheck,
@@ -26,7 +25,12 @@ import {
 } from "lucide-react"
 
 import {
+  ADMIN_BILLING_PATH,
+  ADMIN_BILLING_VIEW_PATHS,
   ADMIN_CONTACTS_PATH,
+  ADMIN_DECLARATIONS_PATH,
+  ADMIN_DECLARATIONS_URSSAF_PATH,
+  ADMIN_DECLARATIONS_VAT_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
@@ -35,7 +39,7 @@ import {
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { LinkedinIcon } from "@/lib/icons"
+import { BillingIcon, LinkedinIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
@@ -180,8 +184,26 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: "Comptabilité",
     items: [
-      { label: "Facturation", icon: ReceiptText },
-      { label: "Déclarations", icon: Landmark },
+      {
+        label: "Facturation",
+        icon: BillingIcon,
+        href: ADMIN_BILLING_PATH,
+        subItems: [
+          { label: "Clients actifs", href: ADMIN_BILLING_VIEW_PATHS["clients-actifs"] },
+          { label: "Année", href: ADMIN_BILLING_VIEW_PATHS.annee },
+          { label: "En attente", href: ADMIN_BILLING_VIEW_PATHS["en-attente"] },
+          { label: "Journal", href: ADMIN_BILLING_VIEW_PATHS.all },
+        ],
+      },
+      {
+        label: "Déclarations",
+        icon: Landmark,
+        href: ADMIN_DECLARATIONS_PATH,
+        subItems: [
+          { label: "URSSAF", href: ADMIN_DECLARATIONS_URSSAF_PATH },
+          { label: "TVA", href: ADMIN_DECLARATIONS_VAT_PATH },
+        ],
+      },
     ],
   },
   {

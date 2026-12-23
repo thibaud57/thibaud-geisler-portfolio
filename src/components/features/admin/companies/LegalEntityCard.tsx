@@ -13,7 +13,13 @@ import { CommandGroup, CommandItem } from "@/components/ui/command"
 import { FormField } from "@/components/ui/form-field"
 import { Separator } from "@/components/ui/separator"
 
-import type { Address, LegalEntity, LegalForm, Publisher } from "@/generated/prisma/client"
+import type {
+  Address,
+  LegalEntity,
+  LegalForm,
+  Publisher,
+  VatRegime,
+} from "@/generated/prisma/client"
 import { COMPANY_SECTION_TITLES } from "@/lib/crm/companies"
 import {
   CAPITAL_CURRENCIES,
@@ -27,6 +33,8 @@ import {
   REGISTERED_OFFICE_COUNTRIES,
   VAT_REGIME_LABELS,
   VAT_REGIMES,
+  VAT_RETURN_FREQUENCIES,
+  VAT_RETURN_FREQUENCY_LABELS,
 } from "@/lib/crm/legal-entities"
 import { isOneOf } from "@/lib/is-one-of"
 import { recordFromKeys } from "@/lib/record-from-keys"
@@ -54,6 +62,12 @@ export function LegalEntityCard({ formId, errors, legalEntity, action }: Props) 
   const [country, setCountry] = useState<string | null>(legalEntity?.address?.country ?? null)
   const [vatLiableSince, setVatLiableSince] = useState<Date | undefined>(
     legalEntity?.publisher?.vatLiableSince ?? undefined,
+  )
+  const [vatRegime, setVatRegime] = useState<VatRegime | null>(
+    legalEntity?.publisher?.vatRegime ?? null,
+  )
+  const [vatRegimeSince, setVatRegimeSince] = useState<Date | undefined>(
+    legalEntity?.publisher?.vatRegimeSince ?? undefined,
   )
   const hasStoredMore =
     legalEntity !== null &&
@@ -290,10 +304,33 @@ export function LegalEntityCard({ formId, errors, legalEntity, action }: Props) 
               label={LABELS.vatRegime}
               options={VAT_REGIMES}
               labels={VAT_REGIME_LABELS}
-              defaultValue={legalEntity.publisher.vatRegime}
+              value={vatRegime}
+              onValueChange={setVatRegime}
               errors={errors.legalEntityVatRegime}
               noneLabel={NONE_LABEL}
             />
+
+            <OptionalDateField
+              id={field("legalEntityVatRegimeSince")}
+              name="legalEntityVatRegimeSince"
+              label={LABELS.vatRegimeSince}
+              value={vatRegimeSince}
+              onChange={setVatRegimeSince}
+              errors={errors.legalEntityVatRegimeSince}
+            />
+
+            {vatRegime === "REEL_NORMAL" && (
+              <SelectField
+                id={field("legalEntityVatReturnFrequency")}
+                name="legalEntityVatReturnFrequency"
+                label={LABELS.vatReturnFrequency}
+                options={VAT_RETURN_FREQUENCIES}
+                labels={VAT_RETURN_FREQUENCY_LABELS}
+                placeholder="Choisir"
+                defaultValue={legalEntity.publisher.vatReturnFrequency}
+                errors={errors.legalEntityVatReturnFrequency}
+              />
+            )}
           </div>
         </>
       ) : null}

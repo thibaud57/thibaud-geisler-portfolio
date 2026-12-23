@@ -17,6 +17,9 @@ vi.mock("@/lib/prisma", () => ({
     company: { findMany: vi.fn(() => []) },
     contractDocument: { findMany: vi.fn(() => []) },
     activityReportDocument: { findMany: vi.fn(() => []) },
+    invoice: { findMany: vi.fn(() => []) },
+    urssafDeclaration: { findMany: vi.fn(() => []) },
+    vatDeclaration: { findMany: vi.fn(() => []) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
@@ -24,7 +27,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
 
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { activityReportDocumentRow, contractDocumentRow } from "@/testing/assets"
+import {
+  activityReportDocumentRow,
+  contractDocumentRow,
+  invoiceRow,
+  urssafDeclarationRow,
+} from "@/testing/assets"
 import { pdfBytes, svgBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import { imageOf } from "@/testing/upload"
@@ -406,6 +414,36 @@ describe("deleteAsset", () => {
     const state = await deleteAsset(key)
 
     expect(state).toEqual(objectMatch({ ok: false, message: "asset_in_use" }))
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("refuses deleting a key referenced by an invoice", async () => {
+    const key = "freelance/comptabilite/factures/0192f3a0-dddd-7000-8000-000000000004.pdf"
+    vi.mocked(prisma.invoice.findMany).mockResolvedValue([invoiceRow(key)] as never)
+
+    const state = await deleteAsset(key)
+
+    expect(state).toEqual(
+      objectMatch({ ok: false, message: "asset_in_use", usedBy: ["Facture F202701-1 · Acme"] }),
+    )
+    expect(adminR2.send).not.toHaveBeenCalled()
+  })
+
+  it("refuses deleting a key referenced by a declaration", async () => {
+    const key = "freelance/comptabilite/declarations/0192f3a0-eeee-7000-8000-000000000005.pdf"
+    vi.mocked(prisma.urssafDeclaration.findMany).mockResolvedValue([
+      urssafDeclarationRow(key),
+    ] as never)
+
+    const state = await deleteAsset(key)
+
+    expect(state).toEqual(
+      objectMatch({
+        ok: false,
+        message: "asset_in_use",
+        usedBy: ["Déclaration URSSAF février 2027"],
+      }),
+    )
     expect(adminR2.send).not.toHaveBeenCalled()
   })
 

@@ -14,7 +14,10 @@ export function DeletePhaseDialog({ phase }: Props) {
       name={phase.label}
       description="Une phase terminée se garde : c'est l'historique du contrat. Sa pièce reste chez le cocontractant."
       successMessage="Phase supprimée"
-      denials={{ has_activity_reports: "Des CRA sont rattachés à cette phase." }}
+      denials={{
+        has_activity_reports: "Des CRA sont rattachés à cette phase.",
+        has_invoices: "Des factures sont rattachées à cette phase.",
+      }}
       onDelete={() => deleteMissionPhaseAction(phase.id)}
     />
   )

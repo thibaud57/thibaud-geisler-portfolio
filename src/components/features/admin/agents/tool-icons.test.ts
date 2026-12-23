@@ -1,5 +1,7 @@
 import { Briefcase, Building2, FolderKanban, Globe, Search, Wrench } from "lucide-react"
 
+import { BillingIcon } from "@/lib/icons"
+
 import { toolIcon } from "./tool-icons"
 
 describe("toolIcon", () => {
@@ -14,6 +16,7 @@ describe("toolIcon", () => {
     ["mcp__missions__missions_fetch", Briefcase],
     ["mcp__missions__missions_search", Search],
     ["mcp__missions__missions_delete", Briefcase],
+    ["mcp__comptabilite__comptabilite_fetch", BillingIcon],
     ["mcp__foo__foo_create", Wrench],
     ["WebFetch", Globe],
     ["SomeNewTool", Wrench],

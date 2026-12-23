@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import { isoDayToDate } from "@/lib/date-time"
 
 import {
-  billedAmount,
   consumedDays,
   coversMonth,
   periodsOverlap,
@@ -110,29 +109,5 @@ describe("phasesSpan", () => {
 
   it("has no span without phase", () => {
     expect(phasesSpan([])).toBeNull()
-  })
-})
-
-describe("billedAmount", () => {
-  const SENT = isoDayToDate("2026-02-02")
-  const PHASES = [
-    { id: "phase-1", dailyRate: 600 },
-    { id: "phase-2", dailyRate: 650 },
-  ]
-
-  it("adds the days of the sent reports at the daily rate of their phase, drafts left out", () => {
-    const billed = billedAmount(PHASES, [
-      { phaseId: "phase-1", workedDays: 19.5, sentAt: SENT },
-      { phaseId: "phase-2", workedDays: 10, sentAt: SENT },
-      { phaseId: "phase-2", workedDays: 5, sentAt: null },
-    ])
-
-    expect(billed).toBe(18200)
-  })
-
-  it("shows nothing as long as no report is sent", () => {
-    const billed = billedAmount(PHASES, [{ phaseId: "phase-1", workedDays: 5, sentAt: null }])
-
-    expect(billed).toBeNull()
   })
 })

@@ -32,9 +32,9 @@ function linksOf(engagement: EngagementPageData): RelatedLink[] {
             label: "CRA",
             meta: [
               countLabel(missionTracking.counts.activityReports, "CRA", "CRA"),
-              ...(missionTracking.billed === null
+              ...(missionTracking.billedHtCents === null
                 ? []
-                : [`${formatEuros(missionTracking.billed)} facturés`]),
+                : [`${formatEuros(missionTracking.billedHtCents / 100)} facturés`]),
             ].join(" · "),
             marker: toLinkMarker(CalendarCheck),
           },

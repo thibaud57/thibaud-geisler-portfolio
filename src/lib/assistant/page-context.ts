@@ -1,6 +1,9 @@
 import {
+  ADMIN_BILLING_PATH,
   ADMIN_COMPANIES_PATH,
   ADMIN_CONTACTS_PATH,
+  ADMIN_DECLARATIONS_URSSAF_PATH,
+  ADMIN_DECLARATIONS_VAT_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_LEADS_PATH,
   ADMIN_MISSIONS_PATH,
@@ -22,6 +25,9 @@ const ENTITY_PATHS = [
   { path: ADMIN_PROSPECTING_ACTIONS_PATH, entity: "prospecting-action" },
   { path: ADMIN_WEEKLY_REVIEWS_PATH, entity: "weekly-review" },
   { path: ADMIN_MISSIONS_PATH, entity: "mission" },
+  { path: ADMIN_BILLING_PATH, entity: "invoice" },
+  { path: ADMIN_DECLARATIONS_URSSAF_PATH, entity: "urssaf-declaration" },
+  { path: ADMIN_DECLARATIONS_VAT_PATH, entity: "vat-declaration" },
 ] as const
 
 // Le préfixe le plus long l'emporte : le sourcing est sous /admin/leads mais décrit des candidats.

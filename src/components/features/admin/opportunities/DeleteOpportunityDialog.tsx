@@ -17,7 +17,7 @@ export function DeleteOpportunityDialog({ opportunity }: Props) {
       onDelete={() => deleteOpportunity(opportunity.id)}
       denials={{
         has_mission_data:
-          "Cette opportunité porte des phases, des CRA ou des chantiers et ne peut pas être supprimée.",
+          "Cette opportunité porte des phases, des CRA, des chantiers ou des factures et ne peut pas être supprimée.",
         has_journal: "Supprimez d'abord le journal de cette expérience.",
       }}
     />

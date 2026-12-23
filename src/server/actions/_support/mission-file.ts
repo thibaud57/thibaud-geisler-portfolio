@@ -10,14 +10,17 @@ export function chosenFile(formData: FormData): File | null {
   return file instanceof File && (file.size > 0 || file.name !== "") ? file : null
 }
 
-export function missionFileErrorText(error: MissionFileError): string {
+export function missionFileErrorText(
+  error: MissionFileError,
+  extensions: readonly string[] = MISSION_DOCUMENT_EXTENSIONS,
+): string {
   switch (error.code) {
     case "file_empty":
       return "Le fichier est vide"
     case "file_too_large":
       return FILE_TOO_LARGE_MESSAGE
     case "file_type_not_allowed":
-      return `Formats acceptés : ${MISSION_DOCUMENT_EXTENSIONS.map((extension) => extension.toUpperCase()).join(", ")}`
+      return `Formats acceptés : ${extensions.map((extension) => extension.toUpperCase()).join(", ")}`
     case "file_type_mismatch":
       return FILE_TYPE_MISMATCH_MESSAGE
     default:

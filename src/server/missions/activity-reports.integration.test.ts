@@ -28,6 +28,7 @@ import {
   seedActivityReportDocument,
   seedClientMission,
   seedCompanyId,
+  seedInvoice,
   seedMissionPhase,
   seedPerson,
   storedRecordVersion,
@@ -347,6 +348,25 @@ describe("updateActivityReport", () => {
     const result = await updateActivityReport(reportId, { month: isoDayToDate("2027-02-01") })
 
     expect(result).toEqual({ ok: false, error: { code: "month_taken" } })
+  })
+
+  it("refuses to move an invoiced report to another month", async () => {
+    const { opportunityId, phaseId, contractorId } = await seedMission()
+    const reportId = await seedActivityReport(opportunityId, phaseId)
+    await seedInvoice({ opportunityId, phaseId, contractorId })
+
+    const moved = await updateActivityReport(reportId, { month: isoDayToDate("2027-02-01") })
+    const kept = await updateActivityReport(reportId, {
+      month: isoDayToDate("2027-01-01"),
+      workedDays: 20,
+    })
+
+    expect(moved).toEqual({ ok: false, error: { code: "month_invoiced" } })
+    expect(kept).toEqual({ ok: true, value: { id: reportId } })
+    expect(await storedReport(reportId)).toMatchObject({
+      month: isoDayToDate("2027-01-01"),
+      workedDays: 20,
+    })
   })
 
   it("refuses a stale version", async () => {

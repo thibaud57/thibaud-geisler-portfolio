@@ -2,8 +2,7 @@ import { z } from "zod"
 
 import { companyIdSchema, contractDocumentIdSchema } from "@/lib/ids"
 import { contractDocumentInputSchema } from "@/lib/schemas/contract-document"
-import { requiredDateField, requiredHalfDaysField } from "@/lib/schemas/fields"
-import { POSTGRES_INT_MAX } from "@/lib/schemas/opportunity"
+import { dailyRateField, requiredDateField, requiredHalfDaysField } from "@/lib/schemas/fields"
 
 // Sans la pièce : le formulaire la porte dans son bloc `document`, une seule source pour l'id de la pièce de la phase.
 const missionPhaseFields = z.object({
@@ -11,14 +10,7 @@ const missionPhaseFields = z.object({
   contractorId: companyIdSchema,
   startDate: requiredDateField,
   endDate: requiredDateField,
-  dailyRate: z
-    .string()
-    .trim()
-    .min(1, "Le taux journalier est requis")
-    .pipe(z.coerce.number<string>())
-    .refine((value) => Number.isInteger(value) && value > 0 && value <= POSTGRES_INT_MAX, {
-      error: `Le taux journalier est un nombre entier d'euros entre 1 et ${POSTGRES_INT_MAX}`,
-    }),
+  dailyRate: z.string().trim().min(1, "Le taux journalier est requis").pipe(dailyRateField),
   soldDays: requiredHalfDaysField(
     "Les jours vendus sont requis",
     "Les jours vendus se comptent par demi-journée, au moins une",

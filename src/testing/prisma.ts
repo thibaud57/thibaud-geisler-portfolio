@@ -10,23 +10,29 @@ import {
   recordVersion,
 } from "@/lib/record-version"
 import {
+  accountingRateIdSchema,
   activityReportDocumentIdSchema,
   activityReportIdSchema,
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
   engagementNoteIdSchema,
+  invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
   projectIdSchema,
   prospectingActionIdSchema,
+  publisherIdSchema,
   signalIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
+  urssafDeclarationIdSchema,
+  vatDeclarationIdSchema,
   weeklyReviewIdSchema,
   workstreamEpicIdSchema,
   workstreamIdSchema,
+  type AccountingRateId,
   workstreamTaskIdSchema,
   type ActivityReportDocumentId,
   type ActivityReportId,
@@ -34,14 +40,19 @@ import {
   type CompanyToolId,
   type ContractDocumentId,
   type EngagementNoteId,
+  type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
+  type PublisherId,
+  type UrssafDeclarationId,
+  type VatDeclarationId,
   type WorkstreamEpicId,
   type WorkstreamId,
   type WorkstreamTaskId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
+import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -222,6 +233,151 @@ export async function seedActivityReportDocument(
   })
   return activityReportDocumentIdSchema.parse(row.id)
 }
+
+export async function seedPublisher(
+  data: Partial<Prisma.PublisherUncheckedCreateInput> = {},
+): Promise<PublisherId> {
+  const legalEntityId =
+    data.legalEntityId ??
+    (await prisma.legalEntity.create({ data: { slug: PUBLISHER_SLUG, name: "Jane Doe EI" } })).id
+  const row = await prisma.publisher.create({
+    data: {
+      apeCode: "6201Z",
+      registrationType: "RNE",
+      publicEmail: "jane@example.com",
+      ...data,
+      legalEntityId,
+    },
+  })
+  return publisherIdSchema.parse(row.id)
+}
+
+export async function seedAccountingRate(
+  data: Partial<Prisma.AccountingRateUncheckedCreateInput> = {},
+): Promise<AccountingRateId> {
+  const publisherId = data.publisherId ?? (await findPublisherId()) ?? (await seedPublisher())
+  const row = await prisma.accountingRate.create({
+    data: {
+      validFrom: new Date("2027-01-01"),
+      contributionRateBp: 2580,
+      withAcre: false,
+      taxProvisionRateBp: 1000,
+      ...data,
+      publisherId,
+    },
+  })
+  return accountingRateIdSchema.parse(row.id)
+}
+
+export async function seedInvoice(
+  data: Pick<Prisma.InvoiceUncheckedCreateInput, "opportunityId" | "phaseId" | "contractorId"> &
+    Partial<Prisma.InvoiceUncheckedCreateInput>,
+): Promise<InvoiceId> {
+  const row = await prisma.invoice.create({
+    data: {
+      month: new Date("2027-01-01"),
+      number: "F202701-1",
+      issuedOn: new Date("2027-01-31"),
+      unit: "JOUR",
+      quantity: 19.5,
+      dailyRate: 600,
+      vatRateBp: 2000,
+      ...data,
+    },
+  })
+  return invoiceIdSchema.parse(row.id)
+}
+
+export async function seedUrssafDeclaration(
+  data: Partial<Prisma.UrssafDeclarationUncheckedCreateInput> = {},
+): Promise<UrssafDeclarationId> {
+  const row = await prisma.urssafDeclaration.create({
+    data: { month: new Date("2027-02-01"), dueOn: new Date("2027-03-31"), ...data },
+  })
+  return urssafDeclarationIdSchema.parse(row.id)
+}
+
+export async function seedVatDeclaration(
+  data: Pick<Prisma.VatDeclarationUncheckedCreateInput, "kind" | "periodStart" | "periodEnd"> &
+    Partial<Prisma.VatDeclarationUncheckedCreateInput>,
+): Promise<VatDeclarationId> {
+  const row = await prisma.vatDeclaration.create({ data })
+  return vatDeclarationIdSchema.parse(row.id)
+}
+
+// Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.
+export const FEBRUARY = "urssaf:2027-02"
+export const FEBRUARY_RETURN = "vat:CA3_MENSUELLE:2027-02-01"
+export const JULY_DEPOSIT = "vat:ACOMPTE_3514:2026-07-01"
+
+type VatDeclarationData = Partial<Prisma.VatDeclarationUncheckedCreateInput>
+
+export const seedFebruaryReturn = (data: VatDeclarationData = {}) =>
+  seedVatDeclaration({
+    kind: "CA3_MENSUELLE",
+    periodStart: new Date("2027-02-01"),
+    periodEnd: new Date("2027-02-28"),
+    ...data,
+  })
+
+export const seedJulyDeposit = (data: VatDeclarationData = {}) =>
+  seedVatDeclaration({
+    kind: "ACOMPTE_3514",
+    periodStart: new Date("2026-07-01"),
+    periodEnd: new Date("2026-07-31"),
+    depositCents: 100000,
+    ...data,
+  })
+
+// Mission d'Acme portée par Globex (`data` comme `seedClientMission`), avec sa phase contractée par Globex et de quoi y poser des factures.
+export async function seedClientPhase(data: Partial<Prisma.OpportunityUncheckedCreateInput> = {}) {
+  const mission = await seedClientMission(data)
+  const phaseId = await seedMissionPhase(mission.opportunityId, mission.globex)
+  const invoice = (overrides: Partial<Prisma.InvoiceUncheckedCreateInput> = {}) =>
+    seedInvoice({
+      opportunityId: mission.opportunityId,
+      phaseId,
+      contractorId: mission.globex,
+      ...overrides,
+    })
+  return { ...mission, phaseId, invoice }
+}
+
+export async function seedReportedMission(
+  report: Partial<Prisma.ActivityReportUncheckedCreateInput> = {},
+) {
+  const mission = await seedClientPhase()
+  const reportId = await seedActivityReport(mission.opportunityId, mission.phaseId, report)
+  return { ...mission, reportId }
+}
+
+export const seedInvoicedMission = async () => (await seedClientPhase()).invoice
+
+// Une facture par mission et par mois, numéro unique : chaque rang prend son mois de 2027.
+export const invoiceOfRank = (rank: number) => ({
+  month: new Date(`2027-0${rank}-01`),
+  issuedOn: new Date(`2027-0${rank}-28`),
+  number: `F20270${rank}-${rank}`,
+})
+
+// 11 700 € et 12 000 € HT payés en février 2027.
+export async function seedFebruaryPayments() {
+  const seed = await seedInvoicedMission()
+  const first = await seed({ paidOn: new Date("2027-02-15") })
+  const second = await seed({
+    ...invoiceOfRank(2),
+    quantity: 20,
+    paidOn: new Date("2027-02-28"),
+  })
+  return { first, second }
+}
+
+export const seedMonthlyVatPublisher = () =>
+  seedPublisher({
+    vatLiableSince: new Date("2027-01-01"),
+    vatRegime: "REEL_NORMAL",
+    vatReturnFrequency: "MENSUELLE",
+  })
 
 export async function seedWorkstream(
   opportunityId: OpportunityId,
@@ -582,6 +738,8 @@ export const storedLead = (personId: string) =>
   prisma.lead.findUniqueOrThrow({ where: { personId } })
 
 export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThrow({ where: { id } })
+
+export const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })

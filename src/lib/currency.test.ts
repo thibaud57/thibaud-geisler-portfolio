@@ -1,0 +1,25 @@
+import { describe, expect, it } from "vitest"
+
+import { formatBasisPoints, formatEuroCents } from "./currency"
+
+const plainSpaces = (text: string) => text.replace(/\s/g, " ")
+
+describe("formatEuroCents", () => {
+  it("formats cents to euros with two decimals", () => {
+    const amounts = [1170000, 259273]
+
+    const formatted = amounts.map((cents) => plainSpaces(formatEuroCents(cents)))
+
+    expect(formatted).toEqual(["11 700,00 €", "2 592,73 €"])
+  })
+})
+
+describe("formatBasisPoints", () => {
+  it("formats basis points as a percentage", () => {
+    const rates = [2580, 2000, 0]
+
+    const formatted = rates.map((bp) => plainSpaces(formatBasisPoints(bp)))
+
+    expect(formatted).toEqual(["25,8 %", "20 %", "0 %"])
+  })
+})

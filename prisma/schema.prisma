@@ -320,11 +320,18 @@ enum JobRole {
   @@schema("freelance")
 }
 
-// Régime d'imposition une fois assujetti : il fixe les déclarations (CA12 annuelle avec acomptes
-// pour le réel simplifié, CA3 pour le réel normal). En franchise, pas de régime : le champ reste vide.
+// Régime d'imposition une fois assujetti : il fixe les déclarations (CA3 pour le réel normal ; CA12 annuelle
+// avec acomptes pour le réel simplifié, supprimé au 1er janvier 2027 au profit des CA3). En franchise, pas de régime : le champ reste vide.
 enum VatRegime {
   REEL_SIMPLIFIE
   REEL_NORMAL
+
+  @@schema("public")
+}
+
+enum VatReturnFrequency {
+  MENSUELLE
+  TRIMESTRIELLE
 
   @@schema("public")
 }
@@ -445,9 +452,10 @@ model Company {
   signals Signal[]
   jobRuns CrmJobRun[]
 
-  contractDocuments  ContractDocument[]
-  phasesAsContractor MissionPhase[]     @relation("MissionPhaseContractor")
-  tools              CompanyTool[]
+  contractDocuments    ContractDocument[]
+  phasesAsContractor   MissionPhase[]     @relation("MissionPhaseContractor")
+  invoicesAsContractor Invoice[]          @relation("InvoiceContractor")
+  tools                CompanyTool[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -554,6 +562,7 @@ model Opportunity {
   interviews      Interview[]
   phases          MissionPhase[]
   activityReports ActivityReport[]
+  invoices        Invoice[]
   workstreams     Workstream[]
   journal         EngagementJournal?
   jobRuns         CrmJobRun[]
@@ -643,6 +652,7 @@ model MissionPhase {
   documentId      String?
   document        ContractDocument? @relation(fields: [documentId], references: [id], onDelete: Restrict)
   activityReports ActivityReport[]
+  invoices        Invoice[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -674,6 +684,128 @@ model ActivityReport {
 
   @@unique([opportunityId, month])
   @@index([phaseId])
+  @@schema("freelance")
+}
+
+enum InvoiceUnit {
+  JOUR
+  HEURE
+
+  @@schema("freelance")
+}
+
+// Facture émise dans Indy, enregistrée ici : ses montants se calculent, jamais stockés.
+model Invoice {
+  id           String      @id @default(uuid(7))
+  // Toujours le premier du mois de prestation, comme `ActivityReport.month`.
+  month        DateTime    @db.Date
+  number       String      @unique
+  issuedOn     DateTime    @db.Date
+  paidOn       DateTime?   @db.Date
+  unit         InvoiceUnit
+  quantity     Float
+  // Euros entiers, figés sur la facture comme le cocontractant : la phase peut changer après coup.
+  dailyRate    Int
+  // Points de base : nul = franchise en base, 0 = autoliquidation.
+  vatRateBp    Int?
+  // Base HT soumise d'une facture mixte, en centimes.
+  vatBaseCents Int?
+  notes        String?
+  fileKey      String?     @unique
+  fileName     String?
+  size         Int?
+
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  phaseId       String
+  phase         MissionPhase @relation(fields: [phaseId], references: [id], onDelete: Restrict)
+  contractorId  String
+  contractor    Company      @relation("InvoiceContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([opportunityId, month])
+  @@index([phaseId])
+  @@index([contractorId])
+  @@schema("freelance")
+}
+
+// Taux datés de la société de l'éditeur, en vigueur à partir de `validFrom` et jusqu'à la ligne suivante.
+model AccountingRate {
+  id                 String   @id @default(uuid(7))
+  validFrom          DateTime @db.Date
+  contributionRateBp Int
+  withAcre           Boolean
+  taxProvisionRateBp Int
+
+  publisherId String
+  publisher   Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([publisherId, validFrom])
+  @@schema("freelance")
+}
+
+// Suivi d'un mois déclaré à l'URSSAF : la période et ses montants se déduisent des factures payées, seuls les montants déclarés sont figés ici.
+model UrssafDeclaration {
+  id         String    @id @default(uuid(7))
+  // Toujours le premier du mois.
+  month      DateTime  @unique @db.Date
+  dueOn      DateTime  @db.Date
+  declaredOn DateTime? @db.Date
+  debitedOn  DateTime? @db.Date
+  notes      String?
+  fileKey    String?   @unique
+  fileName   String?
+  size       Int?
+
+  // Copie à la première déclaration, en euros entiers ; cotisations nulles sans taux en vigueur.
+  declaredRevenueEuros       Int?
+  declaredContributionsEuros Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("freelance")
+}
+
+enum VatDeclarationKind {
+  CA12
+  CA3_MENSUELLE
+  CA3_TRIMESTRIELLE
+  ACOMPTE_3514
+
+  @@schema("freelance")
+}
+
+// Suivi d'une déclaration de TVA, sur le même principe ; un acompte 3514 n'existe que par sa fiche.
+model VatDeclaration {
+  id              String             @id @default(uuid(7))
+  kind            VatDeclarationKind
+  periodStart     DateTime           @db.Date
+  periodEnd       DateTime           @db.Date
+  dueOn           DateTime?          @db.Date
+  declaredOn      DateTime?          @db.Date
+  debitedOn       DateTime?          @db.Date
+  deductibleCents Int?
+  // Montant d'un acompte, nul sur les autres types.
+  depositCents    Int?
+  notes           String?
+  fileKey         String?            @unique
+  fileName        String?
+  size            Int?
+
+  // Copie à la première déclaration : l'à reverser s'en déduit, avec les montants saisis.
+  declaredBaseCents      Int?
+  declaredCollectedCents Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([kind, periodStart])
   @@schema("freelance")
 }
 
@@ -1226,12 +1358,18 @@ model Publisher {
   legalEntityId String      @unique
   legalEntity   LegalEntity @relation(fields: [legalEntityId], references: [id], onDelete: Cascade)
 
-  apeCode          String
-  registrationType String
+  apeCode            String
+  registrationType   String
   // La franchise cesse au fait générateur : les factures d'avant restent sans TVA.
-  vatLiableSince   DateTime?  @db.Date
-  vatRegime        VatRegime?
-  publicEmail      String
+  vatLiableSince     DateTime?           @db.Date
+  vatRegime          VatRegime?
+  // Début du régime en vigueur, nul = depuis `vatLiableSince`.
+  vatRegimeSince     DateTime?           @db.Date
+  // Périodicité des CA3 : requise au réel normal, nulle ailleurs.
+  vatReturnFrequency VatReturnFrequency?
+  publicEmail        String
+
+  accountingRates AccountingRate[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz

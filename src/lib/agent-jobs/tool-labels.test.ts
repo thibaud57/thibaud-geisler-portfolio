@@ -17,6 +17,8 @@ describe("toolLabel", () => {
     ["mcp__crm__crm_delete", "Suppression dans le CRM"],
     ["mcp__missions__missions_delete", "Suppression dans le suivi de mission"],
     ["mcp__portfolio__portfolio_upload", "Dépôt dans le portfolio"],
+    ["mcp__comptabilite__comptabilite_search", "Recherche dans la comptabilité"],
+    ["mcp__comptabilite__comptabilite_update", "Écriture dans la comptabilité"],
     ["mcp__foo__foo_create", "mcp__foo__foo_create"],
     ["mcp__jina__search_web", "Recherche web"],
     ["mcp__jina__read_url", "Lecture d'une page"],

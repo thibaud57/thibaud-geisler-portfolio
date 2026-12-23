@@ -20,7 +20,7 @@ describe("pageContextLine", () => {
       `Page ouverte dans l'admin : Leads (${ADMIN_SOURCING_PATH}), fiche sourcing-candidate c-1`,
     ],
     [
-      "omits the record on a page that is not a CRM list",
+      "omits the record on a page that lists no record",
       { pathname: "/admin/projets", detailId: "p-1", pageRecord: null },
       "Page ouverte dans l'admin : Projets (/admin/projets)",
     ],
@@ -76,6 +76,30 @@ describe("pageContextLine", () => {
         pageRecord: { id: "o-1", entity: "engagement-journal" as const },
       },
       "Page ouverte dans l'admin : Historique (/admin/historique/o-1), fiche engagement-journal o-1",
+    ],
+    [
+      "names the invoice open on the billing journal",
+      { pathname: "/admin/facturation", detailId: "i-1", pageRecord: null },
+      "Page ouverte dans l'admin : Facturation (/admin/facturation), fiche invoice i-1",
+    ],
+    [
+      "names the invoice open on a billing view",
+      { pathname: "/admin/facturation/en-attente", detailId: "i-1", pageRecord: null },
+      "Page ouverte dans l'admin : Facturation (/admin/facturation/en-attente), fiche invoice i-1",
+    ],
+    [
+      "names the open URSSAF declaration by its period key",
+      { pathname: "/admin/declarations/urssaf", detailId: "urssaf:2027-02", pageRecord: null },
+      "Page ouverte dans l'admin : Déclarations (/admin/declarations/urssaf), fiche urssaf-declaration urssaf:2027-02",
+    ],
+    [
+      "names the open VAT declaration by its period key",
+      {
+        pathname: "/admin/declarations/tva",
+        detailId: "vat:CA3_MENSUELLE:2027-01-01",
+        pageRecord: null,
+      },
+      "Page ouverte dans l'admin : Déclarations (/admin/declarations/tva), fiche vat-declaration vat:CA3_MENSUELLE:2027-01-01",
     ],
     [
       "falls back to the admin space title with the path for an unknown page",

@@ -14,6 +14,8 @@ interface Options<T> {
   onRowClick?: (row: T) => void
   // Nom qui identifie la ligne : l'arrêt clavier que crée tabIndex l'annonce au lecteur d'écran.
   rowLabel?: (row: T) => string
+  // Libellé entier, quand le clic fait autre chose qu'ouvrir un détail.
+  rowAriaLabel?: (row: T) => string | undefined
 }
 
 // Un clic dans un contrôle interactif de la ligne ne doit pas ouvrir son détail : ses propres
@@ -30,12 +32,13 @@ function isInteractiveClickTarget(target: EventTarget | null): boolean {
 // tabIndex, à défaut d'un rôle qui le ferait lui-même.
 export function clickableRowProps<T>(
   row: T,
-  { onRowClick, rowLabel }: Options<T>,
+  { onRowClick, rowLabel, rowAriaLabel }: Options<T>,
 ): ClickableRowProps {
   if (!onRowClick) return {}
+  const detailLabel = rowLabel ? `Voir le détail : ${rowLabel(row)}` : undefined
   return {
     tabIndex: 0,
-    "aria-label": rowLabel ? `Voir le détail : ${rowLabel(row)}` : undefined,
+    "aria-label": rowAriaLabel?.(row) ?? detailLabel,
     onClick: (event) => {
       // React fait bulle un portail (AlertDialog, Tooltip, Popover…) le long de l'arbre React,
       // pas du DOM : un clic dans son contenu atteint ce onClick sans jamais croiser la ligne

@@ -7,13 +7,15 @@ vi.mock("@/lib/logger", () => ({
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 vi.mock("@/server/missions/phase-with-document", () => ({ savePhaseWithDocument: vi.fn() }))
+vi.mock("@/server/missions/phases", () => ({ deleteMissionPhase: vi.fn() }))
 
 import { revalidatePath } from "next/cache"
 
 import { savePhaseWithDocument } from "@/server/missions/phase-with-document"
+import { deleteMissionPhase } from "@/server/missions/phases"
 import { fail } from "@/server/result"
 
-import { updateMissionPhaseAction } from "./mission-phases"
+import { deleteMissionPhaseAction, updateMissionPhaseAction } from "./mission-phases"
 import { initialPhaseFormState } from "./mission-phases.types"
 
 const VERSION = "2026-01-01T00:00:00.000Z"
@@ -67,5 +69,15 @@ describe("updateMissionPhaseAction", () => {
 
     expect(state).toMatchObject({ ok: false, message: "record_stale" })
     expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
+  })
+})
+
+describe("deleteMissionPhaseAction", () => {
+  it("maps an invoiced phase to its own refusal", async () => {
+    vi.mocked(deleteMissionPhase).mockResolvedValue(fail({ code: "has_invoices" }))
+
+    const state = await deleteMissionPhaseAction("phase-1")
+
+    expect(state).toEqual({ ok: false, message: "has_invoices" })
   })
 })

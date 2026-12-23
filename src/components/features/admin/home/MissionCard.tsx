@@ -14,7 +14,7 @@ import { assertNever } from "@/lib/assert-never"
 import { weeklyRhythmLines } from "@/lib/crm/opportunities"
 import { formatDateOnly, formatMonth } from "@/lib/date-time"
 import { monthReportState, type HomeMission, type MonthReportState } from "@/lib/missions/home"
-import { dayProgressLabel, phaseOfDay } from "@/lib/missions/mission-view"
+import { dayProgressLabel, phaseOfDay, phasePeriodLabel } from "@/lib/missions/mission-view"
 import { monthBounds } from "@/lib/missions/phases"
 
 // Marque du pluriel d'un nom et de son adjectif : « 2 points ouverts », « 1 relevé manquant ».
@@ -115,7 +115,7 @@ export function MissionCard({ mission, today, showTitle }: Props) {
                 {phase.label}
               </span>
               <span className="text-xs text-muted-foreground tabular-nums">
-                {`${formatDateOnly(phase.startDate)} → ${formatDateOnly(phase.endDate)}`}
+                {phasePeriodLabel(phase)}
               </span>
             </div>
           )}
