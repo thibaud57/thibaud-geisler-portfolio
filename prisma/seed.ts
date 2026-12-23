@@ -1,11 +1,19 @@
 // Données de dev fictives pour une base neuve (worker de pilotage, poste après db-reset). Identifiants fixes :
-// un second passage se reconnaît et ne fait rien. Les dates relatives (entretien à venir) suivent le jour du passage.
+// un second passage se reconnaît et ne fait rien. Les dates relatives (entretien à venir, mission en cours) suivent le jour du passage.
 import { env } from "@/env"
 import type { Prisma } from "@/generated/prisma/client"
+import { DAY_MS, zonedToday } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
 
 const id = (n: number): string => `019b2c00-0000-7000-8000-${String(n).padStart(12, "0")}`
-const daysFromNow = (days: number): Date => new Date(Date.now() + days * 86_400_000)
+const daysFromNow = (days: number): Date => new Date(Date.now() + days * DAY_MS)
+
+const TODAY = zonedToday(new Date())
+const dayFromToday = (days: number): Date => new Date(TODAY.getTime() + days * DAY_MS)
+const monthStart = (months: number): Date =>
+  new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth() + months, 1))
+const monthEnd = (months: number): Date =>
+  new Date(Date.UTC(TODAY.getUTCFullYear(), TODAY.getUTCMonth() + months + 1, 0))
 
 // Les identifiants sont optionnels dans les entrées Prisma : fixés ici, ils relient les lignes entre elles
 type WithId<T> = T & { id: string }
@@ -132,6 +140,16 @@ const COMPANIES: readonly WithId<Prisma.CompanyUncheckedCreateInput>[] = [
     size: "TPE",
     types: ["CLIENT_FINAL"],
     zones: ["LUXEMBOURG"],
+  },
+  {
+    id: id(205),
+    slug: "soylent-sante",
+    name: "Soylent Santé",
+    websiteUrl: "https://soylent.example",
+    sectors: ["HEALTHTECH"],
+    size: "PME",
+    types: ["CLIENT_FINAL"],
+    zones: ["GRAND_EST"],
   },
 ]
 
@@ -361,6 +379,435 @@ const OPPORTUNITIES: readonly WithId<Prisma.OpportunityUncheckedCreateInput>[] =
     zone: "GRAND_EST",
     clientId: id(201),
     referrerId: id(401),
+  },
+  {
+    id: id(504),
+    title: "Refonte du portail assurés",
+    role: "Lead développeur full-stack",
+    status: "ACCEPTEE",
+    dailyRate: 620,
+    contract: "FREELANCE",
+    workMode: "HYBRIDE",
+    daysPerWeek: 4,
+    onSiteDays: 2,
+    zone: "GRAND_EST",
+    startMonth: monthStart(-2),
+    durationMonths: 7,
+    intermediaryId: id(202),
+    clientId: id(201),
+    referrerId: id(402),
+  },
+  {
+    id: id(505),
+    title: "Développeur full-stack, plateforme de télésuivi",
+    role: "Développeur full-stack",
+    status: "ACCEPTEE",
+    contract: "CDI",
+    workMode: "HYBRIDE",
+    daysPerWeek: 5,
+    onSiteDays: 3,
+    zone: "GRAND_EST",
+    startMonth: new Date("2022-09-01"),
+    clientId: id(205),
+  },
+]
+
+const COMPANY_TOOLS: readonly WithId<Prisma.CompanyToolUncheckedCreateInput>[] = [
+  { id: id(1201), companyId: id(202), name: "Portail Globex", kind: "PRESENCE", position: 1 },
+  { id: id(1202), companyId: id(201), name: "Suivi des temps", kind: "TEMPS", position: 1 },
+]
+
+// Sans fichier : le seed n'écrit rien dans les buckets
+const CONTRACT_DOCUMENTS: readonly WithId<Prisma.ContractDocumentUncheckedCreateInput>[] = [
+  {
+    id: id(1301),
+    companyId: id(202),
+    kind: "CONTRAT_CADRE",
+    reference: "CC-GLOBEX-01",
+    signedAt: monthEnd(-3),
+  },
+  {
+    id: id(1302),
+    companyId: id(202),
+    kind: "BON_DE_COMMANDE",
+    reference: "BDC-GLOBEX-01",
+    signedAt: monthEnd(-3),
+  },
+  {
+    id: id(1303),
+    companyId: id(202),
+    kind: "BON_DE_COMMANDE",
+    reference: "BDC-GLOBEX-02",
+    signedAt: monthEnd(-1),
+  },
+  { id: id(1304), companyId: id(202), kind: "BON_DE_COMMANDE", reference: "BDC-GLOBEX-03" },
+  {
+    id: id(1305),
+    companyId: id(203),
+    kind: "CONTRAT",
+    reference: "CTR-INITECH-01",
+    signedAt: new Date("2025-12-18"),
+  },
+]
+
+const PHASES: readonly WithId<Prisma.MissionPhaseUncheckedCreateInput>[] = [
+  {
+    id: id(1401),
+    opportunityId: id(502),
+    contractorId: id(203),
+    documentId: id(1305),
+    label: "Cadrage",
+    startDate: new Date("2026-01-05"),
+    endDate: new Date("2026-02-27"),
+    dailyRate: 700,
+    soldDays: 20,
+  },
+  {
+    id: id(1402),
+    opportunityId: id(502),
+    contractorId: id(203),
+    documentId: id(1305),
+    label: "Réalisation",
+    startDate: new Date("2026-03-02"),
+    endDate: new Date("2026-04-30"),
+    dailyRate: 700,
+    soldDays: 25,
+  },
+  {
+    id: id(1403),
+    opportunityId: id(504),
+    contractorId: id(202),
+    documentId: id(1302),
+    label: "Socle",
+    startDate: monthStart(-2),
+    endDate: monthEnd(-1),
+    dailyRate: 600,
+    soldDays: 32,
+  },
+  {
+    id: id(1404),
+    opportunityId: id(504),
+    contractorId: id(202),
+    documentId: id(1303),
+    label: "Espace assuré",
+    startDate: monthStart(0),
+    endDate: monthEnd(1),
+    dailyRate: 620,
+    soldDays: 32,
+  },
+  {
+    id: id(1405),
+    opportunityId: id(504),
+    contractorId: id(202),
+    documentId: id(1304),
+    label: "Ouverture aux courtiers",
+    startDate: monthStart(2),
+    endDate: monthEnd(4),
+    dailyRate: 620,
+    soldDays: 48,
+  },
+]
+
+const WORKSTREAMS: readonly WithId<Prisma.WorkstreamUncheckedCreateInput>[] = [
+  {
+    id: id(1501),
+    opportunityId: id(504),
+    title: "Espace assuré",
+    status: "EN_COURS",
+    priority: "HAUTE",
+    types: ["ARCHITECTURE", "DEVELOPPEMENT"],
+    estimatedDays: 18,
+    takenOn: dayFromToday(-45),
+    details:
+      "# 🎯 Contexte\n\nLes assurés suivent leurs dossiers par téléphone : le portail doit leur en donner l'état.\n",
+  },
+  {
+    id: id(1502),
+    opportunityId: id(504),
+    title: "Reprise des dossiers",
+    status: "BACKLOG",
+    priority: "MOYENNE",
+    types: ["ANALYSE", "INFRA"],
+    estimatedDays: 6.5,
+    takenOn: dayFromToday(-20),
+  },
+  {
+    id: id(1503),
+    opportunityId: id(504),
+    title: "Cadrage des parcours",
+    status: "FAIT",
+    priority: "HAUTE",
+    types: ["CADRAGE"],
+    estimatedDays: 5,
+    takenOn: dayFromToday(-60),
+  },
+  {
+    id: id(1504),
+    opportunityId: id(504),
+    title: "Montée en compétence de l'équipe",
+    status: "EN_PAUSE",
+    priority: "BASSE",
+    types: ["MENTORAT", "FORMATION"],
+    takenOn: dayFromToday(-30),
+  },
+  {
+    id: id(1505),
+    opportunityId: id(502),
+    title: "Agent de qualification",
+    status: "FAIT",
+    priority: "HAUTE",
+    types: ["ARCHITECTURE", "DEVELOPPEMENT"],
+    estimatedDays: 30,
+    takenOn: new Date("2026-01-05"),
+  },
+]
+
+// `aId` avant `bId` (CHECK de la migration)
+const WORKSTREAM_LINKS: readonly WithId<Prisma.WorkstreamLinkUncheckedCreateInput>[] = [
+  { id: id(1551), aId: id(1501), bId: id(1502) },
+]
+
+// La date de création ordonne les epics d'un chantier
+const EPICS: readonly WithId<Prisma.WorkstreamEpicUncheckedCreateInput>[] = [
+  {
+    id: id(1601),
+    workstreamId: id(1501),
+    name: "Authentification",
+    createdAt: dayFromToday(-45),
+  },
+  {
+    id: id(1602),
+    workstreamId: id(1501),
+    name: "Suivi des dossiers",
+    createdAt: dayFromToday(-20),
+  },
+  {
+    id: id(1603),
+    workstreamId: id(1505),
+    name: "Qualification",
+    createdAt: new Date("2026-01-05"),
+  },
+]
+
+const TASKS: readonly WithId<Prisma.WorkstreamTaskUncheckedCreateInput>[] = [
+  {
+    id: id(1701),
+    workstreamId: id(1501),
+    epicId: id(1601),
+    label: "Connexion par lien reçu par e-mail",
+    doneOn: dayFromToday(-38),
+  },
+  {
+    id: id(1702),
+    workstreamId: id(1501),
+    epicId: id(1601),
+    label: "Double authentification",
+    doneOn: dayFromToday(-31),
+  },
+  {
+    id: id(1703),
+    workstreamId: id(1501),
+    epicId: id(1602),
+    label: "Liste des dossiers",
+    doneOn: dayFromToday(-8),
+  },
+  {
+    id: id(1704),
+    workstreamId: id(1501),
+    epicId: id(1602),
+    label: "Frise des étapes d'un dossier",
+  },
+  { id: id(1705), workstreamId: id(1501), epicId: id(1602), label: "Dépôt de pièces" },
+  { id: id(1706), workstreamId: id(1501), label: "Relecture d'accessibilité" },
+  { id: id(1707), workstreamId: id(1502), label: "Relever les formats de l'ancien outil" },
+  { id: id(1708), workstreamId: id(1502), label: "Écrire le script de reprise" },
+  {
+    id: id(1709),
+    workstreamId: id(1503),
+    label: "Ateliers avec les gestionnaires",
+    doneOn: dayFromToday(-55),
+  },
+  {
+    id: id(1710),
+    workstreamId: id(1503),
+    label: "Parcours validés",
+    doneOn: dayFromToday(-48),
+  },
+  {
+    id: id(1711),
+    workstreamId: id(1505),
+    epicId: id(1603),
+    label: "Grille de qualification",
+    doneOn: new Date("2026-02-12"),
+  },
+  {
+    id: id(1712),
+    workstreamId: id(1505),
+    epicId: id(1603),
+    label: "Agent en production",
+    doneOn: new Date("2026-04-16"),
+  },
+]
+
+const OPEN_POINTS: readonly WithId<Prisma.WorkstreamOpenPointUncheckedCreateInput>[] = [
+  {
+    id: id(1801),
+    workstreamId: id(1501),
+    text: "Accès à l'environnement de recette",
+    openedOn: dayFromToday(-12),
+  },
+  {
+    id: id(1802),
+    workstreamId: id(1501),
+    text: "Durée de conservation des pièces",
+    openedOn: dayFromToday(-35),
+    resolvedOn: dayFromToday(-28),
+    resolution: "Cinq ans après la clôture du dossier.",
+  },
+]
+
+const WORKSTREAM_NOTES: readonly WithId<Prisma.WorkstreamNoteUncheckedCreateInput>[] = [
+  {
+    id: id(1901),
+    workstreamId: id(1501),
+    date: dayFromToday(-36),
+    text: "Authentification montrée à l'équipe produit.",
+  },
+  {
+    id: id(1902),
+    workstreamId: id(1501),
+    date: dayFromToday(-7),
+    text: "Première version de la liste en recette.",
+  },
+  {
+    id: id(1903),
+    workstreamId: id(1505),
+    date: new Date("2026-03-19"),
+    text: "Agent testé sur cent prospects.",
+  },
+]
+
+// Copie de `ACTIVITY_REPORT_TEMPLATE` : son module importe lucide, qui échoue sous la condition react-server
+const reportContent = (
+  recap: string,
+  performed: string,
+  progress: string,
+  points: string,
+): string =>
+  `# 🗓️ Présence\n\nRécap : ${recap}\n\n# 📅 Prestations réalisées\n\n- ${performed}\n\n# 📈 Avancement\n\n${progress}\n\n# 🙋 Points & besoins\n\n- ${points}\n`
+
+const ACTIVITY_REPORTS: readonly (WithId<Prisma.ActivityReportUncheckedCreateInput> & {
+  recipientIds: readonly string[]
+})[] = [
+  {
+    id: id(2001),
+    opportunityId: id(502),
+    phaseId: id(1401),
+    month: new Date("2026-01-01"),
+    workedDays: 10,
+    sentAt: new Date("2026-01-30"),
+    content: reportContent(
+      "10 jours",
+      "Ateliers avec l'équipe commerciale",
+      "Besoin cadré.",
+      "Aucun",
+    ),
+    recipientIds: [id(403)],
+  },
+  {
+    id: id(2002),
+    opportunityId: id(502),
+    phaseId: id(1401),
+    month: new Date("2026-02-01"),
+    workedDays: 10,
+    sentAt: new Date("2026-02-27"),
+    content: reportContent("10 jours", "Grille de qualification", "Cadrage terminé.", "Aucun"),
+    recipientIds: [id(403)],
+  },
+  {
+    id: id(2003),
+    opportunityId: id(502),
+    phaseId: id(1402),
+    month: new Date("2026-03-01"),
+    workedDays: 13,
+    sentAt: new Date("2026-03-31"),
+    content: reportContent(
+      "13 jours",
+      "Agent testé sur cent prospects",
+      "Réalisation à mi-parcours.",
+      "Aucun",
+    ),
+    recipientIds: [id(403)],
+  },
+  {
+    id: id(2004),
+    opportunityId: id(502),
+    phaseId: id(1402),
+    month: new Date("2026-04-01"),
+    workedDays: 12,
+    sentAt: new Date("2026-04-30"),
+    content: reportContent("12 jours", "Agent en production", "Mission terminée.", "Aucun"),
+    recipientIds: [id(403)],
+  },
+  {
+    id: id(2005),
+    opportunityId: id(504),
+    phaseId: id(1403),
+    month: monthStart(-2),
+    workedDays: 16.5,
+    sentAt: monthEnd(-2),
+    content: reportContent(
+      "16,5 jours",
+      "Cadrage des parcours",
+      "Parcours validés.",
+      "Durée de conservation des pièces",
+    ),
+    recipientIds: [id(401), id(402)],
+  },
+  {
+    id: id(2006),
+    opportunityId: id(504),
+    phaseId: id(1403),
+    month: monthStart(-1),
+    workedDays: 15,
+    content: reportContent(
+      "15 jours",
+      "Authentification de l'espace assuré",
+      "Socle terminé.",
+      "Accès à l'environnement de recette",
+    ),
+    recipientIds: [id(401), id(402)],
+  },
+]
+
+const JOURNALS: readonly Prisma.EngagementJournalUncheckedCreateInput[] = [
+  {
+    opportunityId: id(502),
+    exitRole: "Architecte IA",
+    details:
+      "# 👥 Rôle et équipe\n\nSeul sur les agents, avec trois développeurs du client.\n\n# 🛠️ Technique\n\nFastAPI, PostgreSQL et agents outillés.\n\n# 💬 Ressenti\n\nPérimètre clair, décisions rapides.\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\nFin prévue au contrat.\n\n# 🎙️ Pitch\n\nUn agent qui trie les prospects avant l'équipe commerciale.\n",
+  },
+  {
+    opportunityId: id(505),
+    exitRole: "Lead développeur",
+    endMonth: new Date("2025-06-01"),
+    details:
+      "# 👥 Rôle et équipe\n\nÉquipe de six personnes, mentorat de deux juniors.\n\n# 🛠️ Technique\n\nAngular, Node.js et Docker.\n\n# 💬 Ressenti\n\n# 💰 Rémunération\n\n# 🚪 Départ\n\nPassage en freelance.\n\n# 🎙️ Pitch\n\nDu suivi papier au télésuivi des patients.\n",
+  },
+]
+
+const JOURNAL_NOTES: readonly WithId<Prisma.EngagementNoteUncheckedCreateInput>[] = [
+  {
+    id: id(2101),
+    opportunityId: id(502),
+    date: new Date("2026-02-20"),
+    text: "Cadrage validé en une réunion.",
+  },
+  {
+    id: id(2102),
+    opportunityId: id(505),
+    date: new Date("2024-03-11"),
+    text: "Passage lead sur le module patient.",
   },
 ]
 
@@ -657,6 +1104,28 @@ async function seedCrm(): Promise<void> {
   await prisma.sourcingCandidate.createMany({ data: [...CANDIDATES] })
 }
 
+async function seedMissions(): Promise<void> {
+  await prisma.companyTool.createMany({ data: [...COMPANY_TOOLS] })
+  await prisma.contractDocument.createMany({ data: [...CONTRACT_DOCUMENTS] })
+  await prisma.missionPhase.createMany({ data: [...PHASES] })
+  await prisma.workstream.createMany({ data: [...WORKSTREAMS] })
+  await prisma.workstreamLink.createMany({ data: [...WORKSTREAM_LINKS] })
+  await prisma.workstreamEpic.createMany({ data: [...EPICS] })
+  await prisma.workstreamTask.createMany({ data: [...TASKS] })
+  await prisma.workstreamOpenPoint.createMany({ data: [...OPEN_POINTS] })
+  await prisma.workstreamNote.createMany({ data: [...WORKSTREAM_NOTES] })
+  for (const { recipientIds, ...report } of ACTIVITY_REPORTS) {
+    await prisma.activityReport.create({
+      data: {
+        ...report,
+        recipients: { connect: recipientIds.map((personId) => ({ id: personId })) },
+      },
+    })
+  }
+  await prisma.engagementJournal.createMany({ data: [...JOURNALS] })
+  await prisma.engagementNote.createMany({ data: [...JOURNAL_NOTES] })
+}
+
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien
 const alreadySeeded = (await prisma.tag.findUnique({ where: { id: SEED_MARKER_TAG_ID } })) !== null
 if (alreadySeeded) {
@@ -668,6 +1137,7 @@ if (alreadySeeded) {
   await seedLegal()
   await seedCatalog()
   await seedCrm()
+  await seedMissions()
   console.log("Seed de dev appliqué")
 }
 await prisma.$disconnect()

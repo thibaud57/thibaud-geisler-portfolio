@@ -266,7 +266,7 @@ db-studio:
 install:
     pnpm install
 
-# Setup complet : dépendances, base prête. Les données de dev : just db-restore <dump>
+# Setup complet : dépendances, base prête. Les données de dev : just db-seed
 [group('setup')]
 setup: install db
 
