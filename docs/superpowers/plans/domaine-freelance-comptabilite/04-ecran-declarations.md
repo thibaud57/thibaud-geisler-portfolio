@@ -40,7 +40,6 @@
 - **Période « À déclarer » au jour même de l'échéance** : pas encore en retard, libellé et glyphe neutres. Test en Task 1
 - **Saisie d'une TVA déductible supérieure à la collectée** : « À reverser » négatif affiché signé avec « Crédit », pas tronqué à 0. Test en Task 1
 - **Corbeille sur une période sans fiche** : absente, rien à effacer. Vérification en Task 4
-- **Mois déjà doté d'un acompte** : absent du choix de `VatDepositFormDialog`. Vérification en Task 5
 - **Assistant ouvert sur une déclaration** : l'envoi passe avec une clé de période dans `?detail=`. Test en Task 1
 - **`ConfirmDeleteDialog` sans les nouvelles props** : titre « Supprimer « … » ? » inchangé sur tous les écrans existants. Test en Task 2
 
@@ -54,18 +53,16 @@
 - Test: `src/lib/comptabilite/declarations.test.ts`, `src/lib/comptabilite/period-ids.test.ts`, `src/lib/schemas/assistant.test.ts`
 
 **Interfaces:**
-- Consumes (03) : `DeclarationStatus`, `DECLARATION_STATUS_LABELS`, `VatPeriodKey`
+- Consumes (03) : `DeclarationStatus`, `DECLARATION_STATUS_LABELS`, `VatPeriodKey`, `vatPayableCents`
 - Produces :
   - `type DeclarationRowStatus = DeclarationStatus | "EN_RETARD"` ; `declarationRowStatus(period: { status: DeclarationStatus; dueOn: Date | null }, today: Date): DeclarationRowStatus` ; `DECLARATION_ROW_STATUS_LABELS` (`EN_RETARD` → « En retard ») ; `DECLARATION_STATUS_ICONS: Record<DeclarationRowStatus, IconComponent>` = `tintedIcons({ A_DECLARER: [CircleDashed, "muted"], DECLAREE: [CircleMinus, "info"], PRELEVEE: [CircleCheck, "success"], EN_RETARD: [CircleAlert, "destructive"] })` (`src/lib/tinted-icon.ts`)
   - `vatPeriodLabel(period: VatPeriodKey): string`
-  - `vatPayableCents(collectedCents: number, deductibleCents: number, depositsImputedCents: number): number`
   - `DECLARATION_FIELD_LABELS`, libellés communs aux colonnes, à la vue détail et au formulaire
   - `type PeriodId = { kind: "urssaf"; month: Date } | { kind: "vat"; declarationKind: VatDeclarationKind; periodStart: Date }` ; `formatPeriodId(id: PeriodId): string` ; `parsePeriodId(raw: string): PeriodId | null` ; `PERIOD_ID_PATTERN: RegExp` ; `detailId` du schéma de l'assistant : `z.uuid()` ou `PERIOD_ID_PATTERN`
 
 - [ ] **Step 1 : écrire les tests**
 - `it.each` de `declarationRowStatus` au 2027-05-02 : « À déclarer » échue le 2027-04-30 → `EN_RETARD` ; échue le 2027-05-02 → `A_DECLARER` ; sans échéance → `A_DECLARER` ; déclarée échue → `DECLAREE`
 - `it.each` de `vatPeriodLabel` : CA12 2027 → « Exercice 2027 » ; CA3 mensuelle de janvier 2027 → « Janvier 2027 » ; CA3 trimestrielle d'avril 2027 → « T2 2027 » ; acompte de juillet 2027 → « Acompte juillet 2027 »
-- `it("returns a signed payable amount")` : `vatPayableCents(234000, 20000, 0)` → `214000` ; `vatPayableCents(10000, 16000, 0)` → `-6000`
 - `period-ids.test.ts` : `it("formats and parses URSSAF and VAT period ids")` (`urssaf:2027-02` ; `vat:CA3_MENSUELLE:2027-01-01` ; aller-retour) ; `it.each` des refus : `urssaf:2027-13`, `vat:FOO:2027-01-01`, `urssaf:2027-02 ; drop`, chaîne vide → `null`
 - `assistant.test.ts` : `it("accepts a period id as the open detail")`, `it("still refuses free text as the open detail")`
 
@@ -146,11 +143,11 @@ Expected : PASS. Le typage des routes des deux vues se vérifie en fin de Task 5
 
 **Interfaces:**
 - Consumes : `AdminUrssafPeriod`, `saveUrssafDeclarationAction`, `clearUrssafDeclarationAction` (03) ; `DataTable` `sections`/`footer`, `ContributionsAmount` (02) ; `enumBadge` ; Tasks 1 et 2
-- Produces : `UrssafDeclarationsTable({ periods, today, publisherCompanyId }: { periods: readonly AdminUrssafPeriod[]; today: Date; publisherCompanyId: CompanyId | null })` ; `ClearDeclarationDialog(props: { periodLabel: string; kind: "derived" | "deposit" | "stored"; onDelete: () => Promise<DeleteResult<never>> })`
+- Produces : `UrssafDeclarationsTable({ periods, today, publisherCompanyId }: { periods: readonly AdminUrssafPeriod[]; today: Date; publisherCompanyId: CompanyId | null })` ; `ClearDeclarationDialog(props: { periodLabel: string; kind: "derived" | "deposit" | "stored"; onDelete: () => Promise<DeleteResult<"unknown_error">> })`
 
 - [ ] **Step 1 : implémenter la table et la vue détail** : colonnes et défauts des Global Constraints (largeurs dans `declaration-table-widths.ts`, mesurées sur le rendu) ; `sections` par année, méta de la maquette ; pied CA et cotisations ; facettes et recherche des Global Constraints ; `DriftAmount` sur le CA ; état vide « Aucune déclaration URSSAF » ; colonne Actions : crayon toujours, corbeille seulement si `record` ; clic de ligne → vue détail, `id` de ligne = `formatPeriodId`. Vue détail sur le modèle d'`invoice-detail.tsx` (champs et ordre du spec, montants figés si déclarée, justificatif en `linkActions`).
 - [ ] **Step 2 : implémenter le formulaire** : titre et description des Global Constraints, `OptionalDateField` Déclaration et Prélèvement, Échéance pré-remplie, `NotesField`, puis `FileDropZone` (« Fichier actuel : … »), erreurs par `useSaveFeedback`.
-- [ ] **Step 3 : implémenter l'effacement** par `ClearDeclarationDialog` (`ConfirmDeleteDialog` aux trois cas des Global Constraints, `successMessage` « Déclaration effacée » ; une période URSSAF est toujours `derived`).
+- [ ] **Step 3 : implémenter l'effacement** par `ClearDeclarationDialog` (`ConfirmDeleteDialog` aux trois cas des Global Constraints, `successMessage` « Déclaration effacée » ; une période URSSAF est `derived`, sauf un mois antérieur à la première facture payée, qui disparaît avec sa fiche : `stored`).
 - [ ] **Step 4 : vérifier**
 
 Run : `just typecheck` puis `just lint-code`
@@ -158,20 +155,20 @@ Expected : verts. Scénarios 1, 2, 3 et 6 du spec au `/verify`.
 
 ---
 
-### Task 5 : vue TVA, formulaire et acompte
+### Task 5 : vue TVA et formulaire
 
 **Files:**
-- Create: `src/app/admin/(protected)/declarations/tva/page.tsx` (gabarit de la Task 3 ; elle lance sa lecture sans `await` et passe la promesse à la section et à `NewVatDepositHeaderButton`, en `actions`) et son `loading.tsx`
-- Create: `src/components/features/admin/comptabilite/declarations/VatDeclarationsTable.tsx`, `VatDeclarationFormDialog.tsx`, `VatDepositFormDialog.tsx`, `NewVatDepositHeaderButton.tsx`
+- Create: `src/app/admin/(protected)/declarations/tva/page.tsx` (gabarit de la Task 3) et son `loading.tsx`
+- Create: `src/components/features/admin/comptabilite/declarations/VatDeclarationsTable.tsx`, `VatDeclarationFormDialog.tsx`
 - Modify: `src/components/features/admin/comptabilite/declarations/declaration-detail.tsx` (détail d'une période de TVA)
 
 **Interfaces:**
-- Consumes : `AdminVatPeriod`, `findVatDeclarationsForAdmin` (rend `regimeIncomplete`, `depositMonths`), `saveVatDeclarationAction`, `clearVatDeclarationAction` (03) ; Tasks 1, 2 et 4
-- Produces : `VatDeclarationsTable({ data, today, publisherCompanyId }: { data: { periods: readonly AdminVatPeriod[]; regimeIncomplete: boolean; vatLiable: boolean; depositMonths: readonly Date[] }; today: Date; publisherCompanyId: CompanyId | null })` ; `NewVatDepositHeaderButton({ data }: { data: Promise<{ depositMonths: readonly Date[] }> })`, bouton d'en-tête
+- Consumes : `AdminVatPeriod`, `findVatDeclarationsForAdmin` (rend `regimeIncomplete`), `saveVatDeclarationAction`, `clearVatDeclarationAction` (03) ; Tasks 1, 2 et 4
+- Produces : `VatDeclarationsTable({ data, today, publisherCompanyId }: { data: { periods: readonly AdminVatPeriod[]; regimeIncomplete: boolean; vatLiable: boolean }; today: Date; publisherCompanyId: CompanyId | null })`
 
 - [ ] **Step 1 : implémenter la table et la vue détail** : colonnes et défauts des Global Constraints ; `sections` par année, méta « N déclarations · X à reverser » ; pied base, collectée, déductible, à reverser ; à reverser négatif signé, « Crédit » dessous ; `DriftAmount` sur base et collectée ; vue détail aux champs du spec ; sans période, `EmptyState` « Aucune déclaration de TVA », description « Votre entreprise est en franchise en base de TVA. » si `vatLiable` est faux, sinon « La première période apparaîtra une fois écoulée. » ; `regimeIncomplete` → `Alert` `warning`, titre « Périodicité des CA3 manquante », phrase « Renseignez-la sur la fiche de votre entreprise pour voir vos déclarations. » avec lien vers la fiche de `publisherCompanyId`.
-- [ ] **Step 2 : implémenter le formulaire** : titre et description des Global Constraints ; dates comme la Task 4 ; Déductible (aide « À reverser : <montant> », recalculée par `vatPayableCents` à la saisie, figée si déclarée) ou montant de l'acompte selon le type ; notes et justificatif comme la Task 4 ; le mois d'un acompte n'est pas modifiable.
-- [ ] **Step 3 : implémenter `VatDepositFormDialog`** (bouton et titre « Nouvel acompte », sur le motif de `NewInvoiceHeaderButton`) : `SelectField` des `depositMonths` (`vatPeriodLabel`), montant, enregistrement par `saveVatDeclarationAction` sur `ACOMPTE_3514` ; effacement par `ClearDeclarationDialog` : `kind` `deposit` pour un acompte, `stored` pour une autre période sans `derived`, `derived` sinon.
+- [ ] **Step 2 : implémenter le formulaire** : titre et description des Global Constraints ; dates comme la Task 4 ; Déductible (aide « À reverser : <montant> », recalculée par `vatPayableCents` à la saisie, période déclarée comprise, depuis `collectedCents` de la ligne) ou montant de l'acompte selon le type ; notes et justificatif comme la Task 4 ; le mois d'un acompte n'est pas modifiable.
+- [ ] **Step 3 : implémenter l'effacement** par `ClearDeclarationDialog` : `kind` `deposit` pour un acompte, `stored` pour une autre période sans `derived`, `derived` sinon.
 - [ ] **Step 4 : vérifier**
 
 Run : `just typecheck` puis `just lint-code`
