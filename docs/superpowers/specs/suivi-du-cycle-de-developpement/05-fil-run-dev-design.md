@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "fil-run-dev"
 goal: "Suivre un run de dev dans la fenêtre des fils de l'admin : ses tâches, ses sous-agents, son dernier message, ses images et sa question en attente, à laquelle le propriétaire répond, avec un accès depuis la carte et le panneau des runs actifs."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
