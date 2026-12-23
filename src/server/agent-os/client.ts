@@ -96,7 +96,7 @@ export type AgentOsRunPage = z.infer<typeof zAgentOsRunPage>
 export type AgentOsConversationRun = z.infer<typeof zAgentOsConversationRun>
 
 /** `null` : coupure pendant la lecture du corps, le service n'a pas fini de répondre. */
-export const readBody = async (
+const readBody = async (
   path: string,
   response: Response,
 ): Promise<{ readonly json: unknown } | null> => {
@@ -219,6 +219,61 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
 export const getHealth = () => call("GET", "/health", HEALTH)
 
 export const listRepos = () => call("GET", "/repos", REPOS)
+
+type StreamedResponse = Response & { readonly body: ReadableStream<Uint8Array> }
+
+const hasBody = (response: Response): response is StreamedResponse => response.body !== null
+
+/**
+ * Ouvre un `GET` dont le corps se lit en flux, un statut non 200 étant rendu avant tout flux. Le `signal` de l'appelant
+ * couvre tout le flux et remplace le délai d'`agentOsFetch` (un flux d'événements vit bien plus longtemps) : seule
+ * l'attente des en-têtes reste bornée, sinon un service qui accepte la connexion sans répondre bloquerait jusqu'au
+ * départ du navigateur.
+ */
+export async function openAgentOsStream(
+  path: string,
+  options: {
+    readonly headers?: HeadersInit
+    readonly signal: AbortSignal
+    readonly headerTimeoutMs: number
+  },
+): Promise<AgentOsResult<StreamedResponse>> {
+  const headerTimeout = new AbortController()
+  const timer = setTimeout(() => {
+    headerTimeout.abort()
+  }, options.headerTimeoutMs)
+  const response = await agentOsFetch(path, {
+    method: "GET",
+    headers: options.headers,
+    signal: AbortSignal.any([options.signal, headerTimeout.signal]),
+  })
+    .catch((err: unknown) => {
+      // L'appelant est parti : `fetch` rejette avec sa raison à lui, qui n'est pas une panne à relancer
+      if (options.signal.aborted) return null
+      throw err
+    })
+    .finally(() => {
+      clearTimeout(timer)
+    })
+  if (response === null) return fail({ code: "unreachable" })
+  if (response.status !== 200) {
+    const body = await readBody(path, response)
+    return fail(
+      body === null ? { code: "unreachable" } : readErrorResponse(response.status, body.json),
+    )
+  }
+  return hasBody(response) ? ok(response) : fail(unexpected(response.status))
+}
+
+export const openRunAttachment = (
+  runId: string,
+  attachmentId: string,
+  signal: AbortSignal,
+): Promise<AgentOsResult<Response>> =>
+  openAgentOsStream(runPath(runId, `attachments/${encodeURIComponent(attachmentId)}`), {
+    signal,
+    headerTimeoutMs: AGENT_OS_TIMEOUT_MS,
+  })
 
 // Corps brut relayé en flux, sans passer en mémoire ; agent-os le borne et le type lui-même.
 async function relayBody<T>(

@@ -224,7 +224,7 @@ src/
 │   ├── api/                      # Route handlers (hors [locale]) : assets, auth, health, mcp/[domain] (serveur MCP
 │   │                             # des agents) ; ceux de l'admin vivent
 │   │                             # sous admin/(protected)/api/ (assets gardés, test Sentry, relais vers agent-os :
-│   │                             # runs/[id]/events, attachments, transcriptions)
+│   │                             # runs/[id]/events et attachments, runs/active, attachments, transcriptions)
 │   ├── sitemap.ts, robots.ts, llms.txt/          # SEO
 │   ├── global-error.tsx, global-not-found.tsx    # Hors root layout, pages dégradées (d'où experimental.globalNotFound)
 │   └── providers.tsx             # Providers client (c15t Consent Manager, Toaster sonner)
@@ -324,7 +324,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 - **Server Actions** : `submitContact` (formulaire contact), `trackCalendlyEvent` (télémétrie post-booking), actions CRUD de l'espace admin (`src/server/actions/`)
 - **Clés d'API** : page `/admin/cles-api`, ouverte depuis le menu de compte. `createApiKey` passe par `auth.api.createApiKey` du plugin `@better-auth/api-key` et renvoie la valeur une seule fois, `deleteApiKey` et la query `findApiKeysForAdmin` passent par Prisma (le hash n'est jamais lu). Cf. [ADR-025](adrs/025-acces-agents-app.md)
-- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (mêmes objets pour le bucket back-office, derrière la garde de session), `/admin/api/runs/[id]/events` (relais SSE d'un run d'`agent-os`), `/admin/api/runs/active` (runs actifs et échecs non relancés, lus à intervalle par l'espace admin : une route et non une Server Action, que le navigateur exécute une à la fois), `/admin/api/attachments` (relais en flux du corps brut d'une pièce jointe vers `agent-os`), exclue du matcher de `src/proxy.ts`, qui mettrait le corps en tampon et le tronquerait : elle s'authentifie elle-même par `getCurrentUser()`, `/admin/api/transcriptions` (relais de la dictée vers `agent-os`), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
+- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (mêmes objets pour le bucket back-office, derrière la garde de session), `/admin/api/runs/[id]/events` (relais SSE d'un run d'`agent-os`), `/admin/api/runs/[id]/attachments/[attachmentId]` (relais en flux d'une image montrée par la session d'un run, images matricielles seules), `/admin/api/runs/active` (jobs et runs de dev actifs, échecs non relancés, lus à intervalle par l'espace admin : une route et non une Server Action, que le navigateur exécute une à la fois), `/admin/api/attachments` (relais en flux du corps brut d'une pièce jointe vers `agent-os`), exclue du matcher de `src/proxy.ts`, qui mettrait le corps en tampon et le tronquerait : elle s'authentifie elle-même par `getCurrentUser()`, `/admin/api/transcriptions` (relais de la dictée vers `agent-os`), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
 
 ### Sécurité Backend
 
@@ -413,7 +413,7 @@ Le logo d'une entreprise est traité côté serveur avant son stockage dans R2 (
 
 ### Message Queue / Event Streaming
 
-Aucun bus de messages ni broker d'événements. Les files de jobs vivent dans `agent-os`, hors de ce dépôt ([ADR-019](adrs/019-communication-inter-services.md)), les appels inter-services sont synchrones en HTTP interne. Exception, le flux des sessions Claude Code d'`agent-os` (état des runs, texte de l'assistant interne, puis du créateur de specs) remonte en Server-Sent Events sur le même réseau interne, puis ce dépôt le relaie au navigateur ([ADR-026](adrs/026-execution-claude-code-abonnement.md)). Les réponses du chatbot public arriveront elles aussi au fil de l'eau : ce dépôt traduira les deux flux vers un même format d'événements ([ADR-027](adrs/027-composants-chat.md)).
+Aucun bus de messages ni broker d'événements. Les files de jobs vivent dans `agent-os`, hors de ce dépôt ([ADR-019](adrs/019-communication-inter-services.md)), les appels inter-services sont synchrones en HTTP interne. Exception, le flux des sessions Claude Code d'`agent-os` (état des runs, texte des sessions, tâches et sous-agents d'un run de dev) remonte en Server-Sent Events sur le même réseau interne, puis ce dépôt le relaie au navigateur ([ADR-026](adrs/026-execution-claude-code-abonnement.md)). Les réponses du chatbot public arriveront elles aussi au fil de l'eau : ce dépôt traduira les deux flux vers un même format d'événements ([ADR-027](adrs/027-composants-chat.md)).
 
 ---
 

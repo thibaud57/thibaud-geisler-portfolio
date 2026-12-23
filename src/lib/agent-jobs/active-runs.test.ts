@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
+import { activeDevRun } from "@/testing/active-runs"
 
 import {
   activeRunCount,
@@ -9,7 +10,9 @@ import {
   latestPerJobTarget,
   panelRuns,
   relaunchOf,
-  type ActiveJobRun,
+  signatureOf,
+  type ActiveDevRun,
+  type ActiveRun,
   type RunTargetRef,
 } from "./active-runs"
 
@@ -20,9 +23,10 @@ function run(
   runId: string,
   status: RunStatus,
   createdAt: string,
-  overrides: Partial<ActiveJobRun> = {},
-): ActiveJobRun {
+  overrides: Partial<Extract<ActiveRun, { kind: "job" }>> = {},
+): ActiveRun {
   return {
+    kind: "job",
     runId,
     job: "ENRICH_COMPANY",
     status,
@@ -31,6 +35,15 @@ function run(
     targetLabel: "Acme",
     ...overrides,
   }
+}
+
+function devRun(
+  runId: string,
+  status: RunStatus,
+  createdAt: string,
+  progress: ActiveDevRun["progress"] = null,
+): ActiveDevRun {
+  return activeDevRun({ runId, status, createdAt: new Date(createdAt), progress })
 }
 
 function row(runId: string, job: CrmJob, target: RunTargetRef, createdAt: string) {
@@ -97,6 +110,17 @@ describe("panelRuns", () => {
     ])
   })
 
+  it("ranks a waiting dev run before a running job", () => {
+    const runs = [
+      run("job", "running", "2026-12-02T10:00:00Z"),
+      devRun("dev", "waiting", "2026-12-02T07:00:00Z"),
+    ]
+
+    const { active } = panelRuns(runs)
+
+    expect(active.map((entry) => entry.runId)).toEqual(["dev", "job"])
+  })
+
   it("lists failed and interrupted runs apart, most recent first, and drops finished ones", () => {
     const runs = [
       run("done", "done", "2026-12-02T10:00:00Z"),
@@ -114,6 +138,7 @@ describe("panelRuns", () => {
   it("leaves out failures that cannot be relaunched", () => {
     const runs = [
       run("enrich", "failed", "2026-12-02T08:00:00Z"),
+      devRun("dev", "interrupted", "2026-12-02T07:00:00Z"),
       run("addition", "failed", "2026-12-02T09:00:00Z", {
         job: "ADD_LEAD",
         target: { kind: "addition", runId: "addition" },
@@ -126,7 +151,7 @@ describe("panelRuns", () => {
 
     const { failed } = panelRuns(runs)
 
-    expect(failed.map((entry) => entry.runId)).toEqual(["enrich"])
+    expect(failed.map((entry) => entry.runId)).toEqual(["enrich", "dev"])
   })
 })
 
@@ -144,6 +169,37 @@ describe("activeRunCount", () => {
     const count = activeRunCount(runs)
 
     expect(count).toBe(3)
+  })
+})
+
+describe("signatureOf", () => {
+  const advancing = (done: number, running = 0) => [
+    run("job", "running", "2026-12-02T10:00:00Z"),
+    devRun("dev", "running", "2026-12-02T09:00:00Z", { done, running, total: 5 }),
+  ]
+
+  it("changes the signature when tasks advance", () => {
+    const before = signatureOf(advancing(2))
+
+    const after = signatureOf(advancing(3))
+
+    expect(after).not.toBe(before)
+  })
+
+  it("changes the signature when a task starts", () => {
+    const before = signatureOf(advancing(0))
+
+    const after = signatureOf(advancing(0, 1))
+
+    expect(after).not.toBe(before)
+  })
+
+  it("keeps the signature of the same runs read in another order", () => {
+    const before = signatureOf(advancing(2))
+
+    const after = signatureOf(advancing(2).toReversed())
+
+    expect(after).toBe(before)
   })
 })
 

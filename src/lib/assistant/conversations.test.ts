@@ -1,5 +1,6 @@
 import type { RunOut } from "@/generated/agent-os"
 import type { RunEvent } from "@/lib/agent-os/run-events"
+import { text as textEntry } from "@/testing/thread-entries"
 
 import {
   assembleReply,
@@ -12,7 +13,7 @@ import {
 
 const AT = "2026-11-27T10:00:00Z"
 
-const text = (value: string): RunEvent => ({ type: "text", text: value, at: AT })
+const text = (value: string): RunEvent => textEntry("run-1", value).event
 
 const tool = (phase: "started" | "finished"): RunEvent => ({
   type: "tool",

@@ -20,6 +20,7 @@ import {
   getRun,
   listRepos,
   listRuns,
+  openRunAttachment,
   retryRun,
   sendConversationMessage,
   sendRunMessage,
@@ -421,6 +422,43 @@ describe("uploadAttachment", () => {
     expect(result).toEqual({
       ok: false,
       error: { code: "rejected", status: 413, reason: "attachment_too_large", requestId: null },
+    })
+  })
+})
+
+describe("openRunAttachment", () => {
+  const path = `/runs/${RUN_ID}/attachments/${ATTACHMENT_ID}`
+
+  it("returns the response of the attachment with its bytes unread", async () => {
+    fake.reply("GET", path, { contentType: "image/png", content: "png-bytes", end: "close" })
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, new AbortController().signal)
+    const text = result.ok ? await result.value.text() : null
+
+    expect(text).toBe("png-bytes")
+    expect(fake.requests.at(-1)).toMatchObject({ path, authorization: `Bearer ${FAKE_TOKEN}` })
+  })
+
+  it("gives up without throwing when the browser leaves before the headers", async () => {
+    const browser = new AbortController()
+    browser.abort(new Error("ResponseAborted"))
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, browser.signal)
+
+    expect(result).toEqual({ ok: false, error: { code: "unreachable" } })
+  })
+
+  it("reads an unknown attachment as its reason", async () => {
+    fake.reply("GET", path, {
+      status: 404,
+      body: { code: "attachment_not_found", request_id: null },
+    })
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, new AbortController().signal)
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 404, reason: "attachment_not_found", requestId: null },
     })
   })
 })

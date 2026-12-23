@@ -1,20 +1,23 @@
-import type { RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 import { formatShortDateTime } from "@/lib/date-time"
+import {
+  agent,
+  answer,
+  approval,
+  choice,
+  decision,
+  entry,
+  image,
+  question,
+  status,
+  task,
+  text,
+  THREAD_AT as AT,
+  todo,
+} from "@/testing/thread-entries"
 
-import { parseProposal, reduceThread, type ThreadEntry } from "./thread"
+import { parseProposal, reduceThread } from "./thread"
 
-const AT = "2026-11-30T10:00:00.000Z"
 const NO_QUOTA = { quotaResetsAt: null }
-
-const entry = (runId: string, event: RunEvent): ThreadEntry => ({ runId, event })
-
-const status = (
-  runId: string,
-  value: Extract<RunEvent, { type: "status" }>["status"],
-  failureReason: string | null = null,
-) => entry(runId, { type: "status", status: value, failureReason, at: AT })
-
-const text = (runId: string, value: string) => entry(runId, { type: "text", text: value, at: AT })
 
 const tool = (
   runId: string,
@@ -24,41 +27,10 @@ const tool = (
   isError: boolean | null = null,
 ) => entry(runId, { type: "tool", callId, name: "mcp__crm__crm_search", phase, isError, at })
 
-const question = (runId: string, ...questions: RunQuestion[]) =>
-  entry(runId, { type: "question", questions, at: AT })
-
-const choice = (
-  header: string,
-  labels: readonly string[],
-  text = "Écrire la fiche d'Acme ?\n- Entreprise Acme : secteur",
-): RunQuestion => ({
-  question: text,
-  header,
-  options: labels.map((label) => ({ label, description: "" })),
-  multiSelect: false,
-})
-
 const proposalKey = (title: string) => `${title}\n- Entreprise Acme : secteur`
 
 const waitingProposal = (runId: string, title: string) =>
   question(runId, choice("Proposition", ["Accepter", "Refuser"], proposalKey(title)))
-
-const answer = (runId: string, answers: Extract<RunEvent, { type: "answer" }>["answers"]) =>
-  entry(runId, { type: "answer", answers, at: AT })
-
-const decision = (runId: string, approvalId: string, value: "approve" | "deny") =>
-  entry(runId, { type: "decision", approvalId, decision: value, at: AT })
-
-const approval = (runId: string, approvalId: string) =>
-  entry(runId, {
-    type: "approval",
-    approvalId,
-    toolName: "WebFetch",
-    arguments: "https://example.com/team",
-    decisionReason: null,
-    blockedPath: null,
-    at: AT,
-  })
 
 const proposalOutcomes = (thread: ReturnType<typeof reduceThread>) =>
   thread.items.flatMap((item) => (item.kind === "proposal" ? [item.outcome] : []))
@@ -160,6 +132,29 @@ describe("reduceThread", () => {
     const thread = reduceThread(entries, NO_QUOTA)
 
     expect(thread.items).toEqual([{ kind: "text", markdown: "Je vérifie la date du site." }])
+  })
+
+  it("keeps the text of a job in one piece across message starts", () => {
+    const entries = [text("run-1", "Je vérifie.", true), text("run-1", " La date suit.", true)]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items).toEqual([{ kind: "text", markdown: "Je vérifie. La date suit." }])
+  })
+
+  it("leaves out the tasks, sub-agents and images of a dev run", () => {
+    const entries = [
+      text("run-1", "Avant"),
+      todo("run-1", task("Phase 1 : implémentation", "in_progress")),
+      agent("run-1", "agent-1", "started"),
+      image("run-1", "image-1"),
+      text("run-1", " après"),
+    ]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items).toEqual([{ kind: "text", markdown: "Avant après" }])
+    expect(thread.tasks).toEqual([])
   })
 
   it("opens a new text item after a tool between two texts", () => {
@@ -534,7 +529,13 @@ describe("reduceThread", () => {
   it("starts from a null status and no pending input on an empty thread", () => {
     const thread = reduceThread([], NO_QUOTA)
 
-    expect(thread).toEqual({ items: [], status: null, pending: { kind: "none" } })
+    expect(thread).toEqual({
+      items: [],
+      status: null,
+      pending: { kind: "none" },
+      tasks: [],
+      agents: [],
+    })
   })
 })
 

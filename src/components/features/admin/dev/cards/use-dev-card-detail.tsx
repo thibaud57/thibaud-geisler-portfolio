@@ -1,6 +1,11 @@
 import { useCallback, useState, type ReactNode } from "react"
 
+import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { buildDevCardDetail } from "@/components/features/admin/dev/cards/dev-card-detail"
+import {
+  devCardRunRefOf,
+  devCardThreadOf,
+} from "@/components/features/admin/dev/cards/dev-card-thread"
 import { DevCardFormDialog } from "@/components/features/admin/dev/cards/DevCardFormDialog"
 import { useDevCardRun } from "@/components/features/admin/dev/cards/use-dev-card-run"
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
@@ -30,16 +35,25 @@ export function useDevCardDetail({ cards, projectOptions, inUrl }: Options): Dev
   const [formTarget, setFormTarget] = useState<FormTarget | null>(null)
 
   const { actionsOf, renderDialogs } = useDevCardRun()
+  const { open: openThread } = useDevRunThread()
 
   const build = useCallback(
-    (card: DevCardRow) =>
+    (card: DevCardRow, _open: unknown, closeThen: (next: () => void) => void) =>
       buildDevCardDetail(card, {
         onEdit: () => {
           setFormTarget({ card, fromDetail: true })
         },
+        onOpenThread: () => {
+          const { run } = card
+          if (!run) return
+          // Le fil flotte sous les modales : la fiche se ferme d'abord, comme pour un job.
+          closeThen(() => {
+            openThread(devCardThreadOf(devCardRunRefOf(card, run)))
+          })
+        },
         actions: actionsOf(card),
       }),
-    [actionsOf],
+    [actionsOf, openThread],
   )
   const openEdit = useCallback((card: DevCardRow) => {
     setFormTarget({ card, fromDetail: false })

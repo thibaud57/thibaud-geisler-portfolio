@@ -5,7 +5,8 @@ import type { Route } from "next"
 import Link from "next/link"
 import { FilePen, FileX, ShieldCheck } from "lucide-react"
 
-import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
 import type { AnswerIn, Decision, EntityAction } from "@/generated/agent-os/types.gen"
 import { detailHref } from "@/lib/admin/detail-links"
 import {
@@ -14,7 +15,6 @@ import {
   engagementNotePath,
   engagementPagePath,
 } from "@/lib/admin/routes"
-import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
 import {
   CHOICE_OUTCOMES,
   type ApprovalOutcome,
@@ -24,14 +24,21 @@ import {
   type ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
+import { progressSummaryOf } from "@/lib/dev/run-progress"
 import type { IconComponent } from "@/lib/icons"
 import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
 import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 
+import { RunAgents } from "./RunAgents"
+import { RunImage } from "./RunImage"
+import { RunProgressList } from "./RunProgressList"
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
 import { ThreadQuestionnaire } from "./ThreadQuestionnaire"
 import { toolIcon } from "./tool-icons"
+import { TraceEntry } from "./TraceEntry"
+import { useRunClock } from "./use-run-clock"
+import { useSmoothedText } from "./use-smoothed-text"
 
 export interface ToastText {
   title: string
@@ -49,6 +56,12 @@ export const JOB_TOASTS: ThreadToasts = {
   answered: { title: "Réponse envoyée", description: "Le job reprend." },
   approved: { title: "Outil autorisé", description: "Le job reprend." },
   denied: { title: "Outil refusé", description: "Le job continue sans lui." },
+}
+
+export const DEV_RUN_TOASTS: ThreadToasts = {
+  answered: { title: "Réponse envoyée", description: "Le run reprend." },
+  approved: { title: "Outil autorisé", description: "Le run reprend." },
+  denied: { title: "Outil refusé", description: "Le run continue sans lui." },
 }
 
 /** Réponses du propriétaire : chacune rend `true` quand l'action a réussi (le toast est déjà posé), `false` sinon. */
@@ -90,22 +103,47 @@ const APPROVAL_REPLIES = {
 function StepsTrace({ steps }: { steps: readonly Step[] }) {
   return (
     <Trace>
-      {steps.map((step) => {
-        const Icon = toolIcon(step.toolName)
-        return (
-          <TraceLine key={step.callId} status={step.state === "done" ? undefined : step.state}>
-            <TraceIcon>
-              <Icon />
-            </TraceIcon>
-            <TraceTitle>{step.label}</TraceTitle>
-            {step.state === "done" && step.durationMs !== null ? (
-              <TraceDescription>{formatStepDuration(step.durationMs)}</TraceDescription>
-            ) : null}
-          </TraceLine>
-        )
-      })}
+      {steps.map((step) => (
+        <TraceEntry
+          key={step.callId}
+          icon={toolIcon(step.toolName)}
+          status={step.state === "done" ? undefined : step.state}
+          title={step.label}
+          durationMs={step.state === "done" ? step.durationMs : null}
+        />
+      ))}
     </Trace>
   )
+}
+
+type TasksItem = Extract<ThreadItem, { kind: "tasks" }>
+
+// Seul ce texte suit l'horloge : le reste du fil n'est pas rendu à chaque minute
+function ProgressSummary({ tasks, startedAt, endedAt }: Omit<TasksItem, "kind">) {
+  const now = useRunClock({ startedAt, endedAt })
+  return progressSummaryOf(tasks, { startedAt, endedAt }, now)
+}
+
+function TasksCard({ tasks, startedAt, endedAt }: Omit<TasksItem, "kind">) {
+  return (
+    // Un élément du fil rogne ce qui en dépasse (`content-visibility`) : l'anneau se trace en dedans
+    <Card size="sm" className="ring-inset">
+      <CardHeader>
+        <CardTitle>Avancement</CardTitle>
+        <CardDescription>
+          <ProgressSummary tasks={tasks} startedAt={startedAt} endedAt={endedAt} />
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <RunProgressList tasks={tasks} />
+      </CardContent>
+    </Card>
+  )
+}
+
+// Un composant par texte : la révélation d'un message est la sienne
+function SmoothedText({ markdown }: { markdown: string }) {
+  return <StreamingMarkdown markdown={useSmoothedText(markdown)} />
 }
 
 const entityHref = (entity: string, id: string): Route | null => {
@@ -245,7 +283,7 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
     case "steps":
       return <StepsTrace steps={item.steps} />
     case "text":
-      return <StreamingMarkdown markdown={item.markdown} />
+      return <SmoothedText markdown={item.markdown} />
     case "entity":
       return <EntityLine entity={item.entity} id={item.id} action={item.action} />
     case "proposal":
@@ -260,6 +298,12 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
           onAnswer={(answers) => actions.answer(answers, toasts.answered)}
         />
       )
+    case "tasks":
+      return <TasksCard tasks={item.tasks} startedAt={item.startedAt} endedAt={item.endedAt} />
+    case "agents":
+      return <RunAgents agents={item.agents} />
+    case "image":
+      return <RunImage runId={item.runId} attachmentId={item.attachmentId} caption={item.caption} />
     default:
       return assertNever(item)
   }

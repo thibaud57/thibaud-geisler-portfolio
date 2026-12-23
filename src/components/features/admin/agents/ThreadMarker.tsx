@@ -30,6 +30,15 @@ export function SeparatorMarker({ children }: { children: string }) {
   )
 }
 
+/** Pied d'un fil dont le run avance sans rien montrer. */
+export function WorkingMarker({ label }: { label: string }) {
+  return (
+    <Marker role="status">
+      <MarkerContent className="shimmer">{label}</MarkerContent>
+    </Marker>
+  )
+}
+
 /** Ligne du fil qui ne vient pas de l'agent : le statut du run ou un séparateur. */
 export function ThreadMarker({ item }: { item: MarkerItem }) {
   return item.kind === "status" ? (

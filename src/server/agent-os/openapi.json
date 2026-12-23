@@ -1264,6 +1264,19 @@
         "required": ["company"],
         "title": "AddLeadJob"
       },
+      "AgentEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "agent", "title": "Kind" },
+          "agent_id": { "type": "string", "title": "Agent Id" },
+          "label": { "type": "string", "title": "Label" },
+          "phase": { "$ref": "#/components/schemas/ToolPhase" },
+          "is_error": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Is Error" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "agent_id", "label", "phase", "is_error", "at"],
+        "title": "AgentEventOut"
+      },
       "AnswerEventOut": {
         "properties": {
           "kind": { "type": "string", "const": "answer", "title": "Kind" },
@@ -2482,11 +2495,14 @@
           { "$ref": "#/components/schemas/FindingEventOut" },
           { "$ref": "#/components/schemas/ToolEventOut" },
           { "$ref": "#/components/schemas/EntityEventOut" },
-          { "$ref": "#/components/schemas/ImageEventOut" }
+          { "$ref": "#/components/schemas/ImageEventOut" },
+          { "$ref": "#/components/schemas/TodoEventOut" },
+          { "$ref": "#/components/schemas/AgentEventOut" }
         ],
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
+            "agent": "#/components/schemas/AgentEventOut",
             "answer": "#/components/schemas/AnswerEventOut",
             "approval": "#/components/schemas/ApprovalEventOut",
             "decision": "#/components/schemas/DecisionEventOut",
@@ -2496,6 +2512,7 @@
             "question": "#/components/schemas/QuestionEventOut",
             "status": "#/components/schemas/StatusEventOut",
             "text": "#/components/schemas/TextEventOut",
+            "todo": "#/components/schemas/TodoEventOut",
             "tool": "#/components/schemas/ToolEventOut"
           }
         }
@@ -2551,7 +2568,14 @@
             "title": "Produced Specs"
           },
           "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
-          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" }
+          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" },
+          "todo": {
+            "anyOf": [
+              { "items": { "$ref": "#/components/schemas/TodoTaskOut" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "title": "Todo"
+          }
         },
         "type": "object",
         "required": [
@@ -2800,7 +2824,8 @@
         "properties": {
           "kind": { "type": "string", "const": "text", "title": "Kind" },
           "text": { "type": "string", "title": "Text" },
-          "at": { "type": "string", "format": "date-time", "title": "At" }
+          "at": { "type": "string", "format": "date-time", "title": "At" },
+          "starts_message": { "type": "boolean", "title": "Starts Message", "default": false }
         },
         "type": "object",
         "required": ["kind", "text", "at"],
@@ -2811,6 +2836,43 @@
         "enum": ["low", "medium", "high", "xhigh", "max"],
         "title": "ThinkingLevel",
         "description": "Niveaux d'effort d'ai-kit ; `minimal` est écarté, ai-kit le ramène à `low`."
+      },
+      "TodoEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "todo", "title": "Kind" },
+          "tasks": {
+            "items": { "$ref": "#/components/schemas/TodoTaskOut" },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "tasks", "at"],
+        "title": "TodoEventOut",
+        "description": "La liste entière : elle remplace la précédente. Vide : session neuve, liste effacée."
+      },
+      "TodoStatus": {
+        "type": "string",
+        "enum": ["pending", "in_progress", "completed"],
+        "title": "TodoStatus"
+      },
+      "TodoTaskOut": {
+        "properties": {
+          "label": { "type": "string", "title": "Label" },
+          "status": { "$ref": "#/components/schemas/TodoStatus" },
+          "started_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": ["label", "status", "started_at", "finished_at"],
+        "title": "TodoTaskOut"
       },
       "ToolEventOut": {
         "properties": {

@@ -1,4 +1,5 @@
-import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
+import { RunProgressList } from "@/components/features/admin/agents/RunProgressList"
+import { ThreadBadge } from "@/components/features/admin/agents/ThreadBadge"
 import {
   headerBadge,
   type DetailContent,
@@ -12,6 +13,7 @@ import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import { failureText } from "@/lib/agent-jobs/run-display"
 import { formatShortDateTime } from "@/lib/date-time"
 import { runStatusOf } from "@/lib/dev/card-runs"
+import { progressOf } from "@/lib/dev/run-progress"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
   DEV_CARD_ORIGIN_LABELS,
@@ -24,6 +26,7 @@ import {
 import { githubFileUrl } from "@/lib/dev/dev-projects"
 import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
+import { taskProgressLabel } from "@/lib/missions/workstream-view"
 import { WORKSTREAM_PRIORITY_ICONS, WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import { sentryIssueUrl } from "@/lib/sentry-issue"
 import type { DevCardRow } from "@/server/queries/dev-cards"
@@ -57,8 +60,11 @@ function linkRows({ subproject, sentryIssue, project: { repo } }: DevCardRow): D
   ]
 }
 
-function runValue({ status, failureReason, quotaResetsAt }: NonNullable<DevCardRow["run"]>) {
-  const badge = <RunStatusBadge status={runStatusOf(status)} />
+function runValue(
+  { status, failureReason, quotaResetsAt }: NonNullable<DevCardRow["run"]>,
+  onOpenThread: () => void,
+) {
+  const badge = <ThreadBadge thread="du run" status={runStatusOf(status)} onOpen={onOpenThread} />
   if (status !== "FAILED") return badge
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
@@ -69,14 +75,31 @@ function runValue({ status, failureReason, quotaResetsAt }: NonNullable<DevCardR
 }
 
 // Sans run, la ligne dit pourquoi la carte n'en lancera pas.
-function runRow({ run, launch }: DevCardRow): DetailRow {
+function runRow({ run, launch }: DevCardRow, onOpenThread: () => void): DetailRow {
   const without = launch.kind === "blocked" ? DEV_CARD_NO_REPO_MESSAGE : null
-  return { label: LABELS.run, value: run ? runValue(run) : without }
+  return { label: LABELS.run, value: run ? runValue(run, onOpenThread) : without }
+}
+
+function progressSections({ tasks }: DevCardRow): DetailSection[] {
+  if (tasks === null) return []
+  return [
+    {
+      title: "Avancement",
+      meta: taskProgressLabel(progressOf(tasks)),
+      rows: [{ value: <RunProgressList tasks={tasks} />, fullWidth: true }],
+    },
+  ]
+}
+
+interface Handlers {
+  onEdit: () => void
+  onOpenThread: () => void
+  actions: readonly FooterAction[]
 }
 
 export function buildDevCardDetail(
   card: DevCardRow,
-  { onEdit, actions }: { onEdit: () => void; actions: readonly FooterAction[] },
+  { onEdit, onOpenThread, actions }: Handlers,
 ): DetailContent {
   const links = linkRows(card)
   const linkSection: DetailSection[] = links.length > 0 ? [{ title: "Liens", rows: links }] : []
@@ -91,7 +114,7 @@ export function buildDevCardDetail(
     sections: [
       {
         rows: [
-          runRow(card),
+          runRow(card, onOpenThread),
           {
             label: LABELS.priority,
             value: enumBadge(card.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),
@@ -106,6 +129,7 @@ export function buildDevCardDetail(
       },
       ...linkSection,
       textSection(LABELS.notes, card.notes, { preserveLines: true }),
+      ...progressSections(card),
     ],
     onEdit,
     actions,

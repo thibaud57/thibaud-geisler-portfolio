@@ -29,6 +29,25 @@ const without = (entries: readonly ThreadEntry[], runId: string): readonly Threa
     ? entries.filter((entry) => entry.runId !== runId)
     : entries
 
+// Les blocs d'un même message font une seule entrée : un run de plusieurs heures en envoie des milliers,
+// que le réducteur du fil relirait à chacun.
+const appended = (
+  entries: readonly ThreadEntry[],
+  { runId, event }: ThreadEntry,
+): readonly ThreadEntry[] => {
+  const last = entries.at(-1)
+  if (
+    event.type !== "text" ||
+    event.startsMessage ||
+    last?.runId !== runId ||
+    last.event.type !== "text"
+  ) {
+    return [...entries, { runId, event }]
+  }
+  const merged = { ...last.event, text: `${last.event.text}${event.text}` }
+  return [...entries.slice(0, -1), { runId, event: merged }]
+}
+
 /**
  * Un `EventSource` par run, du plus ancien au plus récent : le suivant s'ouvre quand le précédent
  * envoie `end`. La reprise après une coupure est celle d'`EventSource` (`Last-Event-ID`).
@@ -72,7 +91,7 @@ export function useRunEvents(runIds: readonly string[]): {
         if (!parsed.success) return
 
         const { data: event } = parsed
-        setEntries((previous) => [...previous, { runId, event }])
+        setEntries((previous) => appended(previous, { runId, event }))
         if (event.type === "end") {
           stream.close()
           endedRuns.current.add(runId)

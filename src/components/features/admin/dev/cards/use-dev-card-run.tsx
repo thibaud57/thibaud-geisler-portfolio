@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from "react"
 import { Ban, Rocket, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 
+import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import {
   StopRunDialog,
   type StopCloseReason,
@@ -13,23 +14,13 @@ import {
   type AbandonCloseReason,
 } from "@/components/features/admin/dev/cards/AbandonRunDialog"
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
+import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { joinParts, launchedToastDescription } from "@/lib/agent-jobs/jobs"
-import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
-import { cardRunActions, type CardRunAction } from "@/lib/dev/card-runs"
+import { cardRunActions, DEV_CARD_STOP_TEXTS, type CardRunAction } from "@/lib/dev/card-runs"
 import { DEV_CARD_STATUS_LABELS, devCardRef } from "@/lib/dev/dev-cards"
-import {
-  abandonDevCardRun,
-  launchDevCardRun,
-  retryDevCardRun,
-} from "@/server/actions/dev-card-runs"
+import { abandonDevCardRun, launchDevCardRun } from "@/server/actions/dev-card-runs"
 import type { DevCardRow } from "@/server/queries/dev-cards"
-
-const STOP_TEXTS = {
-  description:
-    "Le run s'interrompt tout de suite. Il se relance ou s'abandonne ensuite depuis la carte.",
-  requestedToast: "Le run s'arrête à la fin de l'étape en cours.",
-} as const
 
 const ABANDON_DESCRIPTION =
   "Le worktree de la branche est retiré avec ses commits non poussés, ceux d'une autre carte de la feature compris. La carte n'a plus de run."
@@ -46,17 +37,6 @@ interface DevCardRunControls {
   actionsOf: (card: DevCardRow) => readonly FooterAction[]
   // `reopen` rouvre la vue détail après une confirmation annulée.
   renderDialogs: (reopen: (card: DevCardRow) => void) => ReactNode
-}
-
-async function retry(card: DevCardRow): Promise<void> {
-  const result = await retryDevCardRun(card.id)
-  if (!result.ok) {
-    toast.error(result.message)
-    return
-  }
-  toast.success("Run relancé", {
-    description: joinParts(devCardRef(card.number), RUN_STATUS_LABELS.queued),
-  })
 }
 
 // Une carte inchangée rejoue la même demande, une carte modifiée en fait une autre.
@@ -76,6 +56,8 @@ export function useDevCardRun(): DevCardRunControls {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [launchKeys] = useState(createIdempotencyKeys)
   const launchOnce = useIdempotentLaunch(launchKeys)
+  const retry = useRetryDevCardRun()
+  const { close: closeThread } = useDevRunThread()
 
   const actionsOf = useCallback(
     (card: DevCardRow) => {
@@ -117,7 +99,7 @@ export function useDevCardRun(): DevCardRunControls {
       }
       return cardRunActions(run, card.launch).map((action) => footer[action])
     },
-    [launchOnce],
+    [launchOnce, retry],
   )
 
   const renderDialogs = (reopen: (card: DevCardRow) => void) => {
@@ -130,7 +112,7 @@ export function useDevCardRun(): DevCardRunControls {
       <>
         <StopRunDialog
           target={confirmation?.action === "stop" ? confirmation : null}
-          {...STOP_TEXTS}
+          {...DEV_CARD_STOP_TEXTS}
           onClose={close}
         />
         <AbandonRunDialog
@@ -138,8 +120,12 @@ export function useDevCardRun(): DevCardRunControls {
           description={ABANDON_DESCRIPTION}
           abandon={async (target) => {
             const result = await abandon(target)
-            // Une clôture ne change pas la version de la carte : sa clé rejouerait le run abandonné.
-            if (result.ok) launchKeys.forget(launchScopeOf(target.card))
+            if (result.ok) {
+              // Une clôture ne change pas la version de la carte : sa clé rejouerait le run abandonné.
+              launchKeys.forget(launchScopeOf(target.card))
+              // Le fil resté ouvert proposerait encore de relancer un run que la carte n'a plus.
+              closeThread(target.runId)
+            }
             return result
           }}
           onClose={close}

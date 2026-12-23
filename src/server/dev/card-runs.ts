@@ -61,12 +61,8 @@ const hasNews = (stored: StoredDevRun | undefined, read: DevRunCopy): boolean =>
   if (stored.abandonedAt !== null) return false
   // agent-os n'avance pas `updated_at` à l'abandon : il passe sans ordre à garantir.
   if (read.abandonedAt !== null) return true
-  return (
-    read.runUpdatedAt > stored.runUpdatedAt &&
-    (stored.status !== read.status ||
-      stored.failureReason !== read.failureReason ||
-      stored.quotaResetsAt?.getTime() !== read.quotaResetsAt?.getTime())
-  )
+  // Même à état égal : l'heure avance, et une lecture plus ancienne encore en vol ne passe plus.
+  return read.runUpdatedAt > stored.runUpdatedAt
 }
 
 /** Vrai pour un run de carte dont la copie enregistrée est absente ou en retard. */

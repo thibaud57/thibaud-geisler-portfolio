@@ -1,5 +1,6 @@
 import "server-only"
 
+import type { Logger } from "pino"
 import { z } from "zod"
 
 import type { ErrorCode } from "@/generated/agent-os/types.gen"
@@ -56,6 +57,22 @@ export const agentOsErrorLogFields = (error: AgentOsError) => ({
   code: error.code,
   ...("status" in error ? { status: error.status } : {}),
 })
+
+/**
+ * Réponse d'une route de relais quand agent-os n'a pas ouvert le flux. Un navigateur parti pendant l'ouverture fait
+ * échouer celle-ci par son propre abandon, pas par agent-os : ni erreur ni Sentry.
+ */
+export function relayFailureResponse(
+  error: AgentOsError,
+  browser: AbortSignal,
+  log: Pick<Logger, "error">,
+): Response {
+  if (browser.aborted) return new Response(null, { status: 499 })
+  if (error.code === "rejected" && error.status === 404) return new Response(null, { status: 404 })
+
+  log.error({ event: "agent_os:relay_unavailable", ...agentOsErrorLogFields(error) })
+  return new Response(null, { status: 502 })
+}
 
 export const unexpected = (status: number): AgentOsError => ({
   code: "unexpected_response",

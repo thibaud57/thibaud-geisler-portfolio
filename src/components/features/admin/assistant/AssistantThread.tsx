@@ -10,13 +10,17 @@ import { AttachmentIcon } from "@/components/features/admin/agents/AttachmentIco
 import { ChatPrompt } from "@/components/features/admin/agents/ChatPrompt"
 import { FloatingPanel } from "@/components/features/admin/agents/FloatingPanel"
 import { PageMarker } from "@/components/features/admin/agents/PageMarker"
-import { StreamingMarkdown } from "@/components/features/admin/agents/StreamingMarkdown"
 import type { ThreadToasts } from "@/components/features/admin/agents/ThreadContentItem"
 import { RetryMarker, STREAM_LOST_TEXT } from "@/components/features/admin/agents/ThreadErrorMarker"
-import { reportResult, ThreadItems } from "@/components/features/admin/agents/ThreadItems"
-import { SeparatorMarker, StatusMarker } from "@/components/features/admin/agents/ThreadMarker"
+import { answerWithText, ThreadItems } from "@/components/features/admin/agents/ThreadItems"
+import {
+  SeparatorMarker,
+  StatusMarker,
+  WorkingMarker,
+} from "@/components/features/admin/agents/ThreadMarker"
 import { ThreadScroller } from "@/components/features/admin/agents/ThreadScroller"
 import { useRunEvents } from "@/components/features/admin/agents/use-run-events"
+import { useThreadActivity } from "@/components/features/admin/agents/use-thread-activity"
 import { usePageRecord } from "@/components/features/admin/detail/page-record"
 import {
   Attachment,
@@ -34,11 +38,10 @@ import { adminPageTitleOf } from "@/lib/admin/page-title"
 import { ADMIN_CONVERSATIONS_PATH } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { failedRunText } from "@/lib/agent-jobs/run-display"
-import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
+import { reduceThread, type Thread, type ThreadItem } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { AssistantConversationId } from "@/lib/ids"
-import { answerJobRun } from "@/server/actions/agent-jobs"
 import {
   readAssistantConversation,
   sendAssistantMessage,
@@ -131,8 +134,19 @@ interface TurnProps {
   previousPage: string
   first: boolean
   /** Fil en direct du tour actif, à la place de sa réponse enregistrée. */
-  live: ReactNode
+  live: Pick<Thread, "items" | "pending"> | null
+  /** Rang du texte en direct que reprend la réponse enregistrée. */
+  replyRank: number
+  onConflict: () => void
 }
+
+const NO_ITEMS: readonly ThreadItem[] = []
+
+// La réponse enregistrée passe par le rendu du direct : son texte n'est pas remonté à la fin du tour
+const storedThreadOf = ({ reply }: StoredTurn): Pick<Thread, "items" | "pending"> => ({
+  items: reply ? [{ kind: "text", markdown: reply }] : NO_ITEMS,
+  pending: { kind: "none" },
+})
 
 function TurnAttachment({ name }: { name: string }) {
   return (
@@ -147,8 +161,9 @@ function TurnAttachment({ name }: { name: string }) {
   )
 }
 
-function Turn({ turn, previousPage, first, live }: TurnProps) {
-  const outcome = outcomeMarker(turn)
+function Turn({ turn, previousPage, first, live, replyRank, onConflict }: TurnProps) {
+  const outcome = live === null ? outcomeMarker(turn) : null
+  const { items, pending } = live ?? storedThreadOf(turn)
 
   return (
     <>
@@ -186,20 +201,16 @@ function Turn({ turn, previousPage, first, live }: TurnProps) {
           </Marker>
         </MessageScrollerItem>
       ) : null}
-      {live ?? (
-        <>
-          {turn.reply ? (
-            <MessageScrollerItem>
-              <Message>
-                <MessageContent>
-                  <StreamingMarkdown markdown={turn.reply} />
-                </MessageContent>
-              </Message>
-            </MessageScrollerItem>
-          ) : null}
-          {outcome === null ? null : <MessageScrollerItem>{outcome}</MessageScrollerItem>}
-        </>
-      )}
+      <ThreadItems
+        items={items}
+        pending={pending}
+        runId={turn.runId}
+        proposalIcon={Sparkles}
+        onConflict={onConflict}
+        toasts={ASSISTANT_TOASTS}
+        firstTextRank={live === null ? replyRank : 0}
+      />
+      {outcome === null ? null : <MessageScrollerItem>{outcome}</MessageScrollerItem>}
     </>
   )
 }
@@ -283,6 +294,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       ),
     [entries, activeRunId],
   )
+  const activity = useThreadActivity(thread, streamFailed)
   // Le statut final d'un job renvoie à son bouton : le marqueur du tour réglé le remplace à la relecture
   const liveItems = useMemo(
     () => thread.items.filter((item) => item.kind !== "status" || item.status === "queued"),
@@ -301,6 +313,13 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   })
 
   const finished = thread.status !== null && !isActiveRunStatus(thread.status)
+  // La réponse enregistrée, d'un seul bloc, reprend le composant du dernier texte écrit en direct : sur celui
+  // du premier, la suite du tour se retaperait. Son rang se relève une fois, à la fin du tour
+  const [replyRanks, setReplyRanks] = useState<ReadonlyMap<string, number>>(new Map())
+  if (finished && activeRunId !== null && !replyRanks.has(activeRunId)) {
+    const texts = thread.items.filter((item) => item.kind === "text")
+    setReplyRanks(new Map(replyRanks).set(activeRunId, Math.max(0, texts.length - 1)))
+  }
   useEffect(() => {
     if (activeRunId === null || !finished) return
     let ignore = false
@@ -375,11 +394,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
 
   const answer = (runId: string, question: string) =>
     guarded(async (text) =>
-      reportResult(
-        await answerJobRun(runId, { [question]: { kind: "text", text } }),
-        ASSISTANT_TOASTS.answered,
-        reload,
-      ),
+      answerWithText({ runId, question, text }, ASSISTANT_TOASTS.answered, reload),
     )
 
   const stop = (id: AssistantConversationId) => () => {
@@ -432,7 +447,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       footer={prompt}
       onClose={onClose}
     >
-      <ThreadScroller>
+      <ThreadScroller busy={activity === "writing"}>
         {header === null ? null : <MessageScrollerItem>{header}</MessageScrollerItem>}
         {shown?.turns.map((turn, index, turns) => (
           <Turn
@@ -440,20 +455,16 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
             turn={turn}
             previousPage={turns[index - 1]?.page ?? shown.startPage}
             first={index === 0}
-            live={
-              turn.runId === activeRunId ? (
-                <ThreadItems
-                  items={liveItems}
-                  pending={thread.pending}
-                  runId={turn.runId}
-                  proposalIcon={Sparkles}
-                  onConflict={reload}
-                  toasts={ASSISTANT_TOASTS}
-                />
-              ) : null
-            }
+            live={turn.runId === activeRunId ? { items: liveItems, pending: thread.pending } : null}
+            replyRank={replyRanks.get(turn.runId) ?? 0}
+            onConflict={reload}
           />
         ))}
+        {activity === "working" ? (
+          <MessageScrollerItem>
+            <WorkingMarker label="L'assistant travaille…" />
+          </MessageScrollerItem>
+        ) : null}
         {failure === null ? null : (
           <MessageScrollerItem>
             <RetryMarker onRetry={retry}>{failure}</RetryMarker>

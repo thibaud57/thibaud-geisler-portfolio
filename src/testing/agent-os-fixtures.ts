@@ -34,6 +34,7 @@ const RUN_DEFAULTS = {
   summary: null,
   entities: [],
   produced_specs: null,
+  todo: null,
   created_at: AT,
   updated_at: AT,
 } satisfies RunOut
@@ -80,7 +81,7 @@ export const statusEvent = (id: string, status: "running" | "done" | "failed"): 
 export const textEvent = (id: string, text: string): FakeEvent => ({
   id,
   kind: "text",
-  data: { kind: "text", text, at: AT },
+  data: { kind: "text", text, starts_message: false, at: AT },
 })
 
 export const runningEvent = (): FakeEvent => statusEvent("1", "running")

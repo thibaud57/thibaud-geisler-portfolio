@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { logger } from "@/lib/logger"
 import { installFakeAgentOs } from "@/testing/agent-os"
-import { AT, doneEvent, fiveEvents, runningEvent } from "@/testing/agent-os-fixtures"
+import { AT, ATTACHMENT_ID, doneEvent, fiveEvents, runningEvent } from "@/testing/agent-os-fixtures"
 
 import { openRunEvents } from "./events"
 
@@ -86,6 +86,41 @@ describe("openRunEvents", () => {
     ])
   })
 
+  it("reads the task list, sub-agents and images of a dev run", async () => {
+    const dev = [
+      {
+        kind: "todo",
+        tasks: [{ label: "Task 1", status: "pending", started_at: null, finished_at: null }],
+        at: AT,
+      },
+      {
+        kind: "agent",
+        agent_id: "call-2",
+        label: "Revue",
+        phase: "started",
+        is_error: null,
+        at: AT,
+      },
+      {
+        kind: "image",
+        attachment_id: ATTACHMENT_ID,
+        caption: "Écran de la veille",
+        media_type: "image/png",
+        at: AT,
+      },
+    ]
+    fake.script(
+      "run-1",
+      dev.map((data, index) => ({ id: String(index + 1), kind: data.kind, data })),
+      "close",
+    )
+
+    const opened = await open("run-1")
+    const events = opened.ok ? await Array.fromAsync(opened.value) : []
+
+    expect(events.map(({ event }) => event)).toEqual(dev)
+  })
+
   it("skips a keep-alive, an unknown kind and a broken payload without logging their content", async () => {
     fake.script(
       "run-1",
@@ -94,8 +129,8 @@ describe("openRunEvents", () => {
         { comment: "ping" },
         {
           id: "2",
-          kind: "image",
-          data: { kind: "image", at: AT, caption: "confidential caption", media_type: "image/png" },
+          kind: "thinking",
+          data: { kind: "thinking", at: AT, text: "confidential thought" },
         },
         { id: "3", kind: "status", data: '{"confidential": "broken' },
         doneEvent(),
@@ -111,7 +146,7 @@ describe("openRunEvents", () => {
       event: "agent_os:event_skipped",
       reason: "unknown_kind",
       eventId: "2",
-      kind: "image",
+      kind: "thinking",
     })
     expect(logger.warn).toHaveBeenCalledWith({
       event: "agent_os:event_skipped",

@@ -9,6 +9,7 @@ import type {
 } from "@/generated/prisma/client"
 import { cardLaunchOf, type CardLaunch } from "@/lib/dev/card-runs"
 import { compareDevCards } from "@/lib/dev/dev-cards"
+import type { RunTask } from "@/lib/dev/run-progress"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { devCardIdSchema, devProjectIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
@@ -49,6 +50,8 @@ export interface DevCardRow {
     readonly repo: string | null
   }
   readonly run: DevCardRunSummary | null
+  /** Liste de session de son run non soldé, `null` tant qu'aucune lecture d'agent-os ne la porte. */
+  readonly tasks: readonly RunTask[] | null
   readonly launch: CardLaunch
   readonly updatedAt: Date
   readonly version: string
@@ -83,8 +86,16 @@ type DevCardQueryRow = Prisma.DevCardGetPayload<{ select: typeof devCardSelect }
 const featureKeyOf = (projectId: string, subproject: string | null): string | null =>
   subproject === null ? null : `${projectId}/${parseSubprojectRef(subproject).featureSlug}`
 
+// Tâches par identifiant de run : la base ne les garde pas, l'écran les passe depuis sa lecture d'agent-os.
+export type TasksByRun = ReadonlyMap<string, readonly RunTask[]>
+
+const NO_TASKS: TasksByRun = new Map()
+
 // Le lancement d'une carte se juge sur toute sa feature, cartes que les filtres écartent comprises.
-async function toDevCardRows(rows: readonly DevCardQueryRow[]): Promise<DevCardRow[]> {
+async function toDevCardRows(
+  rows: readonly DevCardQueryRow[],
+  tasks: TasksByRun = NO_TASKS,
+): Promise<DevCardRow[]> {
   const projectIds = rows.flatMap((row) => (row.subproject === null ? [] : [row.project.id]))
   const siblings = await prisma.devCard.findMany({
     where: { projectId: { in: [...new Set(projectIds)] }, subproject: { not: null } },
@@ -97,6 +108,7 @@ async function toDevCardRows(rows: readonly DevCardQueryRow[]): Promise<DevCardR
     id: devCardIdSchema.parse(id),
     project: { ...project, id: devProjectIdSchema.parse(project.id) },
     run: runs[0] ?? null,
+    tasks: (runs[0] && tasks.get(runs[0].runId)) ?? null,
     launch: cardLaunchOf(
       { ...row, repo: project.repo },
       features.get(featureKeyOf(project.id, row.subproject)) ?? [],
@@ -105,16 +117,17 @@ async function toDevCardRows(rows: readonly DevCardQueryRow[]): Promise<DevCardR
   }))
 }
 
-export async function findDevCards({ projectId, status, type, open }: DevCardFilters = {}): Promise<
-  DevCardRow[]
-> {
+export async function findDevCards(
+  { projectId, status, type, open }: DevCardFilters = {},
+  tasks?: TasksByRun,
+): Promise<DevCardRow[]> {
   const rows = await prisma.devCard.findMany({
     where: { projectId, type, status: { equals: status, not: open ? "FAIT" : undefined } },
     select: devCardSelect,
     // Départage les ex æquo du tri : sans lui, deux pages pourraient répéter une carte.
     orderBy: { number: "asc" },
   })
-  return (await toDevCardRows(rows)).toSorted(compareDevCards)
+  return (await toDevCardRows(rows, tasks)).toSorted(compareDevCards)
 }
 
 export async function findDevCard(id: DevCardId): Promise<DevCardRow | null> {

@@ -1,5 +1,6 @@
 import type { RunOut, RunStatus } from "@/generated/agent-os"
 import type { DevCardStatus, DevRunStatus, DevRunType } from "@/generated/prisma/client"
+import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { devSlugOf } from "@/lib/dev/slug"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
@@ -8,6 +9,19 @@ export const DEV_RUN_TYPE_LABELS: Readonly<Record<DevRunType, string>> = {
   IMPLEMENTATION: "Implémentation",
   CORRECTION: "Correction",
   FINALIZE: "Clôture de feature",
+}
+
+export const DEV_CARD_STOP_TEXTS = {
+  description:
+    "Le run s'interrompt tout de suite. Il se relance ou s'abandonne ensuite depuis la carte.",
+  requestedToast: "Le run s'arrête à la fin de l'étape en cours.",
+} as const
+
+/** Lignes d'état d'un run lancé depuis une carte : elles renvoient à la carte, où se relance le run. */
+export const DEV_CARD_STATUS_TEXTS: ThreadStatusTexts = {
+  queued: "En file : il démarre dès qu'une place se libère sur le worker dev",
+  failed: (failedText) => `${failedText} · relancez ou abandonnez depuis la carte`,
+  interrupted: "Arrêté depuis l'admin · relancez ou abandonnez depuis la carte",
 }
 
 // Les deux énumérations ne diffèrent que par la casse : un statut de plus d'un seul côté casse au typage.

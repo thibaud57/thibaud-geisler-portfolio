@@ -1,11 +1,13 @@
 import * as z from "zod"
 
 import type { RunStatus } from "@/generated/agent-os"
+import type { TodoTaskOut } from "@/generated/agent-os/types.gen"
 import {
   zAnswerItemOut,
   zDecision,
   zEntityAction,
   zRunStatus,
+  zTodoStatus,
   zToolPhase,
 } from "@/generated/agent-os/zod.gen"
 import { assertNever } from "@/lib/assert-never"
@@ -30,7 +32,13 @@ export const runEventSchema = z.discriminatedUnion("type", [
     failureReason: z.string().nullable(),
     at: z.string(),
   }),
-  z.object({ type: z.literal("text"), text: z.string(), at: z.string() }),
+  z.object({
+    type: z.literal("text"),
+    text: z.string(),
+    // Vrai sur le premier bloc d'un message : rien d'autre ne les sépare dans un run de dev
+    startsMessage: z.boolean(),
+    at: z.string(),
+  }),
   z.object({ type: z.literal("question"), questions: z.array(runQuestionSchema), at: z.string() }),
   z.object({
     type: z.literal("approval"),
@@ -68,12 +76,46 @@ export const runEventSchema = z.discriminatedUnion("type", [
     action: zEntityAction,
     at: z.string(),
   }),
+  // La liste entière : elle remplace la précédente
+  z.object({
+    type: z.literal("todo"),
+    tasks: z.array(
+      z.object({
+        label: z.string(),
+        status: zTodoStatus,
+        startedAt: z.string().nullable(),
+        finishedAt: z.string().nullable(),
+      }),
+    ),
+    at: z.string(),
+  }),
+  z.object({
+    type: z.literal("agent"),
+    agentId: z.string(),
+    label: z.string(),
+    phase: zToolPhase,
+    isError: z.boolean().nullable(),
+    at: z.string(),
+  }),
+  z.object({
+    type: z.literal("image"),
+    attachmentId: z.string(),
+    caption: z.string(),
+    at: z.string(),
+  }),
   z.object({ type: z.literal("end") }),
 ])
 
 export type RunEvent = z.infer<typeof runEventSchema>
 
 export type RunQuestion = Extract<RunEvent, { type: "question" }>["questions"][number]
+
+/** Une tâche d'agent-os, portée par un événement `todo` comme par l'état d'un run. */
+export const toListedTask = ({ started_at, finished_at, ...task }: TodoTaskOut) => ({
+  ...task,
+  startedAt: started_at,
+  finishedAt: finished_at,
+})
 
 /** `null` pour un `finding` : le portfolio ne les relaie pas. */
 export function toRunEvent(event: AgentOsEvent): RunEvent | null {
@@ -86,7 +128,7 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
         at: event.at,
       }
     case "text":
-      return { type: "text", text: event.text, at: event.at }
+      return { type: "text", text: event.text, startsMessage: event.starts_message, at: event.at }
     case "question":
       return {
         type: "question",
@@ -130,6 +172,24 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
         entity: event.entity,
         id: event.id,
         action: event.action,
+        at: event.at,
+      }
+    case "todo":
+      return { type: "todo", tasks: event.tasks.map(toListedTask), at: event.at }
+    case "agent":
+      return {
+        type: "agent",
+        agentId: event.agent_id,
+        label: event.label,
+        phase: event.phase,
+        isError: event.is_error,
+        at: event.at,
+      }
+    case "image":
+      return {
+        type: "image",
+        attachmentId: event.attachment_id,
+        caption: event.caption,
         at: event.at,
       }
     case "finding":

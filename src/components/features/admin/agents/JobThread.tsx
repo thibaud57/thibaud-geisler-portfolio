@@ -1,31 +1,23 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { OctagonX } from "lucide-react"
+import type { ReactNode } from "react"
 
-import { Button } from "@/components/ui/button"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_LABELS, JOB_STOP_TEXTS, launchedFromText, withTarget } from "@/lib/agent-jobs/jobs"
-import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { answerJobRun, followUpJobRun } from "@/server/actions/agent-jobs"
+import { followUpJobRun } from "@/server/actions/agent-jobs"
 
+import { AnswerPrompt } from "./AnswerPrompt"
 import { ChatPrompt } from "./ChatPrompt"
-import { FloatingPanel } from "./FloatingPanel"
 import { JOB_ICONS } from "./job-icons"
 import { PageMarker } from "./PageMarker"
-import { RunStatusBadge } from "./RunStatusBadge"
-import { StopRunDialog } from "./StopRunDialog"
+import { RunThreadFrame } from "./RunThreadFrame"
 import { JOB_TOASTS } from "./ThreadContentItem"
-import { StreamLostMarker, ThreadErrorMarker } from "./ThreadErrorMarker"
 import { reportResult, ThreadItems } from "./ThreadItems"
-import { ThreadScroller } from "./ThreadScroller"
-import { useJobChain } from "./use-job-chain"
-import { useActiveRuns } from "@/components/features/admin/agents/ActiveRunsProvider"
+import { useJobChain, useRefreshOnRunStatus } from "./use-job-chain"
+import { useThreadActivity } from "./use-thread-activity"
 
 // Une suite dont le délai est dépassé a pu créer son run chez agent-os : renvoyer le même texte au même run
 // rejoue la même clé (agent-os rend le run, le serveur l'enregistre) au lieu d'en créer un second.
@@ -41,9 +33,6 @@ interface Props {
 }
 
 export function JobThread({ runId, from, target, job, onClose }: Props) {
-  const { refresh: refreshRuns } = useActiveRuns()
-  const [stopOpen, setStopOpen] = useState(false)
-  const refreshedStatus = useRef<RunStatus | null>(null)
   const {
     unreadable,
     thread,
@@ -56,31 +45,8 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
     follow,
   } = useJobChain(runId)
 
-  // La liste et la fiche suivent le run : une actualisation par nouvel état, une fois le rejeu arrivé à l'état
-  // lu avec la chaîne (il repasse sinon par chaque ancien état du run, que la liste reflète déjà).
-  useEffect(() => {
-    if (thread.status === null) return
-    if (refreshedStatus.current === null) {
-      if (replayed) refreshedStatus.current = thread.status
-      return
-    }
-    if (thread.status === refreshedStatus.current) return
-    refreshedStatus.current = thread.status
-    refreshRuns({ force: true })
-  }, [thread.status, replayed, refreshRuns])
-
-  const name = withTarget(JOB_LABELS[job], target)
-  const stopTarget = useMemo(
-    () => (stopOpen ? { runId: latestRunId, name } : null),
-    [stopOpen, latestRunId, name],
-  )
-
-  const answerWithText = (pendingQuestion: string) => async (text: string) =>
-    reportResult(
-      await answerJobRun(latestRunId, { [pendingQuestion]: { kind: "text", text } }),
-      JOB_TOASTS.answered,
-      reload,
-    )
+  useRefreshOnRunStatus(thread.status, replayed)
+  const activity = useThreadActivity(thread, streamFailed)
 
   const askFollowUp = async (text: string): Promise<boolean> => {
     const scope = followUpScope(latestRunId, text)
@@ -99,10 +65,12 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
     switch (thread.pending.kind) {
       case "question":
         return (
-          <ChatPrompt
+          <AnswerPrompt
             placeholder="Répondre au job…"
-            attachments={null}
-            onSend={answerWithText(thread.pending.question)}
+            runId={latestRunId}
+            question={thread.pending.question}
+            done={JOB_TOASTS.answered}
+            onConflict={reload}
           />
         )
       case "follow-up":
@@ -124,72 +92,33 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
     }
   })()
 
-  const headerActions = (
-    <span className="inline-flex items-center gap-2">
-      {status === null ? null : <RunStatusBadge status={status} />}
-      {status !== null && isActiveRunStatus(status) ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label="Arrêter le run"
-              onClick={() => {
-                setStopOpen(true)
-              }}
-            >
-              <OctagonX />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>Arrêter le run</TooltipContent>
-        </Tooltip>
-      ) : null}
-    </span>
-  )
-
   const JobIcon = JOB_ICONS[job]
 
   return (
-    <>
-      <FloatingPanel
-        title={`Fil du job · ${JOB_LABELS[job]}`}
-        icon={<JobIcon />}
-        actions={headerActions}
-        footer={footer}
-        onClose={onClose}
-      >
-        <ThreadScroller>
-          {/* Ce marqueur existe dès le montage : la position d'ouverture (« end ») s'applique sur ce seul item,
-              avant le rejeu du fil. */}
-          <MessageScrollerItem>
-            <PageMarker>{launchedFromText(from, target)}</PageMarker>
-          </MessageScrollerItem>
-          <ThreadItems
-            items={thread.items}
-            pending={thread.pending}
-            runId={latestRunId}
-            proposalIcon={JobIcon}
-            onConflict={reload}
-          />
-          {unreadable === null ? null : (
-            <MessageScrollerItem>
-              <ThreadErrorMarker>{unreadable}</ThreadErrorMarker>
-            </MessageScrollerItem>
-          )}
-          {streamFailed ? (
-            <MessageScrollerItem>
-              <StreamLostMarker />
-            </MessageScrollerItem>
-          ) : null}
-        </ThreadScroller>
-      </FloatingPanel>
-      <StopRunDialog
-        {...JOB_STOP_TEXTS}
-        target={stopTarget}
-        onClose={() => {
-          setStopOpen(false)
-        }}
+    <RunThreadFrame
+      title={`Fil du job · ${JOB_LABELS[job]}`}
+      icon={JobIcon}
+      status={status}
+      activity={activity}
+      workingLabel="Le job travaille…"
+      unreadable={unreadable}
+      streamFailed={streamFailed}
+      stop={{ runId: latestRunId, name: withTarget(JOB_LABELS[job], target), ...JOB_STOP_TEXTS }}
+      footer={footer}
+      onClose={onClose}
+    >
+      {/* Ce marqueur existe dès le montage : la position d'ouverture (« end ») s'applique sur ce seul item,
+          avant le rejeu du fil. */}
+      <MessageScrollerItem>
+        <PageMarker>{launchedFromText(from, target)}</PageMarker>
+      </MessageScrollerItem>
+      <ThreadItems
+        items={thread.items}
+        pending={thread.pending}
+        runId={latestRunId}
+        proposalIcon={JobIcon}
+        onConflict={reload}
       />
-    </>
+    </RunThreadFrame>
   )
 }

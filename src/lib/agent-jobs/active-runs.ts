@@ -1,8 +1,10 @@
 import type { RunStatus } from "@/generated/agent-os"
-import type { CrmJob } from "@/generated/prisma/client"
+import type { CrmJob, DevRunType } from "@/generated/prisma/client"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
+import type { RunProgress } from "@/lib/dev/run-progress"
+import type { DevCardId } from "@/lib/ids"
 
 export type RunTargetRef =
   | { kind: "company"; id: string }
@@ -21,6 +23,26 @@ export interface ActiveJobRun {
   target: RunTargetRef
   targetLabel: string | null
 }
+
+export interface ActiveDevRun {
+  kind: "dev"
+  runId: string
+  type: DevRunType
+  status: RunStatus
+  createdAt: Date
+  card: {
+    id: DevCardId
+    number: number
+    projectName: string
+    repo: string | null
+    subproject: string | null
+  }
+  /** `null` pour un run sans liste de tâches. */
+  progress: RunProgress | null
+}
+
+/** Une ligne du panneau des runs : le job d'une fiche ou le run d'une carte. */
+export type ActiveRun = ({ kind: "job" } & ActiveJobRun) | ActiveDevRun
 
 function panelRank(status: RunStatus): number {
   switch (status) {
@@ -101,23 +123,36 @@ export function latestPerJobTarget<
   return [...latest.values()]
 }
 
-export function panelRuns(runs: readonly ActiveJobRun[]): {
-  active: ActiveJobRun[]
-  failed: ActiveJobRun[]
+// Un run de dev se reprend toujours : agent-os rejoue sa session
+const isRelaunchable = (run: ActiveRun): boolean => run.kind === "dev" || relaunchOf(run) !== null
+
+export function panelRuns(runs: readonly ActiveRun[]): {
+  active: ActiveRun[]
+  failed: ActiveRun[]
 } {
   const active = runs
     .filter((entry) => isActiveRunStatus(entry.status))
     .sort((a, b) => panelRank(a.status) - panelRank(b.status) || mostRecentFirst(a, b))
   // Un échec sans relance possible resterait toute la rétention sans action : son glyphe le montre sur la fiche.
   const failed = runs
-    .filter((entry) => isFailedRunStatus(entry.status) && relaunchOf(entry) !== null)
+    .filter((entry) => isFailedRunStatus(entry.status) && isRelaunchable(entry))
     .sort(mostRecentFirst)
   return { active, failed }
 }
 
-export function activeRunCount(runs: readonly ActiveJobRun[]): number {
+export function activeRunCount(runs: readonly ActiveRun[]): number {
   return runs.filter((entry) => isActiveRunStatus(entry.status)).length
 }
+
+/** Ce que les écrans montrent des runs : qu'elle change, et ils se relisent. */
+export const signatureOf = (runs: readonly ActiveRun[]): string =>
+  runs
+    .map((run) => {
+      const progress = run.kind === "dev" ? run.progress : null
+      return `${run.runId}:${run.status}:${progress ? `${progress.done}+${progress.running}/${progress.total}` : ""}`
+    })
+    .sort()
+    .join("|")
 
 export function glyphStatus(status: RunStatus | null): RunStatus | null {
   return status !== null && (isActiveRunStatus(status) || isFailedRunStatus(status)) ? status : null

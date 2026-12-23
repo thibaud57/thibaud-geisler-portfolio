@@ -22,9 +22,17 @@ export interface JsonResponse {
   readonly body: unknown
 }
 
+// Octets d'une pièce : `hang` les envoie sans clore la réponse, pour observer un relais en flux ou un abandon
+export interface BytesResponse {
+  readonly contentType: string
+  readonly content: string
+  readonly end: "close" | "hang"
+}
+
 // `drop` détruit le socket sans répondre : le client voit un échec réseau (service injoignable).
 // `hang` accepte la requête et ne répond jamais : le client ne sort que par son délai ou son abandon.
-export type FakeResponse = JsonResponse | { readonly drop: true } | { readonly hang: true }
+export type FakeResponse =
+  JsonResponse | BytesResponse | { readonly drop: true } | { readonly hang: true }
 
 export interface RecordedRequest {
   readonly method: string
@@ -87,6 +95,20 @@ export async function startFakeAgentOs(): Promise<FakeAgentOs> {
     return queue.length > 1 ? queue.shift() : queue[0]
   }
 
+  const track = (res: ServerResponse): void => {
+    openStreams += 1
+    res.on("close", () => {
+      openStreams -= 1
+    })
+  }
+
+  const sendBytes = (res: ServerResponse, { contentType, content, end }: BytesResponse): void => {
+    track(res)
+    res.writeHead(200, { "content-type": contentType })
+    res.write(content)
+    if (end === "close") res.end()
+  }
+
   const stream = (
     res: ServerResponse,
     { events, end }: StreamScript,
@@ -94,10 +116,7 @@ export async function startFakeAgentOs(): Promise<FakeAgentOs> {
   ): void => {
     // Avant tout write : un id illisible doit finir en 500 `fake_error`, pas en socket coupé
     const floor = lastEventId === undefined ? undefined : BigInt(lastEventId)
-    openStreams += 1
-    res.on("close", () => {
-      openStreams -= 1
-    })
+    track(res)
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" })
     for (const event of events) {
       // BigInt : les ids d'agent-os sont des entiers jusqu'à 2^63
@@ -141,6 +160,7 @@ export async function startFakeAgentOs(): Promise<FakeAgentOs> {
       body: { code: "not_found", request_id: null },
     }
     if ("drop" in response) res.socket?.destroy()
+    else if ("content" in response) sendBytes(res, response)
     else if (!("hang" in response)) sendJson(res, response)
   }
 

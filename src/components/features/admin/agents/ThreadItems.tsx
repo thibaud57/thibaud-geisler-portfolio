@@ -6,13 +6,12 @@ import { toast } from "sonner"
 import { Message, MessageContent } from "@/components/ui/message"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import {
-  isMarkerItem,
-  type MarkerItem,
+  pendingIndexOf,
   type MessageItem,
   type PendingInput,
   type ThreadItem,
 } from "@/lib/agent-jobs/thread"
-import { assertNever } from "@/lib/assert-never"
+import { contentKeyOf, segmentsOf } from "@/lib/agent-jobs/thread-segments"
 import type { IconComponent } from "@/lib/icons"
 import { answerJobRun, decideJobRun } from "@/server/actions/agent-jobs"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
@@ -25,43 +24,6 @@ import {
   type ToastText,
 } from "./ThreadContentItem"
 import { ThreadMarker } from "./ThreadMarker"
-
-// Les tours de l'agent se regroupent entre deux marqueurs : un seul `Message` pour ses étapes, son texte et ses cartes
-type Segment =
-  | { kind: "marker"; key: number; item: MarkerItem }
-  | {
-      kind: "message"
-      key: number
-      entries: readonly { item: MessageItem; index: number }[]
-    }
-
-const segmentsOf = (items: readonly ThreadItem[]): readonly Segment[] =>
-  items.reduce<readonly Segment[]>((segments, item, index) => {
-    if (isMarkerItem(item)) return [...segments, { kind: "marker", key: index, item }]
-
-    const last = segments.at(-1)
-    return last?.kind === "message"
-      ? [...segments.slice(0, -1), { ...last, entries: [...last.entries, { item, index }] }]
-      : [...segments, { kind: "message", key: index, entries: [{ item, index }] }]
-  }, [])
-
-// La dernière question ou le dernier accord est celui que le run attend : les cartes d'avant ne reçoivent plus de réponse
-const pendingIndexOf = (items: readonly ThreadItem[], pending: PendingInput): number => {
-  switch (pending.kind) {
-    case "question":
-    case "questionnaire":
-    case "approval":
-      return items.findLastIndex(
-        (item) =>
-          item.kind === "proposal" || item.kind === "questionnaire" || item.kind === "approval",
-      )
-    case "none":
-    case "follow-up":
-      return -1
-    default:
-      return assertNever(pending)
-  }
-}
 
 export const reportResult = (
   result: JobActionResult<unknown>,
@@ -78,6 +40,14 @@ export const reportResult = (
   return true
 }
 
+/** Réponse libre à la question que le run attend. */
+export const answerWithText = async (
+  { runId, question, text }: { runId: string; question: string; text: string },
+  done: ToastText,
+  onConflict: () => void,
+): Promise<boolean> =>
+  reportResult(await answerJobRun(runId, { [question]: { kind: "text", text } }), done, onConflict)
+
 interface Props {
   items: readonly ThreadItem[]
   pending: PendingInput
@@ -87,6 +57,10 @@ interface Props {
   onConflict: () => void
   /** Textes des toasts qui nomment l'agent : ceux du fil d'un job par défaut. */
   toasts?: ThreadToasts
+  /** Rang, parmi les textes du tour, du premier texte de ces éléments. */
+  firstTextRank?: number
+  /** Genres dont chaque élément tient dans son propre message ; d'identité stable. */
+  standaloneKinds?: readonly MessageItem["kind"][]
 }
 
 /** Éléments d'un fil de run, un `MessageScrollerItem` par marqueur ou par tour de l'agent. */
@@ -97,8 +71,10 @@ export function ThreadItems({
   proposalIcon,
   onConflict,
   toasts = JOB_TOASTS,
+  firstTextRank = 0,
+  standaloneKinds,
 }: Props) {
-  const segments = useMemo(() => segmentsOf(items), [items])
+  const segments = useMemo(() => segmentsOf(items, standaloneKinds), [items, standaloneKinds])
   const pendingIndex = pendingIndexOf(items, pending)
 
   const actions: ThreadActions = {
@@ -115,9 +91,9 @@ export function ThreadItems({
       ) : (
         <Message>
           <MessageContent>
-            {segment.entries.map(({ item, index }) => (
+            {segment.entries.map(({ item, index }, position) => (
               <ThreadContentItem
-                key={index}
+                key={contentKeyOf(segment.entries, position, item, firstTextRank)}
                 item={item}
                 proposalIcon={proposalIcon}
                 pending={index === pendingIndex}

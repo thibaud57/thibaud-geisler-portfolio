@@ -1,6 +1,7 @@
 import type { RunStatus } from "@/generated/agent-os"
+import { zTextEventOut } from "@/generated/agent-os/zod.gen"
 import type { AgentOsEvent } from "@/server/agent-os/events"
-import { AT } from "@/testing/agent-os-fixtures"
+import { ATTACHMENT_ID, AT } from "@/testing/agent-os-fixtures"
 
 import { isActiveRunStatus, runEventSchema, toRunEvent } from "./run-events"
 
@@ -10,7 +11,12 @@ const statusFailed = (): AgentOsEvent => ({
   failure_reason: "worker_lost",
   at: AT,
 })
-const text = (): AgentOsEvent => ({ kind: "text", text: "Bonjour", at: AT })
+const text = (): AgentOsEvent => ({
+  kind: "text",
+  text: "Bonjour",
+  starts_message: true,
+  at: AT,
+})
 const question = (): AgentOsEvent => ({
   kind: "question",
   questions: [
@@ -72,6 +78,30 @@ const finding = (): AgentOsEvent => ({
   at: AT,
 })
 
+const todo = (): AgentOsEvent => ({
+  kind: "todo",
+  tasks: [
+    { label: "Phase 1 : implémentation", status: "completed", started_at: AT, finished_at: AT },
+    { label: "Task 1 : modèle", status: "pending", started_at: null, finished_at: null },
+  ],
+  at: AT,
+})
+const agent = (): AgentOsEvent => ({
+  kind: "agent",
+  agent_id: "call-2",
+  label: "Revue de la tâche 1",
+  phase: "finished",
+  is_error: false,
+  at: AT,
+})
+const image = (): AgentOsEvent => ({
+  kind: "image",
+  attachment_id: ATTACHMENT_ID,
+  caption: "Écran de la veille",
+  media_type: "image/png",
+  at: AT,
+})
+
 describe("toRunEvent", () => {
   it("translates a status with a failure reason into the portfolio format", () => {
     const translated = toRunEvent(statusFailed())
@@ -95,7 +125,52 @@ describe("toRunEvent", () => {
   it("translates a text", () => {
     const translated = toRunEvent(text())
 
-    expect(translated).toEqual({ type: "text", text: "Bonjour", at: AT })
+    expect(translated).toEqual({ type: "text", text: "Bonjour", startsMessage: true, at: AT })
+  })
+
+  it("reads a text without message start as a continuation", () => {
+    const event = zTextEventOut.parse({ kind: "text", text: "Bonjour", at: AT })
+
+    const translated = toRunEvent(event)
+
+    expect(translated).toMatchObject({ startsMessage: false })
+  })
+
+  it("translates a task list into the portfolio format", () => {
+    const translated = toRunEvent(todo())
+
+    expect(translated).toEqual({
+      type: "todo",
+      tasks: [
+        { label: "Phase 1 : implémentation", status: "completed", startedAt: AT, finishedAt: AT },
+        { label: "Task 1 : modèle", status: "pending", startedAt: null, finishedAt: null },
+      ],
+      at: AT,
+    })
+  })
+
+  it("translates a sub-agent step", () => {
+    const translated = toRunEvent(agent())
+
+    expect(translated).toEqual({
+      type: "agent",
+      agentId: "call-2",
+      label: "Revue de la tâche 1",
+      phase: "finished",
+      isError: false,
+      at: AT,
+    })
+  })
+
+  it("translates an image without its media type", () => {
+    const translated = toRunEvent(image())
+
+    expect(translated).toEqual({
+      type: "image",
+      attachmentId: ATTACHMENT_ID,
+      caption: "Écran de la veille",
+      at: AT,
+    })
   })
 
   it("translates a question into the portfolio format", () => {
@@ -192,6 +267,12 @@ describe("runEventSchema", () => {
     expect(parsed.success).toBe(true)
   })
 
+  it("ignores an unknown event kind", () => {
+    const parsed = runEventSchema.safeParse({ type: "thinking", at: AT })
+
+    expect(parsed.success).toBe(false)
+  })
+
   it.each([
     ["status", statusFailed],
     ["text", text],
@@ -201,6 +282,9 @@ describe("runEventSchema", () => {
     ["decision", decision],
     ["tool", tool],
     ["entity", entity],
+    ["todo", todo],
+    ["agent", agent],
+    ["image", image],
   ])("accepts a translated %s", (_kind, createSample) => {
     const translated = toRunEvent(createSample())
 

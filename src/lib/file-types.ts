@@ -140,6 +140,12 @@ export function mimeTypesOf<const S extends readonly Extension[]>(subset: S): Mi
   return subset.map(mimeOf)
 }
 
+// Le premier qui porte ce type : l'extension canonique d'un MIME partagé (`jpg`), si le sous-ensemble l'a en tête.
+export const extensionOfMime = <const S extends readonly Extension[]>(
+  subset: S,
+  mime: string,
+): S[number] | null => subset.find((extension) => mimeOf(extension) === mime) ?? null
+
 export const isImageExtension = (extension: Extension): boolean =>
   FILE_TYPES[extension].mime.startsWith("image/")
 

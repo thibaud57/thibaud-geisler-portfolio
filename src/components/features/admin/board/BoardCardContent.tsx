@@ -25,7 +25,7 @@ export function BoardCardContent({ title, priority, subtitle, footerStart, foote
         {subtitle}
       </TruncateTooltip>
       <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
-        <span>{footerStart}</span>
+        <span className="flex items-center gap-1.5">{footerStart}</span>
         <span className="flex items-center gap-1.5">{footerEnd}</span>
       </span>
     </>

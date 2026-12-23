@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { RunStatus } from "@/generated/agent-os"
-import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
+import { reduceThread, type Thread, type ThreadEntry } from "@/lib/agent-jobs/thread"
 import { dateOrNull } from "@/lib/date-time"
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 
+import { useActiveRuns } from "./ActiveRunsProvider"
 import { useRunEvents } from "./use-run-events"
 
 type Chain =
@@ -21,7 +22,7 @@ type Chain =
 
 const NO_RUN_IDS: readonly string[] = []
 
-interface JobChain {
+interface RunChain {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   thread: Thread
@@ -39,8 +40,14 @@ interface JobChain {
   follow: (runId: string) => void
 }
 
-/** Chaîne des runs d'un job (lue, puis rouverte à chaque conflit) et son fil rejoué puis suivi en direct. */
-export function useJobChain(runId: string): JobChain {
+/**
+ * Chaîne des runs qui mène à un run (lue, puis rouverte à chaque conflit) et son fil rejoué puis suivi en direct.
+ * `reduce` doit garder son identité d'un rendu à l'autre.
+ */
+export function useRunChain(
+  runId: string,
+  reduce: (entries: readonly ThreadEntry[], context: { quotaResetsAt: Date | null }) => Thread,
+): RunChain {
   const [chain, setChain] = useState<Chain>({ phase: "loading" })
   // Un conflit relit la chaîne : le nouveau tableau de runs rouvre le flux du run en cours
   const [reloads, setReloads] = useState(0)
@@ -71,7 +78,7 @@ export function useJobChain(runId: string): JobChain {
   const runIds = chain.phase === "ready" ? chain.runIds : NO_RUN_IDS
   const quotaResetsAt = chain.phase === "ready" ? chain.quotaResetsAt : null
   const { entries, failed } = useRunEvents(runIds)
-  const thread = useMemo(() => reduceThread(entries, { quotaResetsAt }), [entries, quotaResetsAt])
+  const thread = useMemo(() => reduce(entries, { quotaResetsAt }), [reduce, entries, quotaResetsAt])
 
   const latestRunId = runIds.at(-1) ?? runId
   const lastEntryRunId = entries.at(-1)?.runId
@@ -123,4 +130,26 @@ export function useJobChain(runId: string): JobChain {
     reload,
     follow,
   }
+}
+
+export const useJobChain = (runId: string) => useRunChain(runId, reduceThread)
+
+/**
+ * La liste et la fiche suivent le run : une actualisation par nouvel état, une fois le rejeu arrivé à l'état
+ * lu avec la chaîne (il repasse sinon par chaque ancien état du run, que la liste reflète déjà).
+ */
+export function useRefreshOnRunStatus(status: RunStatus | null, replayed: boolean): void {
+  const { refresh } = useActiveRuns()
+  const refreshedStatus = useRef<RunStatus | null>(null)
+
+  useEffect(() => {
+    if (status === null) return
+    if (refreshedStatus.current === null) {
+      if (replayed) refreshedStatus.current = status
+      return
+    }
+    if (status === refreshedStatus.current) return
+    refreshedStatus.current = status
+    refresh({ force: true })
+  }, [status, replayed, refresh])
 }

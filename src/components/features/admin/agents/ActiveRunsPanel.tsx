@@ -2,9 +2,12 @@
 
 import { RotateCcw } from "lucide-react"
 
+import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
+import { devCardThreadOf } from "@/components/features/admin/dev/cards/dev-card-thread"
+import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Button } from "@/components/ui/button"
@@ -12,12 +15,15 @@ import {
   panelRuns,
   relaunchOf,
   type ActiveJobRun,
+  type ActiveRun,
   type Relaunch,
 } from "@/lib/agent-jobs/active-runs"
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_LABELS, jobGlyphRunOf } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS, joinParts } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
+import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
+import { devCardRef } from "@/lib/dev/dev-cards"
 import {
   launchCompanyJob,
   launchLeadJob,
@@ -46,15 +52,25 @@ function launcherOf(relaunch: Relaunch): Launch {
 
 const targetLabelOf = (run: ActiveJobRun): string | null => run.targetLabel
 
+const rowTextsOf = (run: ActiveRun): { label: string; detail: string | null } =>
+  run.kind === "dev"
+    ? {
+        label: DEV_RUN_TYPE_LABELS[run.type],
+        detail: joinParts(devCardRef(run.card.number), run.card.projectName),
+      }
+    : { label: JOB_LABELS[run.job], detail: run.targetLabel }
+
 function RunRow({
   run,
   onOpen,
   onRelaunch,
 }: {
-  run: ActiveJobRun
-  onOpen: (run: ActiveJobRun) => void
-  onRelaunch?: (run: ActiveJobRun) => void
+  run: ActiveRun
+  onOpen: (run: ActiveRun) => void
+  onRelaunch?: (run: ActiveRun) => void
 }) {
+  const { label, detail } = rowTextsOf(run)
+
   return (
     <li className="flex items-center gap-1">
       <button
@@ -64,13 +80,11 @@ function RunRow({
         }}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left hover:bg-muted"
       >
-        <RunGlyph run={jobGlyphRunOf(run)} size="md" decorative />
+        <RunGlyph run={{ label, status: run.status }} size="md" decorative />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{JOB_LABELS[run.job]}</span>
-          {run.targetLabel ? (
-            <TruncateTooltip className="text-xs text-muted-foreground">
-              {run.targetLabel}
-            </TruncateTooltip>
+          <span className="text-sm font-medium">{label}</span>
+          {detail ? (
+            <TruncateTooltip className="text-xs text-muted-foreground">{detail}</TruncateTooltip>
           ) : null}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
@@ -99,20 +113,28 @@ export function ActiveRunsPanel({
   launchKeys,
   onClose,
 }: {
-  runs: readonly ActiveJobRun[]
+  runs: readonly ActiveRun[]
   launchKeys: IdempotencyKeys
   onClose: () => void
 }) {
   const openJobThread = useOpenJobThread(targetLabelOf)
+  const { open: openDevRunThread } = useDevRunThread()
   const launchJob = useLaunchJob(launchKeys)
+  const retryDevRun = useRetryDevCardRun()
   const { active, failed } = panelRuns(runs)
 
-  const openThread = (run: ActiveJobRun) => {
+  const openThread = (run: ActiveRun) => {
     onClose()
-    openJobThread(run, run)
+    if (run.kind === "dev") openDevRunThread(devCardThreadOf(run))
+    else openJobThread(run, run)
   }
 
-  const relaunch = (run: ActiveJobRun) => {
+  const relaunch = (run: ActiveRun) => {
+    if (run.kind === "dev") {
+      onClose()
+      void retryDevRun(run.card)
+      return
+    }
     const target = relaunchOf(run)
     if (target === null) return
     onClose()
@@ -143,9 +165,9 @@ function RunSection({
   onRelaunch,
 }: {
   title: string
-  runs: readonly ActiveJobRun[]
-  onOpen: (run: ActiveJobRun) => void
-  onRelaunch?: (run: ActiveJobRun) => void
+  runs: readonly ActiveRun[]
+  onOpen: (run: ActiveRun) => void
+  onRelaunch?: (run: ActiveRun) => void
 }) {
   if (runs.length === 0) return null
   return (
