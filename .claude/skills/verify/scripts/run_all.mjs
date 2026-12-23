@@ -28,6 +28,7 @@ const SCENARIOS = [
   "chantiers-mission",
   "cra-mission",
   "historique-experiences",
+  "projets-dev",
   "signaux",
   "contacts",
   "opposition",

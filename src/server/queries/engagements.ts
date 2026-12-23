@@ -2,28 +2,17 @@ import "server-only"
 
 import type { Route } from "next"
 
-import type {
-  ContractStatus,
-  Prisma,
-  ProjectStatus,
-  WorkMode,
-  Zone,
-} from "@/generated/prisma/client"
+import type { ContractStatus, Prisma, WorkMode, Zone } from "@/generated/prisma/client"
 import { detailHref } from "@/lib/admin/detail-links"
-import {
-  ADMIN_COMPANIES_PATH,
-  ADMIN_OPPORTUNITIES_PATH,
-  ADMIN_PROJECTS_PATH,
-} from "@/lib/admin/routes"
+import { journalState, type JournalState } from "@/lib/admin/journal"
+import { ADMIN_COMPANIES_PATH, ADMIN_OPPORTUNITIES_PATH } from "@/lib/admin/routes"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import {
   compareEngagements,
   engagementPeriod,
   engagementPeriodLines,
   isEngagementOngoing,
-  journalState,
   type EngagementPeriod,
-  type JournalState,
 } from "@/lib/crm/engagements"
 import { zonedToday } from "@/lib/date-time"
 import {
@@ -38,13 +27,7 @@ import { missionClientOf, missionHrefOf, viaCompanyOf } from "@/lib/missions/mis
 import { prisma } from "@/lib/prisma"
 import { journalVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
-
-interface EngagementProject {
-  readonly id: string
-  readonly title: string
-  readonly status: ProjectStatus
-  readonly href: Route
-}
+import { toPublicProjectLink, type PublicProjectLink } from "@/server/queries/public-project-link"
 
 export interface EngagementRow {
   readonly id: OpportunityId
@@ -66,7 +49,7 @@ export interface EngagementRow {
   // `null` : l'engagement n'a pas de journal.
   readonly journal: JournalState | null
   readonly missionHref: Route | null
-  readonly projects: readonly EngagementProject[]
+  readonly projects: readonly PublicProjectLink[]
   // Ce que la page de l'expérience préremplit, et la version qu'elle renvoie.
   readonly journalFields: {
     readonly exitRole: string | null
@@ -178,13 +161,6 @@ async function readProjectLinks(companyIds: readonly string[]): Promise<ProjectL
   })
 }
 
-const toProject = ({ project }: ProjectLinkRow): EngagementProject => ({
-  id: project.id,
-  title: project.titleFr,
-  status: project.status,
-  href: detailHref(ADMIN_PROJECTS_PATH, project.id),
-})
-
 const toEngagementRow = (
   row: EngagementQueryRow,
   projectLinks: readonly ProjectLinkRow[],
@@ -206,7 +182,9 @@ const toEngagementRow = (
     ongoing,
     journal: row.journal && journalState(row.journal.details),
     missionHref: missionHrefOf(row),
-    projects: projectLinks.filter((link) => partyIds.includes(link.companyId)).map(toProject),
+    projects: projectLinks
+      .filter((link) => partyIds.includes(link.companyId))
+      .map(({ project }) => toPublicProjectLink(project)),
     journalFields: {
       exitRole: row.journal?.exitRole ?? null,
       endMonth: row.journal?.endMonth ?? null,

@@ -12,6 +12,7 @@ import {
 } from "@/lib/ids"
 import { MISSION_DAILY_JOBS } from "@/lib/agent-jobs/jobs"
 import { isMondayIso } from "@/lib/missions/cra-weeks"
+import { isSingleLine } from "@/lib/schemas/fields"
 
 export const FOLLOW_UP_MAX_LENGTH = 1500
 
@@ -74,7 +75,7 @@ const jobTextSchema = z
   .string()
   .trim()
   .min(1, "Indiquez l'entreprise")
-  .refine((text) => !/\p{Cc}/u.test(text), { error: "Sur une seule ligne" })
+  .refine(isSingleLine, { error: "Sur une seule ligne" })
   .refine((text) => !text.includes('"'), { error: "Sans guillemet double" })
   .refine((text) => Array.from(text).length <= JOB_TEXT_MAX_LENGTH, {
     error: `${String(JOB_TEXT_MAX_LENGTH)} caractères au plus`,

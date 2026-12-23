@@ -10,6 +10,8 @@ export const EPIC_GONE_TOAST = "Cet epic a été supprimé"
 
 export const ENGAGEMENT_GONE_TOAST = "Cette expérience n'existe plus"
 
+export const DEV_PROJECT_GONE_TOAST = "Ce projet n'existe plus"
+
 export const STALE_RECORD_TOAST = "La fiche a changé depuis son ouverture : rechargez la page"
 
 type FailureCode<TState extends { ok: boolean; message: string | null }> = Extract<

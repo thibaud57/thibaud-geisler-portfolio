@@ -4,6 +4,8 @@ import { McpServer } from "@modelcontextprotocol/server"
 import type { McpDomain } from "@/lib/mcp-domains"
 import { crmDomain } from "@/server/mcp/crm/domain"
 import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
+import { devDomain } from "@/server/mcp/dev/domain"
+import { DEV_ENTITY_NAMES } from "@/server/mcp/dev/registry"
 import { domainToolsOf, type McpDomainConfig } from "@/server/mcp/domain-tools"
 import { missionsDomain } from "@/server/mcp/missions/domain"
 import { MISSIONS_ENTITY_NAMES } from "@/server/mcp/missions/registry"
@@ -38,6 +40,10 @@ const DOMAINS: Record<
   missions: {
     instructions: `Freelance missions of this app (an accepted opportunity and its follow-up), entities: ${MISSIONS_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a mission, its phases, its activity reports or its workstreams.${deleteInstructions("missions", missionsDomain)}${uploadInstructions("missions")}`,
     registerTools: domainToolsOf(missionsDomain),
+  },
+  dev: {
+    instructions: `Development tracking of this app (the private development projects of the owner, not their public case studies), entities: ${DEV_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a development project or its journal.${deleteInstructions("dev", devDomain)}${uploadInstructions("dev")}`,
+    registerTools: domainToolsOf(devDomain),
   },
 }
 

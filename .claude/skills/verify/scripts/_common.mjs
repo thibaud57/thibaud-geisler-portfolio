@@ -569,8 +569,8 @@ export const cleanupStage = (report) => async (label, step) => {
 export function apiKeyScreens(page) {
   const keyRow = (name) => page.locator("table:visible tbody tr").filter({ hasText: name })
 
-  // Crée une clé par la modale : le CRM est coché d'office, `extraDomain` s'y ajoute. Rend la valeur lue
-  async function createKey(name, extraDomain) {
+  // Crée une clé par la modale : le CRM est coché d'office, `extraDomain` s'y ajoute, `only` le retire. Rend la valeur lue
+  async function createKey(name, extraDomain, { only = false } = {}) {
     await page.goto(`${BASE}/admin/cles-api`, { waitUntil: "load" })
     await page.waitForTimeout(1500)
     await page.getByRole("button", { name: "Nouvelle clé" }).click()
@@ -582,6 +582,7 @@ export function apiKeyScreens(page) {
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
     }
+    if (only) await dialog.getByRole("button", { name: "Retirer CRM" }).click()
     await dialog.getByRole("button", { name: "Créer la clé" }).click()
     const field = dialog.locator("input[readonly]")
     await field.waitFor()

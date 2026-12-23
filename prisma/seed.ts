@@ -2,6 +2,7 @@
 // un second passage se reconnaît et ne fait rien. Les dates relatives (entretien à venir) suivent le jour du passage.
 import { env } from "@/env"
 import type { Prisma } from "@/generated/prisma/client"
+import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { prisma } from "@/lib/prisma"
 
 const id = (n: number): string => `019b2c00-0000-7000-8000-${String(n).padStart(12, "0")}`
@@ -216,6 +217,29 @@ const PROJECTS: readonly (WithId<Prisma.ProjectUncheckedCreateInput> & {
     descriptionEn: "Draft only visible in the admin area.",
     tagIds: [id(103)],
   },
+]
+
+const DEV_PROJECTS: readonly WithId<Prisma.DevProjectUncheckedCreateInput>[] = [
+  {
+    id: id(1101),
+    name: "Veille musicale",
+    description: "CLI de veille sur les sorties des labels suivis.",
+    status: "ACTIF",
+    repo: "acme/veille-musicale",
+    details:
+      "# 🛠️ Technique\n\nCLI Node.js et base PostgreSQL.\n\n# 💬 Ressenti\n\nPérimètre tenu petit.\n\n# 🎙️ Pitch\n\nLes sorties de la semaine en une commande.\n",
+  },
+  {
+    id: id(1102),
+    name: "Assistant de facturation",
+    description: "Préparation des factures à partir des temps saisis.",
+    status: "CONCEPTION",
+    details: DEV_PROJECT_DETAILS_TEMPLATE,
+  },
+]
+
+const DEV_PROJECT_LINKS: readonly Prisma.DevProjectPublicProjectUncheckedCreateInput[] = [
+  { projectId: id(303), devProjectId: id(1101) },
 ]
 
 const CLIENT_METAS: readonly WithId<Prisma.ClientMetaUncheckedCreateInput>[] = [
@@ -637,6 +661,11 @@ async function seedCatalog(): Promise<void> {
   await prisma.clientMeta.createMany({ data: [...CLIENT_METAS] })
 }
 
+async function seedDev(): Promise<void> {
+  await prisma.devProject.createMany({ data: [...DEV_PROJECTS] })
+  await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
+}
+
 async function seedCrm(): Promise<void> {
   await prisma.person.createMany({ data: [...PERSONS] })
   await prisma.lead.createMany({ data: [...LEADS] })
@@ -667,6 +696,7 @@ if (alreadySeeded) {
   await seedAdmin()
   await seedLegal()
   await seedCatalog()
+  await seedDev()
   await seedCrm()
   console.log("Seed de dev appliqué")
 }

@@ -179,11 +179,11 @@ Cf. [ADR-003](adrs/003-case-studies-pages-dedicees.md) pour le choix pages dédi
 |---------|------------------------|
 | **Partial Prerendering (PPR)** | Modèle par défaut Next 16 activé via `cacheComponents: true` : shell statique pré-rendu au build + zones dynamiques streamées au runtime (wrappées `<Suspense>`) |
 | **`'use cache'`** | Directive de cache opt-in sur queries Prisma (`cacheLife('hours' \| 'days' \| 'max')` + `cacheTag`) : Data Cache persistant en self-hosted, invalidation ciblée par tag |
-| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
+| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`, `src/server/dev/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
 | **Ordre d'affichage 1..n** | Toute entité ordonnable de l'espace admin garde une suite continue qui commence à 1, réécrite dans une transaction à chaque mutation, seules les lignes dont le rang change étant écrites (leur `updatedAt` porte la version de fiche). Calcul pur dans `src/lib/reorder.ts` |
 | **`saveEntity` / `deleteEntity`** | Mutations de l'espace admin factorisées dans `src/server/actions/_support/shared.ts` : validation Zod, persistance, puis invalidation des caches après le succès seulement (une invalidation avant un échec purgerait le cache sans raison) |
 | **`revalidatePersonLists`** | Toute écriture sur une personne (`src/server/crm/person-guards.ts`) revalide les listes qui l'affichent |
-| **Concurrence des écritures de fiche** | Trois mécanismes, car un agent et l'admin écrivent la même fiche. **Verrou de ligne** (`FOR UPDATE`) pris en premier ordre de la transaction d'écriture : `lockRow` (`src/server/record-version.ts`, liste fermée de tables) pour une fiche, `lockPerson` (`src/server/crm/person-guards.ts`) pour une personne. **Version de fiche** : toute fiche éditable par l'admin et par les agents, CRM comme portfolio, porte la version de ses tables (`src/lib/record-version.ts`), lue à l'ouverture du formulaire (`RecordVersionField`) et comparée sous le verrou (`checkRecordVersion`) : un formulaire ouvert avant l'écriture d'un agent est refusé (`stale`, rendu `record_stale` par `saveEntity`, version lue du `FormData` par `withFormVersion`). Les outils MCP n'envoient pas de version. **Verrou de lancement par cible** (`lockLaunches`, `pg_advisory_xact_lock`, `src/server/crm/job-runs.ts`) : un seul run actif par fiche, par mission (clé `mission:<id>`, tous jobs de mission confondus) ou par job de page |
+| **Concurrence des écritures de fiche** | Trois mécanismes, car un agent et l'admin écrivent la même fiche. **Verrou de ligne** (`FOR UPDATE`) pris en premier ordre de la transaction d'écriture : `lockRow` (`src/server/record-version.ts`, liste fermée de tables) pour une fiche, `lockPerson` (`src/server/crm/person-guards.ts`) pour une personne. **Version de fiche** : toute fiche éditable par l'admin et par les agents, CRM, portfolio comme suivi de développement, porte la version de ses tables (`src/lib/record-version.ts`), lue à l'ouverture du formulaire (`RecordVersionField`) et comparée sous le verrou (`checkRecordVersion`) : un formulaire ouvert avant l'écriture d'un agent est refusé (`stale`, rendu `record_stale` par `saveEntity`, version lue du `FormData` par `withFormVersion`). Les outils MCP n'envoient pas de version. **Verrou de lancement par cible** (`lockLaunches`, `pg_advisory_xact_lock`, `src/server/crm/job-runs.ts`) : un seul run actif par fiche, par mission (clé `mission:<id>`, tous jobs de mission confondus) ou par job de page |
 | **RAG** (Retrieval-Augmented Generation) | Post-MVP : chatbot IA enrichi par pgvector (recherche sémantique dans PostgreSQL) |
 
 ---
@@ -248,6 +248,8 @@ src/
 ├── i18n/                         # Setup next-intl (routing, request, locale-guard, navigation, localize-content)
 ├── lib/
 │   ├── crm/                      # Métier CRM : libellés, vues, rangs, calendriers, statuts déduits, par entité
+│   ├── dev/                      # Métier du suivi de développement : libellés, statuts, ordre, gabarit du bilan, adresses GitHub
+│   ├── missions/                 # Métier du suivi de mission : missions, phases, chantiers, comptes rendus d'activité
 │   ├── admin/                    # Outillage d'écran admin : routes, liens de vue détail, types des facettes et des
 │   │                             # fiches liées, largeurs communes, recherche, pagination
 │   ├── schemas/                  # Schémas Zod partagés client et serveur
@@ -268,6 +270,9 @@ src/
 │   │                             # primitive que l'adaptateur lui passe. Appelée par les Server Actions et par les
 │   │                             # outils MCP, la règle métier n'existe qu'ici. Porte aussi le modèle de concurrence
 │   │                             # du domaine (§ Patterns Utilisés)
+│   ├── missions/                 # Logique de domaine du suivi de mission, même motif que crm/ ; PDF d'un compte rendu
+│   ├── dev/                      # Logique de domaine des projets de développement, même motif que crm/ ; dépôts de la
+│   │                             # GitHub App lus chez agent-os
 │   ├── portfolio/                # Logique de domaine des tags (tags.ts : création, modification, renumérotation par
 │   │                             # catégorie) et des projets (projects.ts : création, modification, ordre, client, tags),
 │   │                             # même motif que crm/ : DomainResult, invalidation par la primitive de l'adaptateur
@@ -278,6 +283,8 @@ src/
 │       │                         # génériques d'un domaine (domain-tools.ts)
 │       ├── crm/                  # Domaine crm : configuration (domain.ts), registre des entités (registry.ts), une
 │       │                         # définition par entité (entities/), outil du logo
+│       ├── missions/             # Domaine missions : configuration (domain.ts), registre (registry.ts), entités (entities/)
+│       ├── dev/                  # Domaine dev : configuration (domain.ts), registre (registry.ts), entités (entities/)
 │       └── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
 ├── generated/                    # Sorties de générateurs, gitignored : client Prisma 7 (`prisma/`), types et schémas Zod
 │                                 # du contrat OpenAPI d'agent-os (`agent-os/`, openapi-ts), tous deux par `postinstall`
@@ -307,7 +314,7 @@ Next.js (App Router, Server Actions + API Routes). Caching opt-in granulaire (co
 
 ### Structure du Code
 
-Monolithe modulaire : logique serveur dans `src/server/` (actions et queries séparés). Pas de DDD ni Clean Architecture : le domaine métier reste surtout du CRUD (portfolio : projets et entités liées ; CRM freelance : entreprises, personnes aux rôles lead et contact, actions de prospection, opportunités, entretiens, signaux, revues hebdo, candidats du sourcing), avec quelques règles portées par `lib/crm/` (statuts déduits, RGPD), l'équipe est solo et les règles métier ne changent pas indépendamment de l'infrastructure. La séparation par rôle, `actions/` (mutations) et `queries/` (lectures), plus les services (`assets/`, `company-logo/`, `agent-os/`, `assistant/`), fournit le découplage utile sans overhead, et c'est elle que ciblent les rules.
+Monolithe modulaire : logique serveur dans `src/server/` (actions et queries séparés). Pas de DDD ni Clean Architecture : le domaine métier reste surtout du CRUD (portfolio : projets et entités liées ; CRM freelance : entreprises, personnes aux rôles lead et contact, actions de prospection, opportunités, entretiens, signaux, revues hebdo, candidats du sourcing ; suivi de développement : projets et leur journal), avec quelques règles portées par `lib/crm/` (statuts déduits, RGPD), l'équipe est solo et les règles métier ne changent pas indépendamment de l'infrastructure. La séparation par rôle, `actions/` (mutations) et `queries/` (lectures), plus les services (`assets/`, `company-logo/`, `agent-os/`, `assistant/`), fournit le découplage utile sans overhead, et c'est elle que ciblent les rules.
 
 Conventions de rangement : un composant en PascalCase, un module d'aide et un hook en kebab-case (`use-<nom>.ts`) ; un fichier qui n'a qu'un importeur vit dans le dossier de celui-ci ; tests colocalisés à plat (`*.test.ts`, `*.integration.test.ts`). Les specs de `docs/superpowers/` citent les chemins en vigueur à leur date.
 
@@ -338,7 +345,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 PostgreSQL géré comme service Dokploy Database autonome (absent du compose applicatif, présent dans `compose.override.yaml` pour le développement local). En production, `DATABASE_URL` pointe vers le DNS interne Dokploy de la Database. Volume persistant géré par Dokploy. Extension pgvector prévue post-MVP. Cf. [ADR-004](adrs/004-postgresql-des-le-mvp.md).
 
-La base se découpe en schemas par domaine : `public` porte les modèles de la vitrine, `freelance` porte le domaine CRM (`Company`, `Person` et ses rôles `Lead` et `Contact`, `Opportunity`, `Interview`, `Signal`, `WeeklyReview`, `ProspectingAction`, `SourcingCandidate`, `CrmJobRun`, `AssistantConversation`, `AssistantTurn`), `auth` porte les cinq tables Better Auth, dont `apikey` pour les clés des agents. Les schemas `dev_tracking` (suivi de développement, propriété du portfolio), `dev` (`agent-os`) et `rag_public` compléteront ce découpage, avec une **seconde base isolée** pour les documents personnels, dotée de ses propres credentials. Un seul propriétaire par schema. Cf. [ADR-018](adrs/018-cloisonnement-donnees.md).
+La base se découpe en schemas par domaine : `public` porte les modèles de la vitrine, `freelance` porte le domaine CRM (`Company`, `Person` et ses rôles `Lead` et `Contact`, `Opportunity`, `Interview`, `Signal`, `WeeklyReview`, `ProspectingAction`, `SourcingCandidate`, `CrmJobRun`, `AssistantConversation`, `AssistantTurn`), `auth` porte les cinq tables Better Auth, dont `apikey` pour les clés des agents. `dev_tracking` porte le suivi de développement, propriété du portfolio. Les schemas `dev` (`agent-os`) et `rag_public` compléteront ce découpage, avec une **seconde base isolée** pour les documents personnels, dotée de ses propres credentials. Un seul propriétaire par schema. Cf. [ADR-018](adrs/018-cloisonnement-donnees.md).
 
 ### Approche Modélisation
 
@@ -346,6 +353,7 @@ Relationnelle classique. Modèles présents dans `prisma/schema.prisma` au MVP :
 
 - **Domaine projets** : `Project`, `ClientMeta`, `Tag`, `ProjectTag`
 - **Domaine CRM** (schema `freelance`) : `Company` (lue par la vitrine via `ClientMeta`), `Person` dont `Lead` et `Contact` sont deux rôles (une personne porte l'un, l'autre ou les deux), `Opportunity`, `Interview` (correspondants rattachés à des `Person` par la table implicite `_InterviewCorrespondents`), `Signal`, `WeeklyReview`, `ProspectingAction`, `SourcingCandidate` (ouverture trouvée par un agent, en attente de tri : elle n'entre au CRM que si elle est gardée, conservée 18 mois, sans lien vers `Person`), `CrmJobRun` (référence d'un run lancé dans `agent-os`, rattachée à une fiche, à une mission (l'`Opportunity` acceptée) ou à un candidat : le run actif se lit chez `agent-os`, son état final `finalStatus` (`JobRunFinalStatus`) est gardé ici à la première lecture du run terminé. Les listes ne relisent que les runs sans état final. Un run terminé ne redevient pas actif : `agent-os` ne relance que les runs de son worker `dev`, jamais ceux d'un job du CRM), `AssistantConversation` (conversation de l'assistant interne : le fil vit dans `agent-os`, ici de quoi la rouvrir et la lister, avec une conservation bornée), `AssistantTurn` (un message et le run qui y répond, avec sa réponse et son issue une fois le run réglé)
+- **Domaine suivi de développement** (schema `dev_tracking`) : `DevProject` (projet de développement du propriétaire : statut, dépôt de la GitHub App, journal privé en markdown), `DevProjectPublicProject` (lien vers les projets publics qui le présentent, dans une table à part pour qu'un lien ne change ni la date ni la version de `Project`)
 - **Domaine légal / mentions / RGPD** : `Address`, `LegalEntity`, `Publisher`, `DataProcessing`, `DataTransfer`
 - **Domaine authentification** (schema `auth`) : `User`, `Session`, `Account`, `Verification`, `Apikey` (clés des agents, [ADR-025](adrs/025-acces-agents-app.md)), mappés par `@@map` aux tables minuscules `user`, `session`, `account`, `verification`, `apikey` de la convention Better Auth (cf. [ADR-018](adrs/018-cloisonnement-donnees.md))
 

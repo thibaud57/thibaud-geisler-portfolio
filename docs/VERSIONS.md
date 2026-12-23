@@ -316,7 +316,7 @@ Le fichier réel est la source de vérité. Points imposés par la stack : `"typ
 
 - **L'adapter n'est pas dans `prisma.config.ts`** : `PrismaPg` se configure à l'instanciation du client, dans `src/lib/prisma.ts`.
 - **`process.env["DATABASE_URL"] ?? ""`, pas le helper `env()` de `prisma/config`** : il throw `PrismaConfigEnvError` au chargement du fichier et casse toute commande CLI, `prisma generate` compris ([issue #28590](https://github.com/prisma/prisma/issues/28590)). Le repli `?? ""` sert le stage `deps` du Dockerfile, qui génère le client sans `DATABASE_URL`.
-- Le `datasource` de `schema.prisma` ne porte pas de `url` (elle vient de `prisma.config.ts`). `schemas = ["public", "freelance", "auth"]` ([ADR-018](adrs/018-cloisonnement-donnees.md)), chaque modèle et enum portant son `@@schema(...)`. Generator `prisma-client`, `output = "../src/generated/prisma"`.
+- Le `datasource` de `schema.prisma` ne porte pas de `url` (elle vient de `prisma.config.ts`). `schemas = ["public", "freelance", "auth", "dev_tracking"]` ([ADR-018](adrs/018-cloisonnement-donnees.md)), chaque modèle et enum portant son `@@schema(...)`. Generator `prisma-client`, `output = "../src/generated/prisma"`.
 
 ## tsconfig.json
 

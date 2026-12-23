@@ -1020,6 +1020,41 @@
         }
       }
     },
+    "/repos": {
+      "get": {
+        "tags": ["repos"],
+        "summary": "Read Repos",
+        "description": "Dépôts de la GitHub App, archivés compris, hors dépôts de configuration.",
+        "operationId": "read_repos_repos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/RepoOut" },
+                  "type": "array",
+                  "title": "Response Read Repos Repos Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
     "/repos/{owner}/{name}/features": {
       "get": {
         "tags": ["repos"],
@@ -2412,6 +2447,15 @@
         "required": ["code", "window", "resets_at", "request_id"],
         "title": "QuotaRefusedOut",
         "description": "Sans `window` ni `resets_at`, la garde est en mode conservateur."
+      },
+      "RepoOut": {
+        "properties": {
+          "full_name": { "type": "string", "title": "Full Name" },
+          "archived": { "type": "boolean", "title": "Archived" }
+        },
+        "type": "object",
+        "required": ["full_name", "archived"],
+        "title": "RepoOut"
       },
       "RunCreate": {
         "properties": {

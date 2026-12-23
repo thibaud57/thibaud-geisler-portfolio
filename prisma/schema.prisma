@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth"]
+  schemas  = ["public", "freelance", "auth", "dev_tracking"]
 }
 
 enum ProjectType {
@@ -397,6 +397,7 @@ model Project {
   displayOrder        Int             @default(1)
   tags                ProjectTag[]
   clientMeta          ClientMeta?
+  devProjectLink      DevProjectPublicProject?
   createdAt           DateTime        @default(now()) @db.Timestamptz
   updatedAt           DateTime        @updatedAt @db.Timestamptz
 
@@ -1371,4 +1372,40 @@ model Apikey {
   @@index([key])
   @@map("apikey")
   @@schema("auth")
+}
+
+enum DevProjectStatus {
+  CONCEPTION
+  ACTIF
+  EN_PAUSE
+  ARCHIVE
+
+  @@schema("dev_tracking")
+}
+
+// Projet de développement du propriétaire, distinct du `Project` publié par la vitrine.
+model DevProject {
+  id             String                    @id @default(uuid(7))
+  name           String
+  description    String
+  status         DevProjectStatus          @default(CONCEPTION)
+  repo           String?                   @unique
+  details        String?
+  publicProjects DevProjectPublicProject[]
+  createdAt      DateTime                  @default(now()) @db.Timestamptz
+  updatedAt      DateTime                  @updatedAt @db.Timestamptz
+
+  @@index([status])
+  @@schema("dev_tracking")
+}
+
+// Une table à part et non une colonne de `Project` : écrire le lien changerait `Project.updatedAt`, donc la date du sitemap et la version de son formulaire.
+model DevProjectPublicProject {
+  projectId    String     @id
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  devProjectId String
+  devProject   DevProject @relation(fields: [devProjectId], references: [id], onDelete: Cascade)
+
+  @@index([devProjectId])
+  @@schema("dev_tracking")
 }

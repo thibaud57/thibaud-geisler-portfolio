@@ -4,6 +4,7 @@ import Link from "next/link"
 
 import type { LinkMarker, RelatedLink } from "@/lib/admin/related-links"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
+import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -12,6 +13,7 @@ interface Props {
 
 export function RelatedLinkRow({ link }: Props) {
   const { href, onClick } = link
+  const externalHref = safeExternalUrl(link.externalUrl)
 
   return (
     <li className="relative flex min-w-0 items-center gap-2 py-1.5 pl-8 text-sm">
@@ -36,6 +38,15 @@ export function RelatedLinkRow({ link }: Props) {
           <button type="button" onClick={onClick} className="underline-offset-4 hover:underline">
             {link.label}
           </button>
+        ) : externalHref ? (
+          <a
+            href={externalHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline-offset-4 hover:underline"
+          >
+            {link.label}
+          </a>
         ) : (
           link.label
         )}

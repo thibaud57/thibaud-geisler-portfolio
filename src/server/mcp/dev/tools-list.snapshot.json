@@ -1,0 +1,412 @@
+[
+  {
+    "name": "dev_search",
+    "title": "Search development projects by name",
+    "description": "Find a development project by an approximate name or repository, case and accents ignored. Call this first: dev_fetch, dev_update and dev_delete need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint is \"repository · status\" for a dev-project (found by name or repository). A dev-project is the private development project of the owner: its public case study is another record, found with portfolio_search.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name or part of the name, case and accents ignored (e.g. \"societe acm\")."
+        },
+        "entities": {
+          "description": "Record types to search. All by default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "dev-project"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum hits, 1 to 50. Defaults to 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "dev_fetch",
+    "title": "Fetch a development tracking record",
+    "description": "Fetch one record of the development tracking by id. For a dev-project: name, description, status, repository, its journal (details, markdown) and its public portfolio projects (id, title, publication status). Call dev_search first to get the id. Returns an error naming the id if nothing matches.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project"
+          ],
+          "description": "Type of development tracking record to fetch."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "dev_query",
+    "title": "List development tracking records",
+    "description": "List the records of one entity, filtered and paginated. Returns { rows, total }: summary rows (for a dev-project id, name, description, status, repository, journal (written or to_write) and publicProjects (filter status)) and the total count before pagination. Page with offset. Projects are listed in the order of the admin, by status (ACTIF, CONCEPTION, EN_PAUSE, ARCHIVE) then name: sort is ignored, order desc reverses the list.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project"
+          ],
+          "description": "Type of development tracking record to list."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "For entity \"dev-project\".",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "Only this status.",
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
+        },
+        "sort": {
+          "description": "Sort key. Defaults to name.",
+          "type": "string",
+          "enum": [
+            "name",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "order": {
+          "description": "Sort direction. Defaults to asc, the order of the admin.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Page size, 1 to 100. Defaults to 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of rows to skip. Defaults to 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "dev_create",
+    "title": "Create a development tracking record",
+    "description": "Create a record of the development tracking. Call dev_search first to check it does not exist yet. A dev-project is the private development project of the owner, not the public case study of the portfolio (portfolio_search finds that one). Only name and description are required: it starts in CONCEPTION with the journal template. Returns the id of the new record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project"
+          ],
+          "description": "Type of development tracking record to create."
+        },
+        "data": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "Fields of the project to create. Required: name and description.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Name of the project, at most 60 characters."
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "What the project is, on one line of at most 160 characters."
+                },
+                "status": {
+                  "default": "CONCEPTION",
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ],
+                  "description": "CONCEPTION (being designed), ACTIF, EN_PAUSE or ARCHIVE."
+                },
+                "repo": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "publicProjectIds": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Ids of the public portfolio projects that showcase this one (get them from portfolio_search, entity project, which needs a key with the portfolio domain: without it, ask the owner). Only PERSONAL projects, each attached to one development project at most. On update, sending it replaces the whole list and leaving it out keeps the current links."
+                },
+                "details": {
+                  "description": "Whole journal in markdown (the Details). Omit it or send null to get the standard section template (Technique, Ressenti, Pitch).",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
+        }
+      },
+      "required": [
+        "entity",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "dev_update",
+    "title": "Update a development tracking record",
+    "description": "Update a record of the development tracking by id: fields (absent stays unchanged, null clears an optional field), a section of the journal by title, or both, without version, so the last write wins. Call dev_fetch first to read the current values. For a dev-project, detailsSection fills one section of its journal (Technique, Ressenti or Pitch), and publicProjectIds replaces the whole list of public projects. Returns the id of the record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project"
+          ],
+          "description": "Type of development tracking record to update."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "Fields to change. A field left out stays unchanged, null clears an optional field. publicProjectIds replaces the whole list.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Name of the project, at most 60 characters."
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "What the project is, on one line of at most 160 characters."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ],
+                  "description": "CONCEPTION (being designed), ACTIF, EN_PAUSE or ARCHIVE."
+                },
+                "repo": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "publicProjectIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Ids of the public portfolio projects that showcase this one (get them from portfolio_search, entity project, which needs a key with the portfolio domain: without it, ask the owner). Only PERSONAL projects, each attached to one development project at most. On update, sending it replaces the whole list and leaving it out keeps the current links."
+                },
+                "details": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole Details text in markdown, sections introduced by \"# \" headings. To change one section only, use detailsSection instead. null clears it."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
+        },
+        "detailsSection": {
+          "description": "Replace the body of one section of the journal (the Details) of a dev-project. Do not combine with fields.details.",
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Title of the existing section to fill, without the \"#\" (e.g. \"Chiffres clés\"). Case, accents and the leading emoji are ignored."
+            },
+            "content": {
+              "type": "string",
+              "description": "New body of the section in markdown, without its heading line. Replaces the previous body."
+            }
+          },
+          "required": [
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "dev_delete",
+    "title": "Delete a development tracking record",
+    "description": "Delete a development tracking record for good. Call dev_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A dev-project is named by its name, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project"
+          ],
+          "description": "Type of development tracking record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  }
+]

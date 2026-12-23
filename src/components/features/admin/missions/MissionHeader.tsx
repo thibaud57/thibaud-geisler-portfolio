@@ -1,9 +1,7 @@
 import type { ReactNode } from "react"
 
-import {
-  CompanyPageHeader,
-  HeaderSubtitle,
-} from "@/components/features/admin/display/CompanyPageHeader"
+import { CompanyPageHeader } from "@/components/features/admin/display/CompanyPageHeader"
+import { HeaderSubtitle } from "@/components/features/admin/display/RecordPageHeader"
 import { MissionSelect } from "@/components/features/admin/missions/MissionSelect"
 import type { MissionHeaderProps } from "@/lib/missions/mission-view"
 

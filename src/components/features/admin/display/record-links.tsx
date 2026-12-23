@@ -52,6 +52,19 @@ export function RecordLink({
   )
 }
 
+// Fonction, comme `companyCell` : sans lien, DataTable pose EmptyValue.
+export function recordLinksCell(links: readonly LinkedBadge[]) {
+  return links.length === 0 ? null : (
+    <span className="flex min-w-0 flex-col items-start gap-1">
+      {links.map(({ key, href, label }) => (
+        <RecordLink key={key} href={href}>
+          {label}
+        </RecordLink>
+      ))}
+    </span>
+  )
+}
+
 function companyHref(id: string) {
   return detailHref(ADMIN_COMPANIES_PATH, id)
 }

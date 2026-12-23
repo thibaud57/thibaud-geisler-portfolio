@@ -1,4 +1,4 @@
-import { Briefcase, Building2, FolderKanban, Globe, Search, Wrench } from "lucide-react"
+import { Briefcase, Building2, Columns3, FolderKanban, Globe, Search, Wrench } from "lucide-react"
 
 import type { IconComponent } from "@/lib/icons"
 import { assertNever } from "@/lib/assert-never"
@@ -9,6 +9,7 @@ const DOMAIN_TOOL_ICONS: Record<McpDomain, IconComponent> = {
   crm: Building2,
   portfolio: FolderKanban,
   missions: Briefcase,
+  dev: Columns3,
 }
 
 const TOOL_ICONS: ReadonlyMap<string, IconComponent> = new Map(

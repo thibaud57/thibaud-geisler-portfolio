@@ -16,6 +16,7 @@ import {
   decideRun,
   getHealth,
   getRun,
+  listRepos,
   listRuns,
   retryRun,
   sendConversationMessage,
@@ -433,5 +434,16 @@ describe("getHealth", () => {
     const result = await getHealth()
 
     expect(result).toEqual({ ok: true, value: { up: false, stopped: ["telegram"] } })
+  })
+})
+
+describe("listRepos", () => {
+  it("returns the repositories of the GitHub App", async () => {
+    const repos = [{ full_name: "acme/agent-veille", archived: true }]
+    fake.reply("GET", "/repos", { status: 200, body: repos })
+
+    const result = await listRepos()
+
+    expect(result).toEqual({ ok: true, value: repos })
   })
 })

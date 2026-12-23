@@ -27,16 +27,19 @@ import {
 
 import {
   ADMIN_CONTACTS_PATH,
+  ADMIN_DEV_PROJECTS_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
+  devProjectPagePath,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
 import { LinkedinIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
+import type { ActiveDevProject } from "@/server/queries/dev-projects"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
 // large pour accepter aussi bien les icônes Lucide que ce composant SVG maison.
@@ -52,6 +55,8 @@ export interface AdminNavItem {
   icon: NavIcon
   href?: Route
   subItems?: readonly AdminNavSubItem[]
+  // Sous-entrées lues en base : la barre les pose à la place de `subItems`.
+  devProjects?: true
 }
 
 // Le groupe « Suivi mission » n'a pas d'items statiques avant ses `footerItems` : une entrée par client actif, lue en base, puis les entrées fixes.
@@ -196,6 +201,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: "Dev",
     items: [
+      { label: "Projets", icon: FolderKanban, href: ADMIN_DEV_PROJECTS_PATH, devProjects: true },
       { label: "Kanban", icon: Columns3 },
       { label: "Audits", icon: ShieldCheck },
     ],
@@ -212,6 +218,15 @@ export function missionNavItems(clients: readonly MissionCompany[]): MissionNavI
       { label: "CRA", href: missionReportsPath(id) },
     ],
   }))
+}
+
+export function devProjectNavItems(
+  projects: readonly ActiveDevProject[],
+): readonly AdminNavSubItem[] {
+  return [
+    { label: "Tous", href: ADMIN_DEV_PROJECTS_PATH },
+    ...projects.map(({ id, name }) => ({ label: name, href: devProjectPagePath(id) })),
+  ]
 }
 
 // La première sous-entrée est la vue d'arrivée : la racine reste la vue complète, seule cible des liens ?detail=.

@@ -1,6 +1,7 @@
 "use client"
 
-import { Fragment, useActionState } from "react"
+import { Fragment, useActionState, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { toast } from "sonner"
 
 import { useSaveFeedback, type SaveFeedbackOptions } from "@/hooks/use-save-feedback"
 import type { FormOutcome } from "@/lib/form-state"
@@ -28,10 +29,44 @@ export function RecordFormShell<TState extends FormOutcome<string>>({
   feedback,
   children,
 }: Props<TState>) {
-  const [state, formAction, pending] = useActionState(action, initialState)
-  useSaveFeedback(state, feedback)
+  const { gone, ...shown } = feedback
+  const savedRef = useRef(false)
+  // Fiche disparue annoncée dès la réponse : la revalidation rend « introuvable » et démonte le formulaire avant l'effet du hook.
+  const [state, formAction, pending] = useActionState(
+    async (previous: Awaited<TState>, formData: FormData) => {
+      const next = await action(previous, formData)
+      if (next.ok) savedRef.current = true
+      if (gone?.code === next.message) {
+        toast.error(gone.toast)
+        feedback.onSaved()
+      }
+      return next
+    },
+    initialState,
+  )
+  useSaveFeedback(state, shown)
+  const generation = useBlankAfterSave(savedRef)
 
   return (
-    <Fragment key={record?.version ?? "new"}>{children({ state, formAction, pending })}</Fragment>
+    <Fragment key={`${record?.version ?? "new"}:${generation}`}>
+      {children({ state, formAction, pending })}
+    </Fragment>
   )
+}
+
+// Quitter une page enregistrée la remet à neuf, sans quoi `Activity` rouvrirait la saisie envoyée ; une saisie non enregistrée reste.
+function useBlankAfterSave(savedRef: RefObject<boolean>): number {
+  const [generation, setGeneration] = useState(0)
+
+  // Nettoyage joué quand la page se cache.
+  useLayoutEffect(
+    () => () => {
+      if (!savedRef.current) return
+      savedRef.current = false
+      setGeneration((current) => current + 1)
+    },
+    [savedRef],
+  )
+
+  return generation
 }

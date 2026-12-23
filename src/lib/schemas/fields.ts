@@ -11,6 +11,9 @@ export const MAX_WORKED_DAYS = 31
 // Les jours se comptent par demi-journée.
 export const isHalfDay = (days: number) => Number.isInteger(days * 2)
 
+// Ni retour à la ligne ni autre caractère de contrôle.
+export const isSingleLine = (text: string) => !/\p{Cc}/u.test(text)
+
 export const optionalTextField = z.string().trim().transform(emptyToNull)
 
 // Un rattachement facultatif : la sentinelle du sélecteur et le champ vide valent « aucun ».

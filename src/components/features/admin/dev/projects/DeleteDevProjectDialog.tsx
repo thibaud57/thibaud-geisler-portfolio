@@ -1,0 +1,20 @@
+"use client"
+
+import { ConfirmDeleteDialog } from "@/components/features/admin/form/ConfirmDeleteDialog"
+import { deleteDevProjectAction } from "@/server/actions/dev-projects"
+import type { DevProjectRow } from "@/server/queries/dev-projects"
+
+export function DeleteDevProjectDialog({
+  project,
+}: {
+  project: Pick<DevProjectRow, "id" | "name">
+}) {
+  return (
+    <ConfirmDeleteDialog
+      name={project.name}
+      description="Son journal est supprimé avec lui."
+      successMessage="Projet supprimé"
+      onDelete={() => deleteDevProjectAction(project.id)}
+    />
+  )
+}

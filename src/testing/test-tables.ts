@@ -35,6 +35,8 @@ const TABLE_SCHEMAS = {
   WorkstreamLink: "freelance",
   EngagementJournal: "freelance",
   EngagementNote: "freelance",
+  DevProject: "dev_tracking",
+  DevProjectPublicProject: "dev_tracking",
   session: "auth",
   account: "auth",
   verification: "auth",

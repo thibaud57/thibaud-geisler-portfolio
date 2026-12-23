@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
 import { contractBadge } from "@/components/features/admin/display/badges"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
-import { RecordLink } from "@/components/features/admin/display/record-links"
+import { recordLinksCell } from "@/components/features/admin/display/record-links"
 import { DeleteEngagementJournalDialog } from "@/components/features/admin/engagements/DeleteEngagementJournalDialog"
 import { ENGAGEMENT_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/engagements/engagement-table-widths"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
@@ -18,12 +18,12 @@ import {
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { Facet } from "@/lib/admin/facets"
+import { JOURNAL_WRITTEN_BADGE } from "@/lib/admin/journal"
 import { engagementPagePath } from "@/lib/admin/routes"
 import {
   ENGAGEMENT_FIELD_LABELS as LABELS,
   engagementRoleLines,
   engagementSubject,
-  JOURNAL_WRITTEN_BADGE,
 } from "@/lib/crm/engagements"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
 import { CONTRACT_STATUS_LABELS, CONTRACT_STATUSES } from "@/lib/contract-terms"
@@ -50,15 +50,7 @@ function trackingCell({ missionHref, projects }: EngagementRow) {
       label: title,
     })),
   ]
-  return links.length === 0 ? null : (
-    <span className="flex min-w-0 flex-col items-start gap-1">
-      {links.map(({ key, href, label }) => (
-        <RecordLink key={key} href={href}>
-          {label}
-        </RecordLink>
-      ))}
-    </span>
-  )
+  return recordLinksCell(links)
 }
 
 const COLUMNS: readonly Column<EngagementRow>[] = [

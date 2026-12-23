@@ -1,7 +1,7 @@
-import type { ErrorCode, RunOut } from "@/generated/agent-os/types.gen"
+import type { ErrorCode, RepoOut, RunOut } from "@/generated/agent-os/types.gen"
 import type { AgentOsRun } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
-import { fail } from "@/server/result"
+import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
+import { fail, ok } from "@/server/result"
 
 import type { FakeEvent } from "./agent-os"
 
@@ -93,3 +93,6 @@ export const fiveEvents = (): readonly FakeEvent[] => [
   toolEvent("4", "finished"),
   doneEvent(),
 ]
+
+export const installedRepos = (...names: readonly string[]): AgentOsResult<RepoOut[]> =>
+  ok(names.map((full_name) => ({ full_name, archived: false })))

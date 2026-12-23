@@ -1,10 +1,10 @@
-import { Building2, ClipboardList, FolderKanban, Handshake } from "lucide-react"
+import { Building2, ClipboardList, Handshake } from "lucide-react"
 
+import { publicProjectLinks } from "@/components/features/admin/detail/public-project-links"
 import { RelatedLinksCard } from "@/components/features/admin/detail/RelatedLinksCard"
 import type { RelatedLink } from "@/lib/admin/related-links"
 import { toLinkMarker } from "@/lib/crm/link-marker"
 import { MISSION_LINK_LABEL } from "@/lib/missions/missions"
-import { PROJECT_STATUS_LABELS } from "@/lib/projects"
 import type { EngagementPageData } from "@/server/queries/engagements"
 
 const countLabel = (count: number, one: string, many: string): string =>
@@ -28,13 +28,7 @@ function linksOf(engagement: EngagementPageData): RelatedLink[] {
           },
         ]
       : []),
-    ...projects.map((project) => ({
-      id: project.id,
-      href: project.href,
-      label: project.title,
-      meta: `Projet public · ${PROJECT_STATUS_LABELS[project.status]}`,
-      marker: toLinkMarker(FolderKanban),
-    })),
+    ...publicProjectLinks(projects),
     {
       id: "opportunity",
       href: engagement.opportunityHref,

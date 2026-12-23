@@ -15,6 +15,7 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  devProjectIdSchema,
   engagementNoteIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
@@ -39,7 +40,10 @@ import {
   type WorkstreamEpicId,
   type WorkstreamId,
   type WorkstreamTaskId,
+  type DevProjectId,
+  type ProjectId,
 } from "@/lib/ids"
+import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { assertTestDatabase } from "@/testing/test-database"
@@ -257,6 +261,30 @@ export async function seedWorkstreamTask(
   })
   return workstreamTaskIdSchema.parse(row.id)
 }
+
+export async function seedDevProject(data: Partial<Prisma.DevProjectUncheckedCreateInput> = {}) {
+  const row = await prisma.devProject.create({
+    data: {
+      name: "Agent de veille",
+      description: "Veille automatisée pour Acme",
+      details: DEV_PROJECT_DETAILS_TEMPLATE,
+      ...data,
+    },
+  })
+  return devProjectIdSchema.parse(row.id)
+}
+
+export async function seedPublicProjects(
+  type: "CLIENT" | "PERSONAL" = "PERSONAL",
+): Promise<[ProjectId, ProjectId]> {
+  const company = await seedCompany()
+  const seedOne = async (slug: string) =>
+    projectIdSchema.parse((await seedProject(company.id, { slug, type })).id)
+  return [await seedOne("one"), await seedOne("two")]
+}
+
+export const linkPublicProject = (devProjectId: DevProjectId, projectId: ProjectId) =>
+  prisma.devProjectPublicProject.create({ data: { devProjectId, projectId } })
 
 export function seedEngagementJournal(
   opportunityId: OpportunityId,
@@ -649,6 +677,7 @@ export function stubNextTransactionCall(
   model:
     | "person"
     | "contact"
+    | "devProject"
     | "interview"
     | "prospectingAction"
     | "project"
@@ -682,7 +711,14 @@ export function stubNextTransactionCall(
 
 // Rejoue au point d'écriture une violation d'unicité ou de clé étrangère que les gardes rendent inatteignable sans course.
 export function rejectNextTransactionWrite(
-  model: "person" | "contact" | "interview" | "prospectingAction" | "signal" | "weeklyReview",
+  model:
+    | "person"
+    | "contact"
+    | "interview"
+    | "prospectingAction"
+    | "signal"
+    | "weeklyReview"
+    | "devProject",
   error: unknown,
   method: "create" | "update" = "create",
 ): void {

@@ -8,6 +8,7 @@ import type {
   AttachmentOut,
   DecisionIn,
   MessageIn,
+  RepoOut,
   RunCreate,
   StopOut,
   TranscriptionOut,
@@ -17,6 +18,7 @@ import {
   zConversationRunOut,
   zHealthDownOut,
   zHealthOut,
+  zReadReposReposGetResponse,
   zRunOut,
   zRunPage,
   zStopOut,
@@ -149,6 +151,7 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
   200: zAgentOsRun.transform((run) => ({ run, created: false })),
   201: zAgentOsRun.transform((run) => ({ run, created: true })),
 }
+const REPOS: Accepted<RepoOut[]> = { 200: zReadReposReposGetResponse }
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
@@ -200,6 +203,8 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
   )
 
 export const getHealth = () => call("GET", "/health", HEALTH)
+
+export const listRepos = () => call("GET", "/repos", REPOS)
 
 // Corps brut relayé en flux, sans passer en mémoire ; agent-os le borne et le type lui-même.
 async function relayBody<T>(

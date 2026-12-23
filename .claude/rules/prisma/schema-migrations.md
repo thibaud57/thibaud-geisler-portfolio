@@ -8,7 +8,7 @@ paths:
 
 ## À faire
 - Déclarer le generator avec `provider = "prisma-client"` (plus `prisma-client-js`) et un champ **`output` obligatoire** vers le code source (`../src/generated/prisma`)
-- Ne garder dans `datasource db` que `provider = "postgresql"` et **`schemas = ["public", "freelance", "auth"]`** : l'URL vient de `prisma.config.ts`
+- Ne garder dans `datasource db` que `provider = "postgresql"` et **`schemas = ["public", "freelance", "auth", "dev_tracking"]`** : l'URL vient de `prisma.config.ts`
 - Annoter **chaque model et chaque enum** par `@@schema("<nom>")` : le schéma PostgreSQL dit à quel domaine appartient la donnée ([ADR-018](../../../docs/adrs/018-cloisonnement-donnees.md))
 - Versionner les migrations dans `prisma/migrations/`, générées par `prisma migrate dev --name <description>`
 - Lancer `pnpm prisma generate` après chaque modification du schéma, ou laisser `postinstall` le faire : `migrate dev` ne le lance plus en v7
@@ -36,7 +36,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth"]
+  schemas  = ["public", "freelance", "auth", "dev_tracking"]
 }
 
 model Item {

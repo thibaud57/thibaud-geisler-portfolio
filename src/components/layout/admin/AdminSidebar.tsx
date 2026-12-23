@@ -19,9 +19,11 @@ import {
 import {
   ADMIN_NAV_GROUPS,
   NO_ACTIVE_CLIENT_LABEL,
+  devProjectNavItems,
   missionNavItems,
   type AdminNavItem,
 } from "@/config/admin-nav-items"
+import type { ActiveDevProject } from "@/server/queries/dev-projects"
 import type { MissionCompany } from "@/lib/missions/missions"
 import { LABEL_CLASS } from "@/lib/typography"
 
@@ -40,8 +42,14 @@ function renderNavItem(item: AdminNavItem) {
   )
 }
 
-export function AdminSidebar({ missionClients }: { missionClients: readonly MissionCompany[] }) {
+interface Props {
+  missionClients: readonly MissionCompany[]
+  devProjects: readonly ActiveDevProject[]
+}
+
+export function AdminSidebar({ missionClients, devProjects }: Props) {
   const clientItems = missionNavItems(missionClients)
+  const devSubItems = devProjectNavItems(devProjects)
 
   return (
     <Sidebar collapsible="icon">
@@ -58,7 +66,9 @@ export function AdminSidebar({ missionClients }: { missionClients: readonly Miss
               <SidebarGroupContent>
                 <SidebarMenu>
                   {"items" in group ? (
-                    group.items.map(renderNavItem)
+                    group.items.map((item) =>
+                      renderNavItem(item.devProjects ? { ...item, subItems: devSubItems } : item),
+                    )
                   ) : (
                     <>
                       {clientItems.length > 0 ? (
