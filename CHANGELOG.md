@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.18.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.18.0...v2.18.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* CRA d'une mission terminée accessibles, Assets lisibles, listes et modales harmonisées ([#373](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/373)) ([6db5f9a](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/6db5f9a000960a442feb94eed2719978f0e3be86))
+
 ## [2.18.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.17.1...v2.18.0) (2026-12-22)
 
 
