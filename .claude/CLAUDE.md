@@ -41,9 +41,9 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 
 Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto au tag (Dokploy → build sur le VPS) | `hotfix/<slug>` → `main`, PR titrée `fix:`
 Commits, types et nommage des branches : convention Git commune (CLAUDE.md user § Git & intégration), opérations dans le skill `git-ops`
-PR de travail : toujours `gh pr create --base develop` (default branch GitHub = `main`, ne jamais la changer, release-please et Dokploy en dépendent)
-PR vers `main` : titre obligatoirement Conventional bumping (`feat:` / `fix:` / `feat!:`) sinon release-please skip → pas de tag → pas de deploy. Détails : [PRODUCTION.md § Convention Commits](../docs/PRODUCTION.md#convention-commits)
-Après merge d'une PR de travail : `/git-sync --base=develop` pour aligner develop local. Resync de `develop` après un tag : [PRODUCTION.md § Flux Release](../docs/PRODUCTION.md#flux-release), il ne passe pas par git-sync
+PR de travail : toujours `gh pr create --base develop` (default branch GitHub = `main`, ne jamais la changer, release-please en dépend)
+PR vers `main` (promotion ou hotfix), ce qui déclenche une release : [PRODUCTION.md § Convention Commits](../docs/PRODUCTION.md#convention-commits)
+Après merge d'une PR de travail : `/git-sync --base=develop` pour aligner develop local. Resync de `develop` après un tag : [PRODUCTION.md § Flux Release](../docs/PRODUCTION.md#flux-release), par `/git-promote` (après un hotfix : `--hotfix`), pas par git-sync
 
 **Discipline commit** : pas de `git commit` en cours de workflow d'implémentation, seulement une fois toutes les phases terminées. Les skills qui commitent à la volée (TDD red/green via subagent) restent tolérés dans leur scope interne.
 

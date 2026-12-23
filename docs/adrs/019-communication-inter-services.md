@@ -118,7 +118,7 @@ Réseau Docker interne, ni Traefik, ni domaine, ni internet
 
 # 📝 Notes complémentaires
 
-**Un projet Dokploy n'est pas une frontière réseau.** Dokploy injecte `dokploy-network` dans les Applications créées depuis son UI, mais un compose déployé manuellement atterrit sur son propre réseau : il faut y déclarer `dokploy-network` en réseau externe et l'attacher explicitement. C'est l'anti-pattern relevé dans [knowledges/dokploy.md](../knowledges/dokploy.md) § Anti-Patterns ; la marche à suivre détaillée y reste à écrire au moment de déployer le premier service Python.
+**Un projet Dokploy n'est pas une frontière réseau.** Dokploy injecte `dokploy-network` dans les Applications créées depuis son UI, mais un compose déployé manuellement atterrit sur son propre réseau : il faut y déclarer `dokploy-network` en réseau externe et l'attacher explicitement. C'est l'anti-pattern relevé dans [PRODUCTION.md § Étapes de Déploiement](../PRODUCTION.md#étapes-de-déploiement-automatiques) ; la marche à suivre détaillée y reste à écrire au moment de déployer le premier service Python.
 
 **Limites de ressources par conteneur**, en particulier sur `agent-os` dont les pics pendant les builds peuvent dégrader le site public qui tourne sur la même machine.
 
