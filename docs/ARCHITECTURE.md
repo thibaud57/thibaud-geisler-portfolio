@@ -564,7 +564,7 @@ Trois couches sur `/admin`. Le proxy Next.js oriente : sans cookie de session, r
 - **Transit** : HTTPS/TLS obligatoire (Dokploy + Let's Encrypt)
 - **Repos** : pas de données sensibles stockées en dehors de la BDD PostgreSQL (accès réseau interne Docker via DNS Dokploy)
 - **Logs applicatifs** : l'adresse IP n'est jamais journalisée en clair, uniquement un hash SHA-256 salé tronqué (`ip_hash`), soit de l'observabilité sans donnée personnelle réversible
-- **Données personnelles de tiers** : les contacts, prospects et entreprises nominatifs du domaine freelance, dans le schema `freelance`, relèvent du Traitement 7 du [registre des traitements](registre-traitements.md) et de la finalité « prospection et relations professionnelles » de la politique de confidentialité. Les gardes techniques vivent dans `src/server/crm/person-guards.ts` et la conservation de 3 ans dans `src/lib/crm/person-retention.ts`. Traitement des demandes : [PRODUCTION.md § Demandes RGPD](PRODUCTION.md#demandes-rgpd).
+- **Données personnelles de tiers** : les contacts, prospects et entreprises nominatifs du domaine freelance, dans le schema `freelance`, relèvent du Traitement 7 du registre des traitements et de la finalité « prospection et relations professionnelles » de la politique de confidentialité. Les gardes techniques vivent dans `src/server/crm/person-guards.ts` et la conservation de 3 ans dans `src/lib/crm/person-retention.ts`. Traitement des demandes : [PRODUCTION.md § Demandes RGPD](PRODUCTION.md#demandes-rgpd).
 
 ### Conformité Cookies / RGPD
 

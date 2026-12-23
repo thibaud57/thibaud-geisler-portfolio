@@ -77,3 +77,7 @@ ds-bundle/
 
 # Évaluations /evaluate-project
 docs/discovery/
+
+# Documents RGPD internes : tenus hors du dépôt public, présents sur le poste du propriétaire
+docs/registre-traitements.md
+docs/aipd-prospection.md
