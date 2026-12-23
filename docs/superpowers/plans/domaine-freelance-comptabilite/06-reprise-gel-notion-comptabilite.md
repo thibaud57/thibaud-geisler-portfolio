@@ -23,7 +23,7 @@
 - **Gardes du script** : il refuse toute `DATABASE_URL` dont l'hôte n'est pas `localhost` ou `127.0.0.1` ou dont la base n'est pas `portfolio_reprise`, avant toute lecture du fichier. `--write` refuse aussi un `R2_ADMIN_BUCKET` autre que `portfolio-admin-dev`.
 - **Base à part** : tout se joue dans `portfolio_reprise`, créée pour la reprise et supprimée à la fin (Task 7), seule base locale à recevoir des données réelles. Aucune base de dev n'est vidée ni rechargée, ni `portfolio_dev`, partagée entre les checkouts, ni celle du worktree. `just db-restore` et `just db-dump` visent `portfolio_dev` en dur : ne pas les employer ici. Les commandes du plan nomment la base et le conteneur (`docker exec`), pas `docker compose`, qui vise un autre projet depuis un worktree. Une base se recrée par `dropdb` puis `createdb` à son nom, jamais par `migrate reset`, qui vide celle de la `DATABASE_URL` quelle qu'elle soit.
 - **Fenêtre** : jusqu'au gel (Task 3), la comptabilité continue dans Notion par le skill, jamais dans l'app (ni admin, ni assistant), dont les lignes « À établir » s'affichent pourtant dès la mise en production du 02 : une seule facture enregistrée là bloque la reprise. De la copie de la production (Task 3) au chargement (Task 5), aucune écriture comptable nulle part et aucun CRA, phase, mission ni entreprise modifié ou supprimé en production, les factures s'y rattachant. La PR du toolkit se fusionne après le chargement. Le script s'écrit et s'essaie (Task 1) avant le gel.
-- **Quota Notion** : le mode `sql` de `notion-query-data-sources` est partagé par tout l'espace de travail. Il ne sert qu'au relevé de gel (compte et plus récente « Dernière modification »), une requête par base. Deux relevés sont espacés d'une heure au moins. Quota atteint : arrêt, attente, reprise à la requête interrompue, jamais un relevé estimé. Les fiches se lisent en mode `view` ou `rows`.
+- **Lecture de Notion** : modes `view` et `rows` de `notion-query-data-sources`, hors quota, jamais `sql`. Le gel se contrôle en relisant les trois bases en entier et en comparant chaque valeur à l'export.
 - **Correspondances et règles** : tableau et règles de reprise du spec. Aucune date ni aucun montant inventé. Un point non tranché passe au relevé.
 - **Commentaires** : le pourquoi seulement, en français.
 - **tdd_scope none** : aucun test unitaire. Le script se vérifie sur un fichier d'essai fictif (Acme, Globex, Initech), puis par la simulation, le contrôle des montants et les comptes.
@@ -46,8 +46,8 @@
 
 **Interfaces:**
 - Produces (`import-file.ts`) :
-  - `importFileSchema` et `type ImportFile` : listes `invoices`, `urssafDeclarations`, `vatDeclarations`. Chaque entrée porte sa `key` et s'il y a lieu, un `filePath` relatif à `~/reprise-comptabilite/fichiers/`. Une facture passe par `invoiceCreateSchema` (`activityReportId` de l'app, taux de TVA en pourcentage) et porte `contractorName` et `notion: { status, htCents, vatCents, ttcCents, contributionsCents, netAfterContributionsCents, taxProvisionCents, netCents }` (`ttcCents` nul en franchise). Une déclaration passe par son schéma, étendu de sa période, de ses montants figés et d'un bloc `notion`, présent même « À déclarer » : `status`, `linkedInvoiceNumbers`, puis `revenueEuros` et `contributionsEuros` (URSSAF) ou `baseCents`, `collectedCents`, `payableCents` et `imputedDepositMonths` (TVA).
-  - `type Issue = { key: string; message: string; accepted?: true }` ; le fichier porte `acceptedIssues: { key: string; message: string }[]`, les écarts que le propriétaire a acceptés.
+  - `importFileSchema` et `type ImportFile` : listes `invoices`, `urssafDeclarations`, `vatDeclarations`. Chaque entrée porte sa référence `ref` et s'il y a lieu, un `filePath` relatif à `~/reprise-comptabilite/fichiers/`. Une facture passe par `invoiceCreateSchema` (`activityReportId` de l'app, taux de TVA en pourcentage) et porte `contractorName` et `notion: { status, htCents, vatCents, ttcCents, contributionsCents, netAfterContributionsCents, taxProvisionCents, netCents }` (`ttcCents` nul en franchise). Une déclaration passe par son schéma, étendu de sa période, de ses montants figés et d'un bloc `notion`, présent même « À déclarer » : `status`, `linkedInvoiceNumbers`, puis `revenueEuros` et `contributionsEuros` (URSSAF) ou `baseCents`, `collectedCents`, `payableCents` et `imputedDepositMonths` (TVA).
+  - `type Issue = { ref: string; message: string }` ; le fichier porte `acceptedIssues: { ref: string; message: string }[]`, les écarts que le propriétaire a acceptés.
   - `prepare(file: ImportFile, filesDir: string): Promise<{ prepared: Prepared; issues: Issue[] }>` : clés, numéros et périodes uniques, `checkInvoiceNumber`, fichiers présents, extension (`INVOICE_FILE_EXTENSIONS` ou `MISSION_DOCUMENT_EXTENSIONS`), plafond `MAX_FILE_BYTES`, taux de TVA strictement entre 0 et 1 refusé (fraction Notion non convertie).
 - Produces (`check-amounts.ts`) : `checkAmounts(p: Prepared, tx: Prisma.TransactionClient): Promise<Issue[]>`, une `Issue` par valeur différente, message « <montant> : Notion <x>, app <y> ». Factures : `invoiceAmounts` au taux de `rateDateOf`. URSSAF : `urssafAmounts` et factures liées. TVA : `vatAmounts`, factures liées et acomptes imputés comparés à `imputedDepositMonths`. Statut déduit par l'app comparé à `notion.status` pour chaque fiche.
 - Produces (`write.ts`) :
@@ -86,9 +86,8 @@ Expected: les deux factures dans le Journal aux montants du fichier, le PDF ouvr
 
 **Files:** aucun
 
-- [ ] **Step 1 : point de reprise (propriétaire)**, dans l'admin de production, sur la fiche de sa société :
-  - une ligne de taux par période que la base Notion distingue ; provision d'une année non arrêtée : celle de la formule Notion ;
-  - régime de TVA : date de début du régime en vigueur et périodicité des CA3.
+- [ ] **Step 1 : taux (session)** : une ligne par période que la base Notion distingue, écrite par `comptabilite_create` en production après une proposition acceptée ; provision d'une année non arrêtée : celle de la formule Notion.
+- [ ] **Step 1 bis : régime de TVA** : lu par `crm_fetch` sur la société de l'éditeur. Seul un écart demande un geste du propriétaire dans l'admin, `crm_update` refusant l'entité légale de sa société. Un changement de régime attend que la dernière période du précédent soit enregistrée, donc le chargement (Task 5).
 - [ ] **Step 2 : contrôler (session)** : `comptabilite_query` sur `accounting-rate`, en lecture seule, rend une ligne en vigueur pour chaque date de paiement de la base Facturation.
 
 ---
@@ -97,8 +96,8 @@ Expected: les deux factures dans le Journal aux montants du fichier, le PDF ouvr
 
 **Files:** aucun dans le dépôt (`dumps/`, ignoré)
 
-- [ ] **Step 1 : contrôle d'avant gel (session)** : chaque exercice de TVA antérieur au régime saisi en Task 2 a ses lignes dans la base Déclarations TVA (CA12 et acomptes, « À déclarer » compris) ; une ligne manquante se crée dans Notion avant le verrou, ces périodes n'entrant dans l'app que par la reprise. Puis point de reprise (propriétaire) : propriété « Dernière modification » ajoutée aux bases qui ne l'ont pas, bases Facturation, Déclarations URSSAF et Déclarations TVA verrouillées, date du gel notée dans `~/reprise-comptabilite/releve.md`.
-- [ ] **Step 2 : relevé d'avant l'export** : compte et plus récente « Dernière modification » de chaque base (§ Quota Notion), notés dans `releve.md`.
+- [ ] **Step 1 : contrôle d'avant gel (session)** : chaque exercice de TVA antérieur au régime saisi en Task 2 a ses lignes dans la base Déclarations TVA (CA12 et acomptes, « À déclarer » compris) ; une ligne manquante se crée dans Notion avant le gel, ces périodes n'entrant dans l'app que par la reprise. Puis, sur accord du propriétaire, la session écrit « Gelée le AAAA-MM-JJ, lecture seule » dans la description des trois bases (verrou de l'interface facultatif, à sa main), date du gel notée dans `~/reprise-comptabilite/releve.md`.
+- [ ] **Step 2 : lecture de référence** : les trois bases lues en entier et gardées hors du dépôt, leur compte noté dans `releve.md`.
 - [ ] **Step 3 : dump de la production (propriétaire, guidé)** :
   - le checkout est à la version déployée : même dernière migration des deux côtés (`_prisma_migrations`), sinon arrêt ;
   - sur le VPS, `pg_dump -Fc --data-only --exclude-schema=auth --exclude-schema=dev` dans le conteneur de la base, puis `docker cp` et `scp` vers `dumps/prod-<AAAA-MM-JJ>.dump` ;
@@ -129,14 +128,14 @@ Expected: restauration sans erreur (une seule l'annule entière) ; les missions,
 - [ ] **Step 2 : export (session)** :
   - les trois bases, valeurs des formules comprises ; missions et CRA par `missions_query` et `missions_fetch` de production, en lecture seule ;
   - `reprise.json` au format d'`ImportFile`, selon le tableau et les règles du spec ; `releve.md` des points à trancher ;
-  - relevé de la Task 3 refait, espacé d'une heure au moins : un écart renvoie à l'export.
+  - bases relues et comparées à la lecture de la Task 3 : un écart renvoie à l'export.
 - [ ] **Step 3 : simuler**
 
 Run: `just reprise-comptabilite ~/reprise-comptabilite/reprise.json`
 Expected: aucune erreur de validation ; `Issue` reportées au relevé, chaque écart de montant avec ses deux valeurs.
 
 - [ ] **Step 4 : point de reprise (propriétaire)** : un écart de montant entre Notion et l'app se confronte d'abord au PDF Indy (HT, TVA, TTC imprimés) ; s'il contredit l'app, STOP, la décision « source des montants » du 01 se rouvre. Chaque écart se tranche ensuite au relevé (taux à corriger dans l'admin de production, puis retour à la Task 3, Step 3 ; saisie Notion erronée ; écart accepté, ajouté à `acceptedIssues`). Simulation rejouée sans `Issue` ouverte.
-- [ ] **Step 5 : écrire**, le relevé de la Task 3 refait une dernière fois et inchangé
+- [ ] **Step 5 : écrire**, les bases relues une dernière fois et identiques à l'export
 
 Run: `just reprise-comptabilite ~/reprise-comptabilite/reprise.json --write`
 Expected: écriture faite, fichiers déposés dans `portfolio-admin-dev`, leurs clés copiées dans `releve.md`.

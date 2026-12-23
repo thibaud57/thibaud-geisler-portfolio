@@ -20,7 +20,7 @@ Couvre le gel des bases Notion Facturation, Déclarations URSSAF et Déclaration
 
 ### État livré
 
-À la fin de ce sub-project, on peut : ouvrir Facturation en production et y retrouver chaque facture de la base Notion avec son PDF et des montants égaux au centime à ceux de Notion ; ouvrir Déclarations et y retrouver chaque déclaration URSSAF et TVA avec ses dates, son justificatif et ses montants déclarés ; constater que le CRM et les missions de production n'ont pas changé et que les trois bases Notion sont verrouillées.
+À la fin de ce sub-project, on peut : ouvrir Facturation en production et y retrouver chaque facture de la base Notion avec son PDF et des montants égaux au centime à ceux de Notion ; ouvrir Déclarations et y retrouver chaque déclaration URSSAF et TVA avec ses dates, son justificatif et ses montants déclarés ; constater que le CRM et les missions de production n'ont pas changé et que les trois bases Notion sont annotées gelées.
 
 ## Dependencies
 
@@ -29,7 +29,7 @@ Couvre le gel des bases Notion Facturation, Déclarations URSSAF et Déclaration
 Hors de ce dépôt :
 - la reprise des missions (`domaine-freelance-missions/10`) est faite : les CRA auxquels les factures se rattachent existent en production ;
 - accès Notion par le MCP du plugin officiel, accès au Drive par son connecteur ;
-- gestes du propriétaire : saisie des taux et du régime daté dans l'admin de production, verrou des bases Notion, téléchargement des fichiers du Drive, SSH au VPS et au conteneur de la base de production, Wrangler pour le bucket R2.
+- gestes du propriétaire : téléchargement des fichiers du Drive, SSH au VPS et au conteneur de la base de production, Wrangler pour le bucket R2.
 
 ## Files touched
 
@@ -42,14 +42,14 @@ Hors de ce dépôt :
 - **Modèle** : la reprise de `domaine-freelance-missions/10`, elle-même bâtie sur `domaine-freelance-crm/20` et `agents-internes/09`. Une session Claude lit Notion et le Drive, puis écrit un fichier JSON et un relevé des points à trancher, hors de tout dépôt (`~/reprise-comptabilite/`). Un script jetable valide le fichier par les schémas des formulaires, contrôle les montants, puis l'écrit en une transaction. La simulation est le mode par défaut. La reprise se joue dans une base locale à part, `portfolio_reprise`, supprimée à la fin : aucune base de dev n'est vidée ni ne reçoit de donnée réelle. Le script refuse toute base autre que `localhost` / `portfolio_reprise`. Ce spec n'en dit que les écarts.
 - **Prérequis** :
   - les sub-projects 01 à 05 sont déployés en production ; la PR du toolkit qui bascule le skill (05) reste ouverte, non fusionnée : jusqu'au chargement, le skill écrit encore dans Notion ;
-  - le propriétaire a saisi dans l'admin de production, sur la fiche de sa société, ses taux datés, une ligne par période que la base Notion distingue. Une ligne de taux exige les deux taux : une année dont la provision n'est pas arrêtée prend celle que porte la formule Notion pour cette année, à corriger ensuite dans l'admin, ce qui recalcule ses factures (01) ;
-  - il a saisi sur la même fiche son régime de TVA daté (date de début, périodicité des CA3) ;
+  - la session a écrit en production les taux datés de la société de l'éditeur, par `comptabilite_create` après une proposition acceptée, une ligne par période que la base Notion distingue. Une ligne de taux exige les deux taux : une année dont la provision n'est pas arrêtée prend celle que porte la formule Notion pour cette année, à corriger ensuite dans l'admin, ce qui recalcule ses factures (01) ;
+  - le régime de TVA daté de la même société est à jour, corrigé dans l'admin sinon ;
   - les tables comptables de production (`Invoice`, `UrssafDeclaration`, `VatDeclaration`) sont vides.
-- **Gel d'abord** : le propriétaire cesse de tenir sa comptabilité dans Notion, ajoute la propriété « Dernière modification » aux bases qui ne l'ont pas, puis verrouille les trois bases. Le compte et la plus récente modification de chaque base sont relevés avant l'export, après l'export, puis avant `--write` ; un écart renvoie à l'export. Ces relevés passent par le mode `sql` de `notion-query-data-sources`, au quota partagé (règle de `agents-internes/09` : deux relevés espacés d'une heure au moins, quota atteint → attente, jamais un relevé estimé). Avant le verrou, la session vérifie que chaque exercice de TVA antérieur au régime saisi dans l'app a ses lignes dans Notion (CA12 et acomptes, « À déclarer » compris) : ces périodes n'entrent dans l'app que par la reprise.
+- **Gel d'abord** : le propriétaire cesse de tenir sa comptabilité dans Notion, la session écrit « Gelée le AAAA-MM-JJ, lecture seule » dans la description des trois bases, sur son accord. Le verrou de l'interface, qu'aucun outil ne pose, reste à sa main et facultatif. Les bases tiennent en quelques dizaines de lignes : la session les relit en entier juste avant `--write` et compare chaque valeur à l'export, un écart y renvoie. Avant le gel, la session vérifie que chaque exercice de TVA antérieur au régime saisi dans l'app a ses lignes dans Notion (CA12 et acomptes, « À déclarer » compris) : ces périodes n'entrent dans l'app que par la reprise.
 - **Fenêtre** : jusqu'au gel, la comptabilité continue dans Notion par le skill, jamais dans l'app, dont les tables restent vides (ni saisie dans l'admin, ni proposition de l'assistant). Du gel au chargement, aucune écriture comptable nulle part. La PR du toolkit se fusionne après le chargement. Le script se développe et s'essaie sur un fichier fictif avant le gel.
 - **Production recopiée en dev** (procédure de `agents-internes/09`, Task 4), après la saisie des taux : la reprise s'écrit sur les identifiants de production des missions, CRA et entreprises, que la session lit par les outils `missions_*` et `crm_*` de production, en lecture seule.
 - **Lectures** :
-  - **Notion** : `notion-query-data-sources` en mode `view` pour les propriétés et les valeurs des formules, hors quota ;
+  - **Notion** : `notion-query-data-sources` en modes `rows` et `view` pour les propriétés, hors quota. Les valeurs des formules n'en sortent qu'en références (constaté le 2026-12-23) : leur code se lit par `notion-fetch` (`formulaCode://`) et se rejoue tel quel, en flottants ;
   - **Drive** : la session lit les métadonnées des PDF de facture et des justificatifs par le connecteur et dresse la liste des fichiers. Le propriétaire les télécharge dans `~/reprise-comptabilite/fichiers/` ; la session contrôle chacun par sa taille contre les métadonnées.
 - **Correspondances** :
 
@@ -68,7 +68,7 @@ Hors de ce dépôt :
 | Déclaration TVA de type « Acompte 3514 » | `VatDeclaration` `ACOMPTE_3514` sur son mois ; `depositCents` = la valeur que Notion range dans « TVA collectée » pour un acompte |
 | Déclaration TVA de type « CA12 annuelle », « CA3 mensuelle », « CA3 trimestrielle » | `VatDeclaration` du type et de la période ; TVA déductible, dates, justificatif, notes. Période déclarée : `declaredBaseCents` et `declaredCollectedCents` prennent les valeurs Notion telles quelles, une valeur absente restant nulle ; période « À déclarer » : rien de figé. Un acompte ne fige rien : son à reverser est son `depositCents` |
 
-- **Contrôle des montants** (`check-amounts.ts`, en simulation comme en écriture) : pour chaque facture, HT, TVA, TTC, cotisations, net après cotisations, provision et net réel calculés par `invoiceAmounts` du 01, aux taux saisis par le propriétaire, comparés au centime aux valeurs des formules Notion ; pour chaque déclaration URSSAF, CA et cotisations calculés par le 03 comparés aux montants Notion ; pour chaque déclaration TVA, base, collectée, acomptes imputés et à reverser calculés par le 03 comparés de même, qu'elle soit déclarée ou non ; factures liées d'une période comparées aux relations Notion ; acomptes liés à une CA12 dans Notion comparés à ceux que l'app impute (tous ceux de l'exercice). Le fichier de reprise porte donc, pour chaque déclaration comme pour chaque facture, les valeurs Notion à comparer, même « À déclarer ». Chaque écart passe au relevé avec ses deux valeurs ; le propriétaire tranche (taux à corriger dans l'admin, saisie Notion erronée, écart d'arrondi accepté). Un écart accepté sur une période déclarée reste visible dans l'app comme `drift`.
+- **Contrôle des montants** (`check-amounts.ts`, en simulation comme en écriture) : pour chaque facture, HT, TVA, TTC, cotisations, net après cotisations, provision et net réel calculés par `invoiceAmounts` du 01, aux taux datés de sa société, comparés au centime aux valeurs des formules Notion ; pour chaque déclaration URSSAF, CA et cotisations calculés par le 03 comparés aux montants Notion ; pour chaque déclaration TVA, base, collectée, acomptes imputés et à reverser calculés par le 03 comparés de même, qu'elle soit déclarée ou non ; factures liées d'une période comparées aux relations Notion ; acomptes liés à une CA12 dans Notion comparés à ceux que l'app impute (tous ceux de l'exercice). Le fichier de reprise porte donc, pour chaque déclaration comme pour chaque facture, les valeurs Notion à comparer, même « À déclarer ». Chaque écart passe au relevé avec ses deux valeurs ; le propriétaire tranche (taux à corriger dans l'admin, saisie Notion erronée, écart d'arrondi accepté). Un écart accepté sur une période déclarée reste visible dans l'app comme `drift`.
 - **Contrôle des statuts** : le statut que l'app déduit de chaque facture et de chaque déclaration se compare au `Statut` saisi dans Notion ; une ligne « Payée », « Déclarée » ou « Prélevée » sans sa date passe au relevé, la date n'étant jamais inventée.
 - **Règles de reprise** : aucune date ni aucun montant inventé ; chaque ligne Notion donne une fiche, « À déclarer » comprise ; une facture « À établir » (sans numéro ni date d'émission) ne se reprend pas, elle se liste au relevé et le CRA de son mois la rend « À établir » dans l'app ; un TJM Notion différent de celui de la phase du CRA se signale, la facture gardant le TJM facturé ; un lien de facture ou de justificatif hors du Drive, un TJM ou un CA déclaré non entier, un acompte sans montant passent au relevé ; une échéance URSSAF absente prend la règle de l'app (`urssafDefaultDueOn`) et se note au relevé ; une période déclarée sans montant passe au relevé ; une facture que le modèle ne porte pas (hors mission, seconde facture d'un même mois, avoir) aussi, avec deux issues : créer la mission ou le CRA dans l'admin de production avant la copie, ou l'exclure, son rang apparaissant alors comme trou de numérotation. Les notes se reprennent telles quelles (données de la base privée, jamais dans le dépôt).
 - **Script** (`scripts/reprise-comptabilite/`, recette `reprise-comptabilite` du `Justfile`, lancé par `tsx` et son tsconfig comme au `domaine-freelance-missions/10`) :
@@ -105,7 +105,7 @@ Hors de ce dépôt :
 ### Scénario 5 : gel
 **GIVEN** la reprise chargée
 **WHEN** le propriétaire ouvre les trois bases Notion
-**THEN** elles sont verrouillées et le toolkit les annote gelées, sans exception de création d'entreprise pour la Comptabilité
+**THEN** leur description et le toolkit les disent gelées, sans exception de création d'entreprise pour la Comptabilité
 
 ## Edge cases
 
@@ -122,7 +122,7 @@ Hors de ce dépôt :
 ### Décision : taux et régime daté
 
 **Options envisagées :**
-- **A. Saisis par le propriétaire dans l'admin** avant la reprise, sur la fiche de sa société.
+- **A. Écrits avant la reprise par les règles de l'app** : taux par `comptabilite_create` sur proposition acceptée, régime dans l'admin.
 - **B. Repris par le script** depuis les constantes des formules Notion.
 
 **Choix : A**
@@ -130,7 +130,7 @@ Hors de ce dépôt :
 **Rationale :**
 - Les règles de l'app les valident et le contrôle des montants vérifie ensuite qu'ils reproduisent les formules Notion.
 - Une provision révisée se corrige dans l'admin, sans relancer la reprise.
-- Décidé par le propriétaire le 2026-12-22.
+- Décidé par le propriétaire le 2026-12-22, la saisie des taux confiée à la session le 2026-12-23.
 
 ### Décision : écriture de la reprise
 
