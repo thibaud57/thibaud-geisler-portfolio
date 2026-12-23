@@ -38,12 +38,12 @@ Couvre le régime de TVA daté de l'éditeur (date de début du régime, périod
 - **À modifier** : `src/server/mcp/crm/entities/company.ts` (les deux champs exposés comme `vatRegime`)
 - **À créer** : `src/lib/comptabilite/declarations.ts` (statut, périodes URSSAF et TVA, montants, échéance URSSAF par défaut, écart à la déclaration ; libellés)
 - **À créer** : `src/lib/schemas/urssaf-declaration.ts`, `src/lib/schemas/vat-declaration.ts`
-- **À modifier** : `src/lib/asset-keys.ts` (`declarationFileKey`) et `src/lib/comptabilite/invoice-files.ts` (extensions d'un justificatif)
+- **À modifier** : `src/lib/asset-keys.ts` (`declarationFileKey`, dossier dans `FOLDER_CAPTIONS`) et `src/lib/comptabilite/invoice-files.ts` (extensions d'un justificatif)
 - **À créer** : `src/server/comptabilite/declarations.ts` (suivi d'une période URSSAF ou TVA, effacement), `src/server/comptabilite/declaration-amounts.ts` (montants d'une période lus en base)
 - **À modifier** : `src/server/queries/comptabilite.ts` (`findUrssafDeclarationsForAdmin`, `findVatDeclarationsForAdmin`)
 - **À créer** : `src/server/actions/declarations.ts` + `.types.ts`
 - **À modifier** : `src/server/actions/_support/accounting-caches.ts` (chemin `ADMIN_DECLARATIONS_PATH`), `src/lib/admin/routes.ts`
-- **À modifier** : `src/server/queries/assets.ts`, `src/server/actions/assets.ts` (clé d'un justificatif « utilisée »)
+- **À modifier** : `src/server/queries/assets.ts`, `src/server/actions/assets.ts` (clé d'un justificatif « utilisée », nommée par sa fiche dans `recordFiles`)
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts` (`seedUrssafDeclaration`, `seedVatDeclaration`, tables)
 - **À créer** : les fichiers de test listés en § Tests à écrire
 - **À modifier** : `docs/ARCHITECTURE.md` (dossier `freelance/comptabilite/declarations/`), `docs/PRODUCTION.md` (formats et plafond d'un justificatif)

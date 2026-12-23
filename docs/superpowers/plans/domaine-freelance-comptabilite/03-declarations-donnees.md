@@ -175,7 +175,7 @@ Expected : PASS.
 **Interfaces:**
 - Consumes : Tasks 1 à 4 ; `withCheckedStoredFile` (dossier `ACCOUNTING_FOLDER`, paramètre ajouté par le 01), `checkRowVersion`, `findPublisherId`
 - Produces :
-  - `declarationFileKey(token: string, extension: MissionDocumentExtension): string` → `freelance/comptabilite/declarations/<token>.<ext>`
+  - `declarationFileKey(token: string, extension: MissionDocumentExtension): string` → `freelance/comptabilite/declarations/<token>.<ext>`, son dossier déclaré dans `FOLDER_CAPTIONS` (`src/lib/asset-keys.ts`, rubrique « Comptabilité », libellé « Déclarations »), sans quoi l'écran Assets ne le classe pas
   - `urssafPeriodAmounts(client: Prisma.TransactionClient | typeof prisma, month: Date): Promise<{ revenueEuros: number; contributions: Contributions; invoices: { id: InvoiceId; number: string }[] }>` ; `vatPeriodAmounts(client, period: VatPeriodKey): Promise<ReturnType<typeof vatAmounts> & { invoices: { id: InvoiceId; number: string }[] }>` ; `readVatRegime(client): Promise<VatRegimeTimeline>`
   - `type DeclarationWriteError = { code: "period_not_found" } | { code: "stale" } | { code: "debit_without_declaration" } | { code: "deposit_required" } | { code: "deposit_not_allowed" }`
   - `saveUrssafDeclaration(month: Date, patch: Partial<UrssafDeclarationInput>, file: File | null, options: { now: Date; expectedVersion?: string }): Promise<DomainResult<{ id: UrssafDeclarationId; file: StoredFileChange | null }, DeclarationWriteError | MissionFileError>>`
@@ -246,7 +246,7 @@ Expected : PASS.
 - Test: `src/server/actions/declarations.test.ts`, `src/server/actions/assets.test.ts`
 
 **Interfaces:**
-- Produces : `ADMIN_DECLARATIONS_PATH = "/admin/declarations"` (invalidé par `invalidateAccountingCaches`) ; `saveUrssafDeclarationAction(month: string, prev: DeclarationFormState, formData: FormData)`, `saveVatDeclarationAction(kind: string, periodStart: string, prev, formData)`, `clearUrssafDeclarationAction(month: string)`, `clearVatDeclarationAction(kind: string, periodStart: string)` ; `DeclarationFormState` (`period_not_found` et `stale` en erreur de formulaire, `debit_without_declaration` sur `debitedOn`, `deposit_required` et `deposit_not_allowed` sur `depositCents`, `file_*` sur `file`) ; clé d'un justificatif « utilisée » (libellé « Déclaration »)
+- Produces : `ADMIN_DECLARATIONS_PATH = "/admin/declarations"` (invalidé par `invalidateAccountingCaches`) ; `saveUrssafDeclarationAction(month: string, prev: DeclarationFormState, formData: FormData)`, `saveVatDeclarationAction(kind: string, periodStart: string, prev, formData)`, `clearUrssafDeclarationAction(month: string)`, `clearVatDeclarationAction(kind: string, periodStart: string)` ; `DeclarationFormState` (`period_not_found` et `stale` en erreur de formulaire, `debit_without_declaration` sur `debitedOn`, `deposit_required` et `deposit_not_allowed` sur `depositCents`, `file_*` sur `file`) ; clé d'un justificatif « utilisée », par une entrée de `recordFiles` (`loadAssetReferences`) sur le modèle des factures : nom d'origine et fiche (« Déclaration URSSAF février 2027 », « Déclaration de TVA janvier 2027 »)
 
 - [ ] **Step 1 : écrire les tests** : `it("refuses without a session before any read")` ; `it("refuses a deposit without calling R2")` ; `assets.test.ts` : `it("refuses deleting a key referenced by a declaration")`
 
