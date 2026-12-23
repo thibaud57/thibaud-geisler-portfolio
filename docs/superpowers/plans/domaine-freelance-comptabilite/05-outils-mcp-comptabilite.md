@@ -207,7 +207,7 @@ Run : même commande. Expected : PASS. La PR se fusionne après la release du po
 - Modify: `.claude/rules/ecritures-app.md` (`paths` : le skill), `.claude/CLAUDE.md` (l'app source de la comptabilité, table des skills)
 - Produces : branche `feat/comptabilite-app` et sa PR, fusionnée seulement après le chargement de la reprise (plan 06, Task 5)
 
-- [ ] **Step 0 : préparer le dépôt** (propriétaire, guidé) : `git status --short` sans ligne, sinon STOP, le propriétaire commite ou met de côté (relevé du 2026-12-22 : des modifications non commitées sur `main`, dont ce skill) ; `git switch main && git pull --ff-only` ; branche de travail `feat/comptabilite-app` créée depuis `main`
+- [ ] **Step 0 : préparer le dépôt** (propriétaire, guidé) : `git status --short` sans ligne, sinon STOP, le propriétaire commite ou met de côté ; `git switch main && git pull --ff-only` ; branche de travail `feat/comptabilite-app` créée depuis `main`
 
 - [ ] **Step 1 : réécrire le skill** sur la forme de `missions-doc` : Mission (renvoi aux descriptions des outils `comptabilite_*` et à la rule), Entités (facture, taux, déclaration URSSAF, déclaration TVA, avec leurs clés de période), Vocabulaire, Procédures de la spec (enregistrer une facture depuis le PDF Indy, passer une facture payée, déclarer l'URSSAF d'un mois, déclarer une CA3 ou une CA12, vérifier la cohérence, réviser les taux), règles métier gardées (base encaissée, double alimentation URSSAF et TVA, arrondi unique, mention 293 B).
 - [ ] **Step 2 : vérifier** qu'aucun outil Notion ni champ recopié ne subsiste

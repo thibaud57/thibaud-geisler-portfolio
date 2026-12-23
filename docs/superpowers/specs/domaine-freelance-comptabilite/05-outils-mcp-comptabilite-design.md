@@ -35,7 +35,7 @@ Couvre le serveur `/api/mcp/comptabilite` et ses sept outils génériques sur qu
 - **À modifier** : `src/app/api/mcp/[domain]/route.ts` (handler du domaine, exigé par son `Record<McpDomain, …>`)
 - **À créer** : `src/server/mcp/comptabilite/entities/invoice.ts`, `accounting-rate.ts`, `urssaf-declaration.ts`, `vat-declaration.ts`
 - **À modifier** : `src/server/mcp/upload/registry.ts` (`UPLOADS.comptabilite`)
-- **À créer** : `src/server/mcp/upload/stored-file.ts` (fichier, refus et réponse d'un dépôt, partagés avec les missions), `src/lib/comptabilite/revalidate.ts` (`invalidateAccountingCaches`, commun aux actions et aux outils)
+- **À créer** : `src/server/mcp/upload/stored-file.ts` (fichier, refus et réponse d'un dépôt, partagés avec les missions)
 - **À modifier** : `src/server/mcp/missions/entities/phase.ts`, `src/server/mcp/crm/entities/company.ts`, `src/server/mcp/crm/delete-refusals.ts` (une facture se supprime aussi par `comptabilite_delete`)
 - **À créer** : `src/server/mcp/comptabilite/tools.integration.test.ts`, `declarations.integration.test.ts`, `uploads.integration.test.ts`, `tools-list.snapshot.json`
 - **À modifier** : `src/app/api/mcp/[domain]/route.integration.test.ts` (401, 403, accès du domaine)
