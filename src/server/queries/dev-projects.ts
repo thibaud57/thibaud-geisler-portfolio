@@ -84,6 +84,22 @@ export async function findActiveDevProjects(): Promise<ActiveDevProject[]> {
   return rows.map(({ id, name }) => ({ id: devProjectIdSchema.parse(id), name }))
 }
 
+// Archivé : plus proposé à l'écran, le domaine l'accepte encore.
+export async function findDevProjectOptions(): Promise<
+  { value: DevProjectId; label: string; secondary?: string }[]
+> {
+  const rows = await prisma.devProject.findMany({
+    where: { status: { not: "ARCHIVE" } },
+    select: { id: true, name: true, repo: true },
+    orderBy: { name: "asc" },
+  })
+  return rows.map(({ id, name, repo }) => ({
+    value: devProjectIdSchema.parse(id),
+    label: name,
+    secondary: repo ?? undefined,
+  }))
+}
+
 // Les liens de `id` sont gardés quel que soit leur type : sans option, le champ afficherait leur identifiant.
 export async function findPublicProjectOptions(
   id: DevProjectId | null,

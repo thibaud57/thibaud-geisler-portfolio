@@ -27,6 +27,8 @@ import {
 
 import {
   ADMIN_CONTACTS_PATH,
+  ADMIN_DEV_BOARD_PATH,
+  ADMIN_DEV_CARDS_PATH,
   ADMIN_DEV_PROJECTS_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
@@ -202,7 +204,15 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Dev",
     items: [
       { label: "Projets", icon: FolderKanban, href: ADMIN_DEV_PROJECTS_PATH, devProjects: true },
-      { label: "Kanban", icon: Columns3 },
+      {
+        label: "Kanban",
+        icon: Columns3,
+        href: ADMIN_DEV_CARDS_PATH,
+        subItems: [
+          { label: "Board", href: ADMIN_DEV_BOARD_PATH },
+          { label: "Journal", href: ADMIN_DEV_CARDS_PATH },
+        ],
+      },
       { label: "Audits", icon: ShieldCheck },
     ],
   },

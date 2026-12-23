@@ -27,10 +27,13 @@ export const optionalId = <TSchema extends z.ZodType<string, string>>(idSchema: 
     .transform((value) => nullifyNoneValue(value, NONE_VALUE))
     .pipe(idSchema.nullable())
 
-// Le formulaire envoie un retour à la ligne en CRLF, que `maxlength` compte pour un : ramené à LF avant de mesurer.
-export const notesField = z
-  .string()
-  .transform((value) => value.replaceAll("\r\n", "\n"))
+// Le formulaire envoie un retour à la ligne en CRLF.
+const lfTextSchema = z.string().transform((value) => value.replaceAll("\r\n", "\n"))
+
+export const optionalMultilineTextField = lfTextSchema.pipe(optionalTextField)
+
+// `maxlength` compte un retour à la ligne pour un : ramené à LF avant de mesurer.
+export const notesField = lfTextSchema
   .pipe(
     z
       .string()

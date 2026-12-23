@@ -263,6 +263,9 @@ export function purgeCrmLeftovers(prefix, scope = {}) {
 // Gestes de l'espace admin partagés par les scénarios : la page est celle du scénario, rien n'est jugé ici
 export function adminScreens(page) {
   const dialog = () => page.locator('[role="dialog"][data-state="open"]').last()
+  // Modale ouverte repérée par son titre : la liste d'un combobox est elle aussi une couche ouverte, `dialog()` la viserait
+  const titledDialog = (title) =>
+    page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: title }) })
   const rows = () => page.locator("table:visible tbody tr")
   const toasts = () => page.locator("[data-sonner-toast]")
   const column = (status) => page.locator(`[data-slot=kanban-column][data-value="${status}"]`)
@@ -472,7 +475,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, rows, toasts, column, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, titledDialog, rows, toasts, column, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }

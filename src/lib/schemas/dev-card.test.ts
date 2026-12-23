@@ -61,4 +61,16 @@ describe("devCardInputSchema", () => {
 
     expect(result.notes).toBe(notes)
   })
+
+  it("asks for a project when none is chosen", () => {
+    const result = devCardInputSchema.safeParse(devCard({ projectId: "" }))
+
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(["Choisissez un projet"])
+  })
+
+  it("brings the submitted line breaks of the notes back to LF", () => {
+    const result = devCardInputSchema.parse(devCard({ notes: "Constat\r\nReproduction" }))
+
+    expect(result.notes).toBe("Constat\nReproduction")
+  })
 })

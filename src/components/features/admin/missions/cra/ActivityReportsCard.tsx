@@ -60,7 +60,11 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
       }),
     [clientName, mission.phases],
   )
-  const { open: openDetail, dialog } = useRowDetail({
+  const {
+    open: openDetail,
+    openAfterClose,
+    dialog,
+  } = useRowDetail({
     rows: reports,
     build,
     entity: "activity-report",
@@ -115,13 +119,9 @@ export function ActivityReportsCard({ clientName, mission, candidates, periodIte
           previousRecipientIds={reports[0]?.recipients.map((recipient) => recipient.id) ?? []}
           periodItems={periodItems}
           open
-          // Après la fermeture du formulaire : un dialog ne s'ouvre pas pendant que Radix libère le body.
           onSaved={(id) => {
             const saved = reports.find((report) => report.id === id)
-            if (!saved || !form.fromDetail) return
-            window.setTimeout(() => {
-              openDetail(saved)
-            }, 0)
+            if (saved && form.fromDetail) openAfterClose(saved)
           }}
           onOpenChange={(isOpen) => {
             if (!isOpen) setForm(undefined)

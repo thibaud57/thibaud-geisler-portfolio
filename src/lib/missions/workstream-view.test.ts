@@ -16,7 +16,7 @@ describe("boardColumns", () => {
   it("lays out the five board columns in mockup order, empty ones included", () => {
     const columns = boardColumns([])
 
-    expect(columns).toEqual(WORKSTREAM_BOARD_ORDER.map((status) => ({ status, rows: [] })))
+    expect(columns).toEqual(WORKSTREAM_BOARD_ORDER.map((status) => ({ status, items: [] })))
     expect(columns.map((column) => column.status)).toEqual([
       "BACKLOG",
       "EN_COURS",
@@ -32,7 +32,7 @@ describe("boardColumns", () => {
 
     const columns = boardColumns([medium, high])
 
-    expect(columns.find((column) => column.status === "EN_COURS")?.rows).toEqual([high, medium])
+    expect(columns.find((column) => column.status === "EN_COURS")?.items).toEqual([high, medium])
   })
 })
 

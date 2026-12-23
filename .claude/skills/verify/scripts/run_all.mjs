@@ -29,6 +29,7 @@ const SCENARIOS = [
   "cra-mission",
   "historique-experiences",
   "projets-dev",
+  "kanban-dev",
   "signaux",
   "contacts",
   "opposition",

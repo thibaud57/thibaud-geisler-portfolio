@@ -63,6 +63,11 @@ export function githubRepoUrl(repo: string): string {
   return `https://github.com/${repo}`
 }
 
+// `develop` : une spec ou un plan y arrive avant toute release.
+export function githubFileUrl(repo: string, path: string): string {
+  return `${githubRepoUrl(repo)}/blob/develop/${path}`
+}
+
 // `HEAD` : la branche par défaut varie d'un dépôt à l'autre.
 export function githubDocsUrl(repo: string): string {
   return `${githubRepoUrl(repo)}/tree/HEAD/docs`

@@ -102,8 +102,7 @@ await play(
     ["création", async (report) => {
       await openMission()
       await page.getByRole("button", { name: "Nouveau chantier" }).click()
-      // Par son titre : `dialog()` vise la dernière couche ouverte, la liste du combobox « Type » prendrait sa place
-      const form = page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: "Nouveau chantier" }) })
+      const form = screens.titledDialog("Nouveau chantier")
       await form.getByRole("textbox", { name: "Titre", exact: true }).fill(names.workstream)
       await screens.choose(form, "Priorité", "Haute")
       await form.getByRole("combobox", { name: "Type", exact: true }).click()
@@ -203,7 +202,7 @@ await play(
     ["chantier lié", async (report) => {
       await openMission()
       await workstreamRow().getByRole("button", { name: `Modifier ${names.workstream}` }).click()
-      const form = page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: `Modifier ${names.workstream}` }) })
+      const form = screens.titledDialog(`Modifier ${names.workstream}`)
       await screens.choose(form, "Chantiers liés", names.linked)
       await form.getByRole("heading").first().click()
       await screens.save(form)

@@ -2,8 +2,8 @@ import { z } from "zod"
 
 import { DevCardPriority, DevCardStatus, DevCardType } from "@/generated/prisma/browser"
 import { SUBPROJECT_REF_PATTERN } from "@/lib/dev/subproject-ref"
-import { devProjectIdSchema } from "@/lib/ids"
-import { optionalTextField, toSingleLine } from "@/lib/schemas/fields"
+import { devProjectIdField } from "@/lib/ids"
+import { optionalMultilineTextField, optionalTextField, toSingleLine } from "@/lib/schemas/fields"
 
 // La longueur du titre d'un constat d'audit.
 export const DEV_CARD_TITLE_MAX_LENGTH = 200
@@ -39,7 +39,7 @@ const sentryIssueField = optionalTextField.pipe(
 )
 
 export const devCardInputSchema = z.object({
-  projectId: devProjectIdSchema,
+  projectId: devProjectIdField("Choisissez un projet"),
   title: titleField,
   type: z.enum(DevCardType, { error: "Type inconnu" }),
   priority: z.enum(DevCardPriority, { error: "Priorité inconnue" }),
@@ -47,7 +47,9 @@ export const devCardInputSchema = z.object({
   subproject: subprojectField,
   sentryIssue: sentryIssueField,
   // Sans la limite des notes courtes : un constat d'audit y entre en entier.
-  notes: optionalTextField,
+  notes: optionalMultilineTextField,
 })
+
+export const devCardStatusSchema = devCardInputSchema.pick({ status: true })
 
 export type DevCardInput = z.infer<typeof devCardInputSchema>

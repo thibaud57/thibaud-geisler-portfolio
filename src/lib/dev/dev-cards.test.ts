@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { compareDevCards, devCardRef, parseDevCardRef } from "./dev-cards"
+import {
+  compareDevCards,
+  devBoardColumns,
+  devCardRef,
+  devCardsWithinPeriod,
+  parseDevCardRef,
+} from "./dev-cards"
 
 const changedOn = (day: number) => new Date(Date.UTC(2026, 0, day))
 
@@ -34,5 +40,51 @@ describe("parseDevCardRef", () => {
 
   it.each(["C-22a", "alertes", "", "C-", "-22"])("reads no card number in %s", (query) => {
     expect(parseDevCardRef(query)).toBeNull()
+  })
+})
+
+describe("devCardsWithinPeriod", () => {
+  const now = new Date(2026, 8, 27, 12, 0)
+  const daysAgo = (days: number) => new Date(2026, 8, 27 - days, 9, 0)
+
+  it("drops a done card older than the period", () => {
+    const recent = { status: "FAIT", updatedAt: daysAgo(2) } as const
+    const cards = [{ status: "FAIT", updatedAt: daysAgo(31) }, recent] as const
+
+    const shown = devCardsWithinPeriod(cards, "30", now)
+
+    expect(shown).toEqual([recent])
+  })
+
+  it("keeps an open card whatever its age", () => {
+    const cards = [{ status: "BACKLOG", updatedAt: daysAgo(31) }] as const
+
+    const shown = devCardsWithinPeriod(cards, "30", now)
+
+    expect(shown).toEqual(cards)
+  })
+
+  it("shows every done card on the whole period", () => {
+    const cards = [{ status: "FAIT", updatedAt: daysAgo(400) }] as const
+
+    const shown = devCardsWithinPeriod(cards, "all", now)
+
+    expect(shown).toEqual(cards)
+  })
+})
+
+describe("devBoardColumns", () => {
+  it("keeps every column in order, empty ones included", () => {
+    const cards = [{ status: "EN_REVUE" }, { status: "BACKLOG" }] as const
+
+    const columns = devBoardColumns(cards)
+
+    expect(columns.map(({ status, items }) => `${status} ${items.length}`)).toEqual([
+      "BACKLOG 1",
+      "PRET 0",
+      "EN_COURS 0",
+      "EN_REVUE 1",
+      "FAIT 0",
+    ])
   })
 })

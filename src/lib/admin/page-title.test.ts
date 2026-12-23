@@ -32,6 +32,15 @@ describe("adminPageTitleOf", () => {
     },
   )
 
+  it.each(["/admin/dev/kanban", "/admin/dev/kanban/board"])(
+    "titles both Kanban views Kanban (%s)",
+    (pathname) => {
+      const title = adminPageTitleOf(pathname)
+
+      expect(title).toBe("Kanban")
+    },
+  )
+
   it("keeps the title of a static entry", () => {
     const title = adminPageTitleOf("/admin/opportunites/en-cours")
 

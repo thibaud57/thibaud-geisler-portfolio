@@ -1,4 +1,5 @@
 import type { WorkstreamStatus } from "@/generated/prisma/client"
+import { groupByStatus } from "@/lib/admin/board-columns"
 import { compareWorkstreams, type taskProgress } from "@/lib/missions/workstreams"
 
 export const WORKSTREAM_BOARD_ORDER: readonly WorkstreamStatus[] = [
@@ -13,11 +14,8 @@ type BoardRowLike = Parameters<typeof compareWorkstreams>[0] & { status: Workstr
 
 export function boardColumns<T extends BoardRowLike>(
   rows: readonly T[],
-): { status: WorkstreamStatus; rows: T[] }[] {
-  return WORKSTREAM_BOARD_ORDER.map((status) => ({
-    status,
-    rows: rows.filter((row) => row.status === status).toSorted(compareWorkstreams),
-  }))
+): { status: WorkstreamStatus; items: T[] }[] {
+  return groupByStatus(WORKSTREAM_BOARD_ORDER, rows.toSorted(compareWorkstreams))
 }
 
 type TaskProgress = ReturnType<typeof taskProgress>

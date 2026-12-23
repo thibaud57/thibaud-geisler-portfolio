@@ -27,6 +27,8 @@ export const ADMIN_MISSIONS_PATH = "/admin/missions"
 export const ADMIN_HISTORY_PATH = "/admin/historique"
 export const ADMIN_DEV_PROJECTS_PATH = "/admin/dev/projets"
 export const ADMIN_DEV_PROJECT_NEW_PATH = "/admin/dev/projets/nouveau"
+export const ADMIN_DEV_CARDS_PATH = "/admin/dev/kanban"
+export const ADMIN_DEV_BOARD_PATH = "/admin/dev/kanban/board"
 
 export function isAdminPath(pathname: string): boolean {
   return pathname === ADMIN_ROOT || pathname.startsWith(`${ADMIN_ROOT}/`)

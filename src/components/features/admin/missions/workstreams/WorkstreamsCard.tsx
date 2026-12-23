@@ -120,7 +120,11 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
       }),
     [clientName, via, workstreams, openForm],
   )
-  const { open: openDetail, dialog } = useRowDetail({
+  const {
+    open: openDetail,
+    openAfterClose,
+    dialog,
+  } = useRowDetail({
     rows: workstreams,
     build,
     entity: "workstream",
@@ -237,13 +241,9 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
           onOpenChange={(isOpen) => {
             if (!isOpen) setForm(undefined)
           }}
-          // Après la fermeture du formulaire : un dialog ne s'ouvre pas pendant que Radix libère le body.
           onSaved={(id) => {
             const saved = workstreams.find((row) => row.id === id)
-            if (!saved || !form.fromDetail) return
-            window.setTimeout(() => {
-              openDetail(saved)
-            }, 0)
+            if (saved && form.fromDetail) openAfterClose(saved)
           }}
         />
       ) : null}

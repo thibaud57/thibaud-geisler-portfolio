@@ -4,6 +4,7 @@ import {
   ADMIN_NAV_GROUPS,
   MISSION_NAV_LABEL,
   devProjectNavItems,
+  entryHref,
   missionNavItems,
 } from "@/config/admin-nav-items"
 import { companyIdSchema, devProjectIdSchema } from "@/lib/ids"
@@ -19,6 +20,20 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(group).toMatchObject({
       items: [{ label: "Projets", href: "/admin/dev/projets", devProjects: true }, {}, {}],
     })
+  })
+
+  it("lists Board then Journal under Kanban and lands on the board", () => {
+    const entries = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+
+    const kanban = entries.find(({ label }) => label === "Kanban")
+
+    const href = kanban?.href && entryHref({ href: kanban.href, subItems: kanban.subItems })
+
+    expect(kanban?.subItems).toEqual([
+      { label: "Board", href: "/admin/dev/kanban/board" },
+      { label: "Journal", href: "/admin/dev/kanban" },
+    ])
+    expect(href).toBe("/admin/dev/kanban/board")
   })
 
   it("ends the mission group with the Historique entry", () => {

@@ -14,11 +14,9 @@ import type { ActionStatus } from "@/generated/prisma/client"
 import {
   BOARD_PERIOD_LABELS,
   BOARD_PERIOD_VALUES,
-  BOARD_STATUSES,
-  actionsInPeriod,
-  boardColumns,
   type BoardPeriod,
-} from "@/lib/crm/action-board"
+} from "@/lib/admin/board-period"
+import { BOARD_STATUSES, actionsInPeriod, boardColumns } from "@/lib/crm/action-board"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { personDisplayName } from "@/lib/crm/persons"
 import {
