@@ -2,7 +2,7 @@
 feature: "Feature 6 : Domaine freelance Comptabilité"
 subproject: "outils-mcp-comptabilite"
 goal: "Exposer le domaine comptabilite aux agents par les outils MCP génériques (factures, taux de la société, déclarations URSSAF et TVA), l'ouvrir à l'assistant d'agent-os et rebrancher le skill comptabilite-doc du freelance-toolkit de Notion sur ces outils."
-status: "draft"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -25,21 +25,24 @@ Couvre le serveur `/api/mcp/comptabilite` et ses sept outils génériques sur qu
 ## Dependencies
 
 - `02-ecran-facturation-design.md` (statut: implemented) : pages et chemins de Facturation, que le contexte de page et le fil de l'admin désignent.
-- `04-ecran-declarations-design.md` (statut: draft) : pages des déclarations et par elles les données du 01 et du 03.
+- `04-ecran-declarations-design.md` (statut: implemented) : pages des déclarations et par elles les données du 01 et du 03.
 
 ## Files touched
 
 - **À modifier** : `src/lib/mcp-domains.ts` (`comptabilite` dans `MCP_DOMAINS`, `MCP_DOMAIN_LABELS` « Comptabilité », `MCP_DOMAIN_OPTIONS`)
 - **À modifier** : `src/server/mcp/server.ts` (`DOMAINS` : domaine et phrase d'instructions)
-- **À créer** : `src/server/mcp/comptabilite/domain.ts`, `registry.ts`, `uploads.ts`, `delete-refusals.ts`
+- **À créer** : `src/server/mcp/comptabilite/domain.ts`, `registry.ts`, `uploads.ts`, `delete-refusals.ts`, `declaration-tools.ts` (commun aux deux déclarations), `fields.ts` (unités), `views.ts`
 - **À modifier** : `src/app/api/mcp/[domain]/route.ts` (handler du domaine, exigé par son `Record<McpDomain, …>`)
 - **À créer** : `src/server/mcp/comptabilite/entities/invoice.ts`, `accounting-rate.ts`, `urssaf-declaration.ts`, `vat-declaration.ts`
 - **À modifier** : `src/server/mcp/upload/registry.ts` (`UPLOADS.comptabilite`)
-- **À créer** : `src/server/mcp/comptabilite/tools.integration.test.ts`, `src/server/mcp/comptabilite/tools-list.snapshot.json`
+- **À créer** : `src/server/mcp/upload/stored-file.ts` (fichier, refus et réponse d'un dépôt, partagés avec les missions), `src/lib/comptabilite/revalidate.ts` (`invalidateAccountingCaches`, commun aux actions et aux outils)
+- **À modifier** : `src/server/mcp/missions/entities/phase.ts`, `src/server/mcp/crm/entities/company.ts`, `src/server/mcp/crm/delete-refusals.ts` (une facture se supprime aussi par `comptabilite_delete`)
+- **À créer** : `src/server/mcp/comptabilite/tools.integration.test.ts`, `declarations.integration.test.ts`, `uploads.integration.test.ts`, `tools-list.snapshot.json`
 - **À modifier** : `src/app/api/mcp/[domain]/route.integration.test.ts` (401, 403, accès du domaine)
-- **À modifier** : `src/lib/schemas/assistant.ts` (`ASSISTANT_ENTITIES` : entités comptables), `src/lib/assistant/page-context.ts` (`ENTITY_PATHS`), les pages Facturation et Déclarations (`publishPage` de la fiche ouverte)
+- **À modifier** : `src/lib/schemas/assistant.ts` (`ASSISTANT_ENTITIES` : entités comptables), `src/lib/assistant/page-context.ts` (`ENTITY_PATHS`)
 - **À modifier** : `src/lib/agent-jobs/tool-labels.ts` (lieu « Comptabilité »), `src/components/features/admin/agents/tool-icons.ts` (`BillingIcon`), `src/components/features/admin/agents/ThreadContentItem.tsx` (lien d'une fiche écrite)
 - **À créer** : `src/lib/comptabilite/record-links.ts`, `src/app/admin/(protected)/facturation/taux/page.tsx` (redirection d'un taux vers la fiche de l'entreprise de l'éditeur) et son `loading.tsx`
+- **À créer** : `.claude/skills/verify/scripts/agents-comptabilite.mjs` et sa ligne dans la recette
 - **À modifier** : `docs/PRODUCTION.md` (smoke test, table de rotation des clés, ouverture du domaine à `agent-os`), `docs/registre-traitements.md` (Traitement 7 : destinataires et domaines), `docs/ARCHITECTURE.md` (domaine MCP `comptabilite`)
 - **Dépôt `agent-os`, PR croisée** : `src/agent_os/profiles/catalog.py` (`ASSISTANT_MCP_DOMAINS` gagne `comptabilite`, `JOB_MCP_DOMAINS` inchangé) et les tests, recette `/verify` et docs qui listent les domaines de l'assistant (relevé par grep sur `"crm", "missions"`)
 - **Dépôt freelance-toolkit** : `.claude/skills/comptabilite-doc/SKILL.md` (réécrit), `references/{facturation,declarations-urssaf,declarations-tva}.json` (supprimés), `examples/` (exemples de propositions), `.claude/rules/ecritures-app.md` (`paths` : le skill), `.claude/CLAUDE.md` (l'app source de la comptabilité)
@@ -49,14 +52,14 @@ Couvre le serveur `/api/mcp/comptabilite` et ses sept outils génériques sur qu
 - **Modèle des missions** (spec `domaine-freelance-missions/07`, ADR-025, `.claude/rules/modelcontextprotocol-server/tools.md`) : un domaine = `/api/mcp/comptabilite`, sept outils préfixés `comptabilite_*`, entités déclarées par `defineEntity` et rangées par `entityTable`, descriptions assemblées par `docsOf`. Un outil n'écrit jamais Prisma : il appelle les fonctions de domaine du 01 et du 03 (`DomainResult`, verrous), en patch sans version ; un code de domaine devient un `toolError` qui dit quoi faire (`.claude/rules/modelcontextprotocol-server/tool-results.md`). Invalidation par `invalidateAccountingCaches` (01) passée à `writeRecord` et `deleteRecord`.
 - **Schémas d'entrée** (`.claude/rules/modelcontextprotocol-server/input-schema.md`, `.claude/rules/zod/schemas.md`) : Zod 4, `.describe()` sur chaque champ, racine plate, `.partial()` et `.nullable()` en modification. Unités d'un humain à la frontière : taux en pourcentage (`20`), montants en euros (`5000.5`), jours `AAAA-MM-JJ` par le codec de dates ; conversion en points de base et centimes avant la fonction de domaine.
 - **Entités** :
-  - `invoice` : recherche sur le numéro, le cocontractant et le client final ; `fetch` rend `AdminInvoice` (montants, échéance, statut, cocontractant, client) ; `query` filtre par statut, année, mission, impayées ; `create` depuis `activityReportId` (valeurs par défaut du 01) ; `update` par patch ; `delete` avec le numéro exact ; dépôt du PDF.
+  - `invoice` : recherche sur le numéro, le cocontractant et le client final ; `fetch` rend `AdminInvoice` (montants, échéance, statut, cocontractant, client) ; `query` filtre par statut, année, mission, impayées ; `create` depuis `activityReportId` (valeurs par défaut du 01), taux de TVA exigé, `null` en franchise : omis, il enregistrerait une facture sans TVA ; `update` par patch ; `delete` avec le numéro exact ; dépôt du PDF.
   - `accounting-rate` : lecture, création et modification des taux de la société de l'éditeur, sans `delete` (absente de l'enum de `comptabilite_delete`).
   - `urssaf-declaration` et `vat-declaration` : une fiche par période. L'identifiant d'une période est sa clé, stable même sans fiche stockée (`src/lib/comptabilite/period-ids.ts`) : `urssaf:AAAA-MM` et `vat:<kind>:AAAA-MM-JJ`. Le socle accepte un identifiant non uuid (`recordIdField` est une chaîne). `query` et `search` rendent les périodes déduites du 03 (libellé de période en `label`, clé en `id` ; montants, statut, factures liées, fiche ou rien) ; `update` par clé crée ou modifie la fiche (`saveUrssafDeclaration`, `saveVatDeclaration`) ; `delete` efface la fiche, le libellé exact étant celui de la période (« février 2027 », « Acompte juillet 2027 », libellés de `vatPeriodLabel`). `defineEntity` exigeant un `create` : celui des deux déclarations rend un `toolError` qui renvoie à `comptabilite_update` avec la clé, sans toucher au socle partagé (aucun acompte 3514 ne s'ajoute, cf. 03).
-- **Suppressions permises** (décision du propriétaire) : facture, fiche d'une déclaration, acompte ; jamais un taux. Refus d'agent dans `delete-refusals.ts` : effacer une déclaration « Prélevée » est refusé à l'agent (l'admin garde ce pouvoir), comme les refus fixés des missions.
+- **Suppressions permises** (décision du propriétaire) : facture, fiche d'une déclaration, acompte ; jamais un taux. Refus d'agent dans `delete-refusals.ts` : effacer une déclaration « Prélevée » ou vider sa date de prélèvement, ce qui la rendrait effaçable, est refusé à l'agent (l'admin garde ce pouvoir), comme les refus fixés des missions.
 - **Dépôts** (`DomainUploads` du socle, `MAX_FILE_BYTES`, SVG refusé) : cible `invoice` (PDF seul, par l'écriture du PDF du 01) et cibles `urssaf-declaration`, `vat-declaration` (justificatif PDF ou image, par celle du 03) ; `check` valide la cible à l'émission du ticket (une période sans fiche est refusée, avec un message qui renvoie d'abord à `comptabilite_update`), `store` la relit au PUT (`target_gone`), un rattachement en échec retire l'objet.
 - **Accès** : domaine cochable sur une clé d'API (`MCP_DOMAIN_OPTIONS`, `.claude/rules/better-auth/api-key.md`), ouvert à la clé du poste et à celle d'`agent-os` ; une clé sans lui reçoit `403` (`.claude/rules/modelcontextprotocol-server/http-handler.md`). Dans `agent-os`, `ASSISTANT_MCP_DOMAINS` gagne `comptabilite`, `JOB_MCP_DOMAINS` reste `("crm", "missions")` : aucun job comptable. Toute écriture d'un agent passe par une proposition acceptée (garde globale `app_write_guard.py` du poste, qui reconnaît déjà tout `mcp__<d>__<d>_<verbe>` ; proposition de l'assistant relayée par l'admin). Les workers d'`agent-os` partageant une seule clé, « aucun job comptable » tient à la déclaration du serveur dans le profil (`catalog.py`), pas à la clé : le registre des traitements et l'ADR-004 d'`agent-os` le disent.
 - **Ordre de déploiement** (`PRODUCTION.md` « ouvrir un domaine à agent-os ») : release du portfolio et smoke test, clé du poste puis clé d'`agent-os` élargies à `comptabilite`, `APP_MCP_API_KEY` mise à jour, release d'`agent-os` (sa parité de démarrage exige le serveur du domaine), ancienne clé supprimée. La PR du toolkit se prépare ici et ne se fusionne qu'après le chargement de la reprise (06) : d'ici là le skill reste celui de Notion et rien ne s'écrit dans les tables comptables de production hors des fiches d'essai, supprimées ensuite.
-- **Contexte de page et fil** : l'assistant connaît la facture ouverte (détail du Journal) et la période ouverte (sa vue détail) par `publishPage` et `ENTITY_PATHS`. La garde de `src/lib/schemas/assistant.ts` (un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte) accepte déjà une clé de période dans `detailId` (04) ; `pageRecord.id`, en `z.uuid()`, s'élargit de même par l'expression fermée de `period-ids.ts` : aucun texte libre ne passe, la protection reste entière ; le fil de l'admin nomme le lieu « Comptabilité », glyphe `BillingIcon` et lie une facture écrite à `/admin/facturation?detail=<id>`, une déclaration à sa vue détail (`?detail=<clé>`).
+- **Contexte de page et fil** : l'assistant connaît la facture ouverte (détail du Journal) et la période ouverte (sa vue détail) par `ENTITY_PATHS` : `useRowDetail` publie déjà la vue détail ouverte. La garde de `src/lib/schemas/assistant.ts` (un `?detail=` forgé n'injecte aucun texte dans la ligne de contexte) accepte déjà une clé de période dans `detailId` (04) ; `pageRecord.id` reste en `z.uuid()`, aucune page ne présentant une période ; le fil de l'admin nomme le lieu « Comptabilité », glyphe `BillingIcon` et lie une facture écrite à `/admin/facturation?detail=<id>`, une déclaration à sa vue détail (`?detail=<clé>`). `agent-os` n'émet l'événement d'une fiche écrite que pour ses jobs : une écriture de l'assistant n'affiche pas ce lien.
 - **Skill `comptabilite-doc` en playbook** (modèle `missions-doc`, spec `domaine-freelance-missions/08`) : aucun champ, valeur ni gabarit recopié (ils vivent dans les descriptions des outils) ; sections Entités, Vocabulaire, Procédures, règles métier propres au skill ; écritures selon `.claude/rules/ecritures-app.md` (recherche avant création, une proposition par flux et une ligne par écriture, suppression avec libellé et id). Procédures :
   - enregistrer une facture depuis le PDF Indy joint : lire numéro, date, quantité, TJM et TVA sur le PDF, résoudre la mission et le CRA du mois (`missions_*`), proposer, créer, déposer le PDF ;
   - passer une facture payée : date de paiement et note de virement ;
@@ -111,8 +114,10 @@ Couvre le serveur `/api/mcp/comptabilite` et ses sept outils génériques sur qu
   - `comptabilite` : 401 sans clé, 403 sans le domaine, accès avec
 
 ### Unit
-- `src/lib/schemas/assistant.test.ts` (ajouts) :
-  - clé de période acceptée comme fiche ouverte, texte libre toujours refusé
+- `src/lib/assistant/page-context.test.ts` (ajouts) :
+  - facture et périodes ouvertes nommées dans la ligne de contexte
+- `src/lib/comptabilite/record-links.test.ts` :
+  - lien de chaque entité, aucun lien pour un identifiant mal formé
 
 ## Edge cases
 
