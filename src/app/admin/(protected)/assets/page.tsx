@@ -10,7 +10,7 @@ import {
   listAdminAssets,
   listAssets,
   loadAssetReferences,
-  matchAssetUsage,
+  toAssetTiles,
 } from "@/server/queries/assets"
 import { findCompanyNames } from "@/server/queries/companies"
 import { findProjectAssetTargets } from "@/server/queries/projects"
@@ -23,11 +23,7 @@ async function AssetsSection({ initialSearch }: { initialSearch: string }) {
     findProjectAssetTargets(),
     findCompanyNames(),
   ])
-  const allAssets = [...assets, ...adminAssets]
-  const usage = matchAssetUsage(
-    references,
-    allAssets.map((asset) => asset.key),
-  )
+  const tiles = toAssetTiles(references, [...assets, ...adminAssets])
 
   return (
     <AdminPageShell
@@ -35,13 +31,13 @@ async function AssetsSection({ initialSearch }: { initialSearch: string }) {
       subtitle="Les fichiers du site et de l'espace admin."
       actions={
         <AssetUploadDialog
-          existingKeys={allAssets.map((asset) => asset.key)}
+          existingKeys={tiles.map((tile) => tile.key)}
           projects={projects}
           companies={companies}
         />
       }
     >
-      <AssetsBrowser assets={allAssets} usage={usage} initialSearch={initialSearch} />
+      <AssetsBrowser assets={tiles} initialSearch={initialSearch} />
     </AdminPageShell>
   )
 }

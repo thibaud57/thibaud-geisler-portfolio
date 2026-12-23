@@ -3,6 +3,7 @@
 import {
   useCallback,
   useMemo,
+  useOptimistic,
   useRef,
   useState,
   useTransition,
@@ -48,6 +49,7 @@ import { toggled } from "@/lib/toggled"
 import { cn } from "@/lib/utils"
 
 const UNGROUPED_KEY = "__all__"
+const NO_ORDER_OVERRIDE: Readonly<Record<string, readonly string[]>> = {}
 type GroupKey<K extends string> = K | typeof UNGROUPED_KEY
 
 // Construit une fois au chargement du module : la collation FR sert tous les tris de toutes les
@@ -97,6 +99,11 @@ export interface GroupBy<T, K extends string = string> {
 }
 
 type ReorderFailureMessage = Extract<ReorderResult, { ok: false }>["message"]
+
+// Un portail (modale ouverte depuis la ligne) remonte ses événements dans l'arbre React, pas dans le DOM.
+function isOwnDrag({ currentTarget, target }: DragEvent<HTMLTableRowElement>): boolean {
+  return currentTarget.contains(target as Node)
+}
 
 const REORDER_FAILURE_TOASTS: Record<ReorderFailureMessage, string> = {
   stale_order: "La liste a changé entre-temps. Rechargez la page.",
@@ -157,7 +164,14 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
 
   const [sort, setSort] = useState<SortState>(null)
   const [filterOpen, setFilterOpen] = useState(false)
-  const [orderOverrides, setOrderOverrides] = useState<Record<string, string[]>>({})
+  // Le temps de l'enregistrement seulement : gardé au-delà, il masquerait un ordre changé depuis une autre vue.
+  const [orderOverrides, overrideOrder] = useOptimistic(
+    NO_ORDER_OVERRIDE,
+    (current, { groupKey, ids }: { groupKey: string; ids: readonly string[] }) => ({
+      ...current,
+      [groupKey]: ids,
+    }),
+  )
   const [draggedId, setDraggedId] = useState<string | null>(null)
   const [draggedGroupKey, setDraggedGroupKey] = useState<GroupKey<K> | null>(null)
   const [dragOverId, setDragOverId] = useState<string | null>(null)
@@ -165,7 +179,6 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
   // Ref et non state : un clic parasite après un drop (Firefox notamment) ne doit pas déclencher
   // onRowClick sans provoquer de re-render à chaque glisser-déposer.
   const justDraggedRef = useRef(false)
-  const dragFromHandleRef = useRef(false)
 
   const hideableColumns = useMemo(() => columns.filter((column) => column.hideable), [columns])
   const defaultHiddenColumnKeys = useMemo(
@@ -269,12 +282,12 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     ? onReorder && ((row: T, ids: readonly string[]) => onReorder(groupBy.key(row), ids))
     : onReorderAll && ((_row: T, ids: readonly string[]) => onReorderAll(ids))
 
-  const groupedView = useMemo(() => {
-    if (!isOrderView || !orderValue) return null
-    const byId = new Map(facetFilteredRows.map((row) => [getRowId(row), row]))
+  // Sur toutes les lignes de la vue : le numéro d'une ligne ne change ni sous recherche ni sous tri.
+  const rowOrder = useMemo(() => {
+    if (!orderValue) return null
     const groupKeys: readonly GroupKey<K>[] = groupBy ? groupBy.order : [UNGROUPED_KEY]
     const idsPerGroup = groupKeys.map((key) => {
-      const idsInGroup = facetFilteredRows
+      const idsInGroup = rows
         .filter((row) => effectiveGroupKey(row) === key)
         .sort((a, b) => orderValue(a) - orderValue(b))
         .map(getRowId)
@@ -282,36 +295,28 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
       return [key, override && sameIdSet(override, idsInGroup) ? override : idsInGroup] as const
     })
     const idsByGroup: Readonly<Record<string, readonly string[]>> = Object.fromEntries(idsPerGroup)
-    const positionById = new Map(
+    const rankById = new Map(
       idsPerGroup.flatMap(([, ids]) => ids.map((id, index) => [id, index + 1] as const)),
     )
-    const groupedRows = idsPerGroup.flatMap(([, ids]) =>
-      ids.flatMap((id) => {
-        const row = byId.get(id)
-        return row ? [row] : []
-      }),
-    )
+    return { idsByGroup, rankById }
+  }, [rows, groupBy, orderValue, getRowId, orderOverrides, effectiveGroupKey])
+
+  const orderedRows = useMemo(() => {
+    if (!isOrderView || !orderValue || !rowOrder) return null
+    const byId = new Map(facetFilteredRows.map((row) => [getRowId(row), row]))
+    const rankedRows = [...rowOrder.rankById.keys()].flatMap((id) => byId.get(id) ?? [])
 
     // Filet pour une ligne dont la clé de groupe n'appartient pas à groupBy.order : sans lui,
     // une catégorie oubliée dans l'ordre configuré ferait disparaître silencieusement ses tags.
-    const knownIds = new Set(Object.values(idsByGroup).flat())
     const leftover = facetFilteredRows
-      .filter((row) => !knownIds.has(getRowId(row)))
+      .filter((row) => !rowOrder.rankById.has(getRowId(row)))
       .sort((a, b) => orderValue(a) - orderValue(b))
 
-    return { flatRows: [...groupedRows, ...leftover], idsByGroup, positionById }
-  }, [
-    isOrderView,
-    facetFilteredRows,
-    groupBy,
-    orderValue,
-    getRowId,
-    orderOverrides,
-    effectiveGroupKey,
-  ])
+    return [...rankedRows, ...leftover]
+  }, [isOrderView, facetFilteredRows, orderValue, getRowId, rowOrder])
 
   const sortedRows = useMemo(() => {
-    if (isOrderView) return groupedView?.flatRows ?? facetFilteredRows
+    if (isOrderView) return orderedRows ?? facetFilteredRows
     if (!sort) return facetFilteredRows
     // visibleColumns et non columns : un tri sur une colonne masquée entre-temps (ex. Réinitialiser
     // qui la re-masque) doit retomber sur l'ordre d'affichage plutôt que trier par une valeur invisible.
@@ -329,7 +334,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
       if (valueA > valueB) return direction
       return 0
     })
-  }, [isOrderView, groupedView, sort, facetFilteredRows, visibleColumns])
+  }, [isOrderView, orderedRows, sort, facetFilteredRows, visibleColumns])
 
   const { currentPage, pageCount, pageItems: paginatedRows } = paginateRows(sortedRows)
 
@@ -390,30 +395,14 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
       return
     }
 
-    const currentIds = groupedView?.idsByGroup[targetGroupKey] ?? []
+    const currentIds = rowOrder?.idsByGroup[targetGroupKey] ?? []
     const nextIds = computeReorderedIds(currentIds, draggedId, targetId)
-    const previousOverride = orderOverrides[targetGroupKey]
-    setOrderOverrides((prev) => ({ ...prev, [targetGroupKey]: nextIds }))
     handleDragEnd()
 
     startReorderTransition(async () => {
-      let ok = false
-      // finally : une action qui lève (session expirée) doit aussi rendre l'ordre réel à l'écran.
-      try {
-        const result = await reorderRow(row, nextIds)
-        ok = result.ok
-        if (!result.ok) {
-          toast.error(REORDER_FAILURE_TOASTS[result.message])
-        }
-      } finally {
-        if (!ok) {
-          setOrderOverrides((prev) => {
-            if (previousOverride) return { ...prev, [targetGroupKey]: previousOverride }
-            const { [targetGroupKey]: _removed, ...rest } = prev
-            return rest
-          })
-        }
-      }
+      overrideOrder({ groupKey: targetGroupKey, ids: nextIds })
+      const result = await reorderRow(row, nextIds)
+      if (!result.ok) toast.error(REORDER_FAILURE_TOASTS[result.message])
     })
   }
 
@@ -489,33 +478,25 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     draggable: boolean,
   ): Pick<
     ComponentProps<typeof TableRow>,
-    "draggable" | "onPointerDown" | "onDragStart" | "onDragOver" | "onDragEnd" | "onDrop"
+    "draggable" | "onDragStart" | "onDragOver" | "onDragEnd" | "onDrop"
   > {
     if (!draggable) return {}
     return {
       draggable: true,
-      // Seule la cellule « # » démarre un glisser : le reste de la ligne garde son clic.
-      onPointerDown: (event) => {
-        dragFromHandleRef.current =
-          event.target instanceof Element && event.target.closest("[data-drag-handle]") !== null
-      },
       onDragStart: (event) => {
-        if (!dragFromHandleRef.current) {
-          event.preventDefault()
-          return
-        }
+        if (!isOwnDrag(event)) return
         setDraggedId(rowId)
         setDraggedGroupKey(effectiveGroupKey(row))
         justDraggedRef.current = true
       },
       onDragOver: (event) => {
-        if (draggedGroupKey !== effectiveGroupKey(row)) return
+        if (!isOwnDrag(event) || draggedGroupKey !== effectiveGroupKey(row)) return
         event.preventDefault()
         setDragOverId(rowId)
       },
       onDragEnd: handleDragEnd,
       onDrop: (event) => {
-        handleDrop(event, row)
+        if (isOwnDrag(event)) handleDrop(event, row)
       },
     }
   }
@@ -546,26 +527,16 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
         data-drag-over={isValidDropTarget && dragOverId === rowId ? "" : undefined}
         className={cn(
           ROW_CELL_BG,
-          onRowClick && "cursor-pointer",
+          draggable ? "cursor-grab" : onRowClick && "cursor-pointer",
           // Contour de focus en retrait : la table défile dans un conteneur qui rognerait un contour extérieur.
           onRowClick && "focus-visible:outline-2 focus-visible:-outline-offset-2",
         )}
       >
         {orderValue ? (
           <TableCell
-            data-drag-handle={draggable ? "" : undefined}
-            className={cn(
-              "pr-1 pl-4 font-mono text-muted-foreground sm:left-0",
-              STICKY_BODY_CELL,
-              draggable && "cursor-grab",
-            )}
+            className={cn("pr-1 pl-4 font-mono text-muted-foreground sm:left-0", STICKY_BODY_CELL)}
           >
-            {/* positionById recontiguïse 1..N sur les lignes reçues, correct seulement si elles couvrent
-                tout l'ordre : sur un sous-ensemble filtré (vue Client/Perso), la valeur d'ordre réelle
-                doit s'afficher telle quelle. */}
-            {reorderRow
-              ? (groupedView?.positionById.get(rowId) ?? orderValue(row))
-              : orderValue(row)}
+            {rowOrder?.rankById.get(rowId) ?? orderValue(row)}
           </TableCell>
         ) : null}
         {visibleColumns.map((column, index) => (

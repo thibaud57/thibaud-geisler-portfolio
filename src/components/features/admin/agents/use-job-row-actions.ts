@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import { OctagonX } from "lucide-react"
 
-import type { DetailAction } from "@/components/features/admin/detail/DetailDialog"
+import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import type { CrmJob } from "@/generated/prisma/client"
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_DEFAULT_ORIGINS, JOB_LABELS, type LastRun, withTarget } from "@/lib/agent-jobs/jobs"
@@ -108,8 +108,8 @@ export function useJobRowActions<Row extends { id: string }>({
 /** Action du pied de la vue détail : un run actif ne se relance pas, la fiche propose de l'arrêter, sinon de lancer. */
 export function runDetailAction(
   { lastRun, onStop }: { lastRun: LastRun | null; onStop: () => void },
-  launch: Pick<DetailAction, "key" | "label" | "icon" | "onClick">,
-): DetailAction {
+  launch: Pick<FooterAction, "key" | "label" | "icon" | "onClick">,
+): FooterAction {
   return lastRun !== null && isActiveRunStatus(lastRun.status)
     ? {
         key: "stop",

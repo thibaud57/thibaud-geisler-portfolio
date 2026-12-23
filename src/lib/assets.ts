@@ -1,6 +1,7 @@
 import type { Locale } from "next-intl"
 
-import { isGuardedAssetKey } from "@/lib/asset-keys"
+import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
+import { isGuardedAssetKey, storedFolderOf } from "@/lib/asset-keys"
 import { fileExtensionOf } from "@/lib/file-types"
 
 // Route gardée par la session admin : tout le bucket admin s'y lit, logos compris.
@@ -17,7 +18,7 @@ export function nameOfAssetKey(key: string): string {
   return key.split("/").at(-1) ?? key
 }
 
-export function pathOfAssetKey(key: string): string {
+function pathOfAssetKey(key: string): string {
   return key.split("/").slice(0, -1).join("/")
 }
 
@@ -48,6 +49,29 @@ export function assetKeyMatchesQuery(key: string, query: string): boolean {
 // qu'une lambda recréée à chaque rendu invaliderait systématiquement.
 export const matchesAssetSearch = (asset: { key: string }, query: string): boolean =>
   assetKeyMatchesQuery(asset.key, query)
+
+export interface AssetTile {
+  readonly key: string
+  readonly size: number
+  // Nom d'origine quand la clé porte un jeton.
+  readonly name: string
+  readonly usedBy: readonly string[]
+}
+
+export function folderLabelOfAsset(key: string): string {
+  return storedFolderOf(key)?.label ?? pathOfAssetKey(key)
+}
+
+export const matchesAssetTile = (asset: AssetTile, query: string): boolean => {
+  const needle = normalizeForSearch(query.trim())
+  return matchesSearch(
+    needle,
+    asset.key,
+    asset.name,
+    folderLabelOfAsset(asset.key),
+    ...asset.usedBy,
+  )
+}
 
 // Les sept fichiers que le code du site cite en dur : seules cibles `{ file }` d'un dépôt par agent.
 export const FIXED_ASSETS = {
