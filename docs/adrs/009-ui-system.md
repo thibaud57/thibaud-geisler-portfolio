@@ -95,7 +95,7 @@ shadcn/ui comme socle fonctionnel pour tous les composants complexes (dialog, co
 
 L'Option C (hybride) est souvent le choix pragmatique en pratique : shadcn/ui pour les composants fonctionnels complexes, personnalisation visuelle poussée sur les sections marketing (hero, cards projets) et l'identité de marque.
 
-**Magic UI et Aceternity UI** : bibliothèques copy-paste d'effets visuels (animations, glows, spotlight, reveals, bento grids...) conçues pour se greffer sur shadcn/ui. Pas de conflit entre elles, on copie uniquement les effets nécessaires depuis l'une ou l'autre. Les effets retenus et leur mapping par composant sont dans [DESIGN.md](../DESIGN.md) § Composants Animés.
+**Magic UI et Aceternity UI** : bibliothèques copy-paste d'effets visuels (animations, glows, spotlight, reveals, bento grids...) conçues pour se greffer sur shadcn/ui. Pas de conflit entre elles, on copie uniquement les effets nécessaires depuis l'une ou l'autre. Les effets retenus et leur mapping par composant sont dans [DESIGN.md](../DESIGN.md) § Composants > Effets visuels.
 
 Amendement du 2026-10-14 : le registry **ReUI** (`@reui`, déclaré dans `components.json`) complète shadcn/ui pour l'espace admin avec le kanban et l'agenda mensuel que le registry shadcn n'a pas. Même modèle copy-paste, composants copiés sous `src/components/reui/`. Il ne relève pas de la couche d'effets visuels du site public.
 
