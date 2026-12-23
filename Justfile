@@ -246,25 +246,12 @@ db-reset:
 [script]
 db-dump:
     mkdir -p dumps
-    docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d portfolio_dev -Fc --data-only --exclude-schema=auth --exclude-table=public._prisma_migrations' > "dumps/portfolio_dev-$(date +%Y%m%d-%H%M%S).dump"
+    docker compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d portfolio_dev -Fc --data-only --exclude-schema=auth' > "dumps/portfolio_dev-$(date +%Y%m%d-%H%M%S).dump"
     ls -1t dumps | head -1
 
 # Restaure un dump dans la DB de dev, à lancer sur une base vidée par just db-reset
 [group('db')]
-[script]
 db-restore FILE:
-    # Des migrations insèrent des lignes (entités légales, traitements) que le dump porte aussi : tables vidées d'abord
-    docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d portfolio_dev -q -v ON_ERROR_STOP=1' <<'SQL'
-    do $$ begin
-      if exists (select from freelance."Company") or exists (select from public."Project") then
-        raise exception 'Base non vide : lancer just db-reset d''abord';
-      end if;
-      execute (
-        select 'truncate ' || string_agg(format('%I.%I', schemaname, tablename), ', ')
-        from pg_tables where schemaname in ('public', 'freelance') and tablename <> '_prisma_migrations'
-      );
-    end $$;
-    SQL
     docker compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d portfolio_dev --data-only --disable-triggers' < "{{ FILE }}"
 
 # Ouvre Prisma Studio (http://localhost:5555)
