@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "webhook-pull-request"
 goal: "Recevoir de la GitHub App l'état des pull requests des dépôts suivis, le montrer sur les cartes concernées et passer celles-ci à « Fait » au merge."
-status: "approved"
+status: "implemented"
 complexity: "M"
 tdd_scope: "full"
 execution: "inline"
@@ -20,7 +20,7 @@ Couvre la route qui reçoit l'événement `pull_request` de la GitHub App, le co
 
 ### État livré
 
-À la fin de ce sub-project, on peut : ouvrir sur un dépôt suivi une pull request depuis la branche d'une feature, voir son numéro apparaître sur les cartes de cette feature et les cartes passer « En revue », puis la merger et retrouver les cartes « Fait ».
+À la fin de ce sub-project, on peut : ouvrir sur un dépôt suivi une pull request depuis la branche d'une feature, voir les cartes de cette feature passer « En revue » avec leur lien vers elle, puis la merger et retrouver les cartes « Fait ».
 
 ## Dependencies
 
@@ -34,7 +34,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 
 ## Références de design
 
-- **Maquette** : numéro de la pull request au pied d'une carte (`kbColumnsOf`), colonne « PR » du journal, ligne « Pull request » de la fiche `kbDetail`
+- **Maquette** : colonne « PR » du journal, ligne « Pull request » de la fiche `kbDetail`
 - **Design system** : `Kanban`, `DataTable`, `DetailDialog`
 - **Règle de lecture** : `.claude/rules/design/claude-design.md`, `.claude/rules/shadcn-ui/admin.md`
 
@@ -47,7 +47,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 - **À créer** : `src/server/dev/pull-requests.ts`, `pull-requests.integration.test.ts`
 - **À modifier** : `src/server/dev/card-runs.ts`, `card-runs.integration.test.ts` (pull request d'un run terminé)
 - **À modifier** : `src/env.ts`, `compose.yaml` et le fichier d'exemple des variables (`GITHUB_WEBHOOK_SECRET`)
-- **À modifier** : `src/server/queries/dev-cards.ts`, `src/server/mcp/dev/entities/dev-card.ts`, `src/server/mcp/dev/tools.integration.test.ts`, `src/components/features/admin/dev/cards/DevCardsBoard.tsx`, `dev-card-columns.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-run.tsx`
+- **À modifier** : `src/server/queries/dev-cards.ts`, `src/server/mcp/dev/entities/dev-card.ts`, `src/server/mcp/dev/tools.integration.test.ts`, `src/components/features/admin/dev/cards/DevCardsTable.tsx`, `dev-card-columns.tsx`, `dev-card-table-widths.ts`, `dev-card-detail.tsx`, `use-dev-card-run.tsx`
 - **À modifier** (carte engagée) : `src/server/dev/dev-cards.ts`, `dev-cards.integration.test.ts`, `src/server/mcp/dev/delete-refusals.ts`, `src/server/actions/dev-cards.ts`, `dev-cards.types.ts`, `dev-cards.test.ts`
 - **À modifier** (lien dans le fil) : `src/server/queries/active-runs.ts`, `src/lib/agent-jobs/active-runs.ts`, `active-runs.test.ts`, `src/lib/schemas/active-runs.ts`, `src/components/features/admin/agents/ActiveRunsPanel.tsx`
 - **À créer** : `src/server/http/capped-body.ts` ; **à modifier** : `src/app/api/mcp/uploads/[ticket]/route.ts`
@@ -60,7 +60,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 - **Route** `POST /api/webhooks/github`, hors du proxy comme toute route `/api`. Contrôles du moins coûteux au plus coûteux : débit par IP, taille annoncée puis lue (1 Mio), signature, type d'événement, forme du corps
 - **Signature** : HMAC-SHA256 du corps brut avec `GITHUB_WEBHOOK_SECRET`, comparé à `X-Hub-Signature-256` en temps constant. Le corps ne se lit en JSON qu'ensuite
 - **Réponses** : 401 sans signature valide, 413 trop grand, 429 au-delà du débit, 400 pour un corps signé illisible, 204 dans tous les autres cas, événement ignoré compris. Aucun détail dans la réponse
-- **`DevPullRequest`** : projet (`Cascade`), numéro (unique dans le projet), adresse, branche, état (`OPEN`, `MERGED`, `CLOSED`), date de l'événement. Une carte porte au plus une pull request, la dernière ; une pull request porte plusieurs cartes
+- **`DevPullRequest`** : projet (`Cascade`), dépôt et numéro (uniques dans le projet, qui peut changer de dépôt), adresse, branche, état (`OPEN`, `MERGED`, `CLOSED`), date de l'événement. Une carte porte au plus une pull request, la dernière ; une pull request porte plusieurs cartes
 - **De la branche aux cartes**, dans le projet du dépôt, comparé sans la casse :
 
 | Branche | Cartes |
@@ -83,7 +83,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 - **Deux sources, une écriture** : le webhook et la fin d'un run, qui rend l'adresse de sa pull request, passent par la même fonction. La fin d'un run ne fait que créer la pull request, elle ne change jamais un état déjà enregistré : une retouche finie après le merge la rouvrirait. L'ordre d'arrivée ne compte pas : un événement plus ancien que l'état enregistré est ignoré, le même événement reçu deux fois ne change rien
 - **Travail fait sur le poste** : une pull request ouverte à la main depuis `feat/<feature>` avance les cartes comme celle d'un run
 - **Carte engagée** : comme avec un run, son projet et sa référence ne changent plus tant que sa pull request est ouverte. Un agent ne supprime pas une carte qui en a une
-- **Affichage** : dans le fil d'un run, lien vers la pull request ; « #148 » au pied de la carte et dans la colonne « PR » du journal, « PR #148 » dans les liens de la fiche. `dev_fetch` la rend aussi
+- **Affichage** : dans le fil d'un run, lien vers la pull request ; « #148 » dans la colonne « PR » du journal, « PR #148 » dans les liens de la fiche. Rien sur le board, où l'état du run doit rester lisible. `dev_fetch` la rend aussi
 - **Logs** (`.claude/rules/pino/usage.md`) : `github_webhook:received`, `ignored`, `rejected`, avec dépôt, numéro et raison, jamais le corps ni la signature ; un dépassement du débit se logue `rate_limit:exceeded`
 
 ## Acceptance criteria
@@ -91,7 +91,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 ### Scénario 1 : pull request d'une feature
 **GIVEN** le projet sur `acme/agent-veille`, C-22 et C-23 de la feature `alertes` « En revue », C-24 de la même feature en « Backlog »
 **WHEN** GitHub envoie l'ouverture de la pull request 148 depuis `feat/alertes`
-**THEN** C-22 et C-23 montrent « #148 », C-24 ne change pas
+**THEN** C-22 et C-23 portent « #148 » au journal, C-24 ne change pas
 
 ### Scénario 2 : merge
 **GIVEN** la pull request 148 rattachée à C-22 et C-23
@@ -115,8 +115,8 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 
 ### Scénario 6 : correction
 **GIVEN** un run de correction terminé sur `fix/alerte-envoyee-deux-fois`
-**WHEN** le propriétaire ouvre le board avant l'arrivée du webhook
-**THEN** la carte montre déjà le numéro de la pull request que le run a rendue
+**WHEN** le propriétaire ouvre la carte avant l'arrivée du webhook
+**THEN** sa fiche montre déjà la pull request que le run a rendue
 
 ### Scénario 7 : dépôt non suivi
 **GIVEN** une pull request d'un dépôt de la GitHub App sans projet dans l'app
@@ -146,7 +146,7 @@ Hors de ce dépôt, geste du propriétaire dans la GitHub App d'`agent-os` : URL
 
 - **App arrêtée pendant l'envoi** : GitHub ne renvoie pas seul une livraison perdue. L'ouverture est rattrapée par la fin du run ; un merge manqué se renvoie depuis la page de l'App ou la carte se déplace à la main, ce que PRODUCTION.md décrit
 - **Pull request de `develop` vers `main`** : branche sans carte, ignorée
-- **Carte déplacée à la main après l'ouverture** : seul le merge la bouge encore
+- **Carte déplacée à la main après l'ouverture** : seul le merge la bouge encore, sauf remise en « Backlog » ou « Prêt », où son travail reste à faire
 - **Projet dont le dépôt change** : les pull requests enregistrées restent, les nouvelles suivent le nouveau dépôt
 - **Pull request en brouillon** : traitée comme ouverte
 - **Secret absent au démarrage** : l'app ne démarre pas, comme pour tout secret. Il se pose donc en production avant le merge vers `main`
