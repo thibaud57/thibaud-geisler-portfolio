@@ -394,7 +394,7 @@
     },
     "rights": {
       "title": "5. Vos droits",
-      "body": "Conformément au RGPD, vous disposez des droits suivants : accès, rectification, effacement, opposition, limitation, portabilité de vos données. Vous pouvez vous opposer à tout moment, sans justification, à la prospection. Vous pouvez exercer ces droits en écrivant à <mail>contact@thibaud-geisler.com</mail>. Vous avez également le droit d'introduire une réclamation auprès de la <cnil>CNIL</cnil> (Commission nationale de l'informatique et des libertés)."
+      "body": "Conformément au RGPD, vous disposez des droits suivants : accès, rectification, effacement, opposition, limitation, portabilité de vos données. Vous pouvez aussi définir des directives sur le sort de vos données après votre décès. Vous pouvez vous opposer à tout moment, sans justification, à la prospection. Vous pouvez exercer ces droits en écrivant à <mail>contact@thibaud-geisler.com</mail>. Vous avez également le droit d'introduire une réclamation auprès de la <cnil>CNIL</cnil> (Commission nationale de l'informatique et des libertés)."
     },
     "transfers": {
       "title": "6. Transferts de données hors Union européenne",
@@ -436,7 +436,7 @@
       "errors30Days": "30 jours (traces d'erreurs), suppression automatique",
       "telegramChat": "Jusqu'à la suppression du chat, ou 18 mois d'inactivité du compte",
       "noContentRetention": "Pas de conservation des contenus par OpenRouter (journalisation désactivée), hors contenu signalé pour abus",
-      "apiContent30Days": "30 jours (entrées et sorties de l'API), suppression automatique",
+      "apiContent30Days": "30 jours (entrées et sorties de l'API), suppression automatique, hors contenu signalé pour abus",
       "session12Months": "Durée de la session, plus 12 mois (cookie de consentement)",
       "recipientTerms": "Selon les conditions du destinataire",
       "backups30Days": "Une donnée supprimée de la base subsiste jusqu'à 30 jours dans les sauvegardes quotidiennes",

@@ -394,7 +394,7 @@
     },
     "rights": {
       "title": "5. Your rights",
-      "body": "Under GDPR, you have the following rights: access, rectification, erasure, objection, restriction, and data portability. You can object to prospecting at any time, without giving a reason. You can exercise these rights by writing to <mail>contact@thibaud-geisler.com</mail>. You also have the right to lodge a complaint with the <cnil>CNIL</cnil> (French data protection authority)."
+      "body": "Under GDPR, you have the following rights: access, rectification, erasure, objection, restriction, and data portability. You can also set instructions for what happens to your data after your death. You can object to prospecting at any time, without giving a reason. You can exercise these rights by writing to <mail>contact@thibaud-geisler.com</mail>. You also have the right to lodge a complaint with the <cnil>CNIL</cnil> (French data protection authority)."
     },
     "transfers": {
       "title": "6. Data transfers outside the European Union",
@@ -436,7 +436,7 @@
       "errors30Days": "30 days (error traces), automatic deletion",
       "telegramChat": "Until the chat is deleted, or after 18 months of account inactivity",
       "noContentRetention": "No content retention by OpenRouter (logging disabled), except content flagged for abuse",
-      "apiContent30Days": "30 days (API inputs and outputs), automatic deletion",
+      "apiContent30Days": "30 days (API inputs and outputs), automatic deletion, except content flagged for abuse",
       "session12Months": "Session duration, plus 12 months (consent cookie)",
       "recipientTerms": "Per the recipient's terms",
       "backups30Days": "Data deleted from the database remains for up to 30 days in the daily backups",
