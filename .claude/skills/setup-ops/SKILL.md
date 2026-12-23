@@ -14,7 +14,7 @@ Liste complète : `just --list`.
 
 - **`just check`** : diagnostic seul, jamais d'écriture ; une sortie vide veut dire rien à signaler
 - **`just install`** : dépendances seules, après un pull qui change `package.json` ou le lockfile
-- **`just setup`** : dépendances puis base prête, idempotent ; au premier clone, à la place de `install`. Les données de dev se restaurent ensuite par `db-restore` (côté infra)
+- **`just setup`** : dépendances puis base prête, idempotent ; au premier clone, à la place de `install`. Les données de dev fictives se posent ensuite par `db-seed` (côté infra)
 
 ## Workflow
 
