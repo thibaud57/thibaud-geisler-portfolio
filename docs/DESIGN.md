@@ -383,10 +383,10 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Fil de conversation | `Message`, `Bubble`, `MessageScroller` | shadcn/ui | Propriétaire en bulle `muted` à droite, agent sans bulle |
 | Ligne hors tour | `Marker` | shadcn/ui | Origine, séparateur, état qui retient ou clôt un run |
-| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Joindre et dicter à gauche, envoyer à droite |
+| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Présente dès qu'un message peut partir : joindre et dicter à gauche, envoyer à droite |
 | Pièce jointe | `Attachment` | shadcn/ui | États `uploading`, `done`, `error` |
 | Questions de l'agent | `Questionnaire` | shadcn/ui | Posées une à une |
-| Étapes d'une session | `Trace` | shadcn/ui | Une ligne atténuée par étape, détail repliable |
+| Étapes d'une session | `Trace` | shadcn/ui | Lignes regroupées sous un repliable ; l'état colore le seul glyphe |
 | Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; tranchée, son glyphe d'issue remplace les boutons |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
 
@@ -519,6 +519,17 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 - **Design system** : [Thibaud Geisler Design System](https://claude.ai/artifact/1YqgqnqwrcJV9M2GZmusWi) : tokens, fiches et aperçu des composants, kit du site public. Synchronisé à la main depuis le dépôt : il montre l'apparence, les règles vivent ici
 - **Maquette** : [Espace Admin](https://claude.ai/artifact/8mEBAdNbDfbBf3tc6yYTPE) : écrans de l'espace admin, fait foi sur l'apparence des écrans
 - **Lecture locale** : copies dans `.design-sync/maquette/` et `.design-sync/design-system/`, ignorées par git, procédure dans `.design-sync/NOTES.md`. À refaire quand la maquette évolue, sa lecture distante étant tronquée sans erreur au-delà de 256 Kio
+
+### Arbitrages
+
+Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la source sort de cette liste : sa règle vit dans sa section.
+
+- **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne, étapes d'un sous-agent sous la sienne, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
+- **État d'une ligne de fil** : glyphe coloré par son token (`--destructive`, `--warning`, `--info`, `--success`), libellé neutre, là où la maquette (`traceLine`) et la fiche `Trace` passent toute la ligne en `--destructive`. Décidé le 2026-12-23
+- **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
+- **Messages du propriétaire dans un fil** : `Bubble` `muted` à droite pour tout ce qu'il écrit, pièces dessous, dans tous les fils, là où la maquette (`jobThreadPanel`, `devThreadPanel`) n'en montre aucun. Décidé le 2026-12-23
+- **Saisie d'un fil** : présente dès qu'un message peut partir, avec le trombone et le micro, l'envoi retenu pendant que le run travaille, là où la maquette retire la saisie (`jobThreadPanel`, `devThreadPanel`) et réserve le trombone à l'assistant et à la session de specs. Décidé le 2026-12-23
+- **Proposition d'écriture** : détail dans le fil, carte réduite à son titre et à ses lignes de suppression, proposition remplacée repliée en une ligne, là où la maquette (`chatProposal`) garde le détail dans la carte et l'atténue à 50 %. Décidé le 2026-12-23
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)
