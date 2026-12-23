@@ -77,8 +77,8 @@ export function PhasesCard({
   const columns: readonly TableCardColumn<ClientMissionPhase>[] = [
     read.label,
     read.period,
-    read.dailyRate,
     read.days,
+    read.dailyRate,
     read.amount,
     documentColumn,
     read.status,

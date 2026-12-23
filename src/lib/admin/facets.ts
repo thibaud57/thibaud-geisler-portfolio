@@ -3,6 +3,8 @@
 export interface FacetOption {
   readonly value: string
   readonly label: string
+  // Titre de son bloc dans le panneau, à la place du libellé de la facette.
+  readonly section?: string
 }
 
 export interface Facet<T, FacetKey extends string = string> {
@@ -14,9 +16,7 @@ export interface Facet<T, FacetKey extends string = string> {
   values: (row: T) => readonly string[]
 }
 
-export interface FacetFilterOption {
-  readonly value: string
-  readonly label: string
+export interface FacetFilterOption extends FacetOption {
   readonly count: number
 }
 

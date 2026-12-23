@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { AssetTileLink } from "@/components/features/admin/detail/AssetTileLink"
+import { ActionFooter, type FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
@@ -49,17 +48,6 @@ export interface DetailBadge {
   icon?: IconComponent | null
 }
 
-// Action d'un run lancé depuis la fiche, entre « Fermer » et « Modifier ».
-export interface DetailAction {
-  key: string
-  label: string
-  icon: IconComponent
-  // `destructive` pour ce qui arrête ou abandonne un run.
-  variant: "outline" | "destructive"
-  // Appelé après la fermeture, comme `onEdit` : une confirmation peut alors s'ouvrir.
-  onClick: () => void
-}
-
 // Fichier à télécharger depuis la fiche, après les actions et avant « Modifier » : la vue reste ouverte.
 export interface DetailLinkAction {
   key: string
@@ -81,7 +69,8 @@ export interface DetailContent {
   sections: readonly (DetailSection | DetailBlock)[]
   // Appelé après la fermeture : le composant ignore s'il s'agit d'une navigation ou de l'ouverture d'une autre modale.
   onEdit?: () => void
-  actions?: readonly DetailAction[]
+  // `onClick` part après la fermeture, comme `onEdit` : une confirmation peut alors s'ouvrir.
+  actions?: readonly FooterAction[]
   linkActions?: readonly DetailLinkAction[]
 }
 
@@ -181,25 +170,15 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
             </Fragment>
           ))}
         </DialogBody>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline">
-              Fermer
-            </Button>
-          </DialogClose>
-          {shown.actions?.map((action) => (
-            <Button
-              key={action.key}
-              type="button"
-              variant={action.variant}
-              onClick={() => {
-                closeThen(action.onClick)
-              }}
-            >
-              <action.icon aria-hidden data-icon="inline-start" />
-              {action.label}
-            </Button>
-          ))}
+        <ActionFooter
+          closeLabel="Fermer"
+          actions={shown.actions?.map((action) => ({
+            ...action,
+            onClick: () => {
+              closeThen(action.onClick)
+            },
+          }))}
+        >
           {shown.linkActions?.map((action) => (
             <Button key={action.key} variant="outline" asChild>
               <a href={action.href} download={action.download}>
@@ -219,7 +198,7 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
               Modifier
             </Button>
           ) : null}
-        </DialogFooter>
+        </ActionFooter>
       </DialogContent>
     </Dialog>
   )

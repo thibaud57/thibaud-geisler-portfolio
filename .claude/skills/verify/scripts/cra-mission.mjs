@@ -168,7 +168,7 @@ await play(
       await page.getByRole("option", { name: new RegExp(names.contact) }).first().click()
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
-      await dialog.getByRole("button", { name: "Pré-remplir depuis les chantiers" }).click()
+      await dialog.getByRole("button", { name: "Pré-remplir" }).click()
       const content = await dialog.locator('input[name="content"]').inputValue()
       report.check(
         /Semaine \d+ : \d{2} au \d{2}\/\d{2}/.test(content) &&

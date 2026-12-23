@@ -3,14 +3,13 @@
 import { Fragment, useState, type ReactNode, type SubmitEvent } from "react"
 import { Save, type LucideIcon } from "lucide-react"
 
+import { ActionFooter, type FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -71,6 +70,7 @@ interface FormProps {
   pending: boolean
   onSubmit: (event: SubmitEvent<HTMLFormElement>) => void
   submit?: SubmitOptions
+  actions?: readonly FooterAction[]
   children: ReactNode
 }
 
@@ -80,6 +80,7 @@ export function FormDialogForm({
   pending,
   onSubmit,
   submit,
+  actions,
   children,
 }: FormProps) {
   return (
@@ -89,12 +90,20 @@ export function FormDialogForm({
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
       <DialogBody className="grid gap-4 sm:grid-cols-2">{children}</DialogBody>
-      <FormDialogFooter pending={pending} submit={submit} />
+      <FormDialogFooter pending={pending} submit={submit} actions={actions} />
     </form>
   )
 }
 
-function FormDialogFooter({ pending, submit }: { pending: boolean; submit?: SubmitOptions }) {
+function FormDialogFooter({
+  pending,
+  submit,
+  actions,
+}: {
+  pending: boolean
+  submit?: SubmitOptions
+  actions?: readonly FooterAction[] | undefined
+}) {
   const {
     label = "Enregistrer",
     pendingLabel = "Enregistrement...",
@@ -103,16 +112,11 @@ function FormDialogFooter({ pending, submit }: { pending: boolean; submit?: Subm
   } = submit ?? {}
 
   return (
-    <DialogFooter className="shrink-0">
-      <DialogClose asChild>
-        <Button type="button" variant="outline">
-          Annuler
-        </Button>
-      </DialogClose>
+    <ActionFooter closeLabel="Annuler" actions={actions} className="shrink-0">
       <Button type="submit" disabled={pending || disabled}>
         <Icon aria-hidden data-icon="inline-start" />
         {pending ? pendingLabel : label}
       </Button>
-    </DialogFooter>
+    </ActionFooter>
   )
 }

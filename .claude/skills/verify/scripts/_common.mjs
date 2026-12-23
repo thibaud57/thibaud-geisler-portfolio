@@ -463,7 +463,7 @@ export function adminScreens(page) {
     await page.getByRole("button", { name: "Clôturer la semaine" }).first().click()
     const form = dialog()
     await pickDay(form.locator('button[id$="-closingFriday"]'), fridayOfWeek(new Date()))
-    await form.getByRole("button", { name: "Calculer depuis le CRM" }).click()
+    await form.getByRole("button", { name: "Calculer" }).click()
     await toasts().filter({ hasText: "Compteurs calculés" }).first().waitFor()
     const values = {}
     for (const key of COUNTER_KEYS) values[key] = Number(await form.locator(`input[name="${key}"]`).inputValue())

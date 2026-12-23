@@ -27,6 +27,7 @@ export function FacetFilter({ groups, selected, onToggle, onReset, open, onOpenC
         options: group.options.map((option) => ({
           key: option.value,
           label: option.label,
+          section: option.section,
           checked: selected[group.key]?.has(option.value) ?? false,
           count: option.count,
         })),

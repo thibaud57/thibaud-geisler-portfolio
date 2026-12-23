@@ -131,6 +131,14 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Assets lisibles et filtre par domaine (envoyé le 2026-12-22)** : système et maquette réalignés sur le code
+  (branche `fix/acces-cra-historique`).
+  - **Système** : `singleRow` sur `BadgeList` (badge tronqué sous `TruncateTooltip`), `section` sur une option
+    d'`OptionsPopover` et de `FacetFilter` (un bloc titré par rubrique), `caption` sur `AssetPreview` ; deux règles
+    ajoutées à `bundle.css`, bundle recompilé, 14 fichiers envoyés.
+  - **Maquette** : données d'assets à l'arborescence réelle, écran Assets, ligne « CRA » de l'expérience, glyphe
+    d'intérêt teinté, Jours avant TJM sur les phases, « Pré-remplir » dans le pied du CRA ; `_ds_src/` recompilé.
+
 - **Tâches par epic et expérience en une page (envoyé le 2026-12-22)** : maquette validée par le propriétaire avant
   le code, puis système et maquette réalignés sur lui (branche `fix/missions-finitions`).
   - **Système** (version 47) : `action` sur `TitledBlock`, section `{ block }` et badges sous le titre au téléphone sur

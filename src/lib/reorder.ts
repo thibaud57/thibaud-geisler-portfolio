@@ -11,6 +11,17 @@ export function computeReorderedIds(
   return computeIdsAtPosition(ids, draggedId, targetIndex + 1)
 }
 
+// Une partie de la liste réordonnée : ses éléments se replacent sur leurs propres rangs, les autres ne bougent pas.
+export function mergeSubsetOrder(
+  allIds: readonly string[],
+  subsetIds: readonly string[],
+): string[] {
+  const subset = new Set(subsetIds)
+  const slots = allIds.filter((id) => subset.has(id))
+  const moved = new Map(slots.map((id, index) => [id, subsetIds[index]]))
+  return allIds.map((id) => moved.get(id) ?? id)
+}
+
 export function sameIdSet(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false
   const setB = new Set(b)

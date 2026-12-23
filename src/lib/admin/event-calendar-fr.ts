@@ -6,7 +6,7 @@ export const EVENT_CALENDAR_FR = {
     previous: "Précédent",
     next: "Suivant",
     allDay: "Toute la journée",
-    more: (count: number) => `+${count} autres`,
+    more: (count: number) => `+${count} ${count > 1 ? "autres" : "autre"}`,
     selectView: "Choisir la vue",
     week: (weekNumber: number) => `S${weekNumber}`,
     goToDate: "Aller à la date",
