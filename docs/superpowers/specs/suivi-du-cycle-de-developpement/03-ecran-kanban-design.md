@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "ecran-kanban"
 goal: "Donner aux cartes de Dev leurs écrans : un board par statut où une carte se glisse, un journal de toutes les cartes, la fiche d'une carte et son formulaire."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -68,7 +68,7 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 - **Fiche** (`DetailDialog`), sous-titre « C-22 · Agent de veille », badges de statut et de type. Blocs : Priorité, Origine, Mise à jour ; Liens (Spec, Plan, Issue Sentry), absent sans lien ; Notes. Pied : « Modifier »
 - **Liens** : spec et plan sur GitHub, branche `develop`, où ils arrivent avant toute release. Issue Sentry : recherche de l'identifiant court dans l'organisation, sans API
 - **Formulaire** (`FormDialog`), champs de la maquette. Projet en `SingleSelectCombobox`, dépôt en second texte : projets non archivés, plus celui de la carte. Issu de la fiche, il la rouvre après l'enregistrement
-- **Glyphes** : priorité par la table des chantiers (mêmes valeurs, même sens). « En cours » prend celui de « En cours » d'un chantier au lieu de la clé à molette de la maquette, qui désigne déjà le type Dette
+- **Glyphes** : priorité par la table des chantiers (mêmes valeurs, même sens). « En cours » prend celui de « En cours » d'un chantier
 - **Accès** (`.claude/rules/nextjs/server-actions-security.md`) : `getCurrentUser()` dans chaque page et chaque action
 
 ## Acceptance criteria
