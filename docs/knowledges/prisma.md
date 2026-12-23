@@ -227,7 +227,7 @@ just db-restore dumps/portfolio_dev-<...>.dump
 
 ```bash
 # Ce que les recettes exécutent dans le conteneur
-pg_dump -U "$POSTGRES_USER" -d portfolio_dev -Fc --data-only --exclude-schema=auth
+pg_dump -U "$POSTGRES_USER" -d portfolio_dev -Fc --data-only --exclude-schema=auth --exclude-table=public._prisma_migrations
 pg_restore -U "$POSTGRES_USER" -d portfolio_dev --data-only --disable-triggers
 ```
 
@@ -236,7 +236,7 @@ pg_restore -U "$POSTGRES_USER" -d portfolio_dev --data-only --disable-triggers
 - `--data-only` des deux côtés : le schéma vient des migrations, jamais du dump, sans quoi une restauration réintroduirait un schéma périmé
 - `--disable-triggers` à la restauration : les contraintes de clé étrangère rejetteraient les lignes insérées avant leur parent, l'ordre du dump ne suivant pas le graphe des relations
 - `--exclude-schema=auth` : restaurer une session ou un compte OAuth d'une autre instance n'a aucun sens, le schéma `auth` se repeuple à la première connexion Google (compte, session), mais pas les clés d'API des agents, absentes du dump : elles se recréent depuis `/admin/cles-api`
-- Restaurer sur une base vidée par `just db-reset` : `--data-only` n'efface rien, restaurer par-dessus des données existantes viole les contraintes d'unicité
+- Restaurer sur une base vidée par `just db-reset` : `--data-only` n'efface rien, restaurer par-dessus des données existantes viole les contraintes d'unicité. `just db-restore` refuse une base qui porte des entreprises ou des projets, puis vide les tables que des migrations remplissent
 - `dumps/` est ignoré par git : un dump peut porter des données réelles
 
 ---

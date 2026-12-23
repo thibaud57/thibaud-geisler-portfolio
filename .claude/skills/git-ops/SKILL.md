@@ -56,7 +56,7 @@ hotfix/<slug> → main             (flux hotfix, bug critique prod)
 Seulement CI verte : `gh pr merge <n> --squash`, le commit prend le titre de la PR.
 
 - **PR de travail et hotfix** : ajouter `--delete-branch`
-- **Promotion `develop → main`** : jamais `--delete-branch` (`delete_branch_on_merge` est désactivé, GitHub supprimerait `develop`)
+- **Promotion `develop → main`** : jamais `--delete-branch` (`delete_branch_on_merge` est désactivé, GitHub supprimerait `develop`), toujours `--body "<PR promues>"` : sans lui, GitHub recopie en co-auteurs ceux de tout l'historique de `develop`
 - **Version forcée** : `gh pr merge <n> --squash --body "Release-As: X.Y.Z"`
 
 ### Revert d'un changement livré

@@ -21,7 +21,7 @@ Ta mission est d'exécuter des opérations Docker et Database selon la demande e
 - **`just db-reset`** : drop, recrée et migre, sans données (`db-seed` ou `db-restore` ensuite) ; `[confirm]` de Just demande confirmation
 - **`just db-seed`** : refuse une base qui porte déjà des projets
 - **`just db-dump`** : non destructif, écrit dans `dumps/`
-- **`just db-restore <fichier>`** : sur une base vidée par `db-reset` seulement, `pg_restore` empile sinon
+- **`just db-restore <fichier>`** : sur une base vidée par `db-reset`, refuse une base qui porte déjà des entreprises ou des projets
 - **`just db-studio`** : en background uniquement
 
 ## Règles
