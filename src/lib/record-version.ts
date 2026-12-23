@@ -1,3 +1,6 @@
+import type { EngagementJournal } from "@/generated/prisma/client"
+import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
+
 export interface StaleError {
   code: "stale"
 }
@@ -27,11 +30,21 @@ export function companyVersion(company: {
   ])
 }
 
-// Valeur fixe d'un formulaire ouvert sur un engagement sans journal : tant qu'il n'existe pas, rien n'a changé.
+type JournalContent = Pick<EngagementJournal, "updatedAt" | "exitRole" | "endMonth" | "details">
+
+const isBlankJournal = ({ exitRole, endMonth, details }: JournalContent): boolean =>
+  exitRole === null &&
+  endMonth === null &&
+  (details === null || details === ENGAGEMENT_DETAILS_TEMPLATE)
+
+// Valeur fixe d'un formulaire ouvert sur un engagement sans journal : tant que rien n'y est écrit, rien n'a changé.
 export const NO_JOURNAL_VERSION = new Date(0).toISOString()
 
-export function journalVersion(journal: { updatedAt: Date } | null): string {
-  return journal === null ? NO_JOURNAL_VERSION : recordVersion([journal.updatedAt])
+// Un journal vierge vaut un journal absent : la première note le crée au gabarit, à côté de la page ouverte, sans changer ce que ses champs montrent. Une version qui bougerait remonterait l'éditeur et refuserait l'enregistrement.
+export function journalVersion(journal: JournalContent | null): string {
+  return journal === null || isBlankJournal(journal)
+    ? NO_JOURNAL_VERSION
+    : recordVersion([journal.updatedAt])
 }
 
 interface PersonRoleRow {

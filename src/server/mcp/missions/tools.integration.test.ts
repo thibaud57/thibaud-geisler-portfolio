@@ -37,6 +37,8 @@ import {
   seedOpportunity,
   seedPerson,
   seedWorkstream,
+  seedWorkstreamEpic,
+  seedWorkstreamTask,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys } from "@/testing/upload"
@@ -524,66 +526,60 @@ describe("workstream items", () => {
 
   it("refuses done sent with another task field", async () => {
     const { workstreamId } = await seedWorkstreamOfMission()
-    const task = await prisma.workstreamTask.create({ data: { workstreamId, label: "Cadrer" } })
+    const taskId = await seedWorkstreamTask(workstreamId, { label: "Cadrer" })
 
     const result = await call("missions_update", {
       entity: "workstream-task",
-      id: task.id,
+      id: taskId,
       fields: { done: true, label: "Autre" },
     })
 
     expect(result.isError).toBe(true)
-    expect(await prisma.workstreamTask.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject(
-      { label: "Cadrer", doneOn: null },
-    )
+    expect(await prisma.workstreamTask.findUniqueOrThrow({ where: { id: taskId } })).toMatchObject({
+      label: "Cadrer",
+      doneOn: null,
+    })
   })
 
-  it("moves a deliverable to done with today's date", async () => {
+  it("creates an epic, files a task under it and shows both in the workstream", async () => {
     const { workstreamId } = await seedWorkstreamOfMission()
-    const created = await call("missions_create", {
-      entity: "workstream-deliverable",
-      data: { workstreamId, label: "Dossier d'architecture", reference: "DOC-1" },
+    const epic = await call("missions_create", {
+      entity: "workstream-epic",
+      data: { workstreamId, name: "Mesure" },
     })
-    const { id } = jsonOf(created) as { id: string }
+    const { id: epicId } = jsonOf(epic) as { id: string }
 
-    const result = await call("missions_update", {
-      entity: "workstream-deliverable",
-      id,
-      fields: { status: "FAIT" },
+    const task = await call("missions_create", {
+      entity: "workstream-task",
+      data: { workstreamId, label: "Jeu d'évaluation", epicId },
     })
+    const fetched = await call("missions_fetch", { entity: "workstream", id: workstreamId })
 
-    expect(result.isError).toBeFalsy()
-    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({ where: { id } })
-    expect(stored).toMatchObject({ status: "FAIT", reference: "DOC-1" })
-    expect(dateColumnIsoDay(stored.statusChangedOn)).toBe(zonedIsoDay(new Date()))
+    expect(task.isError).toBeFalsy()
+    expect(jsonOf(fetched)).toMatchObject({
+      epics: [{ id: epicId, name: "Mesure", taskProgress: { done: 0, total: 1 } }],
+      tasks: [{ label: "Jeu d'évaluation", epicId, epic: "Mesure", doneOn: null }],
+    })
   })
 
-  it("refuses to replace the location of a deliverable that holds a file", async () => {
-    const { workstreamId } = await seedWorkstreamOfMission()
-    const deliverable = await prisma.workstreamDeliverable.create({
-      data: {
-        workstreamId,
-        statusChangedOn: isoDayToDate("2027-01-04"),
-        label: "Spec",
-        fileKey: "freelance/missions/livrables/c.pdf",
-        fileName: "c.pdf",
-        size: 10,
-      },
+  it("names the way out of a taken epic name and of an epic of another workstream", async () => {
+    const { missionId, workstreamId } = await seedWorkstreamOfMission()
+    const other = await seedWorkstream(missionId, { title: "Migration" })
+    const epicId = await seedWorkstreamEpic(other, { name: "Mesure" })
+
+    const taken = await call("missions_create", {
+      entity: "workstream-epic",
+      data: { workstreamId: other, name: "Mesure" },
+    })
+    const elsewhere = await call("missions_create", {
+      entity: "workstream-task",
+      data: { workstreamId, label: "Indexer", epicId },
     })
 
-    const result = await call("missions_update", {
-      entity: "workstream-deliverable",
-      id: deliverable.id,
-      fields: { reference: "DOC-2" },
-    })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("missions_upload")
-    const stored = await prisma.workstreamDeliverable.findUniqueOrThrow({
-      where: { id: deliverable.id },
-    })
-    expect(stored).toMatchObject({ fileKey: "freelance/missions/livrables/c.pdf", reference: null })
-    expect(vi.mocked(adminR2.send)).not.toHaveBeenCalled()
+    expect([taken.isError, elsewhere.isError]).toEqual([true, true])
+    expect(textOf(taken)).toContain("missions_fetch")
+    expect(textOf(elsewhere)).toContain("workstream-epic")
+    expect(await prisma.workstreamTask.count()).toBe(0)
   })
 
   it("resolves then reopens an open point", async () => {
@@ -656,6 +652,7 @@ describe("workstream items", () => {
     await prisma.workstreamNote.create({
       data: { workstreamId, text: "Hors période", date: isoDayToDate("2027-04-10") },
     })
+    await seedWorkstreamTask(workstreamId, { label: "Indexer", doneOn: isoDayToDate("2027-03-11") })
 
     const inPeriod = await call("missions_query", {
       entity: "workstream",
@@ -668,7 +665,13 @@ describe("workstream items", () => {
 
     expect(jsonOf(inPeriod)).toMatchObject({
       total: 1,
-      rows: [{ workstreamId, notes: [{ date: "2027-03-10", text: "Dans la période" }] }],
+      rows: [
+        {
+          workstreamId,
+          notes: [{ date: "2027-03-10", text: "Dans la période" }],
+          tasks: [{ label: "Indexer", epic: null, doneOn: "2027-03-11" }],
+        },
+      ],
     })
     expect(withoutMission.isError).toBe(true)
   })
@@ -687,8 +690,8 @@ describe("missions_delete", () => {
       "phase",
       "activity-report",
       "workstream",
+      "workstream-epic",
       "workstream-task",
-      "workstream-deliverable",
       "workstream-open-point",
       "workstream-note",
     ])
@@ -696,22 +699,20 @@ describe("missions_delete", () => {
 
   it("deletes a task with its exact label and refuses another label", async () => {
     const { workstreamId } = await seedWorkstreamOfMission()
-    const task = await prisma.workstreamTask.create({
-      data: { workstreamId, label: "Cadrer le périmètre" },
-    })
+    const taskId = await seedWorkstreamTask(workstreamId, { label: "Cadrer le périmètre" })
 
-    const refused = await call("missions_delete", deleteArgs("workstream-task", task.id, "Cadrer"))
+    const refused = await call("missions_delete", deleteArgs("workstream-task", taskId, "Cadrer"))
     const countAfterRefusal = await prisma.workstreamTask.count()
     const deleted = await call(
       "missions_delete",
-      deleteArgs("workstream-task", task.id, "Cadrer le périmètre"),
+      deleteArgs("workstream-task", taskId, "Cadrer le périmètre"),
     )
 
     expect(refused.isError).toBe(true)
     expect(textOf(refused)).toContain("Cadrer le périmètre")
     expect(countAfterRefusal).toBe(1)
     expect(jsonOf(deleted)).toEqual({
-      deleted: { entity: "workstream-task", id: task.id, label: "Cadrer le périmètre" },
+      deleted: { entity: "workstream-task", id: taskId, label: "Cadrer le périmètre" },
       cascade: [],
     })
     expect(await prisma.workstreamTask.count()).toBe(0)
@@ -742,55 +743,16 @@ describe("missions_delete", () => {
     expect(await prisma.workstreamNote.count()).toBe(0)
   })
 
-  it("deletes a deliverable and its file after the commit", async () => {
+  it("deletes an epic and keeps its tasks", async () => {
     const { workstreamId } = await seedWorkstreamOfMission()
-    const deliverable = await prisma.workstreamDeliverable.create({
-      data: {
-        workstreamId,
-        statusChangedOn: isoDayToDate("2027-01-04"),
-        label: "Dossier d'architecture",
-        fileKey: "freelance/missions/livrables/a.pdf",
-        fileName: "a.pdf",
-        size: 10,
-      },
-    })
+    const epicId = await seedWorkstreamEpic(workstreamId, { name: "Mesure" })
+    await seedWorkstreamTask(workstreamId, { epicId, label: "Indexer" })
 
-    const result = await call(
-      "missions_delete",
-      deleteArgs("workstream-deliverable", deliverable.id, "Dossier d'architecture"),
-    )
-
-    expect(jsonOf(result)).toMatchObject({
-      cascade: [{ entity: "file", ids: ["freelance/missions/livrables/a.pdf"] }],
-    })
-    expect(await prisma.workstreamDeliverable.count()).toBe(0)
-    expect(deletedKeys()).toEqual(["freelance/missions/livrables/a.pdf"])
-  })
-
-  it("keeps the deletion and logs an orphan file when R2 refuses the delete", async () => {
-    const { workstreamId } = await seedWorkstreamOfMission()
-    const deliverable = await prisma.workstreamDeliverable.create({
-      data: {
-        workstreamId,
-        statusChangedOn: isoDayToDate("2027-01-04"),
-        label: "Spec",
-        fileKey: "freelance/missions/livrables/b.pdf",
-        fileName: "b.pdf",
-        size: 10,
-      },
-    })
-    vi.mocked(adminR2.send).mockRejectedValue(new Error("r2 down"))
-
-    const result = await call(
-      "missions_delete",
-      deleteArgs("workstream-deliverable", deliverable.id, "Spec"),
-    )
+    const result = await call("missions_delete", deleteArgs("workstream-epic", epicId, "Mesure"))
 
     expect(result.isError).toBeFalsy()
-    expect(await prisma.workstreamDeliverable.count()).toBe(0)
-    expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ event: "workstream_deliverable:orphan_file" }),
-    )
+    expect(await prisma.workstreamEpic.count()).toBe(0)
+    expect(await prisma.workstreamTask.findFirstOrThrow()).toMatchObject({ epicId: null })
   })
 
   it("refuses a phase that has reports", async () => {
@@ -845,7 +807,7 @@ describe("missions_delete", () => {
 
   it("refuses a workstream that has items and deletes an empty one with its links", async () => {
     const { missionId, workstreamId } = await seedWorkstreamOfMission()
-    await prisma.workstreamTask.create({ data: { workstreamId, label: "Cadrer" } })
+    await seedWorkstreamTask(workstreamId, { label: "Cadrer" })
     const empty = await seedWorkstream(missionId, { title: "Vide" })
     const other = await seedWorkstream(missionId, { title: "Autre" })
     const pair = empty < other ? { aId: empty, bId: other } : { aId: other, bId: empty }

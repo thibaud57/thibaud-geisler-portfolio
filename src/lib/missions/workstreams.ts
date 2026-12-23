@@ -1,6 +1,5 @@
 import {
   Blocks,
-  Circle,
   CircleAlert,
   CircleCheck,
   CircleDashed,
@@ -21,7 +20,6 @@ import {
 } from "lucide-react"
 
 import type {
-  DeliverableStatus,
   WorkstreamPriority,
   WorkstreamStatus,
   WorkstreamType,
@@ -57,13 +55,6 @@ export const WORKSTREAM_TYPE_LABELS: Record<WorkstreamType, string> = {
   INFRA: "Infra",
 }
 
-export const DELIVERABLE_STATUS_LABELS: Record<DeliverableStatus, string> = {
-  PREVU: "Prévu",
-  EN_COURS: "En cours",
-  EN_PAUSE: "En pause",
-  FAIT: "Fait",
-}
-
 // Un même mot pour la colonne, la vue détail et le formulaire.
 export const WORKSTREAM_FIELD_LABELS = {
   title: "Titre",
@@ -74,11 +65,12 @@ export const WORKSTREAM_FIELD_LABELS = {
   takenOn: "Prise en charge",
   details: "Détails",
   tasks: "Tâches",
-  deliverables: "Livrables",
   openPoints: "Points ouverts",
   notes: "Notes",
   links: "Chantiers liés",
 } as const
+
+export const NO_EPIC_LABEL = "Sans epic"
 
 // Le formulaire précise l'unité que la colonne et la vue détail portent dans leurs valeurs (« 8 j »).
 export const WORKSTREAM_ESTIMATE_FORM_LABEL = `${WORKSTREAM_FIELD_LABELS.estimatedDays} (j)`
@@ -111,21 +103,10 @@ export const WORKSTREAM_TYPE_ICONS: Record<WorkstreamType, IconComponent | null>
   INFRA: Server,
 }
 
-export const DELIVERABLE_STATUS_ICONS: Record<DeliverableStatus, IconComponent | null> =
-  tintedIcons({
-    PREVU: [Circle, "muted"],
-    EN_COURS: [CircleDashed, "info"],
-    EN_PAUSE: [CirclePause, "warning"],
-    FAIT: [CircleCheck, "success"],
-  })
-
 export const OPEN_POINT_ICON = CircleAlert
 
-// Titres seuls, deux lignes vides entre eux : le propriétaire remplit le corps depuis l'éditeur.
+// Titre seul : le propriétaire remplit le corps depuis l'éditeur.
 export const WORKSTREAM_DETAILS_TEMPLATE = `# 🎯 Contexte
-
-
-# 🔗 Ressources
 `
 
 const PRIORITY_RANK: Record<WorkstreamPriority, number> = { HAUTE: 0, MOYENNE: 1, BASSE: 2 }
@@ -147,26 +128,14 @@ export function taskProgress(tasks: readonly { doneOn: Date | null }[]): {
   return { done: tasks.filter((task) => task.doneOn !== null).length, total: tasks.length }
 }
 
-// Un livrable en pause reprend, un livrable fait reste fait : le cycle n'a pas de retour.
-const NEXT_DELIVERABLE_STATUS: Record<DeliverableStatus, DeliverableStatus> = {
-  PREVU: "EN_COURS",
-  EN_COURS: "FAIT",
-  FAIT: "FAIT",
-  EN_PAUSE: "EN_COURS",
-}
-
-export function nextDeliverableStatus(status: DeliverableStatus): DeliverableStatus {
-  return NEXT_DELIVERABLE_STATUS[status]
-}
-
 export interface WorkstreamPeriodItems {
   readonly workstreamId: WorkstreamId
   readonly title: string
   readonly notes: readonly { readonly date: Date; readonly text: string }[]
-  readonly deliverables: readonly {
+  readonly tasks: readonly {
     readonly label: string
-    readonly status: DeliverableStatus
-    readonly statusChangedOn: Date
+    readonly epic: string | null
+    readonly doneOn: Date
   }[]
   readonly openPoints: readonly {
     readonly text: string
@@ -194,23 +163,13 @@ export function openPointsInPeriod<T extends { openedOn: Date; resolvedOn: Date 
   )
 }
 
-// « Avancé » = passé En cours ou Fait : un statut changé vers En pause ou Prévu n'est pas une avancée.
-export function deliverablesAdvancedInPeriod<
-  T extends { status: DeliverableStatus; statusChangedOn: Date },
->(items: readonly T[], period: PhasePeriod): T[] {
-  return items.filter(
-    (item) =>
-      (item.status === "EN_COURS" || item.status === "FAIT") &&
-      dayInPeriod(item.statusChangedOn, period),
+export function tasksDoneInPeriod<T extends { doneOn: Date | null }>(
+  tasks: readonly T[],
+  period: PhasePeriod,
+): (T & { doneOn: Date })[] {
+  return tasks.flatMap((task) =>
+    task.doneOn !== null && dayInPeriod(task.doneOn, period)
+      ? [{ ...task, doneOn: task.doneOn }]
+      : [],
   )
-}
-
-// Sans groupe d'abord, puis les groupes dans l'ordre de première apparition.
-export function groupItems<T extends { group: string | null }>(
-  items: readonly T[],
-): { group: string | null; items: T[] }[] {
-  const groups = [...new Set(items.map((item) => item.group))].toSorted(
-    (a, b) => Number(a !== null) - Number(b !== null),
-  )
-  return groups.map((group) => ({ group, items: items.filter((item) => item.group === group) }))
 }

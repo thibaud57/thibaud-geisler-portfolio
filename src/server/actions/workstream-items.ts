@@ -9,25 +9,23 @@ import { zonedToday } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import {
-  workstreamDeliverableIdSchema,
+  workstreamEpicIdSchema,
   workstreamIdSchema,
   workstreamNoteIdSchema,
   workstreamOpenPointIdSchema,
   workstreamTaskIdSchema,
-  type WorkstreamDeliverableId,
+  type WorkstreamEpicId,
   type WorkstreamNoteId,
   type WorkstreamOpenPointId,
   type WorkstreamTaskId,
 } from "@/lib/ids"
 import {
-  deliverableInputSchema,
-  deliverableUpdateSchema,
+  epicInputSchema,
   openPointInputSchema,
   openPointUpdateSchema,
   taskDoneSchema,
   taskInputSchema,
-  type DeliverableInput,
-  type DeliverableUpdateInput,
+  type EpicInput,
   type NoteInput,
   type OpenPointInput,
   type OpenPointUpdateInput,
@@ -35,11 +33,11 @@ import {
 } from "@/lib/schemas/workstream-items"
 import { optionalStringField, stringField } from "@/lib/server-utils"
 import {
-  addDeliverable,
-  advanceDeliverable,
-  deleteDeliverable,
-  updateDeliverable,
-} from "@/server/missions/workstream-deliverables"
+  addEpic,
+  deleteEpic,
+  renameEpic,
+  type WorkstreamEpicError,
+} from "@/server/missions/workstream-epics"
 import { addNote, deleteNote, updateNote } from "@/server/missions/workstream-notes"
 import {
   addOpenPoint,
@@ -49,7 +47,13 @@ import {
   updateOpenPoint,
   type OpenPointError,
 } from "@/server/missions/workstream-open-points"
-import { addTask, deleteTask, setTaskDone, updateTask } from "@/server/missions/workstream-tasks"
+import {
+  addTask,
+  deleteTask,
+  setTaskDone,
+  updateTask,
+  type WorkstreamTaskError,
+} from "@/server/missions/workstream-tasks"
 import type { WorkstreamItemError } from "@/server/missions/workstream-writes"
 import type { DomainResult, NotFound } from "@/server/result"
 
@@ -69,10 +73,8 @@ import {
   saveEntity,
 } from "./_support/shared"
 import type {
-  DeliverableChangeState,
-  DeliverableFormFields,
-  DeliverableFormMessage,
-  DeliverableFormState,
+  EpicFormMessage,
+  EpicFormState,
   OpenPointChangeState,
   OpenPointFormMessage,
   OpenPointFormState,
@@ -100,24 +102,25 @@ function itemMessage<TNotFound extends string>(
 function collectTaskValues(formData: FormData): TaskFormState["values"] {
   return {
     label: stringField(formData, "label"),
-    group: stringField(formData, "group"),
-    ticketRef: stringField(formData, "ticketRef"),
-    ticketUrl: stringField(formData, "ticketUrl"),
+    epicId: stringField(formData, "epicId"),
   }
 }
 
 const taskFailure = domainFailure<TaskInput, TaskFormMessage>
 
+const taskMessage = (error: WorkstreamTaskError): TaskFormMessage =>
+  error.code === "epic_not_found" ? error.code : itemMessage(error, "task_not_found")
+
 function saveTask<TValue>(
   actionName: string,
   events: ActionEvents,
   formData: FormData,
-  persist: (data: TaskInput) => Promise<DomainResult<TValue, WorkstreamItemError>>,
+  persist: (data: TaskInput) => Promise<DomainResult<TValue, WorkstreamTaskError>>,
   successLogFields: (written: TValue) => Record<string, unknown>,
 ): Promise<TaskFormState> {
   const values = collectTaskValues(formData)
 
-  return saveEntity<TaskInput, TaskFormState, TValue, WorkstreamItemError>({
+  return saveEntity<TaskInput, TaskFormState, TValue, WorkstreamTaskError>({
     actionName,
     events,
     schema: taskInputSchema,
@@ -126,7 +129,7 @@ function saveTask<TValue>(
     successLogFields: (_data, written) => successLogFields(written),
     invalidateCaches: invalidateMissionCaches,
     onDomainError: (error): DomainFailure<TaskFormState> =>
-      taskFailure(values, {}, itemMessage(error, "task_not_found"), true),
+      taskFailure(values, {}, taskMessage(error), true),
     ...formStateHandlers(values),
   })
 }
@@ -219,156 +222,108 @@ export async function deleteTaskAction(id: string): Promise<DeleteState> {
   })
 }
 
-function collectDeliverableValues(formData: FormData): DeliverableFormState["values"] {
-  return {
-    label: stringField(formData, "label"),
-    group: stringField(formData, "group"),
-    status: optionalStringField(formData, "status"),
-    location: optionalStringField(formData, "location"),
-    url: stringField(formData, "url"),
-    reference: stringField(formData, "reference"),
+const collectEpicValues = (formData: FormData): EpicFormState["values"] => ({
+  name: stringField(formData, "name"),
+})
+
+const epicFailure = domainFailure<EpicInput, EpicFormMessage>
+
+function mapEpicError(
+  error: WorkstreamEpicError,
+  values: EpicFormState["values"],
+): DomainFailure<EpicFormState> {
+  if (error.code === "name_taken") {
+    return epicFailure(values, { name: ["Un epic de ce chantier porte déjà ce nom"] }, null)
   }
+  return epicFailure(values, {}, itemMessage(error, "epic_not_found"), true)
 }
 
-// Un formulaire de modification sans genre d'emplacement laisse l'emplacement en place, fichier compris.
-function collectDeliverableInput(formData: FormData, defaultKind: "none" | undefined): unknown {
-  const kind = optionalStringField(formData, "location") ?? defaultKind
-  return {
-    label: stringField(formData, "label"),
-    group: stringField(formData, "group"),
-    status: optionalStringField(formData, "status"),
-    location:
-      kind === undefined
-        ? undefined
-        : {
-            kind,
-            url: stringField(formData, "url"),
-            reference: stringField(formData, "reference"),
-          },
-  }
-}
-
-const deliverableFailure = domainFailure<DeliverableFormFields, DeliverableFormMessage>
-
-function mapDeliverableError(
-  error: WorkstreamItemError,
-  values: DeliverableFormState["values"],
-): DomainFailure<DeliverableFormState> {
-  return deliverableFailure(values, {}, itemMessage(error, "deliverable_not_found"), true)
-}
-
-export async function addDeliverableAction(
-  rawWorkstreamId: string,
-  _prevState: DeliverableFormState,
+function saveEpic<TValue>(
+  actionName: string,
+  events: ActionEvents,
   formData: FormData,
-): Promise<DeliverableFormState> {
+  persist: (data: EpicInput) => Promise<DomainResult<TValue, WorkstreamEpicError>>,
+  savedId: (written: TValue) => WorkstreamEpicId,
+  logContext: Record<string, unknown> = {},
+): Promise<EpicFormState> {
+  const values = collectEpicValues(formData)
+
+  return saveEntity<EpicInput, EpicFormState, TValue, WorkstreamEpicError>({
+    actionName,
+    events,
+    schema: epicInputSchema,
+    input: values,
+    persist,
+    successLogFields: (_data, written) => ({ id: savedId(written), ...logContext }),
+    invalidateCaches: invalidateMissionCaches,
+    onDomainError: (error) => mapEpicError(error, values),
+    ...formStateHandlers(values),
+    onSuccess: (written) => ({ ok: true, errors: {}, message: null, savedId: savedId(written) }),
+  })
+}
+
+export async function addEpicAction(
+  rawWorkstreamId: string,
+  _prevState: EpicFormState,
+  formData: FormData,
+): Promise<EpicFormState> {
   await getCurrentUser()
 
-  const values = collectDeliverableValues(formData)
   const parsedId = parseIdOrNotFound(
     workstreamIdSchema,
     rawWorkstreamId,
-    () => deliverableFailure(values, {}, "workstream_not_found", true),
+    () => epicFailure(collectEpicValues(formData), {}, "workstream_not_found", true),
     invalidateMissionCaches,
   )
   if (!parsedId.ok) return parsedId.state
   const workstreamId = parsedId.id
 
-  return saveEntity<
-    DeliverableInput,
-    DeliverableFormState,
-    { id: WorkstreamDeliverableId },
-    WorkstreamItemError
-  >({
-    actionName: "addDeliverable",
-    events: {
-      success: "workstream_deliverable:created",
-      failure: "workstream_deliverable:create_failed",
-    },
-    schema: deliverableInputSchema,
-    input: collectDeliverableInput(formData, "none"),
-    persist: (data) => addDeliverable(workstreamId, data, zonedToday(new Date())),
-    successLogFields: (_data, deliverable) => ({ id: deliverable.id, workstreamId }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: (error) => mapDeliverableError(error, values),
-    ...formStateHandlers<DeliverableFormFields>(values),
-  })
+  return saveEpic(
+    "addEpic",
+    { success: "workstream_epic:created", failure: "workstream_epic:create_failed" },
+    formData,
+    (data) => addEpic(workstreamId, data),
+    (written: { id: WorkstreamEpicId }) => written.id,
+    { workstreamId },
+  )
 }
 
-export async function updateDeliverableAction(
+export async function renameEpicAction(
   id: string,
-  _prevState: DeliverableFormState,
+  _prevState: EpicFormState,
   formData: FormData,
-): Promise<DeliverableFormState> {
-  await getCurrentUser()
-
-  const values = collectDeliverableValues(formData)
-  const parsedId = parseIdOrNotFound(
-    workstreamDeliverableIdSchema,
-    id,
-    () => deliverableFailure(values, {}, "deliverable_not_found", true),
-    invalidateMissionCaches,
-  )
-  if (!parsedId.ok) return parsedId.state
-  const deliverableId = parsedId.id
-
-  return saveEntity<DeliverableUpdateInput, DeliverableFormState, true, WorkstreamItemError>({
-    actionName: "updateDeliverable",
-    events: {
-      success: "workstream_deliverable:updated",
-      failure: "workstream_deliverable:update_failed",
-    },
-    schema: deliverableUpdateSchema,
-    input: collectDeliverableInput(formData, undefined),
-    persist: (data) => updateDeliverable(deliverableId, data, zonedToday(new Date())),
-    successLogFields: () => ({ id: deliverableId }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: (error) => mapDeliverableError(error, values),
-    ...formStateHandlers<DeliverableFormFields>(values),
-  })
-}
-
-export async function advanceDeliverableAction(id: string): Promise<DeliverableChangeState> {
+): Promise<EpicFormState> {
   await getCurrentUser()
 
   const parsedId = parseIdOrNotFound(
-    workstreamDeliverableIdSchema,
+    workstreamEpicIdSchema,
     id,
-    () => changeFailure("deliverable_not_found", true),
+    () => epicFailure(collectEpicValues(formData), {}, "epic_not_found", true),
     invalidateMissionCaches,
   )
   if (!parsedId.ok) return parsedId.state
-  const deliverableId = parsedId.id
+  const epicId = parsedId.id
 
-  return changeEntity({
-    actionName: "advanceDeliverable",
-    events: {
-      success: "workstream_deliverable:advanced",
-      failure: "workstream_deliverable:advance_failed",
-    },
-    schema: NO_INPUT,
-    input: {},
-    persist: () => advanceDeliverable(deliverableId, zonedToday(new Date())),
-    successLogFields: (_data, advanced) => ({ id: deliverableId, status: advanced.status }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: () => changeFailure("deliverable_not_found", true),
-  })
+  return saveEpic(
+    "renameEpic",
+    { success: "workstream_epic:renamed", failure: "workstream_epic:rename_failed" },
+    formData,
+    (data) => renameEpic(epicId, data),
+    () => epicId,
+  )
 }
 
-export async function deleteDeliverableAction(id: string): Promise<DeleteState> {
+export async function deleteEpicAction(id: string): Promise<DeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<DeleteState, WorkstreamDeliverableId, NotFound>({
+  return deleteEntity<DeleteState, WorkstreamEpicId, NotFound>({
     ...deleteResult(invalidateMissionCaches),
-    actionName: "deleteDeliverable",
-    events: {
-      success: "workstream_deliverable:deleted",
-      failure: "workstream_deliverable:delete_failed",
-    },
+    actionName: "deleteEpic",
+    events: { success: "workstream_epic:deleted", failure: "workstream_epic:delete_failed" },
     rawId: id,
-    idSchema: workstreamDeliverableIdSchema,
+    idSchema: workstreamEpicIdSchema,
     successLogFields: (itemId) => ({ id: itemId }),
-    run: deleteDeliverable,
+    run: deleteEpic,
   })
 }
 

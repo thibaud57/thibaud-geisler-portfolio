@@ -8,12 +8,13 @@ import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { opportunityIdSchema, workstreamIdSchema, type WorkstreamId } from "@/lib/ids"
 import {
-  workstreamInputSchema,
+  workstreamFormSchema,
   workstreamStatusChangeSchema,
+  type WorkstreamFormInput,
   type WorkstreamInput,
 } from "@/lib/schemas/workstream"
 import { optionalStringField, stringField, stringValues } from "@/lib/server-utils"
-import { linkWorkstreams, unlinkWorkstreams } from "@/server/missions/workstream-links"
+import type { LinkChanges } from "@/server/missions/workstream-links"
 import {
   createWorkstream,
   deleteWorkstream,
@@ -21,7 +22,7 @@ import {
   updateWorkstream,
   type WorkstreamWriteError,
 } from "@/server/missions/workstreams"
-import { ok, type DomainResult, type NotFound } from "@/server/result"
+import type { DomainResult, NotFound } from "@/server/result"
 
 import { invalidateMissionCaches } from "./_support/mission-caches"
 import { withFormVersion } from "./_support/record-version"
@@ -34,14 +35,12 @@ import {
   domainFailure,
   type DomainFailure,
   formStateHandlers,
-  NO_INPUT,
   parseIdOrNotFound,
   saveEntity,
 } from "./_support/shared"
 import type {
   WorkstreamFormMessage,
   WorkstreamFormState,
-  WorkstreamLinkState,
   WorkstreamStatusState,
 } from "./workstreams.types"
 
@@ -55,10 +54,26 @@ function collectValues(formData: FormData): WorkstreamFormState["values"] {
     estimatedDays: stringField(formData, "estimatedDays"),
     takenOn: stringField(formData, "takenOn"),
     details: stringField(formData, "details"),
+    links: stringValues(formData, "links"),
+    knownLinks: stringValues(formData, "knownLinks"),
   }
 }
 
-const failure = domainFailure<WorkstreamInput, WorkstreamFormMessage>
+// Ce que le formulaire a changé, pas l'ensemble des liens : celui qu'un agent a posé entre-temps reste.
+function splitLinks({ links, knownLinks, ...input }: WorkstreamFormInput): {
+  input: WorkstreamInput
+  links: LinkChanges
+} {
+  return {
+    input,
+    links: {
+      added: links.filter((id) => !knownLinks.includes(id)),
+      removed: knownLinks.filter((id) => !links.includes(id)),
+    },
+  }
+}
+
+const failure = domainFailure<WorkstreamFormInput, WorkstreamFormMessage>
 
 type MissingTarget = "opportunity_not_found" | "workstream_not_found"
 
@@ -86,21 +101,21 @@ function saveWorkstream(
   formData: FormData,
   notFound: MissingTarget,
   persist: (
-    data: WorkstreamInput,
+    data: WorkstreamFormInput,
   ) => Promise<DomainResult<{ id: WorkstreamId }, WorkstreamWriteError>>,
   successLogFields: (written: { id: WorkstreamId }) => Record<string, unknown>,
 ): Promise<WorkstreamFormState> {
   const values = collectValues(formData)
 
   return saveEntity<
-    WorkstreamInput,
+    WorkstreamFormInput,
     WorkstreamFormState,
     { id: WorkstreamId },
     WorkstreamWriteError
   >({
     actionName,
     events,
-    schema: workstreamInputSchema,
+    schema: workstreamFormSchema,
     input: values,
     persist,
     successLogFields: (_data, written) => successLogFields(written),
@@ -131,7 +146,10 @@ export async function createWorkstreamAction(
     { success: "workstream:created", failure: "workstream:create_failed" },
     formData,
     "opportunity_not_found",
-    (data) => createWorkstream(opportunityId, data, zonedToday(new Date())),
+    (data) => {
+      const { input, links } = splitLinks(data)
+      return createWorkstream(opportunityId, input, zonedToday(new Date()), links)
+    },
     (written) => ({ id: written.id, opportunityId }),
   )
 }
@@ -157,9 +175,10 @@ export async function updateWorkstreamAction(
     { success: "workstream:updated", failure: "workstream:update_failed" },
     formData,
     "workstream_not_found",
-    withFormVersion(formData, (data: WorkstreamInput, version) =>
-      updateWorkstream(workstreamId, data, version),
-    ),
+    withFormVersion(formData, (data: WorkstreamFormInput, version) => {
+      const { input, links } = splitLinks(data)
+      return updateWorkstream(workstreamId, input, version, links)
+    }),
     (written) => ({ id: written.id }),
   )
 }
@@ -202,61 +221,5 @@ export async function deleteWorkstreamAction(id: string): Promise<DeleteState> {
     idSchema: workstreamIdSchema,
     successLogFields: (workstreamId) => ({ id: workstreamId }),
     run: deleteWorkstream,
-  })
-}
-
-export async function linkWorkstreamsAction(
-  rawA: string,
-  rawB: string,
-): Promise<WorkstreamLinkState> {
-  await getCurrentUser()
-
-  const notFound = () => changeFailure("workstream_not_found", true)
-  const a = parseIdOrNotFound(workstreamIdSchema, rawA, notFound, invalidateMissionCaches)
-  if (!a.ok) return a.state
-  const b = parseIdOrNotFound(workstreamIdSchema, rawB, notFound, invalidateMissionCaches)
-  if (!b.ok) return b.state
-
-  return changeEntity({
-    actionName: "linkWorkstreams",
-    events: { success: "workstream_link:created", failure: "workstream_link:create_failed" },
-    schema: NO_INPUT,
-    input: {},
-    persist: () => linkWorkstreams(a.id, b.id),
-    successLogFields: () => ({ aId: a.id, bId: b.id }),
-    invalidateCaches: invalidateMissionCaches,
-    onDomainError: (error) => {
-      switch (error.code) {
-        case "not_found":
-          return changeFailure("workstream_not_found", true)
-        case "self_link":
-        case "link_other_mission":
-        case "already_linked":
-          return changeFailure(error.code)
-        default:
-          return assertNever(error)
-      }
-    },
-  })
-}
-
-export async function unlinkWorkstreamsAction(rawA: string, rawB: string): Promise<DeleteState> {
-  await getCurrentUser()
-
-  const a = workstreamIdSchema.safeParse(rawA)
-  const b = workstreamIdSchema.safeParse(rawB)
-
-  return deleteEntity<DeleteState>({
-    actionName: "unlinkWorkstreams",
-    events: { success: "workstream_link:removed", failure: "workstream_link:remove_failed" },
-    successLogFields: {
-      aId: a.success ? a.data : null,
-      bId: b.success ? b.data : null,
-    },
-    // `deleteMany` ne lève jamais de P2025 : l'état est toujours « absent ».
-    exists: () => Promise.resolve(false),
-    destroy: () =>
-      a.success && b.success ? unlinkWorkstreams(a.data, b.data) : Promise.resolve(ok(true)),
-    ...deleteResult(invalidateMissionCaches),
   })
 }

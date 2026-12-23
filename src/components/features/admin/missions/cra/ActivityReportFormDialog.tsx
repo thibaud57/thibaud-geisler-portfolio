@@ -12,7 +12,6 @@ import { OptionalDateField } from "@/components/features/admin/form/OptionalDate
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { MonthField } from "@/components/features/admin/opportunities/MonthField"
-import { Button } from "@/components/ui/button"
 import { FormField } from "@/components/ui/form-field"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
@@ -156,6 +155,15 @@ function ActivityReportForm({
       }
       pending={pending}
       onSubmit={handleSubmit}
+      actions={[
+        {
+          key: "prefill",
+          label: "Pré-remplir",
+          icon: WandSparkles,
+          disabled: !monthDate,
+          onClick: prefillFromWorkstreams,
+        },
+      ]}
     >
       <RecordVersionField record={report} />
 
@@ -225,18 +233,6 @@ function ActivityReportForm({
           editorKey={editorKey}
           errors={state.errors.content}
         />
-        <div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!monthDate}
-            onClick={prefillFromWorkstreams}
-          >
-            <WandSparkles aria-hidden data-icon="inline-start" />
-            Pré-remplir depuis les chantiers
-          </Button>
-        </div>
       </div>
     </FormDialogForm>
   )

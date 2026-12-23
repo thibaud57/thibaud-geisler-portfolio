@@ -19,12 +19,18 @@ export interface PanelOption {
   checked: boolean
   // Compteur facetté d'une valeur de filtre ; une colonne masquable n'en a pas.
   count?: number
+  section?: string
 }
 
 export interface PanelGroup {
   key: string
   title: string
   options: readonly PanelOption[]
+}
+
+function blocksOf(group: PanelGroup) {
+  const bySection = Map.groupBy(group.options, (option) => option.section ?? group.title)
+  return [...bySection].map(([title, options]) => ({ groupKey: group.key, title, options }))
 }
 
 interface Props {
@@ -48,7 +54,7 @@ export function OptionsPopover({
   open,
   onOpenChange,
 }: Props) {
-  const visibleGroups = groups.filter((group) => group.options.length > 0)
+  const blocks = groups.flatMap(blocksOf)
   const count = groups.reduce(
     (sum, group) => sum + group.options.filter((option) => option.checked).length,
     0,
@@ -76,18 +82,18 @@ export function OptionsPopover({
         align="end"
         className="max-h-(--radix-popover-content-available-height) w-max max-w-[calc(100vw-2rem)] min-w-72 overflow-y-auto"
       >
-        {visibleGroups.map((group, index) => (
-          <Fragment key={group.key}>
+        {blocks.map((block, index) => (
+          <Fragment key={`${block.groupKey}:${block.title}`}>
             {index > 0 ? <Separator /> : null}
             {/* Écarts resserrés par rapport à la vue détail : une ligne d'option est un bloc de
                 32px qui centre un texte de 20px, elle apporte déjà 6px de vide de chaque côté. */}
             <TitledBlock
-              title={group.title}
-              count={group.options.length}
+              title={block.title}
+              count={block.options.length}
               className="gap-1.5"
               gridClassName="gap-x-3 gap-y-0.5"
             >
-              {group.options.map((option) => (
+              {block.options.map((option) => (
                 <label
                   key={option.key}
                   className="-mx-2 flex h-8 items-center gap-2 rounded-sm px-2 text-sm hover:bg-accent hover:text-accent-foreground"
@@ -95,7 +101,7 @@ export function OptionsPopover({
                   <Checkbox
                     checked={option.checked}
                     onCheckedChange={() => {
-                      onToggle(group.key, option.key)
+                      onToggle(block.groupKey, option.key)
                     }}
                   />
                   <span className="min-w-0 truncate">{option.label}</span>

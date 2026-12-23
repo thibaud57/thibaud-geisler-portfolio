@@ -1,8 +1,9 @@
 // Parcours du journal privé des expériences : l'Historique liste les opportunités acceptées (ordre, « via », journal « — » tant
-// qu'il est à écrire), la fiche d'une expérience s'écrit par son formulaire (gabarit prérempli, rôle de sortie, bilan), reçoit
-// des notes ajoutées, modifiées et supprimées par leur ligne, la suppression de l'opportunité est refusée tant qu'un journal
-// existe, puis le journal part avec ses notes. Un agent écrit un journal par le serveur MCP du CRM (section du bilan, note) :
-// un journal rempli lui est refusé à la suppression, un journal vide non. Tout porte le préfixe du passage.
+// qu'il est à écrire), la page d'une expérience s'écrit en direct (gabarit prérempli, rôle de sortie, bilan) et garde la saisie
+// quand sa première note crée le journal, ses notes se modifient et se suppriment par leur ligne, la suppression de l'opportunité
+// est refusée tant qu'un journal existe, puis le journal part de la liste avec ses notes. Un agent écrit un journal par le
+// serveur MCP du CRM (section du bilan, note) : un journal rempli lui est refusé à la suppression, un journal vide non. Tout
+// porte le préfixe du passage.
 
 import {
   apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, flat, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf,
@@ -61,6 +62,8 @@ async function openHistory() {
 
 const openPage = (opportunityId) => screens.openForm(`/admin/historique/${opportunityId}`)
 
+const editor = () => page.locator("main form .ProseMirror").filter({ visible: true })
+
 const confirmDelete = () => page.getByRole("alertdialog").getByRole("button", { name: "Supprimer", exact: true }).click()
 
 async function addNote(text) {
@@ -95,11 +98,11 @@ await play(
                  ('${ids.globex}', '${prefix}-globex', '${names.globex}', '{ESN_RECRUTEMENT}', '{}', now()),
                  ('${ids.initech}', '${prefix}-initech', '${names.initech}', '{CLIENT_FINAL}', '{}', now()),
                  ('${ids.umbrella}', '${prefix}-umbrella', '${names.umbrella}', '{CLIENT_FINAL}', '{}', now());
-        INSERT INTO freelance."Opportunity" (id, title, status, contract, "startMonth", "clientId", "intermediaryId", "updatedAt")
-          VALUES ('${ids.cdi}', '${names.cdi}', 'ACCEPTEE', 'CDI', '2022-04-01', '${ids.acme}', '${ids.globex}', now()),
-                 ('${ids.alternance}', '${names.alternance}', 'ACCEPTEE', 'ALTERNANCE', '2020-10-01', '${ids.initech}', null, now()),
-                 ('${ids.stage}', '${names.stage}', 'ACCEPTEE', 'STAGE', '2019-06-01', '${ids.umbrella}', null, now()),
-                 ('${ids.refused}', '${names.refused}', 'REFUSEE', 'CDI', '2023-01-01', '${ids.umbrella}', null, now());
+        INSERT INTO freelance."Opportunity" (id, title, status, contract, "startMonth", zone, "clientId", "intermediaryId", "updatedAt")
+          VALUES ('${ids.cdi}', '${names.cdi}', 'ACCEPTEE', 'CDI', '2022-04-01', 'LUXEMBOURG', '${ids.acme}', '${ids.globex}', now()),
+                 ('${ids.alternance}', '${names.alternance}', 'ACCEPTEE', 'ALTERNANCE', '2020-10-01', null, '${ids.initech}', null, now()),
+                 ('${ids.stage}', '${names.stage}', 'ACCEPTEE', 'STAGE', '2019-06-01', null, '${ids.umbrella}', null, now()),
+                 ('${ids.refused}', '${names.refused}', 'REFUSEE', 'CDI', '2023-01-01', null, '${ids.umbrella}', null, now());
       `)
       const seeded = one(`select count(*) from freelance."Opportunity" where id like '${prefix}-%'`)
       report.check(seeded === "4", "trois opportunités acceptées (CDI via une ESN, alternance, stage) et une refusée semées", names.cdi)
@@ -124,48 +127,44 @@ await play(
       const trash = await historyRow(names.acme).getByRole("button", { name: `Supprimer le journal de ${names.acme}` }).isDisabled()
       report.check(trash, "la corbeille du journal est désactivée tant que le journal n'existe pas")
     }],
-    ["fiche d'une expérience", async (report) => {
+    ["page d'une expérience", async (report) => {
       await historyRow(names.acme).locator("td").first().click()
       await page.waitForURL(`${BASE}/admin/historique/${ids.cdi}`)
       const title = flat(await page.locator("main h1:visible").first().innerText())
+      await editor().waitFor()
       const main = flat(await page.locator("main").innerText())
-      report.check(title === names.acme && main.includes(`via ${names.globex}`), "le clic d'une ligne ouvre la page de la fiche : h1 au nom de l'entreprise, badge « via »", title)
-      report.check(main.includes("Aucun bilan pour l'instant."), "sans bilan, la carte Journal montre « Aucun bilan pour l'instant. »")
-      report.check(!/Phases|Chantiers/.test(main), "une expérience sans suivi de mission ne montre ni phases ni chantiers")
-      const disabled = await page.getByRole("button", { name: "Supprimer le journal", exact: true }).isDisabled()
-      report.check(disabled, "le bouton « Supprimer le journal » est désactivé")
+      report.check(title === names.acme && main.includes(`via ${names.globex}`), "le clic d'une ligne ouvre la page de l'expérience : h1 au nom de l'entreprise, badge « via »", title)
+      report.check(main.includes("Rôle et équipe") && main.includes("Pitch"), "sans journal, l'éditeur s'ouvre sur le gabarit du bilan")
+      report.check(/Localité\s*Luxembourg/i.test(main), "la localité de l'opportunité se lit parmi les faits")
+      report.check(await page.getByRole("textbox", { name: "Rôle de sortie", exact: true }).count() === 1 && main.includes("Mois de fin"), "la carte Sortie d'un CDI propose le rôle de sortie et le mois de fin")
+      report.check(!/Phases|Chantiers/.test(main), "la page ne montre ni phases ni chantiers")
     }],
     ["écrire le journal", async (report) => {
       await openPage(ids.cdi)
-      await page.getByRole("link", { name: "Modifier", exact: true }).click()
-      await page.waitForURL(`${BASE}/admin/historique/${ids.cdi}/modifier`)
-      await page.getByRole("heading", { level: 1, name: `Journal de ${names.acme}` }).waitFor()
-      const form = page.locator("main form").filter({ visible: true })
-      await form.locator(".ProseMirror").waitFor()
-      // Hydratation avant la première saisie
-      await page.waitForTimeout(1500)
-      const prefilled = flat(await form.innerText())
-      report.check(
-        prefilled.includes("Rôle et équipe") && prefilled.includes("Pitch"),
-        "le journal s'édite en page, au nom de l'expérience et au gabarit du bilan",
-      )
-      report.check(await form.getByRole("textbox", { name: "Mois de fin" }).count() + (await form.getByText("Mois de fin").count()) > 0, "un CDI propose le mois de fin")
-      await form.getByRole("textbox", { name: "Rôle de sortie", exact: true }).fill(names.exitRole)
+      await editor().waitFor()
+      await page.getByRole("textbox", { name: "Rôle de sortie", exact: true }).fill(names.exitRole)
       // Le dernier bloc du gabarit est un titre : Entrée ouvre un paragraphe dessous, le texte entre dans « Pitch »
-      const editor = form.locator(".ProseMirror")
-      await editor.click()
+      await editor().click()
       await page.keyboard.press("Control+End")
       await page.keyboard.press("Enter")
       await page.keyboard.type(names.bilan)
       await page.waitForTimeout(500)
-      await screens.save(form)
-      await screens.toasts().filter({ hasText: "Journal mis à jour" }).first().waitFor()
-      await page.waitForURL(`${BASE}/admin/historique/${ids.cdi}`)
+      // La première note crée le journal en base pendant la saisie
+      await addNote(names.noteFirst)
+      const draft = flat(await editor().innerText())
+      const role = await page.getByRole("textbox", { name: "Rôle de sortie", exact: true }).inputValue()
+      report.check(
+        journalCount(ids.cdi) === 1 && draft.includes(names.bilan) && role === names.exitRole,
+        "la première note crée le journal sans effacer le bilan ni le rôle en cours de saisie",
+      )
+      await screens.save(page)
+      await screens.toasts().filter({ hasText: "Expérience mise à jour" }).first().waitFor()
+      await page.waitForURL(`${BASE}/admin/historique`)
       const saved = journalRow(ids.cdi)
-      report.check(saved.startsWith(`${names.exitRole}|`) && saved.includes(names.bilan), "l'enregistrement écrit le rôle de sortie et le bilan en base", saved.slice(0, 80))
+      report.check(saved.startsWith(`${names.exitRole}|`) && saved.includes(names.bilan), "l'enregistrement qui suit la note écrit le rôle de sortie et le bilan, puis revient à l'Historique", saved.slice(0, 80))
       await openPage(ids.cdi)
-      const main = flat(await page.locator("main").innerText())
-      report.check(main.includes(names.bilan) && !main.includes("Aucun bilan pour l'instant."), "la carte Journal montre le bilan écrit")
+      const written = flat(await editor().innerText())
+      report.check(written.includes(names.bilan), "la page rouvre sur le bilan écrit")
     }],
     ["Historique après écriture", async (report) => {
       await openHistory()
@@ -174,15 +173,15 @@ await play(
     }],
     ["notes", async (report) => {
       await openPage(ids.cdi)
-      await addNote(names.noteFirst)
       state.noteId = one(`select id from freelance."EngagementNote" where text = '${lit(names.noteFirst)}'`)
-      report.check(noteCount(ids.cdi) === 1, "une note ajoutée est en base", state.noteId)
+      report.check(noteCount(ids.cdi) === 1, "la note ajoutée pendant la saisie est en base", state.noteId)
       const row = () => page.locator("li").filter({ hasText: names.noteFirst })
       await row().hover()
       await row().getByRole("button", { name: /^Modifier la note/ }).click()
       const field = page.getByRole("textbox", { name: "Note", exact: true })
       await field.fill(names.noteEdited)
-      await page.getByRole("button", { name: "Enregistrer", exact: true }).click()
+      // L'en-tête de la page porte aussi un « Enregistrer »
+      await page.locator("li").getByRole("button", { name: "Enregistrer", exact: true }).click()
       await screens.toasts().filter({ hasText: "Note mise à jour" }).first().waitFor()
       const text = one(`select text from freelance."EngagementNote" where id = '${state.noteId}'`)
       report.check(text === names.noteEdited, "la note modifiée par sa ligne est enregistrée", text)
@@ -221,8 +220,8 @@ await play(
       report.check(stillThere === "1" && journalCount(ids.cdi) === 1, `la suppression est refusée (« ${DENIED} ») et rien n'est écrit`)
     }],
     ["suppression du journal", async (report) => {
-      await openPage(ids.cdi)
-      await page.getByRole("button", { name: "Supprimer le journal", exact: true }).click()
+      await openHistory()
+      await historyRow(names.acme).getByRole("button", { name: `Supprimer le journal de ${names.acme}` }).click()
       const dialog = page.getByRole("alertdialog")
       await dialog.waitFor()
       const text = flat(await dialog.innerText())
@@ -231,8 +230,9 @@ await play(
       await screens.toasts().filter({ hasText: "Journal supprimé" }).first().waitFor()
       report.check(journalCount(ids.cdi) === 0 && noteCount(ids.cdi) === 0, "le journal est supprimé avec ses notes", `${journalCount(ids.cdi)} journal, ${noteCount(ids.cdi)} note(s)`)
       await openPage(ids.cdi)
-      const main = flat(await page.locator("main").innerText())
-      report.check(main.includes("Aucun bilan pour l'instant."), "la fiche revient à « Aucun bilan pour l'instant. »")
+      await editor().waitFor()
+      const written = flat(await editor().innerText())
+      report.check(written.includes("Pitch") && !written.includes(names.bilan), "la page revient au gabarit du bilan")
       await openHistory()
       const journalCell = flat(await historyRow(names.acme).locator("td").nth(4).innerText())
       report.check(journalCell === "—", "la cellule Journal de l'Historique revient à « — »", journalCell)

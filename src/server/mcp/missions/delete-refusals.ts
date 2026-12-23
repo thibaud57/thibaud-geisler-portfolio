@@ -9,8 +9,8 @@ export function activityReportRefusal({ sentAt }: { sentAt: Date | null }): stri
 }
 
 interface WorkstreamFacts {
+  readonly epicCount: number
   readonly taskCount: number
-  readonly deliverableCount: number
   readonly openPointCount: number
   readonly noteCount: number
 }
@@ -20,8 +20,8 @@ const counted = (count: number, noun: string): string[] =>
 
 export function workstreamRefusal(facts: WorkstreamFacts): string | null {
   const content = [
+    ...counted(facts.epicCount, "epic"),
     ...counted(facts.taskCount, "task"),
-    ...counted(facts.deliverableCount, "deliverable"),
     ...counted(facts.openPointCount, "open point"),
     ...counted(facts.noteCount, "note"),
   ]

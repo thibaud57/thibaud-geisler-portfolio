@@ -7,7 +7,7 @@ import type {
   WorkMode,
 } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
-import { htCents } from "@/lib/comptabilite/invoice-amounts"
+import { totalHtCents } from "@/lib/comptabilite/invoice-amounts"
 import {
   invoiceNumberRank,
   isInvoiceOfReport,
@@ -343,7 +343,7 @@ const toExpectedTool = (row: CompanyToolRow): ExpectedTool => ({
   companyName: row.company.name,
 })
 
-export const toPhaseRow = (
+const toPhaseRow = (
   row: PhaseRowSource,
   reports: readonly { readonly phaseId: string; readonly workedDays: number }[],
   today: Date,
@@ -450,10 +450,7 @@ const toClientMission = (
       row,
       row.phases.map((phase) => phase.contractor.id),
     ),
-    billedHtCents:
-      row.invoices.length === 0
-        ? null
-        : row.invoices.reduce((total, invoice) => total + htCents(invoice), 0),
+    billedHtCents: totalHtCents(row.invoices),
   }
 }
 
@@ -826,9 +823,9 @@ async function readRecordParents(entity: MissionEntity, id: string): Promise<Rec
       return onWorkstream(
         await prisma.workstreamTask.findUnique({ where: { id }, ...viaWorkstream }),
       )
-    case "workstream-deliverable":
+    case "workstream-epic":
       return onWorkstream(
-        await prisma.workstreamDeliverable.findUnique({ where: { id }, ...viaWorkstream }),
+        await prisma.workstreamEpic.findUnique({ where: { id }, ...viaWorkstream }),
       )
     case "workstream-open-point":
       return onWorkstream(

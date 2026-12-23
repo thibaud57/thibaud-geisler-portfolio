@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest"
 
+import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
+
 import {
   companyVersion,
   contactVersion,
+  journalVersion,
   leadVersion,
+  NO_JOURNAL_VERSION,
   projectVersion,
   recordVersion,
   withVersion,
@@ -42,6 +46,36 @@ describe("companyVersion", () => {
     const version = companyVersion({ updatedAt: MIDDLE, legalEntity: null })
 
     expect(version).toBe(MIDDLE.toISOString())
+  })
+})
+
+describe("journalVersion", () => {
+  const journalOf = (overrides: Partial<Parameters<typeof journalVersion>[0]> = {}) => ({
+    updatedAt: LATE,
+    exitRole: null,
+    endMonth: null,
+    details: ENGAGEMENT_DETAILS_TEMPLATE,
+    ...overrides,
+  })
+
+  it.each([
+    ["absent", null],
+    ["left on its template", journalOf()],
+    ["emptied", journalOf({ details: null })],
+  ])("is the same fixed version for a journal %s", (_state, journal) => {
+    const version = journalVersion(journal)
+
+    expect(version).toBe(NO_JOURNAL_VERSION)
+  })
+
+  it.each([
+    ["exit role", journalOf({ exitRole: "Lead" })],
+    ["end month", journalOf({ endMonth: EARLY })],
+    ["details", journalOf({ details: "# 💬 Ressenti\n\nÉquipe soudée\n" })],
+  ])("is the journal timestamp once its %s is written", (_field, journal) => {
+    const version = journalVersion(journal)
+
+    expect(version).toBe(LATE.toISOString())
   })
 })
 

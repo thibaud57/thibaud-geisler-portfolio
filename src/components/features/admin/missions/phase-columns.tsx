@@ -22,7 +22,7 @@ const WIDTHS = {
   status: 120,
 } as const
 
-// Nommées : chaque écran compose sa liste, la page Mission y ajoute la pièce contractuelle.
+// Nommées : `PhasesCard` glisse la pièce contractuelle entre elles.
 export function phaseColumns<T extends PhaseRow>() {
   return {
     label: {

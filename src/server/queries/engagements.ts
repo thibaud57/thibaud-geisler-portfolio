@@ -2,7 +2,13 @@ import "server-only"
 
 import type { Route } from "next"
 
-import type { ContractStatus, Prisma, ProjectStatus, WorkMode } from "@/generated/prisma/client"
+import type {
+  ContractStatus,
+  Prisma,
+  ProjectStatus,
+  WorkMode,
+  Zone,
+} from "@/generated/prisma/client"
 import { detailHref } from "@/lib/admin/detail-links"
 import {
   ADMIN_COMPANIES_PATH,
@@ -10,6 +16,7 @@ import {
   ADMIN_PROJECTS_PATH,
 } from "@/lib/admin/routes"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
+import { totalHtCents } from "@/lib/comptabilite/invoice-amounts"
 import {
   compareEngagements,
   engagementPeriod,
@@ -28,12 +35,15 @@ import {
   type EngagementNoteId,
   type OpportunityId,
 } from "@/lib/ids"
-import { missionClientOf, missionHrefOf, viaCompanyOf } from "@/lib/missions/missions"
+import {
+  missionClientOf,
+  missionHrefOf,
+  missionReportsHrefOf,
+  viaCompanyOf,
+} from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { journalVersion } from "@/lib/record-version"
 import { companyRefSelect } from "@/server/queries/company-ref"
-import { toPhaseRow, type PhaseRow } from "@/server/queries/missions"
-import { findMissionWorkstreamsForAdmin, type WorkstreamRow } from "@/server/queries/workstreams"
 
 interface EngagementProject {
   readonly id: string
@@ -63,7 +73,7 @@ export interface EngagementRow {
   readonly journal: JournalState | null
   readonly missionHref: Route | null
   readonly projects: readonly EngagementProject[]
-  // Ce que la modale « Modifier le journal » préremplit, et la version qu'elle renvoie.
+  // Ce que la page de l'expérience préremplit, et la version qu'elle renvoie.
   readonly journalFields: {
     readonly exitRole: string | null
     readonly endMonth: Date | null
@@ -78,24 +88,22 @@ export interface EngagementNoteItem {
   readonly text: string
 }
 
-export interface EngagementFollowUpData {
-  readonly phases: readonly PhaseRow[]
-  readonly workstreams: readonly WorkstreamRow[]
-}
-
 export interface EngagementPageData extends EngagementRow {
   readonly daysPerWeek: number | null
   readonly onSiteDays: number | null
   readonly workMode: WorkMode | null
+  readonly zone: Zone | null
   readonly startMonth: Date | null
   readonly notes: readonly EngagementNoteItem[]
-  // Les phases et les chantiers d'une mission freelance suivie, `null` sans suivi.
-  readonly followUp: EngagementFollowUpData | null
-  // Seule une mission freelance suivie a des phases, des CRA et des chantiers à compter.
-  readonly missionCounts: {
-    readonly phases: number
-    readonly activityReports: number
-    readonly workstreams: number
+  // Seule une mission freelance suivie a des phases, des CRA et des chantiers.
+  readonly missionTracking: {
+    readonly counts: {
+      readonly phases: number
+      readonly activityReports: number
+      readonly workstreams: number
+    }
+    readonly reportsHref: Route
+    readonly billedHtCents: number | null
   } | null
   readonly opportunityHref: Route
   readonly companyHref: Route | null
@@ -137,21 +145,9 @@ const toNoteItem = (note: { id: string; date: Date; text: string }): EngagementN
 const engagementPageSelect = {
   ...engagementSelect,
   workMode: true,
+  zone: true,
   daysPerWeek: true,
   onSiteDays: true,
-  phases: {
-    orderBy: { startDate: "asc" },
-    select: {
-      id: true,
-      label: true,
-      startDate: true,
-      endDate: true,
-      dailyRate: true,
-      soldDays: true,
-      document: { select: { signedAt: true } },
-    },
-  },
-  activityReports: { select: { phaseId: true, workedDays: true } },
   journal: {
     select: {
       ...journalSelect,
@@ -161,7 +157,8 @@ const engagementPageSelect = {
       },
     },
   },
-  _count: { select: { phases: true, activityReports: true, workstreams: true } },
+  invoices: { select: { unit: true, quantity: true, dailyRate: true } },
+  _count: { select: { activityReports: true, workstreams: true } },
 } as const
 
 type EngagementQueryRow = Prisma.OpportunityGetPayload<{ select: typeof engagementSelect }>
@@ -244,31 +241,35 @@ export async function findEngagementsForAdmin(now: Date): Promise<EngagementRow[
 const toEngagementPage = (
   row: EngagementPageQueryRow,
   projectLinks: readonly ProjectLinkRow[],
-  workstreams: readonly WorkstreamRow[] | null,
   now: Date,
 ): EngagementPageData => {
   const base = toEngagementRow(row, projectLinks, now)
   const company = base.company
+  const reportsHref = missionReportsHrefOf(row)
   return {
     ...base,
     daysPerWeek: row.daysPerWeek,
     onSiteDays: row.onSiteDays,
     workMode: row.workMode,
+    zone: row.zone,
     startMonth: row.startMonth,
     notes: (row.journal?.notes ?? []).map(toNoteItem),
-    missionCounts: base.missionHref === null ? null : row._count,
-    followUp: workstreams && {
-      phases: row.phases.map((phase) => toPhaseRow(phase, row.activityReports, zonedToday(now))),
-      workstreams,
-    },
+    missionTracking:
+      reportsHref === null
+        ? null
+        : {
+            counts: {
+              phases: row.phases.length,
+              activityReports: row._count.activityReports,
+              workstreams: row._count.workstreams,
+            },
+            reportsHref,
+            billedHtCents: totalHtCents(row.invoices),
+          },
     opportunityHref: detailHref(ADMIN_OPPORTUNITIES_PATH, row.id),
     companyHref: company && detailHref(ADMIN_COMPANIES_PATH, company.id),
   }
 }
-
-// Suivie comme mission : freelance avec une page de suivi et au moins une phase.
-const isFollowedUp = (row: EngagementPageQueryRow): boolean =>
-  missionHrefOf(row) !== null && row.phases.length > 0
 
 // `null` : opportunité absente ou non acceptée.
 export async function findEngagementForAdmin(
@@ -280,11 +281,7 @@ export async function findEngagementForAdmin(
     select: engagementPageSelect,
   })
   if (row === null) return null
-  const [projectLinks, workstreams] = await Promise.all([
-    readProjectLinks(partyIdsOf(row)),
-    isFollowedUp(row) ? findMissionWorkstreamsForAdmin(id) : null,
-  ])
-  return toEngagementPage(row, projectLinks, workstreams, now)
+  return toEngagementPage(row, await readProjectLinks(partyIdsOf(row)), now)
 }
 
 export async function findEngagementNoteForAdmin(

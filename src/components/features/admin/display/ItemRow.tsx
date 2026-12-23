@@ -19,7 +19,6 @@ import { RowActionButton } from "@/components/features/admin/table/RowActionButt
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 import { formatDateOnly } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
@@ -28,7 +27,7 @@ import { cn } from "@/lib/utils"
 interface ItemFieldsProps {
   // Le texte de l'élément, qui prend la place.
   main: ReactNode
-  // Champ court : groupe, date, statut, référence.
+  // Champ court : epic, date.
   side?: ReactNode
   // Boutons, sur la dernière rangée du formulaire.
   actions?: ReactNode
@@ -72,30 +71,34 @@ export function ItemTextField({ multiline = false, ...props }: ItemTextFieldProp
 
 interface ItemLineProps {
   // État ou glyphe de l'élément.
-  leading: ReactNode
+  leading?: ReactNode
   children: ReactNode
   // Référence ou fichier, avant la fin de ligne.
   extra?: ReactNode
   // Date ou état, au bord droit : les actions le remplacent au survol et le suivent au toucher.
   end?: ReactNode
-  // Absentes d'une ligne qui n'a rien à modifier : sa fin est alors son `extra`.
+  // Absentes d'une ligne qui n'a rien à modifier : sa fin reste alors affichée.
   actions?: ReactNode
 }
 
-// La ligne d'un élément (tâche, livrable, point ouvert, note, chantier lié, relevé), dans une liste `ul`.
+// La ligne d'un élément (epic, tâche, point ouvert, note, relevé), dans une liste `ul`.
 export function ItemLine({ leading, children, extra, end, actions }: ItemLineProps) {
   return (
     <li className="group/row -mx-2 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">
-      <span className="flex size-5 shrink-0 items-center justify-center">{leading}</span>
+      {leading ? (
+        <span className="flex size-5 shrink-0 items-center justify-center">{leading}</span>
+      ) : null}
       <div className="min-w-40 flex-1">{children}</div>
       <div className="ml-auto flex max-w-full min-w-0 shrink-0 items-start gap-2">
         {extra}
-        {actions === undefined ? null : (
-          <span className="relative flex h-5 min-w-18 shrink-0 items-center justify-end gap-2">
-            <span className="transition-opacity group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 group-has-aria-expanded/row:opacity-0 pointer-coarse:opacity-100">
+        {actions === undefined ? (
+          end
+        ) : (
+          <span className="group/end relative flex h-5 min-w-18 shrink-0 items-center justify-end gap-2">
+            <span className="transition-opacity group-hover/row:opacity-0 group-has-focus-visible/row:opacity-0 group-has-aria-expanded/end:opacity-0 pointer-coarse:opacity-100">
               {end}
             </span>
-            <span className="absolute inset-y-0 right-0 flex items-center opacity-0 transition-opacity group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 group-has-aria-expanded/row:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
+            <span className="absolute inset-y-0 right-0 flex items-center opacity-0 transition-opacity group-hover/row:opacity-100 group-has-focus-visible/row:opacity-100 group-has-aria-expanded/end:opacity-100 pointer-coarse:static pointer-coarse:opacity-100">
               {actions}
             </span>
           </span>
@@ -162,22 +165,6 @@ export function CheckLine({
       </label>
       {detail ? <p>{detail}</p> : null}
     </ItemLine>
-  )
-}
-
-// L'état d'un élément en tête de sa ligne : le glyphe le montre, le clic le fait avancer.
-export function RowStateButton({
-  label,
-  className,
-  ...props
-}: Omit<ComponentProps<typeof RowActionButton>, "aria-label" | "asChild"> & { label: string }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <RowActionButton aria-label={label} className={cn("-my-1", className)} {...props} />
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
   )
 }
 
@@ -315,14 +302,28 @@ interface ItemAddFormProps {
   onSubmit: ComponentProps<"form">["onSubmit"]
   pending: boolean
   submitLabel: string
+  // Passe à vrai quand la suite attendue est de saisir ici : le bloc qui le contient vient d'être créé.
+  focused?: boolean
   // Reçoit le bouton, à poser au bout de la rangée.
   children: (action: ReactNode) => ReactNode
 }
 
 // Ajout au pied d'une liste : une seule rangée, validée par « + » ou par Entrée.
-export function ItemAddForm({ onSubmit, pending, submitLabel, children }: ItemAddFormProps) {
+export function ItemAddForm({
+  onSubmit,
+  pending,
+  submitLabel,
+  focused = false,
+  children,
+}: ItemAddFormProps) {
+  const formRef = useRef<HTMLFormElement>(null)
+
+  useEffect(() => {
+    if (focused) formRef.current?.querySelector("textarea")?.focus()
+  }, [focused])
+
   return (
-    <form onSubmit={onSubmit} noValidate className="[--item-actions:2rem]">
+    <form ref={formRef} onSubmit={onSubmit} noValidate className="[--item-actions:2rem]">
       {children(
         <Button
           type="submit"

@@ -4,10 +4,8 @@ import { assertNever } from "@/lib/assert-never"
 import {
   activityReportIdSchema,
   contractDocumentIdSchema,
-  workstreamDeliverableIdSchema,
   type ActivityReportId,
   type ContractDocumentId,
-  type WorkstreamDeliverableId,
 } from "@/lib/ids"
 import { contractDocumentLabel } from "@/lib/missions/mission-view"
 import { toolLabelOf } from "@/lib/missions/activity-report-content"
@@ -25,20 +23,17 @@ import {
 import { depositActivityReportDocument } from "@/server/missions/activity-report-documents"
 import { attachContractDocumentFile } from "@/server/missions/contract-documents"
 import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
-import { attachDeliverableFile } from "@/server/missions/workstream-deliverables"
 import { findContractDocumentForAdmin, findMissionReportForAdmin } from "@/server/queries/missions"
-import { findWorkstreamItemForAdmin } from "@/server/queries/workstreams"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 
 const EXTENSIONS = [...IMAGE_UPLOAD_EXTENSIONS, "pdf"] as const satisfies readonly UploadExtension[]
 
-const DOCS = `Targets: { entity: "workstream-deliverable", id, slot: "file" } gives the deliverable this file as its location (its address and its reference are cleared, the previous file is deleted). { entity: "contract-document", id, slot: "file" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: "activity-report", id, slot: "document", name } deposits the report tool "name", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.`
+const DOCS = `Targets: { entity: "contract-document", id, slot: "file" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: "activity-report", id, slot: "document", name } deposits the report tool "name", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.`
 
 type Resolution =
   | { message: string }
-  | { kind: "deliverable"; id: WorkstreamDeliverableId }
   | { kind: "document"; id: ContractDocumentId }
   | { kind: "report-document"; id: ActivityReportId; name: string }
 
@@ -48,19 +43,10 @@ function resolveTarget(target: UploadTarget): Resolution {
   if (target.kind === "file") {
     return {
       message:
-        'The missions domain has no fixed file to replace. Pass entity "workstream-deliverable", "contract-document" or "activity-report", with id and slot.',
+        'The missions domain has no fixed file to replace. Pass entity "contract-document" or "activity-report", with id and slot.',
     }
   }
   switch (target.entity) {
-    case "workstream-deliverable": {
-      if (target.slot !== "file") return { message: wrongSlot("deliverable", "file") }
-      if (target.name !== undefined)
-        return { message: "A deliverable file takes no name: leave name out." }
-      const id = workstreamDeliverableIdSchema.safeParse(target.id)
-      return id.success
-        ? { kind: "deliverable", id: id.data }
-        : { message: notFoundMessage("missions", "deliverable") }
-    }
     case "contract-document": {
       if (target.slot !== "file") return { message: wrongSlot("contract document", "file") }
       if (target.name !== undefined)
@@ -111,10 +97,6 @@ function expectedToolNamed(
 
 async function checkRecord(resolution: Exclude<Resolution, { message: string }>) {
   switch (resolution.kind) {
-    case "deliverable":
-      return (await findWorkstreamItemForAdmin("workstream-deliverable", resolution.id)) === null
-        ? "No deliverable has this id. Read the deliverables of a workstream with missions_fetch (entity workstream), then call missions_upload again."
-        : null
     case "document":
       return (await findContractDocumentForAdmin(resolution.id)) === null
         ? "No contract document has this id. Read the id in the document of a phase with missions_fetch (entity phase), then call missions_upload again."
@@ -174,7 +156,7 @@ function stored({
 
 export const missionsUploads: DomainUploads = {
   docs: DOCS,
-  entities: ["workstream-deliverable", "contract-document", "activity-report"],
+  entities: ["contract-document", "activity-report"],
   slots: { file: EXTENSIONS, document: EXTENSIONS },
   files: {},
   async check(target) {
@@ -185,18 +167,6 @@ export const missionsUploads: DomainUploads = {
   async store(target, { bytes, extension }) {
     const resolution = resolvedOrThrow(resolveTarget(target))
     switch (resolution.kind) {
-      case "deliverable": {
-        // Relue au PUT : le livrable a pu disparaître depuis l'émission du ticket.
-        const item = await findWorkstreamItemForAdmin("workstream-deliverable", resolution.id)
-        if (item === null) return fail({ code: "target_gone" })
-
-        const attached = await attachDeliverableFile(
-          resolution.id,
-          fileOf(fileNameOf(item.label, extension), bytes),
-        )
-        if (!attached.ok) return fail(rejection(attached.error))
-        return stored(attached.value)
-      }
       case "document": {
         const document = await findContractDocumentForAdmin(resolution.id)
         if (document === null) return fail({ code: "target_gone" })

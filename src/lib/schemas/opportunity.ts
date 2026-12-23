@@ -2,13 +2,14 @@ import { z } from "zod"
 
 import { ContractStatus, OpportunityStatus, WorkMode } from "@/generated/prisma/browser"
 import { companyIdSchema, personIdSchema } from "@/lib/ids"
+import { emptyToNull, nullableEnumField } from "@/lib/schemas/none-value"
 import {
-  emptyToNull,
-  NONE_VALUE,
-  nullableEnumField,
-  nullifyNoneValue,
-} from "@/lib/schemas/none-value"
-import { notesField, optionalInt, optionalTextField, POSTGRES_INT_MAX } from "@/lib/schemas/fields"
+  notesField,
+  optionalId,
+  optionalInt,
+  optionalTextField,
+  POSTGRES_INT_MAX,
+} from "@/lib/schemas/fields"
 import { exceedsDaysPerWeek, isClientIntermediary } from "@/lib/crm/opportunities"
 import { ZONES } from "@/lib/crm/zones"
 import { isoDayToDate } from "@/lib/date-time"
@@ -19,13 +20,6 @@ export const TITLE_MAX_LENGTH = 120
 export const ROLE_MAX_LENGTH = 80
 export const DURATION_MONTHS_MAX = 60
 export const START_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/
-
-const optionalId = <TSchema extends z.ZodType<string, string>>(idSchema: TSchema) =>
-  z
-    .string()
-    .trim()
-    .transform((value) => nullifyNoneValue(value, NONE_VALUE))
-    .pipe(idSchema.nullable())
 
 export const DAYS_PER_WEEK = ["1", "2", "3", "4", "5"] as const
 export const ON_SITE_DAYS = ["0", "1", "2", "3", "4", "5"] as const

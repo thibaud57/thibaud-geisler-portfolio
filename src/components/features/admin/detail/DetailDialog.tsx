@@ -7,14 +7,13 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 import { AssetTileLink } from "@/components/features/admin/detail/AssetTileLink"
+import { ActionFooter, type FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
@@ -34,25 +33,19 @@ export interface DetailRow {
 
 export interface DetailSection {
   title?: string
-  // Affiché à droite du titre, sur sa ligne de base (« 2 sur 5 » pour des tâches faites).
+  // Affiché à droite du titre, sur sa ligne de base (« 1 sur 3 » pour des points résolus).
   meta?: string
   rows: readonly DetailRow[]
+}
+
+// Un bloc qui pose lui-même son `TitledBlock` : le bouton de son titre partage l'état de son contenu.
+export interface DetailBlock {
+  block: ReactNode
 }
 
 export interface DetailBadge {
   label: string
   icon?: IconComponent | null
-}
-
-// Action d'un run lancé depuis la fiche, entre « Fermer » et « Modifier ».
-export interface DetailAction {
-  key: string
-  label: string
-  icon: IconComponent
-  // `destructive` pour ce qui arrête ou abandonne un run.
-  variant: "outline" | "destructive"
-  // Appelé après la fermeture, comme `onEdit` : une confirmation peut alors s'ouvrir.
-  onClick: () => void
 }
 
 // Fichier à télécharger depuis la fiche, après les actions et avant « Modifier » : la vue reste ouverte.
@@ -73,10 +66,11 @@ export interface DetailContent {
   subtitle?: string
   // Statut d'abord, puis nature ou catégorie. null est ignoré, pour un statut facultatif.
   badges?: readonly (DetailBadge | null)[]
-  sections: readonly DetailSection[]
+  sections: readonly (DetailSection | DetailBlock)[]
   // Appelé après la fermeture : le composant ignore s'il s'agit d'une navigation ou de l'ouverture d'une autre modale.
   onEdit?: () => void
-  actions?: readonly DetailAction[]
+  // `onClick` part après la fermeture, comme `onEdit` : une confirmation peut alors s'ouvrir.
+  actions?: readonly FooterAction[]
   linkActions?: readonly DetailLinkAction[]
 }
 
@@ -108,6 +102,8 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
 
   if (!shown) return null
 
+  const badges = shown.badges?.filter((badge) => badge !== null) ?? []
+
   return (
     <Dialog open={detail !== null} onOpenChange={onOpenChange}>
       {/* Radix saute les liens et focaliserait le premier déclencheur d'infobulle d'une valeur :
@@ -119,7 +115,7 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
           if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
         }}
       >
-        <DialogHeader className="shrink-0 flex-row items-center gap-3 pr-8">
+        <DialogHeader className="shrink-0 flex-row flex-wrap items-center gap-3 sm:flex-nowrap">
           {shown.image ? (
             <div className="shrink-0">
               <AssetTileLink assetKey={shown.image.assetKey} name={shown.title} />
@@ -129,10 +125,10 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
             <DialogTitle>{shown.title}</DialogTitle>
             {shown.subtitle ? <DialogDescription>{shown.subtitle}</DialogDescription> : null}
           </div>
-          {/* En haut à droite, contre la croix de fermeture que réserve le pr-8. */}
-          <div className="flex shrink-0 flex-wrap justify-end gap-2 self-start">
-            {shown.badges?.map((badge) =>
-              badge ? (
+          {/* En haut à droite, contre la croix de fermeture ; au téléphone, sous le titre. */}
+          {badges.length > 0 ? (
+            <div className="flex shrink-0 flex-wrap gap-2 self-start max-sm:basis-full sm:justify-end">
+              {badges.map((badge) => (
                 <EnumBadge
                   key={badge.label}
                   label={badge.label}
@@ -140,9 +136,9 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
                   variant="outline"
                   meta
                 />
-              ) : null,
-            )}
-          </div>
+              ))}
+            </div>
+          ) : null}
         </DialogHeader>
         {/* overflow-x-hidden : une ligne cliquable étend son fond de survol en marge négative, ce
             qui vaudrait une barre horizontale à une zone qui ne défile que verticalement. */}
@@ -150,45 +146,39 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
           {shown.sections.map((section, index) => (
             <Fragment key={index}>
               {index > 0 ? <Separator /> : null}
-              <TitledBlock title={section.title} meta={section.meta} count={section.rows.length}>
-                {section.rows.map((row, rowIndex) => (
-                  <div
-                    key={rowIndex}
-                    className={cn(
-                      "flex min-w-0 flex-col gap-1.5",
-                      row.fullWidth && "sm:col-span-full",
-                    )}
-                  >
-                    {/* Consulter puis modifier doit montrer le même mot, à la même taille. */}
-                    {row.label ? (
-                      <span className="text-sm leading-none font-medium">{row.label}</span>
-                    ) : null}
-                    <span className="text-sm wrap-break-word">{row.value ?? <EmptyValue />}</span>
-                  </div>
-                ))}
-              </TitledBlock>
+              {"block" in section ? (
+                section.block
+              ) : (
+                <TitledBlock title={section.title} meta={section.meta} count={section.rows.length}>
+                  {section.rows.map((row, rowIndex) => (
+                    <div
+                      key={rowIndex}
+                      className={cn(
+                        "flex min-w-0 flex-col gap-1.5",
+                        row.fullWidth && "sm:col-span-full",
+                      )}
+                    >
+                      {/* Consulter puis modifier doit montrer le même mot, à la même taille. */}
+                      {row.label ? (
+                        <span className="text-sm leading-none font-medium">{row.label}</span>
+                      ) : null}
+                      <span className="text-sm wrap-break-word">{row.value ?? <EmptyValue />}</span>
+                    </div>
+                  ))}
+                </TitledBlock>
+              )}
             </Fragment>
           ))}
         </DialogBody>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button" variant="outline">
-              Fermer
-            </Button>
-          </DialogClose>
-          {shown.actions?.map((action) => (
-            <Button
-              key={action.key}
-              type="button"
-              variant={action.variant}
-              onClick={() => {
-                closeThen(action.onClick)
-              }}
-            >
-              <action.icon aria-hidden data-icon="inline-start" />
-              {action.label}
-            </Button>
-          ))}
+        <ActionFooter
+          closeLabel="Fermer"
+          actions={shown.actions?.map((action) => ({
+            ...action,
+            onClick: () => {
+              closeThen(action.onClick)
+            },
+          }))}
+        >
           {shown.linkActions?.map((action) => (
             <Button key={action.key} variant="outline" asChild>
               <a href={action.href} download={action.download}>
@@ -208,7 +198,7 @@ export function DetailDialog({ detail, onOpenChange, closeThen: closeThenFromOwn
               Modifier
             </Button>
           ) : null}
-        </DialogFooter>
+        </ActionFooter>
       </DialogContent>
     </Dialog>
   )

@@ -199,8 +199,8 @@ describe("DataTable", () => {
     await user.type(search(), "A-")
 
     expect(screen.getByRole("button", { name: "#" })).toBeInTheDocument()
-    expect(ordered).toEqual(["Globex- 1", "1A-1300", "Acme- 3", "2A-2100", "3A-3200", "4A-450"])
-    expect(bodyRowTexts()).toEqual(["1A-1300", "2A-2100", "3A-3200", "4A-450"])
+    expect(ordered).toEqual(["Globex- 1", "1A-1300", "Acme- 3", "1A-2100", "2A-3200", "3A-450"])
+    expect(bodyRowTexts()).toEqual(["1A-1300", "1A-2100", "2A-3200", "3A-450"])
   })
 
   it("announces the row with its own label when one is given", () => {

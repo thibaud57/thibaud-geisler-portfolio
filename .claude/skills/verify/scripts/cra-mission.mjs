@@ -22,7 +22,8 @@ const names = {
   contactEmail: `${prefix}-contact@example.com`,
   workstream: `${prefix} Refonte du moteur de recherche`,
   note: "Atelier de cadrage avec l équipe produit",
-  deliverable: "Rapport de charge",
+  epic: "Mesure de charge",
+  task: "Rapport de charge",
   openPoint: "Accès à la préproduction",
   toolA: "Timesheet",
   toolB: "Présence",
@@ -114,8 +115,10 @@ await play(
           values ('${prefix}-ws', '${names.workstream}', 'EN_COURS', 'MOYENNE', '{DEVELOPPEMENT}', '${dayOfMonth(1)}', '${ids.opportunity}', now());
         insert into freelance."WorkstreamNote" (id, date, text, "workstreamId", "updatedAt")
           values ('${prefix}-note', '${dayOfMonth(10)}', '${names.note}', '${prefix}-ws', now());
-        insert into freelance."WorkstreamDeliverable" (id, label, status, "statusChangedOn", "workstreamId", "updatedAt")
-          values ('${prefix}-deliverable', '${names.deliverable}', 'FAIT', '${dayOfMonth(17)}', '${prefix}-ws', now());
+        insert into freelance."WorkstreamEpic" (id, name, "workstreamId", "updatedAt")
+          values ('${prefix}-epic', '${names.epic}', '${prefix}-ws', now());
+        insert into freelance."WorkstreamTask" (id, label, "doneOn", "workstreamId", "epicId", "updatedAt")
+          values ('${prefix}-task', '${names.task}', '${dayOfMonth(17)}', '${prefix}-ws', '${prefix}-epic', now());
         insert into freelance."WorkstreamOpenPoint" (id, text, "openedOn", "workstreamId", "updatedAt")
           values ('${prefix}-point', '${names.openPoint}', '${dayOfMonth(5)}', '${prefix}-ws', now());
       `)
@@ -165,13 +168,13 @@ await play(
       await page.getByRole("option", { name: new RegExp(names.contact) }).first().click()
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
-      await dialog.getByRole("button", { name: "Pré-remplir depuis les chantiers" }).click()
+      await dialog.getByRole("button", { name: "Pré-remplir" }).click()
       const content = await dialog.locator('input[name="content"]').inputValue()
       report.check(
         /Semaine \d+ : \d{2} au \d{2}\/\d{2}/.test(content) &&
           content.includes(`${names.workstream} : ${names.note}`) &&
-          content.includes(`${names.workstream} : ${names.deliverable} (livré)`),
-        "le pré-remplissage ajoute les semaines du mois avec la note et le livrable du chantier, préfixés de son titre",
+          content.includes(`${names.workstream} · ${names.epic} : ${names.task}`),
+        "le pré-remplissage ajoute les semaines du mois avec la note et la tâche cochée du chantier, préfixées de son titre, la tâche de son epic",
         content.replace(/\s+/g, " ").slice(0, 200),
       )
       // Le gabarit porte un seul titre « Points & besoins » (l'éditeur peut l'écrire « &amp; ») : le point s'ajoute dessous, sans second titre

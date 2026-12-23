@@ -194,16 +194,6 @@ function PhaseForm({
         errors={state.errors.endDate}
       />
       <NumberField
-        id={`${formId}-dailyRate`}
-        name="dailyRate"
-        label={LABELS.dailyRate}
-        min={0}
-        step={10}
-        defaultValue={phase?.dailyRate}
-        placeholder="650"
-        errors={state.errors.dailyRate}
-      />
-      <NumberField
         id={`${formId}-soldDays`}
         name="soldDays"
         label={LABELS.soldDays}
@@ -214,8 +204,18 @@ function PhaseForm({
         placeholder="55"
         errors={state.errors.soldDays}
       />
+      <NumberField
+        id={`${formId}-dailyRate`}
+        name="dailyRate"
+        label={LABELS.dailyRate}
+        min={0}
+        step={10}
+        defaultValue={phase?.dailyRate}
+        placeholder="650"
+        errors={state.errors.dailyRate}
+      />
 
-      <div className="sm:col-span-2">
+      <div className={documentMode === "none" ? "sm:col-span-2" : undefined}>
         <SingleSelectCombobox
           id={`${formId}-document`}
           label={LABELS.document}

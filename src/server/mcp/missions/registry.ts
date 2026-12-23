@@ -6,7 +6,7 @@ import { activityReportEntity } from "./entities/activity-report"
 import { missionEntity } from "./entities/mission"
 import { phaseEntity } from "./entities/phase"
 import { workstreamEntity } from "./entities/workstream"
-import { workstreamDeliverableEntity } from "./entities/workstream-deliverable"
+import { workstreamEpicEntity } from "./entities/workstream-epic"
 import { workstreamNoteEntity } from "./entities/workstream-note"
 import { workstreamOpenPointEntity } from "./entities/workstream-open-point"
 import { workstreamTaskEntity } from "./entities/workstream-task"
@@ -16,8 +16,8 @@ export const MISSIONS_ENTITY_BY_NAME = entityTable({
   phase: phaseEntity,
   "activity-report": activityReportEntity,
   workstream: workstreamEntity,
+  "workstream-epic": workstreamEpicEntity,
   "workstream-task": workstreamTaskEntity,
-  "workstream-deliverable": workstreamDeliverableEntity,
   "workstream-open-point": workstreamOpenPointEntity,
   "workstream-note": workstreamNoteEntity,
 })

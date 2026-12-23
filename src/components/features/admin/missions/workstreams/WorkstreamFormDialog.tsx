@@ -48,6 +48,8 @@ interface Props {
   opportunityId: OpportunityId
   // null : création.
   workstream: WorkstreamDetail | null
+  // Les autres chantiers de la mission, à lier.
+  others: readonly WorkstreamDetail[]
   open: boolean
   onOpenChange: (open: boolean) => void
   // Appelé après une modification enregistrée seulement : l'action de création ne rend pas l'id.
@@ -66,6 +68,7 @@ function WorkstreamForm({
   clientName,
   opportunityId,
   workstream,
+  others,
   onSaved,
   onDone,
 }: Omit<Props, "open" | "onOpenChange"> & { onDone: () => void }) {
@@ -78,6 +81,10 @@ function WorkstreamForm({
   const handleSubmit = useFormActionSubmit(submitAction)
 
   const [types, setTypes] = useState<readonly WorkstreamType[]>(workstream?.types ?? [])
+  const [knownLinks] = useState<readonly WorkstreamId[]>(
+    () => workstream?.links.map((link) => link.id) ?? [],
+  )
+  const [links, setLinks] = useState(knownLinks)
   const [takenOn, setTakenOn] = useState<Date | undefined>(() =>
     workstream ? dateOnlyToLocal(workstream.takenOn) : localToday(new Date()),
   )
@@ -141,23 +148,6 @@ function WorkstreamForm({
         defaultValue={workstream?.priority ?? "MOYENNE"}
         errors={state.errors.priority}
       />
-      <div className="sm:col-span-2">
-        <FormField id={typesId} label={LABELS.types} errors={state.errors.types} help={TYPES_HELP}>
-          <MultiSelectCombobox
-            id={typesId}
-            name="types"
-            options={TYPE_OPTIONS}
-            icons={WORKSTREAM_TYPE_ICONS}
-            selected={types}
-            onChange={setTypes}
-            placeholder="Ajouter"
-            searchPlaceholder="Rechercher…"
-            emptyMessage="Aucune valeur ne correspond."
-            ariaInvalid={!!state.errors.types?.length}
-            ariaDescribedby={describedBy(typesId, TYPES_HELP)}
-          />
-        </FormField>
-      </div>
       <NumberField
         id={`${formId}-estimatedDays`}
         name="estimatedDays"
@@ -178,6 +168,44 @@ function WorkstreamForm({
         placeholder="Choisir une date"
         errors={state.errors.takenOn}
       />
+      <div className="sm:col-span-2">
+        <FormField id={typesId} label={LABELS.types} errors={state.errors.types} help={TYPES_HELP}>
+          <MultiSelectCombobox
+            id={typesId}
+            name="types"
+            options={TYPE_OPTIONS}
+            icons={WORKSTREAM_TYPE_ICONS}
+            selected={types}
+            onChange={setTypes}
+            placeholder="Ajouter"
+            searchPlaceholder="Rechercher…"
+            emptyMessage="Aucune valeur ne correspond."
+            ariaInvalid={!!state.errors.types?.length}
+            ariaDescribedby={describedBy(typesId, TYPES_HELP)}
+          />
+        </FormField>
+      </div>
+      <div className="sm:col-span-2">
+        <FormField id={`${formId}-links`} label={LABELS.links}>
+          <MultiSelectCombobox
+            id={`${formId}-links`}
+            name="links"
+            options={others.map((row) => ({
+              value: row.id,
+              label: row.title,
+              hint: WORKSTREAM_STATUS_LABELS[row.status],
+            }))}
+            selected={links}
+            onChange={setLinks}
+            placeholder="Ajouter un chantier"
+            searchPlaceholder="Chercher un chantier"
+            emptyMessage="Aucun chantier ne correspond."
+          />
+          {knownLinks.map((id) => (
+            <input key={id} type="hidden" name="knownLinks" value={id} />
+          ))}
+        </FormField>
+      </div>
       <div className="sm:col-span-2">
         <MarkdownEditorField
           id={`${formId}-details`}

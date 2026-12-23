@@ -8,11 +8,11 @@ vi.mock("@/lib/r2", () => ({
 import { MISSION_FOLDER } from "@/lib/asset-keys"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2 } from "@/lib/r2"
-import { ooxmlOf, pdfBytes, svgBytes, textBytes } from "@/testing/files"
+import { pdfBytes, svgBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import { type Bytes, imageOf } from "@/testing/upload"
 
-import { checkDeliverableFile, checkMissionFile, putMissionFile } from "./storage"
+import { checkMissionFile, putMissionFile } from "./storage"
 
 function fileOf(name: string, bytes: Bytes = new Uint8Array(1024), type = ""): File {
   return new File([bytes], name, { type })
@@ -53,49 +53,6 @@ describe("checkMissionFile", () => {
     const result = await checkMissionFile(fileOf("capture.PNG", png))
 
     expect(result).toEqual({ ok: true, value: { extension: "png", bytes: png } })
-  })
-})
-
-describe("checkDeliverableFile", () => {
-  it.each([
-    ["a zip", () => fileOf("archive.zip"), "file_type_not_allowed"],
-    ["an executable", () => fileOf("setup.exe"), "file_type_not_allowed"],
-    ["a gif", () => fileOf("animation.gif"), "file_type_not_allowed"],
-    [
-      "a file over 32 MiB",
-      () => fileOf("plan.pptx", new Uint8Array(MAX_FILE_BYTES + 1)),
-      "file_too_large",
-    ],
-    ["an empty file", () => fileOf("plan.pptx", new Uint8Array(0)), "file_empty"],
-    [
-      "a docx whose bytes are plain text",
-      () => fileOf("note.docx", textBytes("simple texte")),
-      "file_type_mismatch",
-    ],
-    [
-      "a xlsx opened as a docx",
-      () => fileOf("tableau.docx", ooxmlOf("xlsx")),
-      "file_type_mismatch",
-    ],
-    [
-      "a csv holding a NUL byte",
-      () => fileOf("export.csv", new Uint8Array([97, 0])),
-      "file_type_mismatch",
-    ],
-  ] as const)("refuses %s", async (_label, build, code) => {
-    const result = await checkDeliverableFile(build())
-
-    expect(result).toEqual({ ok: false, error: { code } })
-  })
-
-  it.each([
-    ["Plan.PPTX", ooxmlOf("pptx"), "pptx"],
-    ["notes.md", textBytes("# Notes\n"), "md"],
-    ["export.csv", textBytes(), "csv"],
-  ] as const)("accepts %s and returns its proven extension", async (name, bytes, extension) => {
-    const result = await checkDeliverableFile(fileOf(name, bytes, "application/octet-stream"))
-
-    expect(result).toEqual({ ok: true, value: { extension, bytes } })
   })
 })
 

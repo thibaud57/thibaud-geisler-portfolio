@@ -1,8 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
-import { workstreamIdSchema, workstreamTaskIdSchema } from "@/lib/ids"
+import { workstreamEpicIdSchema, workstreamIdSchema, workstreamTaskIdSchema } from "@/lib/ids"
 import type { TaskInput } from "@/lib/schemas/workstream-items"
-import { prisma, resetDatabase, seedAcceptedOpportunity, seedWorkstream } from "@/testing/prisma"
+import {
+  prisma,
+  resetDatabase,
+  seedAcceptedOpportunity,
+  seedWorkstream,
+  seedWorkstreamEpic,
+  seedWorkstreamTask,
+} from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 
 import { addTask, deleteTask, setTaskDone, updateTask } from "./workstream-tasks"
@@ -10,45 +17,45 @@ import { addTask, deleteTask, setTaskDone, updateTask } from "./workstream-tasks
 function taskInput(overrides: Partial<TaskInput> = {}): TaskInput {
   return {
     label: "Brancher l'indexeur sur la file",
-    group: null,
-    ticketRef: null,
-    ticketUrl: null,
+    epicId: null,
     ...overrides,
   }
 }
 
-async function seedTask(overrides: Partial<TaskInput> = {}) {
+async function seedTask() {
   const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
-  const result = await addTask(workstreamId, taskInput(overrides))
-  if (!result.ok) throw new Error("task seed failed")
-  return { workstreamId, id: result.value.id }
+  return { workstreamId, id: await seedWorkstreamTask(workstreamId) }
 }
 
 beforeEach(() => resetDatabase(MISSION_TEST_TABLES))
 
 describe("addTask", () => {
-  it("adds a task with a ticket reference and a group", async () => {
+  it("adds an open task to an epic of the workstream", async () => {
     const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    const epicId = await seedWorkstreamEpic(workstreamId)
 
-    const result = await addTask(
-      workstreamId,
-      taskInput({
-        group: "Backend",
-        ticketRef: "ACME-42",
-        ticketUrl: "https://tickets.example.com/ACME-42",
-      }),
-    )
+    const result = await addTask(workstreamId, taskInput({ epicId }))
 
     const stored = await prisma.workstreamTask.findFirstOrThrow()
     expect(result).toEqual({ ok: true, value: { id: stored.id } })
     expect(stored).toMatchObject({
       workstreamId,
+      epicId,
       label: "Brancher l'indexeur sur la file",
-      group: "Backend",
-      ticketRef: "ACME-42",
-      ticketUrl: "https://tickets.example.com/ACME-42",
       doneOn: null,
     })
+  })
+
+  it("refuses an epic of another workstream", async () => {
+    const opportunityId = await seedAcceptedOpportunity()
+    const workstreamId = await seedWorkstream(opportunityId)
+    const other = await seedWorkstream(opportunityId, { title: "Migration des index" })
+    const epicId = await seedWorkstreamEpic(other)
+
+    const result = await addTask(workstreamId, taskInput({ epicId }))
+
+    expect(result).toEqual({ ok: false, error: { code: "epic_not_found" } })
+    expect(await prisma.workstreamTask.count()).toBe(0)
   })
 
   it("refuses a task on a missing workstream", async () => {
@@ -59,16 +66,39 @@ describe("addTask", () => {
 })
 
 describe("updateTask", () => {
-  it("leaves absent fields unchanged and clears the null ones", async () => {
-    const { id } = await seedTask({ group: "Backend", ticketRef: "ACME-42" })
+  it.each([
+    [
+      "leaves an absent epic unchanged",
+      { label: "Brancher l'indexeur" },
+      "Brancher l'indexeur",
+      true,
+    ],
+    ["clears a null epic", { epicId: null }, "Brancher l'indexeur sur la file", false],
+  ] as const)("%s", async (_case, patch, label, keepsEpic) => {
+    const workstreamId = await seedWorkstream(await seedAcceptedOpportunity())
+    const epicId = await seedWorkstreamEpic(workstreamId)
+    const id = await seedWorkstreamTask(workstreamId, { epicId })
 
-    const result = await updateTask(id, { label: "Brancher l'indexeur", ticketRef: null })
+    const result = await updateTask(id, patch)
 
     expect(result).toEqual({ ok: true, value: true })
     expect(await prisma.workstreamTask.findUniqueOrThrow({ where: { id } })).toMatchObject({
-      label: "Brancher l'indexeur",
-      group: "Backend",
-      ticketRef: null,
+      label,
+      epicId: keepsEpic ? epicId : null,
+    })
+  })
+
+  it("refuses a missing epic and keeps the task as is", async () => {
+    const { id } = await seedTask()
+
+    const result = await updateTask(id, {
+      label: "Autre",
+      epicId: workstreamEpicIdSchema.parse("missing"),
+    })
+
+    expect(result).toEqual({ ok: false, error: { code: "epic_not_found" } })
+    expect(await prisma.workstreamTask.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      label: "Brancher l'indexeur sur la file",
     })
   })
 

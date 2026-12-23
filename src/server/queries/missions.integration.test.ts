@@ -22,7 +22,8 @@ import {
   seedOpportunity,
   seedPerson,
   seedWorkstream,
-  seedWorkstreamDeliverable,
+  seedWorkstreamEpic,
+  seedWorkstreamTask,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { MISSION_TEST_TABLES } from "@/testing/test-tables"
@@ -488,8 +489,8 @@ describe("findMissionRecordLocation", () => {
     const phaseId = await seedMissionPhase(opportunityId, globex)
     const reportId = await seedActivityReport(opportunityId, phaseId)
     const workstreamId = await seedWorkstream(opportunityId)
-    const task = await prisma.workstreamTask.create({ data: { workstreamId, label: "Indexer" } })
-    const deliverableId = await seedWorkstreamDeliverable(workstreamId)
+    const taskId = await seedWorkstreamTask(workstreamId, { label: "Indexer" })
+    const epicId = await seedWorkstreamEpic(workstreamId)
     const openPoint = await prisma.workstreamOpenPoint.create({
       data: { workstreamId, text: "Quota ?", openedOn: isoDayToDate("2027-01-05") },
     })
@@ -503,8 +504,8 @@ describe("findMissionRecordLocation", () => {
       findMissionRecordLocation("phase", phaseId),
       findMissionRecordLocation("activity-report", reportId),
       findMissionRecordLocation("workstream", workstreamId),
-      findMissionRecordLocation("workstream-task", task.id),
-      findMissionRecordLocation("workstream-deliverable", deliverableId),
+      findMissionRecordLocation("workstream-task", taskId),
+      findMissionRecordLocation("workstream-epic", epicId),
       findMissionRecordLocation("workstream-open-point", openPoint.id),
       findMissionRecordLocation("workstream-note", note.id),
     ])

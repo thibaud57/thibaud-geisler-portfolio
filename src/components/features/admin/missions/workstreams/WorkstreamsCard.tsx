@@ -110,7 +110,6 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
       buildWorkstreamDetail(workstream, {
         clientName,
         via,
-        rows: workstreams,
         onEdit: () => {
           openForm(workstream, true)
         },
@@ -233,6 +232,7 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
           clientName={clientName}
           opportunityId={opportunityId}
           workstream={form.target}
+          others={workstreams.filter((row) => row.id !== form.target?.id)}
           open
           onOpenChange={(isOpen) => {
             if (!isOpen) setForm(undefined)

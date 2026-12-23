@@ -149,7 +149,7 @@ function EventCalendarMonthView({
   // cell's flex-1 content area, whose height is the event space per cell.
   const slotProbeRef = useRef<HTMLDivElement | null>(null)
   const contentProbeRef = useRef<HTMLDivElement | null>(null)
-  const [autoCap, setAutoCap] = useState<number | null>(null)
+  const [autoCap, setAutoCap] = useState<{ full: number; withMore: number } | null>(null)
   const measureCap = useCallback(() => {
     const content = contentProbeRef.current
     const slot = slotProbeRef.current
@@ -160,7 +160,15 @@ function EventCalendarMonthView({
     const inner = content.clientHeight - (parseFloat(cs.paddingTop) || 0)
     const gap = parseFloat(cs.rowGap) || 0
     // N rows occupy N*laneH - gap (the last row has no trailing gap)
-    setAutoCap(Math.max(1, Math.floor((inner + gap) / laneH)))
+    const full = Math.max(1, Math.floor((inner + gap) / laneH))
+    // Écart au registry : le « +N more » ne prend que sa ligne, pas un couloir entier : son
+    // demi-interligne du bas, vide, peut passer sous le bord de la case.
+    const line = parseFloat(cs.lineHeight) || laneH
+    const more = (line + (parseFloat(cs.fontSize) || line)) / 2
+    const withMore = Math.max(0, Math.min(full, Math.floor((inner - more) / laneH)))
+    setAutoCap((prev) =>
+      prev?.full === full && prev.withMore === withMore ? prev : { full, withMore },
+    )
   }, [])
   useIsoLayoutEffect(() => {
     if (!autoFit) {
@@ -177,7 +185,9 @@ function EventCalendarMonthView({
     }
     // re-observe the first cell after a re-layout (row count or month change)
   }, [autoFit, measureCap, weeks.length, anchorDate])
-  const resolvedCap = cap === "auto" ? (autoFit ? (autoCap ?? 3) : 3) : cap
+  const resolvedCap = cap === "auto" ? (autoFit ? (autoCap?.full ?? 3) : 3) : cap
+  // Rangées d'événements d'une case qui déborde, une fois la ligne du « +N more » posée.
+  const moreCap = autoFit ? (autoCap?.withMore ?? resolvedCap - 1) : resolvedCap
 
   const Comp = asChild ? Slot.Root : "div"
 
@@ -263,7 +273,7 @@ function EventCalendarMonthView({
                 gridTemplateColumns={gridTemplateColumns}
                 showWeekNumber={effective.weekNumbers}
                 cap={resolvedCap}
-                autoFit={autoFit}
+                moreCap={moreCap}
                 contentRef={rowIndex === 0 ? contentProbeRef : undefined}
               />
             )
@@ -294,7 +304,7 @@ function EventCalendarMonthWeek({
   gridTemplateColumns,
   showWeekNumber,
   cap,
-  autoFit,
+  moreCap,
   contentRef,
 }: {
   week: Date[]
@@ -302,7 +312,7 @@ function EventCalendarMonthWeek({
   gridTemplateColumns: string
   showWeekNumber: boolean
   cap: number
-  autoFit: boolean
+  moreCap: number
   /** Set on the first week only: forwarded to its first cell's content area so
    *  the view can measure the per-cell event height for "auto". */
   contentRef?: Ref<HTMLDivElement>
@@ -310,6 +320,19 @@ function EventCalendarMonthWeek({
   const settings = useEventCalendarSettings()
   const viewConfig = useEventCalendarViewConfig()
   const { bars, rowStart } = useEventCalendarWeek(firstDay)
+  const instance = useEventCalendar()
+  const timedCounts = useEventCalendarSelector<unknown, number[]>(
+    () =>
+      week.map(
+        (d) =>
+          instance.internals.getIndex().byDay.get(getDayKey(d, settings.timeZone))?.timed.length ??
+          0,
+      ),
+    {
+      calendar: instance,
+      isEqual: (a, b) => a.length === b.length && a.every((count, i) => count === b[i]),
+    },
+  )
   const colOffset = showWeekNumber ? 1 : 0
   const dayMs = 86400000
   const rowStartMs = zonedStartOfDay(rowStart ?? firstDay, settings.timeZone).getTime()
@@ -330,22 +353,32 @@ function EventCalendarMonthWeek({
     }
     return start === -1 ? null : { col: start, span: end - start + 1 }
   }
-  // bars fit within the cap; deeper lanes fall into each day's "+N more"
-  const visibleBars = bars.filter((b) => (b.lane ?? 0) < cap)
   const covers = (b: EventCalendarSegment, dayOffset: number | undefined) =>
     dayOffset !== undefined &&
     (b.colStart ?? 0) <= dayOffset &&
     dayOffset < (b.colStart ?? 0) + (b.colSpan ?? 1)
-  // Occurrence keys of the bars hidden in each column (lane >= cap). Threaded to
+  // Écart au registry, qui ne faisait de place au « +N more » que sous les puces à heure : des
+  // barres l'écrasaient. Dans une colonne qui déborde, les barres s'arrêtent à `moreCap`.
+  const overflowing = offsets.filter(
+    (offset, col) =>
+      bars.reduce(
+        (depth, b) => (covers(b, offset) ? Math.max(depth, (b.lane ?? 0) + 1) : depth),
+        0,
+      ) +
+        (timedCounts[col] ?? 0) >
+      cap,
+  )
+  const isHiddenBar = (b: EventCalendarSegment) =>
+    (b.lane ?? 0) >= moreCap && overflowing.some((offset) => covers(b, offset))
+  const visibleBars = bars.filter((b) => !isHiddenBar(b))
+  // Occurrence keys of the bars hidden in each column. Threaded to
   // the cell so its "+N more" popover can list the hidden bars WITHOUT re-listing
   // the visible ones (day buckets carry no lane, so the week row - which owns bar
   // laning - is the only place that knows which bars are hidden).
   const hiddenBarKeysByCol = week.map(
     (_, col) =>
       new Set(
-        bars
-          .filter((b) => (b.lane ?? 0) >= cap && covers(b, offsets[col]))
-          .map((b) => b.occurrence.key),
+        bars.filter((b) => isHiddenBar(b) && covers(b, offsets[col])).map((b) => b.occurrence.key),
       ),
   )
 
@@ -469,7 +502,7 @@ function EventCalendarMonthWeek({
           )}
           hiddenBarKeys={hiddenBarKeysByCol[col] ?? new Set<string>()}
           isLast={col === week.length - 1}
-          autoFit={autoFit}
+          moreCap={moreCap}
           contentRef={col === 0 ? contentRef : undefined}
         />
       ))}
@@ -579,13 +612,13 @@ function EventCalendarMonthCell({
   reservedLanes,
   hiddenBarKeys,
   isLast,
-  autoFit,
+  moreCap,
   contentRef,
 }: {
   day: Date
   cap: number
   reservedLanes: number
-  /** Occurrence keys of the bars hidden in THIS column (lane >= cap), from the
+  /** Occurrence keys of the bars hidden in THIS column, from the
    *  week row. Lets the cell list hidden bars in its overflow popover without
    *  re-listing the bars already visible in the row overlay. */
   hiddenBarKeys: Set<string>
@@ -594,9 +627,9 @@ function EventCalendarMonthCell({
    *  because the bar overlay renders after the cells, so `:last-child` is
    *  unreliable on rows that have bars. */
   isLast: boolean
-  /** When true, the "+N more" chip is treated as taking a row so the visible
-   *  chips + indicator always fit the measured cell height. */
-  autoFit: boolean
+  /** Event rows of an overflowing cell, so the visible chips + the "+N more"
+   *  indicator always fit the measured cell height. */
+  moreCap: number
   /** Set on the first cell only: measured to derive the "auto" cap. */
   contentRef?: Ref<HTMLDivElement>
 }) {
@@ -714,10 +747,11 @@ function EventCalendarMonthCell({
   // Static (at-rest) split: what the cell shows with no drag, and - crucially -
   // what the "+N more" popover lists. The popover carries ONLY the hidden events
   // (hidden bars + timed past the cap), never the chips already visible in the
-  // cell, so it never duplicates them. autoFit gives up one timed row to the
-  // "+N more" indicator so the visible chips fit the clipped cell height.
+  // cell, so it never duplicates them. An overflowing cell keeps `moreCap` rows
+  // so the visible chips and the "+N more" indicator fit the clipped cell height.
   const staticOverflow = extraHidden > 0 || m > timedSlots
-  const staticShown = autoFit && staticOverflow ? Math.max(0, timedSlots - 1) : timedSlots
+  const overflowSlots = Math.max(0, moreCap - reservedLanes)
+  const staticShown = staticOverflow ? overflowSlots : timedSlots
   const overflowSegments = [...hiddenBarSegs, ...segments.timed.slice(staticShown)]
 
   // Live split: while a timed chip is dragged onto this day, render the day
@@ -741,7 +775,7 @@ function EventCalendarMonthCell({
     const insertRank = segments.timed.filter((s) => (s.startMin ?? 0) <= inlineDrop.min).length
     const dropOverflow = extraHidden > 0 || m + 1 > timedSlots
     // rows for timed items INCLUDING the phantom, before the "+N more" row
-    const vis = !dropOverflow ? m + 1 : autoFit ? Math.max(0, timedSlots - 1) : timedSlots
+    const vis = !dropOverflow ? m + 1 : overflowSlots
     placeholderAtMore = insertRank >= vis
     visibleTimed = placeholderAtMore
       ? segments.timed.slice(0, vis)

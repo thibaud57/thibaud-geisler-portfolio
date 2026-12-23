@@ -28,9 +28,10 @@ import {
   sourcingCandidateIdSchema,
   tagIdSchema,
   weeklyReviewIdSchema,
-  workstreamDeliverableIdSchema,
+  workstreamEpicIdSchema,
   workstreamIdSchema,
   type AccountingRateId,
+  workstreamTaskIdSchema,
   type ActivityReportDocumentId,
   type ActivityReportId,
   type CompanyId,
@@ -41,8 +42,9 @@ import {
   type MissionPhaseId,
   type OpportunityId,
   type PublisherId,
-  type WorkstreamDeliverableId,
+  type WorkstreamEpicId,
   type WorkstreamId,
+  type WorkstreamTaskId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
@@ -314,20 +316,22 @@ export async function seedWorkstream(
   return workstreamIdSchema.parse(row.id)
 }
 
-export async function seedWorkstreamDeliverable(
+export async function seedWorkstreamEpic(
   workstreamId: WorkstreamId,
-  data: Partial<Prisma.WorkstreamDeliverableUncheckedCreateInput> = {},
-): Promise<WorkstreamDeliverableId> {
-  const row = await prisma.workstreamDeliverable.create({
-    data: {
-      workstreamId,
-      label: "Dossier d'architecture",
-      status: "PREVU",
-      statusChangedOn: new Date("2027-01-04"),
-      ...data,
-    },
+  data: Partial<Prisma.WorkstreamEpicUncheckedCreateInput> = {},
+): Promise<WorkstreamEpicId> {
+  const row = await prisma.workstreamEpic.create({ data: { workstreamId, name: "Lot 1", ...data } })
+  return workstreamEpicIdSchema.parse(row.id)
+}
+
+export async function seedWorkstreamTask(
+  workstreamId: WorkstreamId,
+  data: Partial<Prisma.WorkstreamTaskUncheckedCreateInput> = {},
+): Promise<WorkstreamTaskId> {
+  const row = await prisma.workstreamTask.create({
+    data: { workstreamId, label: "Brancher l'indexeur sur la file", ...data },
   })
-  return workstreamDeliverableIdSchema.parse(row.id)
+  return workstreamTaskIdSchema.parse(row.id)
 }
 
 export function seedEngagementJournal(

@@ -1,6 +1,10 @@
 import "server-only"
 import { ListObjectsV2Command, type S3Client } from "@aws-sdk/client-s3"
 
+import { nameOfAssetKey, type AssetTile } from "@/lib/assets"
+import { formatMonthYear } from "@/lib/date-time"
+import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
+import { missionClientOf } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { adminR2, r2, R2_ADMIN_BUCKET, R2_BUCKET } from "@/lib/r2"
 
@@ -70,51 +74,106 @@ const PROJECT_ASSET_REFERENCES: readonly ((project: ProjectAssetRecord, key: str
     (project, key) => (project.caseStudyMarkdownEn ?? "").includes(key),
   ]
 
-// Un fichier de mission ou de comptabilité (bucket admin) n'a pas de slug à citer : le rattachement se nomme par sa nature.
-export const CONTRACT_DOCUMENT_USAGE_LABEL = "Pièce contractuelle"
-export const ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL = "Document de CRA"
-export const DELIVERABLE_USAGE_LABEL = "Livrable"
-export const INVOICE_USAGE_LABEL = "Facture"
+// Fichier d'une fiche, stocké sous une clé à jeton.
+interface RecordFile {
+  readonly name: string
+  readonly usage: string
+}
 
 export interface AssetReferences {
-  projects: (ProjectAssetRecord & { slug: string })[]
-  companies: { slug: string; logoFilename: string | null }[]
-  contractDocumentKeys: ReadonlySet<string>
-  activityReportDocumentKeys: ReadonlySet<string>
-  deliverableKeys: ReadonlySet<string>
-  invoiceKeys: ReadonlySet<string>
+  projects: (ProjectAssetRecord & { titleFr: string })[]
+  companies: { name: string; logoFilename: string | null }[]
+  recordFiles: ReadonlyMap<string, RecordFile>
 }
 
 export async function loadAssetReferences(): Promise<AssetReferences> {
-  const [projects, companies, contractDocuments, activityReportDocuments, deliverables, invoices] =
+  const [projects, companies, contractDocuments, activityReportDocuments, invoices] =
     await Promise.all([
       prisma.project.findMany({
         select: {
-          slug: true,
+          titleFr: true,
           coverFilename: true,
           caseStudyMarkdownFr: true,
           caseStudyMarkdownEn: true,
         },
       }),
-      prisma.company.findMany({ select: { slug: true, logoFilename: true } }),
+      prisma.company.findMany({ select: { name: true, logoFilename: true } }),
       prisma.contractDocument.findMany({
         where: { fileKey: { not: null } },
-        select: { fileKey: true },
+        select: { fileKey: true, fileName: true, kind: true, company: { select: { name: true } } },
       }),
-      prisma.activityReportDocument.findMany({ select: { fileKey: true } }),
-      prisma.workstreamDeliverable.findMany({
+      prisma.activityReportDocument.findMany({
+        select: {
+          fileKey: true,
+          fileName: true,
+          report: {
+            select: {
+              month: true,
+              opportunity: {
+                select: {
+                  client: { select: { name: true } },
+                  intermediary: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.invoice.findMany({
         where: { fileKey: { not: null } },
-        select: { fileKey: true },
+        select: {
+          fileKey: true,
+          fileName: true,
+          number: true,
+          opportunity: {
+            select: {
+              client: { select: { name: true } },
+              intermediary: { select: { name: true } },
+            },
+          },
+        },
       }),
-      prisma.invoice.findMany({ where: { fileKey: { not: null } }, select: { fileKey: true } }),
     ])
   return {
     projects,
     companies,
-    contractDocumentKeys: new Set(contractDocuments.flatMap(({ fileKey }) => fileKey ?? [])),
-    activityReportDocumentKeys: new Set(activityReportDocuments.map(({ fileKey }) => fileKey)),
-    deliverableKeys: new Set(deliverables.flatMap(({ fileKey }) => fileKey ?? [])),
-    invoiceKeys: new Set(invoices.flatMap(({ fileKey }) => fileKey ?? [])),
+    recordFiles: new Map([
+      ...contractDocuments.flatMap(({ fileKey, fileName, kind, company }) =>
+        fileKey === null
+          ? []
+          : [
+              [
+                fileKey,
+                {
+                  name: fileName ?? nameOfAssetKey(fileKey),
+                  usage: `${CONTRACT_DOCUMENT_KIND_LABELS[kind]} · ${company.name}`,
+                },
+              ] as const,
+            ],
+      ),
+      ...activityReportDocuments.map(({ fileKey, fileName, report }) => {
+        const client = missionClientOf(report.opportunity)
+        const month = `CRA ${formatMonthYear(report.month)}`
+        return [
+          fileKey,
+          { name: fileName, usage: client ? `${month} · ${client.name}` : month },
+        ] as const
+      }),
+      ...invoices.flatMap(({ fileKey, fileName, number, opportunity }) => {
+        if (fileKey === null) return []
+        const client = missionClientOf(opportunity)
+        const label = `Facture ${number}`
+        return [
+          [
+            fileKey,
+            {
+              name: fileName ?? nameOfAssetKey(fileKey),
+              usage: client ? `${label} · ${client.name}` : label,
+            },
+          ] as const,
+        ]
+      }),
+    ]),
   }
 }
 
@@ -122,21 +181,33 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
 export function matchAssetUsage(references: AssetReferences, keys: readonly string[]): AssetUsage {
   return new Map(
     keys.map((key) => {
+      const record = references.recordFiles.get(key)
       const usedBy = [
         ...references.projects
           .filter((project) => PROJECT_ASSET_REFERENCES.some((matches) => matches(project, key)))
-          .map((project) => project.slug),
+          .map((project) => project.titleFr),
         ...references.companies
           .filter((company) => company.logoFilename === key)
-          .map((company) => company.slug),
-        ...(references.contractDocumentKeys.has(key) ? [CONTRACT_DOCUMENT_USAGE_LABEL] : []),
-        ...(references.activityReportDocumentKeys.has(key)
-          ? [ACTIVITY_REPORT_DOCUMENT_USAGE_LABEL]
-          : []),
-        ...(references.deliverableKeys.has(key) ? [DELIVERABLE_USAGE_LABEL] : []),
-        ...(references.invoiceKeys.has(key) ? [INVOICE_USAGE_LABEL] : []),
+          .map((company) => company.name),
+        ...(record ? [record.usage] : []),
       ]
-      return [key, usedBy] as const
+      return [key, [...new Set(usedBy)]] as const
     }),
   )
+}
+
+export function toAssetTiles(
+  references: AssetReferences,
+  assets: readonly AssetEntry[],
+): AssetTile[] {
+  const usage = matchAssetUsage(
+    references,
+    assets.map(({ key }) => key),
+  )
+  return assets.map(({ key, size }) => ({
+    key,
+    size,
+    name: references.recordFiles.get(key)?.name ?? nameOfAssetKey(key),
+    usedBy: usage.get(key) ?? [],
+  }))
 }

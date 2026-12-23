@@ -2,7 +2,6 @@ import "server-only"
 import { MISSION_FOLDER } from "@/lib/asset-keys"
 import { type Extension, extensionIn, mimeOf } from "@/lib/file-types"
 import { logger } from "@/lib/logger"
-import { DELIVERABLE_EXTENSIONS } from "@/lib/missions/deliverable-files"
 import {
   MISSION_DOCUMENT_EXTENSIONS,
   type MissionDocumentExtension,
@@ -36,10 +35,7 @@ export async function checkFile<const S extends readonly Extension[]>(
 
 export const checkMissionFile = (file: File) => checkFile(file, MISSION_DOCUMENT_EXTENSIONS)
 
-export const checkDeliverableFile = (file: File) => checkFile(file, DELIVERABLE_EXTENSIONS)
-
-// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier. Les clés des livrables (docx, xlsx, pptx, csv, txt, md)
-// sortent volontairement de `validateAssetPath` : leur route les sert et l'écran Assets ne peut pas les supprimer.
+// Les constructeurs de clés (`asset-keys.ts`) bornent le dossier.
 export async function putMissionFile(
   key: string,
   bytes: Uint8Array,

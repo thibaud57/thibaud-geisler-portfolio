@@ -17,7 +17,6 @@ export const ENGAGEMENT_FIELD_LABELS = {
   endMonth: "Mois de fin",
   period: "Période",
   journal: "Journal",
-  details: "Bilan",
   notes: "Notes",
   tracking: "Suivi",
 } as const
@@ -131,8 +130,6 @@ export const JOURNAL_WRITTEN_BADGE = {
   label: "Rempli",
   icon: tintedIcon(CircleCheck, "success"),
 } as const
-
-export const JOURNAL_EMPTY_LABEL = "Aucun bilan pour l'instant."
 
 // Tout texte hors des lignes de titre compte, celui d'avant le premier titre et celui d'un bilan sans titre compris ; le gabarit seul ou des sections vidées restent « à écrire ».
 export function journalState(details: string | null): JournalState {

@@ -29,13 +29,13 @@ export function buildPhaseDetail(
       {
         title: LABELS.label,
         rows: [
-          { label: LABELS.dailyRate, value: `${formatEuros(phase.dailyRate)} / jour HT` },
           { label: LABELS.soldDays, value: formatDays(phase.soldDays) },
           {
             label: LABELS.consumedDays,
             value: `${formatDays(phase.consumedDays)} (somme des CRA)`,
           },
           { label: LABELS.remainingDays, value: formatDays(phase.soldDays - phase.consumedDays) },
+          { label: LABELS.dailyRate, value: `${formatEuros(phase.dailyRate)} / jour HT` },
           { label: LABELS.soldAmount, value: formatEuros(phase.amount) },
         ],
       },

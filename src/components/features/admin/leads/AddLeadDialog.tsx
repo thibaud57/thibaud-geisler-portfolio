@@ -7,16 +7,15 @@ import { z } from "zod"
 
 import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
+import { ActionFooter } from "@/components/features/admin/display/ActionFooter"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { SCROLLING_DIALOG_CLASS } from "@/components/features/admin/form/FormDialog"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogBody,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -126,26 +125,24 @@ function AddLeadForm({ launchKeys, onLaunched }: FormProps) {
           errors={errors.company}
         />
       </DialogBody>
-      <DialogFooter className="shrink-0">
-        <DialogClose asChild>
-          <Button type="button" variant="outline">
-            Annuler
-          </Button>
-        </DialogClose>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => {
-            router.push(`${ADMIN_LEADS_PATH}/nouveau`)
-          }}
-        >
-          Créer vide
-        </Button>
+      <ActionFooter
+        closeLabel="Annuler"
+        className="shrink-0"
+        actions={[
+          {
+            key: "blank",
+            label: "Créer vide",
+            onClick: () => {
+              router.push(`${ADMIN_LEADS_PATH}/nouveau`)
+            },
+          },
+        ]}
+      >
         <Button type="submit" disabled={pending}>
           <Search aria-hidden data-icon="inline-start" />
           Rechercher et créer
         </Button>
-      </DialogFooter>
+      </ActionFooter>
     </form>
   )
 }

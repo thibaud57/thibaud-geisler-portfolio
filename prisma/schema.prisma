@@ -818,16 +818,7 @@ enum WorkstreamType {
   @@schema("freelance")
 }
 
-enum DeliverableStatus {
-  PREVU
-  EN_COURS
-  EN_PAUSE
-  FAIT
-
-  @@schema("freelance")
-}
-
-// Un epic du client rattaché à la mission, pas à une phase.
+// Rattaché à la mission, pas à une phase.
 model Workstream {
   id            String             @id @default(uuid(7))
   title         String
@@ -841,13 +832,13 @@ model Workstream {
   details       String?
 
   opportunityId String
-  opportunity   Opportunity             @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  opportunity   Opportunity           @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  epics         WorkstreamEpic[]
   tasks         WorkstreamTask[]
-  deliverables  WorkstreamDeliverable[]
   openPoints    WorkstreamOpenPoint[]
   notes         WorkstreamNote[]
-  linksAsA      WorkstreamLink[]        @relation("WorkstreamLinkA")
-  linksAsB      WorkstreamLink[]        @relation("WorkstreamLinkB")
+  linksAsA      WorkstreamLink[]      @relation("WorkstreamLinkA")
+  linksAsB      WorkstreamLink[]      @relation("WorkstreamLinkB")
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -856,45 +847,38 @@ model Workstream {
   @@schema("freelance")
 }
 
-// Un ticket de l'epic : la référence reste lisible sans accès à l'outil du client.
-model WorkstreamTask {
-  id        String    @id @default(uuid(7))
-  label     String
-  group     String?
-  ticketRef String?
-  ticketUrl String?
-  doneOn    DateTime? @db.Date
+// Un lot de tâches : créé par son seul nom, il existe avant sa première tâche.
+model WorkstreamEpic {
+  id   String @id @default(uuid(7))
+  name String
 
   workstreamId String
-  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+  workstream   Workstream       @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+  tasks        WorkstreamTask[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
-  @@index([workstreamId])
+  @@unique([workstreamId, name])
   @@schema("freelance")
 }
 
-// Au plus un emplacement (fichier, lien ou référence texte) : borné par un CHECK de la migration. Les trois champs du fichier s'écrivent ensemble côté domaine.
-model WorkstreamDeliverable {
-  id              String            @id @default(uuid(7))
-  label           String
-  group           String?
-  status          DeliverableStatus @default(PREVU)
-  statusChangedOn DateTime          @db.Date
-  url             String?
-  reference       String?
-  fileKey         String?           @unique
-  fileName        String?
-  size            Int?
+// L'epic d'une tâche appartient au même chantier : règle du domaine, la base ne la porte pas.
+model WorkstreamTask {
+  id     String    @id @default(uuid(7))
+  label  String
+  doneOn DateTime? @db.Date
 
   workstreamId String
-  workstream   Workstream @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+  workstream   Workstream      @relation(fields: [workstreamId], references: [id], onDelete: Cascade)
+  epicId       String?
+  epic         WorkstreamEpic? @relation(fields: [epicId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([workstreamId])
+  @@index([epicId])
   @@schema("freelance")
 }
 
