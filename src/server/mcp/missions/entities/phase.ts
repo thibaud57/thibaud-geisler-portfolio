@@ -98,7 +98,7 @@ function phaseDeleteErrorMessage(code: MissionPhaseHeldCode): string {
     case "has_activity_reports":
       return "This phase still has reports. Move each one to another phase with missions_update (phaseId) or delete it first with missions_delete, then call the tool again."
     case "has_invoices":
-      return "This phase still has invoices. Delete them first in the admin, then call the tool again."
+      return "This phase still has invoices. Delete them first with comptabilite_delete (entity invoice) or in the admin, then call the tool again."
     default:
       return assertNever(code)
   }
@@ -150,7 +150,7 @@ export const phaseEntity = defineEntity({
     create:
       "For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload.",
     delete:
-      "A phase is named by its label, and refused while it has reports (move each one to another phase with missions_update (phaseId) or delete it first) or invoices (deleted in the admin only).",
+      "A phase is named by its label, and refused while it has reports (move each one to another phase with missions_update (phaseId) or delete it first) or invoices (deleted with comptabilite_delete or in the admin).",
     update:
       "For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them.",
   },

@@ -776,6 +776,7 @@ describe("missions_delete", () => {
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("invoices")
+    expect(textOf(result)).toContain("comptabilite_delete")
     expect(textOf(result)).not.toContain("reports")
     expect(await prisma.missionPhase.count()).toBe(1)
   })

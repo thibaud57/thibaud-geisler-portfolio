@@ -179,7 +179,7 @@ Cf. [ADR-003](adrs/003-case-studies-pages-dedicees.md) pour le choix pages dédi
 |---------|------------------------|
 | **Partial Prerendering (PPR)** | Modèle par défaut Next 16 activé via `cacheComponents: true` : shell statique pré-rendu au build + zones dynamiques streamées au runtime (wrappées `<Suspense>`) |
 | **`'use cache'`** | Directive de cache opt-in sur queries Prisma (`cacheLife('hours' \| 'days' \| 'max')` + `cacheTag`) : Data Cache persistant en self-hosted, invalidation ciblée par tag |
-| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
+| **Server Actions** | Mutations côté serveur sans API route dédiée (formulaire contact, CRUD de l'espace admin). Les outils MCP des agents sont une seconde entrée vers la même logique de domaine (`src/server/crm/`, `src/server/portfolio/`, `src/server/missions/`, `src/server/comptabilite/`), l'action n'y est qu'un adaptateur (`FormData`, état du formulaire, invalidation) |
 | **Ordre d'affichage 1..n** | Toute entité ordonnable de l'espace admin garde une suite continue qui commence à 1, réécrite dans une transaction à chaque mutation, seules les lignes dont le rang change étant écrites (leur `updatedAt` porte la version de fiche). Calcul pur dans `src/lib/reorder.ts` |
 | **`saveEntity` / `deleteEntity`** | Mutations de l'espace admin factorisées dans `src/server/actions/_support/shared.ts` : validation Zod, persistance, puis invalidation des caches après le succès seulement (une invalidation avant un échec purgerait le cache sans raison) |
 | **`revalidatePersonLists`** | Toute écriture sur une personne (`src/server/crm/person-guards.ts`) revalide les listes qui l'affichent |
@@ -283,7 +283,9 @@ src/
 │       │                         # génériques d'un domaine (domain-tools.ts)
 │       ├── crm/                  # Domaine crm : configuration (domain.ts), registre des entités (registry.ts), une
 │       │                         # définition par entité (entities/), outil du logo
-│       └── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
+│       ├── portfolio/            # Domaine portfolio : configuration (domain.ts), registre (registry.ts), entités (entities/)
+│       ├── missions/             # Domaine missions : configuration (domain.ts), registre (registry.ts), entités (entities/)
+│       └── comptabilite/         # Domaine comptabilite : configuration (domain.ts), registre (registry.ts), entités (entities/)
 ├── generated/                    # Sorties de générateurs, gitignored : client Prisma 7 (`prisma/`), types et schémas Zod
 │                                 # du contrat OpenAPI d'agent-os (`agent-os/`, openapi-ts), tous deux par `postinstall`
 ├── testing/                      # Helpers de test partagés (base de test, mocks Prisma, client MCP, matchers)
@@ -379,7 +381,7 @@ Data Cache Next 16 opt-in via directive `'use cache'`, sur les queries Prisma co
 
 Deux scopes sans tag : `cacheLife('max')` sur le calcul des années d'expérience, `cacheLife('days')` sur le JSON-LD de la page À propos.
 
-Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), le cache se remplit à la première requête. Invalidation par `updateTag` depuis les Server Actions de l'espace admin, pour les seuls tags `projects`, `tags` et `legal-entity`. Les outils MCP invalident par `revalidateTag(tag, 'max')` pour `projects`, `tags` (outils des tags et des projets du domaine `portfolio`) et `legal-entity` et par `revalidatePath` pour les listes du CRM, les pages admin des projets et des tags (et `revalidatePath(ADMIN_ASSETS_PATH)` pour `crm_fetch_company_logo`), `updateTag` n'étant permis que dans une Server Action. Les lectures du domaine CRM sont sans `'use cache'` (l'admin relit la base juste après ses mutations) et leurs actions les rafraîchissent par `revalidatePath`.
+Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022](adrs/022-rendu-public-sans-donnee-au-build.md)), le cache se remplit à la première requête. Invalidation par `updateTag` depuis les Server Actions de l'espace admin, pour les seuls tags `projects`, `tags` et `legal-entity`. Les outils MCP invalident par `revalidateTag(tag, 'max')` pour `projects`, `tags` (outils des tags et des projets du domaine `portfolio`) et `legal-entity` et par `revalidatePath` pour les listes du CRM, les pages admin du suivi de mission, de la comptabilité, des projets et des tags (et `revalidatePath(ADMIN_ASSETS_PATH)` pour `crm_fetch_company_logo`), `updateTag` n'étant permis que dans une Server Action. Les lectures du domaine CRM sont sans `'use cache'` (l'admin relit la base juste après ses mutations) et leurs actions les rafraîchissent par `revalidatePath`.
 
 ### Files / Assets Storage
 

@@ -4,10 +4,10 @@
 // (bucket R2 de dev). Mission semée en SQL sous le préfixe du passage ; le rang de la facture suit le plus haut de la base.
 
 import { randomUUID } from "node:crypto"
-import { PDFDocument } from "@cantoo/pdf-lib"
 
 import {
-  BASE, cleanupStage, closeAdmin, content, dayFromNow, factTexts, flat, frDate, isoDay, one, openAdmin, play, purgeCrmLeftovers, runPrefix, sampleErrors, sql,
+  BASE, blankPdf, cleanupStage, closeAdmin, content, dayFromNow, factTexts, flat, frDate, isoDay, nextInvoiceNumber, one, openAdmin,
+  play, purgeCrmLeftovers, runPrefix, sampleErrors, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -17,14 +17,11 @@ const ids = { client: `${prefix}-acme`, esn: `${prefix}-globex`, opportunity: `$
 const today = new Date()
 const monthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1)
 const month = monthStart.toLocaleDateString("fr-FR", { month: "long" })
-const rank = Number(one(`select coalesce(max(substring(number from '-([0-9]+)$')::int), 0) + 1 from freelance."Invoice"`))
-const number = `F${isoDay(today).slice(0, 7).replace("-", "")}-${rank}`
+const number = nextInvoiceNumber(today)
 // 19 jours à 600 € HT, cotisations arrondies à l'euro (25,8 %), provision au centime (10 %)
 const AMOUNTS = { ht: "11 400,00 €", contributions: "2 941,00 €", net: "7 319,00 €" }
 
-const pdfDocument = await PDFDocument.create()
-pdfDocument.addPage([300, 420])
-const pdf = { name: `${prefix}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(await pdfDocument.save()) }
+const pdf = { name: `${prefix}.pdf`, mimeType: "application/pdf", buffer: await blankPdf() }
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, context, errors, screens } = session

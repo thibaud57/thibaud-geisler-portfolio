@@ -111,7 +111,7 @@ export function companyLinksRefusal({
       : []),
     ...(invoices.length > 0
       ? [
-          `${counted(invoices.length, "invoice")} (${listed(invoices.map(({ id, number }) => `${number} (${id})`))}): the contractor of an invoice is fixed at creation, so the owner has to delete these invoices in the admin first`,
+          `${counted(invoices.length, "invoice")} (${listed(invoices.map(({ id, number }) => `${number} (${id})`))}): the contractor of an invoice is fixed at creation, so these invoices have to be deleted first, with comptabilite_delete (entity invoice) or by the owner in the admin`,
         ]
       : []),
     ...(contractDocuments.length > 0

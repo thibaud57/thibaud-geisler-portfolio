@@ -4,6 +4,7 @@ import { zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
 import { isAdminPath } from "@/lib/admin/routes"
 import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
 import { PERIOD_ID_PATTERN } from "@/lib/comptabilite/period-ids"
+import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { assistantConversationIdSchema } from "@/lib/ids"
 import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 
@@ -21,6 +22,7 @@ export const ASSISTANT_ENTITIES = [
   "weekly-review",
   "sourcing-candidate",
   ...MISSION_ENTITIES,
+  ...ACCOUNTING_ENTITIES,
 ] as const
 
 export type AssistantEntity = (typeof ASSISTANT_ENTITIES)[number]

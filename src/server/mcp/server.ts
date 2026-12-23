@@ -2,6 +2,8 @@ import "server-only"
 import { McpServer } from "@modelcontextprotocol/server"
 
 import type { McpDomain } from "@/lib/mcp-domains"
+import { comptabiliteDomain } from "@/server/mcp/comptabilite/domain"
+import { COMPTABILITE_ENTITY_NAMES } from "@/server/mcp/comptabilite/registry"
 import { crmDomain } from "@/server/mcp/crm/domain"
 import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 import { domainToolsOf, type McpDomainConfig } from "@/server/mcp/domain-tools"
@@ -38,6 +40,10 @@ const DOMAINS: Record<
   missions: {
     instructions: `Freelance missions of this app (an accepted opportunity and its follow-up), entities: ${MISSIONS_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a mission, its phases, its activity reports or its workstreams.${deleteInstructions("missions", missionsDomain)}${uploadInstructions("missions")}`,
     registerTools: domainToolsOf(missionsDomain),
+  },
+  comptabilite: {
+    instructions: `Accounting of the owner's freelance company, entities: ${COMPTABILITE_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about an invoice, an accounting rate or a URSSAF or VAT declaration.${deleteInstructions("comptabilite", comptabiliteDomain)}${uploadInstructions("comptabilite")}`,
+    registerTools: domainToolsOf(comptabiliteDomain),
   },
 }
 

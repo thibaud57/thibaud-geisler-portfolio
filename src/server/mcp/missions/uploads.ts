@@ -9,22 +9,19 @@ import {
 } from "@/lib/ids"
 import { contractDocumentLabel } from "@/lib/missions/mission-view"
 import { toolLabelOf } from "@/lib/missions/activity-report-content"
-import { fileCascade } from "@/server/mcp/entity-definition"
 import { notFoundMessage } from "@/server/mcp/results"
 import { resolvedOrThrow } from "@/server/mcp/upload/attach"
+import { fileOf, rejection, stored } from "@/server/mcp/upload/stored-file"
 import {
   IMAGE_UPLOAD_EXTENSIONS,
   type DomainUploads,
-  type StoredUpload,
   type UploadExtension,
-  type UploadStoreError,
   type UploadTarget,
 } from "@/server/mcp/upload/targets"
 import { depositActivityReportDocument } from "@/server/missions/activity-report-documents"
 import { attachContractDocumentFile } from "@/server/missions/contract-documents"
-import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
 import { findContractDocumentForAdmin, findMissionReportForAdmin } from "@/server/queries/missions"
-import { fail, ok, type DomainResult } from "@/server/result"
+import { fail } from "@/server/result"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 
@@ -112,48 +109,6 @@ async function checkRecord(resolution: Exclude<Resolution, { message: string }>)
   }
 }
 
-// Le nom affiché du fichier : la fiche et l'extension du type, sans les caractères qu'un nom de fichier refuse.
-const fileNameOf = (label: string, extension: UploadExtension): string =>
-  `${label.replace(/[\\/:*?"<>|]/g, "-")}.${extension}`
-
-const fileOf = (name: string, bytes: Uint8Array): File => new File([new Uint8Array(bytes)], name)
-
-function rejection(error: { code: "not_found" } | MissionFileError): UploadStoreError {
-  switch (error.code) {
-    case "not_found":
-      return { code: "target_gone" }
-    case "file_empty":
-      return { code: "file_rejected", reason: "The file is empty. Send a file with content." }
-    case "file_too_large":
-      return { code: "file_rejected", reason: "The file is too large. Send a smaller file." }
-    case "file_type_mismatch":
-      return {
-        code: "file_rejected",
-        reason:
-          "The content of the file does not match its type. Send a real PNG, JPG, WebP or PDF.",
-      }
-    case "file_type_not_allowed":
-      return { code: "file_rejected", reason: "This file type is not accepted for this target." }
-    default:
-      return assertNever(error)
-  }
-}
-
-// La clé retirée par un remplacement n'est rendue que si le fichier a changé.
-function stored({
-  fileKey,
-  previousFileKey,
-}: StoredFileChange): DomainResult<StoredUpload, UploadStoreError> {
-  revalidateAdminPages()
-  return ok({
-    key: fileKey,
-    path: null,
-    cascade: fileCascade(
-      previousFileKey === null || previousFileKey === fileKey ? [] : [previousFileKey],
-    ),
-  })
-}
-
 export const missionsUploads: DomainUploads = {
   docs: DOCS,
   entities: ["contract-document", "activity-report"],
@@ -173,10 +128,10 @@ export const missionsUploads: DomainUploads = {
 
         const attached = await attachContractDocumentFile(
           resolution.id,
-          fileOf(fileNameOf(contractDocumentLabel(document), extension), bytes),
+          fileOf(contractDocumentLabel(document), extension, bytes),
         )
         if (!attached.ok) return fail(rejection(attached.error))
-        return stored(attached.value)
+        return stored(attached.value, revalidateAdminPages)
       }
       case "report-document": {
         const report = await findMissionReportForAdmin(resolution.id, new Date())
@@ -189,7 +144,7 @@ export const missionsUploads: DomainUploads = {
         const deposited = await depositActivityReportDocument(
           resolution.id,
           tool.id,
-          fileOf(fileNameOf(tool.name, extension), bytes),
+          fileOf(tool.name, extension, bytes),
         )
         if (!deposited.ok) {
           const { error } = deposited
@@ -199,7 +154,7 @@ export const missionsUploads: DomainUploads = {
               : rejection(error),
           )
         }
-        return stored(deposited.value)
+        return stored(deposited.value, revalidateAdminPages)
       }
       default:
         return assertNever(resolution)

@@ -5,10 +5,10 @@
 // montant réel ne change.
 
 import { randomUUID } from "node:crypto"
-import { PDFDocument } from "@cantoo/pdf-lib"
 
 import {
-  BASE, cleanupStage, closeAdmin, flat, isoDay, one, openAdmin, play, purgeCrmLeftovers, runPrefix, sampleErrors, sql,
+  BASE, blankPdf, cleanupStage, closeAdmin, flat, isoDay, nextInvoiceNumber, one, openAdmin, play, purgeCrmLeftovers, runPrefix,
+  sampleErrors, sql, unusedAccountingMonth,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -17,31 +17,16 @@ const ids = {
 }
 
 const today = new Date()
-const firstUsed = one(`
-  select min(day)::text from (
-    select min("paidOn") as day from freelance."Invoice"
-    union all select min(month) from freelance."UrssafDeclaration"
-    union all select min("periodStart") from freelance."VatDeclaration"
-    union all select min("validFrom") from freelance."AccountingRate"
-  ) used
-`)
-const [year, monthIndex] = firstUsed
-  ? [Number(firstUsed.slice(0, 4)), Number(firstUsed.slice(5, 7)) - 1]
-  : [today.getFullYear(), today.getMonth()]
-const monthStart = new Date(year, monthIndex - 1, 1)
-const monthEnd = new Date(year, monthIndex, 0)
-const paidOn = new Date(year, monthIndex - 1, 12)
+const { monthStart, monthEnd } = unusedAccountingMonth()
+const paidOn = new Date(monthStart.getFullYear(), monthStart.getMonth(), 12)
 const month = monthStart.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
 const ofMonth = /^[ao]/.test(month) ? `d'${month}` : `de ${month}`
 const title = month[0].toUpperCase() + month.slice(1)
-const rank = Number(one(`select coalesce(max(substring(number from '-([0-9]+)$')::int), 0) + 1 from freelance."Invoice"`))
-const number = `F${isoDay(monthStart).slice(0, 7).replace("-", "")}-${rank}`
+const number = nextInvoiceNumber(monthStart)
 // 19 jours à 600 € HT, cotisations à 25,8 %, TVA à 20 %
 const AMOUNTS = { revenue: "11 400 €", contributions: "2 941 €", base: "11 400,00 €", collected: "2 280,00 €", payable: "2 080,00 €" }
 
-const pdfDocument = await PDFDocument.create()
-pdfDocument.addPage([300, 420])
-const pdf = { name: `${prefix}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(await pdfDocument.save()) }
+const pdf = { name: `${prefix}.pdf`, mimeType: "application/pdf", buffer: await blankPdf() }
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, context, errors, screens } = session

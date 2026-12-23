@@ -5,6 +5,7 @@ import "server-only"
 import { z } from "zod"
 
 import { assertNever } from "@/lib/assert-never"
+import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
 import { dateColumnIsoDay } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -28,7 +29,6 @@ import {
 } from "@/server/comptabilite/declarations"
 import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
 
-import { invalidateAccountingCaches } from "./_support/accounting-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
 import { withOptionalFormVersion } from "./_support/record-version"
 import {

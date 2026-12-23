@@ -3,6 +3,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
+import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
 import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -24,7 +25,6 @@ import {
 } from "@/server/comptabilite/invoices"
 import type { MissionFileError } from "@/server/missions/storage"
 
-import { invalidateAccountingCaches } from "./_support/accounting-caches"
 import { chosenFile, missionFileErrorText } from "./_support/mission-file"
 import { withFormVersion } from "./_support/record-version"
 import {

@@ -28,6 +28,7 @@ export const ADMIN_CONVERSATIONS_PATH = "/admin/conversations"
 export const ADMIN_MISSIONS_PATH = "/admin/missions"
 export const ADMIN_HISTORY_PATH = "/admin/historique"
 export const ADMIN_BILLING_PATH = "/admin/facturation"
+export const ADMIN_ACCOUNTING_RATES_PATH = `${ADMIN_BILLING_PATH}/taux`
 export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
 export const ADMIN_DECLARATIONS_URSSAF_PATH = `${ADMIN_DECLARATIONS_PATH}/urssaf`
 export const ADMIN_DECLARATIONS_VAT_PATH = `${ADMIN_DECLARATIONS_PATH}/tva`

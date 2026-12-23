@@ -305,6 +305,30 @@ export async function seedVatDeclaration(
   return vatDeclarationIdSchema.parse(row.id)
 }
 
+// Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.
+export const FEBRUARY = "urssaf:2027-02"
+export const FEBRUARY_RETURN = "vat:CA3_MENSUELLE:2027-02-01"
+export const JULY_DEPOSIT = "vat:ACOMPTE_3514:2026-07-01"
+
+type VatDeclarationData = Partial<Prisma.VatDeclarationUncheckedCreateInput>
+
+export const seedFebruaryReturn = (data: VatDeclarationData = {}) =>
+  seedVatDeclaration({
+    kind: "CA3_MENSUELLE",
+    periodStart: new Date("2027-02-01"),
+    periodEnd: new Date("2027-02-28"),
+    ...data,
+  })
+
+export const seedJulyDeposit = (data: VatDeclarationData = {}) =>
+  seedVatDeclaration({
+    kind: "ACOMPTE_3514",
+    periodStart: new Date("2026-07-01"),
+    periodEnd: new Date("2026-07-31"),
+    depositCents: 100000,
+    ...data,
+  })
+
 // Mission d'Acme portée par Globex, cocontractant de la phase : rend de quoi y poser des factures.
 export async function seedInvoicedMission() {
   const { globex, opportunityId } = await seedClientMission()

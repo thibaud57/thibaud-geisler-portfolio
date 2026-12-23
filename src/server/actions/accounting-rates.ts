@@ -3,6 +3,7 @@
 import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
+import { invalidateAccountingCaches } from "@/lib/comptabilite/revalidate"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { accountingRateIdSchema, type AccountingRateId } from "@/lib/ids"
@@ -16,7 +17,6 @@ import {
 } from "@/server/comptabilite/accounting-rates"
 import type { DomainResult } from "@/server/result"
 
-import { invalidateAccountingCaches } from "./_support/accounting-caches"
 import { withFormVersion } from "./_support/record-version"
 import {
   type ActionEvents,

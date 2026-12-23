@@ -10,7 +10,9 @@ import type { IconComponent } from "@/lib/icons"
 import { monthBounds } from "@/lib/missions/phases"
 import { tintedIcons } from "@/lib/tinted-icon"
 
-export type InvoiceStatus = "PAYEE" | "EN_ATTENTE" | "EN_RETARD"
+export const INVOICE_STATUSES = ["PAYEE", "EN_ATTENTE", "EN_RETARD"] as const
+
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 
 // « À établir » qualifie un CRA sans facture : aucune facture ne porte ce statut.
 export type InvoiceRowStatus = InvoiceStatus | "A_ETABLIR"
