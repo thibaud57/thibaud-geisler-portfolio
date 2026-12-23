@@ -9,6 +9,7 @@ import {
   isSameZonedDay,
   isWithinCalendarDays,
   localToday,
+  ofMonthYear,
   toInstant,
   zonedDayStart,
   zonedDayStartOf,
@@ -141,6 +142,25 @@ describe("localToday", () => {
     expect([today.getFullYear(), today.getMonth(), today.getDate(), today.getHours()]).toEqual([
       2026, 6, 11, 0,
     ])
+  })
+})
+
+describe("ofMonthYear", () => {
+  it.each([
+    ["2026-01-01", "de janvier 2026"],
+    ["2026-02-01", "de février 2026"],
+    ["2026-03-01", "de mars 2026"],
+    ["2026-04-01", "d'avril 2026"],
+    ["2026-05-01", "de mai 2026"],
+    ["2026-06-01", "de juin 2026"],
+    ["2026-07-01", "de juillet 2026"],
+    ["2026-08-01", "d'août 2026"],
+    ["2026-09-01", "de septembre 2026"],
+    ["2026-10-01", "d'octobre 2026"],
+    ["2026-11-01", "de novembre 2026"],
+    ["2026-12-01", "de décembre 2026"],
+  ])("introduces the month of %s with its elision", (isoDay, expected) => {
+    expect(ofMonthYear(isoDayToDate(isoDay))).toBe(expected)
   })
 })
 

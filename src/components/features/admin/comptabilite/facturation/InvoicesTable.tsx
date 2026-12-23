@@ -37,7 +37,7 @@ import {
   type InvoiceRowStatus,
 } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
-import { formatMonthYear } from "@/lib/date-time"
+import { formatMonthYear, ofMonthYear } from "@/lib/date-time"
 import { BillingIcon } from "@/lib/icons"
 import type { ActivityReportId } from "@/lib/ids"
 import type { AdminInvoice, BillingData } from "@/server/queries/comptabilite"
@@ -165,7 +165,7 @@ export function InvoicesTable({ data, view }: Props) {
           </>
         ) : (
           <RowActionButton
-            aria-label={`Enregistrer la facture de ${formatMonthYear(row.report.month)}`}
+            aria-label={`Enregistrer la facture ${ofMonthYear(row.report.month)}`}
             onClick={() => {
               setFormTarget({ invoice: null, reportId: row.id })
             }}

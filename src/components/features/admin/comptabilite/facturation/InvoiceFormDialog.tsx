@@ -13,7 +13,7 @@ import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { initialValue, quantityOf, unavailableReason } from "@/lib/comptabilite/invoice-form"
 import { invoiceCompanies } from "@/lib/comptabilite/invoice-views"
 import { formatInvoiceQuantity } from "@/lib/comptabilite/invoices"
-import { formatMonthYear } from "@/lib/date-time"
+import { formatMonthYear, ofMonthYear } from "@/lib/date-time"
 import type { ActivityReportId } from "@/lib/ids"
 import { viaLabelOf } from "@/lib/missions/mission-view"
 import { createInvoiceAction, updateInvoiceAction } from "@/server/actions/invoices"
@@ -67,11 +67,11 @@ function formDescription(
   lockedReport: AdminReportToInvoice | undefined,
 ): string {
   if (invoice) {
-    return `Modifier la facture de ${formatMonthYear(invoice.month)} pour ${partiesLabel(invoice)}.`
+    return `Modifier la facture ${ofMonthYear(invoice.month)} pour ${partiesLabel(invoice)}.`
   }
   if (lockedReport) {
     const days = formatInvoiceQuantity(lockedReport.workedDays, "JOUR")
-    return `Facturer le CRA de ${formatMonthYear(lockedReport.month)} (${days}) pour ${partiesLabel(lockedReport)}.`
+    return `Facturer le CRA ${ofMonthYear(lockedReport.month)} (${days}) pour ${partiesLabel(lockedReport)}.`
   }
   return "Enregistrer la facture Indy d'un CRA."
 }

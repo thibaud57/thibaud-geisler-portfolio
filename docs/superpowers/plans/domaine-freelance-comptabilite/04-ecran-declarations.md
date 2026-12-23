@@ -27,7 +27,7 @@
 - Clic d'une ligne → vue détail (`DetailDialog`, `useRowDetail`), « Modifier » et crayon → formulaire ; aucun bloc récapitulatif dans le formulaire
 - Formulaires (`FormDialog`), sans champ Statut ni montant recopié ; ordre : Déclaration et Prélèvement côte à côte, Échéance en pleine largeur, montants selon le type, Notes (`NotesField`), puis justificatif par `FileDropZone` avec « Fichier actuel : <nom> », PDF ou image
 - Justificatif en colonne : lien « Ouvrir » à glyphe `ExternalLink`, dans un onglet (PDF ou image) ; jamais `PdfDownloadLink`
-- Titre « Modifier <période> » ; description « Modifier la déclaration URSSAF de février 2027. », « Modifier la déclaration de TVA (<type>). » ou « Modifier l'acompte de TVA de <mois>. »
+- Titre « Modifier <période> » ; description « Modifier la déclaration URSSAF de février 2027. », « Modifier la déclaration de TVA (<type>). » ou « Modifier l'acompte de TVA de <mois>. », le mois par `ofMonthYear`
 - Effacement, trois cas : période déduite (`derived`) → « Effacer la déclaration « <période> » ? », « Dates, notes et justificatif sont effacés. La période reste : elle vient des factures encaissées et repasse simplement « à déclarer ». », bouton « Effacer », attente « Effacement... » ; acompte → « Supprimer « Acompte <mois> » ? », « L'acompte n'est plus imputé à la CA12 de son exercice. » ; fiche hors régime → confirmation standard, « Cette période ne vient pas de votre régime actuel : elle disparaît de la liste. »
 - Avis par `Alert` `variant="warning"`, qui porte son icône et sa couleur ; aucun composant de l'app enveloppé ni doublé
 - Chaque segment de route a son `loading.tsx` (`.claude/rules/nextjs/auth.md`)

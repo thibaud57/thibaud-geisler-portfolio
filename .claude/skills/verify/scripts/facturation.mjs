@@ -112,7 +112,7 @@ await play(
       const quantity = await form.getByRole("spinbutton", { name: "Quantité", exact: true }).inputValue()
       const rate = await form.getByRole("spinbutton", { name: "TJM", exact: true }).inputValue()
       report.check(
-        mission.includes(`Facturer le CRA de ${month} ${monthStart.getFullYear()} (19 j) pour ${names.client} via ${names.esn}.`) && quantity === "19" && rate === "600",
+        mission.includes(`Facturer le CRA ${/^[ao]/.test(month) ? "d'" : "de "}${month} ${monthStart.getFullYear()} (19 j) pour ${names.client} via ${names.esn}.`) && quantity === "19" && rate === "600",
         "le formulaire nomme ce CRA dans sa description, jours et TJM repris",
         `${mission.slice(0, 120)}, ${quantity} j, ${rate} €`,
       )

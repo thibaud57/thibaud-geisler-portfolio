@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils"
 import { activityReportPdfPath, invoiceDetailHref } from "@/lib/admin/routes"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatDays } from "@/lib/crm/opportunities"
-import { formatDateOnly, formatMonthYear } from "@/lib/date-time"
+import { formatDateOnly, formatMonthYear, ofMonthYear } from "@/lib/date-time"
 import { reportRowsOf } from "@/lib/missions/activity-report-content"
 import { ACTIVITY_REPORT_FIELD_LABELS as LABELS } from "@/lib/missions/activity-reports"
 import { STANDALONE_LINK_CLASS } from "@/lib/typography"
@@ -163,7 +163,7 @@ export function activityReportColumns({
       cell: (report) => (
         <PdfDownloadLink
           href={activityReportPdfPath(report.id)}
-          label={`PDF du CRA de ${formatMonthYear(report.month)}`}
+          label={`PDF du CRA ${ofMonthYear(report.month)}`}
         />
       ),
     },
