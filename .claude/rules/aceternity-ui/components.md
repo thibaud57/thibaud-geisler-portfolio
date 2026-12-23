@@ -10,7 +10,7 @@ paths:
 - Importer **`motion`** via `motion/react`, jamais `framer-motion`
 - Garder `'use client'` en tête du fichier du composant (le CLI le pose) : un Server Component parent l'importe directement, seul le composant porte la frontière client
 - Réserver Aceternity aux **surfaces marketing du site public** (hero, sections clés) : jamais dans l'espace admin (DESIGN.md)
-- Respecter le plafond d'effets par page, les durées et les easings de [DESIGN.md § Animations](../../../docs/DESIGN.md) ainsi que la répartition entre Aceternity UI, Magic UI et shadcn/ui de § Mapping Composants
+- Respecter le plafond d'effets par page, les durées et les easings de [DESIGN.md § Animations](../../../docs/DESIGN.md) ainsi que la répartition entre Aceternity UI, Magic UI et shadcn/ui de § Composants
 - Documenter toute **modification locale** en commentaire de tête du fichier copié : lien vers l'upstream et pourquoi du diff (cf. `background-ripple-effect.tsx`)
 
 ## À éviter

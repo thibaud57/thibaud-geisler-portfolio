@@ -12,7 +12,7 @@ import type { IconComponent } from "@/lib/icons"
 
 type Outcome = ProposalOutcome | ApprovalOutcome
 
-// Le token colore le glyphe seul (docs/DESIGN.md § Mapping Composants, Proposition d'écriture)
+// Le token colore le glyphe seul (docs/DESIGN.md § Composants, Conversation)
 const OUTCOME_GLYPHS: Record<Outcome, { icon: IconComponent; tone: string }> = {
   Acceptée: { icon: CircleCheck, tone: "text-success" },
   Refusée: { icon: CircleX, tone: "text-destructive" },

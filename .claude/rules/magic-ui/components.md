@@ -9,7 +9,7 @@ paths:
 - Installer par le skill `shadcn` (registry `@magicui` déclaré dans `components.json`, voir [DESIGN.md § Outils & Discovery](../../../docs/DESIGN.md)) : composants copiés dans **`src/components/magicui/`**, à part de `src/components/ui/` (shadcn/ui pur)
 - Importer **`motion`** via `motion/react`, jamais `framer-motion`
 - Poser `'use client'` dans le fichier d'un composant qui utilise des hooks ou des APIs navigateur, seulement là : un Server Component parent l'importe directement
-- Respecter le plafond d'effets par page, les durées et les easings de [DESIGN.md § Animations](../../../docs/DESIGN.md) ainsi que la répartition entre Magic UI, Aceternity UI et shadcn/ui de § Mapping Composants
+- Respecter le plafond d'effets par page, les durées et les easings de [DESIGN.md § Animations](../../../docs/DESIGN.md) ainsi que la répartition entre Magic UI, Aceternity UI et shadcn/ui de § Composants
 - Confier l'entrée au scroll des sections marketing à **`MotionItem`** (`src/components/ui/motion-item.tsx`, DESIGN.md § Animations), pas à un composant Magic UI
 
 ## À éviter

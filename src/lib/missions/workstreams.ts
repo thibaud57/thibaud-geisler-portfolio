@@ -83,7 +83,7 @@ export const WORKSTREAM_STATUS_ICONS: Record<WorkstreamStatus, IconComponent | n
   ABANDONNE: [CircleX, "destructive"],
 })
 
-// Seul niveau coloré, par exception (docs/DESIGN.md § Icônes).
+// Seul niveau coloré, par exception : une catégorie ou un niveau reste neutre (docs/DESIGN.md § Composants, Badges).
 export const WORKSTREAM_PRIORITY_ICONS: Record<WorkstreamPriority, IconComponent | null> =
   tintedIcons({
     HAUTE: [SignalHigh, "destructive"],

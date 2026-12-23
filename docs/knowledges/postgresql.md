@@ -1,7 +1,7 @@
 ---
 title: "PostgreSQL : Base de données relationnelle"
 version: "18.6"
-description: "Référence technique pour PostgreSQL 18 : types, indexes, transactions et Docker."
+description: "Référence technique pour PostgreSQL 18 : types, indexes et transactions."
 date: "2026-10-29"
 keywords: ["postgresql", "database", "sql", "indexes", "jsonb"]
 scope: ["docs"]
@@ -39,7 +39,7 @@ CREATE TABLE projects (
 
 ### Points Importants
 
-- `uuidv7()` (v18 natif) : UUID ordonné par timestamp → meilleure localité B-tree
+- `uuidv7()` (natif en v18) : UUID ordonné par timestamp → meilleure localité B-tree. Les modèles du projet génèrent leurs IDs par `@default(uuid(7))` de Prisma (`.claude/rules/prisma/data-modeling.md`), `uuidv7()` sert aux inserts SQL des migrations de données
 - `TEXT` préféré à `VARCHAR(n)` (pas de limite arbitraire)
 - `JSONB` indexable via GIN, préféré à `JSON` (binaire décomposé)
 - `TIMESTAMPTZ` toujours (jamais `TIMESTAMP` sans timezone)
@@ -149,53 +149,13 @@ await prisma.$transaction([
 
 ---
 
-## Docker volume v18
-
-### Description
-
-En v18, l'image Docker `postgres:18` change la convention de volume. `PGDATA` passe de `/var/lib/postgresql/data` à `/var/lib/postgresql/18/docker`. Le volume déclaré passe de `/var/lib/postgresql/data` à `/var/lib/postgresql`. Changer `postgres:17` en `postgres:18` en réutilisant l'ancien mount cassera le conteneur.
-
-### Exemple
-
-```yaml
-# docker-compose.yml
-services:
-  db:
-    image: postgres:18.6
-    environment:
-      POSTGRES_USER: portfolio
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: portfolio
-    volumes:
-      - pgdata:/var/lib/postgresql   # v18 : pas /var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U portfolio -d portfolio"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
-volumes:
-  pgdata:
-```
-
-### Points Importants
-
-- Mount : `/var/lib/postgresql` (pas `/var/lib/postgresql/data`)
-- Le répertoire de données réel est dans `pgdata/18/docker/`
-- Permet de migrer entre versions via `pg_upgrade --link` sur le même volume parent
-- `pg_isready` pour le healthcheck Docker Compose
-
----
-
 # Commandes Clés
 
 ## psql et pg_dump
 
 ### Description
 
-`psql` pour les sessions interactives ou l'exécution de scripts SQL, `pg_dump` pour les sauvegardes cohérentes. Essentiels pour le backup post-MVP et les diagnostics ponctuels.
+`psql` pour les sessions interactives ou l'exécution de scripts SQL, `pg_dump` pour les sauvegardes cohérentes. Essentiels pour les diagnostics ponctuels, le backup est décrit dans `docs/PRODUCTION.md` § Backup & Recovery.
 
 ### Syntaxe
 
@@ -229,20 +189,18 @@ pg_dump -s -h localhost portfolio > schema.sql
 
 ## ✅ Recommandations
 
-- Utiliser `uuidv7()` pour les clés primaires (natif v18)
+- Générer les clés primaires par `@default(uuid(7))` de Prisma, réserver `uuidv7()` au SQL écrit à la main (migrations de données)
 - Préférer `TEXT` à `VARCHAR(n)`, `TIMESTAMPTZ` à `TIMESTAMP`
 - Créer les index en prod avec `CREATE INDEX CONCURRENTLY`
-- Configurer le mount Docker sur `/var/lib/postgresql` (v18)
 - Activer les data checksums (défaut v18)
 - Utiliser `pg_isready` pour les healthchecks Docker Compose
-- Sauvegarder régulièrement vers Cloudflare R2 : le backup natif Dokploy (`pg_dump` puis rclone) le fait chaque jour, cf. `docs/PRODUCTION.md` § Stratégie Backup
+- Backup : voir `docs/PRODUCTION.md` § Stratégie Backup
 
 ## ❌ Anti-Patterns
 
 - Ne pas utiliser `VARCHAR(n)` sans raison (pas de gain, limite arbitraire)
 - Ne pas stocker des booléens en `INT` ou `TEXT`
 - Ne pas créer d'index sans `CONCURRENTLY` en production
-- Ne pas monter `/var/lib/postgresql/data` avec `postgres:18` (cassure v18)
 - Ne pas utiliser MD5 pour les mots de passe (migrer vers SCRAM-SHA-256)
 
 ---

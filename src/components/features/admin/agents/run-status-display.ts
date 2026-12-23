@@ -13,7 +13,7 @@ export const RUN_STATUS_ICONS: Record<RunStatus, IconComponent> = {
   interrupted: OctagonX,
 }
 
-// Le token colore le glyphe seul (docs/DESIGN.md § Icônes).
+// Le token colore le glyphe seul (docs/DESIGN.md § Composants, Badges).
 export const RUN_STATUS_TONES: Record<RunStatus, Tone> = {
   queued: "muted",
   running: "info",
