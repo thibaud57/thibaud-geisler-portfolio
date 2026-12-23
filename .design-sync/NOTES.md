@@ -131,6 +131,18 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Facturation livrée, Déclarations alignées (envoyé le 2026-12-23)** : système et maquette, à la demande du
+  propriétaire, avec le code de `domaine-freelance-comptabilite/02` et le spec 04 corrigé.
+  - **Système** : ton `warning` d'`Alert`, chaque ton portant son glyphe ; `sections`, `footer` et `rowAriaLabel` de
+    `DataTable`, `icon` de `FactCard` ne sont plus en avance sur le code.
+  - **Maquette** : Facturation (colonnes Facture et Client, largeurs de l'app, formulaire et vue détail, avis des numéros
+    manquants), page Mission (phases, colonne Factures) et onglet CRA (colonne Facture), card des taux de la société,
+    Déclarations (type de TVA sous la période, montants à reporter dans la vue détail, formulaires, « Nouvel acompte ») ;
+    détail dans son `github.md`. Reste à l'ancien dessin : la ligne de groupe d'Investissement.
+  - **Contrôle** : `_ds_src/` recompilé à l'identique avant la modification, seul le bloc d'`Alert` change ensuite ;
+    écrans et modales ouverts à 1440, 1280 et 390 px sans débordement de page ; fichiers relus en ligne identiques à la
+    copie locale.
+
 - **Écrans comptables (envoyé le 2026-12-22)** : système et maquette, à la demande du propriétaire, sur
   les arbitrages de `docs/DESIGN.md` et les specs 02 et 04 de `domaine-freelance-comptabilite`.
   - **Système** (version 44) : `DataTable` gagne `footer` (pied de totaux sur la liste filtrée) et
