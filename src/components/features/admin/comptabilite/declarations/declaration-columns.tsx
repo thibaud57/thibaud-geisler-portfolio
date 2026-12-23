@@ -88,14 +88,14 @@ export function declarationColumns<T extends DeclarationRow>({
     column("year", { ...DATE_COLUMN, sortValue: yearOf, cell: (row) => String(yearOf(row)) }),
     column("invoices", { cell: (row) => <LinkedInvoices invoices={row.invoices} max={1} /> }),
     ...amounts(column),
-    dateColumn("declaredOn", (row) => row.record?.declaredOn ?? null),
     dateColumn("dueOn", (row) => row.dueOn),
+    dateColumn("declaredOn", (row) => row.record?.declaredOn ?? null),
     dateColumn("debitedOn", (row) => row.record?.debitedOn ?? null),
-    column("file", { cell: fileCell }),
     column("notes", {
       className: "text-muted-foreground",
       cell: (row) => truncatedCell(row.record?.notes),
     }),
+    column("file", { cell: fileCell }),
   ]
 }
 

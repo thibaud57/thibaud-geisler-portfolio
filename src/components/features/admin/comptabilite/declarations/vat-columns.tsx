@@ -14,6 +14,7 @@ import {
   DECLARATION_FIELD_LABELS as LABELS,
   VAT_DECLARATION_KIND_LABELS,
   vatPeriodLabel,
+  vatPeriodTitle,
 } from "@/lib/comptabilite/declarations"
 import { formatEuroCents } from "@/lib/currency"
 import { keysOf } from "@/lib/keys-of"
@@ -78,7 +79,7 @@ export function vatColumns(): Column<VatRow>[] {
       searchValue: (row) =>
         [vatPeriodLabel(row), ...row.invoices.map(({ number }) => number)].join(" "),
       cell: (row) => (
-        <TitleCell title={vatPeriodLabel(row)} subtitle={VAT_DECLARATION_KIND_LABELS[row.kind]} />
+        <TitleCell title={vatPeriodTitle(row)} subtitle={VAT_DECLARATION_KIND_LABELS[row.kind]} />
       ),
     },
     amounts: (column) => [
@@ -94,15 +95,15 @@ export function vatColumns(): Column<VatRow>[] {
         "deductible",
         returnOnly((row) => row.deductibleCents, vatDeductible),
       ),
+      column(
+        "depositsImputed",
+        returnOnly((row) => row.depositsImputedCents, vatDepositsImputed),
+      ),
       column("payable", {
         ...AMOUNT_COLUMN,
         sortValue: (row) => row.payableCents,
         cell: (row) => vatPayable(row, formatEuroCents),
       }),
-      column(
-        "depositsImputed",
-        returnOnly((row) => row.depositsImputedCents, vatDepositsImputed),
-      ),
     ],
   })
 }

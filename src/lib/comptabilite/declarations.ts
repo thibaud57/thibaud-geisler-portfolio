@@ -89,7 +89,7 @@ export function vatDeclarationName({
   }
 }
 
-// Nom court d'une période, en tête de sa ligne et de sa vue détail.
+// Nom court d'une période, là où il se lit seul.
 export function vatPeriodLabel({ kind, periodStart }: VatPeriodKey): string {
   switch (kind) {
     case "CA12":
@@ -103,6 +103,13 @@ export function vatPeriodLabel({ kind, periodStart }: VatPeriodKey): string {
     default:
       return assertNever(kind)
   }
+}
+
+// En tête d'une ligne et d'une vue détail, où le type s'écrit dessous : l'acompte n'y répète pas le sien.
+export function vatPeriodTitle(period: VatPeriodKey): string {
+  return period.kind === "ACOMPTE_3514"
+    ? capitalize(formatMonthYear(period.periodStart))
+    : vatPeriodLabel(period)
 }
 
 export function vatFormTitle({ kind, periodStart }: VatPeriodKey): string {

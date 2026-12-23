@@ -113,6 +113,33 @@ describe("DataTable", () => {
     ])
   })
 
+  it("orders the sections by the sort of the column they group", async () => {
+    const user = userEvent.setup()
+    const clientColumn: Column<Line> = {
+      key: "client",
+      header: "Client",
+      width: 120,
+      cell: (line) => line.client,
+      sortValue: (line) => line.client,
+    }
+    render(
+      <DataTable
+        {...BASE_PROPS}
+        columns={[...COLUMNS, clientColumn]}
+        rows={buildLines()}
+        sections={{ ...SECTIONS, column: "client" }}
+      />,
+    )
+
+    await user.click(screen.getByRole("button", { name: "Client" }))
+    await user.click(screen.getByRole("button", { name: "Client" }))
+
+    expect(bodyRowTexts().filter((text) => text?.includes("lignes"))).toEqual([
+      "Globex- 1 lignes",
+      "Acme- 3 lignes",
+    ])
+  })
+
   it("renders the section meta from the filtered rows of the section", () => {
     const rows = Array.from({ length: 30 }, (_, index) => ({
       id: `B-${index + 1}`,

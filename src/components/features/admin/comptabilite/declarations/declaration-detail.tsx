@@ -30,12 +30,17 @@ import {
   DECLARATION_ROW_STATUS_LABELS,
   DECLARATION_STATUS_ICONS,
   VAT_DECLARATION_KIND_LABELS,
-  vatPeriodLabel,
+  vatPeriodTitle,
 } from "@/lib/comptabilite/declarations"
 import { formatEuros } from "@/lib/currency"
 import { formatDateOnly, formatMonthYear } from "@/lib/date-time"
 import type { CompanyId } from "@/lib/ids"
 import { capitalize } from "@/lib/text"
+
+const invoicesRow = ({ invoices }: Pick<DeclarationRow, "invoices">): DetailRow => ({
+  label: LABELS.invoices,
+  value: <LinkedInvoices invoices={invoices} max={Infinity} />,
+})
 
 interface Frame {
   onEdit: () => void
@@ -44,7 +49,7 @@ interface Frame {
 interface Content extends Frame {
   title: string
   subtitle: string
-  // Les montants et les factures liées de la vue, avant les dates.
+  // Les factures liées puis les montants de la vue, dans l'ordre des colonnes, avant les dates.
   rows: readonly DetailRow[]
 }
 
@@ -96,12 +101,9 @@ export function buildUrssafDetail(
     title: capitalize(formatMonthYear(period.month)),
     subtitle: "Déclaration URSSAF",
     rows: [
+      invoicesRow(period),
       { label: LABELS.revenue, value: urssafRevenue(period) },
       { label: LABELS.contributions, value: urssafContributions(period, publisherCompanyId) },
-      {
-        label: LABELS.invoices,
-        value: <LinkedInvoices invoices={period.invoices} max={Infinity} />,
-      },
     ],
   })
 }
@@ -118,19 +120,19 @@ function vatAmountRows(period: VatRow): readonly DetailRow[] {
     ]
   }
   return [
+    invoicesRow(period),
     { label: LABELS.base, value: vatBase(period, wholeEuros) },
     { label: LABELS.collected, value: vatCollected(period, wholeEuros) },
     { label: LABELS.deductible, value: vatDeductible(period, wholeEuros) },
     { label: LABELS.depositsImputed, value: vatDepositsImputed(period, wholeEuros) },
     { label: LABELS.payable, value: vatPayable(period, wholeEuros) },
-    { label: LABELS.invoices, value: <LinkedInvoices invoices={period.invoices} max={Infinity} /> },
   ]
 }
 
 export function buildVatDetail(period: VatRow, frame: Frame): DetailContent {
   return declarationDetail(period, {
     ...frame,
-    title: vatPeriodLabel(period),
+    title: vatPeriodTitle(period),
     subtitle: VAT_DECLARATION_KIND_LABELS[period.kind],
     rows: vatAmountRows(period),
   })
