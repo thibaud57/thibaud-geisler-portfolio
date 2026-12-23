@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.19.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.0...v2.19.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **admin:** domaines d'une clé d'API lisibles dans leur colonne ([#384](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/384)) ([c4a0b5f](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/c4a0b5f26fd6c5e196ec5898d9e65fe8067f6812))
+* **admin:** même ordre des données en comptabilité, tri des listes regroupées ([#390](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/390)) ([c4a0b5f](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/c4a0b5f26fd6c5e196ec5898d9e65fe8067f6812))
+* message de just check sur les types Next ([#389](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/389)) ([c4a0b5f](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/c4a0b5f26fd6c5e196ec5898d9e65fe8067f6812))
+
 ## [2.19.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.18.1...v2.19.0) (2026-12-23)
 
 
