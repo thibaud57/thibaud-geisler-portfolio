@@ -1,20 +1,9 @@
 "use client"
 
-import { useState, useTransition, type MouseEvent, type ReactNode } from "react"
-import { TriangleAlert } from "lucide-react"
+import { useState, useTransition, type ReactNode } from "react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/features/admin/form/ConfirmDialog"
 import type { JobActionResult } from "@/server/actions/agent-jobs.types"
 
 interface Props<Target, Value> {
@@ -46,9 +35,7 @@ function RunConfirmAlert<Target, Value>({
 }: AlertProps<Target, Value>) {
   const [pending, startTransition] = useTransition()
 
-  // AlertDialogAction ferme la modale par défaut : elle ne se ferme qu'une fois l'action acceptée
-  const handleConfirm = (event: MouseEvent<HTMLButtonElement>) => {
-    event.preventDefault()
+  const handleConfirm = () => {
     startTransition(async () => {
       const result = await act(shown)
       if (!result.ok) {
@@ -61,28 +48,17 @@ function RunConfirmAlert<Target, Value>({
   }
 
   return (
-    <AlertDialog
+    <ConfirmDialog
       open={open}
       onOpenChange={(isOpen) => {
         if (!isOpen) onDismiss()
       }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia>
-            <TriangleAlert className="size-8 text-destructive" />
-          </AlertDialogMedia>
-          <AlertDialogTitle>{title(shown)}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={pending} onClick={handleConfirm}>
-            {actionLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      title={title(shown)}
+      description={description}
+      confirmLabel={actionLabel}
+      confirmDisabled={pending}
+      onConfirm={handleConfirm}
+    />
   )
 }
 
