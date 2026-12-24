@@ -288,6 +288,10 @@ export const opportunityEntity = defineEntity({
     const { referrer, ...record } = opportunity
     return { ...withMonth(record), referrer: referrer && personRef(referrer) }
   },
+  async labelOf(id) {
+    const facts = await findOpportunityDeletionFacts(id)
+    return facts && { label: facts.title }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findOpportunitiesPage({

@@ -1,46 +1,43 @@
 "use client"
 
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react"
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { Plus, Sparkles } from "lucide-react"
 import { toast } from "sonner"
 
 import { useAssistant } from "@/components/features/admin/agents/AgentPanelProvider"
-import { AttachmentIcon } from "@/components/features/admin/agents/AttachmentIcon"
 import { ChatPrompt } from "@/components/features/admin/agents/ChatPrompt"
 import { FloatingPanel } from "@/components/features/admin/agents/FloatingPanel"
-import { PageMarker } from "@/components/features/admin/agents/PageMarker"
-import type { ThreadToasts } from "@/components/features/admin/agents/ThreadContentItem"
+import { RunProgressStrip } from "@/components/features/admin/agents/RunProgressStrip"
 import { RetryMarker, STREAM_LOST_TEXT } from "@/components/features/admin/agents/ThreadErrorMarker"
-import { answerWithText, ThreadItems } from "@/components/features/admin/agents/ThreadItems"
-import {
-  SeparatorMarker,
-  StatusMarker,
-  WorkingMarker,
-} from "@/components/features/admin/agents/ThreadMarker"
+import { answerWithText } from "@/components/features/admin/agents/ThreadItems"
+import { SeparatorMarker, WorkingMarker } from "@/components/features/admin/agents/ThreadMarker"
 import { ThreadScroller } from "@/components/features/admin/agents/ThreadScroller"
+import {
+  usePromptDraft,
+  type Delivery,
+  type SentPiece,
+} from "@/components/features/admin/agents/use-prompt-draft"
 import { useRunEvents } from "@/components/features/admin/agents/use-run-events"
 import { useThreadActivity } from "@/components/features/admin/agents/use-thread-activity"
 import { usePageRecord } from "@/components/features/admin/detail/page-record"
-import {
-  Attachment,
-  AttachmentContent,
-  AttachmentGroup,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment"
-import { Bubble, BubbleContent } from "@/components/ui/bubble"
 import { Button } from "@/components/ui/button"
-import { Marker, MarkerContent } from "@/components/ui/marker"
-import { Message, MessageContent } from "@/components/ui/message"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
 import { ADMIN_CONVERSATIONS_PATH } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { failedRunText } from "@/lib/agent-jobs/run-display"
-import { reduceThread, type Thread, type ThreadItem } from "@/lib/agent-jobs/thread"
+import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
+import { runTimesOf } from "@/lib/dev/run-progress"
 import type { AssistantConversationId } from "@/lib/ids"
 import {
   readAssistantConversation,
@@ -53,21 +50,14 @@ import type {
   AssistantConversationView,
   AssistantRefusal,
 } from "@/server/actions/assistant.types"
-import type { StoredTurn } from "@/server/queries/conversations"
 
-import { usePromptAttachments } from "./use-prompt-attachments"
+import { ASSISTANT_TOASTS, AssistantTurn, TurnPageMarker } from "./AssistantTurn"
 
 const NO_RUN_IDS: readonly string[] = []
 
 // Clé gardée tant que le même envoi n'a pas abouti : un nouvel essai après un délai dépassé rejoue le run déjà créé
 // chez agent-os au lieu d'en ouvrir un second
 const messageKeys = createIdempotencyKeys()
-
-const ASSISTANT_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "L'assistant reprend." },
-  approved: { title: "Outil autorisé", description: "L'assistant reprend." },
-  denied: { title: "Outil refusé", description: "L'assistant continue sans lui." },
-}
 
 type PromptMode =
   | { kind: "send" }
@@ -101,127 +91,13 @@ function promptModeOf(shown: AssistantConversationView | null, thread: Thread): 
   }
 }
 
-function TurnPageMarker({ title }: { title: string }) {
-  return <PageMarker>Page : {title}</PageMarker>
-}
-
-function outcomeMarker(turn: StoredTurn): ReactNode {
-  switch (turn.outcome) {
-    case "DONE":
-    case null:
-      return null
-    case "INTERRUPTED":
-      return <SeparatorMarker>Tour arrêté</SeparatorMarker>
-    case "FAILED":
-      return (
-        <StatusMarker status="failed">
-          {failedRunText(turn.failureReason, turn.quotaResetsAt)}
-        </StatusMarker>
-      )
-    case "EXPIRED":
-      return (
-        <Marker>
-          <MarkerContent>Réponse expirée</MarkerContent>
-        </Marker>
-      )
-    default:
-      return assertNever(turn.outcome)
-  }
-}
-
-interface TurnProps {
-  turn: StoredTurn
-  previousPage: string
-  first: boolean
-  /** Fil en direct du tour actif, à la place de sa réponse enregistrée. */
-  live: Pick<Thread, "items" | "pending"> | null
-  /** Rang du texte en direct que reprend la réponse enregistrée. */
-  replyRank: number
-  onConflict: () => void
-}
-
-const NO_ITEMS: readonly ThreadItem[] = []
-
-// La réponse enregistrée passe par le rendu du direct : son texte n'est pas remonté à la fin du tour
-const storedThreadOf = ({ reply }: StoredTurn): Pick<Thread, "items" | "pending"> => ({
-  items: reply ? [{ kind: "text", markdown: reply }] : NO_ITEMS,
-  pending: { kind: "none" },
-})
-
-function TurnAttachment({ name }: { name: string }) {
-  return (
-    <Attachment size="sm">
-      <AttachmentMedia>
-        <AttachmentIcon name={name} />
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle>{name}</AttachmentTitle>
-      </AttachmentContent>
-    </Attachment>
-  )
-}
-
-function Turn({ turn, previousPage, first, live, replyRank, onConflict }: TurnProps) {
-  const outcome = live === null ? outcomeMarker(turn) : null
-  const { items, pending } = live ?? storedThreadOf(turn)
-
-  return (
-    <>
-      {turn.page === previousPage ? null : (
-        <MessageScrollerItem>
-          <TurnPageMarker title={turn.page} />
-        </MessageScrollerItem>
-      )}
-      <MessageScrollerItem>
-        <Message align="end">
-          <MessageContent>
-            {/* Un message fait d'une pièce seule n'a pas de bulle vide */}
-            {turn.message === "" ? null : (
-              <Bubble variant="muted">
-                <BubbleContent className="whitespace-pre-wrap">{turn.message}</BubbleContent>
-              </Bubble>
-            )}
-            {turn.attachmentNames.length === 0 ? null : (
-              <AttachmentGroup className="max-w-full">
-                {turn.attachmentNames.map((name, index) => (
-                  // Deux pièces peuvent porter le même nom : le rang les distingue
-                  <TurnAttachment key={`${index}-${name}`} name={name} />
-                ))}
-              </AttachmentGroup>
-            )}
-          </MessageContent>
-        </Message>
-      </MessageScrollerItem>
-      {turn.newSession && !first ? (
-        <MessageScrollerItem>
-          <Marker>
-            <MarkerContent>
-              L&apos;assistant repart sans le contexte de la conversation
-            </MarkerContent>
-          </Marker>
-        </MessageScrollerItem>
-      ) : null}
-      <ThreadItems
-        items={items}
-        pending={pending}
-        runId={turn.runId}
-        proposalIcon={Sparkles}
-        onConflict={onConflict}
-        toasts={ASSISTANT_TOASTS}
-        firstTextRank={live === null ? replyRank : 0}
-      />
-      {outcome === null ? null : <MessageScrollerItem>{outcome}</MessageScrollerItem>}
-    </>
-  )
-}
-
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter()
   const pathname = usePathname()
   const records = usePageRecord()
   const { conversation, startNew, attach } = useAssistant()
   const conversationId = conversation?.id ?? null
-  const attachments = usePromptAttachments()
+  const promptProps = usePromptDraft()
 
   const [view, setView] = useState<AssistantConversationView | null>(null)
   const [reloads, setReloads] = useState(0)
@@ -232,8 +108,6 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     readonly conversationId: AssistantConversationId
     readonly message: string
   } | null>(null)
-  // Un double Entrée partirait avant le rendu qui désactive l'envoi
-  const sending = useRef(false)
   // Conversation affichée à la réponse d'un envoi, qui peut arriver après un « Nouvelle »
   const latestConversationId = useRef(conversationId)
 
@@ -241,9 +115,10 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     latestConversationId.current = conversationId
   }, [conversationId])
 
-  const reload = () => {
+  // Identité stable : le fil mémoïsé la reçoit
+  const reload = useCallback(() => {
     setReloads((count) => count + 1)
-  }
+  }, [])
 
   const onReadFailed = useEffectEvent((id: AssistantConversationId, refusal: AssistantRefusal) => {
     toast.error(refusal.message)
@@ -285,14 +160,14 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
 
   const runIds = useMemo(() => (activeRunId === null ? NO_RUN_IDS : [activeRunId]), [activeRunId])
   const { entries, failed: streamFailed, retry: retryStream } = useRunEvents(runIds)
-  const thread = useMemo(
-    // Les événements des tours déjà réglés restent dans le flux : seul le tour actif compte
-    () =>
-      reduceThread(
-        entries.filter((entry) => entry.runId === activeRunId),
-        { quotaResetsAt: null },
-      ),
+  // Les événements des tours déjà réglés restent dans le flux : seul le tour actif compte
+  const activeEntries = useMemo(
+    () => entries.filter((entry) => entry.runId === activeRunId),
     [entries, activeRunId],
+  )
+  const thread = useMemo(
+    () => reduceThread(activeEntries, { quotaResetsAt: null }),
+    [activeEntries],
   )
   const activity = useThreadActivity(thread, streamFailed)
   // Le statut final d'un job renvoie à son bouton : le marqueur du tour réglé le remplace à la relecture
@@ -314,7 +189,8 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
 
   const finished = thread.status !== null && !isActiveRunStatus(thread.status)
   // La réponse enregistrée, d'un seul bloc, reprend le composant du dernier texte écrit en direct : sur celui
-  // du premier, la suite du tour se retaperait. Son rang se relève une fois, à la fin du tour
+  // du premier, la suite du tour se retaperait. Après une réponse tapée, ce texte suit la bulle, dans un autre
+  // message : elle se monte alors à neuf, entière. Son rang se relève une fois, à la fin du tour
   const [replyRanks, setReplyRanks] = useState<ReadonlyMap<string, number>>(new Map())
   if (finished && activeRunId !== null && !replyRanks.has(activeRunId)) {
     const texts = thread.items.filter((item) => item.kind === "text")
@@ -339,64 +215,6 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     reload()
   }
 
-  const guarded =
-    (run: (text: string) => Promise<boolean>) =>
-    async (text: string): Promise<boolean> => {
-      if (sending.current) return false
-      sending.current = true
-      try {
-        return await run(text)
-      } finally {
-        sending.current = false
-      }
-    }
-
-  const send = guarded(async (text) => {
-    const sent = attachments.items.flatMap((item) => (item.state === "done" ? [item] : []))
-    const sentKeys = new Set(sent.map(({ key }) => key))
-    const scope = JSON.stringify([conversationId, text, sent.map(({ id }) => id)])
-    const result = await sendAssistantMessage({
-      conversationId,
-      text,
-      pathname,
-      detailId: records.detail?.id ?? null,
-      detailEntity: records.detail?.entity ?? undefined,
-      pageRecord: records.page,
-      attachments: sent.map(({ id, name }) => ({ id, name })),
-      idempotencyKey: messageKeys.keyFor(scope),
-    })
-    if (!result.ok) {
-      toast.error(result.message)
-      switch (result.reason) {
-        case "attachment_unavailable":
-          attachments.dropSent(sentKeys)
-          break
-        case "gone":
-        case "expired":
-          startNew()
-          break
-        case "invalid_request":
-        case "agent_os":
-          break
-        default:
-          assertNever(result.reason)
-      }
-      return false
-    }
-
-    messageKeys.forget(scope)
-    attachments.clearSent(sentKeys)
-    if (result.value.conversationId === conversationId) reload()
-    // La fenêtre est passée à une autre conversation pendant l'envoi : elle la garde
-    else if (latestConversationId.current === conversationId) attach(result.value.conversationId)
-    return true
-  })
-
-  const answer = (runId: string, question: string) =>
-    guarded(async (text) =>
-      answerWithText({ runId, question, text }, ASSISTANT_TOASTS.answered, reload),
-    )
-
   const stop = (id: AssistantConversationId) => () => {
     void stopAssistantTurn(id).then((result) => {
       if (!result.ok) toast.error(result.message)
@@ -411,15 +229,75 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
         : null
 
   const mode = promptModeOf(shown, thread)
+
+  const send = async (text: string, pieces: readonly SentPiece[]): Promise<Delivery> => {
+    const scope = JSON.stringify([conversationId, text, pieces.map(({ id }) => id)])
+    const result = await sendAssistantMessage({
+      conversationId,
+      text,
+      pathname,
+      detailId: records.detail?.id ?? null,
+      detailEntity: records.detail?.entity ?? undefined,
+      pageRecord: records.page,
+      attachments: pieces.map(({ id, name }) => ({ id, name })),
+      idempotencyKey: messageKeys.keyFor(scope),
+    })
+    if (!result.ok) {
+      toast.error(result.message)
+      switch (result.reason) {
+        case "gone":
+        case "expired":
+          startNew()
+          break
+        case "attachment_unavailable":
+        case "invalid_request":
+        case "agent_os":
+          break
+        default:
+          assertNever(result.reason)
+      }
+      return result
+    }
+
+    messageKeys.forget(scope)
+    if (result.value.conversationId === conversationId) reload()
+    // La fenêtre est passée à une autre conversation pendant l'envoi : elle la garde
+    else if (latestConversationId.current === conversationId) attach(result.value.conversationId)
+    return result
+  }
+
+  const deliver = (text: string, pieces: readonly SentPiece[]): Promise<Delivery> => {
+    switch (mode.kind) {
+      case "send":
+        return send(text, pieces)
+      case "answer":
+        return answerWithText(
+          {
+            runId: mode.runId,
+            question: mode.question,
+            text,
+            attachmentIds: pieces.map(({ id }) => id),
+          },
+          ASSISTANT_TOASTS.answered,
+          reload,
+        )
+      // La saisie est fermée ou offre « Arrêter » : elle n'envoie rien
+      case "stop":
+      case "closed":
+        return Promise.resolve({ ok: false })
+      default:
+        return assertNever(mode)
+    }
+  }
+
   // Une seule saisie quel que soit le mode : le texte en cours survit au passage d'un mode à l'autre
   const prompt = (
     <ChatPrompt
+      {...promptProps(deliver)}
       placeholder="Écrire à l'assistant…"
-      attachments={attachments}
-      // Une réponse à une question ne porte pas de pièce : celles ajoutées partent avec le message suivant
-      textOnly={mode.kind === "answer"}
+      // Une réponse exige un texte, un message libre part aussi fait de pièces seules
+      requireText={mode.kind === "answer"}
       disabled={mode.kind === "closed"}
-      onSend={mode.kind === "answer" ? answer(mode.runId, mode.question) : send}
       onStop={mode.kind === "stop" ? stop(mode.conversationId) : undefined}
     />
   )
@@ -447,10 +325,15 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       footer={prompt}
       onClose={onClose}
     >
+      <RunProgressStrip
+        tasks={thread.tasks}
+        times={runTimesOf(activeEntries)}
+        working={thread.status === "running"}
+      />
       <ThreadScroller busy={activity === "writing"}>
         {header === null ? null : <MessageScrollerItem>{header}</MessageScrollerItem>}
         {shown?.turns.map((turn, index, turns) => (
-          <Turn
+          <AssistantTurn
             key={turn.runId}
             turn={turn}
             previousPage={turns[index - 1]?.page ?? shown.startPage}

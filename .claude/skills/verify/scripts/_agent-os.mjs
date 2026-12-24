@@ -11,10 +11,13 @@
 // Un changement de statut écrit son événement `status` de lui-même :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"events":{"<id>":[{"kind":"text","text":"Je lis.","starts_message":true}]}}'
 // Une panne de statut sur `GET /runs/{id}/events` coupe aussi les flux ouverts.
+// Une panne peut porter son code d'erreur : '{"POST /runs/{id}/answer":{"status":409,"code":"attachment_unavailable"}}'.
+// Une pièce déposée par `POST /attachments` se relit sur tout run dont une réponse ou un message la cite ; un événement
+// écrit à la main peut citer une pièce jamais déposée, servie alors par une image ou un PDF d'exemple selon son type.
 
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
-import { text } from "node:stream/consumers"
+import { buffer, text } from "node:stream/consumers"
 import { setTimeout as sleep } from "node:timers/promises"
 import { crc32, deflateSync } from "node:zlib"
 
@@ -23,6 +26,9 @@ const STOPPED = new Set(["failed", "interrupted"])
 const EVENTS_ROUTE = "GET /runs/{id}/events"
 const runs = new Map()
 const runIdsByKey = new Map()
+// Ce qu'une clé de suite a envoyé : la rejouer avec autre chose est un conflit
+const followUpsByKey = new Map()
+const uploads = new Map()
 // Événements et flux ouverts, par run. Les identifiants SSE croissent d'un run à l'autre, comme en base
 const eventLogs = new Map()
 const openStreams = new Map()
@@ -58,8 +64,16 @@ function reflect(run, { kind, at, ...event }) {
   if (kind === "approval") run.approval = { ...event, asked_at: at }
 }
 
+// Champs que le contrat émet toujours, qu'un événement écrit à la main peut taire
+const EVENT_DEFAULTS = {
+  tool: { target: null, label: null, agent_id: null },
+  answer: { attachments: [] },
+  message: { attachments: [] },
+}
+
 function emit(run, event) {
-  const record = { id: ++lastEventId, data: { at: new Date().toISOString(), ...event } }
+  const data = { at: new Date().toISOString(), ...EVENT_DEFAULTS[event.kind], ...event }
+  const record = { id: ++lastEventId, data }
   eventLogs.set(run.id, [...(eventLogs.get(run.id) ?? []), record])
   reflect(run, record.data)
   for (const stream of openStreams.get(run.id) ?? []) stream.write(frameOf(record))
@@ -84,22 +98,88 @@ function move(run, changes) {
   return run
 }
 
+// Un run neuf, en file : ses événements d'ouverture précèdent le `queued`
+function queueRun(fields, ...opening) {
+  const at = new Date().toISOString()
+  const run = {
+    id: randomUUID(), status: "queued", failure_reason: null, pr_url: null, worker: "dev", card_id: null,
+    parent_run_id: null, question: null, approval: null, abandoned_at: null, quota_resets_at: null, model: null,
+    cost: "0", quota_delta: null, summary: null, entities: [], produced_specs: null, todo: null, created_at: at,
+    updated_at: at, ...fields,
+  }
+  runs.set(run.id, run)
+  for (const event of opening) emit(run, event)
+  emitStatus(run)
+  return run
+}
+
 function createRun({ body: { request, card_id = null, idempotency_key } }) {
   const replayed = runs.get(runIdsByKey.get(idempotency_key))
   if (replayed) return replayed
   const refused = busy(request, card_id)
   if (refused) return refused
 
-  const at = new Date().toISOString()
-  const run = {
-    id: randomUUID(), status: "queued", failure_reason: null, pr_url: null, worker: "dev", card_id, parent_run_id: null,
-    request, question: null, approval: null, abandoned_at: null, quota_resets_at: null, model: null, cost: "0",
-    quota_delta: null, summary: null, entities: [], produced_specs: null, todo: null, created_at: at, updated_at: at,
-  }
-  runs.set(run.id, run)
+  const run = queueRun({ request, card_id })
   runIdsByKey.set(idempotency_key, run.id)
-  emitStatus(run)
   return new Reply(201, run)
+}
+
+// Les références des pièces citées, `null` si l'une est inconnue : agent-os ne dit pas laquelle
+const refsOf = (ids) => (ids.every((id) => uploads.has(id)) ? ids.map((id) => uploads.get(id).ref) : null)
+
+// Suite d'un run terminé : une retouche, nouveau run de la chaîne, ou la relance d'un run de dev arrêté
+function sendMessage(run, { body: { message, idempotency_key, attachments = [] } }) {
+  const followUp = JSON.stringify([run.id, message, [...attachments].sort()])
+  const known = runs.get(runIdsByKey.get(idempotency_key))
+  if (known) return followUpsByKey.get(idempotency_key) === followUp ? known : refusal(409, "idempotency_conflict")
+
+  const relaunches = STOPPED.has(run.status) && run.request.repo && !run.abandoned_at
+  const retouches =
+    run.status === "done" &&
+    !["audit", "assistant"].includes(run.request.type) &&
+    ![...runs.values()].some((other) => other.parent_run_id === run.id)
+  if (!relaunches && !retouches) return refusal(409, "not_retouchable")
+
+  const refs = refsOf(attachments)
+  if (!refs) return refusal(409, "attachment_unavailable")
+  const refused = busy(run.request, run.card_id)
+  if (refused) return refused
+
+  const opening = { kind: "message", text: message, attachments: refs }
+  if (relaunches) {
+    emit(run, opening)
+    return move(run, { status: "queued" })
+  }
+  const { worker, card_id, request } = run
+  const retouch = queueRun({ worker, card_id, request, parent_run_id: run.id }, opening)
+  runIdsByKey.set(idempotency_key, retouch.id)
+  followUpsByKey.set(idempotency_key, followUp)
+  return new Reply(201, retouch)
+}
+
+// Les types que `POST /attachments` accepte, par extension : genre du contrat et type MIME
+const UPLOADABLE = {
+  pdf: ["pdf", "application/pdf"],
+  png: ["png", "image/png"],
+  jpg: ["jpeg", "image/jpeg"],
+  jpeg: ["jpeg", "image/jpeg"],
+  gif: ["gif", "image/gif"],
+  webp: ["webp", "image/webp"],
+  md: ["markdown", "text/markdown"],
+  txt: ["text", "text/plain"],
+  csv: ["csv", "text/csv"],
+}
+
+function upload({ headers, body }) {
+  const encoded = /filename\*=UTF-8''([^;\s]+)/i.exec(headers["content-disposition"] ?? "")?.[1]
+  const name = encoded ? decodeURIComponent(encoded) : ""
+  const type = UPLOADABLE[name.split(".").pop().toLowerCase()]
+  if (!type) return refusal(415, "attachment_type_refused")
+
+  const [kind, media_type] = type
+  const id = randomUUID()
+  uploads.set(id, { ref: { id, name, media_type, size_bytes: body.length }, bytes: body })
+  return new Reply(201, { id, kind, size_bytes: body.length })
 }
 
 // Un tour d'une conversation de l'assistant : son run, en file comme les autres
@@ -166,14 +246,23 @@ const SCREENSHOT = pngOf(480, 300, (x, y) =>
   BLOCKS.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)?.color ?? [244, 244, 245],
 )
 
-// Les images qu'un run a montrées, et elles seules
+const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n")
+
+const sendBytes = (type, bytes) => (response) => {
+  response.writeHead(200, { "Content-Type": type, "Content-Length": bytes.length })
+  response.end(bytes)
+}
+
+// Les images qu'un run a montrées et les pièces que ses réponses et messages citent, elles seules
 function attachmentOf(run, { attachmentId }) {
-  const shown = (eventLogs.get(run.id) ?? []).some(({ data }) => data.attachment_id === attachmentId)
-  if (!shown) return refusal(404, "attachment_not_found")
-  return (response) => {
-    response.writeHead(200, { "Content-Type": "image/png", "Content-Length": SCREENSHOT.length })
-    response.end(SCREENSHOT)
-  }
+  const events = (eventLogs.get(run.id) ?? []).map(({ data }) => data)
+  if (events.some(({ attachment_id }) => attachment_id === attachmentId)) return sendBytes("image/png", SCREENSHOT)
+
+  const cited = events.flatMap(({ attachments = [] }) => attachments).find(({ id }) => id === attachmentId)
+  if (!cited) return refusal(404, "attachment_not_found")
+  const uploaded = uploads.get(attachmentId)
+  if (uploaded) return sendBytes(uploaded.ref.media_type, uploaded.bytes)
+  return cited.media_type.startsWith("image/") ? sendBytes("image/png", SCREENSHOT) : sendBytes("application/pdf", PDF)
 }
 
 // Les routes d'un run existant
@@ -188,6 +277,7 @@ const ROUTES = {
     { full_name: "acme/veille-musicale", archived: false },
   ],
   "POST /runs": createRun,
+  "POST /attachments": upload,
   "GET /runs": ({ query }) => ({
     items: [...runs.values()].reverse().slice(0, Number(query.get("limit") ?? 50)),
     next_before: null,
@@ -196,13 +286,22 @@ const ROUTES = {
   [EVENTS_ROUTE]: onRun(streamEvents),
   "GET /runs/{id}/attachments/{attachment_id}": onRun(attachmentOf),
   "POST /runs/{id}/answer": onRun((run, { body }) => {
+    const { answers, attachments = [] } = body
+    // Des pièces n'accompagnent qu'une réponse tapée
+    if (attachments.length > 0 && !Object.values(answers).some(({ kind }) => kind === "text")) {
+      const detail = { type: "value_error", loc: ["body", "attachments"], msg: "pièces sans réponse text" }
+      return new Reply(422, { detail: [detail] })
+    }
     if (run.status !== "waiting") return refusal(409, "not_waiting")
     if (!run.question) return refusal(409, "not_a_question")
     // Une réponse à une question d'avant ne ferme pas celle qui attend
     const asked = run.question.questions.map(({ question }) => question)
-    if (Object.keys(body.answers).some((question) => !asked.includes(question))) return refusal(409, "not_waiting")
-    return resume(run, { kind: "answer", answers: body.answers })
+    if (Object.keys(answers).some((question) => !asked.includes(question))) return refusal(409, "not_waiting")
+    const refs = refsOf(attachments)
+    if (!refs) return refusal(409, "attachment_unavailable")
+    return resume(run, { kind: "answer", answers, attachments: refs })
   }),
+  "POST /runs/{id}/messages": onRun(sendMessage),
   "POST /runs/{id}/decision": onRun((run, { body: { approval_id, decision } }) => {
     if (run.status !== "waiting") return refusal(409, "not_waiting")
     if (!run.approval) return refusal(409, "not_an_approval")
@@ -237,8 +336,8 @@ function reply(response, status, body) {
   response.end(JSON.stringify(body))
 }
 
-const failure = (response, status) =>
-  reply(response, status, errorOut(ERROR_CODES[status] ?? "internal_error"))
+const failure = (response, status, code = ERROR_CODES[status] ?? "internal_error") =>
+  reply(response, status, errorOut(code))
 
 // `null` : corps illisible, les pannes en cours restent
 function parseFaults(body) {
@@ -271,17 +370,20 @@ const server = createServer(async (request, response) => {
     return reply(response, 200, faults)
   }
 
-  const { status, delayMs = 0 } = faults[route] ?? {}
+  const { status, code, delayMs = 0 } = faults[route] ?? {}
   console.log(`${route}${status ? ` -> ${status}` : ""}${delayMs ? ` après ${delayMs} ms` : ""}`)
   // Lu avant l'attente : l'app coupe une réponse trop lente, un corps lu ensuite arrêterait le faux
-  const sent = await text(request)
+  const sent = await buffer(request)
   await sleep(delayMs)
   // Tout jeton passe : seule son absence est refusée, le faux ne connaît pas celui de l'app
   if (!request.headers.authorization?.startsWith("Bearer ")) return failure(response, 401)
-  if (status) return failure(response, status)
+  if (status) return failure(response, status, code)
   const handler = ROUTES[route]
   if (!handler) return failure(response, 404)
-  const input = { id, attachmentId, headers: request.headers, query: searchParams, body: sent ? JSON.parse(sent) : null }
+  // Une pièce déposée arrive en octets bruts, tout autre corps en JSON
+  const raw = request.headers["content-type"] === "application/octet-stream"
+  const body = raw ? sent : sent.length > 0 ? JSON.parse(sent.toString("utf8")) : null
+  const input = { id, attachmentId, headers: request.headers, query: searchParams, body }
   const result = handler(input)
   if (typeof result === "function") return result(response)
   return result instanceof Reply ? reply(response, result.status, result.body) : reply(response, 200, result)

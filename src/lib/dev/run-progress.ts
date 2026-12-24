@@ -1,19 +1,13 @@
 import type { RunStatus } from "@/generated/agent-os"
 import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
-import type { RunEvent } from "@/lib/agent-os/run-events"
+import type { ThreadEntry } from "@/lib/agent-jobs/thread"
+import { isActiveRunStatus, type RunEvent } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
 
 export interface RunTask {
   label: string
   state: "pending" | "running" | "done" | "error" | "stopped"
-  durationMs: number | null
-}
-
-export interface RunAgent {
-  id: string
-  label: string
-  state: "running" | "done" | "error" | "stopped"
   durationMs: number | null
 }
 
@@ -39,7 +33,7 @@ export const closedStateOf = (status: RunStatus | null): ClosedState | null => {
   }
 }
 
-export const closeRunning = <T extends RunTask | RunAgent>(
+export const closeRunning = <T extends { state: RunTask["state"] }>(
   entry: T,
   closed: ClosedState | null,
 ): T => (closed !== null && entry.state === "running" ? { ...entry, state: closed } : entry)
@@ -91,6 +85,18 @@ export function nestTasks(
   ]
 }
 
+/** Tâche à montrer seule : en cours ou coupée, à défaut la prochaine à faire, `null` toutes faites. */
+export function currentTaskOf(tasks: readonly RunTask[]): RunTask | null {
+  // Les tâches devant leur phase : quand les deux sont en cours, la tâche dit où en est le run
+  const candidates = [...tasks.filter((task) => !isPhase(task)), ...tasks.filter(isPhase)]
+
+  return (
+    candidates.find((task) => task.state !== "pending" && task.state !== "done") ??
+    candidates.find((task) => task.state === "pending") ??
+    null
+  )
+}
+
 export interface RunProgress {
   done: number
   running: number
@@ -109,6 +115,21 @@ export interface RunTimes {
   endedAt: string | null
 }
 
+/** Heures du dernier run d'une chaîne. */
+export function runTimesOf(entries: readonly ThreadEntry[]): RunTimes {
+  const runId = entries.at(-1)?.runId
+  const statuses = entries.flatMap((entry) =>
+    entry.runId === runId && entry.event.type === "status" ? [entry.event] : [],
+  )
+  const last = statuses.at(-1)
+
+  return {
+    // Le premier passage en `running` : une relance ou une reprise après question ne déplace pas le départ
+    startedAt: statuses.find((event) => event.status === "running")?.at ?? null,
+    endedAt: last === undefined || isActiveRunStatus(last.status) ? null : last.at,
+  }
+}
+
 const SECOND_MS = 1_000
 const MINUTE_MS = 60_000
 
@@ -123,17 +144,19 @@ export const msToNextStep = (elapsedMs: number): number => {
 
 const toRunScale = (elapsedMs: number): number => elapsedMs - (elapsedMs % stepOf(elapsedMs))
 
-/** « 2 sur 5 · depuis 1 h 42 » tant que le run avance, « · en 1 h 42 » une fois fini. */
-export function progressSummaryOf(
-  tasks: readonly RunTask[],
-  { startedAt, endedAt }: RunTimes,
-  now: number,
-): string {
-  const count = taskProgressLabel(progressOf(tasks))
-  if (startedAt === null) return count
+/** « depuis 1 h 42 » tant que le run avance, « en 1 h 42 » une fois fini, `null` sans départ. */
+export function runDurationOf({ startedAt, endedAt }: RunTimes, now: number): string | null {
+  if (startedAt === null) return null
 
   // L'horloge du navigateur peut retarder sur celle d'agent-os
   const until = endedAt === null ? now : Date.parse(endedAt)
   const elapsed = Math.max(0, until - Date.parse(startedAt))
-  return `${count} · ${endedAt === null ? "depuis" : "en"} ${formatStepDuration(toRunScale(elapsed))}`
+  return `${endedAt === null ? "depuis" : "en"} ${formatStepDuration(toRunScale(elapsed))}`
+}
+
+/** « 2 sur 5 · depuis 1 h 42 », le compte seul sans durée. */
+export function progressSummaryOf(tasks: readonly RunTask[], times: RunTimes, now: number): string {
+  const count = taskProgressLabel(progressOf(tasks))
+  const duration = runDurationOf(times, now)
+  return duration === null ? count : `${count} · ${duration}`
 }

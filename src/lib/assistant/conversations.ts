@@ -17,13 +17,15 @@ export function isConversationExpired(lastMessageAt: Date, now: Date): boolean {
   return lastMessageAt.getTime() <= conversationExpiryCutoff(now).getTime()
 }
 
-/** Le texte d'une réponse arrive en blocs : tout autre événement ouvre un nouveau paragraphe. */
+/** Le texte d'une réponse arrive en blocs : un nouveau message ou tout autre événement ouvre un paragraphe. */
 export function assembleReply(events: readonly RunEvent[]): string {
   const { closed, open } = events.reduce<{ closed: readonly string[]; open: string }>(
-    (acc, event) =>
-      event.type === "text"
-        ? { ...acc, open: acc.open + event.text }
-        : { closed: [...acc.closed, acc.open], open: "" },
+    (acc, event) => {
+      if (event.type !== "text") return { closed: [...acc.closed, acc.open], open: "" }
+      return event.startsMessage
+        ? { closed: [...acc.closed, acc.open], open: event.text }
+        : { ...acc, open: acc.open + event.text }
+    },
     { closed: [], open: "" },
   )
 

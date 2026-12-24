@@ -1,34 +1,32 @@
 import type { EntityAction, RunStatus } from "@/generated/agent-os"
-import type { RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
+import type { AttachmentRef, RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import {
-  closedStateOf,
-  closeRunning,
-  tasksAsOf,
-  toRunTask,
-  type RunAgent,
-  type RunTask,
-  type RunTimes,
-} from "@/lib/dev/run-progress"
+import { closedStateOf, tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
 
 import { failedRunText } from "./run-display"
-import { toolLabel } from "./tool-labels"
+import {
+  closeSteps,
+  withAgentEvent,
+  withEntityEvent,
+  withToolEvent,
+  type Step,
+} from "./thread-steps"
+
+export type { AgentStep, Step, StepState, ToolStep } from "./thread-steps"
 
 export interface ThreadEntry {
-  runId: string
-  event: RunEvent
-}
-
-export interface Step {
-  callId: string
-  toolName: string
-  label: string
-  state: "running" | "done" | "error"
-  durationMs: number | null
+  readonly runId: string
+  readonly event: RunEvent
 }
 
 export type ProposalOutcome = "Acceptée" | "Refusée" | "Remplacée"
 export type ApprovalOutcome = "Autorisé" | "Refusé"
+
+/** Pièce d'un tour du propriétaire : sans identifiant, elle ne s'ouvre pas. */
+export interface OwnerAttachment {
+  readonly name: string
+  readonly id?: string
+}
 
 // Une même demande peut revenir : son rang parmi les identiques, absent pour la première
 interface Repeatable {
@@ -36,6 +34,7 @@ interface Repeatable {
 }
 
 export type ThreadItem =
+  | { kind: "owner"; runId: string; text: string; attachments: OwnerAttachment[] }
   | { kind: "steps"; steps: readonly Step[] }
   | { kind: "text"; markdown: string }
   | { kind: "entity"; entity: string; id: string; action: EntityAction }
@@ -55,9 +54,6 @@ export type ThreadItem =
       reason: string | null
       outcome: ApprovalOutcome | null
     } & Repeatable)
-  // Heures du run entier : la durée affichée en regard de la liste s'en déduit
-  | ({ kind: "tasks"; tasks: readonly RunTask[] } & RunTimes)
-  | { kind: "agents"; agents: readonly RunAgent[] }
   | { kind: "image"; runId: string; attachmentId: string; caption: string }
   | { kind: "status"; status: "queued" | "failed" | "interrupted"; text: string }
   | { kind: "telegram" }
@@ -67,8 +63,10 @@ const MARKER_KINDS = ["status", "telegram", "follow-up"] as const
 
 /** Ligne du fil qui ne vient pas de l'agent : un statut ou un séparateur. */
 export type MarkerItem = Extract<ThreadItem, { kind: (typeof MARKER_KINDS)[number] }>
-/** Pièce de la réponse de l'agent, regroupée entre deux marqueurs. */
-export type MessageItem = Exclude<ThreadItem, MarkerItem>
+/** Ce que le propriétaire a écrit : une suite, une relance ou une réponse tapée. */
+export type OwnerItem = Extract<ThreadItem, { kind: "owner" }>
+/** Pièce de la réponse de l'agent, regroupée entre deux marqueurs ou tours du propriétaire. */
+export type MessageItem = Exclude<ThreadItem, MarkerItem | OwnerItem>
 
 export const isMarkerItem = (item: ThreadItem): item is MarkerItem =>
   MARKER_KINDS.some((kind) => kind === item.kind)
@@ -121,10 +119,8 @@ export interface Thread {
   items: readonly ThreadItem[]
   status: RunStatus | null
   pending: PendingInput
-  /** Liste de tâches de la session d'un run de dev, vide ailleurs. */
+  /** Liste de tâches que tient la session. */
   tasks: readonly RunTask[]
-  /** Sous-agents de la session d'un run de dev, vide ailleurs. */
-  agents: readonly RunAgent[]
 }
 
 export interface ThreadStatusTexts {
@@ -135,8 +131,8 @@ export interface ThreadStatusTexts {
 
 export interface ThreadContext {
   quotaResetsAt: Date | null
-  /** Run de dev : tâches, sous-agents, images et messages séparés, avec ses propres lignes d'état. */
-  dev?: { statusTexts: ThreadStatusTexts }
+  /** Lignes d'état propres à la surface, celles d'un job par défaut. */
+  statusTexts?: ThreadStatusTexts
 }
 
 const JOB_STATUS_TEXTS: ThreadStatusTexts = {
@@ -151,12 +147,13 @@ interface Accumulator {
   // Dernière question ou dernier accord posé : il ne compte que tant que le run attend.
   readonly prompt: PendingInput | null
   readonly runId: string | null
-  readonly toolStartedAt: Readonly<Record<string, number>>
+  // Départ de chaque appel et de chaque sous-agent : leur durée s'en déduit. Mutée en place, elle ne sort pas de
+  // `reduceThread` : recopiée à chaque appel, elle coûtait l'essentiel d'une réduction à 2 000 étapes
+  readonly startedAt: Map<string, number>
   readonly tasks: readonly RunTask[]
-  readonly agents: readonly RunAgent[]
 }
 
-export const NO_INPUT: PendingInput = { kind: "none" }
+const NO_INPUT: PendingInput = { kind: "none" }
 
 const PROPOSAL_HEADER = "Proposition"
 const PROPOSAL_OPTIONS = ["Accepter", "Refuser"] as const
@@ -186,9 +183,8 @@ export function parseProposal(
 
 const statusItem = (
   event: Extract<RunEvent, { type: "status" }>,
-  { quotaResetsAt, dev }: ThreadContext,
+  { quotaResetsAt, statusTexts = JOB_STATUS_TEXTS }: ThreadContext,
 ): ThreadItem | null => {
-  const { statusTexts } = dev ?? { statusTexts: JOB_STATUS_TEXTS }
   switch (event.status) {
     case "queued":
       return { kind: "status", status: "queued", text: statusTexts.queued }
@@ -209,130 +205,54 @@ const statusItem = (
   }
 }
 
-const makeStep = (
-  event: Extract<RunEvent, { type: "tool" }>,
-  state: Step["state"],
-  durationMs: number | null,
-): Step => ({
-  callId: event.callId,
-  toolName: event.name,
-  label: toolLabel(event.name),
-  state,
-  durationMs,
-})
+const applyTimed = (
+  acc: Accumulator,
+  id: string,
+  { phase, at }: Pick<Extract<RunEvent, { type: "tool" }>, "phase" | "at">,
+  place: (items: readonly ThreadItem[], durationMs: number | null) => readonly ThreadItem[],
+): Accumulator => {
+  const time = Date.parse(at)
 
-const appendStep = (items: readonly ThreadItem[], step: Step): readonly ThreadItem[] => {
-  const last = items.at(-1)
-
-  return last?.kind === "steps"
-    ? [...items.slice(0, -1), { kind: "steps", steps: [...last.steps, step] }]
-    : [...items, { kind: "steps", steps: [step] }]
-}
-
-const settleStep = (
-  items: readonly ThreadItem[],
-  callId: string,
-  settle: (step: Step) => Step,
-): readonly ThreadItem[] =>
-  items.map((item) =>
-    item.kind === "steps"
-      ? { ...item, steps: item.steps.map((step) => (step.callId === callId ? settle(step) : step)) }
-      : item,
-  )
-
-const elapsedSince = (startedAt: number | undefined, at: number): number | null =>
-  startedAt === undefined ? null : at - startedAt
-
-const applyTool = (acc: Accumulator, event: Extract<RunEvent, { type: "tool" }>): Accumulator => {
-  const at = Date.parse(event.at)
-
-  switch (event.phase) {
+  switch (phase) {
     case "started":
-      return {
-        ...acc,
-        items: appendStep(acc.items, makeStep(event, "running", null)),
-        toolStartedAt: { ...acc.toolStartedAt, [event.callId]: at },
-      }
+      acc.startedAt.set(id, time)
+      return { ...acc, items: place(acc.items, null) }
     case "finished": {
-      const state = event.isError === true ? "error" : "done"
-      const durationMs = elapsedSince(acc.toolStartedAt[event.callId], at)
-      const known = acc.items.some(
-        (item) => item.kind === "steps" && item.steps.some((step) => step.callId === event.callId),
-      )
+      const startedAt = acc.startedAt.get(id)
 
-      return {
-        ...acc,
-        items: known
-          ? settleStep(acc.items, event.callId, (step) => ({ ...step, state, durationMs }))
-          : appendStep(acc.items, makeStep(event, state, durationMs)),
-      }
+      return { ...acc, items: place(acc.items, startedAt === undefined ? null : time - startedAt) }
     }
     default:
-      return assertNever(event.phase)
+      return assertNever(phase)
   }
-}
-
-const applyAgent = (acc: Accumulator, event: Extract<RunEvent, { type: "agent" }>): Accumulator => {
-  const at = Date.parse(event.at)
-  const agent = { id: event.agentId, label: event.label }
-
-  switch (event.phase) {
-    case "started":
-      return {
-        ...acc,
-        agents: [...acc.agents, { ...agent, state: "running", durationMs: null }],
-        toolStartedAt: { ...acc.toolStartedAt, [event.agentId]: at },
-      }
-    case "finished": {
-      const finished: RunAgent = {
-        ...agent,
-        state: event.isError === true ? "error" : "done",
-        durationMs: elapsedSince(acc.toolStartedAt[event.agentId], at),
-      }
-      const known = acc.agents.some(({ id }) => id === event.agentId)
-
-      return {
-        ...acc,
-        agents: known
-          ? acc.agents.map((other) => (other.id === event.agentId ? finished : other))
-          : [...acc.agents, finished],
-      }
-    }
-    default:
-      return assertNever(event.phase)
-  }
-}
-
-/** Rang du texte que ce bloc prolonge, -1 s'il en ouvre un. */
-const continuedTextIndex = (
-  items: readonly ThreadItem[],
-  startsMessage: boolean,
-  dev: boolean,
-): number => {
-  if (!dev) return items.at(-1)?.kind === "text" ? items.length - 1 : -1
-  // Une image ou un sous-agent arrivé entre deux blocs ne coupe pas le message
-  return startsMessage ? -1 : items.findLastIndex((item) => item.kind === "text")
 }
 
 // Les `text` d'agent-os sont des morceaux d'un même flux : ils se concatènent tels quels.
 const applyText = (
   acc: Accumulator,
   { text, startsMessage }: Extract<RunEvent, { type: "text" }>,
-  { dev }: ThreadContext,
 ): Accumulator => {
-  const index = continuedTextIndex(acc.items, startsMessage, dev !== undefined)
-  const continued = acc.items[index]
+  const last = acc.items.at(-1)
 
   return {
     ...acc,
     items:
-      continued?.kind === "text"
-        ? acc.items.map((item, i) =>
-            i === index ? { kind: "text", markdown: `${continued.markdown}${text}` } : item,
-          )
+      !startsMessage && last?.kind === "text"
+        ? [...acc.items.slice(0, -1), { kind: "text", markdown: `${last.markdown}${text}` }]
         : [...acc.items, { kind: "text", markdown: text }],
   }
 }
+
+const ownerItem = (
+  runId: string,
+  text: string,
+  attachments: readonly AttachmentRef[],
+): OwnerItem => ({
+  kind: "owner",
+  runId,
+  text,
+  attachments: attachments.map(({ id, name }) => ({ id, name })),
+})
 
 type AnswerOut = Extract<RunEvent, { type: "answer" }>["answers"][string]
 
@@ -359,7 +279,8 @@ const proposalOutcomeOf = (answer: AnswerOut): ProposalOutcome | null => {
 // Une réponse tranche la question en attente (un run n'en attend qu'une à la fois) : sa clé est le texte de la question.
 const applyAnswer = (
   acc: Accumulator,
-  answers: Readonly<Record<string, AnswerOut>>,
+  runId: string,
+  { answers, attachments }: Extract<RunEvent, { type: "answer" }>,
 ): Accumulator => {
   const index = acc.items.findLastIndex(
     (item) =>
@@ -369,16 +290,18 @@ const applyAnswer = (
   const answer = target?.kind === "proposal" ? answers[target.question] : undefined
   const outcome = answer === undefined ? null : proposalOutcomeOf(answer)
 
-  return {
-    ...acc,
-    items:
-      outcome === null
-        ? acc.items
-        : acc.items.map((item, i) =>
-            i === index && item.kind === "proposal" ? { ...item, outcome } : item,
-          ),
-    prompt: null,
-  }
+  const decided =
+    outcome === null
+      ? acc.items
+      : acc.items.map((item, i) =>
+          i === index && item.kind === "proposal" ? { ...item, outcome } : item,
+        )
+  // Les pièces accompagnent la réponse entière : elles vont sous son premier texte
+  const typed = Object.values(answers)
+    .flatMap((given) => (given.kind === "text" ? [given.text] : []))
+    .map((text, rank) => ownerItem(runId, text, rank === 0 ? attachments : []))
+
+  return { ...acc, items: [...decided, ...typed], prompt: null }
 }
 
 const applyDecision = (
@@ -422,21 +345,31 @@ const applyQuestion = (acc: Accumulator, questions: readonly RunQuestion[]): Acc
   return { ...acc, items: appendPrompt(acc.items, item), prompt }
 }
 
+// L'échec est celui du run : seule la tâche en cours le porte, une étape coupée s'estompe
+const closedStepStateOf = (status: RunStatus | null): "done" | "stopped" | null => {
+  const closed = closedStateOf(status)
+  return closed === "error" ? "stopped" : closed
+}
+
 const applyStatus = (
   acc: Accumulator,
   event: Extract<RunEvent, { type: "status" }>,
   context: ThreadContext,
 ): Accumulator => {
-  // Le statut suivant remplace la ligne de statut précédente, qui clôt le fil.
-  const base = acc.items.at(-1)?.kind === "status" ? acc.items.slice(0, -1) : acc.items
-  // Une relance repart dans un nouveau processus : les sous-agents de la tentative close n'auront jamais de fin
+  // Le statut suivant remplace la ligne de statut précédente, même suivie du message d'une relance
+  const tail = acc.items.findLastIndex((item) => item.kind !== "owner")
+  const base =
+    acc.items[tail]?.kind === "status" ? acc.items.filter((_, i) => i !== tail) : acc.items
+  // Une relance repart dans un nouveau processus : les étapes de la tentative close n'auront jamais de fin.
+  // Le `queued` qui suit une réponse ne ferme rien : la session reprend.
   const restarted = closedStateOf(acc.status) !== null && closedStateOf(event.status) === null
+  const closing = closedStepStateOf(event.status) ?? (restarted ? "stopped" : null)
+  const steps = closing === null ? base : closeSteps(base, closing)
   const line = statusItem(event, context)
 
   return {
     ...acc,
-    items: line === null ? base : [...base, line],
-    agents: restarted ? acc.agents.map((agent) => closeRunning(agent, "stopped")) : acc.agents,
+    items: line === null ? steps : [...steps, line],
     status: event.status,
     // Un run qui repart a reçu sa réponse : l'invite d'avant n'attend plus rien.
     prompt: event.status === "waiting" ? acc.prompt : null,
@@ -458,11 +391,13 @@ const applyEvent = (
     case "status":
       return applyStatus(acc, event, context)
     case "text":
-      return applyText(acc, event, context)
+      return applyText(acc, event)
     case "question":
       return applyQuestion(acc, event.questions)
     case "answer":
-      return applyAnswer(withoutImages(acc), event.answers)
+      return applyAnswer(withoutImages(acc), runId, event)
+    case "message":
+      return { ...acc, items: [...acc.items, ownerItem(runId, event.text, event.attachments)] }
     case "decision":
       return applyDecision(acc, event)
     case "approval":
@@ -479,35 +414,26 @@ const applyEvent = (
         prompt: { kind: "approval", approvalId: event.approvalId },
       }
     case "tool":
-      return applyTool(acc, event)
+      return applyTimed(acc, event.callId, event, (items, durationMs) =>
+        withToolEvent(items, event, durationMs),
+      )
     case "entity":
+      return { ...acc, items: withEntityEvent(acc.items, event) }
+    case "todo":
+      // Vide, elle efface : agent-os n'en écrit une qu'à la relance sur une session neuve
+      return { ...acc, tasks: event.tasks.map(toRunTask) }
+    case "agent":
+      return applyTimed(acc, event.agentId, event, (items, durationMs) =>
+        withAgentEvent(items, event, durationMs),
+      )
+    case "image":
       return {
         ...acc,
         items: [
           ...acc.items,
-          { kind: "entity", entity: event.entity, id: event.id, action: event.action },
+          { kind: "image", runId, attachmentId: event.attachmentId, caption: event.caption },
         ],
       }
-    case "todo":
-      // Vide, elle efface : agent-os n'en écrit une qu'à la relance sur une session neuve
-      return context.dev ? { ...acc, tasks: event.tasks.map(toRunTask) } : acc
-    case "agent":
-      return context.dev ? applyAgent(acc, event) : acc
-    case "image":
-      return context.dev
-        ? {
-            ...acc,
-            items: [
-              ...acc.items,
-              {
-                kind: "image",
-                runId,
-                attachmentId: event.attachmentId,
-                caption: event.caption,
-              },
-            ],
-          }
-        : acc
     case "end":
       return acc
     default:
@@ -516,10 +442,14 @@ const applyEvent = (
 }
 
 const applyEntry = (acc: Accumulator, entry: ThreadEntry, context: ThreadContext): Accumulator => {
+  const nextRun = acc.runId !== null && acc.runId !== entry.runId
+  // La liste vient de la session, ses heures du run : celle du run d'avant s'efface jusqu'au `todo` du nouveau
+  const carried = nextRun ? { ...acc, tasks: [] } : acc
+  // Le message qui ouvre une suite la dit déjà : seul un run sans lui garde le séparateur
   const resumed =
-    acc.runId !== null && acc.runId !== entry.runId
-      ? { ...acc, items: [...acc.items, { kind: "follow-up" } satisfies ThreadItem] }
-      : acc
+    nextRun && entry.event.type !== "message"
+      ? { ...carried, items: [...carried.items, { kind: "follow-up" } satisfies ThreadItem] }
+      : carried
 
   return applyEvent({ ...resumed, runId: entry.runId }, entry, context)
 }
@@ -562,25 +492,23 @@ export function reduceThread(entries: readonly ThreadEntry[], context: ThreadCon
     status: null,
     prompt: null,
     runId: null,
-    toolStartedAt: {},
+    startedAt: new Map(),
     tasks: [],
-    agents: [],
   })
   const pending = pendingOf(acc)
-  const closed = closedStateOf(acc.status)
-  // L'échec est celui du run : seule la tâche en cours le porte, un sous-agent coupé s'estompe
-  const closedAgent = closed === "error" ? "stopped" : closed
+  // Une étape partie après le statut final n'aura pas de fin : elle se ferme à la lecture
+  const closing = closedStepStateOf(acc.status)
+  const items = closing === null ? acc.items : closeSteps(acc.items, closing)
 
   return {
     // Le message sur Telegram se place sous l'élément en attente de réponse.
     items:
       acc.status === "waiting" && pending.kind !== "none"
-        ? [...acc.items, { kind: "telegram" }]
-        : acc.items,
+        ? [...items, { kind: "telegram" }]
+        : items,
     status: acc.status,
     pending,
     // Lues sur l'état courant : une relance rend à la liste ce que l'échec avait marqué
     tasks: tasksAsOf(acc.tasks, acc.status),
-    agents: acc.agents.map((agent) => closeRunning(agent, closedAgent)),
   }
 }

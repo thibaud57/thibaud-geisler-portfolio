@@ -1,5 +1,5 @@
 import type { ThreadEntry } from "@/lib/agent-jobs/thread"
-import type { RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
+import type { AttachmentRef, RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 
 export const THREAD_AT = "2026-11-30T10:00:00.000Z"
 
@@ -29,8 +29,21 @@ export const choice = (
   multiSelect: false,
 })
 
-export const answer = (runId: string, answers: Extract<RunEvent, { type: "answer" }>["answers"]) =>
-  entry(runId, { type: "answer", answers, at: THREAD_AT })
+export const attachmentRef = (name: string): AttachmentRef => ({
+  id: `attachment-${name}`,
+  name,
+  mediaType: "application/pdf",
+  sizeBytes: 1024,
+})
+
+export const answer = (
+  runId: string,
+  answers: Extract<RunEvent, { type: "answer" }>["answers"],
+  attachments: AttachmentRef[] = [],
+) => entry(runId, { type: "answer", answers, attachments, at: THREAD_AT })
+
+export const message = (runId: string, value: string, attachments: AttachmentRef[] = []) =>
+  entry(runId, { type: "message", text: value, attachments })
 
 export const decision = (runId: string, approvalId: string, value: "approve" | "deny") =>
   entry(runId, { type: "decision", approvalId, decision: value, at: THREAD_AT })
@@ -60,6 +73,29 @@ export const task = (
   startedAt,
   finishedAt,
 })
+
+export const tool = (
+  runId: string,
+  callId: string,
+  phase: "started" | "finished",
+  at = THREAD_AT,
+  isError: boolean | null = null,
+  fields: Partial<
+    Pick<Extract<RunEvent, { type: "tool" }>, "name" | "target" | "label" | "agentId">
+  > = {},
+) =>
+  entry(runId, {
+    type: "tool",
+    callId,
+    name: "mcp__crm__crm_search",
+    phase,
+    isError,
+    target: null,
+    label: null,
+    agentId: null,
+    at,
+    ...fields,
+  })
 
 export const agent = (
   runId: string,

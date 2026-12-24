@@ -15,9 +15,13 @@ export type AccountingRateError =
   { code: "not_found" } | { code: "publisher_not_found" } | { code: "rate_date_taken" } | StaleError
 
 // Éditeur unique : ses taux sont les seuls, et une base sans éditeur n'en a aucun.
+const PUBLISHER_RATES = {
+  publisher: { legalEntity: { slug: PUBLISHER_SLUG } },
+} as const satisfies Prisma.AccountingRateWhereInput
+
 export function readPublisherRates(client: Prisma.TransactionClient = prisma) {
   return client.accountingRate.findMany({
-    where: { publisher: { legalEntity: { slug: PUBLISHER_SLUG } } },
+    where: PUBLISHER_RATES,
     orderBy: { validFrom: "asc" },
     select: {
       id: true,
@@ -28,6 +32,14 @@ export function readPublisherRates(client: Prisma.TransactionClient = prisma) {
       updatedAt: true,
     },
   })
+}
+
+export async function hasPublisherRate(id: string): Promise<boolean> {
+  const found = await prisma.accountingRate.findFirst({
+    where: { ...PUBLISHER_RATES, id },
+    select: { id: true },
+  })
+  return found !== null
 }
 
 // Attribution par contrainte : seule l'unicité (éditeur, date d'effet) vaut « date déjà prise ».

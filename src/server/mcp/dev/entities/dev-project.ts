@@ -216,6 +216,10 @@ export const devProjectEntity = defineEntity({
       publicProjects: publicProjectsView(project),
     }
   },
+  async labelOf(id) {
+    const project = await findDevProjectForAdmin(devProjectIdSchema.parse(id))
+    return project && { label: project.name }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const rows = (await findDevProjectsForAdmin()).filter(

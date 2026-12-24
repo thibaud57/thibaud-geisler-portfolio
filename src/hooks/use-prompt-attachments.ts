@@ -64,7 +64,7 @@ const attachedItems = (
 }
 
 /**
- * Pièces de la saisie de l'assistant : contrôlées avant tout envoi, puis déposées chez agent-os par la route admin.
+ * Pièces d'une saisie de l'admin : contrôlées avant tout envoi, puis déposées chez agent-os par la route admin.
  * Retirée en cours d'envoi, une pièce abandonne sa requête ; déjà déposée, elle reste orpheline chez agent-os, qui la purge.
  */
 export function usePromptAttachments() {

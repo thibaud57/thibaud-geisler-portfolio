@@ -4,9 +4,13 @@ export const WORKING_SILENCE_MS = 1_000
 
 export type ThreadActivity = "writing" | "working" | null
 
-// Tâches et sous-agents ne sont pas des étapes : ils restent « en cours » des heures sans rien montrer d'autre
+// Un sous-agent ne compte pas : il reste « en cours » des heures sans rien montrer d'autre
 const hasRunningStep = (items: Thread["items"]): boolean =>
-  items.some((item) => item.kind === "steps" && item.steps.some((step) => step.state === "running"))
+  items.some(
+    (item) =>
+      item.kind === "steps" &&
+      item.steps.some((step) => step.kind === "tool" && step.state === "running"),
+  )
 
 /** `writing` : un message arrive ; `working` : le run avance sans rien montrer, l'indicateur le dit. */
 export function threadActivityOf(

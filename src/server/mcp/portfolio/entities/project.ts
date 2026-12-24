@@ -304,6 +304,10 @@ export const projectEntity = defineEntity({
     const { tags, ...record } = project
     return { ...withDays(record, ["startedAt", "endedAt"]), tags: tags.map(({ tag }) => tag) }
   },
+  async labelOf(id) {
+    const project = await findProjectDeleteState(id)
+    return project && { label: project.titleFr }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findProjectsPage({

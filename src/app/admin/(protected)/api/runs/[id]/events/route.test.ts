@@ -95,6 +95,9 @@ describe("GET /admin/api/runs/[id]/events", () => {
       name: "crm_fetch",
       phase: "finished",
       isError: false,
+      target: null,
+      label: null,
+      agentId: null,
       at: AT,
     })
     expect(text).toContain(`event: tool\ndata: ${data}\nid: 4\n\n`)

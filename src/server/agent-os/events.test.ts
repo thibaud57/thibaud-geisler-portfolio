@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from "vitest"
 
+import { toRunEvent } from "@/lib/agent-os/run-events"
 import { logger } from "@/lib/logger"
 import { installFakeAgentOs } from "@/testing/agent-os"
-import { AT, ATTACHMENT_ID, doneEvent, fiveEvents, runningEvent } from "@/testing/agent-os-fixtures"
+import {
+  AT,
+  ATTACHMENT_ID,
+  doneEvent,
+  fiveEvents,
+  messageEvent,
+  PDF_ATTACHMENT,
+  runningEvent,
+  toolEvent,
+} from "@/testing/agent-os-fixtures"
 
 import { openRunEvents } from "./events"
 
@@ -80,10 +90,83 @@ describe("openRunEvents", () => {
           "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
           "Quel secteur ?": { kind: "text", text: "fintech" },
         },
+        attachments: [],
         at: AT,
       },
       { kind: "decision", approval_id: "approval-1", decision: "deny", at: AT },
     ])
+  })
+
+  it("relays a message event with its attachments", async () => {
+    fake.script(
+      "run-1",
+      [messageEvent("1", "Reprends la fiche d'Acme.", [PDF_ATTACHMENT])],
+      "close",
+    )
+
+    const opened = await open("run-1")
+    const events = opened.ok ? await Array.fromAsync(opened.value) : []
+
+    expect(events.map(({ event }) => toRunEvent(event))).toEqual([
+      {
+        type: "message",
+        text: "Reprends la fiche d'Acme.",
+        attachments: [
+          {
+            id: ATTACHMENT_ID,
+            name: "fiche-acme.pdf",
+            mediaType: "application/pdf",
+            sizeBytes: 19,
+          },
+        ],
+      },
+    ])
+  })
+
+  it("reads an event written before the release", async () => {
+    fake.script(
+      "run-1",
+      [
+        toolEvent("1", "started"),
+        {
+          id: "2",
+          kind: "answer",
+          data: {
+            kind: "answer",
+            answers: { "Quel secteur ?": { kind: "text", text: "fintech" } },
+            at: AT,
+          },
+        },
+      ],
+      "close",
+    )
+
+    const opened = await open("run-1")
+    const events = opened.ok ? await Array.fromAsync(opened.value) : []
+
+    expect(events.map(({ event }) => toRunEvent(event))).toMatchObject([
+      { type: "tool", target: null, label: null, agentId: null },
+      { type: "answer", attachments: [] },
+    ])
+  })
+
+  it("keeps skipping an unknown kind", async () => {
+    fake.script(
+      "run-1",
+      [{ id: "1", kind: "thinking", data: { kind: "thinking", at: AT } }, doneEvent()],
+      "close",
+    )
+
+    const opened = await open("run-1")
+    const ids = opened.ok ? (await Array.fromAsync(opened.value)).map(({ id }) => id) : []
+
+    expect(ids).toEqual(["5"])
+    expect(logger.warn).toHaveBeenCalledWith({
+      event: "agent_os:event_skipped",
+      reason: "unknown_kind",
+      eventId: "1",
+      kind: "thinking",
+    })
   })
 
   it("reads the task list, sub-agents and images of a dev run", async () => {

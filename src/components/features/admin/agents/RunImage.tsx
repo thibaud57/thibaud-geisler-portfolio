@@ -12,7 +12,7 @@ import {
   AttachmentTitle,
   AttachmentTrigger,
 } from "@/components/ui/attachment"
-import { runImagePath } from "@/lib/dev/run-thread"
+import { runAttachmentPath } from "@/lib/agent-jobs/run-attachment-path"
 
 // Côté de la vignette d'`AttachmentMedia`
 const THUMBNAIL_SIZE = 40
@@ -25,14 +25,13 @@ interface Props {
 
 /** Image montrée par la session d'un run : vignette et légende, ouverte en grand dans un nouvel onglet. */
 export function RunImage({ runId, attachmentId, caption }: Props) {
-  const src = runImagePath(runId, attachmentId)
+  const src = runAttachmentPath(runId, attachmentId)
   // L'adresse en échec plutôt qu'un booléen : une autre image repart sans échec
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const failed = failedSrc === src
 
   return (
-    // Anneau de focus en dedans : un élément du fil rogne ce qui en dépasse
-    <Attachment state={failed ? "error" : "done"} className="w-full focus-within:ring-inset">
+    <Attachment state={failed ? "error" : "done"} className="w-full">
       <AttachmentMedia variant={failed ? "icon" : "image"}>
         {failed ? (
           <ImageOff />

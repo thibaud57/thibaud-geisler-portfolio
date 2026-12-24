@@ -34,6 +34,7 @@ import {
   findProspectingActionDeletionFacts,
   findProspectingActionSearchRows,
   findProspectingActionsPage,
+  type ProspectingActionDeletionFacts,
 } from "@/server/queries/prospecting-actions"
 
 import { prospectingActionRefusal } from "../delete-refusals"
@@ -165,6 +166,10 @@ const nameOrder = (order: SortOrder): Prisma.ProspectingActionOrderByWithRelatio
   { title: order },
 ]
 
+// Le titre d'une action d'une personne opposée peut porter ses coordonnées : elle n'a alors pas de nom
+const actionNameOf = ({ title, optedOut }: ProspectingActionDeletionFacts): string | null =>
+  optedOut ? null : title
+
 function prospectingActionWriteErrorMessage(error: ProspectingActionWriteError): string {
   switch (error.code) {
     case "person_conflict":
@@ -234,6 +239,10 @@ export const prospectingActionEntity = defineEntity({
       lead,
     }
   },
+  async labelOf(id) {
+    const facts = await findProspectingActionDeletionFacts(id)
+    return facts && { label: actionNameOf(facts) }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findProspectingActionsPage({
@@ -281,10 +290,10 @@ export const prospectingActionEntity = defineEntity({
       label,
       current: async () => {
         const facts = await findProspectingActionDeletionFacts(id)
-        // Le titre d'une action d'une personne opposée peut porter ses coordonnées : un libellé erroné ne le renvoie pas.
+        // Sans nom, l'action se désigne par le masque : un libellé erroné ne renvoie pas son titre.
         return (
           facts && {
-            label: facts.optedOut ? OPTED_OUT_HIT_LABEL : facts.title,
+            label: actionNameOf(facts) ?? OPTED_OUT_HIT_LABEL,
             refusal: prospectingActionRefusal(facts),
           }
         )

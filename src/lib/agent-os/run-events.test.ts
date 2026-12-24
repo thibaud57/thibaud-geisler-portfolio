@@ -1,9 +1,9 @@
 import type { RunStatus } from "@/generated/agent-os"
 import { zTextEventOut } from "@/generated/agent-os/zod.gen"
 import type { AgentOsEvent } from "@/server/agent-os/events"
-import { ATTACHMENT_ID, AT } from "@/testing/agent-os-fixtures"
+import { ATTACHMENT_ID, AT, PDF_ATTACHMENT } from "@/testing/agent-os-fixtures"
 
-import { isActiveRunStatus, runEventSchema, toRunEvent } from "./run-events"
+import { isActiveRunStatus, runEventSchema, toRunEvent, type StepTarget } from "./run-events"
 
 const statusFailed = (): AgentOsEvent => ({
   kind: "status",
@@ -44,6 +44,13 @@ const answer = (): AgentOsEvent => ({
     "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
     "Quel secteur ?": { kind: "text", text: "fintech" },
   },
+  attachments: [],
+  at: AT,
+})
+const message = (): AgentOsEvent => ({
+  kind: "message",
+  text: "Reprends la fiche d'Acme.",
+  attachments: [PDF_ATTACHMENT],
   at: AT,
 })
 const decision = (): AgentOsEvent => ({
@@ -58,6 +65,9 @@ const tool = (): AgentOsEvent => ({
   name: "Read",
   phase: "started",
   is_error: null,
+  target: null,
+  label: null,
+  agent_id: null,
   at: AT,
 })
 const entity = (): AgentOsEvent => ({
@@ -213,7 +223,27 @@ describe("toRunEvent", () => {
         "Écrire la fiche d'Acme ?": { kind: "choice", labels: ["Accepter"] },
         "Quel secteur ?": { kind: "text", text: "fintech" },
       },
+      attachments: [],
       at: AT,
+    })
+  })
+
+  it("relays the attachments of an answer", () => {
+    const event: AgentOsEvent = {
+      kind: "answer",
+      answers: { "Quel secteur ?": { kind: "text", text: "fintech" } },
+      attachments: [
+        { id: ATTACHMENT_ID, name: "capture.png", media_type: "image/png", size_bytes: 2048 },
+      ],
+      at: AT,
+    }
+
+    const translated = toRunEvent(event)
+
+    expect(translated).toMatchObject({
+      attachments: [
+        { id: ATTACHMENT_ID, name: "capture.png", mediaType: "image/png", sizeBytes: 2048 },
+      ],
     })
   })
 
@@ -237,9 +267,37 @@ describe("toRunEvent", () => {
       name: "Read",
       phase: "started",
       isError: null,
+      target: null,
+      label: null,
+      agentId: null,
       at: AT,
     })
   })
+
+  it.each<[string, StepTarget | null, string | null, string | null]>([
+    ["a record", { kind: "entity", entity: "company", id: "c-1" }, "Acme", null],
+    ["a file", { kind: "path", path: "docs/fiche-acme.md" }, null, "call-2"],
+    ["no target", null, null, null],
+  ])(
+    "relays the target, label and agent of a tool event on %s",
+    (_case, target, label, agentId) => {
+      const event: AgentOsEvent = {
+        kind: "tool",
+        tool_call_id: "call-1",
+        name: "Read",
+        phase: "started",
+        is_error: null,
+        target,
+        label,
+        agent_id: agentId,
+        at: AT,
+      }
+
+      const translated = toRunEvent(event)
+
+      expect(translated).toMatchObject({ target, label, agentId })
+    },
+  )
 
   it("translates an entity", () => {
     const translated = toRunEvent(entity())
@@ -279,6 +337,7 @@ describe("runEventSchema", () => {
     ["question", question],
     ["approval", approval],
     ["answer", answer],
+    ["message", message],
     ["decision", decision],
     ["tool", tool],
     ["entity", entity],

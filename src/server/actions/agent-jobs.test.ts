@@ -32,6 +32,7 @@ vi.mock("@/server/crm/keep-candidates", () => ({
 import { revalidatePath } from "next/cache"
 
 import type { AnswerIn } from "@/generated/agent-os/types.gen"
+import { ATTACHMENT_UNAVAILABLE_MESSAGE } from "@/lib/assistant/attachments"
 import {
   ADMIN_COMPANIES_PATH,
   ADMIN_LEADS_PATH,
@@ -72,6 +73,7 @@ import type { CandidateTriageError } from "@/server/crm/sourcing-candidates"
 import { fail, ok } from "@/server/result"
 import {
   agentOsRun,
+  ATTACHMENT_ID,
   QUOTA_RESETS_AT,
   quota,
   rejected,
@@ -472,8 +474,38 @@ describe("answerJobRun", () => {
 
     expect(first).toEqual({ ok: true, value: null })
     expect(second).toEqual({ ok: true, value: null })
-    expect(answerRun).toHaveBeenNthCalledWith(1, RUN_1, choice)
-    expect(answerRun).toHaveBeenNthCalledWith(2, RUN_1, text)
+    expect(answerRun).toHaveBeenNthCalledWith(1, RUN_1, choice, [])
+    expect(answerRun).toHaveBeenNthCalledWith(2, RUN_1, text, [])
+  })
+
+  it("sends the attachment ids with the answer", async () => {
+    vi.mocked(answerRun).mockResolvedValueOnce(ok(agentOsRun({ id: RUN_1 })))
+    const answers: AnswerIn["answers"] = { Q: { kind: "text", text: "Garde Acme" } }
+
+    await answerJobRun(RUN_1, answers, [ATTACHMENT_ID])
+
+    expect(answerRun).toHaveBeenCalledWith(RUN_1, answers, [ATTACHMENT_ID])
+  })
+
+  it("refuses attachments without a typed answer, without calling agent-os", async () => {
+    const result = await answerJobRun(RUN_1, { Q: { kind: "choice", labels: ["Accepter"] } }, [
+      ATTACHMENT_ID,
+    ])
+
+    expect(result).toEqual({ ok: false, message: "Demande invalide" })
+    expect(answerRun).not.toHaveBeenCalled()
+  })
+
+  it("reports an unavailable attachment as its own reason, not as a run conflict", async () => {
+    vi.mocked(answerRun).mockResolvedValueOnce(rejected("attachment_unavailable", 409))
+
+    const result = await answerJobRun(RUN_1, { Q: { kind: "text", text: "oui" } }, [ATTACHMENT_ID])
+
+    expect(result).toStrictEqual({
+      ok: false,
+      message: ATTACHMENT_UNAVAILABLE_MESSAGE,
+      reason: "attachment_unavailable",
+    })
   })
 
   it("renders the conflict message when the run is no longer waiting", async () => {
@@ -560,7 +592,7 @@ describe("followUpJobRun", () => {
 
     expect(result).toEqual({ ok: true, value: { runId: RUN_2 } })
     expect(jobRunOf).toHaveBeenCalledWith(RUN_1)
-    expect(sendRunMessage).toHaveBeenCalledWith(RUN_1, "Ajoute le secteur", "key-1")
+    expect(sendRunMessage).toHaveBeenCalledWith(RUN_1, "Ajoute le secteur", "key-1", [])
     expect(recordJobRun).toHaveBeenCalledWith({ runId: RUN_2, ...enrichJobRun() })
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_COMPANIES_PATH, "layout")
   })
@@ -632,7 +664,30 @@ describe("followUpJobRun", () => {
 
     await followUpJobRun(RUN_1, "  Ligne 1\nLigne 2 \n", "key-1")
 
-    expect(sendRunMessage).toHaveBeenCalledWith(RUN_1, "Ligne 1\nLigne 2", "key-1")
+    expect(sendRunMessage).toHaveBeenCalledWith(RUN_1, "Ligne 1\nLigne 2", "key-1", [])
+  })
+
+  it("sends the attachment ids with the follow-up", async () => {
+    vi.mocked(sendRunMessage).mockResolvedValueOnce(ok(agentOsRun({ id: RUN_2 })))
+
+    await followUpJobRun(RUN_1, "Ajoute le secteur", "key-1", [ATTACHMENT_ID])
+
+    expect(sendRunMessage).toHaveBeenCalledWith(RUN_1, "Ajoute le secteur", "key-1", [
+      ATTACHMENT_ID,
+    ])
+  })
+
+  it("reports an unavailable attachment of a follow-up and records nothing", async () => {
+    vi.mocked(sendRunMessage).mockResolvedValueOnce(rejected("attachment_unavailable", 409))
+
+    const result = await followUpJobRun(RUN_1, "Ajoute le secteur", "key-1", [ATTACHMENT_ID])
+
+    expect(result).toStrictEqual({
+      ok: false,
+      message: ATTACHMENT_UNAVAILABLE_MESSAGE,
+      reason: "attachment_unavailable",
+    })
+    expect(recordJobRun).not.toHaveBeenCalled()
   })
 
   it("renders the quota reset time and records nothing", async () => {

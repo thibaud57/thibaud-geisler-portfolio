@@ -348,15 +348,23 @@ export async function dropCandidates(
 export async function answerJobRun(
   rawRunId: string,
   rawAnswers: AnswerIn["answers"],
+  rawAttachments?: string[],
 ): Promise<JobActionResult<null>> {
   await getCurrentUser()
 
   return createActionLogger("answerJobRun", async ({ log }) => {
-    const input = answerSchema.safeParse({ runId: rawRunId, answers: rawAnswers })
+    const input = answerSchema.safeParse({
+      runId: rawRunId,
+      answers: rawAnswers,
+      attachments: rawAttachments,
+    })
     if (!input.success) return refusal(INVALID_REQUEST_MESSAGE)
 
-    const { runId, answers } = input.data
-    const [answered, job] = await Promise.all([answerRun(runId, answers), jobOf(runId)])
+    const { runId, answers, attachments } = input.data
+    const [answered, job] = await Promise.all([
+      answerRun(runId, answers, attachments),
+      jobOf(runId),
+    ])
     if (!answered.ok) return failure(answered.error)
 
     log.info({ event: "agent_job:answered", job, runId })
@@ -411,18 +419,23 @@ export async function followUpJobRun(
   rawRunId: string,
   rawMessage: string,
   rawIdempotencyKey: string,
+  rawAttachments?: string[],
 ): Promise<JobActionResult<{ runId: string }>> {
   await getCurrentUser()
 
   return createActionLogger("followUpJobRun", async ({ log }) => {
-    const input = followUpSchema.safeParse({ runId: rawRunId, idempotencyKey: rawIdempotencyKey })
+    const input = followUpSchema.safeParse({
+      runId: rawRunId,
+      idempotencyKey: rawIdempotencyKey,
+      attachments: rawAttachments,
+    })
     if (!input.success) return refusal(INVALID_REQUEST_MESSAGE)
 
     const message = followUpMessageSchema.safeParse(rawMessage)
     if (!message.success)
       return refusal(message.error.issues[0]?.message ?? INVALID_REQUEST_MESSAGE)
 
-    const { runId, idempotencyKey } = input.data
+    const { runId, idempotencyKey, attachments } = input.data
     const origin = await jobRunOf(runId)
     if (origin === null) return refusal(NO_JOB_RECORD_MESSAGE)
 
@@ -432,7 +445,7 @@ export async function followUpJobRun(
       return launchRefusal(refused)
     }
 
-    const sent = await sendRunMessage(runId, message.data, idempotencyKey)
+    const sent = await sendRunMessage(runId, message.data, idempotencyKey, attachments)
     if (!sent.ok) return failure(sent.error)
 
     const followUp = sent.value

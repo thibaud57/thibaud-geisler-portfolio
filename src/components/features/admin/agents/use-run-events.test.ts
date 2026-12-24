@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { RunEvent } from "@/lib/agent-os/run-events"
 import { RUN_1, RUN_2 } from "@/testing/agent-os-fixtures"
-import { text, THREAD_AT } from "@/testing/thread-entries"
+import { text, tool } from "@/testing/thread-entries"
 
 import { useRunEvents } from "./use-run-events"
 
@@ -107,14 +107,7 @@ describe("useRunEvents", () => {
   it("keeps a new message, a step and another run apart", () => {
     const runIds = [RUN_1, RUN_2] as const
     const { result } = renderHook(() => useRunEvents(runIds))
-    const step: RunEvent = {
-      type: "tool",
-      callId: "c1",
-      name: "WebFetch",
-      phase: "started",
-      isError: null,
-      at: THREAD_AT,
-    }
+    const step = tool(RUN_1, "c1", "started").event
 
     act(() => {
       source().send(text(RUN_1, "Un", true).event)

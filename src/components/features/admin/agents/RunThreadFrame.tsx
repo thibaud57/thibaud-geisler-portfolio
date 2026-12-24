@@ -5,9 +5,11 @@ import { useMemo, useState, type ReactNode } from "react"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import type { RunStatus } from "@/generated/agent-os"
 import type { ThreadActivity } from "@/lib/agent-jobs/thread-activity"
+import type { RunTask, RunTimes } from "@/lib/dev/run-progress"
 import type { IconComponent } from "@/lib/icons"
 
 import { FloatingPanel } from "./FloatingPanel"
+import { RunProgressStrip } from "./RunProgressStrip"
 import { RunThreadHeader } from "./RunThreadHeader"
 import { StopRunDialog } from "./StopRunDialog"
 import { StreamLostMarker, ThreadErrorMarker } from "./ThreadErrorMarker"
@@ -32,6 +34,11 @@ interface Props {
   /** Run que le bouton d'en-tête arrête, et le nom que sa confirmation reprend. */
   stop: RunStopTexts & { runId: string; name: string }
   footer: ReactNode
+  /** Avancement de la session, en bandeau épinglé sous l'en-tête, hors de la zone qui défile. */
+  tasks: readonly RunTask[]
+  times: RunTimes
+  /** Le run travaille : la ligne du bandeau brille. */
+  working: boolean
   onClose: () => void
   /** `MessageScrollerItem` du fil, avant l'indicateur et les marqueurs d'erreur. */
   children: ReactNode
@@ -48,6 +55,9 @@ export function RunThreadFrame({
   streamFailed,
   stop: { runId, name, description, requestedToast },
   footer,
+  tasks,
+  times,
+  working,
   onClose,
   children,
 }: Props) {
@@ -70,6 +80,7 @@ export function RunThreadFrame({
         footer={footer}
         onClose={onClose}
       >
+        <RunProgressStrip tasks={tasks} times={times} working={working} />
         <ThreadScroller busy={activity === "writing"}>
           {children}
           {activity === "working" ? (

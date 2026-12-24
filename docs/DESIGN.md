@@ -385,14 +385,17 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Fil de conversation | `Message`, `Bubble`, `MessageScroller` | shadcn/ui | Propriétaire en bulle `muted` à droite, agent sans bulle |
 | Ligne hors tour | `Marker` | shadcn/ui | Origine, séparateur, état qui retient ou clôt un run |
-| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Présente dès qu'un message peut partir : joindre et dicter à gauche, envoyer à droite |
-| Pièce jointe | `Attachment` | shadcn/ui | États `uploading`, `done`, `error` |
+| Message du propriétaire | `OwnerTurn` | partagé | Sa bulle et ses pièces dessous, sans bulle quand il n'envoie que des pièces |
+| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Présente dès qu'un message peut partir, envoi retenu pendant le travail et champ borné qui défile : joindre et dicter à gauche, envoyer à droite |
+| Pièce jointe | `Attachment` | shadcn/ui | `xs` sous une bulle, `sm` dans la saisie aux états `uploading`, `done`, `error` |
 | Questions de l'agent | `Questionnaire` | shadcn/ui | Posées une à une |
 | Étapes d'une session | `Trace` | shadcn/ui | Lignes regroupées sous un repliable ; l'état colore le seul glyphe |
-| Tâches d'une session | `RunProgressList` | partagé | Dans un fil comme dans une fiche, un glyphe par état |
+| Groupe d'étapes d'un fil | `StepGroup` | partagé | Les étapes finies se replient sous leur compte dès la deuxième, un échec ouvre le groupe |
+| Avancement d'un fil | `RunProgressStrip` | partagé | Épinglé sous l'en-tête tant que la session tient une liste, dépliable sur elle |
+| Tâches d'une session | `RunProgressList` | partagé | Sous le bandeau d'un fil comme dans une fiche, un glyphe par état |
 | Fenêtre du fil d'un run | `RunThreadFrame` | partagé | Fil d'un job comme d'un run de dev : en-tête, état, arrêt |
 | Badge qui ouvre un fil | `ThreadBadge` | partagé | Ligne « Run » d'une vue détail |
-| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; tranchée, son glyphe d'issue remplace les boutons |
+| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; acceptée ou refusée, son glyphe d'issue remplace les boutons ; remplacée, elle se replie en une ligne |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
 
 ### Effets visuels
@@ -529,7 +532,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la source sort de cette liste : sa règle vit dans sa section.
 
-- **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne, étapes d'un sous-agent sous la sienne, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
+- **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne au glyphe de son type, titre du groupe sur deux lignes au besoin, étapes d'un sous-agent sous la sienne et son échec signalé, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
 - **État d'une ligne de fil** : glyphe coloré par son token (`--destructive`, `--warning`, `--info`, `--success`), libellé neutre, là où la maquette (`traceLine`) et la fiche `Trace` passent toute la ligne en `--destructive`. Décidé le 2026-12-23
 - **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
 - **Messages du propriétaire dans un fil** : `Bubble` `muted` à droite pour tout ce qu'il écrit, pièces dessous, dans tous les fils, là où la maquette (`jobThreadPanel`, `devThreadPanel`) n'en montre aucun. Décidé le 2026-12-23

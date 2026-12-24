@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { runImagePath } from "@/lib/dev/run-thread"
+import { runAttachmentPath } from "@/lib/agent-jobs/run-attachment-path"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { eventually, installFakeAgentOs } from "@/testing/agent-os"
 import { ATTACHMENT_ID, RUN_ID } from "@/testing/agent-os-fixtures"
@@ -20,7 +20,7 @@ vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))
 const UPSTREAM_PATH = `/runs/${RUN_ID}/attachments/${ATTACHMENT_ID}`
 
 const call = (id = RUN_ID, attachmentId = ATTACHMENT_ID) =>
-  GET(new Request(`http://localhost${runImagePath(id, attachmentId)}`), {
+  GET(new Request(`http://localhost${runAttachmentPath(id, attachmentId)}`), {
     params: Promise.resolve({ id, attachmentId }),
   })
 
@@ -55,14 +55,40 @@ describe("GET /admin/api/runs/[id]/attachments/[attachmentId]", () => {
     ["image/webp", "image/webp"],
     ["image/gif", "image/gif"],
     ["image/png; charset=binary", "image/png"],
-  ])("serves %s as %s", async (upstreamType, servedType) => {
+  ])("serves an image inline when agent-os says %s", async (upstreamType, servedType) => {
     fake.reply("GET", UPSTREAM_PATH, { contentType: upstreamType, content: "bytes", end: "close" })
 
     const response = await call()
 
     expect(response.status).toBe(200)
     expect(response.headers.get("content-type")).toBe(servedType)
+    expect(response.headers.get("content-disposition")).toBeNull()
   })
+
+  it.each([
+    ["application/pdf", "application/pdf"],
+    ["text/plain; charset=utf-8", "text/plain"],
+    ["text/csv", "text/csv"],
+    ["text/markdown", "text/markdown"],
+  ])(
+    "serves another file as a download when agent-os says %s",
+    async (upstreamType, servedType) => {
+      fake.reply("GET", UPSTREAM_PATH, {
+        contentType: upstreamType,
+        content: "bytes",
+        end: "close",
+      })
+
+      const response = await call()
+      const body = await response.text()
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get("content-type")).toBe(servedType)
+      expect(response.headers.get("content-disposition")).toBe("attachment")
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff")
+      expect(body).toBe("bytes")
+    },
+  )
 
   it.each(["image/svg+xml", "text/html"])("refuses %s", async (contentType) => {
     fake.reply("GET", UPSTREAM_PATH, { contentType, content: "<svg/>", end: "hang" })

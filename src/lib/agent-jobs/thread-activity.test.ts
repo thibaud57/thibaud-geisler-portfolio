@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 
-import type { Thread } from "./thread"
+import { status, THREAD_AT, tool } from "@/testing/thread-entries"
+import { agentStep, toolStep } from "@/testing/thread-steps"
+
+import { reduceThread, type Thread } from "./thread"
 import { threadActivityOf, WORKING_SILENCE_MS } from "./thread-activity"
 
 const NOW = 100_000
@@ -14,16 +17,9 @@ const threadOf = (overrides: Partial<Thread> = {}) => ({
   ...overrides,
 })
 
-const stepThread = threadOf({
-  items: [
-    {
-      kind: "steps",
-      steps: [
-        { callId: "c1", toolName: "WebFetch", label: "Page", state: "running", durationMs: null },
-      ],
-    },
-  ],
-})
+const runningStep = toolStep({ callId: "c1", state: "running" })
+
+const stepThread = threadOf({ items: [{ kind: "steps", steps: [runningStep] }] })
 
 describe("threadActivityOf", () => {
   it("shows the working marker during a silence of a running run", () => {
@@ -44,18 +40,26 @@ describe("threadActivityOf", () => {
     expect(activity).toBeNull()
   })
 
-  it("keeps the marker while only tasks run", () => {
+  it("keeps the marker while only a hidden tool runs", () => {
+    const entries = [
+      status("run-1", "running"),
+      tool("run-1", "call-1", "started", THREAD_AT, null, { name: "ToolSearch" }),
+    ]
+    const thread = reduceThread(entries, { quotaResetsAt: null })
+
+    const activity = threadActivityOf(thread, null, NOW)
+
+    expect(activity).toBe("working")
+  })
+
+  it("does not count a running agent as a running step", () => {
     const thread = threadOf({
       items: [
         {
-          kind: "tasks",
-          tasks: [{ label: "Phase 1", state: "running", durationMs: null }],
-          startedAt: null,
-          endedAt: null,
-        },
-        {
-          kind: "agents",
-          agents: [{ id: "a1", label: "Revue", state: "running", durationMs: null }],
+          kind: "steps",
+          steps: [
+            agentStep({ id: "a1", state: "running", steps: [{ ...runningStep, agentId: "a1" }] }),
+          ],
         },
       ],
     })

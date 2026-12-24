@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { RunStatus } from "@/generated/agent-os"
-import { reduceThread, type Thread, type ThreadEntry } from "@/lib/agent-jobs/thread"
+import { reduceThread, type Thread, type ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { dateOrNull } from "@/lib/date-time"
+import { runTimesOf, type RunTimes } from "@/lib/dev/run-progress"
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 
 import { useActiveRuns } from "./ActiveRunsProvider"
@@ -26,6 +27,8 @@ interface RunChain {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   thread: Thread
+  /** Heures du dernier run, en regard de l'avancement. */
+  times: RunTimes
   streamFailed: boolean
   /** Statut du run : celui du fil dès son premier événement, celui lu avec la chaîne avant. */
   status: RunStatus | null
@@ -42,12 +45,9 @@ interface RunChain {
 
 /**
  * Chaîne des runs qui mène à un run (lue, puis rouverte à chaque conflit) et son fil rejoué puis suivi en direct.
- * `reduce` doit garder son identité d'un rendu à l'autre.
+ * `statusTexts`, propres à la surface, doit garder son identité d'un rendu à l'autre.
  */
-export function useRunChain(
-  runId: string,
-  reduce: (entries: readonly ThreadEntry[], context: { quotaResetsAt: Date | null }) => Thread,
-): RunChain {
+export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): RunChain {
   const [chain, setChain] = useState<Chain>({ phase: "loading" })
   // Un conflit relit la chaîne : le nouveau tableau de runs rouvre le flux du run en cours
   const [reloads, setReloads] = useState(0)
@@ -78,7 +78,10 @@ export function useRunChain(
   const runIds = chain.phase === "ready" ? chain.runIds : NO_RUN_IDS
   const quotaResetsAt = chain.phase === "ready" ? chain.quotaResetsAt : null
   const { entries, failed } = useRunEvents(runIds)
-  const thread = useMemo(() => reduce(entries, { quotaResetsAt }), [reduce, entries, quotaResetsAt])
+  const thread = useMemo(
+    () => reduceThread(entries, { quotaResetsAt, statusTexts }),
+    [entries, quotaResetsAt, statusTexts],
+  )
 
   const latestRunId = runIds.at(-1) ?? runId
   const lastEntryRunId = entries.at(-1)?.runId
@@ -120,6 +123,7 @@ export function useRunChain(
   return {
     unreadable: chain.phase === "unreadable" ? chain.message : null,
     thread,
+    times: runTimesOf(entries),
     streamFailed: failed,
     // Avant le premier événement du flux, l'état lu avec la chaîne tient lieu de badge
     status: thread.status ?? (chain.phase === "ready" ? chain.status : null),
@@ -132,7 +136,7 @@ export function useRunChain(
   }
 }
 
-export const useJobChain = (runId: string) => useRunChain(runId, reduceThread)
+export const useJobChain = (runId: string) => useRunChain(runId)
 
 /**
  * La liste et la fiche suivent le run : une actualisation par nouvel état, une fois le rejeu arrivé à l'état

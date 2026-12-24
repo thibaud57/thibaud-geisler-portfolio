@@ -24,7 +24,11 @@ import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import type { MissionFileError } from "@/server/missions/storage"
-import { findInvoicesForAdmin, type AdminInvoice } from "@/server/queries/comptabilite"
+import {
+  findInvoiceNumber,
+  findInvoicesForAdmin,
+  type AdminInvoice,
+} from "@/server/queries/comptabilite"
 
 import { eurosField, percentField, quantityField } from "../fields"
 import { invoiceSummaryView, invoiceView } from "../views"
@@ -253,6 +257,10 @@ export const invoiceEntity = defineEntity({
   async fetch(id) {
     const invoice = await findInvoice(id)
     return invoice && invoiceView(invoice)
+  },
+  async labelOf(id) {
+    const invoice = await findInvoiceNumber(id)
+    return invoice && { label: invoice.number }
   },
   querySchema,
   async query({ filters = {}, order, limit, offset }) {

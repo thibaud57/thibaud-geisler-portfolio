@@ -47,3 +47,10 @@ export function parseAppTool(name: string): { domain: McpDomain; verb: string } 
 
   return domain !== undefined && verb !== undefined && isMcpDomain(domain) ? { domain, verb } : null
 }
+
+/** Verbe commun d'un outil de l'app, `null` pour un verbe propre à son outil ou un outil hors de l'app. */
+export function appVerbOf(name: string): AppToolVerb | null {
+  const verb = parseAppTool(name)?.verb
+
+  return verb !== undefined && isAppToolVerb(verb) ? verb : null
+}

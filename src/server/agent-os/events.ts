@@ -11,6 +11,7 @@ import {
   zEntityEventOut,
   zFindingEventOut,
   zImageEventOut,
+  zMessageEventOut,
   zQuestionEventOut,
   zStatusEventOut,
   zTextEventOut,
@@ -43,6 +44,7 @@ export const agentOsEventSchema = z.discriminatedUnion("kind", [
   zImageEventOut,
   zTodoEventOut,
   zAgentEventOut,
+  zMessageEventOut,
 ])
 
 export type AgentOsEvent = z.infer<typeof agentOsEventSchema>

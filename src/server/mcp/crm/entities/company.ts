@@ -482,6 +482,10 @@ export const companyEntity = defineEntity({
       })),
     }
   },
+  async labelOf(id) {
+    const facts = await findCompanyDeletionFacts(companyIdSchema.parse(id))
+    return facts && { label: facts.label }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findCompaniesPage(

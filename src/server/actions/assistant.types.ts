@@ -3,15 +3,14 @@ import type { AgentOsError } from "@/server/agent-os/errors"
 
 import { classifyJobError } from "./agent-jobs.types"
 
+import type { RefusalReason } from "./refusal.types"
+
 export type { AssistantConversationView } from "@/server/assistant/turns"
 
 // `reason` pilote la fenêtre (repartir de zéro, rejoindre les pièces), `message` seul s'affiche.
-export type AssistantRefusalReason =
-  "invalid_request" | "gone" | "expired" | "attachment_unavailable" | "agent_os"
-
 export interface AssistantRefusal {
   readonly ok: false
-  readonly reason: AssistantRefusalReason
+  readonly reason: RefusalReason
   readonly message: string
 }
 

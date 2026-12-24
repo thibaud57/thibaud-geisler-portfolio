@@ -1,31 +1,24 @@
 "use client"
 
-import { useCallback } from "react"
 import type { Route } from "next"
 
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import { RecordLink } from "@/components/features/admin/display/record-links"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
-import type { MessageItem, ThreadEntry, ThreadStatusTexts } from "@/lib/agent-jobs/thread"
-import { reduceDevThread } from "@/lib/dev/run-thread"
+import { runPromptModeOf } from "@/lib/agent-jobs/prompt-mode"
+import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
+import { assertNever } from "@/lib/assert-never"
 import type { IconComponent } from "@/lib/icons"
 
-import { AnswerPrompt } from "./AnswerPrompt"
+import { ChatPrompt } from "./ChatPrompt"
 import { IconMarker, PageMarker } from "./PageMarker"
 import { RunThreadFrame, type RunStopTexts } from "./RunThreadFrame"
 import { DEV_RUN_TOASTS } from "./ThreadContentItem"
-import { ThreadItems } from "./ThreadItems"
+import { answerWithText, ThreadItems } from "./ThreadItems"
 import { useRefreshOnRunStatus, useRunChain } from "./use-job-chain"
+import { usePromptDraft, type Delivery, type SentPiece } from "./use-prompt-draft"
 import { useReopenOnRestart } from "./use-reopen-on-restart"
 import { useThreadActivity } from "./use-thread-activity"
-
-// La card « Avancement » et la demande en attente se détachent du bloc sous-agents, message et images
-const STANDALONE_KINDS = [
-  "tasks",
-  "proposal",
-  "questionnaire",
-  "approval",
-] as const satisfies readonly MessageItem["kind"][]
 
 /** Ce que l'écran qui ouvre le fil sait du run : le fil ne connaît ni la carte ni l'audit d'où il part. */
 export interface OpenDevRun {
@@ -51,19 +44,46 @@ interface Props {
 
 export function DevRunThread({ run, onRestart, onClose }: Props) {
   const { runId, name, icon, origin, links, stopTexts, statusTexts } = run
-  const reduce = useCallback(
-    (entries: readonly ThreadEntry[], context: { quotaResetsAt: Date | null }) =>
-      reduceDevThread(entries, { ...context, statusTexts }),
-    [statusTexts],
-  )
-  const { unreadable, thread, streamFailed, status, latestRunId, replayed, reload } = useRunChain(
-    runId,
-    reduce,
-  )
+  const {
+    unreadable,
+    thread,
+    times,
+    streamFailed,
+    status,
+    latestRunId,
+    awaitingNewRun,
+    replayed,
+    reload,
+  } = useRunChain(runId, statusTexts)
 
   useRefreshOnRunStatus(thread.status, replayed)
   useReopenOnRestart(runId, thread.status, onRestart)
   const activity = useThreadActivity(thread, streamFailed)
+  const promptProps = usePromptDraft()
+  const mode = runPromptModeOf({ unreadable, status, thread, awaitingNewRun }, { followUps: false })
+
+  const deliver = (text: string, pieces: readonly SentPiece[]): Promise<Delivery> => {
+    switch (mode.kind) {
+      case "answer":
+        return answerWithText(
+          {
+            runId: latestRunId,
+            question: mode.question,
+            text,
+            attachmentIds: pieces.map(({ id }) => id),
+          },
+          DEV_RUN_TOASTS.answered,
+          reload,
+        )
+      // Hors d'une question, la saisie est retenue ou absente : elle n'envoie rien
+      case "follow-up":
+      case "hold":
+      case "none":
+        return Promise.resolve({ ok: false })
+      default:
+        return assertNever(mode)
+    }
+  }
 
   return (
     <RunThreadFrame
@@ -75,18 +95,19 @@ export function DevRunThread({ run, onRestart, onClose }: Props) {
       unreadable={unreadable}
       streamFailed={streamFailed}
       stop={{ runId: latestRunId, name, ...stopTexts }}
-      // Un questionnaire et un accord se répondent par leur carte, saisie fermée
       footer={
-        thread.pending.kind === "question" ? (
-          <AnswerPrompt
+        mode.kind === "none" ? null : (
+          <ChatPrompt
+            {...promptProps(deliver)}
             placeholder="Répondre au run…"
-            runId={latestRunId}
-            question={thread.pending.question}
-            done={DEV_RUN_TOASTS.answered}
-            onConflict={reload}
+            hold={mode.kind === "hold" ? "Envoi pendant une question" : undefined}
+            requireText
           />
-        ) : null
+        )
       }
+      tasks={thread.tasks}
+      times={times}
+      working={thread.status === "running"}
       onClose={onClose}
     >
       <MessageScrollerItem>
@@ -108,7 +129,6 @@ export function DevRunThread({ run, onRestart, onClose }: Props) {
         proposalIcon={icon}
         onConflict={reload}
         toasts={DEV_RUN_TOASTS}
-        standaloneKinds={STANDALONE_KINDS}
       />
     </RunThreadFrame>
   )

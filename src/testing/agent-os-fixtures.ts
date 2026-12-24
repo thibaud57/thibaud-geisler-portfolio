@@ -1,4 +1,4 @@
-import type { ErrorCode, RepoOut, RunOut } from "@/generated/agent-os/types.gen"
+import type { AttachmentRefOut, ErrorCode, RepoOut, RunOut } from "@/generated/agent-os/types.gen"
 import type { AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { fail, ok } from "@/server/result"
@@ -13,6 +13,13 @@ export const ATTACHMENT_ID = "0193a8f0-0000-7000-8000-0000000000a1"
 export const ATTACHMENT_CONTENT = "%PDF-1.4 fiche Acme"
 export const AUDIO_CONTENT = "webm-opus-dictee"
 export const AT = "2026-11-29T10:00:00Z"
+
+export const PDF_ATTACHMENT: AttachmentRefOut = {
+  id: ATTACHMENT_ID,
+  name: "fiche-acme.pdf",
+  media_type: "application/pdf",
+  size_bytes: ATTACHMENT_CONTENT.length,
+}
 
 // Champs d'un run communs au type généré (`runOut`) et au type affiné par le client (`agentOsRun`)
 const RUN_DEFAULTS = {
@@ -68,6 +75,9 @@ export const toolEvent = (id: string, phase: "started" | "finished"): FakeEvent 
     name: "crm_fetch",
     phase,
     is_error: phase === "started" ? null : false,
+    target: null,
+    label: null,
+    agent_id: null,
     at: AT,
   },
 })
@@ -82,6 +92,16 @@ export const textEvent = (id: string, text: string): FakeEvent => ({
   id,
   kind: "text",
   data: { kind: "text", text, starts_message: false, at: AT },
+})
+
+export const messageEvent = (
+  id: string,
+  text: string,
+  attachments: readonly AttachmentRefOut[] = [],
+): FakeEvent => ({
+  id,
+  kind: "message",
+  data: { kind: "message", text, attachments, at: AT },
 })
 
 export const runningEvent = (): FakeEvent => statusEvent("1", "running")

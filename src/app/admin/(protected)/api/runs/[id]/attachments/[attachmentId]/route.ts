@@ -1,5 +1,6 @@
 import { zReadRunAttachmentRunsRunIdAttachmentsAttachmentIdGetPath } from "@/generated/agent-os/zod.gen"
-import { type Extension, extensionOfMime } from "@/lib/file-types"
+import { ATTACHMENT_EXTENSIONS } from "@/lib/assistant/attachments"
+import { extensionOfMime, isImageExtension } from "@/lib/file-types"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
 import { openRunAttachment } from "@/server/agent-os/client"
@@ -8,13 +9,10 @@ import { servingHeadersOf } from "@/server/file-serving"
 
 const log = logger.child({ route: "/admin/api/runs/[id]/attachments/[attachmentId]" })
 
-// Des images matricielles seulement : servi depuis l'origine de l'admin, un SVG ou une page y exécuterait du script
-const RUN_IMAGE_EXTENSIONS = ["png", "jpg", "webp", "gif"] as const satisfies readonly Extension[]
-
 const mediaTypeOf = (contentType: string | null): string =>
   contentType?.split(";")[0]?.trim().toLowerCase() ?? ""
 
-/** Relaie en flux les octets d'une image que la session d'un run a montrée. */
+/** Relaie en flux les octets d'une pièce d'un run : image montrée par sa session ou pièce du propriétaire. */
 export async function GET(
   request: Request,
   context: RouteContext<"/admin/api/runs/[id]/attachments/[attachmentId]">,
@@ -32,8 +30,9 @@ export async function GET(
   if (!opened.ok) return relayFailureResponse(opened.error, request.signal, log)
 
   const upstream = opened.value
+  // Les types de pièce du contrat seuls : servi depuis l'origine de l'admin, un SVG ou une page y exécuterait du script
   const extension = extensionOfMime(
-    RUN_IMAGE_EXTENSIONS,
+    ATTACHMENT_EXTENSIONS,
     mediaTypeOf(upstream.headers.get("content-type")),
   )
   if (extension === null) {
@@ -41,7 +40,13 @@ export async function GET(
     return new Response(null, { status: 415 })
   }
 
+  // Hors image, PDF compris, le fichier se télécharge sans jamais s'ouvrir sur l'origine de l'admin
+  const serving = isImageExtension(extension) ? "inline" : "attachment"
+
   return new Response(upstream.body, {
-    headers: { ...servingHeadersOf(extension), "Cache-Control": "private, max-age=3600" },
+    headers: {
+      ...servingHeadersOf(extension, undefined, serving),
+      "Cache-Control": "private, max-age=3600",
+    },
   })
 }

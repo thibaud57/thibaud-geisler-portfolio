@@ -4,6 +4,7 @@ import {
   promptCardKeyOf,
   type MarkerItem,
   type MessageItem,
+  type OwnerItem,
   type ThreadItem,
 } from "./thread"
 
@@ -15,47 +16,38 @@ interface SegmentEntry {
 
 export type ThreadSegment =
   | { kind: "marker"; key: string; item: MarkerItem }
-  | { kind: "message"; key: string; standalone: boolean; entries: readonly SegmentEntry[] }
+  | { kind: "owner"; key: string; item: OwnerItem }
+  | { kind: "message"; key: string; entries: readonly SegmentEntry[] }
 
-const keyOf = (
-  segments: readonly ThreadSegment[],
-  item: MessageItem,
-  standalone: boolean,
-): string => {
-  if (standalone) return isPromptItem(item) ? promptCardKeyOf(item) : item.kind
-  // Un élément détaché apparu au-dessus ne doit pas remonter le message, ce qui rejouerait sa révélation
-  const rank = segments.filter(
-    (segment) => segment.kind === "message" && !segment.standalone,
-  ).length
-  return `turn-${rank}`
-}
+const countOf = (segments: readonly ThreadSegment[], kind: ThreadSegment["kind"]): number =>
+  segments.filter((segment) => segment.kind === kind).length
 
 /**
- * Les tours de l'agent se regroupent entre deux marqueurs : un seul message pour ses étapes, son texte et ses cartes.
- * Chaque élément d'un genre de `standaloneKinds` tient dans le sien.
+ * Les tours de l'agent se regroupent entre deux marqueurs ou tours du propriétaire : un seul message pour ses étapes,
+ * son texte et ses cartes.
  */
-export const segmentsOf = (
-  items: readonly ThreadItem[],
-  standaloneKinds: readonly MessageItem["kind"][] = [],
-): readonly ThreadSegment[] =>
+export const segmentsOf = (items: readonly ThreadItem[]): readonly ThreadSegment[] =>
   items.reduce<readonly ThreadSegment[]>((segments, item, index) => {
     if (isMarkerItem(item)) {
       return [...segments, { kind: "marker", key: String(index), item }]
     }
+    // Une ligne d'état ou une image disparue au-dessus ne doit remonter ni la bulle ni le message : clés par rang
+    if (item.kind === "owner") {
+      return [...segments, { kind: "owner", key: `owner-${countOf(segments, "owner")}`, item }]
+    }
 
-    const standalone = standaloneKinds.includes(item.kind)
     const last = segments.at(-1)
-    if (last?.kind === "message" && !last.standalone && !standalone) {
+    if (last?.kind === "message") {
       return [...segments.slice(0, -1), { ...last, entries: [...last.entries, { item, index }] }]
     }
 
-    const key = keyOf(segments, item, standalone)
-    return [...segments, { kind: "message", key, standalone, entries: [{ item, index }] }]
+    const key = `turn-${countOf(segments, "message")}`
+    return [...segments, { kind: "message", key, entries: [{ item, index }] }]
   }, [])
 
 /**
  * Clé d'une pièce d'un message. Une demande se distingue par ce qu'elle demande, le reste par son genre et son rang
- * dans ce genre : une liste ou un sous-agent apparu avant un texte ne le remonte pas.
+ * dans ce genre : une image ou des étapes apparues avant un texte ne le remontent pas.
  */
 export const contentKeyOf = (
   entries: readonly { item: MessageItem }[],

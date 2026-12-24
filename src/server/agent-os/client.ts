@@ -190,8 +190,11 @@ export function listRuns(
 
 export const stopRun = (runId: string) => call("POST", runPath(runId, "stop"), STOP)
 
-export const answerRun = (runId: string, answers: AnswerIn["answers"]) =>
-  call("POST", runPath(runId, "answer"), RUN, { answers })
+export const answerRun = (
+  runId: string,
+  answers: AnswerIn["answers"],
+  attachments: string[] = [],
+) => call("POST", runPath(runId, "answer"), RUN, { answers, attachments })
 
 export const decideRun = (runId: string, approvalId: string, decision: DecisionIn["decision"]) =>
   call("POST", runPath(runId, "decision"), RUN, { approval_id: approvalId, decision })
@@ -200,10 +203,16 @@ export const retryRun = (runId: string) => call("POST", runPath(runId, "retry"),
 
 export const abandonRun = (runId: string) => call("POST", runPath(runId, "abandon"), RUN)
 
-export const sendRunMessage = (runId: string, message: string, idempotencyKey: string) =>
+export const sendRunMessage = (
+  runId: string,
+  message: string,
+  idempotencyKey: string,
+  attachments: string[] = [],
+) =>
   call("POST", runPath(runId, "messages"), RUN_OR_CREATED, {
     message,
     idempotency_key: idempotencyKey,
+    attachments,
   })
 
 export const startConversation = (input: MessageIn) =>

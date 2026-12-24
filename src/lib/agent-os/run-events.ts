@@ -1,7 +1,7 @@
 import * as z from "zod"
 
 import type { RunStatus } from "@/generated/agent-os"
-import type { TodoTaskOut } from "@/generated/agent-os/types.gen"
+import type { AttachmentRefOut, TodoTaskOut } from "@/generated/agent-os/types.gen"
 import {
   zAnswerItemOut,
   zDecision,
@@ -9,6 +9,7 @@ import {
   zRunStatus,
   zTodoStatus,
   zToolPhase,
+  zToolTargetOut,
 } from "@/generated/agent-os/zod.gen"
 import { assertNever } from "@/lib/assert-never"
 // Import de type seul : `events.ts` est `server-only`, ce module est aussi importé par le navigateur.
@@ -22,6 +23,19 @@ const runQuestionSchema = z.object({
   options: z.array(z.object({ label: z.string(), description: z.string() })),
   multiSelect: z.boolean(),
 })
+
+const attachmentRefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  sizeBytes: z.number(),
+})
+
+/** Pièce citée par un message ou une réponse : sa référence, jamais son contenu. */
+export type AttachmentRef = z.infer<typeof attachmentRefSchema>
+
+/** Cible d'un appel d'outil : une fiche de l'app ou un fichier du dossier de travail. */
+export type StepTarget = z.infer<typeof zToolTargetOut>
 
 /** Format d'événement du portfolio : celui que le relais admin sert au navigateur. */
 export const runEventSchema = z.discriminatedUnion("type", [
@@ -53,7 +67,14 @@ export const runEventSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("answer"),
     answers: z.record(z.string(), zAnswerItemOut),
+    attachments: z.array(attachmentRefSchema),
     at: z.string(),
+  }),
+  // Texte du propriétaire qui ouvre une suite ou une relance
+  z.object({
+    type: z.literal("message"),
+    text: z.string(),
+    attachments: z.array(attachmentRefSchema),
   }),
   z.object({
     type: z.literal("decision"),
@@ -67,6 +88,9 @@ export const runEventSchema = z.discriminatedUnion("type", [
     name: z.string(),
     phase: zToolPhase,
     isError: z.boolean().nullable(),
+    target: zToolTargetOut.nullable(),
+    label: z.string().nullable(),
+    agentId: z.string().nullable(),
     at: z.string(),
   }),
   z.object({
@@ -117,6 +141,18 @@ export const toListedTask = ({ started_at, finished_at, ...task }: TodoTaskOut) 
   finishedAt: finished_at,
 })
 
+const toAttachmentRef = ({
+  id,
+  name,
+  media_type,
+  size_bytes,
+}: AttachmentRefOut): AttachmentRef => ({
+  id,
+  name,
+  mediaType: media_type,
+  sizeBytes: size_bytes,
+})
+
 /** `null` pour un `finding` : le portfolio ne les relaie pas. */
 export function toRunEvent(event: AgentOsEvent): RunEvent | null {
   switch (event.kind) {
@@ -149,7 +185,18 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
         at: event.at,
       }
     case "answer":
-      return { type: "answer", answers: event.answers, at: event.at }
+      return {
+        type: "answer",
+        answers: event.answers,
+        attachments: event.attachments.map(toAttachmentRef),
+        at: event.at,
+      }
+    case "message":
+      return {
+        type: "message",
+        text: event.text,
+        attachments: event.attachments.map(toAttachmentRef),
+      }
     case "decision":
       return {
         type: "decision",
@@ -164,6 +211,9 @@ export function toRunEvent(event: AgentOsEvent): RunEvent | null {
         name: event.name,
         phase: event.phase,
         isError: event.is_error,
+        target: event.target,
+        label: event.label,
+        agentId: event.agent_id,
         at: event.at,
       }
     case "entity":

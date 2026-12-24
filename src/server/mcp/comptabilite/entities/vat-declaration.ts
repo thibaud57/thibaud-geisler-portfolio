@@ -132,6 +132,10 @@ export const vatDeclarationEntity = defineEntity({
     const period = await findPeriod(id)
     return period && vatPeriodView(period)
   },
+  async labelOf(id) {
+    const period = await findPeriod(id)
+    return period && { label: period.label }
+  },
   querySchema,
   async query({ filters = {}, order, limit, offset }) {
     const { periods, regimeIncomplete } = await readPeriods()

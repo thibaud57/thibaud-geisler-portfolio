@@ -1,44 +1,27 @@
 "use client"
 
-import { useState } from "react"
-import type { Route } from "next"
-import Link from "next/link"
+import { memo, useState } from "react"
 import { FilePen, FileX, ShieldCheck } from "lucide-react"
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Trace, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
+import { Trace } from "@/components/ui/trace"
 import type { AnswerIn, Decision, EntityAction } from "@/generated/agent-os/types.gen"
-import { detailHref } from "@/lib/admin/detail-links"
-import {
-  ADMIN_COMPANIES_PATH,
-  ADMIN_LEADS_PATH,
-  engagementNotePath,
-  engagementPagePath,
-} from "@/lib/admin/routes"
+import { recordHref } from "@/lib/admin/record-href"
 import {
   CHOICE_OUTCOMES,
   type ApprovalOutcome,
   type MessageItem,
   type ProposalOutcome,
-  type Step,
   type ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
-import { accountingRecordHref, isAccountingEntity } from "@/lib/comptabilite/record-links"
-import { progressSummaryOf } from "@/lib/dev/run-progress"
 import type { IconComponent } from "@/lib/icons"
-import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
-import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 
-import { RunAgents } from "./RunAgents"
 import { RunImage } from "./RunImage"
-import { RunProgressList } from "./RunProgressList"
+import { StepGroup } from "./StepGroup"
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
 import { ThreadQuestionnaire } from "./ThreadQuestionnaire"
-import { toolIcon } from "./tool-icons"
 import { TraceEntry } from "./TraceEntry"
-import { useRunClock } from "./use-run-clock"
 import { useSmoothedText } from "./use-smoothed-text"
 
 export interface ToastText {
@@ -101,100 +84,28 @@ const APPROVAL_REPLIES = {
   { decision: Decision; outcome: ApprovalOutcome; toast: keyof ThreadToasts }
 >
 
-function StepsTrace({ steps }: { steps: readonly Step[] }) {
-  return (
-    <Trace>
-      {steps.map((step) => (
-        <TraceEntry
-          key={step.callId}
-          icon={toolIcon(step.toolName)}
-          status={step.state === "done" ? undefined : step.state}
-          title={step.label}
-          durationMs={step.state === "done" ? step.durationMs : null}
-        />
-      ))}
-    </Trace>
-  )
-}
-
-type TasksItem = Extract<ThreadItem, { kind: "tasks" }>
-
-// Seul ce texte suit l'horloge : le reste du fil n'est pas rendu à chaque minute
-function ProgressSummary({ tasks, startedAt, endedAt }: Omit<TasksItem, "kind">) {
-  const now = useRunClock({ startedAt, endedAt })
-  return progressSummaryOf(tasks, { startedAt, endedAt }, now)
-}
-
-function TasksCard({ tasks, startedAt, endedAt }: Omit<TasksItem, "kind">) {
-  return (
-    // Un élément du fil rogne ce qui en dépasse (`content-visibility`) : l'anneau se trace en dedans
-    <Card size="sm" className="ring-inset">
-      <CardHeader>
-        <CardTitle>Avancement</CardTitle>
-        <CardDescription>
-          <ProgressSummary tasks={tasks} startedAt={startedAt} endedAt={endedAt} />
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <RunProgressList tasks={tasks} />
-      </CardContent>
-    </Card>
-  )
-}
-
-// Un composant par texte : la révélation d'un message est la sienne
-function SmoothedText({ markdown }: { markdown: string }) {
+// Un composant par texte : la révélation d'un message est la sienne. Mémoïsé, chaque événement du fil rendant
+// tous les textes déjà écrits
+const SmoothedText = memo(function SmoothedText({ markdown }: { markdown: string }) {
   return <StreamingMarkdown markdown={useSmoothedText(markdown)} />
-}
-
-const entityHref = (entity: string, id: string): Route | null => {
-  if (isMissionEntity(entity)) return missionRecordPath(entity, id)
-  if (isAccountingEntity(entity)) return accountingRecordHref(entity, id)
-  switch (entity) {
-    case "company":
-      return detailHref(ADMIN_COMPANIES_PATH, id)
-    case "lead":
-      return detailHref(ADMIN_LEADS_PATH, id)
-    // L'identifiant d'un journal est celui de son opportunité.
-    case "engagement-journal": {
-      const opportunityId = opportunityIdSchema.safeParse(id)
-      return opportunityId.success ? engagementPagePath(opportunityId.data) : null
-    }
-    // Une note n'a pas de page : la route redirige vers la fiche de son engagement.
-    case "engagement-note": {
-      const noteId = engagementNoteIdSchema.safeParse(id)
-      return noteId.success ? engagementNotePath(noteId.data) : null
-    }
-    default:
-      return null
-  }
-}
+})
 
 const entityLineView = (action: EntityAction, entity: string, id: string) => {
   switch (action) {
     case "created":
     case "updated":
-      return { Icon: FilePen, title: "Fiche écrite", href: entityHref(entity, id) }
+      return { icon: FilePen, title: "Fiche écrite", href: recordHref(entity, id) }
     case "deleted":
       // Une fiche supprimée n'a plus de page à ouvrir.
-      return { Icon: FileX, title: "Fiche supprimée", href: null }
+      return { icon: FileX, title: "Fiche supprimée", href: null }
     default:
       return assertNever(action)
   }
 }
 
+// Run d'avant la release : sans étape à qui la rattacher, l'écriture garde sa ligne
 function EntityLine({ entity, id, action }: { entity: string; id: string; action: EntityAction }) {
-  const { Icon, title, href } = entityLineView(action, entity, id)
-  const line = (
-    <TraceLine>
-      <TraceIcon>
-        <Icon />
-      </TraceIcon>
-      <TraceTitle>{title}</TraceTitle>
-    </TraceLine>
-  )
-
-  return <Trace>{href === null ? line : <Link href={href}>{line}</Link>}</Trace>
+  return <TraceEntry {...entityLineView(action, entity, id)} durationMs={null} />
 }
 
 // L'issue rejouée par le flux fait foi : le clic ne tient la place que jusqu'à l'arrivée de l'événement de réponse
@@ -283,11 +194,15 @@ interface Props {
 export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts }: Props) {
   switch (item.kind) {
     case "steps":
-      return <StepsTrace steps={item.steps} />
+      return <StepGroup steps={item.steps} />
     case "text":
       return <SmoothedText markdown={item.markdown} />
     case "entity":
-      return <EntityLine entity={item.entity} id={item.id} action={item.action} />
+      return (
+        <Trace>
+          <EntityLine entity={item.entity} id={item.id} action={item.action} />
+        </Trace>
+      )
     case "proposal":
       return <ProposalCard item={item} icon={proposalIcon} pending={pending} actions={actions} />
     case "approval":
@@ -300,10 +215,6 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
           onAnswer={(answers) => actions.answer(answers, toasts.answered)}
         />
       )
-    case "tasks":
-      return <TasksCard tasks={item.tasks} startedAt={item.startedAt} endedAt={item.endedAt} />
-    case "agents":
-      return <RunAgents agents={item.agents} />
     case "image":
       return <RunImage runId={item.runId} attachmentId={item.attachmentId} caption={item.caption} />
     default:

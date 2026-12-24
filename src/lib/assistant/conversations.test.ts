@@ -1,6 +1,6 @@
 import type { RunOut } from "@/generated/agent-os"
 import type { RunEvent } from "@/lib/agent-os/run-events"
-import { text as textEntry } from "@/testing/thread-entries"
+import { text as textEntry, tool as toolEntry } from "@/testing/thread-entries"
 
 import {
   assembleReply,
@@ -13,16 +13,10 @@ import {
 
 const AT = "2026-11-27T10:00:00Z"
 
-const text = (value: string): RunEvent => textEntry("run-1", value).event
+const text = (value: string, startsMessage = false): RunEvent =>
+  textEntry("run-1", value, startsMessage).event
 
-const tool = (phase: "started" | "finished"): RunEvent => ({
-  type: "tool",
-  callId: "call-1",
-  name: "crm_create",
-  phase,
-  isError: null,
-  at: AT,
-})
+const tool = (phase: "started" | "finished"): RunEvent => toolEntry("run-1", "call-1", phase).event
 
 const status = (value: RunOut["status"]): RunEvent => ({
   type: "status",
@@ -43,6 +37,11 @@ describe("assembleReply", () => {
       "joins split text blocks as they come and separates text around a tool call",
       [text("Je cherche Ac"), text("me."), tool("started"), tool("finished"), text("Lead créé.")],
       "Je cherche Acme.\n\nLead créé.",
+    ],
+    [
+      "separates two messages that follow each other with a blank line",
+      [text("Je lis la ", true), text("fiche."), text("Lead créé.", true)],
+      "Je lis la fiche.\n\nLead créé.",
     ],
     [
       "returns an empty string when no text came",

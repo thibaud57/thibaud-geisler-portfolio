@@ -309,6 +309,18 @@ describe("answerRun", () => {
     expect(result).toEqual({ ok: true, value: runOut() })
     expect(fake.requests.at(-1)?.body).toEqual({
       answers: { "Quelle société ?": { kind: "choice", labels: ["Acme"] } },
+      attachments: [],
+    })
+  })
+
+  it("sends the attachments in the body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/answer`, { status: 200, body: runOut() })
+
+    await answerRun(RUN_ID, { "Quelle société ?": { kind: "text", text: "Acme" } }, [ATTACHMENT_ID])
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      answers: { "Quelle société ?": { kind: "text", text: "Acme" } },
+      attachments: [ATTACHMENT_ID],
     })
   })
 })
@@ -345,7 +357,23 @@ describe("sendRunMessage", () => {
     const result = await sendRunMessage(RUN_ID, "Merci", "key-4")
 
     expect(result).toEqual({ ok: true, value: runOut() })
-    expect(fake.requests.at(-1)?.body).toEqual({ message: "Merci", idempotency_key: "key-4" })
+    expect(fake.requests.at(-1)?.body).toEqual({
+      message: "Merci",
+      idempotency_key: "key-4",
+      attachments: [],
+    })
+  })
+
+  it("sends the attachments in the body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/messages`, { status: 201, body: runOut() })
+
+    await sendRunMessage(RUN_ID, "Merci", "key-4", [ATTACHMENT_ID])
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      message: "Merci",
+      idempotency_key: "key-4",
+      attachments: [ATTACHMENT_ID],
+    })
   })
 })
 

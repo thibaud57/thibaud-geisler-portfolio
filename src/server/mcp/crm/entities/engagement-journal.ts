@@ -184,6 +184,10 @@ export const engagementJournalEntity = defineEntity({
       noteIds: notes.map((note) => note.id),
     }
   },
+  async labelOf(id) {
+    const facts = await findEngagementJournalDeletionFacts(opportunityIdSchema.parse(id))
+    return facts && { label: facts.label }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const engagements = await findEngagementsForAdmin(new Date())

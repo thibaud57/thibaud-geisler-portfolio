@@ -215,6 +215,10 @@ export const devCardEntity = defineEntity({
     const { origin, notes, run, pullRequest } = card
     return { ...rowView(card), origin, notes, run, pullRequest }
   },
+  async labelOf(id) {
+    const card = await findDevCard(devCardIdSchema.parse(id))
+    return card && { label: card.title }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     return pageOf(await findDevCards(filters), { order, limit, offset }, rowView)

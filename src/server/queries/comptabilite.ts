@@ -233,6 +233,10 @@ export async function findInvoicesForAdmin(
   }
 }
 
+export function findInvoiceNumber(id: string): Promise<{ number: string } | null> {
+  return prisma.invoice.findUnique({ where: { id }, select: { number: true } })
+}
+
 export async function findAccountingRatesForAdmin(): Promise<AdminAccountingRate[]> {
   const rates = await readPublisherRates()
   return rates.map(({ updatedAt, id, ...rate }) => ({
