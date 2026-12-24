@@ -1,21 +1,10 @@
 "use client"
 
-import { useState, useTransition, type MouseEvent } from "react"
-import { TriangleAlert, UserX } from "lucide-react"
+import { useState, useTransition } from "react"
+import { UserX } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/features/admin/form/ConfirmDialog"
 import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -46,9 +35,7 @@ export function OptOutPersonDialog({ person, hasContactRole, onDone }: Props) {
     if (!next) setEraseToo(false)
   }
 
-  // AlertDialogAction referme la modale d'office : preventDefault pour ne la fermer qu'une fois le résultat connu.
-  function handleConfirm(event: MouseEvent<HTMLButtonElement>) {
-    event.preventDefault()
+  function handleConfirm() {
     startTransition(async () => {
       const result = await optOutPerson(person.id)
       const erasure = result.ok && eraseToo ? await erasePersonExchanges(person.id) : null
@@ -72,44 +59,39 @@ export function OptOutPersonDialog({ person, hasContactRole, onDone }: Props) {
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger asChild>
+    <ConfirmDialog
+      trigger={
         <Button type="button" variant="ghost" className="text-destructive">
           <UserX aria-hidden data-icon="inline-start" />
           <CompactLabel>{OPTED_OUT_LABEL}</CompactLabel>
         </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia>
-            <TriangleAlert className="size-8 text-destructive" />
-          </AlertDialogMedia>
-          <AlertDialogTitle>Ne plus contacter « {personDisplayName(person)} » ?</AlertDialogTitle>
-          <AlertDialogDescription>
-            {deletesRecord
-              ? "Sans email ni lien LinkedIn, rien ne permettrait de reconnaître cette personne : sa fiche est supprimée."
-              : "La fiche est vidée : seuls l'email, le lien LinkedIn et la date sont gardés, pour ne jamais recontacter cette personne. Ses signaux sont supprimés. Ses actions à faire sont supprimées et son dernier message en attente passe Refusé. Ses autres actions restent dans son historique, sans être réutilisées, sauf si elle en demande l'effacement."}
-            {hasContactRole ? " La personne sort aussi de vos contacts." : ""} Action irréversible.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {deletesRecord ? null : (
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={eraseToo}
-              onCheckedChange={(checked) => {
-                setEraseToo(checked === true)
-              }}
-            />
-            <span>La personne demande aussi l&apos;effacement de nos échanges</span>
-          </label>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={pending} onClick={handleConfirm}>
-            {pending ? "Enregistrement..." : OPTED_OUT_LABEL}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+      }
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={`Ne plus contacter « ${personDisplayName(person)} » ?`}
+      description={
+        <>
+          {deletesRecord
+            ? "Sans email ni lien LinkedIn, rien ne permettrait de reconnaître cette personne : sa fiche est supprimée."
+            : "La fiche est vidée : seuls l'email, le lien LinkedIn et la date sont gardés, pour ne jamais recontacter cette personne. Ses signaux sont supprimés. Ses actions à faire sont supprimées et son dernier message en attente passe Refusé. Ses autres actions restent dans son historique, sans être réutilisées, sauf si elle en demande l'effacement."}
+          {hasContactRole ? " La personne sort aussi de vos contacts." : ""} Action irréversible.
+        </>
+      }
+      confirmLabel={pending ? "Enregistrement..." : OPTED_OUT_LABEL}
+      confirmDisabled={pending}
+      onConfirm={handleConfirm}
+    >
+      {deletesRecord ? null : (
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            checked={eraseToo}
+            onCheckedChange={(checked) => {
+              setEraseToo(checked === true)
+            }}
+          />
+          <span>La personne demande aussi l&apos;effacement de nos échanges</span>
+        </label>
+      )}
+    </ConfirmDialog>
   )
 }
