@@ -94,17 +94,6 @@ function AccountingRateForm({ rate, onDone }: Props & { onDone: () => void }) {
         required
       />
 
-      <NumberField
-        id={`${formId}-contributionRate`}
-        name="contributionRateBp"
-        label={LABELS.contributionRate}
-        decimal
-        min={0}
-        max={100}
-        defaultValue={rate ? rate.contributionRateBp / 100 : undefined}
-        errors={state.errors.contributionRateBp}
-      />
-
       <RadioField
         id={`${formId}-withAcre`}
         name="withAcre"
@@ -114,6 +103,17 @@ function AccountingRateForm({ rate, onDone }: Props & { onDone: () => void }) {
         value={withAcre}
         onValueChange={setWithAcre}
         errors={state.errors.withAcre}
+      />
+
+      <NumberField
+        id={`${formId}-contributionRate`}
+        name="contributionRateBp"
+        label={LABELS.contributionRate}
+        decimal
+        min={0}
+        max={100}
+        defaultValue={rate ? rate.contributionRateBp / 100 : undefined}
+        errors={state.errors.contributionRateBp}
       />
 
       <NumberField

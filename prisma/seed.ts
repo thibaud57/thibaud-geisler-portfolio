@@ -1315,7 +1315,7 @@ async function seedLegal(): Promise<void> {
       purposeFr: "Hébergement du site",
       purposeEn: "Website hosting",
       dataCategories: ["IP_ADDRESS", "TECHNICAL_LOGS"],
-      retentionPolicyKey: "logs1Year",
+      retentionPolicyKey: "logsSizeCapped",
       legalBasis: "LEGITIMATE_INTERESTS",
     },
   })

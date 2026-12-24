@@ -15,6 +15,7 @@ import {
   vatEditLabel,
   vatFormTitle,
   vatPeriodLabel,
+  vatPeriodTitle,
   vatPeriods,
   type DeclarationRowStatus,
   type DeclarationStatus,
@@ -105,6 +106,16 @@ describe("vatPeriodLabel", () => {
     ["a deposit by its month", depositOf("2027-07-01", "2027-07-31"), "Acompte juillet 2027"],
   ])("names %s", (_case, period, expected) => {
     expect(vatPeriodLabel(period)).toBe(expected)
+  })
+})
+
+describe("vatPeriodTitle", () => {
+  it("names an instalment by its month alone, its kind being written below", () => {
+    const period = depositOf("2026-12-01", "2026-12-31")
+
+    const title = vatPeriodTitle(period)
+
+    expect(title).toBe("Décembre 2026")
   })
 })
 

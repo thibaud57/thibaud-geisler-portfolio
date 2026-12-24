@@ -207,7 +207,7 @@ Sentry.init({
 - Côté navigateur, `userInfo: false` fait passer `sdk.settings.infer_ip` de `auto` à `never` dans l'événement envoyé (constat du projet techno-tagger en `@sentry/angular` 11.1.0)
 - `beforeSend` doit retourner un événement valide ou `null` pour l'abandonner, jamais `undefined`. Il reste nécessaire avec `dataCollection` : il filtre le texte des messages d'erreur, que les catégories ne couvrent pas
 - **`beforeSend` ne couvre que les issues.** Avec `pinoIntegration`, `log.levels` alimente en parallèle le produit *Logs* de Sentry, qui passe par `beforeSendLog` et transporte l'objet Pino entier (`err` sérialisé compris). L'option `enableLogs` est supprimée en v11 : les logs s'activent dès qu'une intégration de logging est déclarée, donc ce second canal est actif sans rien déclarer. Filtrer les deux, sinon la donnée masquée dans l'issue repart en clair dans le log
-- Le projet hache déjà les IP dans les logs Pino (`ip_hash` salé) : la même exigence vaut ici, et l'ajout de Sentry impose de mettre à jour [registre-traitements.md](../registre-traitements.md)
+- Le projet hache déjà les IP dans les logs Pino (`ip_hash` salé) : la même exigence vaut ici, et l'ajout de Sentry impose de mettre à jour le registre des traitements
 
 ---
 

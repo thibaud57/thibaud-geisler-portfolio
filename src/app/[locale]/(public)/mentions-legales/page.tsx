@@ -156,6 +156,13 @@ async function MentionsLegalesContentAsync({ locale }: { locale: Locale }) {
             </a>
           </dd>
 
+          {publisher.phone ? (
+            <>
+              <dt className="font-semibold">{t("identity.phoneLabel")}</dt>
+              <dd>{publisher.phone}</dd>
+            </>
+          ) : null}
+
           <dt className="font-semibold">{t("identity.directorLabel")}</dt>
           <dd>{publisher.name}</dd>
 

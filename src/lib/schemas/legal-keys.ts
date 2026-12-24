@@ -4,13 +4,12 @@ import { z } from "zod"
 export const ApeCode = z.enum(["6201Z"])
 
 export const RetentionPolicyKey = z.enum([
-  "logs1Year",
-  "logs30Days",
+  "logsSizeCapped",
   "errors30Days",
   "telegramChat",
   "noContentRetention",
   "apiContent30Days",
-  "session13Months",
+  "session12Months",
   "recipientTerms",
   "backups30Days",
   "missionDocuments",

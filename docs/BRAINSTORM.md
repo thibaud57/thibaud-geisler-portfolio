@@ -203,7 +203,7 @@ Pages légales et consentement cookies, obligatoires avant la mise en production
 * Pages `/mentions-legales` et `/confidentialite` (politique RGPD art. 13/14, base légale intérêt légitime pour le formulaire de contact, rétention 3 ans maximum, transfert hors UE de Calendly via Data Privacy Framework)
 * Bandeau de consentement cookies conforme CNIL, `c15t` en mode local : Accept all / Reject all au même niveau visuel, opt-in granulaire par finalité, durée de cookie 13 mois maximum. Sans impact sur les Core Web Vitals (chargé après FCP, position `fixed`), contenu indexable servi avant consentement
 * Gating du widget Calendly, qui ne charge qu'après consentement de la catégorie marketing, et CSP synchronisée : `*.calendly.com` n'est autorisé qu'à ce moment. Umami, sans cookies, n'exige aucun consentement et s'ajoutera simplement à la CSP
-* Registre des traitements (RGPD art. 30), obligatoire (le formulaire de contact et les logs sont des traitements réguliers) : [registre-traitements.md](registre-traitements.md)
+* Registre des traitements (RGPD art. 30), obligatoire (le formulaire de contact et les logs sont des traitements réguliers), tenu hors du dépôt
 
 Exclu : CGV (pas de vente en ligne) et CGU (pas de compte utilisateur).
 
@@ -317,7 +317,7 @@ Client de l'API interne d'`agent-os`, à écrire avec cette feature : contrat Op
 
 Demande à `agent-os` les mêmes événements pour tous ses types de run (sa feature « Queue, état et API interne ») et les pièces jointes sur la réponse à une question et sur la suite (sa feature « Pièces jointes des sessions »).
 
-Données personnelles : destinataires et conservation au [registre des traitements](registre-traitements.md) (Traitement 7) ; ses 30 jours bornent la page Conversations et le fil d'un run, une session plus ancienne ne se reprenant plus. Le spec de cette feature met à jour la politique de confidentialité et l'évaluation d'impact.
+Données personnelles : destinataires et conservation au registre des traitements (Traitement 7) ; ses 30 jours bornent la page Conversations et le fil d'un run, une session plus ancienne ne se reprenant plus. Le spec de cette feature met à jour la politique de confidentialité et l'évaluation d'impact.
 
 Rien de public : le chatbot du site et ses crédits au token restent la Feature 11.
 

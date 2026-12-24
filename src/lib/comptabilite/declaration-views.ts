@@ -89,7 +89,7 @@ export function urssafGroupMeta(periods: readonly UrssafFigures[]): string {
   const { revenueEuros, contributionsEuros } = urssafTotals(periods)
   return [
     countOf(periods.length, "période"),
-    `${formatEuros(revenueEuros)} déclarés`,
+    `${formatEuros(revenueEuros)} de CA`,
     ...(contributionsEuros === null ? [] : [`${formatEuros(contributionsEuros)} de cotisations`]),
   ].join(" · ")
 }

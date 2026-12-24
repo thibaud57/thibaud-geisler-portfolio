@@ -91,14 +91,14 @@ describe("urssafGroupMeta", () => {
     ])
 
     expect(meta).toBe(
-      `2 périodes · ${formatEuros(1000)} déclarés · ${formatEuros(256)} de cotisations`,
+      `2 périodes · ${formatEuros(1000)} de CA · ${formatEuros(256)} de cotisations`,
     )
   })
 
   it("leaves the contributions out when no month has a rate", () => {
     const meta = urssafGroupMeta([{ revenueEuros: 500, contributions: RATE_MISSING }])
 
-    expect(meta).toBe(`1 période · ${formatEuros(500)} déclarés`)
+    expect(meta).toBe(`1 période · ${formatEuros(500)} de CA`)
   })
 })
 
