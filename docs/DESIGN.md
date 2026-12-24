@@ -326,7 +326,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
 | Panneau latéral | `Sheet` | shadcn/ui | Menu mobile, navigation de l'admin au téléphone |
-| Confirmation | `AlertDialog` | shadcn/ui | Avant une action de run |
+| Confirmation destructive | `ConfirmDialog` | partagé | Avant toute action irréversible, hors suppression d'un élément : Annuler puis action destructive |
 | Suppression | `ConfirmDeleteDialog` | partagé | Titre qui nomme l'élément, bouton « Supprimer » |
 | Retrait en place | `RemovalConfirmation` | partagé | Confirmation dans un popover, sur une ligne d'élément |
 | Modale de lecture | `Dialog` | shadcn/ui | |

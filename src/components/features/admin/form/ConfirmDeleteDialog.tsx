@@ -1,21 +1,10 @@
 "use client"
 
-import { useState, useTransition, type MouseEvent, type ReactNode } from "react"
-import { Trash2, TriangleAlert } from "lucide-react"
+import { useState, useTransition, type ReactNode } from "react"
+import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog"
+import { ConfirmDialog } from "@/components/features/admin/form/ConfirmDialog"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
 import { deleteOutcomeOf, type DeleteOutcome, type DeleteResult } from "@/lib/admin/delete-outcome"
 import { assertNever } from "@/lib/assert-never"
@@ -65,10 +54,7 @@ export function ConfirmDeleteDialog<M extends string>({
     if (next) setServerDenied(null)
   }
 
-  // AlertDialogAction ferme la modale par défaut (DialogPrimitive.Close sous-jacent) : preventDefault
-  // systématique pour garder la main sur la fermeture selon le résultat de la suppression.
-  function handleConfirm(event: MouseEvent<HTMLButtonElement>) {
-    event.preventDefault()
+  function handleConfirm() {
     startTransition(async () => {
       const result = await onDelete()
       const outcome = "status" in result ? result : deleteOutcomeOf(result, denials)
@@ -92,33 +78,20 @@ export function ConfirmDeleteDialog<M extends string>({
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogMedia>
-            <TriangleAlert className="size-8 text-destructive" />
-          </AlertDialogMedia>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          {/* aria-live : le refus détecté par le serveur arrive après l'ouverture, dans ce même texte. */}
-          <AlertDialogDescription
-            aria-live="polite"
-            className={deniedMessage ? "text-destructive" : undefined}
-          >
-            {deniedMessage ?? description}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>Annuler</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            disabled={pending || deniedMessage !== null}
-            onClick={handleConfirm}
-          >
-            {pending ? pendingLabel : confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <ConfirmDialog
+      trigger={trigger}
+      open={open}
+      onOpenChange={handleOpenChange}
+      title={title}
+      description={
+        // aria-live : le refus détecté par le serveur arrive après l'ouverture, dans ce même texte.
+        <span aria-live="polite" className={deniedMessage ? "text-destructive" : undefined}>
+          {deniedMessage ?? description}
+        </span>
+      }
+      confirmLabel={pending ? pendingLabel : confirmLabel}
+      confirmDisabled={pending || deniedMessage !== null}
+      onConfirm={handleConfirm}
+    />
   )
 }
