@@ -432,7 +432,7 @@
       "6201Z": "Programmation informatique"
     },
     "retention": {
-      "logs1Year": "Durée de la prestation d'hébergement ; logs techniques conservés 1 an maximum",
+      "logsSizeCapped": "Durée de la prestation d'hébergement ; journaux techniques limités en volume (les plus anciens sont écrasés), copie centralisée conservée 30 jours",
       "errors30Days": "30 jours (traces d'erreurs), suppression automatique",
       "telegramChat": "Jusqu'à la suppression du chat, ou 18 mois d'inactivité du compte",
       "noContentRetention": "Pas de conservation des contenus par OpenRouter (journalisation désactivée), hors contenu signalé pour abus",

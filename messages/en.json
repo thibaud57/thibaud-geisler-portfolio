@@ -432,7 +432,7 @@
       "6201Z": "Computer programming"
     },
     "retention": {
-      "logs1Year": "Duration of the hosting service; technical logs kept for up to 1 year",
+      "logsSizeCapped": "Duration of the hosting service; technical logs capped in size (the oldest are overwritten), centralised copy kept for 30 days",
       "errors30Days": "30 days (error traces), automatic deletion",
       "telegramChat": "Until the chat is deleted, or after 18 months of account inactivity",
       "noContentRetention": "No content retention by OpenRouter (logging disabled), except content flagged for abuse",
