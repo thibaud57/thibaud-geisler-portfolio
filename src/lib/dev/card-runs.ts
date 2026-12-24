@@ -11,15 +11,20 @@ export const DEV_RUN_TYPE_LABELS: Readonly<Record<DevRunType, string>> = {
   FINALIZE: "Clôture de feature",
 }
 
+// Carte ou audit, un run de dev attend le même worker et s'arrête de la même façon.
+export const DEV_RUN_QUEUED_TEXT =
+  "En file : il démarre dès qu'une place se libère sur le worker dev"
+export const DEV_RUN_STOP_REQUESTED_TOAST = "Le run s'arrête à la fin de l'étape en cours."
+
 export const DEV_CARD_STOP_TEXTS = {
   description:
     "Le run s'interrompt tout de suite. Il se relance ou s'abandonne ensuite depuis la carte.",
-  requestedToast: "Le run s'arrête à la fin de l'étape en cours.",
+  requestedToast: DEV_RUN_STOP_REQUESTED_TOAST,
 } as const
 
 /** Lignes d'état d'un run lancé depuis une carte : elles renvoient à la carte, où se relance le run. */
 export const DEV_CARD_STATUS_TEXTS: ThreadStatusTexts = {
-  queued: "En file : il démarre dès qu'une place se libère sur le worker dev",
+  queued: DEV_RUN_QUEUED_TEXT,
   failed: (failedText) => `${failedText} · relancez ou abandonnez depuis la carte`,
   interrupted: "Arrêté depuis l'admin · relancez ou abandonnez depuis la carte",
 }
@@ -39,7 +44,7 @@ interface RunState {
 /** Le dernier run d'une carte, un abandonné n'en étant plus un. */
 type LatestRun = Pick<RunState, "status"> | null
 
-const isActiveRun = ({ status }: Pick<RunState, "status">): boolean =>
+export const isActiveRun = ({ status }: Pick<RunState, "status">): boolean =>
   isActiveRunStatus(runStatusOf(status))
 
 /** Un run qui n'est pas terminé peut encore repartir : il retient le projet et la référence de sa carte. */

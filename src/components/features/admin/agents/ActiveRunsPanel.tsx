@@ -6,6 +6,8 @@ import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelPr
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
+import { auditThreadOf } from "@/components/features/admin/dev/audits/audit-thread"
+import { useRelaunchAudit } from "@/components/features/admin/dev/audits/use-relaunch-audit"
 import { devCardThreadOf } from "@/components/features/admin/dev/cards/dev-card-thread"
 import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
@@ -22,6 +24,7 @@ import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_LABELS, joinParts } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
+import { AUDIT_RUN_LABEL } from "@/lib/dev/audits"
 import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
 import { devCardRef } from "@/lib/dev/dev-cards"
 import {
@@ -52,13 +55,14 @@ function launcherOf(relaunch: Relaunch): Launch {
 
 const targetLabelOf = (run: ActiveJobRun): string | null => run.targetLabel
 
-const rowTextsOf = (run: ActiveRun): { label: string; detail: string | null } =>
-  run.kind === "dev"
-    ? {
-        label: DEV_RUN_TYPE_LABELS[run.type],
-        detail: joinParts(devCardRef(run.card.number), run.card.projectName),
-      }
-    : { label: JOB_LABELS[run.job], detail: run.targetLabel }
+function rowTextsOf(run: ActiveRun): { label: string; detail: string | null } {
+  if (run.kind === "job") return { label: JOB_LABELS[run.job], detail: run.targetLabel }
+  if (run.type === "AUDIT") return { label: AUDIT_RUN_LABEL, detail: run.audit.projectName }
+  return {
+    label: DEV_RUN_TYPE_LABELS[run.type],
+    detail: joinParts(devCardRef(run.card.number), run.card.projectName),
+  }
+}
 
 function RunRow({
   run,
@@ -121,18 +125,19 @@ export function ActiveRunsPanel({
   const { open: openDevRunThread } = useDevRunThread()
   const launchJob = useLaunchJob(launchKeys)
   const retryDevRun = useRetryDevCardRun()
+  const relaunchAudit = useRelaunchAudit(launchKeys)
   const { active, failed } = panelRuns(runs)
 
   const openThread = (run: ActiveRun) => {
     onClose()
-    if (run.kind === "dev") openDevRunThread(devCardThreadOf(run))
-    else openJobThread(run, run)
+    if (run.kind === "job") openJobThread(run, run)
+    else openDevRunThread(run.type === "AUDIT" ? auditThreadOf(run) : devCardThreadOf(run))
   }
 
   const relaunch = (run: ActiveRun) => {
     if (run.kind === "dev") {
       onClose()
-      void retryDevRun(run.card)
+      void (run.type === "AUDIT" ? relaunchAudit(run) : retryDevRun(run.card))
       return
     }
     const target = relaunchOf(run)

@@ -3,9 +3,11 @@
 // agent-os), dont l'adresse se passe par la même variable : `AGENT_OS_URL=<adresse> just verify fil-commun`.
 
 import { randomUUID } from "node:crypto"
-import { BASE, blankPdf, cleanupStage, closeAdmin, consoleErrors, one, openAdmin, overflows, play, purgeCrm, purgeDevProject, runPrefix, sampleErrors, seedDevProject, sql } from "./_common.mjs"
+import {
+  BASE, blankPdf, cleanupStage, closeAdmin, consoleErrors, interruptRuns, moveRun, one, openAdmin, overflows, play, purgeCrm,
+  purgeDevProject, requireFakeAgentOs, runPrefix, sampleErrors, scriptFake, seedDevProject, sendRunEvents, shown, sql,
+} from "./_common.mjs"
 
-const FAKE = process.env.AGENT_OS_URL
 const VIEWPORT = { width: 380, height: 800 }
 const THEMES = ["light", "dark"]
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64")
@@ -22,22 +24,7 @@ const cards = Object.fromEntries(THEMES.map((theme) => [theme, { id: randomUUID(
 const session = await openAdmin({ timeout: 60_000 })
 const errors = []
 
-// --- Faux agent-os ---
-
-async function fake(body) {
-  const response = await fetch(`${FAKE}/_fake`, { method: "PUT", body: JSON.stringify(body) })
-  if (!response.ok) throw new Error(`faux agent-os : ${response.status} ${await response.text()}`)
-}
-const send = (runId, ...events) => fake({ events: { [runId]: events } })
-const move = (runId, status, changes = {}) => fake({ runs: { [runId]: { status, ...changes } } })
-const fakeApi = async (path, body) => {
-  const response = await fetch(`${FAKE}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: "Bearer verify", "Content-Type": "application/json" },
-    body: body && JSON.stringify(body),
-  })
-  return response.json()
-}
+// --- Événements du faux agent-os ---
 
 const text = (value) => ({ kind: "text", text: value, starts_message: true })
 const tool = (callId, name, phase, { target = null, label = null, agentId = null, isError = null } = {}) =>
@@ -75,8 +62,6 @@ const ownerTurn = (panel, value) => panel.locator('[data-slot="message"][data-al
 const promptField = (panel) => panel.locator('textarea[data-slot="input-group-control"]')
 const sendButton = (panel) => panel.getByRole("button", { name: "Envoyer", exact: true })
 const titles = async (panel) => (await panel.locator('[data-slot="trace-title"]').allTextContents()).join(" | ")
-
-const shown = (locator, timeout = 20_000) => locator.first().waitFor({ timeout }).then(() => true, () => false)
 
 async function until(condition, timeout = 20_000) {
   const deadline = Date.now() + timeout
@@ -138,8 +123,8 @@ async function jobThread(report, theme, page, launched) {
   check(dark === (theme === "dark") && width === VIEWPORT.width, "fenêtre du fil ouverte dans son thème", `${width} px`)
 
   const input = promptField(panel)
-  await move(runId, "running")
-  await send(runId, text("Je lis les fiches."),
+  await moveRun(runId, "running")
+  await sendRunEvents(runId, text("Je lis les fiches."),
     ...companies.flatMap(({ id }, index) => call(`lu-${index}`, "mcp__crm__crm_fetch", company(id))),
     ...call("ecrit", "mcp__crm__crm_update", company(launched.id)),
     { kind: "entity", entity: "company", id: launched.id, action: "updated" })
@@ -161,13 +146,13 @@ async function jobThread(report, theme, page, launched) {
   check(!(await overflowing(page)), "aucun débordement horizontal, groupe déplié")
   await group.click()
 
-  await send(runId, text("J'écris les fiches."),
+  await sendRunEvents(runId, text("J'écris les fiches."),
     ...call("ecrit-2", "mcp__crm__crm_update", company(companies[2].id)),
     ...call("refus", "mcp__crm__crm_update", { ...company(companies[3].id), isError: true }))
   const failedGroup = trigger(panel, "1 fiche écrite, 1 en échec")
   check((await shown(failedGroup)) && (await failedGroup.getAttribute("aria-expanded")) === "true", "un groupe qui contient une erreur s'ouvre et la compte")
 
-  await send(runId, todo, text(Array.from({ length: 6 }, (_, rank) => `Point d'étape ${rank + 1} : je compare les fiches lues.`).join("\n\n")))
+  await sendRunEvents(runId, todo, text(Array.from({ length: 6 }, (_, rank) => `Point d'étape ${rank + 1} : je compare les fiches lues.`).join("\n\n")))
   await strip(panel).waitFor()
   const stripText = await strip(panel).textContent()
   check(stripText.includes("Écrire la fiche") && stripText.includes("1 sur 4"), "le bandeau montre la tâche en cours et « 1 sur 4 »", stripText)
@@ -196,7 +181,7 @@ async function jobThread(report, theme, page, launched) {
   check(held && (await input.inputValue()) === "Garde Acme" && sent.length === 0 && (await panel.locator('[data-slot="bubble"]').count()) === 0 && (await sendButton(panel).isDisabled()),
     "pendant le travail, Entrée n'envoie rien : texte gardé, « Envoi à la prochaine question »", `${sent.length} envoi(s)`)
 
-  await fake({ events: { [runId]: [question] }, runs: { [runId]: { status: "waiting" } } })
+  await scriptFake({ events: { [runId]: [question] }, runs: { [runId]: { status: "waiting" } } })
   const open = await until(() => sendButton(panel).isEnabled())
   await page.waitForTimeout(1000)
   check(Boolean(open) && sent.length === 0 && (await input.inputValue()) === "Garde Acme", "la question ouvre l'envoi, rien ne part seul")
@@ -214,7 +199,7 @@ async function jobThread(report, theme, page, launched) {
   check(replayed, "au rechargement, la bulle et sa pièce sont toujours là, la pièce s'ouvre")
 
   // Suite d'un job terminé, avec une pièce
-  await move(runId, "done")
+  await moveRun(runId, "done")
   const followUp = panel.getByPlaceholder("Demander une suite au job…")
   await followUp.fill("Ajoute le secteur")
   await attach(panel, "secteurs.pdf", "application/pdf", await blankPdf())
@@ -224,12 +209,12 @@ async function jobThread(report, theme, page, launched) {
     return latest !== runId && latest
   })
   if (!next) throw new Error("la suite n'a pas enregistré son run")
-  await move(next, "running")
-  await send(next, text("J'ajoute le secteur."))
+  await moveRun(next, "running")
+  await sendRunEvents(next, text("J'ajoute le secteur."))
   const followed = ownerTurn(panel, "Ajoute le secteur")
   check((await shown(followed)) && (await followed.textContent()).includes("secteurs.pdf") && (await shown(panel.getByText("J'ajoute le secteur."))) && (await panel.getByText("Suite demandée", { exact: true }).count()) === 0,
     "la suite montre sa bulle et son PDF puis le travail du nouveau run, sans séparateur")
-  await move(next, "done")
+  await moveRun(next, "done")
   check(!(await overflowing(page)), "aucun débordement horizontal en fin de fil")
 }
 
@@ -245,11 +230,11 @@ async function assistantTurn(report, theme, page) {
   await input.press("Enter")
   const runId = await expectedRun(`select "runId" from freelance."AssistantTurn" where message = '${message}'`)
 
-  await move(runId, "running")
-  await send(runId, text("Je lis les deux fiches."),
+  await moveRun(runId, "running")
+  await sendRunEvents(runId, text("Je lis les deux fiches."),
     ...call("a-1", "mcp__crm__crm_fetch", company(companies[0].id)),
     ...call("a-2", "mcp__crm__crm_fetch", company(companies[1].id)), todo)
-  await fake({ events: { [runId]: [question] }, runs: { [runId]: { status: "waiting" } } })
+  await scriptFake({ events: { [runId]: [question] }, runs: { [runId]: { status: "waiting" } } })
 
   const group = trigger(panel, "2 fiches lues")
   await group.click()
@@ -261,8 +246,8 @@ async function assistantTurn(report, theme, page) {
   await attach(panel, "capture-acme.png", "image/png", PNG)
   await sendButton(panel).click()
   check(await shown(ownerTurn(panel, "Garde Acme").getByRole("link", { name: "Ouvrir capture-acme.png" })), "la réponse à la question porte sa pièce")
-  await send(runId, text("Je garde Acme."))
-  await move(runId, "done")
+  await sendRunEvents(runId, text("Je garde Acme."))
+  await moveRun(runId, "done")
   const settled = await until(() => one(`select outcome from freelance."AssistantTurn" where "runId" = '${runId}'`) === "DONE")
   const reply = await shown(panel.getByText("Je garde Acme."))
   check(Boolean(settled) && reply && Boolean(await until(async () => (await strip(panel).count()) === 0)), "le tour réglé garde sa réponse, sans bandeau")
@@ -284,8 +269,8 @@ async function devTicket(report, theme, page) {
   await page.getByRole("button", { name: /^Ouvrir le fil/ }).first().click()
   await panel.waitFor()
 
-  await move(runId, "running")
-  await send(runId, text("Je lis le code."),
+  await moveRun(runId, "running")
+  await sendRunEvents(runId, text("Je lis le code."),
     ...call("d-1", "Read", file("src/lib/alertes.ts")),
     ...call("d-2", "Read", file("src/lib/envoi.ts")),
     ...call("d-3", "Edit", file("src/lib/envoi.ts")),
@@ -308,13 +293,13 @@ async function devTicket(report, theme, page) {
   check(!(await overflowing(page)), "aucun débordement horizontal, sous-agent déplié")
   await group.click()
 
-  await send(runId, text("Je relance la suite."),
+  await sendRunEvents(runId, text("Je relance la suite."),
     tool("d-7", "Bash", "started", { label: "Lancer toute la suite" }),
     agent("ag-2", "Relire le diff", "started"))
   const running = panel.locator('[data-slot="trace-line"][data-status="running"]')
   check(Boolean(await until(async () => (await running.count()) === 2)), "la commande et le sous-agent en cours brillent")
 
-  await move(runId, "failed", { failure_reason: "push_failed" })
+  await moveRun(runId, "failed", { failure_reason: "push_failed" })
   const stopped = trigger(panel, "2 étapes arrêtées")
   await stopped.click()
   const cut = panel.locator('[data-slot="trace-line"]').filter({ hasText: /Lancer toute la suite|Relire le diff/ })
@@ -324,33 +309,19 @@ async function devTicket(report, theme, page) {
   check(statusLine && (await promptField(panel).count()) === 0, "la ligne d'état reste celle d'un run de dev, sans saisie")
 }
 
-// Un run resté actif chez le faux bloquerait sa carte et s'afficherait dans la barre du haut
 async function settleRuns() {
   const rows = sql(`
     select "runId" from freelance."CrmJobRun" where "companyId" in (select id from freelance."Company" where slug like '${prefix}%')
     union all select "runId" from dev_tracking."DevCardRun" where "cardId" in (select id from dev_tracking."DevCard" where "projectId" = '${projectId}')
     union all select "runId" from freelance."AssistantTurn" where message like '${prefix}%'
   `)
-  for (const runId of rows.split("\n").filter(Boolean)) {
-    const { status } = await fakeApi(`/runs/${runId}`)
-    if (["queued", "running", "waiting"].includes(status)) await move(runId, "interrupted")
-  }
+  await interruptRuns(rows.split("\n").filter(Boolean))
 }
 
 await play(
   "fil-commun",
   [
-    ["app contre le faux agent-os", async () => {
-      const hint = "lancer le faux, l'app contre lui, puis passer son adresse par AGENT_OS_URL (SKILL.md § Faux agent-os)"
-      // Seul le faux répond à `/_fake` : contrôlé avant tout, un vrai agent-os recevrait des runs
-      const isFake = FAKE && (await fetch(`${FAKE}/_fake`, { method: "PUT", body: "{}" }).then((r) => r.ok, () => false))
-      if (!isFake) throw new Error(`pas de faux agent-os à « ${FAKE ?? ""} » : ${hint}`)
-      // Un run né chez le faux n'est relayé que par une app lancée contre lui : sans quoi un clic lancerait un vrai run
-      const { run: probe } = await fakeApi("/conversations", { message: "Sonde de la recette", idempotency_key: randomUUID() })
-      await move(probe.id, "done")
-      const relayed = await session.context.request.get(`${BASE}/admin/api/runs/${probe.id}/events`)
-      if (!relayed.ok()) throw new Error(`l'app ne tourne pas contre ${FAKE} (relais : ${relayed.status()}) : ${hint}`)
-    }],
+    ["app contre le faux agent-os", () => requireFakeAgentOs(session.context)],
     ["préparation", async (report) => {
       sql(`insert into freelance."Company" (id, name, slug, "updatedAt")
         values ${companies.map(({ id, name, slug }) => `('${id}', '${name}', '${slug}', now())`).join(", ")}`)

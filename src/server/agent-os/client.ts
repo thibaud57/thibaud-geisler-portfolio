@@ -16,9 +16,11 @@ import type {
 import {
   zAttachmentOut,
   zConversationRunOut,
+  zFindingOut,
   zHealthDownOut,
   zHealthOut,
   zReadReposReposGetResponse,
+  zReadRunFindingsRunsRunIdFindingsGetResponse,
   zRunOut,
   zRunPage,
   zStopOut,
@@ -95,6 +97,7 @@ const zAgentOsConversationRun = zConversationRunOut.extend({ run: zAgentOsRun })
 export type AgentOsRun = z.infer<typeof zAgentOsRun>
 export type AgentOsRunPage = z.infer<typeof zAgentOsRunPage>
 export type AgentOsConversationRun = z.infer<typeof zAgentOsConversationRun>
+export type AgentOsFinding = z.infer<typeof zFindingOut>
 
 /** `null` : coupure pendant la lecture du corps, le service n'a pas fini de répondre. */
 const readBody = async (
@@ -155,6 +158,7 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
   200: zAgentOsRun.transform((run) => ({ run, created: false })),
   201: zAgentOsRun.transform((run) => ({ run, created: true })),
 }
+const FINDINGS: Accepted<AgentOsFinding[]> = { 200: zReadRunFindingsRunsRunIdFindingsGetResponse }
 const REPOS: Accepted<RepoOut[]> = { 200: zReadReposReposGetResponse }
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
@@ -187,6 +191,9 @@ export function listRuns(
   const suffix = query.size === 0 ? "" : `?${query.toString()}`
   return call("GET", `/runs${suffix}`, RUN_PAGE, undefined, signal)
 }
+
+export const listFindings = (runId: string, signal?: AbortSignal) =>
+  call("GET", runPath(runId, "findings"), FINDINGS, undefined, signal)
 
 export const stopRun = (runId: string) => call("POST", runPath(runId, "stop"), STOP)
 

@@ -335,6 +335,89 @@ const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
     status: "BACKLOG",
     origin: "ADMIN",
   },
+  {
+    id: id(1206),
+    projectId: id(1101),
+    title: "Flux lu sans délai d'expiration",
+    type: "AUDIT",
+    priority: "HAUTE",
+    status: "BACKLOG",
+    origin: "AUDIT",
+    notes: "Un flux qui ne répond pas bloque la collecte.\n\nsrc/feed.ts:42",
+  },
+]
+
+// `findingsReadAt` posé : sans lui l'app relirait les constats chez agent-os, qui ne connaît pas ce run.
+const DEV_AUDITS: readonly WithId<Prisma.DevAuditUncheckedCreateInput>[] = [
+  {
+    id: id(2601),
+    projectId: id(1101),
+    runId: id(2611),
+    status: "DONE",
+    runCreatedAt: new Date("2027-01-02T10:00:00Z"),
+    startedAt: new Date("2027-01-02T10:00:00Z"),
+    finishedAt: new Date("2027-01-02T10:12:00Z"),
+    findingsReadAt: new Date("2027-01-02T10:12:00Z"),
+  },
+]
+
+// Le run d'un audit supprimé : la lecture des runs ne le recrée pas.
+const DEV_IGNORED_RUNS: readonly Prisma.DevIgnoredRunCreateManyInput[] = [{ runId: id(2612) }]
+
+const DEV_FINDINGS: readonly WithId<Prisma.DevFindingUncheckedCreateInput>[] = [
+  {
+    id: id(2621),
+    auditId: id(2601),
+    position: 0,
+    severity: "CRITIQUE",
+    category: "SECURITY",
+    title: "Jeton d'accès écrit dans les logs",
+    detail: "L'en-tête d'autorisation part dans les logs à chaque requête en échec.",
+    path: "src/http.ts",
+    line: 18,
+  },
+  {
+    id: id(2622),
+    auditId: id(2601),
+    position: 1,
+    severity: "HAUTE",
+    category: "QUALITY",
+    title: "Flux lu sans délai d'expiration",
+    detail: "Un flux qui ne répond pas bloque la collecte.",
+    path: "src/feed.ts",
+    line: 42,
+    cardId: id(1206),
+  },
+  {
+    id: id(2623),
+    auditId: id(2601),
+    position: 2,
+    severity: "MOYENNE",
+    category: "DEPENDENCY",
+    title: "Dépendances en retard d'une version majeure",
+    detail: "Le client HTTP a une version majeure de retard.",
+    path: "package.json",
+  },
+  {
+    id: id(2624),
+    auditId: id(2601),
+    position: 3,
+    severity: "MOYENNE",
+    category: "TESTS",
+    title: "Lecture d'un flux vide sans test",
+    detail: "Aucun test ne couvre un flux sans entrée.",
+    path: "src/feed.ts",
+    state: "ACCEPTE",
+  },
+  {
+    id: id(2625),
+    auditId: id(2601),
+    position: 4,
+    severity: "BASSE",
+    category: "DOCS",
+    title: "Variables d'environnement non documentées",
+    detail: "Le README ne liste pas les variables attendues au démarrage.",
+  },
 ]
 
 // Un run en cours et un run terminé, inconnus d'agent-os : le premier est soldé dès qu'une lecture l'atteint.
@@ -1341,6 +1424,9 @@ async function seedDev(): Promise<void> {
   await prisma.devPullRequest.createMany({ data: [...DEV_PULL_REQUESTS] })
   await prisma.devCard.createMany({ data: [...DEV_CARDS] })
   await prisma.devCardRun.createMany({ data: [...DEV_CARD_RUNS] })
+  await prisma.devAudit.createMany({ data: [...DEV_AUDITS] })
+  await prisma.devFinding.createMany({ data: [...DEV_FINDINGS] })
+  await prisma.devIgnoredRun.createMany({ data: [...DEV_IGNORED_RUNS] })
 }
 
 async function seedCrm(): Promise<void> {

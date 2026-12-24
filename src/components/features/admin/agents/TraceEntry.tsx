@@ -16,6 +16,10 @@ export type TraceTone = ComponentProps<typeof TraceIcon>["tone"]
  */
 export const TRACE_TARGET = "relative after:absolute after:inset-x-0 after:-inset-y-0.5"
 
+/** Un titre qui passe à la ligne au lieu de se tronquer, glyphe calé sur la première. */
+export const TRACE_WRAP =
+  "items-start **:data-[slot=trace-icon]:mt-0.5 **:data-[slot=trace-title]:whitespace-normal"
+
 interface Props {
   icon: IconComponent
   tone?: TraceTone

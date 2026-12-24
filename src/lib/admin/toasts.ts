@@ -14,6 +14,13 @@ export const DEV_PROJECT_GONE_TOAST = "Ce projet n'existe plus"
 
 export const DEV_CARD_GONE_TOAST = "Cette carte n'existe plus"
 
+export const DEV_FINDING_GONE_TOAST = "Ce constat n'existe plus"
+
+export const DEV_AUDIT_LAUNCHED_TOAST = "Audit lancé"
+
+export const DEV_AUDIT_UNDELETABLE_TOAST =
+  "Un audit en cours ne se supprime pas : arrêtez-le d'abord."
+
 export const DEV_CARD_ENGAGED_TOAST =
   "Cette carte a un run en cours ou à solder : terminez-le ou abandonnez-le d'abord."
 

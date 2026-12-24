@@ -82,16 +82,6 @@ const TARGET_COLUMNS = {
   candidate: "candidateId",
 } as const
 
-/**
- * Sérialise les lancements d'une même cible jusqu'à la fin de la transaction : « dernier run actif ? »
- * puis « créer le run » ne forment une décision atomique que sous ce verrou (deux onglets, liste et détail).
- * `scope` nomme la cible : `company:<id>`, `person:<id>`, `mission:<id>` ou `page:<job>`.
- * Premier ordre de la transaction : le verrou pris, les lectures suivantes voient le run de l'autre lancement.
- */
-export async function lockLaunches(db: Prisma.TransactionClient, scope: string): Promise<void> {
-  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`launch:${scope}`}))`
-}
-
 export async function recordJobRun(
   input: {
     runId: string

@@ -4,7 +4,7 @@ import type { OpenDevRun } from "@/components/features/admin/agents/DevRunThread
 import { DEV_RUN_ICONS } from "@/components/features/admin/agents/dev-run-icons"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_DEV_CARDS_PATH } from "@/lib/admin/routes"
-import type { ActiveDevRun } from "@/lib/agent-jobs/active-runs"
+import type { ActiveCardRun } from "@/lib/agent-jobs/active-runs"
 import { joinParts, launchedFromText } from "@/lib/agent-jobs/jobs"
 import {
   DEV_CARD_STATUS_TEXTS,
@@ -18,7 +18,7 @@ import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
 /** Ce que le panneau des runs et une carte savent tous deux d'un run. */
-export type DevCardRunRef = Pick<ActiveDevRun, "runId" | "type" | "card">
+export type DevCardRunRef = Pick<ActiveCardRun, "runId" | "type" | "card">
 
 /** Le run d'une carte lue à l'écran, sous la forme que `devCardThreadOf` attend. */
 export const devCardRunRefOf = (

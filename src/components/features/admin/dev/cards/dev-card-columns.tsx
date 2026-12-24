@@ -133,19 +133,6 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
   } satisfies Record<string, Column<DevCardRow>>
 }
 
-// Les projets des cartes reçues, archivés compris : les options du formulaire ne les portent pas.
-export function devCardProjectFacet(cards: readonly DevCardRow[]): Facet<DevCardRow, "project"> {
-  const projects = new Map(cards.map(({ project }) => [project.id, project.name]))
-  return {
-    key: "project",
-    label: LABELS.projectId,
-    options: Array.from(projects, ([value, label]) => ({ value, label })).toSorted((a, b) =>
-      a.label.localeCompare(b.label, "fr"),
-    ),
-    values: (card) => [card.project.id],
-  }
-}
-
 export const DEV_CARD_TYPE_FACET: Facet<DevCardRow, "type"> = enumFacet(
   "type",
   LABELS.type,

@@ -41,6 +41,15 @@ describe("adminPageTitleOf", () => {
     },
   )
 
+  it.each(["/admin/dev/audits", "/admin/dev/audits/constats", `/admin/dev/audits/${MISSION_ID}`])(
+    "titles the audit and finding pages Audits (%s)",
+    (pathname) => {
+      const title = adminPageTitleOf(pathname)
+
+      expect(title).toBe("Audits")
+    },
+  )
+
   it("keeps the title of a static entry", () => {
     const title = adminPageTitleOf("/admin/opportunites/en-cours")
 

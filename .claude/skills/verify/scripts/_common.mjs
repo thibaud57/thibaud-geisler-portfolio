@@ -1,8 +1,8 @@
-// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base de dev.
+// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base de dev, faux agent-os.
 // Aucun import de l'app : elle se pilote par ses écrans, ses routes et l'état de sa base.
 
 import { spawnSync } from "node:child_process"
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -188,9 +188,10 @@ export const seedDevProject = ({ id, name, repo }) =>
   sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
     values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
 
-// Les cartes d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
+// Les cartes et les audits d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
 export function purgeDevProject(id) {
   sql(`delete from dev_tracking."DevCard" where "projectId" = '${id}';
+    delete from dev_tracking."DevAudit" where "projectId" = '${id}';
     delete from dev_tracking."DevProject" where id = '${id}';`)
   return one(`select (select count(*) from dev_tracking."DevCard" where "projectId" = '${id}')
     || ' ' || (select count(*) from dev_tracking."DevProject" where id = '${id}')`)
@@ -606,6 +607,49 @@ export function depositTool(call, tool, dirLabel) {
 
 // Clé du fichier rangé par un dépôt, vide quand curl a échoué
 export const storedKey = ({ first }) => (first.exit === 0 ? JSON.parse(first.body).key : "")
+
+export const shown = (locator, timeout = 20_000) => locator.first().waitFor({ timeout }).then(() => true, () => false)
+
+// Faux agent-os (`_agent-os.mjs`) : son adresse se passe au scénario par la même variable qu'à l'app
+const FAKE_AGENT_OS = process.env.AGENT_OS_URL
+
+// Événements, constats et déplacements des runs du faux
+export async function scriptFake(body) {
+  const response = await fetch(`${FAKE_AGENT_OS}/_fake`, { method: "PUT", body: JSON.stringify(body) })
+  if (!response.ok) throw new Error(`faux agent-os : ${response.status} ${await response.text()}`)
+}
+export const sendRunEvents = (runId, ...events) => scriptFake({ events: { [runId]: events } })
+export const moveRun = (runId, status, changes = {}) => scriptFake({ runs: { [runId]: { status, ...changes } } })
+
+export async function fakeApi(path, body) {
+  const response = await fetch(`${FAKE_AGENT_OS}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: "Bearer verify", "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  })
+  return response.json()
+}
+
+// Avant tout lancement, sous la session admin : un vrai agent-os recevrait des runs
+export async function requireFakeAgentOs(context) {
+  const hint = "lancer le faux, l'app contre lui, puis passer son adresse par AGENT_OS_URL (SKILL.md § Faux agent-os)"
+  // Seul le faux répond à `/_fake`
+  const isFake = FAKE_AGENT_OS && (await scriptFake({}).then(() => true, () => false))
+  if (!isFake) throw new Error(`pas de faux agent-os à « ${FAKE_AGENT_OS ?? ""} » : ${hint}`)
+  // Un run né chez le faux n'est relayé que par une app lancée contre lui : sans quoi un clic lancerait un vrai run
+  const { run: probe } = await fakeApi("/conversations", { message: "Sonde de la recette", idempotency_key: randomUUID() })
+  await moveRun(probe.id, "done")
+  const relayed = await context.request.get(`${BASE}/admin/api/runs/${probe.id}/events`)
+  if (!relayed.ok()) throw new Error(`l'app ne tourne pas contre ${FAKE_AGENT_OS} (relais : ${relayed.status()}) : ${hint}`)
+}
+
+// Un run resté actif chez le faux bloquerait sa carte et s'afficherait dans la barre du haut
+export async function interruptRuns(runIds) {
+  for (const runId of runIds) {
+    const { status } = await fakeApi(`/runs/${runId}`)
+    if (["queued", "running", "waiting"].includes(status)) await moveRun(runId, "interrupted")
+  }
+}
 
 // Chaque étape de nettoyage passe même si la précédente a levé : une panne du serveur ne doit rien laisser derrière le passage
 export const cleanupStage = (report) => async (label, step) => {

@@ -16,7 +16,9 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  devAuditIdSchema,
   devCardIdSchema,
+  devFindingIdSchema,
   devProjectIdSchema,
   engagementNoteIdSchema,
   invoiceIdSchema,
@@ -462,6 +464,43 @@ export function seedDevCardRun(
       ...data,
     },
   })
+}
+
+/** Un audit dont le run court encore : ses constats ne sont pas lus. */
+export async function seedDevAudit(
+  data: { projectId: string } & Partial<Prisma.DevAuditUncheckedCreateInput>,
+) {
+  const row = await prisma.devAudit.create({
+    data: {
+      runId: crypto.randomUUID(),
+      status: "RUNNING",
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+  return devAuditIdSchema.parse(row.id)
+}
+
+/** Un audit soldé : il ne passe `DONE` qu'une fois ses constats lus. */
+export const seedDoneDevAudit = (data: Parameters<typeof seedDevAudit>[0]) =>
+  seedDevAudit({ status: "DONE", findingsReadAt: new Date("2027-01-04T09:12:00Z"), ...data })
+
+export async function seedDevFinding(
+  data: { auditId: string } & Partial<Prisma.DevFindingUncheckedCreateInput>,
+) {
+  const row = await prisma.devFinding.create({
+    data: {
+      position: 0,
+      severity: "HAUTE",
+      category: "QUALITY",
+      title: "Flux lu sans délai d'expiration",
+      detail: "Un flux qui ne répond pas bloque la collecte.",
+      path: "src/feed.ts",
+      line: 42,
+      ...data,
+    },
+  })
+  return devFindingIdSchema.parse(row.id)
 }
 
 export function seedDevPullRequest(

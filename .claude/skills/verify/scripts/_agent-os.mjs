@@ -10,6 +10,9 @@
 // Les événements d'un run s'envoient de même, au format du contrat (`at` facultatif), avant les déplacements du même envoi.
 // Un changement de statut écrit son événement `status` de lui-même :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"events":{"<id>":[{"kind":"text","text":"Je lis.","starts_message":true}]}}'
+// Les constats d'un run d'audit se posent par la même route, en remplaçant les précédents : aucun sans envoi. L'app ne
+// les lit qu'une fois le run « done », et une panne de `GET /runs/{id}/findings` les rend illisibles :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"findings":{"<id>":[{"severity":"high","category":"quality","title":"Flux lu sans délai","detail":"Un flux muet bloque la collecte.","path":"src/feed.ts","line":42}]}}'
 // Une panne de statut sur `GET /runs/{id}/events` coupe aussi les flux ouverts.
 // Une panne peut porter son code d'erreur : '{"POST /runs/{id}/answer":{"status":409,"code":"attachment_unavailable"}}'.
 // Une pièce déposée par `POST /attachments` se relit sur tout run dont une réponse ou un message la cite ; un événement
@@ -29,6 +32,7 @@ const runIdsByKey = new Map()
 // Ce qu'une clé de suite a envoyé : la rejouer avec autre chose est un conflit
 const followUpsByKey = new Map()
 const uploads = new Map()
+const findingsByRun = new Map()
 // Événements et flux ouverts, par run. Les identifiants SSE croissent d'un run à l'autre, comme en base
 const eventLogs = new Map()
 const openStreams = new Map()
@@ -123,6 +127,10 @@ function createRun({ body: { request, card_id = null, idempotency_key } }) {
   runIdsByKey.set(idempotency_key, run.id)
   return new Reply(201, run)
 }
+
+// Constats d'un audit, complétés des champs que le contrat émet toujours
+const findingsOf = (sent) =>
+  sent.map((finding) => ({ id: randomUUID(), path: null, line: null, created_at: new Date().toISOString(), ...finding }))
 
 // Les références des pièces citées, `null` si l'une est inconnue : agent-os ne dit pas laquelle
 const refsOf = (ids) => (ids.every((id) => uploads.has(id)) ? ids.map((id) => uploads.get(id).ref) : null)
@@ -284,6 +292,7 @@ const ROUTES = {
   }),
   "GET /runs/{id}": onRun((run) => run),
   [EVENTS_ROUTE]: onRun(streamEvents),
+  "GET /runs/{id}/findings": onRun((run) => findingsByRun.get(run.id) ?? []),
   "GET /runs/{id}/attachments/{attachment_id}": onRun(attachmentOf),
   "POST /runs/{id}/answer": onRun((run, { body }) => {
     const { answers, attachments = [] } = body
@@ -360,12 +369,15 @@ const server = createServer(async (request, response) => {
   if (route === "PUT /_fake") {
     const body = parseFaults(await text(request))
     if (body === null) return reply(response, 400, { error: "objet JSON attendu" })
-    const { runs: moves = {}, events = {}, ...nextFaults } = body
-    const unknown = [...Object.keys(moves), ...Object.keys(events)].find((runId) => !runs.has(runId))
+    const { runs: moves = {}, events = {}, findings = {}, ...nextFaults } = body
+    const unknown = [moves, events, findings].flatMap(Object.keys).find((runId) => !runs.has(runId))
     if (unknown) return reply(response, 404, { error: `run inconnu : ${unknown}` })
+    // Avant les déplacements : un run qui passe « done » a déjà ses constats
+    for (const [runId, sent] of Object.entries(findings)) findingsByRun.set(runId, findingsOf(sent))
     for (const [runId, sent] of Object.entries(events)) for (const event of sent) emit(runs.get(runId), event)
     for (const [runId, changes] of Object.entries(moves)) move(runs.get(runId), changes)
-    if (!("runs" in body || "events" in body) || Object.keys(nextFaults).length > 0) faults = nextFaults
+    const scripted = ["runs", "events", "findings"].some((key) => key in body)
+    if (!scripted || Object.keys(nextFaults).length > 0) faults = nextFaults
     if (nextFaults[EVENTS_ROUTE]?.status) for (const runId of [...openStreams.keys()]) closeStreams(runId)
     return reply(response, 200, faults)
   }

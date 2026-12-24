@@ -2,16 +2,17 @@ import { describe, expect, it } from "vitest"
 
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
-import { activeDevRun } from "@/testing/active-runs"
+import { activeAuditRun, activeDevRun } from "@/testing/active-runs"
 
 import {
   activeRunCount,
   glyphStatus,
   latestPerJobTarget,
+  panelAuditRuns,
   panelRuns,
   relaunchOf,
   signatureOf,
-  type ActiveDevRun,
+  type ActiveCardRun,
   type ActiveRun,
   type RunTargetRef,
 } from "./active-runs"
@@ -41,8 +42,8 @@ function devRun(
   runId: string,
   status: RunStatus,
   createdAt: string,
-  progress: ActiveDevRun["progress"] = null,
-): ActiveDevRun {
+  progress: ActiveCardRun["progress"] = null,
+): ActiveCardRun {
   return activeDevRun({ runId, status, createdAt: new Date(createdAt), progress })
 }
 
@@ -230,6 +231,36 @@ describe("latestPerJobTarget with unattached additions", () => {
     const latest = latestPerJobTarget(rows)
 
     expect(latest).toHaveLength(2)
+  })
+})
+
+describe("panelAuditRuns", () => {
+  const audit = (runId: string, status: RunStatus, hour: number, projectId?: string) =>
+    activeAuditRun({ runId, status, createdAt: new Date(Date.UTC(2027, 0, 4, hour)) }, projectId)
+  const listed = (audits: ReturnType<typeof audit>[]) =>
+    panelAuditRuns(audits)
+      .map(({ runId }) => runId)
+      .sort()
+
+  it("drops a failed audit once a newer one exists on the project", () => {
+    const audits = [
+      audit("superseded", "failed", 8),
+      audit("newer", "done", 9),
+      audit("latest", "interrupted", 8, "project-2"),
+    ]
+
+    const runIds = listed(audits)
+
+    expect(runIds).toEqual(["latest"])
+  })
+
+  // Lancé hors de l'admin, un audit peut en doubler un autre.
+  it("keeps every running audit of a project", () => {
+    const audits = [audit("older", "running", 8), audit("newer", "queued", 9)]
+
+    const runIds = listed(audits)
+
+    expect(runIds).toEqual(["newer", "older"])
   })
 })
 

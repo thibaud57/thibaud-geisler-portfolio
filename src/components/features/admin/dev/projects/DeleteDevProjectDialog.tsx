@@ -14,7 +14,10 @@ export function DeleteDevProjectDialog({
       name={project.name}
       description="Son journal est supprimé avec lui."
       successMessage="Projet supprimé"
-      denials={{ has_cards: "Ce projet a des cartes : archivez-le." }}
+      denials={{
+        has_cards: "Ce projet a des cartes : archivez-le.",
+        has_audits: "Ce projet a des audits : archivez-le.",
+      }}
       onDelete={() => deleteDevProjectAction(project.id)}
     />
   )

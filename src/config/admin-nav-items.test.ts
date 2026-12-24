@@ -37,6 +37,19 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(href).toBe("/admin/dev/kanban/board")
   })
 
+  it("lists Constats then Audits under the Audits entry", () => {
+    const entries = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const audits = entries.find(({ label }) => label === "Audits")
+
+    const href = audits?.href && entryHref({ href: audits.href, subItems: audits.subItems })
+
+    expect(audits?.subItems).toEqual([
+      { label: "Constats", href: "/admin/dev/audits/constats" },
+      { label: "Audits", href: "/admin/dev/audits" },
+    ])
+    expect(href).toBe("/admin/dev/audits/constats")
+  })
+
   it("opens billing on active clients and lists the journal last", () => {
     const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
 

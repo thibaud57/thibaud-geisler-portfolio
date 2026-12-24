@@ -84,12 +84,16 @@ export async function findActiveDevProjects(): Promise<ActiveDevProject[]> {
   return rows.map(({ id, name }) => ({ id: devProjectIdSchema.parse(id), name }))
 }
 
+interface DevProjectOption {
+  value: DevProjectId
+  label: string
+  secondary?: string
+}
+
 // Archivé : plus proposé à l'écran, le domaine l'accepte encore.
-export async function findDevProjectOptions(): Promise<
-  { value: DevProjectId; label: string; secondary?: string }[]
-> {
+async function findOptions(where: Prisma.DevProjectWhereInput = {}): Promise<DevProjectOption[]> {
   const rows = await prisma.devProject.findMany({
-    where: { status: { not: "ARCHIVE" } },
+    where: { status: { not: "ARCHIVE" }, ...where },
     select: { id: true, name: true, repo: true },
     orderBy: { name: "asc" },
   })
@@ -99,6 +103,12 @@ export async function findDevProjectOptions(): Promise<
     secondary: repo ?? undefined,
   }))
 }
+
+export const findDevProjectOptions = (): Promise<DevProjectOption[]> => findOptions()
+
+/** Les projets qu'un audit peut viser : ceux qui ont un dépôt. */
+export const findAuditableProjectOptions = (): Promise<DevProjectOption[]> =>
+  findOptions({ repo: { not: null } })
 
 // Les liens de `id` sont gardés quel que soit leur type : sans option, le champ afficherait leur identifiant.
 export async function findPublicProjectOptions(

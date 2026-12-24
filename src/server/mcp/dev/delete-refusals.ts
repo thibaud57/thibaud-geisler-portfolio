@@ -4,18 +4,26 @@ import type { DevCardStatus } from "@/generated/prisma/client"
 import type { JournalState } from "@/lib/admin/journal"
 import { isUnstartedDevCard } from "@/lib/dev/dev-cards"
 
-export const hasCardsRefusal = (cardCount: number): string =>
-  `This project has ${cardCount} ${cardCount === 1 ? "card" : "cards"}, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead.`
+const keptProjectRefusal = (count: number, noun: "card" | "audit"): string =>
+  `This project has ${count} ${count === 1 ? noun : `${noun}s`}, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead.`
 
-// Les cartes retiennent le projet pour tous ; un journal rempli est celui du propriétaire, que seul l'admin supprime avec le projet.
+export const KEPT_PROJECT_REFUSALS = {
+  has_cards: (count: number): string => keptProjectRefusal(count, "card"),
+  has_audits: (count: number): string => keptProjectRefusal(count, "audit"),
+}
+
+// Les cartes et les audits retiennent le projet pour tous ; un journal rempli est celui du propriétaire, que seul l'admin supprime avec le projet.
 export function devProjectRefusal({
   journal,
   cardCount,
+  auditCount,
 }: {
   journal: JournalState
   cardCount: number
+  auditCount: number
 }): string | null {
-  if (cardCount > 0) return hasCardsRefusal(cardCount)
+  if (cardCount > 0) return KEPT_PROJECT_REFUSALS.has_cards(cardCount)
+  if (auditCount > 0) return KEPT_PROJECT_REFUSALS.has_audits(auditCount)
   return journal === "written"
     ? "This project has a written journal: only the owner deletes it, from the admin."
     : null

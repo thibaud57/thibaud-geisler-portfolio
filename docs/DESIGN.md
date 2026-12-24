@@ -211,6 +211,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Page de l'admin | `AdminPageShell` | partagé | Titre d'écran, sous-titre et actions d'en-tête |
 | Écran de liste de l'admin | `AdminListPage` | partagé | En-tête, bouton de création et squelette de chargement |
 | Formulaire en page | `FormPage` dans `AdminFormPage` | partagé | Fiche à texte long ou à cards rattachées ; une fiche courte s'édite en modale |
+| Page de fiche à deux colonnes | `FormColumns` | partagé | Contenu au centre, cards de contexte à droite, en saisie comme en lecture seule |
 | Card d'un formulaire | `FormCard` | partagé | Toute card d'un formulaire en page |
 | En-tête de card | `CardHeading` | partagé | Titre, description, action et barre d'outils d'une card |
 | En-tête d'une page de fiche | `RecordPageHeader` (`CompanyPageHeader`) | partagé | Vignette, nom en seul `h1`, badges, actions à droite |
@@ -284,7 +285,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Grille de mise en avant | `BentoGrid`, `BentoCard` | Magic UI | Surfaces marketing |
 | Données figées | `Table` | shadcn/ui | Sans tri ni pagination |
 | Liste de l'admin | `DataTable` | partagé | Toute liste : tri, colonne d'identité figée, groupes, pied de totaux, pagination, clic vers la fiche |
-| Ligne de groupe d'une liste | `GroupRow` | partagé | Libellé et total d'un groupe d'affichage |
+| Ligne de groupe d'une liste | `GroupRow` | partagé | Libellé et total d'un groupe d'affichage ; les audits et les constats de Dev se groupent par projet |
 | Pied de pagination | `PaginationFooter` | partagé | Sous toute liste paginée |
 | Barre d'outils d'une liste | `ListToolbar`, `OptionsPopover` | partagé | Recherche et « Filtres » ; « Colonnes » sur une liste en page seulement |
 | Filtres à facettes hors `DataTable` | `FacetFilter` | partagé | Liste rendue sans `DataTable` : le même bouton « Filtres » dans sa barre d'outils |
@@ -296,6 +297,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Fiches rattachées | `RelatedLinksCard`, `RelatedLinksList` | partagé | Card d'une page de fiche, mêmes lignes sans card en vue détail |
 | Fiches rattachées avec création | `RelatedCreateCard`, `PendingRelatedCard` | partagé | Card vide et ajout désactivé tant que la fiche n'existe pas |
 | Fait court d'une page | `FactCard` dans `FactGrid` | partagé | Valeur neutre, glyphe coloré par son token devant le libellé |
+| Indicateurs d'une liste | `IndicatorCards` | partagé | Rangée de `FactCard` au-dessus de la liste, les mêmes cards pendant la lecture |
 | Tableau kanban | `StatusBoard` (`Kanban`, ReUI) | partagé | Une colonne par statut en ordre fixe, contenu de carte fourni par l'écran |
 | Agenda mensuel | `AdminMonthCalendar` (`EventCalendar`, ReUI) | partagé | Vue mois en lecture, pastille teintée par l'état |
 | Séparateur | `Separator` | shadcn/ui | Entre les blocs d'une vue détail, les axes d'un panneau |
@@ -309,6 +311,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Liste de badges | `BadgeList` | partagé | Trois puis « +N » en affichage ; vue détail et édition les montrent tous |
 | Valeur d'énumération | `EnumBadge` | partagé | Un état colore son seul glyphe par son token, une catégorie reste neutre |
 | Puce d'état | `StatusDot` | partagé | État porté sans libellé |
+| Gravité d'un constat | `EnumBadge` | partagé | Barres de signal décroissantes (`Signal`, `SignalHigh`, `SignalMedium`, `SignalLow`) : `--destructive` aux deux niveaux hauts, puis `--warning` et `--info` |
+| État d'un constat | `EnumBadge` | partagé | Ouvert `CircleDot` atténué, carte créée `Columns3` `--info`, corrigé `CircleCheck` `--success`, accepté `CircleSlash` atténué |
 
 ### Feedback et chargement
 

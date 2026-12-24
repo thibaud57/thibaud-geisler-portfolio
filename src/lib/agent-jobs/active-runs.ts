@@ -5,7 +5,7 @@ import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
 import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunProgress } from "@/lib/dev/run-progress"
-import type { DevCardId } from "@/lib/ids"
+import type { DevAuditId, DevCardId, DevProjectId } from "@/lib/ids"
 
 export type RunTargetRef =
   | { kind: "company"; id: string }
@@ -25,12 +25,17 @@ export interface ActiveJobRun {
   targetLabel: string | null
 }
 
-export interface ActiveDevRun {
+interface ActiveDevRunFields {
   kind: "dev"
   runId: string
-  type: DevRunType
   status: RunStatus
   createdAt: Date
+  /** `null` pour un run sans liste de tâches. */
+  progress: RunProgress | null
+}
+
+export interface ActiveCardRun extends ActiveDevRunFields {
+  type: DevRunType
   card: {
     id: DevCardId
     number: number
@@ -39,11 +44,16 @@ export interface ActiveDevRun {
     subproject: string | null
     pullRequest: PullRequestSummary | null
   }
-  /** `null` pour un run sans liste de tâches. */
-  progress: RunProgress | null
 }
 
-/** Une ligne du panneau des runs : le job d'une fiche ou le run d'une carte. */
+export interface ActiveAuditRun extends ActiveDevRunFields {
+  type: "AUDIT"
+  audit: { id: DevAuditId; projectId: DevProjectId; projectName: string }
+}
+
+export type ActiveDevRun = ActiveCardRun | ActiveAuditRun
+
+/** Une ligne du panneau des runs : le job d'une fiche, le run d'une carte ou un audit. */
 export type ActiveRun = ({ kind: "job" } & ActiveJobRun) | ActiveDevRun
 
 function panelRank(status: RunStatus): number {
@@ -112,20 +122,36 @@ export function relaunchOf({ job, target }: Pick<ActiveJobRun, "job" | "target">
 const mostRecentFirst = (a: { createdAt: Date }, b: { createdAt: Date }): number =>
   b.createdAt.getTime() - a.createdAt.getTime()
 
-// Un run plus récent du même job sur la même fiche remplace le précédent : un échec relancé disparaît, et le
-// verrou de lancement garantit qu'un run actif est toujours le dernier de sa fiche.
-export function latestPerJobTarget<
-  T extends { job: CrmJob; target: RunTargetRef; createdAt: Date },
->(rows: readonly T[]): T[] {
+function latestPerKey<T extends { createdAt: Date }>(
+  rows: readonly T[],
+  keyOfRow: (row: T) => string,
+): T[] {
   const latest = new Map<string, T>()
   for (const entry of [...rows].sort(mostRecentFirst)) {
-    const key = keyOf(entry.job, entry.target)
+    const key = keyOfRow(entry)
     if (!latest.has(key)) latest.set(key, entry)
   }
   return [...latest.values()]
 }
 
-// Un run de dev se reprend toujours : agent-os rejoue sa session
+// Un run plus récent du même job sur la même fiche remplace le précédent : un échec relancé disparaît, et le
+// verrou de lancement garantit qu'un run actif est toujours le dernier de sa fiche.
+export function latestPerJobTarget<
+  T extends { job: CrmJob; target: RunTargetRef; createdAt: Date },
+>(rows: readonly T[]): T[] {
+  return latestPerKey(rows, ({ job, target }) => keyOf(job, target))
+}
+
+// Un échec ne reste que si son audit est le dernier de son projet. Un audit actif reste toujours : lancé hors
+// de l'admin, il peut en doubler un autre.
+export function panelAuditRuns(runs: readonly ActiveAuditRun[]): ActiveAuditRun[] {
+  const latest = new Set(latestPerKey(runs, ({ audit }) => audit.projectId))
+  return runs.filter(
+    (run) => run.status !== "done" && (isActiveRunStatus(run.status) || latest.has(run)),
+  )
+}
+
+// Un run de carte se reprend, un audit se relance : un run de dev a toujours son action
 const isRelaunchable = (run: ActiveRun): boolean => run.kind === "dev" || relaunchOf(run) !== null
 
 export function panelRuns(runs: readonly ActiveRun[]): {
@@ -151,7 +177,7 @@ export const signatureOf = (runs: readonly ActiveRun[]): string =>
   runs
     .map((run) => {
       const progress = run.kind === "dev" ? run.progress : null
-      const pullRequest = run.kind === "dev" ? run.card.pullRequest : null
+      const pullRequest = run.kind === "dev" && run.type !== "AUDIT" ? run.card.pullRequest : null
       return [
         run.runId,
         run.status,

@@ -11,13 +11,11 @@ import {
   DEV_CARD_CHANGED_MESSAGE,
   DEV_CARD_NO_REPO_MESSAGE,
   DEV_RUN_CHANGED_MESSAGE,
-  devRunRefusalMessage,
 } from "@/lib/dev/run-refusals"
 import { getCurrentUser } from "@/lib/get-current-user"
 import type { DevCardId } from "@/lib/ids"
 import { devCardRunLaunchSchema, devCardRunSchema } from "@/lib/schemas/dev-card-run"
 import { createActionLogger } from "@/lib/server-utils"
-import { agentOsErrorLogFields } from "@/server/agent-os/errors"
 import {
   abandonCardRun,
   launchCardRun,
@@ -26,7 +24,7 @@ import {
 } from "@/server/dev/card-runs"
 import { ok, type DomainResult } from "@/server/result"
 
-import { failure, refusal } from "./_support/job-results"
+import { devRunErrorLogFields, devRunFailure, refusal } from "./_support/job-results"
 import type { ActionEvents } from "./_support/shared"
 import { INVALID_REQUEST_MESSAGE, type JobActionResult } from "./agent-jobs.types"
 import type { DevCardAbandonResult, DevCardRunResult } from "./dev-card-runs.types"
@@ -39,21 +37,15 @@ const refusalOf = (error: CardRunError, nothingMessage: string): JobActionResult
       return refusal(DEV_CARD_NO_REPO_MESSAGE)
     case "nothing_to_launch":
       return refusal(nothingMessage)
-    case "agent_os": {
-      const own = error.error.code === "rejected" ? devRunRefusalMessage(error.error.reason) : null
-      return own === null ? failure(error.error) : refusal(own)
-    }
+    case "agent_os":
+      return devRunFailure(error.error)
     default:
       return assertNever(error)
   }
 }
 
-// `reason` : le motif précis d'un refus d'agent-os, que `code` (« rejected ») ne dit pas.
-const logFieldsOf = (error: CardRunError) => {
-  if (error.code !== "agent_os") return { reason: error.code }
-  const reason = error.error.code === "rejected" ? error.error.reason : error.error.code
-  return { ...agentOsErrorLogFields(error.error), reason }
-}
+const logFieldsOf = (error: CardRunError) =>
+  error.code === "agent_os" ? devRunErrorLogFields(error.error) : { reason: error.code }
 
 interface CardRunCall<TInput, TDone> {
   readonly actionName: string

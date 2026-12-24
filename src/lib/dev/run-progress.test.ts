@@ -8,6 +8,7 @@ import {
   progressSummaryOf,
   runDurationOf,
   runTimesOf,
+  sessionProgressOf,
   type RunTask,
 } from "./run-progress"
 
@@ -178,5 +179,19 @@ describe("currentTaskOf", () => {
     const current = currentTaskOf(tasks)
 
     expect(current).toBeNull()
+  })
+})
+
+describe("sessionProgressOf", () => {
+  it("counts the finished tasks of the list a session holds", () => {
+    const tasks = [runTask("Lire le dépôt", "done"), runTask("Écrire les constats")]
+
+    const progress = sessionProgressOf(tasks)
+
+    expect(progress).toMatchObject({ done: 1, total: 2, label: "Tâches de la session : 1 sur 2" })
+  })
+
+  it("has nothing to show for a session without task list", () => {
+    expect(sessionProgressOf(null)).toBeNull()
   })
 })

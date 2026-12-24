@@ -5,7 +5,7 @@ import { ListTodo, Plus } from "lucide-react"
 
 import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { CardTable } from "@/components/features/admin/detail/TableCard"
-import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
+import { useEditableRowDetail } from "@/components/features/admin/detail/use-editable-row-detail"
 import { WorkstreamFormDialog } from "@/components/features/admin/missions/workstreams/WorkstreamFormDialog"
 import { WorkstreamsBoard } from "@/components/features/admin/missions/workstreams/WorkstreamsBoard"
 import { buildWorkstreamDetail } from "@/components/features/admin/missions/workstreams/workstream-detail"
@@ -76,16 +76,6 @@ interface Props {
 export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }: Props) {
   const [view, setView] = useState<View>("table")
   const [filterOpen, setFilterOpen] = useState(false)
-  // undefined : formulaire fermé ; target null : création. Le détail ne se rouvre qu'après un
-  // « Modifier » venu de lui (`fromDetail`), pas depuis le crayon de la table.
-  const [form, setForm] = useState<
-    { target: WorkstreamDetail | null; fromDetail: boolean } | undefined
-  >(undefined)
-
-  const openForm = useCallback((target: WorkstreamDetail | null, fromDetail = false) => {
-    setForm({ target, fromDetail })
-  }, [])
-
   const {
     search,
     setSearch,
@@ -106,25 +96,29 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
   })
 
   const build = useCallback(
-    (workstream: WorkstreamDetail, open: (row: WorkstreamDetail) => void) =>
+    (
+      workstream: WorkstreamDetail,
+      { onEdit, open }: { onEdit: () => void; open: (row: WorkstreamDetail) => void },
+    ) =>
       buildWorkstreamDetail(workstream, {
         clientName,
         via,
-        onEdit: () => {
-          openForm(workstream, true)
-        },
+        onEdit,
         onOpen: (id) => {
           const linked = workstreams.find((row) => row.id === id)
           if (linked) open(linked)
         },
       }),
-    [clientName, via, workstreams, openForm],
+    [clientName, via, workstreams],
   )
   const {
     open: openDetail,
-    openAfterClose,
     dialog,
-  } = useRowDetail({
+    form,
+    openForm,
+    closeForm,
+    reopenAfterSave,
+  } = useEditableRowDetail({
     rows: workstreams,
     build,
     entity: "workstream",
@@ -230,7 +224,7 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
         empty={empty}
       />
       {dialog}
-      {form !== undefined ? (
+      {form ? (
         <WorkstreamFormDialog
           key={form.target?.id ?? "new"}
           clientName={clientName}
@@ -239,11 +233,10 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
           others={workstreams.filter((row) => row.id !== form.target?.id)}
           open
           onOpenChange={(isOpen) => {
-            if (!isOpen) setForm(undefined)
+            if (!isOpen) closeForm()
           }}
           onSaved={(id) => {
-            const saved = workstreams.find((row) => row.id === id)
-            if (saved && form.fromDetail) openAfterClose(saved)
+            reopenAfterSave(workstreams.find((row) => row.id === id))
           }}
         />
       ) : null}

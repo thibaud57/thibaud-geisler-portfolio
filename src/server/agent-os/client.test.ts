@@ -18,6 +18,7 @@ import {
   decideRun,
   getHealth,
   getRun,
+  listFindings,
   listRepos,
   listRuns,
   openRunAttachment,
@@ -218,6 +219,10 @@ describe("caller's signal", () => {
   it.each([
     { path: `/runs/${RUN_ID}`, read: (signal: AbortSignal) => getRun(RUN_ID, signal) },
     { path: "/runs", read: (signal: AbortSignal) => listRuns({}, signal) },
+    {
+      path: `/runs/${RUN_ID}/findings`,
+      read: (signal: AbortSignal) => listFindings(RUN_ID, signal),
+    },
   ])("aborts a run read on the caller's signal ($path)", async ({ path, read }) => {
     fake.reply("GET", path, { hang: true })
 
@@ -276,6 +281,28 @@ describe("listRuns", () => {
     await listRuns({})
 
     expect(fake.requests.at(-1)?.path).toBe("/runs")
+  })
+})
+
+describe("listFindings", () => {
+  it("returns the findings of an audit run", async () => {
+    const findings = [
+      {
+        id: "0193a8f0-0000-7000-8000-0000000000f1",
+        severity: "high",
+        category: "quality",
+        title: "Flux lu sans délai d'expiration",
+        path: "src/feed.ts",
+        line: 42,
+        detail: "Un flux qui ne répond pas bloque la collecte.",
+        created_at: "2026-11-29T10:00:00Z",
+      },
+    ]
+    fake.reply("GET", `/runs/${RUN_ID}/findings`, { status: 200, body: findings })
+
+    const result = await listFindings(RUN_ID)
+
+    expect(result).toEqual({ ok: true, value: findings })
   })
 })
 

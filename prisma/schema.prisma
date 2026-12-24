@@ -1532,6 +1532,7 @@ model DevProject {
   publicProjects DevProjectPublicProject[]
   cards          DevCard[]
   pullRequests   DevPullRequest[]
+  audits         DevAudit[]
   createdAt      DateTime                  @default(now()) @db.Timestamptz
   updatedAt      DateTime                  @updatedAt @db.Timestamptz
 
@@ -1581,6 +1582,7 @@ enum DevCardStatus {
 enum DevCardOrigin {
   ADMIN
   CLAUDE_CODE
+  AUDIT
 
   @@schema("dev_tracking")
 }
@@ -1604,6 +1606,7 @@ model DevCard {
   // La dernière pull request qui porte son travail.
   pullRequestId String?
   pullRequest   DevPullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  finding       DevFinding?
   createdAt     DateTime        @default(now()) @db.Timestamptz
   updatedAt     DateTime        @updatedAt @db.Timestamptz
 
@@ -1681,5 +1684,85 @@ model DevCardRun {
   updatedAt     DateTime     @updatedAt @db.Timestamptz
 
   @@index([cardId, runCreatedAt])
+  @@schema("dev_tracking")
+}
+
+// Audit du dépôt lancé chez agent-os : la copie de son run, dont les constats survivent à sa purge.
+model DevAudit {
+  id             String       @id @default(uuid(7))
+  projectId      String
+  project        DevProject   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  runId          String       @unique
+  status         DevRunStatus
+  failureReason  String?
+  // Nul tant que les constats du run n'ont pas été enregistrés : l'audit reste à relire.
+  findingsReadAt DateTime?    @db.Timestamptz
+  // Création chez agent-os, seul ordre des audits d'un projet.
+  runCreatedAt   DateTime     @db.Timestamptz
+  startedAt      DateTime?    @db.Timestamptz
+  finishedAt     DateTime?    @db.Timestamptz
+  findings       DevFinding[]
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+
+  @@index([projectId, runCreatedAt])
+  @@schema("dev_tracking")
+}
+
+enum DevFindingSeverity {
+  CRITIQUE
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("dev_tracking")
+}
+
+enum DevFindingCategory {
+  SECURITY
+  DEPENDENCY
+  QUALITY
+  TESTS
+  DOCS
+  FEATURE
+
+  @@schema("dev_tracking")
+}
+
+enum DevFindingState {
+  OUVERT
+  CORRIGE
+  ACCEPTE
+
+  @@schema("dev_tracking")
+}
+
+model DevFinding {
+  id        String             @id @default(uuid(7))
+  auditId   String
+  audit     DevAudit           @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  // Rang dans la liste rendue par agent-os.
+  position  Int
+  severity  DevFindingSeverity
+  category  DevFindingCategory
+  title     String
+  detail    String
+  path      String?
+  line      Int?
+  state     DevFindingState    @default(OUVERT)
+  cardId    String?            @unique
+  card      DevCard?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  createdAt DateTime           @default(now()) @db.Timestamptz
+  updatedAt DateTime           @updatedAt @db.Timestamptz
+
+  @@unique([auditId, position])
+  @@schema("dev_tracking")
+}
+
+// Run d'un audit supprimé, qu'agent-os garde encore : sans cette trace, la lecture suivante le recréerait.
+model DevIgnoredRun {
+  runId     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz
+
   @@schema("dev_tracking")
 }

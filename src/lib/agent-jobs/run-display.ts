@@ -1,5 +1,6 @@
 import type { FailureReason, RunStatus } from "@/generated/agent-os"
 import { formatShortDateTime } from "@/lib/date-time"
+import { capitalize } from "@/lib/text"
 
 export const RUN_STATUS_LABELS: Record<RunStatus, string> = {
   queued: "En file",
@@ -50,6 +51,10 @@ export const failureText = (reason: string | null, resetsAt: Date | null): strin
     ? `${text}, reprise possible le ${formatShortDateTime(resetsAt)}`
     : text
 }
+
+/** La raison seule, sans « Échec · » devant elle : elle ouvre alors la phrase. */
+export const standaloneFailureText = (reason: string | null, resetsAt: Date | null): string =>
+  capitalize(failureText(reason, resetsAt))
 
 export const failedRunText = (reason: string | null, resetsAt: Date | null): string =>
   `${RUN_STATUS_LABELS.failed} · ${failureText(reason, resetsAt)}`

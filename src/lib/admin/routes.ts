@@ -5,6 +5,7 @@ import type { InvoiceView } from "@/lib/comptabilite/invoice-views"
 import type {
   ActivityReportId,
   CompanyId,
+  DevAuditId,
   DevProjectId,
   EngagementNoteId,
   InvoiceId,
@@ -32,6 +33,8 @@ export const ADMIN_DEV_PROJECTS_PATH = "/admin/dev/projets"
 export const ADMIN_DEV_PROJECT_NEW_PATH = "/admin/dev/projets/nouveau"
 export const ADMIN_DEV_CARDS_PATH = "/admin/dev/kanban"
 export const ADMIN_DEV_BOARD_PATH = "/admin/dev/kanban/board"
+export const ADMIN_DEV_AUDITS_PATH = "/admin/dev/audits"
+export const ADMIN_DEV_FINDINGS_PATH = `${ADMIN_DEV_AUDITS_PATH}/constats`
 export const ADMIN_BILLING_PATH = "/admin/facturation"
 export const ADMIN_ACCOUNTING_RATES_PATH = `${ADMIN_BILLING_PATH}/taux`
 export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
@@ -76,6 +79,8 @@ export const engagementNotePath = (id: EngagementNoteId): Route =>
 
 export const devProjectPagePath = (id: DevProjectId): Route =>
   `${ADMIN_DEV_PROJECTS_PATH}/${id}` as Route
+
+export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_PATH}/${id}` as Route
 
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>

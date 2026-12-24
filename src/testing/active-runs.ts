@@ -1,9 +1,9 @@
-import type { ActiveDevRun } from "@/lib/agent-jobs/active-runs"
-import { devCardIdSchema } from "@/lib/ids"
+import type { ActiveAuditRun, ActiveCardRun } from "@/lib/agent-jobs/active-runs"
+import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
 
 export const activeDevRun = (
-  overrides: Partial<Omit<ActiveDevRun, "kind" | "card">> = {},
-): ActiveDevRun => ({
+  overrides: Partial<Omit<ActiveCardRun, "kind" | "card">> = {},
+): ActiveCardRun => ({
   kind: "dev",
   runId: "run-dev",
   type: "IMPLEMENTATION",
@@ -16,6 +16,24 @@ export const activeDevRun = (
     repo: "acme/agent-veille",
     subproject: "alertes/01-schema",
     pullRequest: null,
+  },
+  progress: null,
+  ...overrides,
+})
+
+export const activeAuditRun = (
+  overrides: Partial<Omit<ActiveAuditRun, "kind" | "type" | "audit">> = {},
+  projectId = "project-1",
+): ActiveAuditRun => ({
+  kind: "dev",
+  type: "AUDIT",
+  runId: "run-audit",
+  status: "running",
+  createdAt: new Date("2026-12-04T11:00:00.000Z"),
+  audit: {
+    id: devAuditIdSchema.parse("audit-1"),
+    projectId: devProjectIdSchema.parse(projectId),
+    projectName: "Agent de veille",
   },
   progress: null,
   ...overrides,

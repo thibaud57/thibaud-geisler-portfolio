@@ -3,14 +3,22 @@ import "server-only"
 import type { Prisma } from "@/generated/prisma/client"
 import { toListedTask } from "@/lib/agent-os/run-events"
 import { tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
-import { devCardIdSchema } from "@/lib/ids"
+import { devCardIdSchema, type DevAuditId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { listRuns, type AgentOsRun } from "@/server/agent-os/client"
 import { agentOsErrorLogFields, type AgentOsError } from "@/server/agent-os/errors"
 import { getRunIfKept } from "@/server/agent-os/read-run"
+import {
+  findDevAudit,
+  findDevAuditLists,
+  findDevAuditRunId,
+  type AuditPageData,
+  type DevAuditLists,
+} from "@/server/queries/dev-audits"
 import { findDevCards, type DevCardRow, type TasksByRun } from "@/server/queries/dev-cards"
 
+import { recordAuditRuns, settlePurgedAudits, UNSETTLED_DEV_AUDIT } from "./audits"
 import {
   isNewDevRunState,
   recordCardRuns,
@@ -86,7 +94,7 @@ async function recordRuns(
   }
 }
 
-/** Recopie l'état des runs de dev : une page d'agent-os, puis un à un les runs suivis qu'elle ne porte plus. */
+/** Recopie les runs de cartes et d'audits : une page d'agent-os, puis un à un les runs suivis qu'elle ne porte plus. */
 export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsReading> {
   const signal = AbortSignal.timeout(timeoutMs)
   const page = await listRuns({ limit: PAGE_SIZE }, signal)
@@ -94,24 +102,37 @@ export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsR
 
   const listed = page.value.items
   const listedIds = new Set(listed.map(({ id }) => id))
-  const stored = await prisma.devCardRun.findMany({
-    where: { OR: [{ runId: { in: [...listedIds] } }, UNSETTLED_DEV_RUN] },
-    select: { ...storedDevRunSelect, cardId: true },
-  })
+  const [stored, audits] = await Promise.all([
+    prisma.devCardRun.findMany({
+      where: { OR: [{ runId: { in: [...listedIds] } }, UNSETTLED_DEV_RUN] },
+      select: { ...storedDevRunSelect, cardId: true },
+    }),
+    prisma.devAudit.findMany({ where: UNSETTLED_DEV_AUDIT, select: { runId: true } }),
+  ])
   const reads = await Promise.all(
-    stored
+    [...stored, ...audits]
       .filter(({ runId }) => !listedIds.has(runId))
       .map(async ({ runId }) => ({ runId, result: await getRunIfKept(runId, signal) })),
   )
 
-  await settlePurgedRuns(
-    reads.flatMap(({ runId, result }) => (result.ok && result.value === null ? [runId] : [])),
+  const purged = reads.flatMap(({ runId, result }) =>
+    result.ok && result.value === null ? [runId] : [],
   )
+  await settlePurgedRuns(purged)
+  await settlePurgedAudits(purged)
   const runs = [
     ...listed,
     ...reads.flatMap(({ result }) => (result.ok && result.value !== null ? [result.value] : [])),
   ]
   await recordRuns(runs, new Map(stored.map((run) => [run.runId, run])))
+  const unreadFindings = await recordAuditRuns(runs, signal)
+  // Hors de `stale` : l'état des runs est connu, et un échec durable figerait tout le panneau des runs.
+  if (unreadFindings.length > 0) {
+    logger.warn({
+      event: "dev_audit:findings_unread",
+      errors: unreadFindings.map(agentOsErrorLogFields),
+    })
+  }
 
   const tasks = openTasksOf(runs)
   const errors = reads.flatMap(({ result }) => (result.ok ? [] : [result.error]))
@@ -122,4 +143,42 @@ export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsR
 export async function findSyncedDevCards(): Promise<DevCardRow[]> {
   const { tasks } = await syncDevRuns()
   return findDevCards({}, tasks)
+}
+
+/** Les listes des audits et des constats, leurs runs relus d'abord. */
+export async function findSyncedDevAuditLists(): Promise<DevAuditLists> {
+  const { tasks } = await syncDevRuns()
+  return findDevAuditLists(tasks)
+}
+
+export interface SyncedDevAudit {
+  readonly audit: AuditPageData
+  /** `false` : agent-os a purgé le run, il n'a plus de fil. */
+  readonly runKept: boolean
+  /** La liste que tient sa session, `null` sans elle. */
+  readonly tasks: readonly RunTask[] | null
+}
+
+/** Un audit et ses constats, les runs relus d'abord. Un run fini n'est pas parmi les tâches lues : sa liste se relit sur lui. */
+export async function findSyncedDevAudit(
+  id: DevAuditId,
+  timeoutMs = READ_TIMEOUT_MS,
+): Promise<SyncedDevAudit | null> {
+  const runId = await findDevAuditRunId(id)
+  if (runId === null) return null
+
+  // Ensemble : un agent-os muet ne se fait attendre qu'une fois.
+  const [reading, read] = await Promise.all([
+    syncDevRuns(timeoutMs),
+    getRunIfKept(runId, AbortSignal.timeout(timeoutMs)),
+  ])
+  const audit = await findDevAudit(id)
+  if (audit === null) return null
+  if (!read.ok) {
+    logger.warn({ event: "dev_audit:run_unread", error: agentOsErrorLogFields(read.error) })
+  }
+
+  const run = read.ok ? read.value : null
+  const tasks = reading.tasks.get(runId) ?? (run ? runTasksOf(run) : [])
+  return { audit, runKept: !read.ok || run !== null, tasks: tasks.length > 0 ? tasks : null }
 }

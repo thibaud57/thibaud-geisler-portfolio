@@ -10,7 +10,7 @@ import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge, labelBadge } from "@/components/features/admin/display/badges"
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
-import { failureText } from "@/lib/agent-jobs/run-display"
+import { standaloneFailureText } from "@/lib/agent-jobs/run-display"
 import { formatShortDateTime } from "@/lib/date-time"
 import { runStatusOf } from "@/lib/dev/card-runs"
 import { progressOf } from "@/lib/dev/run-progress"
@@ -83,7 +83,9 @@ function runValue(
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       {badge}
-      <span className="text-muted-foreground">{failureText(failureReason, quotaResetsAt)}</span>
+      <span className="text-muted-foreground">
+        {standaloneFailureText(failureReason, quotaResetsAt)}
+      </span>
     </span>
   )
 }

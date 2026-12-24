@@ -3,7 +3,7 @@ import * as z from "zod"
 import { zRunStatus } from "@/generated/agent-os/zod.gen"
 import { CrmJob, DevPullRequestState, DevRunType } from "@/generated/prisma/browser"
 import type { ActiveRun } from "@/lib/agent-jobs/active-runs"
-import { devCardIdSchema } from "@/lib/ids"
+import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
 
 export const ACTIVE_RUNS_PATH = "/admin/api/runs/active"
 
@@ -12,6 +12,38 @@ const runFields = {
   status: zRunStatus,
   createdAt: z.iso.datetime().transform((value) => new Date(value)),
 }
+
+const devRunFields = {
+  ...runFields,
+  kind: z.literal("dev"),
+  progress: z.object({ done: z.int(), running: z.int(), total: z.int() }).nullable(),
+}
+
+const devRunSchema = z.discriminatedUnion("type", [
+  z.object({
+    ...devRunFields,
+    type: z.enum(DevRunType),
+    card: z.object({
+      id: devCardIdSchema,
+      number: z.int(),
+      projectName: z.string(),
+      repo: z.string().nullable(),
+      subproject: z.string().nullable(),
+      pullRequest: z
+        .object({ number: z.int(), url: z.string(), state: z.enum(DevPullRequestState) })
+        .nullable(),
+    }),
+  }),
+  z.object({
+    ...devRunFields,
+    type: z.literal("AUDIT"),
+    audit: z.object({
+      id: devAuditIdSchema,
+      projectId: devProjectIdSchema,
+      projectName: z.string(),
+    }),
+  }),
+])
 
 // Typé par `ActiveRun` : ce que lit le schéma tient dans le type du panneau.
 const activeRunSchema: z.ZodType<ActiveRun> = z.discriminatedUnion("kind", [
@@ -29,22 +61,7 @@ const activeRunSchema: z.ZodType<ActiveRun> = z.discriminatedUnion("kind", [
     ]),
     targetLabel: z.string().nullable(),
   }),
-  z.object({
-    ...runFields,
-    kind: z.literal("dev"),
-    type: z.enum(DevRunType),
-    card: z.object({
-      id: devCardIdSchema,
-      number: z.int(),
-      projectName: z.string(),
-      repo: z.string().nullable(),
-      subproject: z.string().nullable(),
-      pullRequest: z
-        .object({ number: z.int(), url: z.string(), state: z.enum(DevPullRequestState) })
-        .nullable(),
-    }),
-    progress: z.object({ done: z.int(), running: z.int(), total: z.int() }).nullable(),
-  }),
+  devRunSchema,
 ])
 
 /** Réponse de `GET /admin/api/runs/active`, relue par le navigateur. */

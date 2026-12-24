@@ -11,6 +11,7 @@ import {
   prisma,
   rejectNextTransactionWrite,
   resetDatabase,
+  seedDevAudit,
   seedDevCard,
   seedDevProject,
   seedPublicProjects,
@@ -249,6 +250,16 @@ describe("deleteDevProject", () => {
     const result = await deleteDevProject(id)
 
     expect(result).toEqual({ ok: false, error: { code: "has_cards", count: 1 } })
+    expect(await storedProject(id)).toBeDefined()
+  })
+
+  it("refuses to delete a project that has an audit", async () => {
+    const id = await seedDevProject()
+    await seedDevAudit({ projectId: id })
+
+    const result = await deleteDevProject(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_audits", count: 1 } })
     expect(await storedProject(id)).toBeDefined()
   })
 })

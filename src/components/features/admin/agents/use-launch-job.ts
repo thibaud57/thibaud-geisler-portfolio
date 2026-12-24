@@ -24,30 +24,30 @@ interface JobLaunchRequest {
 
 /**
  * Un lancement à la fois, sous la clé de sa demande, oubliée au succès ; un refus passe en toast.
- * Rend `true` si le run est lancé.
+ * Rend ce qui a été lancé, `null` sans lancement.
  */
 export function useIdempotentLaunch(launchKeys: IdempotencyKeys) {
   // Garde-fou du double clic : l'appelant ne peut pas toujours désactiver son bouton (la vue détail se ferme avant l'appel).
   const launching = useRef(false)
 
   return useCallback(
-    async (
+    async <Launched extends { runId: string }>(
       scope: string,
-      run: JobLaunchRequest["run"],
+      run: (idempotencyKey: string) => Promise<JobActionResult<Launched>>,
       onLaunched: (runId: string) => void,
-    ): Promise<boolean> => {
-      if (launching.current) return false
+    ): Promise<Launched | null> => {
+      if (launching.current) return null
       launching.current = true
       try {
         const result = await run(launchKeys.keyFor(scope))
         if (!result.ok) {
           toast.error(result.message)
-          return false
+          return null
         }
         launchKeys.forget(scope)
 
         onLaunched(result.value.runId)
-        return true
+        return result.value
       } finally {
         launching.current = false
       }
@@ -63,12 +63,14 @@ export function useLaunchJob(launchKeys: IdempotencyKeys) {
   const launchOnce = useIdempotentLaunch(launchKeys)
 
   return useCallback(
-    ({ job, scope, target, run }: JobLaunchRequest): Promise<boolean> =>
-      launchOnce(scope, run, (runId) => {
+    async ({ job, scope, target, run }: JobLaunchRequest): Promise<boolean> => {
+      const launched = await launchOnce(scope, run, (runId) => {
         toast.success(JOB_LAUNCHED_TOASTS[job], { description: launchedToastDescription(target) })
         open({ runId, from: JOB_DEFAULT_ORIGINS[job], target, job })
         refreshRuns()
-      }),
+      })
+      return launched !== null
+    },
     [launchOnce, open, refreshRuns],
   )
 }

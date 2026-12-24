@@ -31,8 +31,10 @@ import {
   ADMIN_DECLARATIONS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
   ADMIN_DECLARATIONS_VAT_PATH,
+  ADMIN_DEV_AUDITS_PATH,
   ADMIN_DEV_BOARD_PATH,
   ADMIN_DEV_CARDS_PATH,
+  ADMIN_DEV_FINDINGS_PATH,
   ADMIN_DEV_PROJECTS_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
@@ -235,7 +237,15 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Journal", href: ADMIN_DEV_CARDS_PATH },
         ],
       },
-      { label: "Audits", icon: ShieldCheck },
+      {
+        label: "Audits",
+        icon: ShieldCheck,
+        href: ADMIN_DEV_AUDITS_PATH,
+        subItems: [
+          { label: "Constats", href: ADMIN_DEV_FINDINGS_PATH },
+          { label: "Audits", href: ADMIN_DEV_AUDITS_PATH },
+        ],
+      },
     ],
   },
 ]

@@ -61,6 +61,7 @@ export const DEV_CARD_TYPE_LABELS: Record<DevCardType, string> = {
 export const DEV_CARD_ORIGIN_LABELS: Record<DevCardOrigin, string> = {
   ADMIN: "Admin",
   CLAUDE_CODE: "Claude Code",
+  AUDIT: "Audit",
 }
 
 export const DEV_CARD_STATUS_ICONS: Record<DevCardStatus, IconComponent> = tintedIcons({

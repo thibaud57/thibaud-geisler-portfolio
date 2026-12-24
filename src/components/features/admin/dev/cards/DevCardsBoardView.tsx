@@ -5,11 +5,11 @@ import { useMemo, useState } from "react"
 import {
   DEV_CARDS_EMPTY,
   DEV_CARD_TYPE_FACET,
-  devCardProjectFacet,
   devCardSearchText,
 } from "@/components/features/admin/dev/cards/dev-card-columns"
 import { DevCardsBoard } from "@/components/features/admin/dev/cards/DevCardsBoard"
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
+import { projectFacet } from "@/components/features/admin/dev/project-grouping"
 import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
@@ -40,7 +40,7 @@ export function DevCardsBoardView({ cards, projectOptions }: Props) {
   const [now] = useState(() => new Date())
   const [period, setPeriod] = useState<BoardPeriod>("30")
   const [filterOpen, setFilterOpen] = useState(false)
-  const facets = useMemo(() => [devCardProjectFacet(cards), DEV_CARD_TYPE_FACET], [cards])
+  const facets = useMemo(() => [projectFacet(cards), DEV_CARD_TYPE_FACET], [cards])
   const {
     search,
     setSearch,

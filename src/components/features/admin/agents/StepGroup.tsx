@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils"
 
 import { TASK_DISPLAYS } from "./RunProgressList"
 import { toolStepIcon } from "./tool-icons"
-import { TRACE_TARGET, TraceEntry, type TraceTone } from "./TraceEntry"
+import { TRACE_TARGET, TRACE_WRAP, TraceEntry, type TraceTone } from "./TraceEntry"
 import type { useRecordLabels } from "./use-record-labels"
 
 /** Noms des fiches citées par le fil, lus une fois pour tous ses groupes. */
@@ -137,9 +137,8 @@ const groupDisplayOf = (steps: readonly Step[]): { icon: IconComponent; tone?: T
   return { icon: icon ?? Search }
 }
 
-// Le compte des échecs ferme le résumé : il passe à la ligne au lieu de se tronquer, glyphes calés sur la première
-const SUMMARY_WRAP =
-  "items-start *:data-[slot=trace-line]:items-start **:data-[slot=trace-icon]:mt-0.5 **:data-[slot=trace-title]:whitespace-normal"
+// Le compte des échecs ferme le résumé : il ne se tronque pas
+const SUMMARY_WRAP = cn(TRACE_WRAP, "*:data-[slot=trace-line]:items-start")
 
 /** Étapes d'un bloc : les finies repliées sous leur résumé dès la deuxième, les étapes en cours dessous. */
 export function StepGroup({ steps }: { steps: readonly Step[] }) {

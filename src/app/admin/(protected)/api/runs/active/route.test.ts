@@ -5,7 +5,7 @@ vi.mock("@/server/queries/active-runs", () => ({ findActiveRuns: vi.fn() }))
 
 import type { ActiveRun } from "@/lib/agent-jobs/active-runs"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { activeDevRun } from "@/testing/active-runs"
+import { activeAuditRun, activeDevRun } from "@/testing/active-runs"
 import { activeRunsResponseSchema } from "@/lib/schemas/active-runs"
 import { findActiveRuns } from "@/server/queries/active-runs"
 import { fail, ok } from "@/server/result"
@@ -37,14 +37,14 @@ describe("GET /admin/api/runs/active", () => {
   })
 
   it("renders the runs in a body the browser reads back as the same runs", async () => {
-    vi.mocked(findActiveRuns).mockResolvedValueOnce(ok([jobRun(), devRun()]))
+    vi.mocked(findActiveRuns).mockResolvedValueOnce(ok([jobRun(), devRun(), activeAuditRun()]))
 
     const response = await GET()
 
     expect(response.status).toBe(200)
     expect(activeRunsResponseSchema.parse(await response.json())).toEqual({
       ok: true,
-      runs: [jobRun(), devRun()],
+      runs: [jobRun(), devRun(), activeAuditRun()],
     })
   })
 

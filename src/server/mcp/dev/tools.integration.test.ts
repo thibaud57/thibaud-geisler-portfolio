@@ -18,6 +18,7 @@ import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
 import {
   prisma,
   resetDatabase,
+  seedDevAudit,
   seedDevCard,
   seedDevCardRun,
   seedDevProject,
@@ -366,6 +367,20 @@ describe("dev-card", () => {
     )
 
     expect(textOf(refused)).toContain("This project has 1 card")
+    expect(await prisma.devProject.count()).toBe(1)
+  })
+
+  it("refuses to delete a project that has audits, with their count", async () => {
+    const projectId = await seedDevProject()
+    await seedDevAudit({ projectId })
+    await seedDevAudit({ projectId })
+
+    const refused = await call(
+      "dev_delete",
+      deleteArgs("dev-project", projectId, "Agent de veille"),
+    )
+
+    expect(textOf(refused)).toContain("This project has 2 audits")
     expect(await prisma.devProject.count()).toBe(1)
   })
 })

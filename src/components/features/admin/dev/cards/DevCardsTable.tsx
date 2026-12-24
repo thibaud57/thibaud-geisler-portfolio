@@ -9,9 +9,9 @@ import {
   DEV_CARD_STATUS_FACET,
   DEV_CARD_TYPE_FACET,
   devCardColumns,
-  devCardProjectFacet,
 } from "@/components/features/admin/dev/cards/dev-card-columns"
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
+import { projectFacet } from "@/components/features/admin/dev/project-grouping"
 import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { DataTable } from "@/components/features/admin/table/DataTable"
 import type { DevCardRow } from "@/server/queries/dev-cards"
@@ -38,7 +38,7 @@ export function DevCardsTable({ cards, projectOptions }: Props) {
   }, [openEdit])
   const facets = useMemo(
     () => [
-      devCardProjectFacet(cards),
+      projectFacet(cards),
       DEV_CARD_TYPE_FACET,
       DEV_CARD_PRIORITY_FACET,
       DEV_CARD_STATUS_FACET,

@@ -109,6 +109,13 @@ export const progressOf = (tasks: readonly RunTask[]): RunProgress => ({
   total: tasks.length,
 })
 
+/** L'anneau d'un run en liste ou sur le board, `null` sans liste de tâches. */
+export function sessionProgressOf(tasks: readonly RunTask[] | null) {
+  if (tasks === null) return null
+  const progress = progressOf(tasks)
+  return { ...progress, label: `Tâches de la session : ${taskProgressLabel(progress)}` }
+}
+
 /** Heures d'un run : son premier passage en cours et sa fin, chacune `null` tant qu'elle manque. */
 export interface RunTimes {
   startedAt: string | null
@@ -142,7 +149,9 @@ export const msToNextStep = (elapsedMs: number): number => {
   return step - (elapsedMs % step)
 }
 
-const toRunScale = (elapsedMs: number): number => elapsedMs - (elapsedMs % stepOf(elapsedMs))
+/** La durée d'un run telle qu'elle s'affiche, « 1 h 42 ». */
+export const formatRunDuration = (elapsedMs: number): string =>
+  formatStepDuration(elapsedMs - (elapsedMs % stepOf(elapsedMs)))
 
 /** « depuis 1 h 42 » tant que le run avance, « en 1 h 42 » une fois fini, `null` sans départ. */
 export function runDurationOf({ startedAt, endedAt }: RunTimes, now: number): string | null {
@@ -151,7 +160,7 @@ export function runDurationOf({ startedAt, endedAt }: RunTimes, now: number): st
   // L'horloge du navigateur peut retarder sur celle d'agent-os
   const until = endedAt === null ? now : Date.parse(endedAt)
   const elapsed = Math.max(0, until - Date.parse(startedAt))
-  return `${endedAt === null ? "depuis" : "en"} ${formatStepDuration(toRunScale(elapsed))}`
+  return `${endedAt === null ? "depuis" : "en"} ${formatRunDuration(elapsed)}`
 }
 
 /** « 2 sur 5 · depuis 1 h 42 », le compte seul sans durée. */

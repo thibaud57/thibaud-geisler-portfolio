@@ -2,7 +2,7 @@ import type { RunStatus } from "@/generated/agent-os"
 import { zFailureReason } from "@/generated/agent-os/zod.gen"
 import { formatShortDateTime } from "@/lib/date-time"
 
-import { failureText, RUN_STATUS_LABELS } from "./run-display"
+import { failureText, RUN_STATUS_LABELS, standaloneFailureText } from "./run-display"
 
 describe("RUN_STATUS_LABELS", () => {
   it.each<[RunStatus, string]>([
@@ -60,5 +60,16 @@ describe("failureText", () => {
     const text = failureText(reason, null)
 
     expect(text).toBe("erreur de la session")
+  })
+})
+
+describe("standaloneFailureText", () => {
+  it.each([
+    ["scanner_failed", "Scanner d'audit en échec"],
+    [null, "Erreur de la session"],
+  ])("opens the reason %s with a capital when it stands alone", (reason, expected) => {
+    const text = standaloneFailureText(reason, null)
+
+    expect(text).toBe(expected)
   })
 })

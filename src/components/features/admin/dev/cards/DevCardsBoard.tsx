@@ -20,8 +20,7 @@ import {
   devBoardColumns,
   devCardRef,
 } from "@/lib/dev/dev-cards"
-import { progressOf } from "@/lib/dev/run-progress"
-import { taskProgressLabel } from "@/lib/missions/workstream-view"
+import { sessionProgressOf } from "@/lib/dev/run-progress"
 import { WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import { setDevCardStatusAction } from "@/server/actions/dev-cards"
 import type { DevCardRow } from "@/server/queries/dev-cards"
@@ -34,12 +33,6 @@ function cardFacts(card: DevCardRow, showProject: boolean): string[] {
 
 // Comme le glyphe du journal : rien pour un run terminé.
 const shownRunStatus = (card: DevCardRow) => glyphStatus(devCardRunStatus(card))
-
-function sessionProgress({ tasks }: DevCardRow) {
-  if (tasks === null) return null
-  const progress = progressOf(tasks)
-  return { ...progress, label: `Tâches de la session : ${taskProgressLabel(progress)}` }
-}
 
 interface Props {
   // À mémoïser par l'appelant : le board se réaligne sur chaque nouveau tableau.
@@ -76,7 +69,7 @@ export function DevCardsBoard({ cards, onOpen, showProject, fillHeight }: Props)
       columns={columns}
       renderCard={(card) => {
         const runStatus = shownRunStatus(card)
-        const progress = sessionProgress(card)
+        const progress = sessionProgressOf(card.tasks)
         return (
           <BoardCardContent
             title={card.title}
@@ -102,7 +95,7 @@ export function DevCardsBoard({ cards, onOpen, showProject, fillHeight }: Props)
       // Le nom accessible de la carte reprend ce qu'elle montre.
       cardLabel={(card) => {
         const runStatus = shownRunStatus(card)
-        const progress = sessionProgress(card)
+        const progress = sessionProgressOf(card.tasks)
         return [
           card.title,
           WORKSTREAM_PRIORITY_LABELS[card.priority],
