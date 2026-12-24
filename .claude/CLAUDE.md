@@ -15,8 +15,8 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 | [VERSIONS.md](../docs/VERSIONS.md) | Versions exactes, compatibilité | Dépendances, breaking changes, setup |
 | [DESIGN.md](../docs/DESIGN.md) | Design system : fondations, librairies UI, composants | Choisir un token ou un composant |
 | [PRODUCTION.md](../docs/PRODUCTION.md) | Release, déploiement, monitoring | Déployer, déboguer, gérer incidents |
-| [registre-traitements.md](../docs/registre-traitements.md) | Registre RGPD des traitements de données (art. 30) | Conformité données personnelles, document interne |
-| [aipd-prospection.md](../docs/aipd-prospection.md) | Analyse d'impact (AIPD) du profilage par agents en prospection | Risques, mesures et conditions de révision du score de qualification, document interne |
+| `docs/registre-traitements.md` | Registre RGPD des traitements de données (art. 30), hors dépôt (ignoré par git) | Conformité données personnelles, document interne |
+| `docs/aipd-prospection.md` | Analyse d'impact (AIPD) du profilage par agents en prospection, hors dépôt (ignoré par git) | Risques, mesures et conditions de révision du score de qualification, document interne |
 | [CHANGELOG.md](../CHANGELOG.md) | Historique des versions, tenu par release-please | Savoir ce que contient une version déployée |
 | [adrs/](../docs/adrs/) | Architecture Decision Records | Justification des décisions actées |
 | [knowledges/](../docs/knowledges/) | Fiches techniques par techno | Références détaillées par librairie |
