@@ -131,6 +131,26 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Finances (envoyé le 2026-12-24)** : maquette seule, validée par le propriétaire avant les specs `finances/02` à `06`.
+  - **Maquette** : Trésorerie, Prévisionnel, Budget et Investissement refaits au cadre de Facturation, Dettes ajouté ; un formulaire
+    et une vue détail communs ; icône `banknote` ; détail dans son `github.md`.
+  - **Contrôle** : largeur de chaque colonne mesurée sur son en-tête et son contenu, tables à 1184 px sans défilement à 1440 px,
+    en-têtes sur deux lignes au plus ; formulaires d'ajout et de modification identiques ; vignette de première colonne mesurée
+    identique à Entreprises et Leads ; aucune erreur de page sur les 22 écrans.
+  - **Écart tranché par le propriétaire** : la vue complète « Tout » de Budget est la première du sous-menu et la vue d'arrivée.
+  - **Ajout du 2026-12-24**, décidé par le propriétaire sur rendu des deux options : le formulaire d'un relevé porte « Versé depuis le dernier relevé », pré-rempli et modifiable ; contrôlé dans ses trois ouvertures (en-tête, vue détail, modification).
+  - **Système** : non touché, `banknote` y manque encore.
+
+- **Achats pro (envoyé le 2026-12-24)** : maquette seule, validée par le propriétaire avant la spec
+  `domaine-freelance-comptabilite/07`.
+  - **Maquette** : `isAchats` et `dlgAchatForm`, au cadre et au vocabulaire du code de Facturation et de Déclarations ;
+    déductible des déclarations de TVA lu dans les achats, badges liés dans les deux sens ; icône `shopping-cart` ;
+    détail dans son `github.md`.
+  - **Contrôle** : titres, tuiles, lignes, badges, champs et modales mesurés identiques à Facturation ; liste sans
+    défilement à 1440 px ; clair, sombre et 390 px ; seules erreurs de page, `React is not defined` et
+    `DCLogic is not defined`, déjà présentes avant ; fichiers distants vérifiés identiques à la copie locale avant l'envoi.
+  - **Système** : non touché, `shopping-cart` y manque encore.
+
 - **Facturation livrée, Déclarations alignées (envoyé le 2026-12-23)** : système et maquette, à la demande du
   propriétaire, avec le code de `domaine-freelance-comptabilite/02` et le spec 04 corrigé.
   - **Système** : ton `warning` d'`Alert`, chaque ton portant son glyphe ; `sections`, `footer` et `rowAriaLabel` de

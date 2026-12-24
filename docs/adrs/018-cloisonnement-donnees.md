@@ -10,7 +10,7 @@ technologies: ["PostgreSQL", "Prisma", "pgvector", "Dokploy"]
 
 # 🎯 Contexte
 
-Une base PostgreSQL `portfolio` existe déjà, provisionnée comme Dokploy Database, et porte les modèles du site public. L'espace admin y ajoute quatre domaines : authentification, freelance (CRM et comptabilité), suivi de développement, et un RAG sur documents personnels comprenant des documents administratifs et contractuels.
+Une base PostgreSQL `portfolio` existe déjà, provisionnée comme Dokploy Database, et porte les modèles du site public. L'espace admin y ajoute cinq domaines : authentification, freelance (CRM et comptabilité), finances, suivi de développement, et un RAG sur documents personnels comprenant des documents administratifs et contractuels.
 
 Les profils de sensibilité sont radicalement différents. Le chatbot public est ouvert et non authentifié, donc exposé à l'injection de prompt. Les documents personnels sont la donnée la plus sensible de l'écosystème.
 
@@ -79,6 +79,7 @@ Base "portfolio"                  Dokploy Database existante, nom conservé
 ├── schema public       Project, Tag, LegalEntity…
 ├── schema auth         user, session, account, verification, apikey
 ├── schema freelance    Company, Lead, Contact, Facture, PostLinkedIn…
+├── schema finances     dépenses, prêts, placements, comptes, prévisionnel
 ├── schema dev          Run, Finding, Repo            propriété d'agent-os
 └── schema rag_public   documents, chunks, embeddings  propriété de portfolio-chatbot
 
@@ -90,7 +91,9 @@ Base "documents-prives"           nouvelle, credentials distincts
 
 **Le nom `portfolio` n'est pas renommé.** Il n'apparaît que dans les chaînes de connexion, renommer imposerait une interruption de service pour un gain purement cosmétique.
 
-**Un seul propriétaire par schema.** Les services qui calculent et retournent ne persistent rien dans un schema qu'ils ne possèdent pas. Le portfolio est propriétaire de `public`, `auth` et `freelance` ; `agent-os` de `dev` ; `portfolio-chatbot` de `rag_public` ; `rag-documents` de sa base entière.
+**Un seul propriétaire par schema.** Les services qui calculent et retournent ne persistent rien dans un schema qu'ils ne possèdent pas. Le portfolio est propriétaire de `public`, `auth`, `freelance` et `finances` ; `agent-os` de `dev` ; `portfolio-chatbot` de `rag_public` ; `rag-documents` de sa base entière.
+
+**`finances` à part de `freelance`.** Il porte l'argent personnel et la trésorerie d'ensemble ; factures, déclarations et achats pro, qui relèvent de l'entreprise, restent dans `freelance`. Les deux ont le même propriétaire, les jointures entre eux sont permises. Le document d'un prêt et le rapport d'un placement sont des fichiers de l'app, rattachés à leur fiche et stockés avec les autres fichiers privés : la base `documents-prives` ne reçoit que les documents personnels sans fiche dans l'app.
 
 ---
 
