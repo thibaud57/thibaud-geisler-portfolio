@@ -8,11 +8,13 @@ import type { DeleteResult } from "@/lib/admin/delete-outcome"
 import { assertNever } from "@/lib/assert-never"
 import type { DeclarationClearKind } from "@/lib/comptabilite/declaration-views"
 
-// Une période déduite reste dans la liste : seul change ce qu'elle perd.
-function keptPeriodConfirmation(periodLabel: string, erased: string) {
+const PURCHASES_RELEASED = " Les achats liés repassent « à récupérer »."
+
+// Une période déduite reste dans la liste : seul change ce qu'elle perd et ce qu'elle libère.
+function keptPeriodConfirmation(periodLabel: string, erased: string, released = "") {
   return {
     title: `Effacer la déclaration « ${periodLabel} » ?`,
-    description: `${erased} sont effacés. La période reste : elle vient des factures encaissées et repasse simplement « à déclarer ».`,
+    description: `${erased} sont effacés.${released} La période reste : elle vient des factures encaissées et repasse simplement « à déclarer ».`,
     confirmLabel: "Effacer",
     pendingLabel: "Effacement...",
   }
@@ -23,13 +25,16 @@ function confirmationOf(kind: DeclarationClearKind, periodLabel: string) {
     case "derived":
       return keptPeriodConfirmation(periodLabel, "Dates, notes et justificatif")
     case "derived_vat":
-      return keptPeriodConfirmation(periodLabel, "TVA déductible, dates, notes et justificatif")
+      return keptPeriodConfirmation(
+        periodLabel,
+        "Autre TVA déductible, dates, notes et justificatif",
+        PURCHASES_RELEASED,
+      )
     case "deposit":
       return { description: "L'acompte n'est plus imputé à la CA12 de son exercice." }
     case "stored":
       return {
-        description:
-          "Cette période ne vient pas de votre régime actuel : elle disparaît de la liste.",
+        description: `Cette période ne vient pas de votre régime actuel : elle disparaît de la liste.${PURCHASES_RELEASED}`,
       }
     case "empty_month":
       return {

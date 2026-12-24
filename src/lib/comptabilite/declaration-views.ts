@@ -1,4 +1,4 @@
-import { formatEuroCents, formatEuros } from "@/lib/currency"
+import { formatEuroCents, formatEuros, formatWholeEuros } from "@/lib/currency"
 import type { UrssafDeclarationId, VatDeclarationId } from "@/lib/ids"
 import { sum, sumOrNull } from "@/lib/sum"
 import { countOf } from "@/lib/text"
@@ -8,7 +8,12 @@ import type {
   DeclarationRecord,
 } from "@/server/queries/comptabilite"
 
-import { declarationRowStatus, vatPayableCents, type DeclarationRowStatus } from "./declarations"
+import {
+  declarationRowStatus,
+  deductibleVatCents,
+  vatPayableCents,
+  type DeclarationRowStatus,
+} from "./declarations"
 import { formatPeriodId, type PeriodKey } from "./period-ids"
 
 // Ce que les périodes des deux vues ont en commun.
@@ -129,17 +134,76 @@ export function vatGroupMeta(periods: readonly VatFigures[]): string {
   return `${countOf(periods.length, "déclaration")} · ${formatEuroCents(payableCents)} à reverser`
 }
 
+// Cellule vide (`null`) à 0, sauf déclarée à 0 quand les achats en donnent une aujourd'hui : l'écart se signale.
+export function selfAssessedFigure({
+  selfAssessedCents,
+  drift,
+}: Pick<AdminVatPeriod, "selfAssessedCents" | "drift">) {
+  const currentCents = drift?.currentSelfAssessedCents
+  if (selfAssessedCents === 0 && !currentCents) return null
+  return { declaredCents: selfAssessedCents, currentCents }
+}
+
+// Sans achat ni saisie, elle est absente ; à zéro, elle vaut 0. L'écart ne vient que des achats.
+export function deductibleFigure({
+  deductibleCents,
+  otherDeductibleCents,
+  drift,
+}: Pick<AdminVatPeriod, "deductibleCents" | "otherDeductibleCents" | "drift">) {
+  if (deductibleCents === null) return null
+  const currentCents = drift
+    ? deductibleVatCents(drift.currentPurchaseVatCents, otherDeductibleCents)
+    : undefined
+  return { declaredCents: deductibleCents, currentCents }
+}
+
+// La base reste tue quand les achats ne donnent plus l'autoliquidée déclarée.
+export function selfAssessedText({
+  selfAssessedCents,
+  selfAssessedBaseCents,
+}: Pick<AdminVatPeriod, "selfAssessedCents" | "selfAssessedBaseCents">): string {
+  const amount = formatWholeEuros(selfAssessedCents)
+  return selfAssessedBaseCents === 0
+    ? amount
+    : `${amount} (base ${formatWholeEuros(selfAssessedBaseCents)})`
+}
+
+// Le formulaire officiel sépare le matériel durable et le rattrapage du reste : la vue détail les nomme sous le total.
+export function deductibleParts({
+  deductibleCents,
+  equipmentCents,
+  lateCents,
+}: Pick<AdminVatPeriod, "deductibleCents" | "equipmentCents" | "lateCents">): string | null {
+  if (deductibleCents === null) return null
+  const total = formatWholeEuros(deductibleCents)
+  const parts = [
+    ...(equipmentCents > 0 ? [`${formatWholeEuros(equipmentCents)} de matériel`] : []),
+    ...(lateCents > 0 ? [`${formatWholeEuros(lateCents)} de rattrapage`] : []),
+  ]
+  return parts.length === 0 ? total : `${total} (dont ${parts.join(", ")})`
+}
+
 // Saisie en cours : virgule ou point comme au serveur, vide ou illisible vaut 0.
 export function typedPayableCents(
-  deductible: string,
+  otherDeductible: string,
   {
     collectedCents,
+    selfAssessedCents,
+    purchaseVatCents,
     depositsImputedCents,
-  }: Pick<AdminVatPeriod, "collectedCents" | "depositsImputedCents">,
+  }: Pick<
+    AdminVatPeriod,
+    "collectedCents" | "selfAssessedCents" | "purchaseVatCents" | "depositsImputedCents"
+  >,
 ): number {
-  const euros = Number(deductible.replace(",", "."))
-  const deductibleCents = Number.isNaN(euros) ? 0 : Math.round(euros * 100)
-  return vatPayableCents(collectedCents, deductibleCents, depositsImputedCents)
+  const euros = Number(otherDeductible.replace(",", "."))
+  const otherDeductibleCents = Number.isNaN(euros) ? 0 : Math.round(euros * 100)
+  return vatPayableCents({
+    collectedCents,
+    selfAssessedCents,
+    deductibleCents: deductibleVatCents(purchaseVatCents, otherDeductibleCents),
+    depositsImputedCents,
+  })
 }
 
 // Montants de l'infobulle d'écart, au format de la vue ; arrondis à l'identique, ils repassent au centime.

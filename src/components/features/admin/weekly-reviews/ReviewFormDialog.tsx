@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import { FormField } from "@/components/ui/form-field"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { dateOnlyToLocal, isoDayToDate, toIsoDate } from "@/lib/date-time"
+import { dateOnlyToLocal, localToDateOnly, toIsoDate } from "@/lib/date-time"
 import { NONE_LABEL, NONE_LABEL_FEMININE } from "@/lib/schemas/none-value"
 import { REVIEW_MOTIVATIONS, REVIEW_STATUSES } from "@/lib/schemas/weekly-review"
 import {
@@ -48,7 +48,7 @@ import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 const NOT_FRIDAY = { dayOfWeek: [0, 1, 2, 3, 4, 6] }
 
 function fridayLabel(day: Date): string {
-  return weekLabel(isoDayToDate(toIsoDate(day)))
+  return weekLabel(localToDateOnly(day))
 }
 
 type CounterValues = Record<keyof ReviewCounts, string>

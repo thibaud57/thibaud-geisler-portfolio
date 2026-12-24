@@ -440,7 +440,7 @@
       "session12Months": "Durée de la session, plus 12 mois (cookie de consentement)",
       "recipientTerms": "Selon les conditions du destinataire",
       "backups30Days": "Une donnée supprimée de la base subsiste jusqu'à 30 jours dans les sauvegardes quotidiennes",
-      "missionDocuments": "Pièces et comptes rendus qui justifient une facture : 10 ans à compter du 31 décembre de l'année de la pièce. Autres pièces contractuelles : durée du contrat, plus 5 ans"
+      "missionDocuments": "Factures, pièces et comptes rendus qui les justifient : 10 ans à compter du 31 décembre de l'année de la pièce. Autres pièces contractuelles : durée du contrat, plus 5 ans"
     },
     "legalBasis": {
       "CONSENT": "Consentement (RGPD art. 6-1-a)",
@@ -476,7 +476,7 @@
       "TECHNICAL_LOGS": "Logs techniques",
       "COOKIE_DATA": "Données de cookies",
       "PROFESSIONAL_INFO": "Informations professionnelles (poste, entreprise, notes d'échanges)",
-      "MISSION_DOCUMENTS": "Documents de mission (pièces contractuelles, justificatifs d'activité)"
+      "MISSION_DOCUMENTS": "Documents de mission et de comptabilité (pièces contractuelles, justificatifs d'activité, factures)"
     }
   }
 }

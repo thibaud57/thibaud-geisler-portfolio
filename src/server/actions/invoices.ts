@@ -8,6 +8,7 @@ import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { invoiceIdSchema, type InvoiceId } from "@/lib/ids"
+import { PAID_IN_FUTURE_MESSAGE } from "@/lib/schemas/fields"
 import {
   invoiceCreateSchema,
   invoiceUpdateSchema,
@@ -94,10 +95,7 @@ function mapDomainError(
     case "paid_before_issue":
       return onField("paidOn", PAID_BEFORE_ISSUE_MESSAGE)
     case "paid_in_future":
-      return onField(
-        "paidOn",
-        "Le paiement ne peut pas être futur : saisissez sa date réelle ou videz le champ",
-      )
+      return onField("paidOn", PAID_IN_FUTURE_MESSAGE)
     case "stale":
       return failure(values, {}, "record_stale")
     case "file_empty":

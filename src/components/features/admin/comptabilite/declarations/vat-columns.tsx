@@ -6,10 +6,18 @@ import {
   VAT_PERIOD_WIDTH,
 } from "@/components/features/admin/comptabilite/declarations/declaration-table-widths"
 import { DriftAmount } from "@/components/features/admin/comptabilite/declarations/DriftAmount"
+import { LinkedPurchases } from "@/components/features/admin/comptabilite/LinkedPurchases"
 import type { Column } from "@/components/features/admin/table/DataTable"
 import { AMOUNT_COLUMN, enumFacet } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { isDeposit, vatDrift, vatYear, type VatRow } from "@/lib/comptabilite/declaration-views"
+import {
+  deductibleFigure,
+  isDeposit,
+  selfAssessedFigure,
+  vatDrift,
+  vatYear,
+  type VatRow,
+} from "@/lib/comptabilite/declaration-views"
 import {
   DECLARATION_FIELD_LABELS as LABELS,
   VAT_DECLARATION_KIND_LABELS,
@@ -23,12 +31,14 @@ import type { AdminVatPeriod } from "@/server/queries/comptabilite"
 // La table écrit au centime, la vue détail à l'euro.
 type Format = (cents: number) => string
 
-function frozenFigure(declaredCents: number, currentCents: number | undefined, format: Format) {
-  return (
-    <DriftAmount drift={vatDrift(declaredCents, currentCents, format)}>
-      {format(declaredCents)}
-    </DriftAmount>
-  )
+// `text` : ce que la vue écrit à la place du seul montant.
+function frozenFigure(
+  declaredCents: number,
+  currentCents: number | undefined,
+  format: Format,
+  text: ReactNode = format(declaredCents),
+) {
+  return <DriftAmount drift={vatDrift(declaredCents, currentCents, format)}>{text}</DriftAmount>
 }
 
 export const vatBase = ({ baseCents, drift }: AdminVatPeriod, format: Format) =>
@@ -37,9 +47,15 @@ export const vatBase = ({ baseCents, drift }: AdminVatPeriod, format: Format) =>
 export const vatCollected = ({ collectedCents, drift }: AdminVatPeriod, format: Format) =>
   frozenFigure(collectedCents, drift?.currentCollectedCents, format)
 
-// Non saisie, elle est absente ; saisie à zéro, elle vaut 0.
-export const vatDeductible = ({ deductibleCents }: AdminVatPeriod, format: Format) =>
-  deductibleCents === null ? null : format(deductibleCents)
+export function vatSelfAssessed(period: AdminVatPeriod, format: Format, text?: ReactNode) {
+  const figure = selfAssessedFigure(period)
+  return figure && frozenFigure(figure.declaredCents, figure.currentCents, format, text)
+}
+
+export function vatDeductible(period: AdminVatPeriod, format: Format, text?: ReactNode) {
+  const figure = deductibleFigure(period)
+  return figure && frozenFigure(figure.declaredCents, figure.currentCents, format, text)
+}
 
 export const vatDepositsImputed = ({ depositsImputedCents }: AdminVatPeriod, format: Format) =>
   depositsImputedCents === 0 ? null : format(depositsImputedCents)
@@ -83,6 +99,9 @@ export function vatColumns(): Column<VatRow>[] {
       ),
     },
     amounts: (column) => [
+      column("purchases", {
+        cell: (row) => <LinkedPurchases purchases={row.purchases} max={1} />,
+      }),
       column(
         "base",
         returnOnly((row) => row.baseCents, vatBase),
@@ -90,6 +109,10 @@ export function vatColumns(): Column<VatRow>[] {
       column(
         "collected",
         returnOnly((row) => row.collectedCents, vatCollected),
+      ),
+      column(
+        "selfAssessed",
+        returnOnly((row) => row.selfAssessedCents, vatSelfAssessed),
       ),
       column(
         "deductible",

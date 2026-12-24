@@ -85,7 +85,7 @@ await play(
       const { tools } = await state.client.listTools()
       const deletable = tools.find((tool) => tool.name === "comptabilite_delete")?.inputSchema?.properties?.entity?.enum ?? []
       report.check(
-        tools.length === 7 && deletable.join(",") === "invoice,urssaf-declaration,vat-declaration",
+        tools.length === 7 && deletable.join(",") === "invoice,purchase,urssaf-declaration,vat-declaration",
         "le domaine sert sept outils, un taux ne se supprime pas",
         `${tools.length} outils, ${deletable.join(",")}`,
       )

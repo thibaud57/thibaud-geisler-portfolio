@@ -18,7 +18,7 @@ import {
   INVOICE_UNIT_LABELS,
   invoiceDueOn,
 } from "@/lib/comptabilite/invoices"
-import { formatDateOnly, isoDayToDate, localToday, toIsoDate } from "@/lib/date-time"
+import { formatDateOnly, localToDateOnly, localToday } from "@/lib/date-time"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { keysOf } from "@/lib/keys-of"
 import type { InvoiceFormState } from "@/server/actions/invoices.types"
@@ -42,7 +42,7 @@ const FILE_ACCEPT = acceptAttribute(INVOICE_FILE_EXTENSIONS)
 const FILE_HINT = acceptedFilesHint(INVOICE_FILE_EXTENSIONS, MAX_FILE_BYTES)
 
 const dueHelp = (issuedOn: Date): string =>
-  `Échéance le ${formatDateOnly(invoiceDueOn(isoDayToDate(toIsoDate(issuedOn))))}`
+  `Échéance le ${formatDateOnly(invoiceDueOn(localToDateOnly(issuedOn)))}`
 
 export function InvoiceFields({
   idPrefix,

@@ -16,7 +16,10 @@ export type VatPeriod = z.infer<typeof vatPeriodSchema>
 export const vatDeclarationInputSchema = z
   .object({
     ...declarationTrackingFields,
-    deductibleCents: optionalEuroCentsField("La TVA déductible est un montant en euros", 0),
+    otherDeductibleCents: optionalEuroCentsField(
+      "L'autre TVA déductible est un montant en euros",
+      0,
+    ),
     depositCents: optionalEuroCentsField("L'acompte est un montant positif en euros"),
   })
   .superRefine(refineDebit)

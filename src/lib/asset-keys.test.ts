@@ -12,6 +12,7 @@ import {
   isOverwritableAssetKey,
   isProjectAssetKey,
   projectAssetFolder,
+  purchaseFileKey,
   storedFolderOf,
 } from "./asset-keys"
 
@@ -68,6 +69,17 @@ describe("declaration keys", () => {
     expect(isGuardedAssetKey(key)).toBe(true)
     expect(validateAssetPath(key.split("/")).ok).toBe(true)
     expect(storedFolderOf(key)).toMatchObject({ domain: "Comptabilité", label: "Déclarations" })
+  })
+})
+
+describe("purchase keys", () => {
+  it("guards purchase keys, keeps them valid asset paths and files them in their folder", () => {
+    const key = purchaseFileKey("0192f3a0-eeee-7000-8000-000000000006", "pdf")
+
+    expect(key).toBe("freelance/comptabilite/achats/0192f3a0-eeee-7000-8000-000000000006.pdf")
+    expect(isGuardedAssetKey(key)).toBe(true)
+    expect(validateAssetPath(key.split("/")).ok).toBe(true)
+    expect(storedFolderOf(key)).toMatchObject({ domain: "Comptabilité", label: "Achats" })
   })
 })
 
