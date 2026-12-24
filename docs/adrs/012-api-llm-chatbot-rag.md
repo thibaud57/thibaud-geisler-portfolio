@@ -91,7 +91,7 @@ Les arguments comparatifs ci-dessus restent valables sur la qualité et le coût
 ## Négatives
 
 - Rate limiting obligatoire côté service chatbot (par IP, quotas journaliers), cf. [ADR-014](014-rate-limiting-chatbot.md)
-- **Conformité RGPD à traiter avec OpenRouter**, qui devient le sous-traitant direct du chatbot ([ADR-016](016-acces-llm.md)), quel que soit le modèle retenu. Un contrat de sous-traitance signé et opposable y est réservé aux clients enterprise : arbitrage à documenter dans le [registre des traitements](../registre-traitements.md)
+- **Conformité RGPD à traiter avec OpenRouter**, qui devient le sous-traitant direct du chatbot ([ADR-016](016-acces-llm.md)), quel que soit le modèle retenu. Un contrat de sous-traitance signé et opposable y est réservé aux clients enterprise : arbitrage à documenter dans le registre des traitements
 
 ---
 
