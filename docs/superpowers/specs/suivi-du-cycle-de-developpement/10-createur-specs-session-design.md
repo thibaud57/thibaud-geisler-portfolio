@@ -157,6 +157,15 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 - **Carte d'une spec supprimée** : la spec quitte « Résultat », elle reste dans la pull request
 - **Projet déplacé vers un autre dépôt** : la session garde ses liens
 
+## Points à trancher avant l'implémentation
+
+Nés du fil commun (`agents-internes/10`), à poser au propriétaire avant la première tâche :
+
+- **`DevSpecTurn.resumes`** : l'événement `message` d'`agent-os` porte déjà le texte envoyé, rien ne lirait plus ce champ. Le retirer du modèle ?
+- **Trombone d'une session** : la saisie commune en a un, `requestFollowUp` ne transporte aucune pièce. Transmettre les pièces ou masquer le trombone ?
+- **Saisie d'une session en échec ou arrêtée** : `runPromptModeOf` la ferme, la spec la garde ouverte. Quelle variante du mode pour une session ?
+- **Images de l'échange** : la spec retire chacune à la réponse qui la suit, une première version les gardait toutes. Laquelle retenir ?
+
 ## Architectural decisions
 
 ### Décision : quand poser les cartes

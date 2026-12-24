@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "audits-depots"
 goal: "Lancer un audit sur un projet, suivre son run, garder ses constats dans l'app et transformer en carte ceux que le propriétaire retient."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -72,13 +72,13 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 - **Carte d'un constat** : type Audit, origine Audit, titre du constat, gravité reportée (Critique et Haute : Haute), notes avec le détail, le chemin et la ligne, sans la borne des notes saisies à la main (un détail d'audit est bien plus long), titre ramené à une ligne. Une seule carte par constat, sous verrou
 - **Écrans** :
   - **Audits** et **Constats** : deux sous-entrées, listes groupées par projet (`sections`), quatre indicateurs de la maquette au-dessus
-  - **Audits** : Audit (« Audit du 22 déc. 2026 », heure et durée dessous), État, Constats (compte, puis la gravité la plus haute), Actions (supprimer). Aucune colonne Type : il n'y en a qu'un
-  - **Constats** : Constat (titre, chemin dessous), Catégorie, Audit, Gravité, État, Carte, Actions. Facettes Gravité, État, Catégorie
+  - **Audits** : Audit (« Audit du dépôt », date, heure et durée dessous), État, Constats (compte, puis la gravité la plus haute), Actions (supprimer). Aucune colonne Type : il n'y en a qu'un
+  - **Constats** : Constat (titre, chemin dessous), Catégorie, Audit, Gravité, État, Carte, Actions. Facettes Gravité, État, Catégorie, sans la facette Projet de la maquette (décision du propriétaire du 2026-12-24)
   - **Page d'un audit** : fil d'Ariane, en-tête `RecordPageHeader` (badge du run qui ouvre le fil, projet en sous-titre), constats au centre, « Avancement » et « Résultat » à droite. « Avancement » montre les tâches de la session, celles du fil, pas des étapes inventées : celles de la lecture des runs tant que le run est ouvert, puis la liste que le run garde chez `agent-os`. Run purgé : section absente
 - **Fil d'un audit** : le fil commun (`agents-internes/10`), ouvert par `useDevRunThread` : étapes d'outils en `StepGroup`, avancement en `RunProgressStrip`, textes d'état passés par `statusTexts`
 - **Lancer** : une modale, un champ Projet (projets non archivés qui ont un dépôt). Un dépôt archivé sur GitHub est refusé par `agent-os`, message traduit. Un audit à la fois par projet, contrôlé par l'app sous verrou : `agent-os` ne garde que les branches. L'état enregistré pouvant dater, le dernier audit non soldé est relu chez `agent-os` avant de refuser
 - **Actions d'un audit** : pendant le run, « Arrêter le run » ; sinon « Relancer », qui en lance un nouveau dans tous les cas : `agent-os` ne reprend pas un audit, sa copie du dépôt est déjà supprimée. Les textes du fil et de l'arrêt le disent : jamais « abandonnez ». Un échec quitte le panneau des runs dès qu'un audit plus récent existe sur le projet ou à sa suppression. Suppression refusée pendant le run, sinon l'audit part avec ses constats, les cartes restent. Son run reste 30 jours chez `agent-os` : l'app retient qu'il est écarté (`DevIgnoredRun`), sans quoi la lecture suivante recréerait l'audit
-- **Modifier un constat** : état et gravité seulement, le reste vient de l'audit
+- **Modifier un constat** : état et gravité seulement, le reste vient de l'audit. L'état se choisit entre Ouvert, Corrigé et Accepté ; un constat qui a une carte tire son état d'elle, le champ passe en lecture seule
 - **Suppression d'un projet** : refusée avec des audits, « Ce projet a des audits : archivez-le. »
 
 ## Acceptance criteria
