@@ -4,7 +4,7 @@
 
 **Goal:** lancer depuis l'admin une session de rédaction sur un projet (document, découpage d'une feature, spec rapide), avec sa consigne et ses sources, depuis l'écran « Specs & docs » ou depuis une carte sans spec.
 
-**Architecture:** `DevSpecSession` à côté des audits, dans la même lecture groupée des runs ; règles pures (titre, consigne composée) ; un seul formulaire, ouvert vide ou rempli par une carte ; dépôt de pièces de l'assistant réemployé.
+**Architecture:** `DevSpecSession` à côté des audits, dans la même lecture groupée des runs ; règles pures (titre, consigne composée) ; un seul formulaire, ouvert vide ou rempli par une carte ; dépôt de pièces des saisies (`usePromptAttachments`) réemployé.
 
 **Tech Stack:** Next.js 16, Prisma 7, client `agent-os` généré du contrat OpenAPI, Zod 4, Vitest.
 
@@ -32,7 +32,7 @@
 - **Deux réponses de features dans le désordre** (projet changé vite) : seule la dernière demandée s'affiche → contrôle joué (Task 4).
 - **Pièce encore en envoi au clic** : le lancement attend ou reste désactivé, jamais une session sans sa pièce → contrôle joué (Task 4).
 - **Titre de spec rapide ou nom de nouvelle feature sans lettre latine** : slug vide refusé sous le champ → test (Task 1).
-- **Assistant après le déplacement du dépôt de pièces** : inchangé → tests existants et contrôle joué (Task 4).
+- **Saisies après l'extraction de la ligne d'une pièce** (assistant, fils de run) : inchangées → tests existants et contrôle joué (Task 4).
 
 ---
 
@@ -91,19 +91,18 @@
 ### Task 4 : écran, formulaire et carte
 
 **Files:**
-- Modify: `src/config/admin-nav-items.ts`, `admin-nav-items.test.ts`, `src/lib/admin/page-title.test.ts`, `src/components/features/admin/form/FileDropZone.tsx`, `src/components/features/admin/assistant/AssistantThread.tsx`, `src/components/features/admin/agents/ChatPrompt.tsx`, `src/lib/assistant/attachments.ts`, `attachments.test.ts`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `.claude/skills/verify/scripts/_agent-os.mjs`
-- Move: `src/components/features/admin/assistant/use-prompt-attachments.ts` et son test vers `src/hooks/use-attachments.ts`
+- Modify: `src/config/admin-nav-items.ts`, `admin-nav-items.test.ts`, `src/lib/admin/page-title.test.ts`, `src/components/features/admin/form/FileDropZone.tsx`, `src/components/features/admin/agents/ChatPrompt.tsx`, `src/lib/assistant/attachments.ts`, `attachments.test.ts`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx`, `dev-card-detail.tsx`, `use-dev-card-detail.tsx`, `.claude/skills/verify/scripts/_agent-os.mjs`
 - Create: `src/components/features/admin/agents/PromptAttachmentItem.tsx`, `src/app/admin/(protected)/dev/specs/page.tsx`, `loading.tsx`, `src/components/features/admin/dev/specs/SpecSessionsTable.tsx`, `spec-session-table-widths.ts`, `SpecSessionIndicators.tsx`, `NewSpecSessionDialog.tsx`, `SourcesField.tsx`
 
 **Interfaces:**
-- Consumes : `FormDialog`, `useFormActionSubmit`, `useSaveFeedback`, `createIdempotencyKeys`.
+- Consumes : `usePromptAttachments` (`src/hooks/use-prompt-attachments.ts`), `FormDialog`, `useFormActionSubmit`, `useSaveFeedback`, `createIdempotencyKeys`.
 - Produces :
   - `PromptAttachmentItem({ item, onRemove })`, extrait de `ChatPrompt` et employé par lui et par `SourcesField` ;
   - `FileDropZone` accepte `multiple: true` avec `onSelectMany: (files: readonly File[]) => void`, l'usage à un fichier inchangé ;
   - `NewSpecSessionDialog({ projectOptions, preset, open, onOpenChange }: { projectOptions: readonly SingleSelectOption[]; preset: { kind: "quick_spec"; projectId: DevProjectId; title: string; notes: string | null; cardId: DevCardId } | null; … })` ;
   - `SourcesField({ attachments, onAttach, onRemove, urls, onUrlsChange })`.
 
-- [ ] **Step 1 : dépôt commun** : déplacement, `multiple`, extraction de `PromptAttachmentItem` et refus de nombre sans « par message » (« 5 pièces au plus », tests ajustés). Run: `just vitest src/hooks src/lib/assistant src/components/features/admin`. Expected: PASS, avant et après.
+- [ ] **Step 1 : dépôt commun** : `multiple`, extraction de `PromptAttachmentItem` et refus de nombre sans « par message » (« 5 pièces au plus », tests ajustés). Run: `just vitest src/hooks src/lib/assistant src/components/features/admin`. Expected: PASS, avant et après.
 - [ ] **Step 2 : menu et liste** : colonnes Session (`TitleCell`, `GlyphTile` du type, feature en sous-titre sauf pour un découpage), Type, Mise à jour, État ; largeurs de départ (256, 128, 120, 120) ; trois indicateurs ; clic qui ouvre le fil (`useDevRunThread`, 05 : origine « Lancé depuis Specs & docs · <projet> », `SESSION_STATUS_TEXTS`, `SESSION_STOP_TEXTS`, repris par le panneau et la carte). Run: `just vitest src/config/admin-nav-items.test.ts src/lib/admin/page-title.test.ts`. Expected: PASS.
 - [ ] **Step 3 : formulaire** : modale par `FormDialog`, envoi par `useFormActionSubmit`, retour par `useSaveFeedback` ; clé de `createIdempotencyKeys` posée dans le `formData`, oubliée au succès ; projet et feature par `SingleSelectCombobox` (dépôt en second texte), session et document par `SelectField` ; champs selon le type, ordre et textes d'aide de la maquette ; compteur « 1240 / 1500 » sous la consigne, adresses comprises ; « Lancer la session » désactivé pendant un envoi ; toast « Session lancée » avec la description commune des jobs.
 - [ ] **Step 4 : carte** : « Rédiger la spec » (`FilePenLine`) dans le pied de la fiche ; pendant la session, ligne « Run » de la carte à l'état de la session, qui ouvre son fil ; `useDevCardRun` reçoit en second argument les options de projet de `useDevCardDetail`, réduites à celles qui ont un dépôt, pour monter `NewSpecSessionDialog`.

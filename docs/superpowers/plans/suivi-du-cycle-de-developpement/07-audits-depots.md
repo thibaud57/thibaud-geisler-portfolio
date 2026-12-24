@@ -114,7 +114,7 @@
 - Modify: `src/server/queries/dev-audits.ts`, `.claude/skills/verify/scripts/_agent-os.mjs`
 
 **Interfaces:**
-- Consumes : Tasks 3 et 4 ; `AdminBreadcrumb`, `RecordPageHeader`, `CardTable`, `RunProgressList` (05), `useDevRunThread` (05, dont le fil porte le texte en direct et « Le run travaille… »), `syncDevRuns` (`tasks`, 05), `runTasksOf` (05), `getRunIfKept`, `StopRunDialog`.
+- Consumes : Tasks 3 et 4 ; `AdminBreadcrumb`, `RecordPageHeader`, `CardTable`, `RunProgressList` (05), `useDevRunThread` (05, dont le fil, commun, porte le texte en direct, les étapes en `StepGroup`, l'avancement en `RunProgressStrip` et « Le run travaille… »), `syncDevRuns` (`tasks`, 05), `runTasksOf` (05), `getRunIfKept`, `StopRunDialog`.
 
 - [ ] **Step 1 : page** : fil d'Ariane « Audits > Audit du <jour> · <projet> » ; badge du run qui ouvre le fil (`name` « Audit · <projet> », origine « Lancé depuis l'audit du <jour> · <projet> », `stopTexts` et `statusTexts` de l'audit) ; constats, « Avancement » et « Résultat » ; « Avancement » : `tasks` de `syncDevRuns` pour un run ouvert, sinon `runTasksOf` du run relu par `getRunIfKept`, section absente quand le run est purgé ; actions de la spec ; états vides selon l'état du run.
 - [ ] **Step 2 : vérifier** : Run: `just typecheck`. Expected: aucune erreur ; le faux `agent-os` gagne le run d'audit et la liste de ses constats, en échec réglable ; contre lui : lancement, avancement, audit sans constat, constats à la fin, constat avec balises HTML affiché en texte, carte créée, échec puis relance, constats illisibles puis relus ; comparaison à la maquette à 1280 et 390 px.

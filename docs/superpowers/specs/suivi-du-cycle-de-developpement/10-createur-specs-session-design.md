@@ -42,7 +42,6 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 
 **Données et domaine**
 - **À modifier** : `prisma/schema.prisma` (modèle `DevSpecTurn`, `DevSpecSession.pullRequestId`, `DevCard.specSessionId`) ; **à créer** : sa migration
-- **À créer** : `src/lib/dev/session-thread.ts`, `session-thread.test.ts` (échange réduit des événements)
 - **À modifier** : `src/lib/agent-jobs/thread.ts`, `thread.test.ts` (réponses données sur un questionnaire)
 - **À créer** : `src/lib/dev/produced-specs.ts`, `produced-specs.test.ts` (specs produites vers cartes)
 - **À modifier** : `src/server/dev/spec-sessions.ts`, `src/server/dev/dev-runs.ts`, `src/server/dev/pull-requests.ts`, `src/lib/dev/pull-requests.ts`, `src/lib/dev/card-runs.ts`, `src/lib/dev/spec-sessions.ts` et leurs tests, `src/server/dev/card-runs.ts`, `prisma/seed.ts`
@@ -62,11 +61,11 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Architecture approach
 
 - **Une page, pas une fenêtre** : une session est un échange de plusieurs questions, comme sur la maquette. Le panneau des runs et la carte y mènent ; la fenêtre du 05 reste aux cartes et aux audits
-- **Échange** : la consigne du propriétaire, puis dans l'ordre les messages de la session, ses sous-agents, ses images, ses questions avec la réponse donnée. Tout le texte est gardé à l'écran, message par message (`agent-os` marque le début de chacun, livré par `fil-run-dev`), contrairement au fil d'une carte, qui ne montre que le dernier. Le message en cours se tape et « Le run travaille… » s'affiche au pied, comme dans ce fil
+- **Échange** : la consigne du propriétaire, puis le fil commun (`agents-internes/10`), lu par `reduceThread` sur les runs de tous les tours : texte gardé en entier, étapes d'outils et sous-agents, images (chacune retirée à la réponse qui la suit), messages du propriétaire en bulle, questions avec la réponse donnée. Le message en cours se tape et « Le run travaille… » s'affiche au pied
 - **Répondre** : une question par ses options ou la saisie, plusieurs par le questionnaire. Ici ou sur Telegram, la première réponse compte
-- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram apparaît sans son texte, que l'app n'a pas. Les tours suivent la date de création d'`agent-os`
+- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram se lit dans l'échange comme les autres, par son événement `message`. Les tours suivent la date de création d'`agent-os`
 - **Session en échec ou arrêtée** : la saisie reste ouverte, seul moyen de répondre à une question restée en texte. `agent-os` relance le même run avec le message : aucun tour de plus, le message est gardé sur le tour. S'il le refuse (`not_retouchable`), seul « Relancer » reste
-- **Saisie fermée** : pendant que la session travaille, puis une fois sa pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »). Une session abandonnée n'a plus de saisie
+- **Saisie pendant le travail** : active en `hold`, l'envoi retenu. Elle se ferme une fois la pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »). Une session abandonnée n'a plus de saisie
 - **À droite** : « Avancement » (tâches de la session), « Sources » (noms gardés au lancement), « Résultat » (pull request et son état, specs écrites, cartes)
 - **Pull request** : rattachée à la fin du run par l'adresse qu'il rend. Le webhook du 06 enregistre aussi les branches `docs/…` d'un dépôt suivi, pour qu'un merge lu avant la fin du run ne se perde pas
 - **Cartes** : posées à la fin d'un découpage ou d'une spec rapide, une par spec produite :
@@ -128,10 +127,6 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Tests à écrire
 
 ### Unit
-- `src/lib/dev/session-thread.test.ts` :
-  - ordre des messages, sous-agents, images et questions sur une chaîne de deux runs
-  - une retouche sans texte connu laisse un repère
-  - un message envoyé à un run arrêté se place avant ce qu'il dit ensuite
 - `src/lib/agent-jobs/thread.test.ts` : une question répondue garde sa réponse, choix ou texte libre
 - `src/lib/dev/produced-specs.test.ts` :
   - spec vers carte, dépendances en notes, titre absent remplacé par le slug
