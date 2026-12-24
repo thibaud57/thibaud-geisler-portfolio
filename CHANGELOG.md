@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.19.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.1...v2.19.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **legal:** durée de conservation des journaux du serveur précisée ([#396](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/396)) ([4dfac1f](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/4dfac1fa3edf349f409137610e6bdc24df3b87e8))
+* **legal:** pages légales mises à jour, durées de conservation et téléphone de l'éditeur ([#394](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/394)) ([4dfac1f](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/4dfac1fa3edf349f409137610e6bdc24df3b87e8))
+
 ## [2.19.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.0...v2.19.1) (2026-12-23)
 
 
