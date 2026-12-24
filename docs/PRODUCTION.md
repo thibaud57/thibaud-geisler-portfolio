@@ -577,10 +577,11 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 | development | Terminal local, pas de rétention | - |
 | production (app) | Fenêtre glissante d'environ 100 Mo | En place dans `compose.yaml` : driver `json-file`, `max-size: "20m"`, `max-file: "5"` |
 | production (Database) | Environ 30 Mo | Hérité du défaut posé dans `/etc/docker/daemon.json` du VPS (`json-file`, `max-size: "10m"`, `max-file: "3"`), qui s'applique à tout container sans config explicite. Relevé du 2026-09-04 |
+| production (copie centralisée) | 30 jours | Pile de logs du VPS, commune à tous ses services |
 
 > ℹ️ **Dokploy ne fait pas la rotation** : son cron de nettoyage quotidien ne touche qu'à ses propres logs de déploiement, pas aux logs Docker des services. Deux mécanismes bornent le reste : le `json-file` déclaré dans `compose.yaml` pour l'app, et le défaut de `/etc/docker/daemon.json` pour tout container qui n'en déclare aucun.
 
-> ⚠️ **Le driver `json-file` ne borne que le volume** : ses options sont `max-size`, `max-file`, `compress`, `labels`, `labels-regex`, `env`, `env-regex`, il n'a pas de `max-age`. La borne temporelle est assurée par `/etc/logrotate.d/docker-containers` sur le VPS (quotidien, 180 archives, `copytruncate`, `dateext`), déclenché par `logrotate.timer`. **Cette configuration ne vit pas dans le dépôt** : la revérifier après toute réinstallation de la machine (§ Perte VPS Totale). Finalité RGPD : registre des traitements
+> ⚠️ **Le driver `json-file` ne borne que le volume** : ses options sont `max-size`, `max-file`, `compress`, `labels`, `labels-regex`, `env`, `env-regex`, il n'a pas de `max-age`. Aucune borne en durée ne s'y ajoute : pas de `logrotate` sur les logs des containers, il corrompt les fichiers de Docker. Finalité RGPD : registre des traitements
 
 ## Règles Logging
 
@@ -706,7 +707,7 @@ Avant de déployer un fix, diagnostiquer la cause. Tout se fait depuis le dashbo
 4. **Recréer la Backup Destination** (`r2 portfolio-backups`) et la sauvegarde planifiée sur la nouvelle Database : les tokens R2 survivent à la perte du VPS, la destination Dokploy non
 5. Deploy du Compose depuis Dokploy (onglet General) : build sur le nouveau VPS depuis HEAD de `main`, qui porte le dernier tag, les migrations Prisma se jouent au démarrage du container
 6. Restaurer la BDD depuis le dernier backup (voir procédure ci-dessus). Les buckets R2 ne vivent pas sur le VPS : rien à restaurer côté assets
-7. Reposer `/etc/logrotate.d/docker-containers`, le défaut de log dans `/etc/docker/daemon.json` (§ Rétention) et la configuration Traefik du VPS, middlewares `security-headers`, `rate-limit`, `rate-limit-strict`, `redirect-www-to-apex`, `compress-br`, options TLS (§ Sécurité & Configuration) et journal d'accès sans adresse du visiteur (`ClientAddr` et `ClientHost` écartés : la politique de confidentialité annonce qu'aucune adresse n'est gardée en clair) : aucun fichier du dépôt ne les porte
+7. Reposer le défaut de log dans `/etc/docker/daemon.json` (§ Rétention) et la configuration Traefik du VPS, middlewares `security-headers`, `rate-limit`, `rate-limit-strict`, `redirect-www-to-apex`, `compress-br`, options TLS (§ Sécurité & Configuration) et journal d'accès sans adresse du visiteur (`ClientAddr` et `ClientHost` écartés : la politique de confidentialité annonce qu'aucune adresse n'est gardée en clair) : aucun fichier du dépôt ne les porte
 8. Smoke test complet
 
 ---
