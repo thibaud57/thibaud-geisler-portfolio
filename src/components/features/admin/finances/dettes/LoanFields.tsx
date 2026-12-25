@@ -21,7 +21,6 @@ import {
   LOAN_KIND_LABELS,
   LOAN_KINDS,
   LOAN_PHASE_NATURE_LABELS,
-  loanLenders,
   phaseOn,
   writablePhase,
   type LoanPhaseLine,
@@ -122,7 +121,6 @@ export function LoanFields({ idPrefix, loan, companies, today, value, onChange, 
   const lock = loan ? lockOf(phase) : null
   const balance = loan ? latestBalance(loan) : null
   const counterpartyLabel = LOAN_COUNTERPARTY_LABELS[value.direction]
-  const lenders = loanLenders(companies, loan?.company?.id ?? null)
 
   return (
     <>
@@ -175,7 +173,7 @@ export function LoanFields({ idPrefix, loan, companies, today, value, onChange, 
         <CompanyCombobox
           id={`${idPrefix}-companyId`}
           label={counterpartyLabel}
-          options={lenders}
+          options={companies}
           value={value.companyId}
           onChange={(companyId) => {
             onChange({ ...value, companyId })
@@ -221,7 +219,7 @@ export function LoanFields({ idPrefix, loan, companies, today, value, onChange, 
           const day = balanceDayFor(event.target.value, balance, today)
           onChange({ ...value, balanceOn: dateOnlyToLocal(day) })
         }}
-        help="Le dernier chiffre donné par la banque"
+        help="Le dernier chiffre donné par le prêteur"
         errors={errors.balanceCents}
       />
       <DateField

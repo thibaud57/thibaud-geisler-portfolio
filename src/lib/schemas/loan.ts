@@ -65,7 +65,7 @@ export const loanFormSchema = z
         ctx.addIssue({
           path: ["companyId"],
           code: "custom",
-          message: "Choisissez un établissement",
+          message: "Choisissez une entreprise",
         })
       }
     },

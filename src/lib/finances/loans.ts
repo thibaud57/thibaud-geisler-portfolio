@@ -21,7 +21,6 @@ import type { IconComponent } from "@/lib/icons"
 import { typedEuroCents } from "@/lib/schemas/fields"
 import { sum } from "@/lib/sum"
 import { tintedIcons } from "@/lib/tinted-icon"
-import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminLoan } from "@/server/queries/finances"
 
 // Tous les jours sont ceux des colonnes `@db.Date` : minuit UTC.
@@ -258,17 +257,6 @@ export function loanCounterparty(loan: Pick<AdminLoan, "company" | "counterparty
   // `Loan_counterparty_check` impose l'un des deux.
   if (name === null) throw new Error("Expected a loan to carry a company or a counterparty name")
   return name
-}
-
-// Les établissements financiers, plus l'entreprise que le prêt porte déjà.
-export function loanLenders<C extends Pick<CompanyOption, "id" | "types">>(
-  companies: readonly C[],
-  currentCompanyId: string | null,
-): readonly C[] {
-  return companies.filter(
-    (company) =>
-      company.types.includes("ETABLISSEMENT_FINANCIER") || company.id === currentCompanyId,
-  )
 }
 
 // La table mêle les deux sens : seul le prêt accordé, hors des totaux, se signale.

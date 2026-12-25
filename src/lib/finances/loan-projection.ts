@@ -22,7 +22,7 @@ function chargeDaysAfter(day: Date, chargeDay: number): readonly Date[] {
     .slice(0, LOAN_HORIZON_MONTHS)
 }
 
-// Différé et suspension laissent le restant dû en l'état : le relevé suivant corrige ce que la banque y ajoute.
+// Différé et suspension laissent le restant dû en l'état : le relevé suivant corrige ce que le prêteur y ajoute.
 function balanceAfterCharge(balanceCents: number, phase: LoanPhaseLine | null): number {
   const next =
     phase?.nature === "AMORTISSEMENT"

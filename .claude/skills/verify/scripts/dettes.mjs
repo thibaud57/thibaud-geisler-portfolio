@@ -1,4 +1,4 @@
-// Parcours des dettes : un établissement financier créé sur sa fiche apparaît dans la liste Prêteur, son prêt affiche sa fin,
+// Parcours des dettes : un établissement créé sur sa fiche apparaît dans la liste Prêteur, son prêt affiche sa fin,
 // une suspension de six mois la recule d'autant, un restant dû s'ajoute en ligne, l'offre en PDF se dépose puis s'ouvre,
 // Budget porte la ligne à 0 €, l'établissement lié se refuse à la suppression, puis le prêt (et son fichier du bucket R2 de dev)
 // et l'établissement se suppriment.
@@ -74,7 +74,7 @@ await play(
       await page.getByPlaceholder(/^Chercher/).last().fill(lender.name)
       const option = page.getByRole("option", { name: lender.name })
       await option.waitFor()
-      report.check((await option.count()) === 1, "son type fait apparaître l'établissement dans la liste Prêteur")
+      report.check((await option.count()) === 1, "la liste Prêteur propose l'établissement")
       await option.click()
       const fill = (name, value) => added.getByRole("spinbutton", { name, exact: true }).fill(value)
       await fill("Capital", "9000")

@@ -13,7 +13,6 @@ import {
   balanceDayFor,
   currentPaymentCents,
   latestBalance,
-  loanLenders,
   loanStatus,
   loanTableSubtitle,
   nextLoanChargeOn,
@@ -214,21 +213,6 @@ describe("repaidShare", () => {
     const shares = [repaidShare(above), repaidShare(loanLine())]
 
     expect(shares).toEqual([0, expect.closeTo(2 / 3)])
-  })
-})
-
-describe("loanLenders", () => {
-  const bank = { id: "bank", types: ["ETABLISSEMENT_FINANCIER" as const] }
-  const supplier = { id: "supplier", types: ["FOURNISSEUR" as const] }
-  const client = { id: "client", types: ["CLIENT_FINAL" as const] }
-
-  it.each([
-    ["the financial institutions only", null, [bank]],
-    ["the company the loan already carries too", "supplier", [bank, supplier]],
-  ])("offers %s", (_case, currentCompanyId, expected) => {
-    const lenders = loanLenders([bank, supplier, client], currentCompanyId)
-
-    expect(lenders).toEqual(expected)
   })
 })
 
