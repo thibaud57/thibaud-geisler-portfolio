@@ -45,7 +45,12 @@ function ListBadge({ label, href, icon: Icon, truncated }: ListBadgeProps) {
     </>
   )
   return (
-    <Badge variant="secondary" className={cn(truncated && "min-w-0 shrink")} asChild={!!href}>
+    // Un libellé plus large que la liste se tronque au lieu d'en sortir.
+    <Badge
+      variant="secondary"
+      className={cn("max-w-full", truncated && "min-w-0 shrink")}
+      asChild={!!href}
+    >
       {href ? (
         <Link href={href} prefetch={false}>
           {content}

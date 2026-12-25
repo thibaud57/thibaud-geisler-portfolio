@@ -29,6 +29,7 @@ import {
   projectIdSchema,
   prospectingActionIdSchema,
   publisherIdSchema,
+  purchaseIdSchema,
   signalIdSchema,
   sourcingCandidateIdSchema,
   tagIdSchema,
@@ -49,6 +50,7 @@ import {
   type MissionPhaseId,
   type OpportunityId,
   type PublisherId,
+  type PurchaseId,
   type UrssafDeclarationId,
   type VatDeclarationId,
   type WorkstreamEpicId,
@@ -314,6 +316,52 @@ export async function seedVatDeclaration(
   const row = await prisma.vatDeclaration.create({ data })
   return vatDeclarationIdSchema.parse(row.id)
 }
+
+export async function seedPurchase(
+  data: Partial<Prisma.PurchaseUncheckedCreateInput> = {},
+): Promise<PurchaseId> {
+  const row = await prisma.purchase.create({
+    data: {
+      label: "Écran 27 pouces",
+      supplier: "Acme Store",
+      category: "MATERIEL",
+      vatKind: "FACTUREE",
+      htCents: 100000,
+      vatCents: 20000,
+      professionalShare: 100,
+      issuedOn: new Date("2027-01-12"),
+      paidOn: new Date("2027-01-12"),
+      fileKey: `freelance/comptabilite/achats/${crypto.randomUUID()}.pdf`,
+      fileName: "facture.pdf",
+      size: 1024,
+      ...data,
+    },
+  })
+  return purchaseIdSchema.parse(row.id)
+}
+
+// Service étranger facturé sans TVA : 108 € HT, 21,60 € autoliquidés.
+export const seedSelfAssessedPurchase = (data: Partial<Prisma.PurchaseUncheckedCreateInput> = {}) =>
+  seedPurchase({
+    label: "Hébergement",
+    category: "LOGICIEL",
+    vatKind: "AUTOLIQUIDEE",
+    htCents: 10800,
+    vatCents: null,
+    issuedOn: new Date("2027-01-05"),
+    paidOn: null,
+    ...data,
+  })
+
+// Matériel à 30 € de TVA, payé en janvier : saisi après la déclaration du mois, il part en rattrapage.
+export const seedKeyboard = () =>
+  seedPurchase({
+    label: "Clavier",
+    htCents: 15000,
+    vatCents: 3000,
+    issuedOn: new Date("2027-01-20"),
+    paidOn: new Date("2027-01-20"),
+  })
 
 // Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.
 export const FEBRUARY = "urssaf:2027-02"
@@ -876,6 +924,8 @@ export const storedLead = (personId: string) =>
 export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThrow({ where: { id } })
 
 export const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
+
+export const storedPurchase = (id: string) => prisma.purchase.findUniqueOrThrow({ where: { id } })
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })

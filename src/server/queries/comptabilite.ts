@@ -3,6 +3,8 @@ import "server-only"
 import type {
   InvoiceUnit,
   Prisma,
+  PurchaseCategory,
+  PurchaseVatKind,
   UrssafDeclaration,
   VatDeclaration,
 } from "@/generated/prisma/client"
@@ -11,8 +13,10 @@ import {
   declarationStatus,
   hasDrift,
   isSameVatPeriod,
+  shownVatAmounts,
   urssafDefaultDueOn,
   urssafMonths,
+  vatPeriodLabel,
   vatPeriods,
   type Contributions,
   type DeclarationStatus,
@@ -29,6 +33,17 @@ import {
   missingInvoiceRanks,
   type InvoiceStatus,
 } from "@/lib/comptabilite/invoices"
+import { vatPeriodKey, type PeriodKey } from "@/lib/comptabilite/period-ids"
+import { assignVatPurchases } from "@/lib/comptabilite/purchase-periods"
+import {
+  awaitedVatCents,
+  isPurchaseCounted,
+  purchaseStatus,
+  purchaseTtcCents,
+  purchaseVatCents,
+  recoverableVatCents,
+  type PurchaseStatus,
+} from "@/lib/comptabilite/purchases"
 import { zonedToday } from "@/lib/date-time"
 import {
   accountingRateIdSchema,
@@ -44,6 +59,7 @@ import {
   type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
+  type PurchaseId,
   type UrssafDeclarationId,
   type VatDeclarationId,
 } from "@/lib/ids"
@@ -58,10 +74,14 @@ import { recordVersion } from "@/lib/record-version"
 import { readPublisherRates } from "@/server/comptabilite/accounting-rates"
 import {
   readPaidInvoices,
+  readVatPurchases,
   readVatRegime,
+  toVatPurchase,
   urssafPeriodAmounts,
   vatPeriodAmounts,
+  vatPurchaseSelect,
   type InvoiceRef,
+  type PurchaseRef,
 } from "@/server/comptabilite/declaration-amounts"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
 import { findPublisherCompanyId } from "@/server/queries/legal"
@@ -364,7 +384,7 @@ export interface DeclarationRecord<Id extends UrssafDeclarationId | VatDeclarati
   readonly file: StoredFile | null
 }
 
-// Une période déclarée porte ses montants figés ; `drift` donne alors ce que les factures disent aujourd'hui.
+// Une période déclarée porte ses montants figés ; `drift` donne alors ce que les factures et les achats disent aujourd'hui.
 export interface AdminUrssafPeriod {
   readonly month: Date
   readonly status: DeclarationStatus
@@ -384,15 +404,27 @@ export interface AdminVatPeriod extends VatPeriodKey {
   readonly dueOn: Date | null
   readonly baseCents: number
   readonly collectedCents: number
+  readonly selfAssessedCents: number
+  // À 0 quand les achats ne donnent plus l'autoliquidée déclarée.
+  readonly selfAssessedBaseCents: number
+  readonly purchaseVatCents: number
+  // Détail des achats tels qu'ils sont aujourd'hui, à 0 quand ils ne donnent plus les montants déclarés.
+  readonly equipmentCents: number
+  readonly lateCents: number
+  readonly otherDeductibleCents: number | null
+  // Achats et autre déductible ; nul sans achat ni saisie.
   readonly deductibleCents: number | null
   readonly depositCents: number | null
   readonly depositsImputedCents: number
   readonly payableCents: number
   readonly invoices: readonly InvoiceRef[]
+  readonly purchases: readonly PurchaseRef[]
   readonly record: DeclarationRecord<VatDeclarationId> | null
   readonly drift: {
     readonly currentBaseCents: number
     readonly currentCollectedCents: number
+    readonly currentSelfAssessedCents: number
+    readonly currentPurchaseVatCents: number
   } | null
 }
 
@@ -452,46 +484,156 @@ export interface VatDeclarationsData {
 }
 
 export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclarationsData> {
-  const [rows, invoices, regime] = await Promise.all([
+  const [rows, invoices, purchases, regime] = await Promise.all([
     prisma.vatDeclaration.findMany(),
     readPaidInvoices(),
+    readVatPurchases(),
     readVatRegime(),
   ])
   const today = zonedToday(now)
   const { periods, derived, regimeIncomplete } = vatPeriods(regime, rows, today)
+  const assigned = assignVatPurchases(purchases, periods, rows, regime.vatLiableSince)
   return {
     periods: periods.map(({ kind, periodStart, periodEnd }) => {
       const period = { kind, periodStart, periodEnd }
       const row = rows.find((stored) => isSameVatPeriod(stored, period)) ?? null
-      const current = vatPeriodAmounts(period, invoices, row, rows)
+      const counted = assigned.get(vatPeriodKey(period)) ?? []
+      const current = vatPeriodAmounts(period, invoices, row, rows, counted)
       const frozen = {
         baseCents: row?.declaredBaseCents ?? null,
         collectedCents: row?.declaredCollectedCents ?? null,
+        selfAssessedCents: row?.declaredSelfAssessedCents ?? null,
+        purchaseVatCents: row?.declaredPurchaseVatCents ?? null,
       }
-      const collectedCents = frozen.collectedCents ?? current.collectedCents
+      const otherDeductibleCents = row?.otherDeductibleCents ?? null
       return {
         ...period,
         derived: derived.some((known) => isSameVatPeriod(known, period)),
         status: declarationStatus(row),
         dueOn: row?.dueOn ?? null,
-        baseCents: frozen.baseCents ?? current.baseCents,
-        collectedCents,
-        deductibleCents: row?.deductibleCents ?? null,
+        ...shownVatAmounts(kind, current, frozen, otherDeductibleCents),
+        otherDeductibleCents,
         depositCents: row?.depositCents ?? null,
         depositsImputedCents: current.depositsImputedCents,
-        // Suit la collectée figée ; la déductible et les acomptes restent ceux saisis.
-        payableCents: current.payableCents + collectedCents - current.collectedCents,
         invoices: current.invoices,
+        purchases: current.purchases,
         record: row && toDeclarationRecord(vatDeclarationIdSchema.parse(row.id), row),
-        drift: hasDrift(frozen, current)
-          ? {
-              currentBaseCents: current.baseCents,
-              currentCollectedCents: current.collectedCents,
-            }
-          : null,
       }
     }),
     regimeIncomplete,
     vatLiable: isVatLiable(regime, today),
   }
+}
+
+export interface AdminPurchase {
+  readonly id: PurchaseId
+  readonly version: string
+  readonly label: string
+  readonly supplier: string
+  readonly invoiceNumber: string | null
+  readonly category: PurchaseCategory
+  readonly vatKind: PurchaseVatKind
+  readonly htCents: number
+  // Calculée depuis le HT quand elle est autoliquidée.
+  readonly vatCents: number
+  readonly ttcCents: number
+  readonly professionalShare: number
+  readonly recoverableCents: number
+  readonly awaitedCents: number
+  readonly status: PurchaseStatus
+  readonly attached: boolean
+  readonly issuedOn: Date
+  readonly paidOn: Date | null
+  readonly notes: string | null
+  readonly file: StoredFile | null
+  readonly vatPeriod: { readonly id: PeriodKey; readonly label: string } | null
+}
+
+const adminPurchaseSelect = {
+  ...vatPurchaseSelect,
+  supplier: true,
+  invoiceNumber: true,
+  notes: true,
+  fileName: true,
+  size: true,
+  updatedAt: true,
+} as const satisfies Prisma.PurchaseSelect
+
+export interface PurchasingData {
+  readonly purchases: readonly AdminPurchase[]
+  // Le formulaire juge avec elle la TVA récupérable qu'il affiche ; `null` vaut franchise.
+  readonly vatLiableSince: Date | null
+}
+
+export async function findPurchasesForAdmin(now: Date): Promise<readonly AdminPurchase[]> {
+  const { purchases } = await findPurchasingDataForAdmin(now)
+  return purchases
+}
+
+// Ce qu'une écriture d'agent relit d'un achat : sa période, qui charge tout le reste, n'y sert pas.
+export async function findPurchaseState(id: string) {
+  const row = await prisma.purchase.findUnique({
+    where: { id },
+    select: { label: true, vatDeclarationId: true, updatedAt: true },
+  })
+  return (
+    row && {
+      label: row.label,
+      attached: row.vatDeclarationId !== null,
+      version: recordVersion([row.updatedAt]),
+    }
+  )
+}
+
+export async function findPurchasingDataForAdmin(now: Date): Promise<PurchasingData> {
+  const [rows, records, regime] = await Promise.all([
+    prisma.purchase.findMany({
+      select: adminPurchaseSelect,
+      orderBy: [{ issuedOn: "desc" }, { id: "desc" }],
+    }),
+    prisma.vatDeclaration.findMany(),
+    readVatRegime(),
+  ])
+  const { periods } = vatPeriods(regime, records, zonedToday(now))
+  const { vatLiableSince } = regime
+  const purchases = rows.map((row) => ({ ...toVatPurchase(row), row }))
+  const assigned = assignVatPurchases(purchases, periods, records, vatLiableSince)
+  const periodRefs = periods.map((period) => ({
+    id: vatPeriodKey(period),
+    label: vatPeriodLabel(period),
+  }))
+  const periodByPurchase = new Map(
+    periodRefs.flatMap((period) =>
+      (assigned.get(period.id) ?? []).map((purchase) => [purchase.id, period] as const),
+    ),
+  )
+
+  const adminPurchases = purchases.map(({ row, ...line }): AdminPurchase => {
+    const attached = line.vatDeclarationId !== null
+    // Hors assujettissement, rien n'est récupérable ni attendu.
+    const counts = isPurchaseCounted(line, { vatLiableSince, attached })
+    return {
+      id: line.id,
+      version: recordVersion([row.updatedAt]),
+      label: line.label,
+      supplier: row.supplier,
+      invoiceNumber: row.invoiceNumber,
+      category: line.category,
+      vatKind: line.vatKind,
+      htCents: line.htCents,
+      vatCents: purchaseVatCents(line),
+      ttcCents: purchaseTtcCents(line),
+      professionalShare: line.professionalShare,
+      recoverableCents: counts ? recoverableVatCents(line) : 0,
+      awaitedCents: counts ? awaitedVatCents(line) : 0,
+      status: purchaseStatus(line, { vatLiableSince, attached }),
+      attached,
+      issuedOn: line.issuedOn,
+      paidOn: line.paidOn,
+      notes: row.notes,
+      file: toStoredFile(row),
+      vatPeriod: periodByPurchase.get(line.id) ?? null,
+    }
+  })
+  return { purchases: adminPurchases, vatLiableSince }
 }

@@ -6,6 +6,10 @@ import { invoiceIdSchema } from "@/lib/ids"
 
 import {
   contributionsDisplayOf,
+  deductibleFigure,
+  deductibleParts,
+  selfAssessedFigure,
+  selfAssessedText,
   typedPayableCents,
   urssafClearKind,
   urssafGroupMeta,
@@ -149,6 +153,41 @@ describe("vatTotals", () => {
       payableCents: 100_000,
     })
   })
+
+  it("sums the composed deductible VAT of the returns that carry one", () => {
+    const periods = [21_480, null, 1_500].map((deductibleCents) => ({
+      ...MONTHLY_RETURN,
+      deductibleCents,
+    }))
+
+    const totals = vatTotals(periods)
+
+    expect(totals.deductibleCents).toBe(22_980)
+  })
+})
+
+describe("deductibleParts", () => {
+  const equipment = `${formatEuros(165)} de matériel`
+  const late = `${formatEuros(15)} de rattrapage`
+
+  it.each([
+    ["stays empty without any deductible VAT", null, 0, 0, null],
+    ["gives a zero that was entered", 0, 0, 0, formatEuros(0)],
+    ["gives the total alone without detail", 21_500, 0, 0, formatEuros(215)],
+    ["names the equipment share", 21_500, 16_500, 0, `${formatEuros(215)} (dont ${equipment})`],
+    ["names the catch-up share", 3_000, 0, 1_500, `${formatEuros(30)} (dont ${late})`],
+    [
+      "names both shares",
+      23_000,
+      16_500,
+      1_500,
+      `${formatEuros(230)} (dont ${equipment}, ${late})`,
+    ],
+  ])("%s", (_case, deductibleCents, equipmentCents, lateCents, expected) => {
+    const parts = deductibleParts({ deductibleCents, equipmentCents, lateCents })
+
+    expect(parts).toBe(expected)
+  })
 })
 
 describe("vatGroupMeta", () => {
@@ -166,7 +205,12 @@ describe("vatGroupMeta", () => {
 })
 
 describe("typedPayableCents", () => {
-  const exercise = { collectedCents: 234_000, depositsImputedCents: 100_000 }
+  const exercise = {
+    collectedCents: 234_000,
+    selfAssessedCents: 0,
+    purchaseVatCents: 0,
+    depositsImputedCents: 100_000,
+  }
 
   it.each([
     ["a dot", "200.50", 113_950],
@@ -177,6 +221,22 @@ describe("typedPayableCents", () => {
     ["more than the collected VAT", "3000", -166_000],
   ])("reads %s", (_case, typed, expected) => {
     expect(typedPayableCents(typed, exercise)).toBe(expected)
+  })
+
+  it.each([
+    ["with the other deductible VAT typed", "50", 235_000],
+    ["while that field is empty", "", 240_000],
+  ])("previews the amount due of a month with purchases %s", (_case, typed, expected) => {
+    const month = {
+      collectedCents: 240_000,
+      selfAssessedCents: 2_160,
+      purchaseVatCents: 2_160,
+      depositsImputedCents: 0,
+    }
+
+    const preview = typedPayableCents(typed, month)
+
+    expect(preview).toBe(expected)
   })
 })
 
@@ -203,5 +263,59 @@ describe("vatDrift", () => {
       declared: formatEuroCents(100_000),
       current: formatEuroCents(100_020),
     })
+  })
+})
+
+const driftOf = (currentSelfAssessedCents: number, currentPurchaseVatCents: number) => ({
+  currentBaseCents: 0,
+  currentCollectedCents: 0,
+  currentSelfAssessedCents,
+  currentPurchaseVatCents,
+})
+
+describe("selfAssessedFigure", () => {
+  it.each([
+    ["leaves empty a period without self-assessed VAT", 0, null, null],
+    ["leaves empty a zero that the purchases still give", 0, driftOf(0, 100), null],
+    [
+      "compares a declared zero with the VAT the purchases give today",
+      0,
+      driftOf(2_160, 2_160),
+      { declaredCents: 0, currentCents: 2_160 },
+    ],
+    ["shows a declared amount", 2_160, null, { declaredCents: 2_160, currentCents: undefined }],
+  ])("%s", (_case, selfAssessedCents, drift, expected) => {
+    const figure = selfAssessedFigure({ selfAssessedCents, drift })
+
+    expect(figure).toEqual(expected)
+  })
+})
+
+describe("deductibleFigure", () => {
+  it.each([
+    ["leaves empty a period without purchase nor entry", null, null, null, null],
+    ["shows a zero", 0, 0, null, { declaredCents: 0, currentCents: undefined }],
+    [
+      "adds the other deductible VAT to what the purchases give today",
+      25_000,
+      5_000,
+      driftOf(0, 18_000),
+      { declaredCents: 25_000, currentCents: 23_000 },
+    ],
+  ])("%s", (_case, deductibleCents, otherDeductibleCents, drift, expected) => {
+    const figure = deductibleFigure({ deductibleCents, otherDeductibleCents, drift })
+
+    expect(figure).toEqual(expected)
+  })
+})
+
+describe("selfAssessedText", () => {
+  it.each([
+    ["gives the base under the amount", 10_800, `${formatEuros(21.6)} (base ${formatEuros(108)})`],
+    ["keeps quiet about a base the purchases no longer give", 0, formatEuros(21.6)],
+  ])("%s", (_case, selfAssessedBaseCents, expected) => {
+    const text = selfAssessedText({ selfAssessedCents: 2_160, selfAssessedBaseCents })
+
+    expect(text).toBe(expected)
   })
 })

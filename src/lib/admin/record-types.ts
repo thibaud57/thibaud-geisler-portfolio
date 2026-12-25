@@ -26,6 +26,7 @@ const RECORD_TYPE_TABLE = {
   project: { label: "projet", gender: "m" },
   tag: { label: "tag", gender: "m" },
   invoice: { label: "facture", gender: "f" },
+  purchase: { label: "achat", gender: "m" },
   "accounting-rate": { label: "taux", gender: "m" },
   "urssaf-declaration": { label: "déclaration URSSAF", gender: "f" },
   "vat-declaration": { label: "déclaration TVA", gender: "f" },

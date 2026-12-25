@@ -44,9 +44,11 @@ const fieldsSchema = z
   .strictObject({
     ...trackingShape,
     dueOn: trackingDay("Deadline, YYYY-MM-DD. null clears it."),
-    deductible: deductibleEurosField
+    otherDeductible: deductibleEurosField
       .nullable()
-      .describe("CA3 or CA12 only: deductible VAT in euros (1000.5), 0 allowed. null clears it."),
+      .describe(
+        "CA3 or CA12 only: deductible VAT that no recorded purchase carries, in euros (1000.5), 0 allowed. The VAT of the purchases is counted by itself: record one with comptabilite_create (entity purchase) instead of adding it here. null clears it.",
+      ),
     deposit: eurosField
       .nullable()
       .describe(
@@ -111,15 +113,15 @@ export const vatDeclarationEntity = defineEntity({
     search:
       'a VAT period by its label or its type (e.g. "Février 2027", "T2 2027", "Exercice 2026", "Acompte juillet 2027")',
     fetch:
-      "For a VAT declaration, whose id is the key of its period (vat:<KIND>:YYYY-MM-DD): label, kind, periodStart, periodEnd, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day (null until typed), base excluding tax, collected, deductible, deposit (instalment only), depositsImputed (instalments taken off a CA12), payable (negative: a VAT credit), invoices, record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments give now when it differs from the declared amounts). Amounts are to the cent: the official forms take whole euros, so round each one once when reporting it.",
+      "For a VAT declaration, whose id is the key of its period (vat:<KIND>:YYYY-MM-DD): label, kind, periodStart, periodEnd, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day (null until typed), base excluding tax, collected, selfAssessed (VAT due on the purchases invoiced without VAT by a foreign supplier) and its base selfAssessedBase, purchaseVat (deductible VAT of the purchases), of which equipmentVat (durable equipment) and lateVat (purchases of earlier periods), otherDeductible, deductible (purchaseVat plus otherDeductible), deposit (instalment only), depositsImputed (instalments taken off a CA12), payable (collected plus selfAssessed, minus deductible and depositsImputed, negative: a VAT credit), invoices, purchases, record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments and purchases give now when it differs from the declared amounts). On a declared period, selfAssessedBase is 0 when the purchases no longer give the declared selfAssessed; equipmentVat and lateVat are 0 when they no longer give the declared selfAssessed or purchaseVat. Amounts are to the cent: the official forms take whole euros, so round each one once when reporting it.",
     queryRow:
       "for a VAT period (filters status, year, kind) its key as id and the same fields as comptabilite_fetch, with a notice beside the rows when the VAT return frequency is missing",
     querySort: PERIOD_SORT_DOC,
     create: CREATE_DOC,
     update:
-      "For a VAT declaration: id is the key of the period, and the first update creates its record. deductible goes on a CA3 or a CA12, deposit only on an instalment already recorded (no tool adds one). declaredOn freezes the base and the collected VAT, debitedOn needs declaredOn. Its receipt is attached with comptabilite_upload, once the period has a record.",
+      "For a VAT declaration: id is the key of the period, and the first update creates its record. otherDeductible goes on a CA3 or a CA12, deposit only on an instalment already recorded (no tool adds one). declaredOn freezes the base, the collected VAT, the self-assessed VAT and the VAT of the purchases, and attaches those purchases to the declaration, debitedOn needs declaredOn. Its receipt is attached with comptabilite_upload, once the period has a record.",
     delete:
-      'A VAT declaration is named by the label of its period, copied as search or query returns it, case included ("Février 2027", "T2 2027", "Exercice 2026", "Acompte juillet 2027"). Deleting clears its record (dates, notes, receipt, frozen amounts, deductible VAT): a period of the current regime stays, back to A_DECLARER with amounts computed again, a period outside it disappears, and an instalment disappears from its CA12 and cannot be recreated by any tool. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete.',
+      'A VAT declaration is named by the label of its period, copied as search or query returns it, case included ("Février 2027", "T2 2027", "Exercice 2026", "Acompte juillet 2027"). Deleting clears its record (dates, notes, receipt, frozen amounts, other deductible VAT) and releases its purchases: a period of the current regime stays, back to A_DECLARER with amounts computed again, a period outside it disappears, and an instalment disappears from its CA12 and cannot be recreated by any tool. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete.',
   },
   search: async (query) =>
     periodHits(
@@ -151,7 +153,7 @@ export const vatDeclarationEntity = defineEntity({
   ...periodCreation(entityField),
   updateSchema,
   update: ({ id, fields = {} }, ctx) => {
-    const { deductible, deposit, ...patch } = fields
+    const { otherDeductible, deposit, ...patch } = fields
     return writePeriod({
       id,
       debitedOn: fields.debitedOn,
@@ -161,7 +163,7 @@ export const vatDeclarationEntity = defineEntity({
         return saveVatDeclaration(
           declarationKind,
           periodStart,
-          { ...patch, deductibleCents: deductible, depositCents: deposit },
+          { ...patch, otherDeductibleCents: otherDeductible, depositCents: deposit },
           null,
           { now: new Date() },
         )

@@ -5,6 +5,7 @@ import {
   MISSION_NAV_LABEL,
   devProjectNavItems,
   entryHref,
+  isAdminNavItemActive,
   missionNavItems,
 } from "@/config/admin-nav-items"
 import { BillingIcon } from "@/lib/icons"
@@ -84,6 +85,16 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(declarations?.href && entryHref({ ...declarations, href: declarations.href })).toBe(
       "/admin/declarations/urssaf",
     )
+  })
+
+  it("lists purchases between billing and declarations", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Comptabilité")
+    const items = group && "items" in group ? group.items : []
+
+    const active = isAdminNavItemActive("/admin/achats", items[1]?.href ?? "")
+
+    expect(items.map((item) => item.label)).toEqual(["Facturation", "Achats", "Déclarations"])
+    expect(active).toBe(true)
   })
 
   it("ends the mission group with the Historique entry", () => {

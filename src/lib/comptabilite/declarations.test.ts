@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate as day } from "@/lib/date-time"
-import { JANUARY_RETURN as JANUARY } from "@/testing/comptabilite"
+import { JANUARY_RETURN as JANUARY, NO_PURCHASE_VAT } from "@/testing/comptabilite"
 
+import type { PurchaseVat } from "./purchase-periods"
 import {
   declarationRowStatus,
   declarationStatus,
   exerciseDepositsCents,
   hasDrift,
+  shownVatAmounts,
   urssafAmounts,
   urssafDefaultDueOn,
   urssafMonths,
@@ -17,8 +19,10 @@ import {
   vatPeriodLabel,
   vatPeriodTitle,
   vatPeriods,
+  type CurrentVatPeriod,
   type DeclarationRowStatus,
   type DeclarationStatus,
+  type FrozenVatAmounts,
   type VatInvoiceLine,
   type VatPeriodKey,
   type VatRegimeTimeline,
@@ -72,6 +76,12 @@ const taxedInvoice = (overrides: Partial<VatInvoiceLine> = {}): VatInvoiceLine =
   htCents: 1170000,
   vatCents: 234000,
   ...overrides,
+})
+
+const purchaseVat = (selfAssessedCents: number, recoverableCents: number): PurchaseVat => ({
+  ...NO_PURCHASE_VAT,
+  selfAssessedCents,
+  recoverableCents,
 })
 
 describe("declarationStatus", () => {
@@ -318,13 +328,17 @@ describe("vatAmounts", () => {
     const amounts = vatAmounts(
       JANUARY,
       invoices,
-      { deductibleCents: 20000, depositCents: null },
+      { otherDeductibleCents: 20000, depositCents: null },
       [],
+      NO_PURCHASE_VAT,
     )
 
     expect(amounts).toEqual({
       baseCents: 1170000,
       collectedCents: 234000,
+      selfAssessedCents: 0,
+      purchaseVatCents: 0,
+      deductibleCents: 20000,
       depositsImputedCents: 0,
       payableCents: 214000,
     })
@@ -336,7 +350,7 @@ describe("vatAmounts", () => {
       taxedInvoice({ vatRateBp: 0, htCents: 300000, vatCents: 0 }),
     ]
 
-    expect(vatAmounts(JANUARY, invoices, null, [])).toMatchObject({
+    expect(vatAmounts(JANUARY, invoices, null, [], NO_PURCHASE_VAT)).toMatchObject({
       baseCents: 800000,
       collectedCents: 100000,
     })
@@ -358,25 +372,44 @@ describe("vatAmounts", () => {
       taxedInvoice({ paidOn: day("2026-05-10"), htCents: 1950000, vatCents: 390000 }),
     ]
 
-    expect(vatAmounts(exerciseOf(2026), invoices, null, [100000])).toMatchObject({
+    expect(vatAmounts(exerciseOf(2026), invoices, null, [100000], NO_PURCHASE_VAT)).toMatchObject({
       depositsImputedCents: 100000,
       payableCents: 290000,
     })
   })
 
-  it("returns a signed credit", () => {
-    const record = { deductibleCents: 250000, depositCents: null }
+  it("adds the self-assessed VAT and deducts purchases and other VAT", () => {
+    const invoices = [taxedInvoice({ htCents: 1200000, vatCents: 240000 })]
+    const record = { otherDeductibleCents: 5000, depositCents: null }
 
-    expect(vatAmounts(JANUARY, [taxedInvoice()], record, []).payableCents).toBe(-16000)
+    const amounts = vatAmounts(JANUARY, invoices, record, [], purchaseVat(2160, 2160))
+
+    expect(amounts).toMatchObject({
+      selfAssessedCents: 2160,
+      purchaseVatCents: 2160,
+      deductibleCents: 7160,
+      payableCents: 235000,
+    })
+  })
+
+  it("returns a signed credit", () => {
+    const record = { otherDeductibleCents: 200000, depositCents: null }
+
+    const amounts = vatAmounts(JANUARY, [taxedInvoice()], record, [], purchaseVat(0, 50000))
+
+    expect(amounts.payableCents).toBe(-16000)
   })
 
   it("makes a deposit payable for its own amount, whatever was paid in its month", () => {
     const deposit = depositOf("2027-01-01", "2027-01-31")
-    const record = { deductibleCents: null, depositCents: 100000 }
+    const record = { otherDeductibleCents: null, depositCents: 100000 }
 
-    expect(vatAmounts(deposit, [taxedInvoice()], record, [])).toEqual({
+    expect(vatAmounts(deposit, [taxedInvoice()], record, [], NO_PURCHASE_VAT)).toEqual({
       baseCents: 0,
       collectedCents: 0,
+      selfAssessedCents: 0,
+      purchaseVatCents: 0,
+      deductibleCents: 0,
       depositsImputedCents: 0,
       payableCents: 100000,
     })
@@ -394,7 +427,115 @@ describe("hasDrift", () => {
       true,
     ],
     ["amounts never frozen", { revenueEuros: null }, { revenueEuros: 11700 }, false],
+    [
+      "another self-assessed VAT of the purchases",
+      { selfAssessedCents: 0, purchaseVatCents: 20000 },
+      { selfAssessedCents: 2160, purchaseVatCents: 20000 },
+      true,
+    ],
+    [
+      "another recoverable VAT of the purchases",
+      { selfAssessedCents: 0, purchaseVatCents: 20000 },
+      { selfAssessedCents: 0, purchaseVatCents: 18000 },
+      true,
+    ],
   ])("compares %s", (_case, frozen, current, expected) => {
     expect(hasDrift(frozen, current)).toBe(expected)
+  })
+})
+
+describe("shownVatAmounts", () => {
+  const current = (overrides: Partial<CurrentVatPeriod> = {}): CurrentVatPeriod => ({
+    baseCents: 1200000,
+    collectedCents: 240000,
+    selfAssessedCents: 0,
+    selfAssessedBaseCents: 0,
+    purchaseVatCents: 0,
+    deductibleCents: 0,
+    depositsImputedCents: 0,
+    payableCents: 240000,
+    equipmentCents: 0,
+    lateCents: 0,
+    purchases: [],
+    ...overrides,
+  })
+  const declared = (selfAssessedCents: number, purchaseVatCents: number): FrozenVatAmounts => ({
+    baseCents: 1200000,
+    collectedCents: 240000,
+    selfAssessedCents,
+    purchaseVatCents,
+  })
+
+  it("reads a record older than the purchases with its never frozen amounts as current", () => {
+    const frozen = {
+      baseCents: 1200000,
+      collectedCents: 240000,
+      selfAssessedCents: null,
+      purchaseVatCents: null,
+    }
+
+    const shown = shownVatAmounts("CA3_MENSUELLE", current(), frozen, 20000)
+
+    expect(shown).toMatchObject({
+      selfAssessedCents: 0,
+      purchaseVatCents: 0,
+      deductibleCents: 20000,
+      payableCents: 220000,
+      drift: null,
+    })
+  })
+
+  it("keeps the self-assessed base while only a billed purchase drifts", () => {
+    const today = current({
+      selfAssessedCents: 2160,
+      selfAssessedBaseCents: 10800,
+      purchaseVatCents: 20160,
+      equipmentCents: 18000,
+      lateCents: 2160,
+      purchases: ["screen", "hosting"],
+    })
+
+    const shown = shownVatAmounts("CA3_MENSUELLE", today, declared(2160, 22160), null)
+
+    expect(shown).toMatchObject({
+      selfAssessedBaseCents: 10800,
+      purchaseVatCents: 22160,
+      equipmentCents: 0,
+      lateCents: 0,
+      deductibleCents: 22160,
+      payableCents: 220000,
+      drift: { currentSelfAssessedCents: 2160, currentPurchaseVatCents: 20160 },
+    })
+  })
+
+  it("drops the self-assessed base once the self-assessed VAT drifts", () => {
+    const today = current({
+      selfAssessedCents: 1000,
+      selfAssessedBaseCents: 5000,
+      purchaseVatCents: 1000,
+      purchases: ["hosting"],
+    })
+
+    const shown = shownVatAmounts("CA3_MENSUELLE", today, declared(2160, 2160), null)
+
+    expect(shown).toMatchObject({
+      selfAssessedCents: 2160,
+      selfAssessedBaseCents: 0,
+      drift: { currentSelfAssessedCents: 1000 },
+    })
+  })
+
+  it("makes a deposit payable for its own amount, without any deductible VAT", () => {
+    const today = current({ baseCents: 0, collectedCents: 0, payableCents: 100000 })
+    const frozen = {
+      baseCents: null,
+      collectedCents: null,
+      selfAssessedCents: null,
+      purchaseVatCents: null,
+    }
+
+    const shown = shownVatAmounts("ACOMPTE_3514", today, frozen, null)
+
+    expect(shown).toMatchObject({ deductibleCents: null, payableCents: 100000, drift: null })
   })
 })

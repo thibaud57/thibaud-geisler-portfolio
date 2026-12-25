@@ -35,7 +35,7 @@ import type { RecordEntity } from "@/lib/admin/record-types"
 import { isDeletion } from "@/lib/agent-jobs/step-summary"
 import type { ToolStep } from "@/lib/agent-jobs/thread"
 import { isBrowserTool, isGmailTool } from "@/lib/agent-jobs/tool-labels"
-import { BillingIcon, type IconComponent } from "@/lib/icons"
+import { BillingIcon, type IconComponent, PurchaseIcon } from "@/lib/icons"
 import { OPEN_POINT_ICON } from "@/lib/missions/workstreams"
 import { assertNever } from "@/lib/assert-never"
 import { type AppToolVerb, appVerbOf, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
@@ -74,6 +74,7 @@ const RECORD_ICONS: ReadonlyMap<string, IconComponent | null> = new Map(
     project: FolderKanban,
     tag: Tags,
     invoice: BillingIcon,
+    purchase: PurchaseIcon,
     "accounting-rate": Percent,
     "urssaf-declaration": Landmark,
     "vat-declaration": Landmark,
