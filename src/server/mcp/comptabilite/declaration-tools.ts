@@ -60,7 +60,7 @@ export const trackingDay = (description: string) =>
 // Les `.describe()` arrivent au modèle.
 export const trackingShape = {
   declaredOn: trackingDay(
-    "Day the declaration was filed, YYYY-MM-DD: it marks the period declared and freezes its amounts. null: not declared.",
+    "Day the declaration was filed, YYYY-MM-DD: it marks the period declared and freezes its amounts. On a VAT return it also attaches the purchases it counts. null: not declared, which releases them.",
   ),
   debitedOn: trackingDay(
     "Day the amount was debited, YYYY-MM-DD, not before declaredOn. null: not debited. On a debited (PRELEVEE) declaration an agent can change the day but not clear it.",
@@ -136,7 +136,7 @@ function declarationErrorMessage(
     case "deposit_not_allowed":
       return "Only an instalment (ACOMPTE_3514) has a deposit (deposit_not_allowed): leave it out on a CA3 or a CA12."
     case "deductible_not_allowed":
-      return "An instalment (ACOMPTE_3514) has no deductible VAT (deductible_not_allowed): leave deductible out and send deposit."
+      return "An instalment (ACOMPTE_3514) has no deductible VAT (deductible_not_allowed): leave otherDeductible out and send deposit."
     case "stale":
       return "The declaration changed in the meantime. Call comptabilite_fetch to read it, then call the tool again."
     // La modification n'envoie aucun fichier (`_upload` s'en charge) : ces codes ne sortent pas d'ici.

@@ -4,6 +4,8 @@ import { toMonthValue } from "@/lib/crm/opportunities"
 import { dateColumnIsoDay, isoDayToDate } from "@/lib/date-time"
 import { vatPeriodSchema } from "@/lib/schemas/vat-declaration"
 
+import type { VatPeriodKey } from "./declarations"
+
 // Une période n'a pas toujours de fiche, donc pas d'uuid : sa clé l'identifie, en ligne de table comme dans `?detail=`.
 export type PeriodId =
   | { readonly kind: "urssaf"; readonly month: Date }
@@ -34,6 +36,12 @@ export function formatPeriodId(id: PeriodId): PeriodKey {
       return assertNever(id)
   }
 }
+
+export const vatPeriodKey = ({
+  kind,
+  periodStart,
+}: Pick<VatPeriodKey, "kind" | "periodStart">): PeriodKey =>
+  formatPeriodId({ kind: "vat", declarationKind: kind, periodStart })
 
 export function parsePeriodId(raw: string): PeriodId | null {
   const match = PERIOD_ID_PATTERN.exec(raw)

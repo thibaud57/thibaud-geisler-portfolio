@@ -15,7 +15,12 @@ import {
   type VatRegimeTimeline,
 } from "@/lib/comptabilite/declarations"
 import { invoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
-import { invoiceIdSchema, type InvoiceId } from "@/lib/ids"
+import {
+  purchaseVatOf,
+  type PurchaseVat,
+  type VatPurchase,
+} from "@/lib/comptabilite/purchase-periods"
+import { invoiceIdSchema, purchaseIdSchema, type InvoiceId } from "@/lib/ids"
 import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { PUBLISHER_SLUG } from "@/server/queries/legal"
@@ -62,6 +67,38 @@ export async function readPaidInvoices(
   })
 }
 
+export const vatPurchaseSelect = {
+  id: true,
+  label: true,
+  category: true,
+  vatKind: true,
+  htCents: true,
+  vatCents: true,
+  professionalShare: true,
+  issuedOn: true,
+  paidOn: true,
+  fileKey: true,
+  vatDeclarationId: true,
+} as const satisfies Prisma.PurchaseSelect
+
+export function toVatPurchase({
+  id,
+  fileKey,
+  ...row
+}: Prisma.PurchaseGetPayload<{ select: typeof vatPurchaseSelect }>): VatPurchase {
+  return { ...row, id: purchaseIdSchema.parse(id), hasFile: fileKey !== null }
+}
+
+export async function readVatPurchases(
+  client: Prisma.TransactionClient = prisma,
+): Promise<VatPurchase[]> {
+  const rows = await client.purchase.findMany({
+    orderBy: [{ issuedOn: "asc" }, { id: "asc" }],
+    select: vatPurchaseSelect,
+  })
+  return rows.map(toVatPurchase)
+}
+
 const EXEMPTION: VatRegimeTimeline = {
   vatLiableSince: null,
   vatRegime: null,
@@ -103,15 +140,27 @@ export function urssafPeriodAmounts(
   }
 }
 
-// `record` porte les montants saisis, tels qu'ils seront en base ; `stored` donne les acomptes de l'exercice.
+export type PurchaseRef = Pick<VatPurchase, "id" | "label">
+
+type PurchaseDetail = Pick<PurchaseVat, "selfAssessedBaseCents" | "equipmentCents" | "lateCents">
+
+// `record` porte les montants saisis, tels qu'ils seront en base ; `stored` donne les acomptes de l'exercice, `purchases` sont ceux placés dans la période.
 export function vatPeriodAmounts(
   period: VatPeriodKey,
   invoices: readonly PaidInvoice[],
   record: Parameters<typeof vatAmounts>[2],
   stored: readonly StoredVatPeriod[],
-): VatAmounts & { readonly invoices: InvoiceRef[] } {
+  purchases: readonly VatPurchase[],
+): VatAmounts &
+  PurchaseDetail & { readonly invoices: InvoiceRef[]; readonly purchases: PurchaseRef[] } {
+  const purchaseVat = purchaseVatOf(period, purchases)
+  const { selfAssessedBaseCents, equipmentCents, lateCents } = purchaseVat
   return {
-    ...vatAmounts(period, invoices, record, exerciseDepositsCents(period, stored)),
+    ...vatAmounts(period, invoices, record, exerciseDepositsCents(period, stored), purchaseVat),
+    selfAssessedBaseCents,
+    equipmentCents,
+    lateCents,
     invoices: vatInvoicesOf(period, invoices).map(toInvoiceRef),
+    purchases: purchases.map(({ id, label }) => ({ id, label })),
   }
 }

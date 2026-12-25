@@ -16,6 +16,7 @@ vi.mock("@/lib/prisma", () => ({
     invoice: { findMany: vi.fn(() => []) },
     urssafDeclaration: { findMany: vi.fn(() => []) },
     vatDeclaration: { findMany: vi.fn(() => []) },
+    purchase: { findMany: vi.fn(() => []) },
   },
 }))
 
@@ -25,6 +26,7 @@ import {
   activityReportDocumentRow,
   contractDocumentRow,
   invoiceRow,
+  purchaseRow,
   urssafDeclarationRow,
   vatDeclarationRow,
 } from "@/testing/assets"
@@ -84,6 +86,18 @@ describe("matchAssetUsage", () => {
     expect(usage.get("freelance/missions/cra/r1/b.png")).toEqual(["CRA janvier 2027 · Acme"])
     expect(usage.get("freelance/comptabilite/factures/d.pdf")).toEqual(["Facture F202701-1 · Acme"])
     expect(usage.get("freelance/missions/pieces/free.pdf")).toEqual([])
+  })
+
+  it("names the purchase that holds a supplier invoice", async () => {
+    const key = "freelance/comptabilite/achats/a.pdf"
+    vi.mocked(prisma.purchase.findMany).mockResolvedValue([purchaseRow(key)] as never)
+
+    const references = await loadAssetReferences()
+
+    expect(matchAssetUsage(references, [key]).get(key)).toEqual([
+      "Achat Écran 27 pouces · Acme Store",
+    ])
+    expect(references.recordFiles.get(key)?.name).toBe("achat.pdf")
   })
 
   it("names the declaration that holds a file by its period", async () => {
