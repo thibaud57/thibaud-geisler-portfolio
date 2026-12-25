@@ -25,7 +25,7 @@ Promotion de la constante `SOCIAL_LINKS` créée par le sub 04 depuis `src/compo
 
 ## Dependencies
 
-- `04-page-contact-layout-design.md` (statut: draft), ce sub-project promeut la constante `SOCIAL_LINKS` créée par sub 04 (`src/components/features/contact/social-links-config.ts`) vers un module partagé `src/config/social-links.ts`, et met à jour l'import dans `src/components/features/contact/SocialLinks.tsx`. L'ordre topologique (04 puis 05) garantit que le fichier source existe au moment de la promotion.
+- `04-page-contact-layout-design.md`, ce sub-project promeut la constante `SOCIAL_LINKS` créée par sub 04 (`src/components/features/contact/social-links-config.ts`) vers un module partagé `src/config/social-links.ts`, et met à jour l'import dans `src/components/features/contact/SocialLinks.tsx`. L'ordre topologique (04 puis 05) garantit que le fichier source existe au moment de la promotion.
 
 Éléments déjà livrés hors feature, réutilisés sans modification : `DownloadCvButton` (Feature 3 `gestion-et-exposition-des-assets`, sub 02, statut : implemented), `Link` localisé `@/i18n/navigation` (non utilisé ici, pas de liens internes dans la version MVP, seulement des liens externes), `ThemeProvider` de `next-themes` (déjà monté dans `src/components/providers/Providers.tsx`).
 

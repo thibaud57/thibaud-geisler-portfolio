@@ -25,9 +25,9 @@ Restent hors périmètre, faute de support en base : la phase du projet et la da
 
 ## Dependencies
 
-- `06-shell-admin-design.md` (statut: draft) : fournit le shell et la page d'attente que ce sub-project remplace.
-- `08-crud-entreprises-design.md` (statut: draft) : porte la refonte de la barre latérale (`AdminSidebar.tsx`, `src/config/admin-nav-items.ts`) dont ce sub-project n'ajoute que les sous-entrées des projets, et le sélecteur de colonnes affichées du `DataTable`, réutilisé tel quel.
-- `11-crud-projets-actions-design.md` (statut: draft) : fournit `findAllProjectsForAdmin`, `deleteProject` et `reorderProjects`.
+- `06-shell-admin-design.md` : fournit le shell et la page d'attente que ce sub-project remplace.
+- `08-crud-entreprises-design.md` : porte la refonte de la barre latérale (`AdminSidebar.tsx`, `src/config/admin-nav-items.ts`) dont ce sub-project n'ajoute que les sous-entrées des projets, et le sélecteur de colonnes affichées du `DataTable`, réutilisé tel quel.
+- `11-crud-projets-actions-design.md` : fournit `findAllProjectsForAdmin`, `deleteProject` et `reorderProjects`.
 
 ## Références de design
 

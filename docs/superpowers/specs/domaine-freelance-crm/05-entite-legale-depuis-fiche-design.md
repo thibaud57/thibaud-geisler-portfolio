@@ -21,9 +21,9 @@ Remplace le rattachement à une entité légale existante par une saisie directe
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : `companySchema` et `optionalStringField` des actions de l'entreprise
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : formulaire entreprise dans lequel la card s'insère, contrat « champ absent, champ inchangé »
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : vue détail dont le bloc Entité légale est enrichi
+- `02-entreprise-enrichie-donnees-design.md` : `companySchema` et `optionalStringField` des actions de l'entreprise
+- `03-formulaire-entreprise-enrichi-design.md` : formulaire entreprise dans lequel la card s'insère, contrat « champ absent, champ inchangé »
+- `04-liste-entreprises-enrichie-design.md` : vue détail dont le bloc Entité légale est enrichi
 
 ## Références de design
 

@@ -31,7 +31,7 @@ Une modification d'un projet publié part en ligne aussitôt, un projet n'ayant 
 
 ## Dependencies
 
-- `06-socle-mcp-multi-domaine-design.md` (statut: draft) : socle des outils génériques, domaine `portfolio` et registre où s'ajoute l'entité, entité tag dont les ids alimentent `tagIds`. Les noms et signatures du socle (`defineEntity`, `RegisteredEntity`, `McpDomainConfig`, `PORTFOLIO_ENTITY_BY_NAME`, `invalidateTagCaches`) sont ceux du bloc Interfaces du plan `06-socle-mcp-multi-domaine.md`
+- `06-socle-mcp-multi-domaine-design.md` : socle des outils génériques, domaine `portfolio` et registre où s'ajoute l'entité, entité tag dont les ids alimentent `tagIds`. Les noms et signatures du socle (`defineEntity`, `RegisteredEntity`, `McpDomainConfig`, `PORTFOLIO_ENTITY_BY_NAME`, `invalidateTagCaches`) sont ceux du bloc Interfaces du plan `06-socle-mcp-multi-domaine.md`
 
 ## Files touched
 

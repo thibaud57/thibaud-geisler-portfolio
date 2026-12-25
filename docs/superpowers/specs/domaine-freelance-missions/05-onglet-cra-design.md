@@ -37,10 +37,10 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : modèles `ActivityReport`, `ActivityReportDocument`, `CompanyTool`, règles (`proposedPhaseForMonth`, `expectedTools`, `missingTools`), fonctions de domaine et Server Actions des CRA (destinataires compris) et des documents, `setCompanyTools`, `findRecipientCandidatesForAdmin`, `ClientMission`.
-- `02-chantiers-donnees-design.md` (statut: draft) : `findWorkstreamItemsInPeriod`, source du pré-remplissage.
-- `03-ecran-mission-phases-design.md` (statut: draft) : page Mission, `loadMissionPage`, `missionHeaderProps`, en-tête et sélecteur de mission, menu par client actif, `CardTable`, `NumberField` décimal, `missionPagePath`.
-- `04-ecran-chantiers-design.md` (statut: draft) : `DetailSection.meta` et la confirmation par popover d'une suppression dans un détail, repris par le détail d'un CRA.
+- `01-phases-cra-donnees-design.md` : modèles `ActivityReport`, `ActivityReportDocument`, `CompanyTool`, règles (`proposedPhaseForMonth`, `expectedTools`, `missingTools`), fonctions de domaine et Server Actions des CRA (destinataires compris) et des documents, `setCompanyTools`, `findRecipientCandidatesForAdmin`, `ClientMission`.
+- `02-chantiers-donnees-design.md` : `findWorkstreamItemsInPeriod`, source du pré-remplissage.
+- `03-ecran-mission-phases-design.md` : page Mission, `loadMissionPage`, `missionHeaderProps`, en-tête et sélecteur de mission, menu par client actif, `CardTable`, `NumberField` décimal, `missionPagePath`.
+- `04-ecran-chantiers-design.md` : `DetailSection.meta` et la confirmation par popover d'une suppression dans un détail, repris par le détail d'un CRA.
 
 ## Références de design
 

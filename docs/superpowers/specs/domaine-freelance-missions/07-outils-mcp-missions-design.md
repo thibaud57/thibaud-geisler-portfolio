@@ -39,16 +39,16 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : modèles, fonctions de domaine des phases et des CRA, `ClientMission`, `findWorkstreamItemsInPeriod` du 02 relu par le CRA.
-- `02-chantiers-donnees-design.md` (statut: draft) : fonctions de domaine du chantier et de ses éléments, `findWorkstreamForAdmin`, `resolveDetailsSection` pour les détails.
-- `03-ecran-mission-phases-design.md` (statut: draft) : page Mission, `loadMissionPage` et sa mission choisie, dont l'id se publie pour l'assistant ; détail d'une phase.
-- `04-ecran-chantiers-design.md` (statut: draft) : détail d'un chantier, qui publie son id.
-- `05-onglet-cra-design.md` (statut: draft) : page CRA, gabarit du contenu d'un CRA, `monthWorkWeeks`, `weekHeading` et `insertWeekSection` (insertion ou remplacement d'une section de semaine), détail d'un CRA.
+- `01-phases-cra-donnees-design.md` : modèles, fonctions de domaine des phases et des CRA, `ClientMission`, `findWorkstreamItemsInPeriod` du 02 relu par le CRA.
+- `02-chantiers-donnees-design.md` : fonctions de domaine du chantier et de ses éléments, `findWorkstreamForAdmin`, `resolveDetailsSection` pour les détails.
+- `03-ecran-mission-phases-design.md` : page Mission, `loadMissionPage` et sa mission choisie, dont l'id se publie pour l'assistant ; détail d'une phase.
+- `04-ecran-chantiers-design.md` : détail d'un chantier, qui publie son id.
+- `05-onglet-cra-design.md` : page CRA, gabarit du contenu d'un CRA, `monthWorkWeeks`, `weekHeading` et `insertWeekSection` (insertion ou remplacement d'une section de semaine), détail d'un CRA.
 
 **Prérequis hors feature** (absents de `depends_on`, qui ne cite que des specs de cette feature) : sub-projects livrés de la Feature 3 « Outils de l'app pour les agents » (`docs/superpowers/specs/outils-de-l-app-pour-les-agents/`) :
 
-- `08-suppression-et-depot-portfolio-design.md` (statut: implemented) : socle `<domaine>_delete` (`deleteRecord`, `deleteSchemaOf`, `CascadeItem`) et `<domaine>_upload` (`DomainUploads`, tickets, route `PUT /api/mcp/uploads/<ticket>`, `attachOrDiscard`), garde des écritures du dépôt des skills.
-- `09-suppression-et-depot-crm-design.md` (statut: implemented) : `crm_delete`, dont `company_in_use`, `deleteLead`, `deleteContact` et `deleteOpportunity` (`has_mission_data`), que ce sub-project complète des données de mission.
+- `08-suppression-et-depot-portfolio-design.md` : socle `<domaine>_delete` (`deleteRecord`, `deleteSchemaOf`, `CascadeItem`) et `<domaine>_upload` (`DomainUploads`, tickets, route `PUT /api/mcp/uploads/<ticket>`, `attachOrDiscard`), garde des écritures du dépôt des skills.
+- `09-suppression-et-depot-crm-design.md` : `crm_delete`, dont `company_in_use`, `deleteLead`, `deleteContact` et `deleteOpportunity` (`has_mission_data`), que ce sub-project complète des données de mission.
 
 ## Files touched
 

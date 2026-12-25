@@ -118,13 +118,13 @@ Les autres options : B et C n'ont pas l'environnement global et ne se pilotent p
 # 🔄 Conséquences
 
 ## Positives
-- Un seul coût, l'abonnement déjà payé
+- Pour les sessions Claude Code, un seul coût : l'abonnement déjà payé
 - Le workflow complet (commandes, skills, superpowers, skills freelance) sans rien recopier dans les dépôts
 - Des runs lancés sans rien surveiller : le téléphone prévient et débloque, l'admin donne la vue d'ensemble
 - Le moteur ne dépend d'aucune fonctionnalité en research preview
 
 ## Négatives
-- Le token d'abonnement est dédié, révocable, seul secret Anthropic du VPS ; limites de ressources et isolation du container se tiennent par [ADR-019](019-communication-inter-services.md)
+- Le token d'abonnement est dédié, révocable, seul secret Anthropic remis aux sessions Claude Code (la clé d'API des classifieurs du worker en est retirée, [ADR-016](016-acces-llm.md)) ; limites de ressources et isolation du container se tiennent par [ADR-019](019-communication-inter-services.md)
 - Un service à construire : relais des questions et des accords vers Telegram, état des runs dans l'admin, reprise de session
 - Le texte des alertes transite par Telegram, sans chiffrement de bout en bout pour un bot : une question qui porte une donnée de lead fait de Telegram un destinataire, à inscrire au registre des traitements avec les agents internes
 - Les transcripts de sessions restent sur le VPS et portent des données de leads : leur durée de conservation se fixe avec les agents internes

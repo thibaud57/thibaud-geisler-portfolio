@@ -25,8 +25,8 @@ La route `/api/assets/[...path]` reste le seul point d'accès public, le bucket 
 
 ## Dependencies
 
-- `01-infra-stockage-objet-sauvegardes-design.md` (statut: draft) : a créé les buckets `portfolio-assets` et `portfolio-admin` en juridiction `eu`, chacun avec son token `Object Read & Write` restreint.
-- `03-multi-schema-prisma-design.md` (statut: draft) : `Company` vit dans le schema `freelance`, ce qui qualifie la mise à jour de `logoFilename`.
+- `01-infra-stockage-objet-sauvegardes-design.md` : a créé les buckets `portfolio-assets` et `portfolio-admin` en juridiction `eu`, chacun avec son token `Object Read & Write` restreint.
+- `03-multi-schema-prisma-design.md` : `Company` vit dans le schema `freelance`, ce qui qualifie la mise à jour de `logoFilename`.
 
 ## Files touched
 

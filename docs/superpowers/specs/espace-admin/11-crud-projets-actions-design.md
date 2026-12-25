@@ -29,8 +29,8 @@ Restent hors périmètre, faute de support en base : la phase du projet et la da
 
 ## Dependencies
 
-- `07-crud-tags-design.md` (statut: draft) : les tags doivent exister pour être rattachés, et le pattern de Server Action vient de là.
-- `08-crud-entreprises-design.md` (statut: draft) : un projet client référence une entreprise.
+- `07-crud-tags-design.md` : les tags doivent exister pour être rattachés, et le pattern de Server Action vient de là.
+- `08-crud-entreprises-design.md` : un projet client référence une entreprise.
 
 ## Files touched
 

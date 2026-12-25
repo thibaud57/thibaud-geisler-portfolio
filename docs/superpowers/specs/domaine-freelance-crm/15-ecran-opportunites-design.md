@@ -21,14 +21,14 @@ Crée l'écran Opportunités (vues En cours, Acceptées et Toutes, liste, page d
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : enum `Zone` (`src/lib/zones.ts`)
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : éditeur Pages CMS Editor (`Editor`) du champ Détails
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : `CompaniesTable`, vue détail d'une entreprise
-- `07-leads-donnees-design.md` (statut: draft) : `findPersonOptionsWithLeadRole()` (`src/server/queries/persons.ts`), `personDisplayName` (`src/lib/persons.ts`), `NONE_VALUE` (`src/lib/schemas/person.ts`)
-- `08-ecran-leads-design.md` (statut: draft) : `LeadsTable`, vues des leads, motifs de page en cards (`LeadForm`) et de vue détail, pages du lead et de l'entreprise, `RelatedLinksCard`, `RelatedLinksList`, prop `relatedCards` des formulaires, prop `initialDetailId` de `DataTable`, `SelectField`
-- `10-ecran-actions-prospection-design.md` (statut: draft) : état de `LeadsTable` et `LeadsViewPage` après ses ajouts
-- `13-contacts-design.md` (statut: draft) : `personDetailHref` (`src/lib/person-links.ts`), pour l'apporteur d'une opportunité, qui peut être lead ou contact
-- `14-opportunites-donnees-design.md` (statut: draft) : modèle, validation, actions et lecture des opportunités
+- `02-entreprise-enrichie-donnees-design.md` : enum `Zone` (`src/lib/zones.ts`)
+- `03-formulaire-entreprise-enrichi-design.md` : éditeur Pages CMS Editor (`Editor`) du champ Détails
+- `04-liste-entreprises-enrichie-design.md` : `CompaniesTable`, vue détail d'une entreprise
+- `07-leads-donnees-design.md` : `findPersonOptionsWithLeadRole()` (`src/server/queries/persons.ts`), `personDisplayName` (`src/lib/persons.ts`), `NONE_VALUE` (`src/lib/schemas/person.ts`)
+- `08-ecran-leads-design.md` : `LeadsTable`, vues des leads, motifs de page en cards (`LeadForm`) et de vue détail, pages du lead et de l'entreprise, `RelatedLinksCard`, `RelatedLinksList`, prop `relatedCards` des formulaires, prop `initialDetailId` de `DataTable`, `SelectField`
+- `10-ecran-actions-prospection-design.md` : état de `LeadsTable` et `LeadsViewPage` après ses ajouts
+- `13-contacts-design.md` : `personDetailHref` (`src/lib/person-links.ts`), pour l'apporteur d'une opportunité, qui peut être lead ou contact
+- `14-opportunites-donnees-design.md` : modèle, validation, actions et lecture des opportunités
 
 ## Références de design
 

@@ -31,7 +31,7 @@ La curation est conduite en session dédiée avec validation manuelle du user (s
 
 ## Dependencies
 
-- `01-schema-prisma-project-design.md` (statut: draft), seed dépend des 5 modèles `Project`, `ClientMeta`, `Company`, `Tag`, `ProjectTag` (table de jointure explicite portant `displayOrder` par-projet) et des 10 enums (`ProjectType`, `ProjectStatus`, `ProjectFormat`, `ContractStatus`, `WorkMode`, `TagKind`, `CompanySize`, `CompanySector`, `CompanyLocation`)
+- `01-schema-prisma-project-design.md`, seed dépend des 5 modèles `Project`, `ClientMeta`, `Company`, `Tag`, `ProjectTag` (table de jointure explicite portant `displayOrder` par-projet) et des 10 enums (`ProjectType`, `ProjectStatus`, `ProjectFormat`, `ContractStatus`, `WorkMode`, `TagKind`, `CompanySize`, `CompanySector`, `CompanyLocation`)
 
 ## Files touched
 

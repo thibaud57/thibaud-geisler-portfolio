@@ -24,7 +24,7 @@ Couvre `crm_delete` pour `company`, `lead`, `contact`, `opportunity`, `interview
 
 ## Dependencies
 
-- `08-suppression-et-depot-portfolio-design.md` (statut: draft) : socle `_delete` (`deleteRecord`, `CascadeItem`, `deleteSchemaOf`), socle `_upload` (tickets, route de dépôt, `DomainUploads`), `discardOrphanAssets`, garde du dépôt des skills
+- `08-suppression-et-depot-portfolio-design.md` : socle `_delete` (`deleteRecord`, `CascadeItem`, `deleteSchemaOf`), socle `_upload` (tickets, route de dépôt, `DomainUploads`), `discardOrphanAssets`, garde du dépôt des skills
 
 ## Files touched
 

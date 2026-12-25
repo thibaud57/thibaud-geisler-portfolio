@@ -21,7 +21,7 @@ Créer `src/app/robots.ts` (Next.js 16 Metadata file convention, retourne `Metad
 
 ## Dependencies
 
-- `03-sitemap-dynamique-design.md` (statut: draft), la directive `Sitemap:` du robots.txt pointe vers `/sitemap.xml` dont le contenu est généré au sub-project 03. Le robots.txt fonctionne techniquement sans le sitemap (la directive `Sitemap:` reste valide même si l'URL retourne 404 au moment du crawl), mais la valeur opérationnelle ne se concrétise qu'avec les deux livrés ensemble.
+- `03-sitemap-dynamique-design.md`, la directive `Sitemap:` du robots.txt pointe vers `/sitemap.xml` dont le contenu est généré au sub-project 03. Le robots.txt fonctionne techniquement sans le sitemap (la directive `Sitemap:` reste valide même si l'URL retourne 404 au moment du crawl), mais la valeur opérationnelle ne se concrétise qu'avec les deux livrés ensemble.
 
 ## Files touched
 

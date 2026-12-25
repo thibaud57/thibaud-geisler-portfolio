@@ -21,9 +21,9 @@ Créer la page Server Component `src/app/[locale]/(public)/projets/page.tsx` qui
 
 ## Dependencies
 
-- `01-schema-prisma-project-design.md` (statut: draft), la page utilise les champs `coverFilename`, `clientMeta`, `tags` du modèle `Project` (le modèle `Tag` expose `kind`, `icon` ; `ProjectTag` expose `displayOrder` par-projet)
-- `02-client-prisma-queries-design.md` (statut: draft), la page consomme `findManyPublished({ type? })` et le type `ProjectWithRelations` (tags nested via `ProjectTag` triés `displayOrder asc` côté query)
-- `03-seed-projets-design.md` (statut: draft), au moins 1-2 projets seedés sont nécessaires pour valider visuellement le rendu
+- `01-schema-prisma-project-design.md`, la page utilise les champs `coverFilename`, `clientMeta`, `tags` du modèle `Project` (le modèle `Tag` expose `kind`, `icon` ; `ProjectTag` expose `displayOrder` par-projet)
+- `02-client-prisma-queries-design.md`, la page consomme `findManyPublished({ type? })` et le type `ProjectWithRelations` (tags nested via `ProjectTag` triés `displayOrder asc` côté query)
+- `03-seed-projets-design.md`, au moins 1-2 projets seedés sont nécessaires pour valider visuellement le rendu
 
 Note : la route `/api/assets/[filename]` (sub-project 04) doit être implémentée pour servir les cover images ; sinon les cards afficheront le fallback gradient.
 

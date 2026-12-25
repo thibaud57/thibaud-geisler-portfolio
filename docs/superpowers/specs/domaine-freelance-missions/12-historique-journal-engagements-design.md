@@ -29,12 +29,12 @@ Ajoute le journal privé d'un engagement : une fiche 1 pour 1 avec une opportuni
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: implemented) : phases de mission, période d'une mission (`missionPeriod`, `phasesSpan`)
-- `02-chantiers-donnees-design.md` (statut: implemented) : notes datées des chantiers (`WorkstreamNote`, `noteInputSchema`), modèle du journal et de ses notes
-- `03-ecran-mission-phases-design.md` (statut: implemented) : page Mission d'un client (en-tête, cartes de faits) et lien « Suivi de mission » (`missionHrefOf`), qui rouvre une mission terminée
-- `04-ecran-chantiers-design.md` (statut: implemented) : bloc Notes et lignes d'éléments (`ItemRow`) de la vue détail d'un chantier
-- `07-outils-mcp-missions-design.md` (statut: implemented) : modèle des entités MCP (`defineEntity`) et de leurs notes datées, règles de suppression d'un chantier
-- `10-reprise-gel-notion-missions-design.md` (statut: implemented) : modèle de reprise d'une base Notion puis de son gel
+- `01-phases-cra-donnees-design.md` : phases de mission, période d'une mission (`missionPeriod`, `phasesSpan`)
+- `02-chantiers-donnees-design.md` : notes datées des chantiers (`WorkstreamNote`, `noteInputSchema`), modèle du journal et de ses notes
+- `03-ecran-mission-phases-design.md` : page Mission d'un client (en-tête, cartes de faits) et lien « Suivi de mission » (`missionHrefOf`), qui rouvre une mission terminée
+- `04-ecran-chantiers-design.md` : bloc Notes et lignes d'éléments (`ItemRow`) de la vue détail d'un chantier
+- `07-outils-mcp-missions-design.md` : modèle des entités MCP (`defineEntity`) et de leurs notes datées, règles de suppression d'un chantier
+- `10-reprise-gel-notion-missions-design.md` : modèle de reprise d'une base Notion puis de son gel
 
 Hors de ce dépôt :
 - accès Notion par le MCP du plugin officiel ;

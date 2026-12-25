@@ -24,9 +24,9 @@ date: "2026-11-27"
 
 ## Dependencies
 
-- `01-ouvertures-outils-crm-design.md` (statut: draft) : modèle `SourcingCandidate` et son tri, card Qualification, refus de l'entité légale sur la société du propriétaire
-- `03-bascule-toolkit-commandes-design.md` (statut: draft) : commandes des six jobs, ajout de lead depuis un candidat gardé
-- `05-jobs-fil-de-run-design.md` (statut: draft) : `CrmJobRun`, actions de job, fil, `JobBadge`, `StopRunDialog`, `DetailDialog.actions`, primitives de chat
+- `01-ouvertures-outils-crm-design.md` : modèle `SourcingCandidate` et son tri, card Qualification, refus de l'entité légale sur la société du propriétaire
+- `03-bascule-toolkit-commandes-design.md` : commandes des six jobs, ajout de lead depuis un candidat gardé
+- `05-jobs-fil-de-run-design.md` : `CrmJobRun`, actions de job, fil, `JobBadge`, `StopRunDialog`, `DetailDialog.actions`, primitives de chat
 
 ## Références de design
 

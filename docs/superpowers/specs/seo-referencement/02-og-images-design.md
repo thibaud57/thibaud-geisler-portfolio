@@ -21,7 +21,7 @@ Créer un composant React partagé `OgTemplate` (flex only, conforme `ImageRespo
 
 ## Dependencies
 
-- `01-metadata-base-design.md` (statut: draft), fournit le `buildPageMetadata` qui prépare `metadata.openGraph` et `metadata.twitter`. Les fichiers `opengraph-image.tsx` créés ici sont auto-mergés par Next.js dans la metadata sans modifier ce helper.
+- `01-metadata-base-design.md`, fournit le `buildPageMetadata` qui prépare `metadata.openGraph` et `metadata.twitter`. Les fichiers `opengraph-image.tsx` créés ici sont auto-mergés par Next.js dans la metadata sans modifier ce helper.
 
 ## Files touched
 

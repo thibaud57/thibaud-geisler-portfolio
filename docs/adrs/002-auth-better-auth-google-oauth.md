@@ -30,7 +30,7 @@ Quel mécanisme d'authentification mettre en place pour protéger l'espace admin
 
 **Avantages :**
 - Brute force éliminé : aucun endpoint de login direct à attaquer pour l'espace admin, l'authentification est déléguée à Google
-- Aucun credential d'espace admin stocké en BDD : une fuite de la base expose au pire un `accountId` Google inutilisable seul (les clés d'API des agents y sont stockées hachées, [ADR-025](025-acces-agents-app.md))
+- Aucun credential d'espace admin exploitable en BDD : les jetons Google y sont chiffrés (`encryptOAuthTokens`, depuis le 2026-12-26), une fuite de la base expose au pire un `accountId` Google inutilisable seul (les clés d'API des agents y sont stockées hachées, [ADR-025](025-acces-agents-app.md))
 - 2FA héritée du compte Google, protection renforcée sans effort supplémentaire
 - Phishing réduit : un attaquant devrait reproduire une fausse page Google crédible ET contourner le redirect URI whitelist de la Google Cloud Console
 - Better Auth : version stable 1.6+, TypeScript natif, adaptateur Prisma first-class, écosystème actif en 2026

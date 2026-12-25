@@ -21,16 +21,16 @@ Crée le modèle `Signal`, rattaché à une entreprise ou à un lead outbound, q
 
 ## Dependencies
 
-- `01-rgpd-prospection-design.md` (statut: draft) : Traitement 7 du registre et puce prospection de la politique, dont la liste des données s'enrichit des signaux
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : `CompanyForm`, prop `relatedCards`
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : `CompaniesTable`, facettes et vue détail des entreprises
-- `07-leads-donnees-design.md` (statut: draft) : `Person`, `optOutPerson(id)`, que ce sub-project étend aux signaux, et `erasePersonExchanges(id)`
-- `08-ecran-leads-design.md` (statut: draft) : `LeadsTable`, vue détail et page des leads, `OptOutPersonDialog`, arbitrages de page, `SelectField`, `OptionalDateField`, `RelatedLinksList`, `RelatedLinksCard`, `initialDetailId` et la lecture de `searchParams.detail`
-- `10-ecran-actions-prospection-design.md` (statut: draft) : textes de suppression d'un lead et case d'effacement des échanges, facette calculée sur l'instant figé de la table (motif « Échéance dépassée »)
-- `13-contacts-design.md` (statut: draft) : `hasContactRole`, repris dans le texte de suppression d'un lead qui garde par ailleurs son rôle Contact
-- `15-ecran-opportunites-design.md` (statut: draft) : refus de suppression d'une entreprise
-- `16-entretiens-donnees-design.md` (statut: draft) : `erasePersonExchanges(id)` retire aussi la personne de ses entretiens
-- `17-ecran-entretiens-design.md` (statut: draft) : card Entretiens de la page du lead, sous laquelle se place la card Signaux
+- `01-rgpd-prospection-design.md` : Traitement 7 du registre et puce prospection de la politique, dont la liste des données s'enrichit des signaux
+- `03-formulaire-entreprise-enrichi-design.md` : `CompanyForm`, prop `relatedCards`
+- `04-liste-entreprises-enrichie-design.md` : `CompaniesTable`, facettes et vue détail des entreprises
+- `07-leads-donnees-design.md` : `Person`, `optOutPerson(id)`, que ce sub-project étend aux signaux, et `erasePersonExchanges(id)`
+- `08-ecran-leads-design.md` : `LeadsTable`, vue détail et page des leads, `OptOutPersonDialog`, arbitrages de page, `SelectField`, `OptionalDateField`, `RelatedLinksList`, `RelatedLinksCard`, `initialDetailId` et la lecture de `searchParams.detail`
+- `10-ecran-actions-prospection-design.md` : textes de suppression d'un lead et case d'effacement des échanges, facette calculée sur l'instant figé de la table (motif « Échéance dépassée »)
+- `13-contacts-design.md` : `hasContactRole`, repris dans le texte de suppression d'un lead qui garde par ailleurs son rôle Contact
+- `15-ecran-opportunites-design.md` : refus de suppression d'une entreprise
+- `16-entretiens-donnees-design.md` : `erasePersonExchanges(id)` retire aussi la personne de ses entretiens
+- `17-ecran-entretiens-design.md` : card Entretiens de la page du lead, sous laquelle se place la card Signaux
 
 ## Références de design
 

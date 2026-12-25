@@ -21,8 +21,8 @@ Ajoute à `ProspectingAction` le texte de la réponse de la personne (`reply`), 
 
 ## Dependencies
 
-- `09-actions-prospection-donnees-design.md` (statut: implemented) : modèle `ProspectingAction`, `applyStatusRules`, schéma Zod et Server Actions étendus ici
-- `10-ecran-actions-prospection-design.md` (statut: implemented) : `ProspectingActionFormDialog` et `buildActionDetail` étendus ici
+- `09-actions-prospection-donnees-design.md` : modèle `ProspectingAction`, `applyStatusRules`, schéma Zod et Server Actions étendus ici
+- `10-ecran-actions-prospection-design.md` : `ProspectingActionFormDialog` et `buildActionDetail` étendus ici
 
 ## Références de design
 

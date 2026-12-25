@@ -21,8 +21,8 @@ Crée le modèle `Opportunity` (de la proposition à l'acceptation), ses liens v
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : `Zone`, types d'entreprise (`ESN_RECRUTEMENT`)
-- `07-leads-donnees-design.md` (statut: draft) : modèle `Person` et rôle `Lead`, apporteur de l'opportunité (`findPersonOptionsWithLeadRole`) ; sentinelle `NONE_VALUE` et champ des notes, sortis dans `src/lib/schemas/person.ts`
+- `02-entreprise-enrichie-donnees-design.md` : `Zone`, types d'entreprise (`ESN_RECRUTEMENT`)
+- `07-leads-donnees-design.md` : modèle `Person` et rôle `Lead`, apporteur de l'opportunité (`findPersonOptionsWithLeadRole`) ; sentinelle `NONE_VALUE` et champ des notes, sortis dans `src/lib/schemas/person.ts`
 
 ## Files touched
 

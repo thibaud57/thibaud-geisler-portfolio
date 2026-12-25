@@ -23,7 +23,7 @@ Modification du composant `ContactForm.tsx` créé par le sub-project `04-page-c
 
 ## Dependencies
 
-- `03-server-action-submit-contact-design.md` (statut: `draft`), fournit la Server Action `submitContact`, le type `ContactFormState` et la constante `initialContactFormState` importés depuis `@/server/actions/contact`.
+- `03-server-action-submit-contact-design.md`, fournit la Server Action `submitContact`, le type `ContactFormState` et la constante `initialContactFormState` importés depuis `@/server/actions/contact`.
 
 **Dépendance cross-feature** (hors `depends_on` qui ne référence que la feature courante) : le fichier `src/components/features/contact/ContactForm.tsx` est **créé par** `docs/superpowers/specs/pages-publiques-portfolio/04-page-contact-layout-design.md` (Feature 1, Pages publiques portfolio, sub 04). Ce sub-project doit être **implémenté avant** sub 04 de Feature 4 (le présent), sinon le fichier à modifier n'existe pas. L'ordre topologique global est : Feature 1 sub 04 (layout) → Feature 4 sub 01 (mailer) → Feature 4 sub 02 (schema) → Feature 4 sub 03 (server action) → Feature 4 sub 04 (le présent).
 

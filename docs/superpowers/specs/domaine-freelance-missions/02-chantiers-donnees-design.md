@@ -24,7 +24,7 @@ Couvre le schéma, la logique de domaine, les lectures, les Server Actions et le
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : modèle de mission (opportunité `ACCEPTEE`), `src/lib/missions/`, `src/server/missions/` (dont `storage.ts` et `mission-data.ts`), `LOCKABLE_TABLES`, constructeurs de clés de `src/lib/asset-keys.ts`, références de l'écran Assets, `checkViolation` de `src/testing/matchers.ts`.
+- `01-phases-cra-donnees-design.md` : modèle de mission (opportunité `ACCEPTEE`), `src/lib/missions/`, `src/server/missions/` (dont `storage.ts` et `mission-data.ts`), `LOCKABLE_TABLES`, constructeurs de clés de `src/lib/asset-keys.ts`, références de l'écran Assets, `checkViolation` de `src/testing/matchers.ts`.
 
 ## Files touched
 

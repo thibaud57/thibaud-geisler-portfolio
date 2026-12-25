@@ -32,7 +32,7 @@ Polish des états de chargement à 4 niveaux :
 
 ## Dependencies
 
-- `07-error-states-design.md` (statut: implemented), ce sub-project est topologiquement après 07 (même feature, même branche `feature/error-states`). Pas de dépendance fonctionnelle directe, juste l'ordre de la feature.
+- `07-error-states-design.md`, ce sub-project est topologiquement après 07 (même feature, même branche `feature/error-states`). Pas de dépendance fonctionnelle directe, juste l'ordre de la feature.
 
 ## Files touched
 

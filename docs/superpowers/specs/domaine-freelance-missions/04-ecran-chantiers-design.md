@@ -37,8 +37,8 @@ Exclut :
 
 ## Dependencies
 
-- `02-chantiers-donnees-design.md` (statut: draft) : modèles, règles et libellés de `src/lib/missions/workstreams.ts`, lecture `findWorkstreamForAdmin`, Server Actions du chantier et de ses éléments, route de fichier des livrables.
-- `03-ecran-mission-phases-design.md` (statut: draft) : page Mission et son chargement `loadMissionPage`, mission choisie, corps de table `CardTable` (extrait de `TableCard`), `viaLabel`.
+- `02-chantiers-donnees-design.md` : modèles, règles et libellés de `src/lib/missions/workstreams.ts`, lecture `findWorkstreamForAdmin`, Server Actions du chantier et de ses éléments, route de fichier des livrables.
+- `03-ecran-mission-phases-design.md` : page Mission et son chargement `loadMissionPage`, mission choisie, corps de table `CardTable` (extrait de `TableCard`), `viaLabel`.
 
 ## Références de design
 

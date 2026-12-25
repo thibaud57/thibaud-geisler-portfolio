@@ -24,7 +24,7 @@ Couvre l'entrée Facturation du menu et ses quatre vues (clients actifs, bilan p
 
 ## Dependencies
 
-- `01-factures-donnees-design.md` (statut: implemented) : modèle, services, Server Actions et lectures des factures et des taux.
+- `01-factures-donnees-design.md` : modèle, services, Server Actions et lectures des factures et des taux.
 
 Hors de cette feature : le mécanisme des glyphes d'état teintés (`tintedIcons` de `src/lib/tinted-icon.ts`, `Tone` de `src/lib/tone.ts`, DESIGN.md § Icônes), les colonnes nommées des phases (`phaseColumns()` de `phase-columns.tsx`) et le total « facturés » de la carte TJM (`billedAmount`, `MissionFacts`), livrés depuis 2.17.0.
 

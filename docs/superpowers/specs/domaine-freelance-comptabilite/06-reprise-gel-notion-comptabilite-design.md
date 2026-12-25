@@ -24,7 +24,7 @@ Couvre le gel des bases Notion Facturation, Déclarations URSSAF et Déclaration
 
 ## Dependencies
 
-- `05-outils-mcp-comptabilite-design.md` (statut: implemented) : les outils `comptabilite_*` et la PR du toolkit qui bascule le skill `comptabilite-doc`, fusionnée après le chargement ; par lui, les modèles, schémas, stockages et écrans des sub-projects 01 à 04.
+- `05-outils-mcp-comptabilite-design.md` : les outils `comptabilite_*` et la PR du toolkit qui bascule le skill `comptabilite-doc`, fusionnée après le chargement ; par lui, les modèles, schémas, stockages et écrans des sub-projects 01 à 04.
 
 Hors de ce dépôt :
 - la reprise des missions (`domaine-freelance-missions/10`) est faite : les CRA auxquels les factures se rattachent existent en production ;

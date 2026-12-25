@@ -21,10 +21,10 @@ Migrer le schéma Prisma pour dupliquer les champs texte longs/courts en colonne
 
 ## Dependencies
 
-- `01-schema-prisma-project-design.md` (statut: implemented), migration du schéma Prisma existant (Project + Tag). Les champs `title`, `description`, `caseStudyMarkdown`, `name` actuels sont renommés/doublés ; aucun ajout de nouveau modèle
-- `02-client-prisma-queries-design.md` (statut: implemented), update de `findManyPublished` et `findPublishedBySlug` pour accepter un paramètre `locale` obligatoire et pipe le résultat à travers les helpers `localizeProject` / `localizeTag`
-- `03-seed-projets-design.md` (statut: implemented), seed étendu avec les 2 colonnes par champ texte, les case studies splittés en `.fr.md` et `.en.md`
-- `05-page-liste-projets-filtres-design.md` (statut: implemented), `ProjectCard` et `TagBadge` consomment les champs résolus (`project.title`, `tag.name`) sans connaître la locale eux-mêmes
+- `01-schema-prisma-project-design.md`, migration du schéma Prisma existant (Project + Tag). Les champs `title`, `description`, `caseStudyMarkdown`, `name` actuels sont renommés/doublés ; aucun ajout de nouveau modèle
+- `02-client-prisma-queries-design.md`, update de `findManyPublished` et `findPublishedBySlug` pour accepter un paramètre `locale` obligatoire et pipe le résultat à travers les helpers `localizeProject` / `localizeTag`
+- `03-seed-projets-design.md`, seed étendu avec les 2 colonnes par champ texte, les case studies splittés en `.fr.md` et `.en.md`
+- `05-page-liste-projets-filtres-design.md`, `ProjectCard` et `TagBadge` consomment les champs résolus (`project.title`, `tag.name`) sans connaître la locale eux-mêmes
 
 ## Files touched
 

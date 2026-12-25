@@ -29,9 +29,9 @@ Quatre changements complémentaires, regroupés car ils touchent le couple `pris
 ## Dependencies
 
 Aucune, ce sub-project est autoporté. Les éléments réutilisés sont déjà livrés :
-- `01-schema-prisma-project-design.md` (statut: implemented), model `Tag` + `Project` + `Company` + `ClientMeta` + `ProjectTag`.
-- `03-seed-projets-design.md` (statut: implemented), pattern de seed dans `prisma/seed-data/{tags,companies,projects}.ts` et convention case studies markdown bilingues.
-- `02-client-prisma-queries-design.md` (statut: implemented), pattern queries Prisma cachées avec `'use cache'` + `cacheTag('projects')`.
+- `01-schema-prisma-project-design.md`, model `Tag` + `Project` + `Company` + `ClientMeta` + `ProjectTag`.
+- `03-seed-projets-design.md`, pattern de seed dans `prisma/seed-data/{tags,companies,projects}.ts` et convention case studies markdown bilingues.
+- `02-client-prisma-queries-design.md`, pattern queries Prisma cachées avec `'use cache'` + `cacheTag('projects')`.
 - Query `findPublishedTags` + `countMissionsDelivered` + `countClientsServed` livrées dans Feature 1 sub 02 (`src/server/queries/about.ts`, statut: implemented), à mettre à jour.
 
 ## Files touched

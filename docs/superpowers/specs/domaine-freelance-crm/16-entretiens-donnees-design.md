@@ -21,13 +21,13 @@ Crée le modèle `Interview` rattaché à une opportunité, avec ses corresponda
 
 ## Dependencies
 
-- `07-leads-donnees-design.md` (statut: draft) : modèle `Person`, modèle `Lead`, `personFields` et `NONE_VALUE` (`src/lib/schemas/person.ts`), `findPersonOptions()` et `erasePersonExchanges` (`src/server/queries/persons.ts`, `src/server/actions/persons.ts`)
-- `08-ecran-leads-design.md` (statut: draft) : `details-templates.ts` et `detailsAfterOriginChange`, dont la règle de remplacement du gabarit est reprise ici, `LeadsTable`
-- `09-actions-prospection-donnees-design.md` (statut: draft) : `erasePersonExchanges`, qui supprime les actions, étendu ici pour retirer la personne de ses entretiens
-- `10-ecran-actions-prospection-design.md` (statut: draft) : `AdminLead._count` et instant `now` figé de `LeadsTable`
-- `13-contacts-design.md` (statut: draft) : modèle `Contact` (`ContactType`, `ContactStatus`), posé ici sur un correspondant inconnu, au type choisi par l'utilisateur
-- `14-opportunites-donnees-design.md` (statut: draft) : modèle `Opportunity`, qui porte TJM, contrat, lieu, mode, ESN et client final
-- `15-ecran-opportunites-design.md` (statut: draft) : statut affiché du lead (`lead-display-status.ts`) et vues des leads relues sur lui, étendus ici
+- `07-leads-donnees-design.md` : modèle `Person`, modèle `Lead`, `personFields` et `NONE_VALUE` (`src/lib/schemas/person.ts`), `findPersonOptions()` et `erasePersonExchanges` (`src/server/queries/persons.ts`, `src/server/actions/persons.ts`)
+- `08-ecran-leads-design.md` : `details-templates.ts` et `detailsAfterOriginChange`, dont la règle de remplacement du gabarit est reprise ici, `LeadsTable`
+- `09-actions-prospection-donnees-design.md` : `erasePersonExchanges`, qui supprime les actions, étendu ici pour retirer la personne de ses entretiens
+- `10-ecran-actions-prospection-design.md` : `AdminLead._count` et instant `now` figé de `LeadsTable`
+- `13-contacts-design.md` : modèle `Contact` (`ContactType`, `ContactStatus`), posé ici sur un correspondant inconnu, au type choisi par l'utilisateur
+- `14-opportunites-donnees-design.md` : modèle `Opportunity`, qui porte TJM, contrat, lieu, mode, ESN et client final
+- `15-ecran-opportunites-design.md` : statut affiché du lead (`lead-display-status.ts`) et vues des leads relues sur lui, étendus ici
 
 ## Files touched
 

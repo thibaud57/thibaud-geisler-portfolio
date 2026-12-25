@@ -24,7 +24,7 @@ Couvre le régime de TVA daté de l'éditeur (date de début du régime, périod
 
 ## Dependencies
 
-- `01-factures-donnees-design.md` (statut: implemented) : factures, montants, taux datés de la société et stockage des pièces.
+- `01-factures-donnees-design.md` : factures, montants, taux datés de la société et stockage des pièces.
 
 ## Files touched
 

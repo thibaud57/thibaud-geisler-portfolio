@@ -24,9 +24,9 @@ Couvre l'entrée Achats du menu Comptabilité (liste, vue détail, formulaire, f
 
 ## Dependencies
 
-- `03-declarations-donnees-design.md` (statut: implemented) : périodes, montants, copie figée à la déclaration et `drift`.
-- `04-ecran-declarations-design.md` (statut: implemented) : liste, vue détail et formulaire d'une déclaration de TVA.
-- `05-outils-mcp-comptabilite-design.md` (statut: implemented) : domaine MCP, dépôts et playbook.
+- `03-declarations-donnees-design.md` : périodes, montants, copie figée à la déclaration et `drift`.
+- `04-ecran-declarations-design.md` : liste, vue détail et formulaire d'une déclaration de TVA.
+- `05-outils-mcp-comptabilite-design.md` : domaine MCP, dépôts et playbook.
 
 Hors de cette feature : la Feature 9 (`feat/suivi-du-cycle-de-developpement`) ajoute de son côté au menu, au schéma Prisma, au seed, aux tables de test et à la recette `/verify`. Rien n'en dépend ici ; la seconde branche à rejoindre `develop` résout ces ajouts côte à côte et régénère sa migration après celles de l'autre.
 

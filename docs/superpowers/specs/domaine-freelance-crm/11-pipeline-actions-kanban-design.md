@@ -21,9 +21,9 @@ Installe le Kanban ReUI (registre `@reui`, dépendance `dnd-kit`) et crée la vu
 
 ## Dependencies
 
-- `09-actions-prospection-donnees-design.md` (statut: draft) : `ActionStatus`, `changeProspectingActionStatus`, lecture des actions
-- `10-ecran-actions-prospection-design.md` (statut: draft) : écran des actions (formulaire, vue détail, menu) étendu ici
-- `07-leads-donnees-design.md` (statut: draft) : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
+- `09-actions-prospection-donnees-design.md` : `ActionStatus`, `changeProspectingActionStatus`, lecture des actions
+- `10-ecran-actions-prospection-design.md` : écran des actions (formulaire, vue détail, menu) étendu ici
+- `07-leads-donnees-design.md` : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
 
 ## Références de design
 

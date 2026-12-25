@@ -21,10 +21,10 @@ Crée l'écran Leads de l'espace admin : cinq vues dans le menu, liste avec rech
 
 ## Dependencies
 
-- `01-rgpd-prospection-design.md` (statut: draft) : rubrique « Demandes RGPD » de `docs/PRODUCTION.md`, complétée ici par les boutons et les actions de l'écran
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : libellés des zones (`src/lib/zones.ts`)
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : éditeur Pages CMS Editor installé et `src/lib/details-templates.ts` créé
-- `07-leads-donnees-design.md` (statut: draft) : modèles `Person` et `Lead`, validation, actions et lectures
+- `01-rgpd-prospection-design.md` : rubrique « Demandes RGPD » de `docs/PRODUCTION.md`, complétée ici par les boutons et les actions de l'écran
+- `02-entreprise-enrichie-donnees-design.md` : libellés des zones (`src/lib/zones.ts`)
+- `03-formulaire-entreprise-enrichi-design.md` : éditeur Pages CMS Editor installé et `src/lib/details-templates.ts` créé
+- `07-leads-donnees-design.md` : modèles `Person` et `Lead`, validation, actions et lectures
 
 ## Références de design
 

@@ -25,9 +25,9 @@ Le sélecteur d'assets ajoute aussi la carte « Logo » au formulaire entreprise
 
 ## Dependencies
 
-- `06-shell-admin-design.md` (statut: draft) : fournit le shell et la page d'attente `/admin/assets` que ce sub-project remplace.
-- `08-crud-entreprises-design.md` (statut: draft) : pose le formulaire entreprise et sa Server Action de mutation, tous deux sans le logo : ce sub-project leur ajoute la carte Logo, `AssetPicker` et l'écriture de `logoFilename`.
-- `09-stockage-assets-r2-design.md` (statut: draft) : fournit le client R2 et le bucket dans lequel écrire.
+- `06-shell-admin-design.md` : fournit le shell et la page d'attente `/admin/assets` que ce sub-project remplace.
+- `08-crud-entreprises-design.md` : pose le formulaire entreprise et sa Server Action de mutation, tous deux sans le logo : ce sub-project leur ajoute la carte Logo, `AssetPicker` et l'écriture de `logoFilename`.
+- `09-stockage-assets-r2-design.md` : fournit le client R2 et le bucket dans lequel écrire.
 
 ## Références de design
 

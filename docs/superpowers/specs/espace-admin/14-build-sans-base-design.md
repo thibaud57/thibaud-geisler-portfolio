@@ -23,7 +23,7 @@ Exclut le transfert du contenu de la base de dev vers la production, qui est un 
 
 ## Dependencies
 
-- `13-formulaire-projet-design.md` (statut: implemented) : avec lui, tout le contenu public (entreprises, tags, projets) est éditable depuis l'admin, ce qui retire au seed sa raison d'être. Ce sub-project n'a de sens qu'après.
+- `13-formulaire-projet-design.md` : avec lui, tout le contenu public (entreprises, tags, projets) est éditable depuis l'admin, ce qui retire au seed sa raison d'être. Ce sub-project n'a de sens qu'après.
 
 ## Files touched
 

@@ -18,6 +18,8 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   // Better Auth ne renouvelle le cookie que depuis une action ou une route : prolongée, la session aurait une durée imprévisible.
   session: { expiresIn: SESSION_SECONDS, disableSessionRefresh: true },
+  // Les jetons Google ne servent qu'à la connexion : chiffrés en base, une fuite de la base ne les livre pas
+  account: { encryptOAuthTokens: true },
   socialProviders: {
     google: {
       clientId: env.GOOGLE_CLIENT_ID,

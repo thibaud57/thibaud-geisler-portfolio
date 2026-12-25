@@ -24,8 +24,8 @@ Couvre le serveur `/api/mcp/comptabilite` et ses sept outils génériques sur qu
 
 ## Dependencies
 
-- `02-ecran-facturation-design.md` (statut: implemented) : pages et chemins de Facturation, que le contexte de page et le fil de l'admin désignent.
-- `04-ecran-declarations-design.md` (statut: implemented) : pages des déclarations et par elles les données du 01 et du 03.
+- `02-ecran-facturation-design.md` : pages et chemins de Facturation, que le contexte de page et le fil de l'admin désignent.
+- `04-ecran-declarations-design.md` : pages des déclarations et par elles les données du 01 et du 03.
 
 ## Files touched
 

@@ -23,7 +23,7 @@ Exclut toute protection de route et tout écran : le proxy, `getCurrentUser()`, 
 
 ## Dependencies
 
-- `03-multi-schema-prisma-design.md` (statut: draft) : le multi-schema doit être actif pour pouvoir déclarer des tables hors de `public`. Ce sub-project ajoute `"auth"` au tableau `schemas` que le `03` a introduit.
+- `03-multi-schema-prisma-design.md` : le multi-schema doit être actif pour pouvoir déclarer des tables hors de `public`. Ce sub-project ajoute `"auth"` au tableau `schemas` que le `03` a introduit.
 
 ## Files touched
 
