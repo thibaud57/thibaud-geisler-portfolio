@@ -166,6 +166,11 @@ Nés du fil commun (`agents-internes/10`), à poser au propriétaire avant la pr
 - **Saisie d'une session en échec ou arrêtée** : `runPromptModeOf` la ferme, la spec la garde ouverte. Quelle variante du mode pour une session ?
 - **Images de l'échange** : la spec retire chacune à la réponse qui la suit, une première version les gardait toutes. Laquelle retenir ?
 
+Nés du lancement des sessions (`createur-specs-lancement`) :
+
+- **Fil d'un échec remplacé ou abandonné** : il dit « relancez depuis le panneau des runs », qui ne le liste plus. Quel texte, ou une relance depuis la page de la session ?
+- **Run et session d'une même carte** : une session ne regarde que les sessions de sa carte et un run que ses runs. Faut-il les exclure dans les deux sens ?
+
 ## Architectural decisions
 
 ### Décision : quand poser les cartes

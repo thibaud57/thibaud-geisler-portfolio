@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "createur-specs-lancement"
 goal: "Lancer depuis l'admin une session de rédaction sur un projet (document, découpage d'une feature, spec rapide), avec sa consigne et ses sources, depuis l'écran « Specs & docs » ou depuis une carte sans spec."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -142,6 +142,7 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - **Second lancement pendant que le premier travaille** : « Une session travaille déjà sur ces documents »
 - **Session purgée par `agent-os` avant sa fin** : soldée comme abandonnée, sa carte peut en relancer une
 - **Feature renommée entre-temps** : la session part sur le titre lu à l'ouverture, la commande tranche
+- **Adresse tapée non ajoutée** : le lancement s'arrête, le champ dit « Cliquez sur « Ajouter » ou videz le champ »
 
 ## Architectural decisions
 
