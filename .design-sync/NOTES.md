@@ -131,6 +131,12 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 ## Journal
 
+- **Achats pro réalignés (envoyé le 2026-12-25)** : maquette seule, à la demande du propriétaire, sur l'écran livré (spec `domaine-freelance-comptabilite/07`).
+  - **Maquette** : treize catégories et leur part de TVA récupérable, aides du formulaire, libellés et largeurs de la liste,
+    ordre et détail des montants de la vue détail d'une déclaration de TVA ; icônes `car`, `gift`, `fuel` ; détail dans son `github.md`.
+  - **Contrôle** : captures avant et après des écrans Achats et Déclarations, table à 1184 px sans défilement à 1440 px, en-tête
+    « TVA récupérable » sur deux lignes, aucune erreur de page sur Achats, Déclarations et Facturation.
+  - **Laissé tel quel** : « Ligne du budget », livrée par `finances/02`.
 - **Finances (envoyé le 2026-12-24)** : maquette seule, validée par le propriétaire avant les specs `finances/02` à `06`.
   - **Maquette** : Trésorerie, Prévisionnel, Budget et Investissement refaits au cadre de Facturation, Dettes ajouté ; un formulaire
     et une vue détail communs ; icône `banknote` ; détail dans son `github.md`.
