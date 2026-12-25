@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.20.0...v2.20.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **admin:** page ouverte mise à jour à la fin d'un tour de l'assistant ([#405](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/405)) ([feefaa6](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/feefaa6c5c7f6bfc2a1567e25d77214ca4251ff2))
+
 ## [2.20.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.2...v2.20.0) (2026-12-25)
 
 
