@@ -54,10 +54,6 @@ Single repository pour l'application Next.js : site public, espace admin, compos
 
 Post-MVP, les traitements longs et l'IA sortent dans des dépôts voisins, découpés par frontière d'exécution et non par domaine métier ([ADR-015](adrs/015-decoupage-services.md)).
 
-## Stratégie de démos
-
-Le portfolio est un **hub** : chaque application développée a sa propre démo sur son propre domaine ou sous-domaine. Le portfolio se contente de lister les projets avec un lien `demo_url`.
-
 ---
 
 # 🛠️ Stack Technique Envisagée
@@ -73,7 +69,7 @@ Le portfolio est un **hub** : chaque application développée a sa propre démo 
 
 * Framework : Next.js (App Router, React)
 * UI System : shadcn/ui hybride + Magic UI / Aceternity UI pour effets visuels (voir ADR-009)
-* Dark/Light mode : prévu (contrainte UX, pas une feature produit)
+* Dark/Light mode : contrainte UX, pas une feature produit
 
 ## Infrastructure
 
@@ -116,9 +112,7 @@ Ordre narratif de la nav : Accueil → Services → Projets → À propos → Co
 - CTA par service
 
 **`/projets`**
-- Liste avec filtres client / personnel
-- Chaque card : titre, stack (badges), lien démo, lien GitHub
-- Clic sur un projet → `/projets/[slug]` (case study complet)
+- Liste des projets et case study de chacun sur `/projets/[slug]` : Feature 2
 
 **`/a-propos`**
 - Parcours et positionnement
@@ -128,9 +122,7 @@ Ordre narratif de la nav : Accueil → Services → Projets → À propos → Co
 - Quelques chiffres clés (années d'expérience, projets livrés...)
 
 **`/contact`**
-- Formulaire de contact
-- Widget Calendly
-- Liens réseaux professionnels
+- Formulaire de contact, Calendly et liens réseaux : Feature 4
 - Lien CV téléchargeable (discret)
 
 Présentation du positionnement par ordre de priorité :
@@ -213,7 +205,7 @@ Exclu : CGV (pas de vente en ligne) et CGU (pas de compte utilisateur).
 
 > Le post-MVP dépasse le périmètre de ce dépôt. Le portfolio porte **les interfaces, l'authentification et le CRUD synchrone** ; les traitements longs, l'IA et l'exécution d'agents vivent dans des dépôts voisins. Le découpage et son critère sont actés dans [ADR-015](adrs/015-decoupage-services.md), la répartition des responsabilités dans [ADR-020](adrs/020-portfolio-bff.md).
 
-Les features sont numérotées dans l'ordre de priorité, chacune avec ses prérequis. L'espace admin (Feature 1), livré, est le prérequis commun de toutes celles qui ont un écran : il n'est cité que là où il est le seul. Chaque domaine livre ensemble son CRUD, ses outils pour les agents et ses jobs, sur les socles posés par les outils de l'app (Feature 3) et les agents internes (Feature 4).
+Les features sont numérotées dans l'ordre de priorité, chacune avec ses prérequis. L'espace admin (Feature 1) est le prérequis commun de toutes celles qui ont un écran : il n'est cité que là où il est le seul. Chaque domaine livre ensemble son CRUD, ses outils pour les agents et ses jobs, sur les socles posés par les outils de l'app (Feature 3) et les agents internes (Feature 4).
 
 ### Feature 1 : Espace admin
 
@@ -231,7 +223,7 @@ Reporté, écran de la maquette à l'appui :
 
 * **Réglages** : modale de préférences de l'espace admin (thème, lignes par page par défaut, raccourcis clavier), écran `dlgSettings`
 
-Prérequis : le MVP en production. Livrée en `v2.0.0` le 2026-09-25.
+Prérequis : le MVP en production.
 
 ### Feature 2 : Domaine freelance CRM
 
@@ -239,21 +231,20 @@ Reprise du CRM tenu dans Notion : entreprises, leads, actions de prospection, co
 
 Données et écrans **dans ce dépôt**, avec les jointures vers les projets que cela permet ([ADR-020](adrs/020-portfolio-bff.md)).
 
-Ce qui relève du jugement (sourcing web, enrichissement, rédaction) part dans les agents internes (Feature 4) ; ce qui est déterministe (grille de qualification, indicateurs, échéances de conservation) reste du code TypeScript ici. La reprise des données Notion, chargée en production le 2026-10-14, a passé une fois les leads par une session Claude. Les skills freelance continuant d'écrire dans Notion jusqu'à leur bascule (Feature 4), un nouvel instantané complet la refera à ce moment. Le volet RGPD de ces passages par Anthropic se traite avec la Feature 3.
+Ce qui relève du jugement (sourcing web, enrichissement, rédaction) part dans les agents internes (Feature 4) ; ce qui est déterministe (grille de qualification, indicateurs, échéances de conservation) reste du code TypeScript ici.
 
-La maquette de l'espace admin dessine déjà ces écrans, et le CRUD des entreprises livré avant eux s'arrête au sous-ensemble que le schéma porte. Côté entreprises, cette feature reprend donc, écrans de la maquette à l'appui :
+Côté entreprises, cette feature comprend, écrans de la maquette à l'appui :
 
-* **Fiche entreprise enrichie** : types, zones, statut de relation, notes ; la date de premier contact, « travaillée », le statut Dormante et les clients finaux d'une ESN se déduisent des actions, des rencontres, des entretiens, des projets et des missions acceptées, jamais saisis. Les vues « Recrutement » et « Prospects » de la liste en dépendent, et restent désactivées jusque-là
-* **Entité légale créée depuis la fiche** : raison sociale, forme juridique, SIRET, TVA, RCS, capital et adresse, en saisie manuelle ; sur la société du propriétaire, la date d'assujettissement à la TVA et le régime, dont dépendent les mentions légales du site
+* **Fiche entreprise enrichie** : types, zones, statut de relation, notes ; la date de premier contact, « travaillée », le statut Dormante et les clients finaux d'une ESN se déduisent des actions, des rencontres, des entretiens, des projets et des missions acceptées, jamais saisis. Les vues « Recrutement » et « Prospects » de la liste en dépendent
+* **Entité légale créée depuis la fiche** : raison sociale, forme juridique, SIRET, TVA, RCS, capital et adresse, en saisie manuelle ou pré-remplie par un agent (Feature 4) ; sur la société du propriétaire, la date d'assujettissement à la TVA et le régime, dont dépendent les mentions légales du site
 * **Panneau de détail** ouvert au clic sur une ligne de liste
 * **Logo récupéré depuis le site de l'entreprise** ([ADR-023](adrs/023-source-logos-entreprise.md)) : un bouton lit l'icône déclarée à l'adresse du champ site web, ou sur la capture Wayback que l'admin y met quand le site a disparu, et la stocke dans le bucket d'assets ; le dépôt manuel écrase le fichier
 
-Reportés, écrans de la maquette à l'appui :
+Côté leads, la qualification ICP : critères saisis au formulaire lead ou collectés par un agent (Feature 4), score calculé par l'app avec sa grille.
 
-* **Pré-remplissage de l'entité légale**, avec les agents internes (Feature 4) : bouton « Pré-remplir » de la card Entité légale, écran `isCompanyForm`
-* **Qualification ICP**, avec les agents internes (Feature 4), qui en collectent les critères : le score du formulaire lead (`dlgLeadForm`, « le score se calcule ») reste saisi à la main d'ici là
-* **Outils des relevés**, dont le CRA joint les documents : repris par le suivi de mission (Feature 5)
-* **Purge automatique des fiches échues** : leads arrivés au terme de leurs 3 ans (après la relance que demande le registre) et fiches d'opposition au terme des leurs. Elles se suppriment à la main depuis Leads > Tous, filtre « Échéance : Dépassée », ou par un agent qui les liste par `crm_query` et les supprime par `crm_delete` sur proposition acceptée, ce qui respecte déjà la durée annoncée ; l'automatisme ne se justifie qu'avec un volume réel, la première échéance possible tombant en novembre 2028 (relevé du 2026-10-13)
+Reporté :
+
+* **Purge automatique des fiches échues** : leads arrivés au terme de leurs 3 ans (après la relance que demande le registre) et fiches d'opposition au terme des leurs. Elles se suppriment à la main depuis Leads > Tous, filtre « Échéance : Dépassée », ou par un agent qui les liste par `crm_query` et les supprime par `crm_delete` sur proposition acceptée, ce qui respecte déjà la durée annoncée ; l'automatisme ne se justifie pas encore
 
 Prérequis : l'espace admin (Feature 1).
 
@@ -261,16 +252,15 @@ Prérequis : l'espace admin (Feature 1).
 
 Les actions de chaque domaine exposées aux agents, pour qu'un agent lise et agisse sur l'app sans toucher la base, sous les mêmes règles de validation que l'admin. Un serveur MCP servi par l'app, une adresse par domaine, authentifié par une clé d'API : forme, authentification et conditions de validation dans [ADR-025](adrs/025-acces-agents-app.md).
 
-* **Outils génériques par domaine** : recherche tolérante, lecture d'une fiche et de ses liens, requête filtrée et paginée, création, modification (y compris par section du champ Détails), suppression et dépôt de fichier, l'entité désignée par un discriminant. La suppression ne couvre que les entités que le spec du domaine lui ouvre, chacune avec ses refus, sous une proposition acceptée qui nomme la fiche ; le dépôt rend une adresse à usage unique où l'agent envoie le fichier. Un outil propre à une tâche seulement quand le générique ne suffit pas, comme récupérer le logo d'une entreprise. Le même générique sert chaque domaine : le CRM et les projets ici, les domaines à venir dans leur feature
-* **Domaine portfolio** : les projets du portfolio, leurs tags et les assets du site (CV, branding, images des projets). Projets et tags reçoivent les outils du CRM, statut de publication compris : une modification d'un projet publié part en ligne aussitôt, un projet n'ayant qu'une version. Leur slug est fixé à la création. Le domaine ne figure que sur la clé du poste du propriétaire, jamais sur celle d'`agent-os`, dont les jobs et l'assistant lisent le web, pour qu'un agent trompé par une page lue ne change pas le site public
-* **Logique métier commune** : sortie des Server Actions pour servir à l'admin comme aux agents, les règles (doublons, opposition RGPD) ne s'écrivant qu'une fois
+* **Outils génériques par domaine** : lecture, écriture, suppression et dépôt de fichier, les conditions de chacun dans l'[ADR-025](adrs/025-acces-agents-app.md). Le même générique sert chaque domaine : le CRM et les projets ici, les domaines à venir dans leur feature
+* **Domaine portfolio** : les projets du portfolio, leurs tags et les assets du site (CV, branding, images des projets). Projets et tags reçoivent les outils du CRM, statut de publication compris : une modification d'un projet publié part en ligne aussitôt, un projet n'ayant qu'une version. Leur slug est fixé à la création. Le domaine ne figure que sur la clé du poste du propriétaire, jamais sur celle d'`agent-os`
 * **Clés d'API** : une par usage (poste, `agent-os`), limitée à ses domaines, créée et révoquée depuis l'admin, affichée une seule fois
 * **Clients** : Claude Code sur le poste, les sessions d'`agent-os` (Feature 4) et tout client MCP qui accepte une clé en en-tête. Claude Desktop et claude.ai servent de cas de test, sans écran ni OAuth dédiés
-* **Skills freelance** : trois commandes du CRM dupliquées sur les outils de l'app pour les éprouver, les skills restant sur Notion. Leur bascule ouvre la Feature 4
-
-Le premier sub-project, le prototype, a mesuré les conditions de l'ADR-025 ; la première reste en partie ouverte ([ADR-025](adrs/025-acces-agents-app.md) § Décision).
+* **Skills freelance** : trois commandes du CRM dupliquées sur les outils de l'app pour les éprouver ; la bascule des skills relève de la Feature 4
 
 Données personnelles : dès que Claude Code lit des leads par ces outils, Anthropic devient destinataire de ces données. Le spec de cette feature met à jour pour ce destinataire le registre des traitements, la politique de confidentialité et l'évaluation d'impact ; les autres destinataires des agents relèvent de la Feature 4.
+
+Specs : [`outils-de-l-app-pour-les-agents`](superpowers/specs/outils-de-l-app-pour-les-agents/).
 
 Prérequis : le CRM (Feature 2).
 
@@ -280,19 +270,13 @@ Ce qui demande du jugement dans l'espace admin, exécuté sur l'abonnement Claud
 
 * **Alignement du CRM sur les règles de prospection**, avant la bascule, pour que les commandes basculées trouvent dans l'app les statuts, compteurs et faits déduits qu'elles appliquent dans Notion : spec `domaine-freelance-crm/22`
 * **Ouvertures des outils de l'app**, avant la bascule, dont les commandes ont besoin : candidats du sourcing, critères de qualification et grille de score, écriture de l'entité légale
-* **Bascule des commandes CRM** : les jobs exécutent les commandes des skills freelance, qui doivent alors écrire dans l'app. Les commandes basculent d'abord ; l'instantané et le gel ferment la feature, une fois toute la chaîne validée par une recette de bout en bout :
-  * commandes, agents et skills du CRM rebranchés de Notion sur les outils de l'app, les copies de test de la Feature 3 fusionnées dans les originales
-  * schémas et formats JSON des skills, calqués sur les bases Notion, alignés sur le schéma de l'app, ce qui fait bouger une bonne partie des skills et agents ; un RDV lié à une opportunité que les skills saisissent en Call devient un entretien, ses statuts À faire, Fait et Ignoré passant à Planifié, Fait et Annulé
-  * nouvel instantané complet du CRM Notion vers l'app, sur le modèle de la reprise de la Feature 2
-  * gel du CRM Notion
-  * forme visée, commune aux jobs et à l'assistant : un playbook par flux dans le skill du CRM (ne demander que ce qui manque, un récap avant d'écrire), des commandes minces pour les jobs, les commandes Notion retirées
-  * commandes à créer ou réécrire : enrichissement d'entreprise (extrait de l'ajout de lead), pré-remplissage de l'entité légale, revues du jour et de la semaine, ajout de lead avec les défauts d'outreach et les critères de qualification ; l'outreach en lot (agent teams) remplacé par un ajout par lead
-  * contrat des commandes de job, repris de la Feature 8 d'`agent-os` (spec `02`) : `crm-scout [focus]`, `crm-add-lead "<nom>" "<société>"` (nom vide quand il manque), `crm-enrich-company "<id>"`, `crm-qualify "<id>"`, `crm-prefill-legal-entity "<id>"`, `crm-daily-review`, `crm-weekly-review [JJ/MM/AAAA]` ; une fiche qui existe est désignée par son identifiant dans l'app
-  * proposition d'écriture : une question du playbook, à forme convenue au spec, que l'admin rend en carte Accepter ou Refuser ; une proposition peut porter plusieurs écritures
+* **Bascule des commandes CRM** : les jobs exécutent les commandes des skills freelance, qui doivent alors écrire dans l'app. Les commandes basculent d'abord ; l'instantané complet du CRM Notion et son gel ferment la feature, une fois toute la chaîne validée par une recette de bout en bout (specs `02`, `03` et `09`). Règles de la bascule :
+  * un RDV lié à une opportunité que les skills saisissent en Call devient un entretien, ses statuts À faire, Fait et Ignoré passant à Planifié, Fait et Annulé
+  * forme commune aux jobs et à l'assistant : un playbook par flux dans le skill du CRM (ne demander que ce qui manque, un récap avant d'écrire), des commandes minces pour les jobs
   * un contenu lu à l'extérieur passe sur la sortie standard, jamais par un fichier relu ensuite : `agent-os` crible le résultat de l'outil qui le lit
   
   Les autres domaines basculent leurs commandes dans leur feature
-* **Jobs déclenchés depuis l'admin** : l'IA propose, le propriétaire valide. L'espace admin dépose un job sur l'API interne d'`agent-os` ([ADR-015](adrs/015-decoupage-services.md), [ADR-019](adrs/019-communication-inter-services.md)), qui exécute une commande des skills freelance ; la session lit et écrit dans l'app par ses outils, sous les mêmes règles que l'admin, après la validation du propriétaire relayée sur Telegram. L'app reste seule à écrire dans ses schemas, chaque écriture passant par ses outils (ADR-010 d'`agent-os`). Jobs : ceux du contrat ci-dessus (Feature 8 d'`agent-os`). Arbitrages du 2026-11-15 :
+* **Jobs déclenchés depuis l'admin** : l'IA propose, le propriétaire valide. L'espace admin dépose un job sur l'API interne d'`agent-os` ([ADR-015](adrs/015-decoupage-services.md), [ADR-019](adrs/019-communication-inter-services.md)), qui exécute une commande des skills freelance ; la session lit et écrit dans l'app par ses outils, sous les mêmes règles que l'admin, après la validation du propriétaire relayée sur Telegram. L'app reste seule à écrire dans ses schemas, chaque écriture passant par ses outils (ADR-010 d'`agent-os`). Jobs : ceux du contrat de la spec `03` (Feature 8 d'`agent-os`). Arbitrages du 2026-11-15 :
   * un bouton lance le job ; le badge du run ouvre son fil, où se lisent les étapes d'outils et se répondent les questions, aussi relayées sur Telegram (rendu : Fil commun ci-dessous)
   * l'app garde l'identifiant du dernier run de chaque fiche, d'où viennent la colonne Run et l'état du bouton ; un job échoué ne se relance pas, le bouton en dépose un nouveau
   * les candidats du sourcing s'enregistrent dans l'app en fiches à part, triées dans la vue Sourcing des leads ; « garder » lance un ajout de lead par candidat, avec sa société seule quand il n'a pas de contact ; un candidat trié perd son contact et ne garde que de quoi ne pas être reproposé
@@ -300,26 +284,20 @@ Ce qui demande du jugement dans l'espace admin, exécuté sur l'abonnement Claud
   * l'agent collecte les critères de qualification, l'app calcule le score avec sa grille ; l'ajout de lead les écrit dès la création
   * les revues se lisent dans le fil et s'écrivent dans les écrans existants (revue hebdo, fiches)
   * la rédaction d'un message de prospection et le journal d'une action passent par l'assistant, pas par un job
-* **Assistant interne** : un chat ouvert par un bouton de l'espace admin, en fenêtre flottante que l'admin déplace et redimensionne pour ne jamais masquer la page, qui connaît la page en cours ; une page Conversations garde l'historique des conversations. Il tourne sur l'abonnement via `agent-os`, garde sa session d'un message à l'autre, pilote l'app par ses outils et propose ses écritures avant d'écrire, par exemple pour discuter chaque candidat du sourcing avant de le garder. Il passe par la fenêtre de l'admin ; Telegram n'en relaie que les questions et les propositions d'écriture. Il reçoit les skills et commandes freelance et les outils web des jobs (Feature 8 d'`agent-os`) : une demande en conversation (« ajoute Jane Doe de chez Acme ») suit la même procédure qu'un job, questions au fil de l'eau puis une proposition avant d'écrire, acceptée ou refusée ; une correction s'écrit dans le chat et remplace la proposition. La page en cours passe dans le texte du message. Un fichier (PDF, image) se joint à un message par le trombone de la saisie, `agent-os` le remettant à la session (sa feature « Pièces jointes des sessions »). Un message se dicte par un bouton micro voisin du trombone : la dictée locale de Chrome écrit le texte dans le champ au fil de la voix, à corriger avant l'envoi ; en repli, un provider de streaming auquel le navigateur envoie l'audio avec un token éphémère d'`ai-kit` (sa feature « Transcription audio »). Le bot Telegram comme seconde interface de l'assistant (ordres rapides depuis le téléphone, conversation reprise d'un côté à l'autre) relève du Post-MVP d'`agent-os` (feature « Pilotage depuis Telegram »)
+* **Assistant interne** : un chat ouvert par un bouton de l'espace admin, en fenêtre flottante que l'admin déplace et redimensionne pour ne pas masquer la page, qui connaît la page en cours ; une page Conversations garde l'historique des conversations. Il tourne sur l'abonnement via `agent-os`, garde sa session d'un message à l'autre, pilote l'app par ses outils et propose ses écritures avant d'écrire, par exemple pour discuter chaque candidat du sourcing avant de le garder. Il passe par la fenêtre de l'admin ; Telegram n'en relaie que les questions et les propositions d'écriture. Il reçoit les skills et commandes freelance et les outils web des jobs (Feature 8 d'`agent-os`) : une demande en conversation (« ajoute Jane Doe de chez Acme ») suit la même procédure qu'un job, questions au fil de l'eau puis une proposition avant d'écrire, acceptée ou refusée ; une correction s'écrit dans le chat et remplace la proposition. Un fichier (PDF, image ou texte) se joint à un message, `agent-os` le remettant à la session (sa feature « Pièces jointes des sessions »). Un message se dicte : dictée locale de Chrome, à corriger avant l'envoi ; en repli, un enregistrement que `agent-os` fait transcrire par `ai-kit` (sa feature « Transcription audio »). Le bot Telegram comme seconde interface de l'assistant (ordres rapides depuis le téléphone, conversation reprise d'un côté à l'autre) relève du Post-MVP d'`agent-os` (feature « Pilotage depuis Telegram »)
 
-Client de l'API interne d'`agent-os`, à écrire avec cette feature : contrat OpenAPI (ADR-006 d'`agent-os`) et stream SSE (états, textes, questions, accords, étapes d'outils, entités écrites), repris par une PR à chaque changement du contrat (ADR-019).
+La feature comprend le client de l'API interne d'`agent-os` ([ARCHITECTURE.md](ARCHITECTURE.md), [ADR-019](adrs/019-communication-inter-services.md)).
 
-**Fil commun** (arbitrages du 2026-12-23) : le fil d'un job, l'assistant, le fil d'un run de dev ou d'un audit et la session du créateur de specs (Feature 9) rendent le même contrat avec les mêmes composants ; une surface ne ferme une capacité que pour une raison écrite à son spec :
+**Fil commun** (arbitrages du 2026-12-23) : le fil d'un job, l'assistant, le fil d'un run de dev ou d'un audit et la session du créateur de specs (Feature 9) rendent le même contrat avec les mêmes composants ; une surface ne ferme une capacité que pour une raison écrite à son spec. Rendu : [DESIGN.md § Conversation et § Arbitrages](DESIGN.md) ; détail et attendus envers `agent-os` : spec [`10-fil-commun`](superpowers/specs/agents-internes/10-fil-commun-design.md).
 
-* saisie présente partout où un message peut partir, avec le trombone (cinq pièces au plus) et le micro ; pendant qu'un run travaille, le texte se prépare et l'envoi attend la prochaine question ou la fin
-* messages du propriétaire en bulle (message, réponse à une question, suite demandée), pièces jointes dessous ; la réponse de l'agent reste sans bulle ([DESIGN.md § Conversation](DESIGN.md))
-* texte de l'agent affiché au fil de l'eau et gardé en entier, run de dev compris
-* étapes d'outils groupées et dépliables, la fiche ou le fichier visé nommé : `agent-os` n'envoie que sa référence (entité et identifiant, chemin), jamais ses données, et l'app lit le nom de la fiche
-* liste de tâches en bandeau épinglé sous l'en-tête, dépliable
-* état d'une ligne (erreur, avertissement, information, succès) porté par la couleur de son glyphe seul
-* proposition d'écriture : le détail s'écrit dans le fil juste avant, la question reste brève et sa carte ne garde que les lignes de suppression ; une proposition remplacée se replie en une ligne
+* une étape d'outil nomme la fiche ou le fichier visé : `agent-os` n'envoie que sa référence (entité et identifiant, chemin), jamais ses données ; l'app lit le nom de la fiche
 * sur besoin constaté : message envoyé pendant qu'un run travaille et correction d'un job arrêté, portés par `agent-os` (sa feature « Attente longue et reprise »)
-
-Demande à `agent-os` les mêmes événements pour tous ses types de run (sa feature « Queue, état et API interne ») et les pièces jointes sur la réponse à une question et sur la suite (sa feature « Pièces jointes des sessions »).
 
 Données personnelles : destinataires et conservation au registre des traitements (Traitement 7) ; ses 30 jours bornent la page Conversations et le fil d'un run, une session plus ancienne ne se reprenant plus. Le spec de cette feature met à jour la politique de confidentialité et l'évaluation d'impact.
 
 Rien de public : le chatbot du site et ses crédits au token restent la Feature 11.
+
+Specs : [`agents-internes`](superpowers/specs/agents-internes/).
 
 Prérequis : les outils de l'app (Feature 3) ; `ai-kit` et `agent-os` implémentés dans leurs dépôts, Feature 8 d'`agent-os` comprise ; pour les pièces jointes, l'envoi de fichiers à une session dans `agent-os` ; pour l'issue d'une proposition ou d'un accord rejoués dans un fil, des événements de réponse et de décision dans le flux d'`agent-os`. Les écrans des jobs se livrent après la bascule des commandes, sur lesquelles ils se jouent en réel.
 
@@ -405,7 +383,7 @@ Prérequis : aucun pour l'ingestion ; l'espace admin (Feature 1) pour la restitu
 
 Chatbot sur le site public, vitrine de compétence technique, répondant sur le parcours, les projets et les compétences.
 
-Interface et pilotage ici, RAG et appel au modèle dans un service dédié. C'est le principal poste facturé au token de l'écosystème, aux côtés de l'écran de recherche documentaire et du fournisseur d'embeddings ; ce qu'une personne déclenche passe par l'abonnement ([ADR-016](adrs/016-acces-llm.md)).
+Interface et pilotage ici, RAG et appel au modèle dans un service dédié. C'est le principal poste facturé au token de l'écosystème, aux côtés de l'écran de recherche documentaire et du fournisseur d'embeddings ([ADR-016](adrs/016-acces-llm.md)).
 
 Contraintes : garde-fous contre l'injection de prompt, rate limiting applicatif, plafond de dépense.
 
@@ -423,7 +401,7 @@ Reporté, écran de la maquette à l'appui : la Bibliothèque affiche aussi les 
 
 Prérequis : `ai-kit` et le service `rag-documents`, dont le fournisseur d'embeddings reste à trancher ([ADR-016](adrs/016-acces-llm.md)).
 
-Word et Excel : convertis en texte au dépôt pour qu'un agent les lise (Claude ne les lit pas nativement), ici comme dans les pièces jointes de l'assistant (Feature 4).
+Word et Excel : convertis en texte au dépôt pour qu'un agent les lise (Claude ne les lit pas nativement).
 
 ### Feature 13 : Intégrations externes
 
@@ -501,7 +479,7 @@ Prérequis : les publications LinkedIn (Feature 8) pour LinkedIn ; la comptabili
 - **Décision Découpage du domaine freelance** : trois features (CRM, Missions, Comptabilité), les Finances et les Publications LinkedIn à part, vs un seul epic (plus de quarante sub-projects, aucune mise en production avant la fin). Chaque domaine livre son CRUD, ses outils et ses jobs, et reprend ses propres données Notion à la fin de son epic.
 - **Décision Facturation** : facture émise dans Indy et enregistrée dans l'app avec son PDF vs facture produite par l'app (Indy émet déjà les factures ; l'app calcule, suit les paiements et en déduit les déclarations).
 - **Décision Personne unique** : un modèle personne qui porte l'identité et l'opposition, lead et contact en rôles, vs deux fiches séparées (une seule opposition, un seul email par personne, un interlocuteur d'entretien hors du pipeline). Même logique pour l'entreprise : ce qui se déduit des projets, des missions et des actions n'est jamais saisi.
-- **Décision Blog** : feature retirée du périmètre (août 2026) vs section d'articles en PostgreSQL (effort de rédaction non justifié, le SEO repose sur les case studies, [ADR-013](adrs/013-blog-stockage.md) `deprecated`)
+- **Décision Blog** : feature retirée du périmètre vs section d'articles en PostgreSQL (effort de rédaction non justifié, le SEO repose sur les case studies, [ADR-013](adrs/013-blog-stockage.md) `deprecated`)
 - **Décision Brouillons IA** : PostgreSQL standard plutôt que Redis (volume trop faible pour justifier un service supplémentaire)
 - **Décision UI System** : shadcn/ui hybride (Option C) avec Magic UI et Aceternity UI pour les effets visuels ([ADR-009](adrs/009-ui-system.md))
 - **Décision i18n** : next-intl ([ADR-010](adrs/010-i18n.md))
@@ -513,4 +491,3 @@ Prérequis : les publications LinkedIn (Feature 8) pour LinkedIn ; la comptabili
 * Pas de sur-ingénierie initiale : chaque complexité ajoutée uniquement si le besoin réel apparaît
 * Le portfolio est un hub de crédibilité technique, pas une simple vitrine statique
 * Les applications futures auront chacune leur propre démo et leur propre logique
-* La complexité (auth avancée, multi-user, storage objet) sera ajoutée uniquement si le besoin se confirme

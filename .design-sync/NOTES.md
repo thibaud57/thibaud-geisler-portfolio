@@ -302,7 +302,7 @@ propriétaire le demande ; chaque ligne part une fois faite.
   message, la sous-ligne le début de la dernière réponse ; la suppression passe par
   `ConfirmDeleteDialog`. Design system inchangé.
 - **Écrans des jobs de la Feature 4 (synchronisés le 2026-11-15)** : la maquette dessine les
-  arbitrages A1 à A6 de `docs/BRAINSTORM.md` : fil d'un job dans la fenêtre de l'assistant, ouvert
+  arbitrages du 2026-11-15 de `docs/BRAINSTORM.md` (Feature 4) : fil d'un job dans la fenêtre de l'assistant, ouvert
   par le badge de la colonne Run (leads, entreprises) ou par le bouton du job, qui porte l'état
   pendant un run ; vue Sourcing des leads (case par ligne, écart n° 3) ; modale « Nouveau lead » ;
   « Qualifier » et « Enrichir » dans le pied des vues détail ; score du lead en lecture seule et
