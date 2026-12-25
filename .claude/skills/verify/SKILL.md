@@ -2,7 +2,7 @@
 name: verify
 description: Recette de /verify pour le portfolio. Pilote l'application Next.js lancée, site public et espace admin, dans un navigateur et par requêtes HTTP. À lancer avant chaque commit qui touche du code exécutable.
 argument-hint: "[complet]"
-allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(curl -s http://localhost:3000/*), mcp__playwright__*, mcp__plugin_playwright_playwright__*
+allowed-tools: Bash(just dev), Bash(just stop), Bash(just logs), Bash(curl -s http://localhost:3000/*), mcp__playwright__*
 ---
 
 # verify - Recette du portfolio
