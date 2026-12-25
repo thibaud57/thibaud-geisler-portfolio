@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   branchTargetOf,
   cardStatusForPullRequest,
+  isAwaitingMerge,
   parsePullRequestUrl,
   takesPullRequest,
 } from "./pull-requests"
@@ -16,9 +17,32 @@ describe("branchTargetOf", () => {
     ["feat/", { kind: "none" }],
     ["fix/", { kind: "none" }],
     ["develop", { kind: "none" }],
-    ["docs/specs-alertes", { kind: "none" }],
+    ["docs/", { kind: "none" }],
+    ["docs/alertes/essai", { kind: "none" }],
   ] as const)("reads the branch %s", (branch, target) => {
     expect(branchTargetOf(branch)).toEqual(target)
+  })
+
+  it.each(["docs/specs-alertes", "docs/architecture-alertes"])(
+    "records %s without card",
+    (branch) => {
+      const result = branchTargetOf(branch)
+
+      expect(result).toEqual({ kind: "documents" })
+    },
+  )
+})
+
+describe("isAwaitingMerge", () => {
+  it.each([
+    { pullRequest: "an open one", given: { state: "OPEN" as const }, awaiting: true },
+    { pullRequest: "a closed one", given: { state: "CLOSED" as const }, awaiting: true },
+    { pullRequest: "a merged one", given: { state: "MERGED" as const }, awaiting: false },
+    { pullRequest: "none", given: null, awaiting: false },
+  ])("says what a pull request keeps out of develop: $pullRequest", ({ given, awaiting }) => {
+    const result = isAwaitingMerge(given)
+
+    expect(result).toBe(awaiting)
   })
 })
 

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import type { DevRunStatus } from "@/generated/prisma/client"
+import type { DevRunStatus, Prisma } from "@/generated/prisma/client"
 import { devCardIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
+import { specSessionInputSchema } from "@/lib/schemas/dev-spec-session"
 import {
   abandonRun,
   createRun,
@@ -19,6 +20,7 @@ import { ok } from "@/server/result"
 import { eventually } from "@/testing/agent-os"
 import {
   agentOsRun,
+  quickSpecRequest,
   rejected,
   RUN_1,
   RUN_2,
@@ -34,6 +36,7 @@ import {
   seedDevCardRun,
   seedDevProject,
   seedDevPullRequest,
+  seedDevSpecSession,
   storedCardPullRequest,
 } from "@/testing/prisma"
 import { pullRequestFact } from "@/testing/pull-requests"
@@ -42,6 +45,7 @@ import { abandonCardRun, launchCardRun, retryCardRun } from "./card-runs"
 import { deleteDevCard, deleteUnstartedDevCard, updateDevCard } from "./dev-cards"
 import { findSyncedDevCards, syncDevRuns } from "./dev-runs"
 import { recordPullRequest } from "./pull-requests"
+import { launchSpecSession } from "./spec-sessions"
 
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 vi.mock("@/server/agent-os/client", () => ({
@@ -52,6 +56,8 @@ vi.mock("@/server/agent-os/client", () => ({
   listRuns: vi.fn(),
   retryRun: vi.fn(),
 }))
+
+type TransactionWork = (tx: Prisma.TransactionClient) => Promise<unknown>
 
 const REPO = "acme/agent-veille"
 const EARLIER = "2027-01-04T09:00:00Z"
@@ -184,7 +190,14 @@ describe("launchCardRun", () => {
     vi.mocked(createRun)
       .mockResolvedValueOnce(ok({ run: devRun(id), created: true }))
       .mockResolvedValueOnce(ok({ run: devRun(id), created: false }))
-    const write = vi.spyOn(prisma, "$transaction").mockRejectedValueOnce(new Error("write lost"))
+    const transaction = prisma.$transaction.bind(prisma)
+    const write = vi.spyOn(prisma, "$transaction").mockImplementationOnce((work: TransactionWork) =>
+      // L'écriture se fait puis se perd, au moment de valider.
+      transaction(async (tx) => {
+        await work(tx)
+        throw new Error("write lost")
+      }),
+    )
     await expect(launchCardRun(id, "key-1")).rejects.toThrow("write lost")
     write.mockRestore()
     expect(await prisma.devCardRun.count()).toBe(0)
@@ -214,6 +227,17 @@ describe("launchCardRun", () => {
     expect(createRun).not.toHaveBeenCalled()
   })
 
+  it("refuses a card whose spec is not merged without calling agent-os", async () => {
+    const { id: pullRequestId } = await seedDevPullRequest({ projectId, state: "OPEN" })
+    const specSessionId = await seedDevSpecSession({ projectId, status: "DONE", pullRequestId })
+    const id = await seedCard({ status: "BACKLOG", specSessionId })
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "blocked", reason: "spec_not_merged" } })
+    expect(createRun).not.toHaveBeenCalled()
+  })
+
   it.each(["FAILED", "INTERRUPTED"] as const)(
     "starts no run over a %s one still to settle",
     async (status) => {
@@ -226,6 +250,84 @@ describe("launchCardRun", () => {
       expect(createRun).not.toHaveBeenCalled()
     },
   )
+})
+
+describe("a card a spec session works on", () => {
+  const sessionRead = (status: "running" | "done") =>
+    ok(
+      agentOsRun({
+        id: RUN_2,
+        worker: "dev",
+        request: { ...quickSpecRequest, sources: [] },
+        status,
+      }),
+    )
+
+  it.each([
+    { start: "launch", act: (id: DevCardId) => launchCardRun(id, "key-1") },
+    { start: "relaunch", act: retryCardRun },
+  ])("refuses a run while a session of its card works, at its $start", async ({ act }) => {
+    const id = await seedCard()
+    await seedRun(id, { status: "FAILED", abandonedAt: new Date(LATER) })
+    await seedDevSpecSession({ projectId, cardId: id, runId: RUN_2, status: "FAILED" })
+    vi.mocked(getRun).mockResolvedValue(sessionRead("running"))
+
+    const result = await act(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "card_busy", by: "session" } })
+    expect(createRun).not.toHaveBeenCalled()
+    expect(retryRun).not.toHaveBeenCalled()
+  })
+
+  it("launches a run once the session of the card has finished at agent-os", async () => {
+    const id = await seedCard()
+    await seedDevSpecSession({ projectId, cardId: id, runId: RUN_2, status: "FAILED" })
+    vi.mocked(getRun).mockResolvedValue(sessionRead("done"))
+    vi.mocked(createRun).mockResolvedValue(ok({ run: devRun(id), created: true }))
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+  })
+
+  it("never starts a run and a session together", async () => {
+    const id = await seedCard()
+    const sessionStarted = agentOsRun({
+      id: RUN_2,
+      worker: "dev",
+      request: { ...quickSpecRequest, sources: [] },
+    })
+    vi.mocked(createRun).mockImplementation((request) =>
+      Promise.resolve(
+        ok({
+          run: request.type === "quick_spec" ? sessionStarted : devRun(id),
+          created: true,
+        }),
+      ),
+    )
+    vi.mocked(getRun).mockImplementation((runId) =>
+      Promise.resolve(ok(runId === RUN_1 ? devRun(id) : sessionStarted)),
+    )
+    const input = specSessionInputSchema.parse({
+      type: "SPEC_RAPIDE",
+      projectId,
+      feature: "Alertes",
+      newFeature: "false",
+      title: "Alerte envoyée deux fois",
+      instructions: "Une même alerte part deux fois.",
+      cardId: id,
+    })
+
+    const results = await Promise.all([
+      launchCardRun(id, "key-1"),
+      launchSpecSession(input, "key-2"),
+    ])
+
+    expect(createRun).toHaveBeenCalledTimes(1)
+    expect(results.flatMap((result) => (result.ok ? [] : [result.error.code]))).toEqual([
+      "card_busy",
+    ])
+  })
 })
 
 describe("retryCardRun", () => {
@@ -1038,6 +1140,28 @@ describe("the run and the launch of a card row", () => {
       failureReason: null,
       quotaResetsAt: null,
     })
+  })
+
+  const implement = { kind: "implementation", featureSlug: "alertes", subproject: "01" }
+  const notMerged = { kind: "blocked", reason: "spec_not_merged" }
+
+  it.each([
+    { spec: "an open pull request", state: "OPEN", launch: notMerged },
+    { spec: "a closed pull request", state: "CLOSED", launch: notMerged },
+    { spec: "a merged pull request", state: "MERGED", launch: implement },
+    { spec: "no pull request", state: null, launch: implement },
+  ] as const)("reads whether its spec is merged, with $spec", async ({ state, launch }) => {
+    const pullRequest = state && (await seedDevPullRequest({ projectId, state }))
+    const specSessionId = await seedDevSpecSession({
+      projectId,
+      status: "DONE",
+      pullRequestId: pullRequest?.id,
+    })
+    const id = await seedCard({ specSessionId, status: "BACKLOG" })
+
+    const card = await findDevCard(id)
+
+    expect(card?.launch).toEqual(launch)
   })
 
   it.each([

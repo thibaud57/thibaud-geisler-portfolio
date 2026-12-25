@@ -7,16 +7,16 @@ import { RecordLink } from "@/components/features/admin/display/record-links"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import { runPromptModeOf } from "@/lib/agent-jobs/prompt-mode"
 import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
-import { assertNever } from "@/lib/assert-never"
 import type { IconComponent } from "@/lib/icons"
 
 import { ChatPrompt } from "./ChatPrompt"
 import { IconMarker, PageMarker } from "./PageMarker"
 import { RunThreadFrame, type RunStopTexts } from "./RunThreadFrame"
+import { threadDeliveryOf } from "./thread-delivery"
 import { DEV_RUN_TOASTS } from "./ThreadContentItem"
-import { answerWithText, ThreadItems } from "./ThreadItems"
+import { ThreadItems } from "./ThreadItems"
 import { useRefreshOnRunStatus, useRunChain } from "./use-job-chain"
-import { usePromptDraft, type Delivery, type SentPiece } from "./use-prompt-draft"
+import { usePromptDraft } from "./use-prompt-draft"
 import { useReopenOnRestart } from "./use-reopen-on-restart"
 import { useThreadActivity } from "./use-thread-activity"
 
@@ -62,28 +62,13 @@ export function DevRunThread({ run, onRestart, onClose }: Props) {
   const promptProps = usePromptDraft()
   const mode = runPromptModeOf({ unreadable, status, thread, awaitingNewRun }, { followUps: false })
 
-  const deliver = (text: string, pieces: readonly SentPiece[]): Promise<Delivery> => {
-    switch (mode.kind) {
-      case "answer":
-        return answerWithText(
-          {
-            runId: latestRunId,
-            question: mode.question,
-            text,
-            attachmentIds: pieces.map(({ id }) => id),
-          },
-          DEV_RUN_TOASTS.answered,
-          reload,
-        )
-      // Hors d'une question, la saisie est retenue ou absente : elle n'envoie rien
-      case "follow-up":
-      case "hold":
-      case "none":
-        return Promise.resolve({ ok: false })
-      default:
-        return assertNever(mode)
-    }
-  }
+  // Hors d'une question, la saisie est retenue ou absente
+  const deliver = threadDeliveryOf({
+    mode,
+    runId: latestRunId,
+    answered: DEV_RUN_TOASTS.answered,
+    onConflict: reload,
+  })
 
   return (
     <RunThreadFrame

@@ -2,7 +2,6 @@
 
 import { useMemo, useState, type ReactNode } from "react"
 
-import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import type { RunStatus } from "@/generated/agent-os"
 import type { ThreadActivity } from "@/lib/agent-jobs/thread-activity"
 import type { RunTask, RunTimes } from "@/lib/dev/run-progress"
@@ -10,11 +9,9 @@ import type { IconComponent } from "@/lib/icons"
 
 import { FloatingPanel } from "./FloatingPanel"
 import { RunProgressStrip } from "./RunProgressStrip"
+import { RunThreadBody } from "./RunThreadBody"
 import { RunThreadHeader } from "./RunThreadHeader"
 import { StopRunDialog } from "./StopRunDialog"
-import { StreamLostMarker, ThreadErrorMarker } from "./ThreadErrorMarker"
-import { WorkingMarker } from "./ThreadMarker"
-import { ThreadScroller } from "./ThreadScroller"
 
 /** Ce que l'arrêt du run dit avant et après confirmation. */
 export interface RunStopTexts {
@@ -81,24 +78,14 @@ export function RunThreadFrame({
         onClose={onClose}
       >
         <RunProgressStrip tasks={tasks} times={times} working={working} />
-        <ThreadScroller busy={activity === "writing"}>
+        <RunThreadBody
+          activity={activity}
+          workingLabel={workingLabel}
+          unreadable={unreadable}
+          streamFailed={streamFailed}
+        >
           {children}
-          {activity === "working" ? (
-            <MessageScrollerItem>
-              <WorkingMarker label={workingLabel} />
-            </MessageScrollerItem>
-          ) : null}
-          {unreadable === null ? null : (
-            <MessageScrollerItem>
-              <ThreadErrorMarker>{unreadable}</ThreadErrorMarker>
-            </MessageScrollerItem>
-          )}
-          {streamFailed ? (
-            <MessageScrollerItem>
-              <StreamLostMarker />
-            </MessageScrollerItem>
-          ) : null}
-        </ThreadScroller>
+        </RunThreadBody>
       </FloatingPanel>
       <StopRunDialog
         target={stopTarget}

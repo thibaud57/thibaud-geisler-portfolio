@@ -150,12 +150,26 @@ describe("refusals of a card run", () => {
     expect(result).toEqual({ ok: false, message: "agent-os ne répond pas, réessayez plus tard" })
   })
 
-  it("says a project without repository cannot launch", async () => {
-    vi.mocked(launchCardRun).mockResolvedValue(fail({ code: "blocked", reason: "no_repo" }))
+  it.each([
+    ["no_repo", "Ce projet n'a pas de dépôt."],
+    ["spec_not_merged", "Spec pas encore mergée."],
+  ] as const)("says why a card blocked by %s cannot launch", async (reason, message) => {
+    vi.mocked(launchCardRun).mockResolvedValue(fail({ code: "blocked", reason }))
 
     const result = await launchDevCardRun(CARD_ID, "key-1")
 
-    expect(result).toEqual({ ok: false, message: "Ce projet n'a pas de dépôt." })
+    expect(result).toEqual({ ok: false, message })
+  })
+
+  it.each([
+    ["session", "Une session travaille déjà sur cette carte"],
+    ["run", "Un run travaille déjà sur cette carte"],
+  ] as const)("says that a %s already works on the card", async (by, message) => {
+    vi.mocked(launchCardRun).mockResolvedValue(fail({ code: "card_busy", by }))
+
+    const result = await launchDevCardRun(CARD_ID, "key-1")
+
+    expect(result).toEqual({ ok: false, message })
   })
 
   it("realigns the screen on a card deleted elsewhere", async () => {

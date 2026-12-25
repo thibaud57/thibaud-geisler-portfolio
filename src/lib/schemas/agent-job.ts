@@ -138,6 +138,8 @@ export const followUpSchema = z.object({
   idempotencyKey: zIdempotencyKeyIn,
   attachments: attachmentIdsSchema,
 })
+/** L'enveloppe d'une suite, sans le run : l'action le lit de ce qu'elle suit. */
+export const followUpEnvelopeSchema = followUpSchema.omit({ runId: true })
 
 // Règle `is_valid_instructions` d'agent-os : 1 à 1500 caractères (points de code), aucun caractère de contrôle
 // hors saut de ligne. Le parse se fait ici pour ne pas appeler le service avec un message qu'il refuserait,

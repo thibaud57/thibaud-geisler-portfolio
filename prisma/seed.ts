@@ -292,6 +292,16 @@ const DEV_PULL_REQUESTS: readonly WithId<Prisma.DevPullRequestUncheckedCreateInp
     state: "OPEN",
     eventAt: new Date("2027-01-03T15:00:00Z"),
   },
+  {
+    id: id(1322),
+    projectId: id(1103),
+    repo: "acme/agent-veille",
+    number: 191,
+    url: "https://github.com/acme/agent-veille/pull/191",
+    branch: "docs/specs-alertes",
+    state: "OPEN",
+    eventAt: dayFromToday(-3),
+  },
 ]
 
 // Une carte par statut, réparties sur les deux projets.
@@ -354,6 +364,31 @@ const DEV_CARDS: readonly WithId<Prisma.DevCardUncheckedCreateInput>[] = [
     status: "BACKLOG",
     origin: "AUDIT",
     notes: "Un flux qui ne répond pas bloque la collecte.\n\nsrc/feed.ts:42",
+  },
+  // Les deux cartes posées par la session de découpage terminée.
+  {
+    id: id(1207),
+    projectId: id(1103),
+    title: "Schéma des alertes",
+    type: "FEATURE",
+    priority: "MOYENNE",
+    status: "BACKLOG",
+    subproject: "alertes/01-schema",
+    origin: "ADMIN",
+    notes: "Enregistrer les alertes à envoyer par canal.",
+    specSessionId: id(2701),
+  },
+  {
+    id: id(1208),
+    projectId: id(1103),
+    title: "Écran des alertes",
+    type: "FEATURE",
+    priority: "MOYENNE",
+    status: "BACKLOG",
+    subproject: "alertes/02-ecran",
+    origin: "ADMIN",
+    notes: "Lister les alertes envoyées.\n\nDépend de : 01",
+    specSessionId: id(2701),
   },
 ]
 
@@ -508,6 +543,7 @@ const DEV_SPEC_SESSIONS: readonly WithId<Prisma.DevSpecSessionUncheckedCreateInp
     sourceNames: ["cadrage-alertes.pdf"],
     runId: id(2711),
     status: "DONE",
+    pullRequestId: id(1322),
     runCreatedAt: dayFromToday(-3),
     runUpdatedAt: dayFromToday(-3),
   },
@@ -527,6 +563,11 @@ const DEV_SPEC_SESSIONS: readonly WithId<Prisma.DevSpecSessionUncheckedCreateInp
     runUpdatedAt: dayFromToday(-2),
   },
 ]
+
+// Un tour par session, celui de son run.
+const DEV_SPEC_TURNS: readonly Prisma.DevSpecTurnCreateManyInput[] = DEV_SPEC_SESSIONS.map(
+  ({ id: sessionId, runId, runCreatedAt }) => ({ sessionId, runId, runCreatedAt }),
+)
 
 const CLIENT_METAS: readonly WithId<Prisma.ClientMetaUncheckedCreateInput>[] = [
   {
@@ -1596,12 +1637,13 @@ async function seedDev(): Promise<void> {
   await prisma.devProject.createMany({ data: [...DEV_PROJECTS] })
   await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
   await prisma.devPullRequest.createMany({ data: [...DEV_PULL_REQUESTS] })
+  await prisma.devSpecSession.createMany({ data: [...DEV_SPEC_SESSIONS] })
+  await prisma.devSpecTurn.createMany({ data: [...DEV_SPEC_TURNS] })
   await prisma.devCard.createMany({ data: [...DEV_CARDS] })
   await prisma.devCardRun.createMany({ data: [...DEV_CARD_RUNS] })
   await prisma.devAudit.createMany({ data: [...DEV_AUDITS] })
   await prisma.devFinding.createMany({ data: [...DEV_FINDINGS] })
   await prisma.devIgnoredRun.createMany({ data: [...DEV_IGNORED_RUNS] })
-  await prisma.devSpecSession.createMany({ data: [...DEV_SPEC_SESSIONS] })
 }
 
 async function seedCrm(): Promise<void> {

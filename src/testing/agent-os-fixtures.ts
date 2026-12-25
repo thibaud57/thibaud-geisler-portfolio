@@ -1,4 +1,10 @@
-import type { AttachmentRefOut, ErrorCode, RepoOut, RunOut } from "@/generated/agent-os/types.gen"
+import type {
+  AttachmentRefOut,
+  ErrorCode,
+  ProducedSpecOut,
+  RepoOut,
+  RunOut,
+} from "@/generated/agent-os/types.gen"
 import type { AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { fail, ok } from "@/server/result"
@@ -65,9 +71,35 @@ export const specsRequest = {
   instructions: "Découper les alertes par canal.",
 } as const
 
+export const quickSpecRequest = {
+  type: "quick_spec",
+  repo: "acme/agent-veille",
+  feature: "Alertes",
+  new_feature: false,
+  slug: "alerte-envoyee-deux-fois",
+  instructions: "Une même alerte part deux fois.",
+} as const
+
 /** Le run d'une session de specs, un découpage en file sans autre précision. */
 export const sessionRun = (overrides: Partial<RunOut> = {}): RunOut =>
   runOut({ id: RUN_1, worker: "dev", request: specsRequest, status: "queued", ...overrides })
+
+/** Une spec qu'une session a produite, ses fichiers nommés d'après sa référence. */
+export const producedSpecOut = (
+  subproject: string,
+  slug: string,
+  overrides: Partial<ProducedSpecOut> = {},
+): ProducedSpecOut => ({
+  feature_slug: "alertes",
+  subproject,
+  slug,
+  title: `Spec ${slug}`,
+  goal: `Objectif ${slug}.`,
+  depends_on: [],
+  spec_path: `docs/superpowers/specs/alertes/${subproject}-${slug}-design.md`,
+  plan_path: null,
+  ...overrides,
+})
 
 export const QUOTA_RESETS_AT = new Date("2026-11-30T14:00:00Z")
 

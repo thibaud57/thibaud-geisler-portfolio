@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react"
 import { z } from "zod"
 
 import {
+  addressRowOf,
   PromptAttachmentItem,
   RemovableAttachment,
 } from "@/components/features/admin/agents/PromptAttachmentItem"
@@ -27,7 +28,6 @@ import {
 } from "@/lib/assistant/attachments"
 import { SPEC_SESSION_FIELD_LABELS } from "@/lib/dev/spec-sessions"
 import { specSessionUrlSchema } from "@/lib/schemas/dev-spec-session"
-import { HTTP_SCHEME } from "@/lib/url"
 
 const FILES_HINT = acceptedFilesHint(
   ATTACHMENT_EXTENSIONS,
@@ -145,9 +145,7 @@ export function SourcesField({
           {urls.map((url) => (
             <RemovableAttachment
               key={url}
-              media={<LinkIcon />}
-              title={url.replace(HTTP_SCHEME, "")}
-              description={new URL(url).host}
+              {...addressRowOf(url)}
               className="w-full"
               onRemove={() => {
                 onUrlsChange(urls.filter((other) => other !== url))

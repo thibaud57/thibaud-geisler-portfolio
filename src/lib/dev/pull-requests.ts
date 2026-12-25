@@ -5,15 +5,28 @@ import { SLUG_PATTERN } from "@/lib/schemas/slug"
 export type BranchTarget =
   | { readonly kind: "feature"; readonly featureSlug: string }
   | { readonly kind: "run"; readonly branch: string }
+  // La branche d'une session de specs, qui ne porte le travail d'aucune carte.
+  | { readonly kind: "documents" }
   | { readonly kind: "none" }
 
-const WORK_BRANCH = /^(?<type>feat|fix)\/(?<slug>.+)$/
+const WORK_BRANCH = /^(?<type>feat|fix|docs)\/(?<slug>.+)$/
 
 export function branchTargetOf(branch: string): BranchTarget {
   const { type, slug } = WORK_BRANCH.exec(branch)?.groups ?? {}
   if (!slug || !SLUG_PATTERN.test(slug)) return { kind: "none" }
+  if (type === "docs") return { kind: "documents" }
   return type === "feat" ? { kind: "feature", featureSlug: slug } : { kind: "run", branch }
 }
+
+/** Ce que porte une pull request n'est sur `develop` qu'au merge, fermée comprise ; sans elle, rien n'attend. */
+export const isAwaitingMerge = (
+  pullRequest: { readonly state: DevPullRequestState } | null,
+): boolean => pullRequest !== null && pullRequest.state !== "MERGED"
+
+/** Mergée ou fermée : la session qui l'a ouverte ne prend plus de message. */
+export const isPullRequestClosed = (
+  pullRequest: { readonly state: DevPullRequestState } | null,
+): boolean => pullRequest !== null && pullRequest.state !== "OPEN"
 
 /** Vrai pour une carte dont le travail est dans la branche : pas commencée ou faite, elle n'y a rien. */
 export const takesPullRequest = (card: DevCardStatus): boolean =>
@@ -41,9 +54,13 @@ export type PullRequestSummary = Readonly<Pick<DevPullRequest, "number" | "url" 
 export const pullRequestRef = ({ number }: Pick<PullRequestSummary, "number">): string =>
   `#${number}`
 
+/** « PR #148 », là où rien d'autre ne dit qu'il s'agit d'une pull request. */
+export const pullRequestName = (pullRequest: Pick<PullRequestSummary, "number">): string =>
+  `PR ${pullRequestRef(pullRequest)}`
+
 /** « PR #148 », « PR #148 · fermée » : le lien d'une fiche ou d'un fil. */
 export const pullRequestLabel = ({ number, state }: PullRequestSummary): string =>
-  `PR ${pullRequestRef({ number })}${state === "CLOSED" ? " · fermée" : ""}`
+  `${pullRequestName({ number })}${state === "CLOSED" ? " · fermée" : ""}`
 
 interface PullRequestMoment {
   readonly state: DevPullRequestState

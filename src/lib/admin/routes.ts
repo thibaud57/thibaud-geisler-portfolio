@@ -8,6 +8,7 @@ import type {
   CompanyId,
   DevAuditId,
   DevProjectId,
+  DevSpecSessionId,
   EngagementNoteId,
   InvoiceId,
   OpportunityId,
@@ -87,6 +88,9 @@ export const devProjectPagePath = (id: DevProjectId): Route =>
   `${ADMIN_DEV_PROJECTS_PATH}/${id}` as Route
 
 export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_PATH}/${id}` as Route
+
+export const devSpecSessionPath = (id: DevSpecSessionId): Route =>
+  `${ADMIN_DEV_SPECS_PATH}/${id}` as Route
 
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>

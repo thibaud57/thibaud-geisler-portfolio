@@ -20,6 +20,12 @@
 // Une panne peut porter son code d'erreur : '{"POST /runs/{id}/answer":{"status":409,"code":"attachment_unavailable"}}'.
 // Une pièce déposée par `POST /attachments` se relit sur tout run dont une réponse ou un message la cite ; un événement
 // écrit à la main peut citer une pièce jamais déposée, servie alors par une image ou un PDF d'exemple selon son type.
+// Un déplacement pose aussi tout autre champ du run : la pull request et les specs produites d'une session à sa fin.
+//   curl -X PUT http://localhost:<port>/_fake -d '{"runs":{"<id>":{"status":"done","pr_url":"https://github.com/acme/agent-veille/pull/191","produced_specs":[{"feature_slug":"alertes","subproject":"01","slug":"schema","title":"Schéma des alertes","goal":"Garder chaque alerte.","depends_on":[],"spec_path":"docs/superpowers/specs/alertes/01-schema-design.md","plan_path":"docs/superpowers/plans/alertes/01-schema.md"}]}}}'
+// Un message refusé se provoque par la panne de sa route :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"POST /runs/{id}/messages":{"status":409,"code":"not_retouchable"}}'
+// Une retouche s'abandonne une fois échouée ou arrêtée, depuis l'app ou, comme de Telegram, par son `abandoned_at` :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"runs":{"<id>":{"status":"failed","abandoned_at":"2027-01-05T09:00:00Z"}}}'
 // Les sessions de specs (`document`, `specs`, `quick_spec`) sont des runs comme les autres, une seule active par cible.
 // Leurs sources sont des pièces déposées. Seuls les dépôts de `FEATURES` ont une BRAINSTORM, préfixe d'un passage ignoré
 // (`acme/verify-<hex>-agent-veille` lit celle d'`acme/agent-veille`) : les autres répondent 404.
@@ -56,9 +62,9 @@ const errorOut = (code) => ({ code, request_id: null })
 const refusal = (status, code) => new Reply(status, errorOut(code))
 // Ce qu'une session de specs écrit, à la place de la branche que nomme un run de carte
 const SESSION_BRANCHES = {
-  document: ({ document }) => `docs/${document}`,
-  specs: ({ feature }) => `feat/${feature}`,
-  quick_spec: ({ slug }) => `feat/${slug}`,
+  document: ({ document, feature }) => `docs/${document}-${feature}`,
+  specs: ({ feature }) => `docs/specs-${feature}`,
+  quick_spec: ({ slug }) => `docs/quick-spec-${slug}`,
 }
 const cardBranch = ({ type, slug, feature_slug }) => (type === "correction" ? `fix/${slug}` : `feat/${feature_slug}`)
 const branchOf = (request) => `${request.repo} ${(SESSION_BRANCHES[request.type] ?? cardBranch)(request)}`
@@ -164,7 +170,8 @@ function sendMessage(run, { body: { message, idempotency_key, attachments = [] }
   const retouches =
     run.status === "done" &&
     !["audit", "assistant"].includes(run.request.type) &&
-    ![...runs.values()].some((other) => other.parent_run_id === run.id)
+    // Une retouche abandonnée rend la main au run qu'elle suivait
+    ![...runs.values()].some((other) => other.parent_run_id === run.id && !other.abandoned_at)
   if (!relaunches && !retouches) return refusal(409, "not_retouchable")
 
   const refs = refsOf(attachments)

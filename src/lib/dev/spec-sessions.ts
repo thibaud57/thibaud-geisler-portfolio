@@ -1,14 +1,21 @@
 import { FilePenLine, ListTodo, Plus } from "lucide-react"
 
-import { DevDocument, type DevSpecSessionType } from "@/generated/prisma/browser"
+import {
+  DevDocument,
+  type DevPullRequestState,
+  type DevSpecSessionType,
+} from "@/generated/prisma/browser"
+import { joinParts } from "@/lib/agent-jobs/jobs"
 import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 import { DEV_RUN_STOP_REQUESTED_TOAST } from "@/lib/dev/card-runs"
+import { isPullRequestClosed, type PullRequestSummary } from "@/lib/dev/pull-requests"
 import { devSlugOf } from "@/lib/dev/slug"
 import type { IconComponent } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
 import { FOLLOW_UP_MAX_LENGTH } from "@/lib/schemas/agent-job"
-import { codePointLength } from "@/lib/text"
+import { codePointLength, countOf } from "@/lib/text"
+import { HTTP_SCHEME } from "@/lib/url"
 
 export const SPEC_SESSIONS_PAGE = {
   title: "Specs & docs",
@@ -32,6 +39,7 @@ export const SPEC_SESSION_FIELD_LABELS = {
   type: "Type",
   updatedAt: "Mise à jour",
   status: "État",
+  result: "Résultat",
 } as const
 
 /** Ce qu'on lance, au formulaire. */
@@ -54,6 +62,26 @@ export const SPEC_SESSION_ICONS: Readonly<Record<DevSpecSessionType, IconCompone
   DOCUMENT: FilePenLine,
   DECOUPAGE: ListTodo,
   SPEC_RAPIDE: Plus,
+}
+
+interface ReviewedSession {
+  readonly pullRequest: Pick<PullRequestSummary, "url" | "state"> | null
+}
+
+/** Les pull requests ouvertes de ces sessions, chacune une fois quel que soit le nombre de ses sessions. */
+export const pullRequestsToReview = (sessions: readonly ReviewedSession[]): number =>
+  new Set(
+    sessions.flatMap(({ pullRequest }) => (pullRequest?.state === "OPEN" ? [pullRequest.url] : [])),
+  ).size
+
+/** Méta d'un groupe de la liste des sessions : « 3 sessions · 2 PR à relire ». */
+export function sessionGroupMeta(sessions: readonly ReviewedSession[]): string {
+  const toReview = pullRequestsToReview(sessions)
+
+  return joinParts(
+    countOf(sessions.length, "session"),
+    toReview > 0 ? `${toReview} PR à relire` : null,
+  )
 }
 
 export const DEV_DOCUMENTS: readonly DevDocument[] = Object.values(DevDocument)
@@ -116,6 +144,20 @@ export function composeInstructions(instructions: string, urls: readonly string[
   return instructions === "" ? sources : `${instructions}\n\n${sources}`
 }
 
+/** Une source gardée par son nom est une adresse quand elle en porte le protocole, un fichier sinon. */
+export const isAddressSource = (name: string): boolean => HTTP_SCHEME.test(name)
+
+/** L'inverse de `composeInstructions` : la consigne sans les adresses que le lancement lui a jointes. */
+export function ownerInstructionsOf(composed: string, sourceNames: readonly string[]): string {
+  const urls = sourceNames.filter(isAddressSource)
+  if (urls.length === 0) return composed
+
+  const joined = composeInstructions("", urls)
+  if (composed === joined) return ""
+  const appended = `\n\n${joined}`
+  return composed.endsWith(appended) ? composed.slice(0, -appended.length) : composed
+}
+
 /** Ce que la borne d'agent-os compte : la consigne et les adresses réunies, en points de code. */
 export const instructionsLengthOf = (instructions: string, urls: readonly string[]): number =>
   codePointLength(composeInstructions(instructions, urls))
@@ -163,15 +205,51 @@ export const featureSlugOf = (name: string): string =>
       .replace(/—.*/s, ""),
   )
 
-/** Lignes d'état d'une session : seul le panneau des runs la relance. */
-export const SESSION_STATUS_TEXTS: ThreadStatusTexts = {
-  queued: "En file : elle démarre dès qu'une place se libère sur le worker dev",
-  failed: (failedText) => `${failedText} · relancez depuis le panneau des runs`,
-  interrupted: "Arrêtée depuis l'admin · relancez depuis le panneau des runs",
+const SESSION_QUEUED_TEXT = "En file : elle démarre dès qu'une place se libère"
+const SESSION_STOPPED_TEXT = "Arrêtée depuis l'admin"
+
+// `hint` : ce qui reprend la session après un échec ou un arrêt, `null` sans rien
+const statusTextsWith = (hint: string | null): ThreadStatusTexts => ({
+  queued: SESSION_QUEUED_TEXT,
+  failed: (failedText) => joinParts(failedText, hint),
+  interrupted: joinParts(SESSION_STOPPED_TEXT, hint),
+})
+
+// En échec ou arrêtée, une session reprend aussi par un message
+const SESSION_STATUS_TEXTS = statusTextsWith("répondez ou relancez la session")
+const RETRY_ONLY_STATUS_TEXTS = statusTextsWith("relancez la session")
+const ABANDONED_STATUS_TEXTS = statusTextsWith(null)
+
+/** Les lignes d'état n'invitent qu'à ce que la session prend encore, chaque jeu gardant son identité. */
+export function sessionStatusTextsOf({
+  abandoned,
+  pullRequest,
+  relaunchOnly,
+}: {
+  readonly abandoned: boolean
+  readonly pullRequest: { readonly state: DevPullRequestState } | null
+  readonly relaunchOnly: boolean
+}): ThreadStatusTexts {
+  if (abandoned) return ABANDONED_STATUS_TEXTS
+  return relaunchOnly || isPullRequestClosed(pullRequest)
+    ? RETRY_ONLY_STATUS_TEXTS
+    : SESSION_STATUS_TEXTS
 }
+
+/** Pourquoi la saisie d'une session se ferme, à l'écran comme au refus d'un message. */
+export const SESSION_CLOSED_INPUT_TEXTS = {
+  pullRequestClosed: "La pull request est close : lancez une nouvelle session.",
+  relaunchOnly: "Relancez la session pour la reprendre.",
+} as const
+
+/** Ce que l'abandon fait à la session, selon que son dernier tour est son lancement ou une retouche. */
+export const SESSION_ABANDON_DESCRIPTIONS = {
+  launch: "Le worktree de la session est libéré, elle reste en liste sans action.",
+  retouch: "La session revient à son état terminé.",
+} as const
 
 export const SESSION_STOP_TEXTS = {
   description:
-    "La session s'interrompt tout de suite. Elle se relance ensuite depuis le panneau des runs.",
+    "La session s'interrompt tout de suite. Elle se relance, reçoit un message ou s'abandonne ensuite.",
   requestedToast: DEV_RUN_STOP_REQUESTED_TOAST,
 } as const

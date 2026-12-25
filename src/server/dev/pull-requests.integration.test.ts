@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import type { DevProjectId } from "@/lib/ids"
+import { agentOsRun, producedSpecOut, RUN_1, specsRequest } from "@/testing/agent-os-fixtures"
 import {
   prisma,
   resetDatabase,
@@ -8,6 +9,7 @@ import {
   seedDevCardRun,
   seedDevProject,
   seedDevPullRequest,
+  seedDevSpecSession,
   storedCardPullRequest,
 } from "@/testing/prisma"
 import { pullRequestFact } from "@/testing/pull-requests"
@@ -15,6 +17,9 @@ import { pullRequestFact } from "@/testing/pull-requests"
 import { deleteDevCard, setDevCardStatus } from "./dev-cards"
 import { deleteDevProject } from "./dev-projects"
 import { recordPullRequest } from "./pull-requests"
+import { recordSessionRuns } from "./spec-session-runs"
+
+vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 
 const REPO = "acme/agent-veille"
 
@@ -288,6 +293,99 @@ describe("recordPullRequest", () => {
 
     expect(results.map(({ kind }) => kind).toSorted()).toEqual(["ignored", "recorded"])
     expect(await storedCardPullRequest(id)).toEqual({ status: "EN_REVUE", pullRequest: "148 OPEN" })
+  })
+})
+
+describe("recordPullRequest, on the branch of a spec session", () => {
+  const PR_URL = "https://github.com/acme/agent-veille/pull/191"
+
+  const docs = (state: "OPEN" | "MERGED" | "CLOSED" = "OPEN") =>
+    pullRequestFact({
+      number: 191,
+      url: PR_URL,
+      branch: "docs/specs-alertes",
+      state,
+      eventAt: new Date(state === "OPEN" ? "2027-01-05T10:00:00Z" : "2027-01-05T12:00:00Z"),
+    })
+
+  const doneRun = () =>
+    agentOsRun({
+      id: RUN_1,
+      worker: "dev",
+      request: { ...specsRequest, sources: [] },
+      status: "done",
+      pr_url: PR_URL,
+      produced_specs: [producedSpecOut("01", "schema"), producedSpecOut("02", "envoi")],
+      updated_at: "2027-01-05T09:00:00Z",
+    })
+
+  const statuses = async () => {
+    const cards = await prisma.devCard.findMany({ orderBy: { number: "asc" } })
+    return cards.map(({ status }) => status)
+  }
+
+  const seedMergeableSession = async () => {
+    const { id: pullRequestId } = await seedDevPullRequest({
+      projectId,
+      number: 191,
+      url: PR_URL,
+      branch: "docs/specs-alertes",
+    })
+    return seedDevSpecSession({ projectId, status: "DONE", pullRequestId })
+  }
+
+  it("records it without any card, no session known", async () => {
+    const id = await seedCard({ status: "EN_COURS" })
+
+    const result = await recordPullRequest(docs())
+
+    expect(result).toEqual({ kind: "recorded", cards: 0 })
+    expect(await prisma.devPullRequest.findMany()).toMatchObject([
+      { number: 191, branch: "docs/specs-alertes", state: "OPEN" },
+    ])
+    expect(await storedCardPullRequest(id)).toEqual({ status: "EN_COURS", pullRequest: null })
+  })
+
+  it("makes the cards of a merged session ready, not the ones already further", async () => {
+    const specSessionId = await seedMergeableSession()
+    await seedCard({ status: "BACKLOG", specSessionId })
+    await seedCard({ subproject: "alertes/02-envoi", status: "EN_COURS", specSessionId })
+    await seedCard({ subproject: "alertes/03-resume", status: "FAIT", specSessionId })
+    await seedCard({ subproject: "alertes/04-filtre", status: "BACKLOG" })
+
+    await recordPullRequest(docs("MERGED"))
+
+    expect(await statuses()).toEqual(["PRET", "EN_COURS", "FAIT", "BACKLOG"])
+  })
+
+  it("moves no card when the pull request is closed without merge", async () => {
+    const specSessionId = await seedMergeableSession()
+    await seedCard({ status: "BACKLOG", specSessionId })
+
+    await recordPullRequest(docs("CLOSED"))
+
+    expect(await statuses()).toEqual(["BACKLOG"])
+  })
+
+  it("places the cards directly as ready when the merge was read first", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    await recordPullRequest(docs("MERGED"))
+
+    await recordSessionRuns([doneRun()])
+
+    expect(await statuses()).toEqual(["PRET", "PRET"])
+    expect(await prisma.devPullRequest.findMany()).toMatchObject([
+      { state: "MERGED", branch: "docs/specs-alertes" },
+    ])
+  })
+
+  it("readies the cards when the merge and the end of the run arrive together", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+
+    await Promise.all([recordPullRequest(docs("MERGED")), recordSessionRuns([doneRun()])])
+
+    expect(await statuses()).toEqual(["PRET", "PRET"])
+    expect(await prisma.devPullRequest.count()).toBe(1)
   })
 })
 

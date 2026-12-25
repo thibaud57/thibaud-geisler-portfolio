@@ -23,7 +23,7 @@ type Chain =
 
 const NO_RUN_IDS: readonly string[] = []
 
-interface RunChain {
+export interface RunChain {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   thread: Thread
@@ -41,6 +41,8 @@ interface RunChain {
   reload: () => void
   /** Le fil suit le run d'une suite qui vient d'être demandée. */
   follow: (runId: string) => void
+  /** Le même run est reparti par un message : son flux clos se rouvre, la chaîne se relit. */
+  reopen: (runId: string) => void
 }
 
 /**
@@ -77,7 +79,7 @@ export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): Run
 
   const runIds = chain.phase === "ready" ? chain.runIds : NO_RUN_IDS
   const quotaResetsAt = chain.phase === "ready" ? chain.quotaResetsAt : null
-  const { entries, failed } = useRunEvents(runIds)
+  const { entries, failed, forget } = useRunEvents(runIds)
   const thread = useMemo(
     () => reduceThread(entries, { quotaResetsAt, statusTexts }),
     [entries, quotaResetsAt, statusTexts],
@@ -120,6 +122,15 @@ export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): Run
     )
   }, [])
 
+  const reopen = useCallback(
+    (restartedId: string) => {
+      // La chaîne relue rouvre le flux : l'ouvrir ici aussi le rejouerait deux fois
+      forget(restartedId)
+      reload()
+    },
+    [forget, reload],
+  )
+
   return {
     unreadable: chain.phase === "unreadable" ? chain.message : null,
     thread,
@@ -133,6 +144,7 @@ export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): Run
       chain.phase === "ready" && thread.status === chain.status && lastEntryRunId === latestRunId,
     reload,
     follow,
+    reopen,
   }
 }
 

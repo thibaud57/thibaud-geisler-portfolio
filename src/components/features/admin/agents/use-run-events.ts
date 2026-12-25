@@ -53,11 +53,13 @@ const appended = (
  * envoie `end`. La reprise après une coupure est celle d'`EventSource` (`Last-Event-ID`).
  * `runIds` doit garder son identité d'un rendu à l'autre : un nouveau tableau rouvre la chaîne,
  * sans rejouer les runs dont l'`end` est déjà reçu. `retry` la rouvre de même, pour les mêmes runs.
+ * `forget` oublie un run fini qui est reparti : la prochaine ouverture le rejoue depuis son début.
  */
 export function useRunEvents(runIds: readonly string[]): {
   entries: readonly ThreadEntry[]
   failed: boolean
   retry: () => void
+  forget: (runId: string) => void
 } {
   const [entries, setEntries] = useState<readonly ThreadEntry[]>([])
   const [attempt, setAttempt] = useState(0)
@@ -132,5 +134,15 @@ export function useRunEvents(runIds: readonly string[]): {
     setAttempt((count) => count + 1)
   }, [])
 
-  return { entries, failed: failure?.chain === runIds && failure.attempt === attempt, retry }
+  const forget = useCallback((runId: string) => {
+    endedRuns.current.delete(runId)
+    setEntries((previous) => without(previous, runId))
+  }, [])
+
+  return {
+    entries,
+    failed: failure?.chain === runIds && failure.attempt === attempt,
+    retry,
+    forget,
+  }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react"
-import { Ban, FilePenLine, Rocket, RotateCcw } from "lucide-react"
+import { FilePenLine, Rocket } from "lucide-react"
 import { toast } from "sonner"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
@@ -7,7 +7,11 @@ import {
   StopRunDialog,
   type StopCloseReason,
 } from "@/components/features/admin/agents/StopRunDialog"
-import { stopRunAction } from "@/components/features/admin/agents/use-job-row-actions"
+import {
+  abandonRunAction,
+  retryRunAction,
+  stopRunAction,
+} from "@/components/features/admin/agents/use-job-row-actions"
 import { useIdempotentLaunch } from "@/components/features/admin/agents/use-launch-job"
 import {
   AbandonRunDialog,
@@ -80,19 +84,8 @@ export function useDevCardRun(projectOptions: readonly DevProjectOption[]): DevC
         )
       const footer: Record<CardRunAction, FooterAction> = {
         stop: stopRunAction(confirm("stop")),
-        abandon: {
-          key: "abandon",
-          label: "Abandonner",
-          icon: Ban,
-          variant: "destructive",
-          onClick: confirm("abandon"),
-        },
-        retry: {
-          key: "retry",
-          label: "Relancer",
-          icon: RotateCcw,
-          onClick: () => void retry(card),
-        },
+        abandon: abandonRunAction(confirm("abandon")),
+        retry: retryRunAction(() => void retry(card)),
         launch: {
           key: "launch",
           label: card.launch.kind === "finalize" ? "Clôturer la feature" : "Lancer",

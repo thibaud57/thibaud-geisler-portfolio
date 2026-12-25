@@ -1670,13 +1670,18 @@ model DevCard {
   pullRequestId String?
   pullRequest   DevPullRequest?  @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
   finding       DevFinding?
-  specSessions  DevSpecSession[]
+  // Les sessions de specs parties de la carte.
+  specSessions  DevSpecSession[] @relation("SpecSessionOriginCard")
+  // La dernière session qui a écrit sa spec.
+  specSessionId String?
+  specSession   DevSpecSession?  @relation("CardSpecSession", fields: [specSessionId], references: [id], onDelete: SetNull)
   createdAt     DateTime         @default(now()) @db.Timestamptz
   updatedAt     DateTime         @updatedAt @db.Timestamptz
 
   @@unique([projectId, subproject])
   @@index([status])
   @@index([pullRequestId])
+  @@index([specSessionId])
   @@schema("dev_tracking")
 }
 
@@ -1689,20 +1694,21 @@ enum DevPullRequestState {
 }
 
 model DevPullRequest {
-  id        String              @id @default(uuid(7))
-  projectId String
-  project   DevProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id           String              @id @default(uuid(7))
+  projectId    String
+  project      DevProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   // En minuscules. Un projet peut changer de dépôt, dont les numéros repartent de 1.
-  repo      String
-  number    Int
-  url       String
-  branch    String
-  state     DevPullRequestState
+  repo         String
+  number       Int
+  url          String
+  branch       String
+  state        DevPullRequestState
   // Date GitHub du dernier événement retenu : un événement plus ancien ne change plus rien.
-  eventAt   DateTime            @db.Timestamptz
-  cards     DevCard[]
-  createdAt DateTime            @default(now()) @db.Timestamptz
-  updatedAt DateTime            @updatedAt @db.Timestamptz
+  eventAt      DateTime            @db.Timestamptz
+  cards        DevCard[]
+  specSessions DevSpecSession[]
+  createdAt    DateTime            @default(now()) @db.Timestamptz
+  updatedAt    DateTime            @updatedAt @db.Timestamptz
 
   @@unique([projectId, repo, number])
   @@schema("dev_tracking")
@@ -1866,7 +1872,13 @@ model DevSpecSession {
   sourceNames   String[]
   // Carte d'où part une spec rapide, gardée dans l'app seule.
   cardId        String?
-  card          DevCard?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  card          DevCard?           @relation("SpecSessionOriginCard", fields: [cardId], references: [id], onDelete: SetNull)
+  // Les cartes dont elle a écrit la spec.
+  specCards     DevCard[]          @relation("CardSpecSession")
+  pullRequestId String?
+  pullRequest   DevPullRequest?    @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  turns         DevSpecTurn[]
+  // Le run du dernier tour non abandonné.
   runId         String             @unique
   status        DevRunStatus
   failureReason String?
@@ -1880,6 +1892,22 @@ model DevSpecSession {
 
   @@index([projectId, runCreatedAt])
   @@index([cardId])
+  @@index([pullRequestId])
+  @@schema("dev_tracking")
+}
+
+// Un run d'agent-os d'une session, sans texte : agent-os rend chaque message par son événement `message`.
+model DevSpecTurn {
+  id           String         @id @default(uuid(7))
+  sessionId    String
+  session      DevSpecSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  runId        String         @unique
+  abandonedAt  DateTime?      @db.Timestamptz
+  // Création chez agent-os, seul ordre des tours d'une session.
+  runCreatedAt DateTime       @db.Timestamptz
+  createdAt    DateTime       @default(now()) @db.Timestamptz
+
+  @@index([sessionId, runCreatedAt])
   @@schema("dev_tracking")
 }
 

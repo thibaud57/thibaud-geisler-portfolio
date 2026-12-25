@@ -27,7 +27,11 @@ const askedAgain = [
 
 const written: ThreadItem = { kind: "text", markdown: "Je lis la spec." }
 const shown: ThreadItem = { kind: "image", runId: "run-1", attachmentId: "image-1", caption: "" }
-const asked: ThreadItem = { kind: "questionnaire", questions: [choice("Capture", [], WHICH)] }
+const asked: ThreadItem = {
+  kind: "questionnaire",
+  questions: [choice("Capture", [], WHICH)],
+  answers: null,
+}
 
 const ownerTurn = (): ThreadItem => ({
   kind: "owner",

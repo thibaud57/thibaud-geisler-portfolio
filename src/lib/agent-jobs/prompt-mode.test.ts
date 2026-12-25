@@ -65,4 +65,19 @@ describe("runPromptModeOf", () => {
 
     expect(result).toEqual(mode)
   })
+
+  it.each([
+    { state: "a failed run", run: runOf("failed"), mode: { kind: "restart" } },
+    { state: "an interrupted run", run: runOf("interrupted"), mode: { kind: "restart" } },
+    { state: "a running run", run: runOf("running"), mode: HOLD },
+    {
+      state: "a failed run whose chain is unreadable",
+      run: { ...runOf("failed"), unreadable: "Ce run n'existe plus" },
+      mode: CLOSED,
+    },
+  ])("takes a message to restart where a surface allows it: $state", ({ run, mode }) => {
+    const result = runPromptModeOf(run, { followUps: true, restarts: true })
+
+    expect(result).toEqual(mode)
+  })
 })

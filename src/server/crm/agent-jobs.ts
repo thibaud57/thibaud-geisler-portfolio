@@ -7,7 +7,7 @@ import type { CompanyId, OpportunityId, PersonId, SourcingCandidateId } from "@/
 import type { CompanyJob } from "@/lib/schemas/agent-job"
 import { prisma } from "@/lib/prisma"
 import { createRun, getRun } from "@/server/agent-os/client"
-import { LAUNCH_TRANSACTION_TIMEOUT_MS, lockLaunches } from "@/server/agent-os/launch-lock"
+import { withLaunchLock } from "@/server/agent-os/launch-lock"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { getRunIfKept, isRunStillActive } from "@/server/agent-os/read-run"
 import { findMissionJobFacts } from "@/server/missions/mission-jobs"
@@ -268,21 +268,16 @@ export function launchJob(
   const { lockScope } = plan
   if (lockScope === null) return createAndRecord(plan, idempotencyKey, prisma)
 
-  return prisma.$transaction(
-    async (tx): Promise<DomainResult<LaunchedJob, LaunchError>> => {
-      await lockLaunches(tx, lockScope)
+  return withLaunchLock(lockScope, async (tx): Promise<DomainResult<LaunchedJob, LaunchError>> => {
+    const refusal = await refusalOf(launch, tx)
+    if (refusal !== null) return fail(refusal)
 
-      const refusal = await refusalOf(launch, tx)
-      if (refusal !== null) return fail(refusal)
+    const active = await activeRunOf(await previousRunOf(plan, tx))
+    if (!active.ok) return fail({ code: "agent_os", error: active.error })
+    if (active.value !== null) return fail({ code: "run_active", job: active.value.job })
 
-      const active = await activeRunOf(await previousRunOf(plan, tx))
-      if (!active.ok) return fail({ code: "agent_os", error: active.error })
-      if (active.value !== null) return fail({ code: "run_active", job: active.value.job })
-
-      return createAndRecord(plan, idempotencyKey, tx)
-    },
-    { timeout: LAUNCH_TRANSACTION_TIMEOUT_MS },
-  )
+    return createAndRecord(plan, idempotencyKey, tx)
+  })
 }
 
 const olderRunIds = async (parentId: string | null): Promise<AgentOsResult<readonly string[]>> => {

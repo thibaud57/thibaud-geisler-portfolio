@@ -25,6 +25,8 @@ const card: DevCardRow = {
   status: "EN_COURS",
   origin: "ADMIN",
   subproject: "alertes/01-schema",
+  specHref: null,
+  planHref: null,
   sentryIssue: null,
   notes: null,
   project: { id: PROJECT_ID, name: "Agent de veille", repo: "acme/agent-veille" },

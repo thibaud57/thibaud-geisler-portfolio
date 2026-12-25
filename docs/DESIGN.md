@@ -215,6 +215,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Card d'un formulaire | `FormCard` | partagé | Toute card d'un formulaire en page |
 | En-tête de card | `CardHeading` | partagé | Titre, description, action et barre d'outils d'une card |
 | En-tête d'une page de fiche | `RecordPageHeader` (`CompanyPageHeader`) | partagé | Vignette, nom en seul `h1`, badges, actions à droite |
+| Gestes d'une page de fiche | `HeaderActions` | partagé | Actions de son en-tête, réduites à leur glyphe au téléphone |
 | Bloc titré | `TitledBlock` | partagé | Titre au registre Label, compte discret et bouton d'ajout au bord droit |
 
 ### Navigation
@@ -277,6 +278,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Fichier d'une fiche | `AssetField` | partagé | Logo, couverture : aperçu, puis choisir ou retirer |
 | Zone de dépôt | `FileDropZone` | partagé | Glisser-déposer ou sélecteur natif ; `multiple` quand l'appelant tient la liste des fichiers, sinon un seul, que le suivant remplace |
 | Ligne retirable d'une saisie | `RemovableAttachment` (`PromptAttachmentItem`) | partagé | Pièce ou adresse jointe, tant que la saisie n'est pas partie |
+| Ligne d'une pièce ou d'une adresse | `AttachmentRow` (`PromptAttachmentItem`) | partagé | Source déjà envoyée, à relire sans la retirer |
 
 ### Cards et grilles
 
@@ -400,7 +402,9 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Groupe d'étapes d'un fil | `StepGroup` | partagé | Les étapes finies se replient sous leur compte dès la deuxième, un échec ouvre le groupe |
 | Avancement d'un fil | `RunProgressStrip` | partagé | Épinglé sous l'en-tête tant que la session tient une liste, dépliable sur elle |
 | Tâches d'une session | `RunProgressList` | partagé | Sous le bandeau d'un fil comme dans une fiche, un glyphe par état |
+| Avancement d'une page | `RunProgressCard` | partagé | Card de contexte d'un run : compte et état en description, tâches dessous |
 | Fenêtre du fil d'un run | `RunThreadFrame` | partagé | Fil d'un job comme d'un run de dev : en-tête, état, arrêt |
+| Corps du fil d'un run | `RunThreadBody` | partagé | Défilement, travail en cours et erreurs, en fenêtre comme en page |
 | Badge qui ouvre un fil | `ThreadBadge` | partagé | Ligne « Run » d'une vue détail |
 | Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; acceptée ou refusée, son glyphe d'issue remplace les boutons ; remplacée, elle se replie en une ligne |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
@@ -488,6 +492,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Grille d'un formulaire | deux colonnes dès `sm`, pleine largeur pour un champ seul ou un texte long | Chaque contrôle occupe la largeur de sa colonne |
 | Ordre d'un formulaire | nom ou titre, rattachements, qualification, chiffres, dates, textes longs | Formulaires semblables sur la même grille |
 | Modale | 640px de large, plafond `85svh` | Formulaire ou lecture sur deux colonnes |
+| Fil tenu dans une page | card de `100dvh` moins 230px, 520px au moins | Le fil y défile, la saisie au pied |
 | Cellule de table | 16px aux bords de la card, 8px ailleurs | Table bord à bord dans sa card |
 | Largeur d'une colonne de liste | multiple de 8, mesuré sur l'en-tête et le contenu réel | Minimum : le surplus se répartit, le débordement défile |
 | Grid principal | CSS Grid ou Flexbox | Sans librairie de grid |
@@ -541,7 +546,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 - **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne au glyphe de son type, titre du groupe sur deux lignes au besoin, étapes d'un sous-agent sous la sienne et son échec signalé, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
 - **État d'une ligne de fil** : glyphe coloré par son token (`--destructive`, `--warning`, `--info`, `--success`), libellé neutre, là où la maquette (`traceLine`) et la fiche `Trace` passent toute la ligne en `--destructive`. Décidé le 2026-12-23
-- **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
+- **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil en fenêtre, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
 - **Messages du propriétaire dans un fil** : `Bubble` `muted` à droite pour tout ce qu'il écrit, pièces dessous, dans tous les fils, là où la maquette (`jobThreadPanel`, `devThreadPanel`) n'en montre aucun. Décidé le 2026-12-23
 - **Saisie d'un fil** : présente dès qu'un message peut partir, avec le trombone et le micro, l'envoi retenu pendant que le run travaille, là où la maquette retire la saisie (`jobThreadPanel`, `devThreadPanel`) et réserve le trombone à l'assistant et à la session de specs. Décidé le 2026-12-23
 - **Proposition d'écriture** : détail dans le fil, carte réduite à son titre et à ses lignes de suppression, proposition remplacée repliée en une ligne, là où la maquette (`chatProposal`) garde le détail dans la carte et l'atténue à 50 %. Décidé le 2026-12-23
@@ -554,6 +559,10 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 - **Envoi d'une saisie incomplète** : « Lancer la session » reste actif (désactivé seulement pendant le dépôt d'une pièce ou l'envoi de la session), le clic montre sous chaque champ ce qui manque, là où la maquette grise le bouton d'une spec rapide sans titre ni consigne. Décidé le 2026-12-25
 - **Adresse dans un toast** : « vous », comme partout dans l'admin, là où la maquette écrit « Telegram te prévient… ». Décidé le 2026-12-25
 - **Adresse tapée non ajoutée** : le lancement s'arrête et le champ demande de l'ajouter ou de le vider, là où la maquette (`isSpecs`) l'ignore. Décidé le 2026-12-25
+- **Saisie retenue d'une session** : le champ reste ouvert et dit près de l'envoi ce qu'il attend (« La session travaille. », « Répondez par le questionnaire. », « Autorisez ou refusez l'outil ci-dessus. »), là où la maquette (`sessionPrompt`) grise le champ d'une session au travail et ne dit rien sous un questionnaire ni un accord. Décidé le 2026-12-25
+- **Saisie fermée d'une session** : la raison seule, en texte centré à la place du champ, là où la maquette (`sessionPrompt`) la porte dans un champ grisé. Décidé le 2026-12-25
+- **Carte à spec pas encore mergée** : « Lancer » retiré en « Backlog » seulement, une carte plus loin ayant déjà sa spec sur `develop`, là où la maquette (`unmergedOf`) le retire dans toutes les colonnes. Décidé le 2026-12-25
+- **Résultat d'une session** : une ligne par carte au titre de la carte, son numéro et sa colonne à côté, là où la maquette (`specSessionView`) la nomme par le fichier de sa spec. Décidé le 2026-12-25
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

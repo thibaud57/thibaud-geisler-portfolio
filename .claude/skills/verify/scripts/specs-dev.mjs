@@ -1,9 +1,11 @@
-// Parcours d'une session de specs contre le faux agent-os. « Specs & docs » : un dépôt sans BRAINSTORM ne propose qu'une
-// nouvelle feature, au nom obligatoire ; un découpage part avec sa consigne, un PDF et une adresse (un `.docx` reste à
-// quai), prend la tête de son groupe et son fil s'ouvre. Depuis une carte sans spec : « Rédiger la spec » ouvre la spec
-// rapide préremplie, la fiche montre ensuite la session à la place du bouton. Hors `verify-all` : l'app doit tourner
-// contre le faux (SKILL.md § Faux agent-os) : `AGENT_OS_URL=<adresse> just verify specs-dev [dossier des captures]`.
-// Projets, carte et session d'avant semés en SQL, tout porte le préfixe du passage.
+// Parcours d'une session de specs contre le faux agent-os. « Specs & docs » : un dépôt sans BRAINSTORM ne propose
+// qu'une nouvelle feature, au nom obligatoire ; un découpage part avec sa consigne, un PDF et une adresse (un `.docx`
+// reste à quai), prend la tête de son groupe et sa ligne mène à sa page. Depuis une carte sans spec : « Rédiger la
+// spec » ouvre la spec rapide préremplie, la fiche montre ensuite la session à la place du bouton. La spec rapide finie
+// va à cette carte. Sur sa page, le découpage pose ses questions, puis deux cartes en « Backlog » ; une retouche n'en
+// ajoute qu'une ; le merge de sa pull request les passe « Prêt » et ferme la saisie. Hors `verify-all` : l'app doit
+// tourner contre le faux (SKILL.md § Faux agent-os) : `AGENT_OS_URL=<adresse> just verify specs-dev [dossier des
+// captures]`. Projets, carte et session d'avant semés en SQL, tout porte le préfixe du passage.
 
 import { randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
@@ -13,6 +15,7 @@ import {
   BASE, blankPdf, cleanupStage, closeAdmin, content, factTexts, fakeApi, flat, interruptRuns, moveRun, one, openAdmin,
   overflows, play, purgeDevProject, requireFakeAgentOs, runPrefix, sampleErrors, seedDevProject, sendRunEvents, shown, sql,
 } from "./_common.mjs"
+import { sendPullRequestEvent } from "./_github-event.mjs"
 
 const { positionals } = parseArgs({ allowPositionals: true, strict: true })
 const [captures] = positionals
@@ -62,6 +65,22 @@ async function groupRows() {
   const start = rows.findIndex((row) => row.toLowerCase().includes(listed.name.toLowerCase()))
   return start < 0 ? [] : rows.slice(start, start + 3)
 }
+
+// Une spec produite par un run, au format d'agent-os
+const spec = (subproject, slug, title, depends_on = []) => ({
+  feature_slug: "alertes", subproject, slug, title, goal: `But de ${title}.`, depends_on,
+  spec_path: `docs/superpowers/specs/alertes/${subproject}-${slug}-design.md`,
+  plan_path: `docs/superpowers/plans/alertes/${subproject}-${slug}.md`,
+})
+const finish = (runId, number, ...produced_specs) =>
+  moveRun(runId, "done", { pr_url: `https://github.com/${listed.repo}/pull/${number}`, produced_specs })
+// Les cartes posées par le découpage : statut, référence et dépendances
+const placedCards = () =>
+  sql(`select concat_ws(' ', status, subproject, substring(notes from 'Dépend de : .*')) from dev_tracking."DevCard"
+    where "projectId" = '${listed.id}' and id <> '${card.id}' order by subproject`).trim().split("\n").filter(Boolean)
+const schema = spec("01", "schema", "Schéma des alertes")
+const view = spec("02", "ecran", "Écran des alertes", ["01"])
+const digest = spec("03", "resume", "E-mail de résumé", ["01"])
 
 async function openNewSession() {
   await page.getByRole("button", { name: "Nouvelle session" }).filter({ visible: true }).click()
@@ -206,19 +225,18 @@ await play(
       report.check(after === before + 1, "l'indicateur « En cours » la compte", `${before} puis ${after}`)
       await shoot(report, "liste")
     }],
-    ["fil de la session", async (report) => {
+    ["page de la session", async (report) => {
       const [run] = await runsOf(listed.repo)
-      await page.getByRole("row", { name: "Ouvrir le fil : Découpage · Alertes" }).filter({ hasText: "En file" }).click()
-      const panel = page.locator('[data-slot="floating-panel"]')
-      const queued = await shown(panel.getByText("En file : elle démarre dès qu'une place se libère sur le worker dev"))
-      const opened = flat(await panel.innerText())
-      report.check(queued && opened.includes("Découpage · Alertes") && opened.includes("Specs & docs") && opened.includes(listed.name), "un clic ouvre son fil : type, feature, origine et ligne de file", opened.slice(0, 160))
+      await page.getByRole("row", { name: "Ouvrir la page : Découpage · Alertes" }).filter({ hasText: "En file" }).click()
+      await page.waitForURL(`${BASE}${SPECS}/${stored("id", "DECOUPAGE")}`)
+      const queued = await shown(main().getByText("En file : elle démarre dès qu'une place se libère"))
+      const opened = flat(await main().innerText())
+      report.check(queued && opened.includes(`Alertes En file Découpage · ${listed.name}`), "un clic mène à sa page : titre, type, projet et ligne de file", opened.slice(0, 160))
       const note = "Je lis la BRAINSTORM du dépôt."
       await moveRun(run.id, "running")
       await sendRunEvents(run.id, { kind: "text", text: note, starts_message: true })
-      report.check(await shown(panel.getByText(note)), "le fil montre ce que la session écrit")
-      await panel.getByRole("button", { name: "Fermer" }).click()
-      await panel.waitFor({ state: "hidden" })
+      report.check(await shown(main().getByText(note)), "la page montre ce que la session écrit")
+      await shoot(report, "session")
     }],
     ["carte : « Rédiger la spec » préremplie", async (report) => {
       await screens.goto(`${CARDS}?detail=${card.id}`)
@@ -261,11 +279,108 @@ await play(
       report.check(linked === card.id, "l'app garde la carte d'origine de la session", linked)
       const sheet = screens.titledDialog(card.title)
       await sheet.waitFor()
-      const row = await shown(sheet.getByRole("button", { name: card.title }))
+      const link = sheet.getByRole("link", { name: card.title })
+      const row = await shown(link)
+      const href = row ? await link.getAttribute("href") : null
+      report.check(href === `${SPECS}/${stored("id", "SPEC_RAPIDE")}`, "la ligne « Session » mène à la page de la session", href ?? "")
       const text = flat(await sheet.innerText())
       const button = await sheet.getByRole("button", { name: "Rédiger la spec" }).count()
       report.check(row && text.includes("Session") && text.includes("En file") && button === 0, "la fiche montre sa ligne « Session » et plus le bouton, sans recharger", text.slice(0, 200))
       await shoot(report, "carte", sheet)
+      await link.click()
+      await page.waitForURL(`${BASE}${href}`)
+      await main().getByRole("heading", { name: card.title }).waitFor()
+      const closed = await sheet.waitFor({ state: "hidden", timeout: 5_000 }).then(() => true, () => false)
+      report.check(closed, "un clic y mène, la fiche se ferme")
+      await page.goBack()
+      report.check(await shown(sheet), "le retour du navigateur la rouvre")
+      await page.keyboard.press("Escape")
+      await sheet.waitFor({ state: "hidden" })
+    }],
+    ["panneau des runs : ouvrir une session", async (report) => {
+      await page.getByRole("button", { name: /^Runs en cours/ }).click()
+      const panel = page.locator('[data-slot="popover-content"]')
+      await panel.getByRole("button", { name: /Découpage/ }).filter({ hasText: listed.name }).click()
+      await page.waitForURL(`${BASE}${SPECS}/${stored("id", "DECOUPAGE")}`)
+      const opened = await shown(main().getByRole("heading", { name: "Alertes" }))
+      report.check(opened && !(await panel.isVisible()), "une session s'ouvre sur sa page, le panneau se ferme")
+    }],
+    ["spec rapide : la spec va à sa carte", async (report) => {
+      const [run] = (await runsOf(listed.repo)).filter(({ request }) => request.type === "quick_spec")
+      await finish(run.id, 7, spec("09", "alerte-double", "Alerte en double"))
+      await screens.goto(`${CARDS}?detail=${card.id}`)
+      const sheet = screens.titledDialog(card.title)
+      const blocked = await shown(sheet.getByText("Spec pas encore mergée."))
+      const launchers = await sheet.getByRole("button", { name: "Lancer", exact: true }).count()
+      const reference = one(`select subproject from dev_tracking."DevCard" where id = '${card.id}'`)
+      const href = await sheet.getByRole("link", { name: /^09-alerte-double-design\.md/ }).getAttribute("href")
+      report.check(
+        reference === "alertes/09-alerte-double" && placedCards().length === 0 && href?.endsWith("/pull/7"),
+        "la carte d'origine reçoit la spec, aucune autre n'est créée, son lien mène à la pull request",
+        `${reference} ; ${href}`,
+      )
+      report.check(blocked && launchers === 0, "la fiche dit « Spec pas encore mergée. » sans « Lancer »")
+      await shoot(report, "carte-spec", sheet)
+    }],
+    ["découpage : questions puis cartes", async (report) => {
+      const runId = stored(`"runId"`, "DECOUPAGE")
+      await screens.goto(`${SPECS}/${stored("id", "DECOUPAGE")}`)
+      await main().getByText("Le run travaille…").waitFor()
+      await sendRunEvents(runId, { kind: "question", questions: [
+        { question: "Deux ou trois sub-projects ?", header: "Découpage", multi_select: false, options: [{ label: "Deux", description: "" }, { label: "Trois", description: "" }] },
+        { question: "Quels canaux ?", header: "Canaux", multi_select: true, options: [{ label: "E-mail", description: "" }, { label: "Telegram", description: "" }] },
+      ] })
+      await moveRun(runId, "waiting")
+      await main().getByRole("radio", { name: "Deux" }).click()
+      await main().getByRole("button", { name: "Suivant" }).click()
+      await main().getByRole("checkbox", { name: "Telegram" }).click()
+      await main().getByRole("button", { name: "Répondre", exact: true }).click()
+      await screens.toasts().filter({ hasText: "Réponse envoyée" }).first().waitFor()
+      const kept = flat(await main().innerText())
+      report.check(/sub-projects \? Deux/.test(kept) && /canaux \? Telegram/.test(kept), "l'échange garde chaque question et sa réponse")
+      await moveRun(runId, "running")
+      await finish(runId, 191, schema, view)
+      const result = (await shown(main().getByText("PR #191 ouverte"))) && (await shown(main().getByText("2 cartes en Backlog")))
+      const placed = placedCards().join(" | ")
+      report.check(
+        result && placed === "BACKLOG alertes/01-schema | BACKLOG alertes/02-ecran Dépend de : 01",
+        "« Résultat » montre la pull request et deux cartes en Backlog, la seconde dépendant de la première",
+        placed,
+      )
+    }],
+    ["découpage : retouche", async (report) => {
+      const prompt = main().getByRole("textbox", { name: "Demander une retouche…" })
+      const asked = "Ajoute une spec pour l'e-mail de résumé"
+      await prompt.fill(asked)
+      await prompt.press("Enter")
+      await screens.toasts().filter({ hasText: "Message envoyé" }).first().waitFor()
+      const joined = await shown(main().getByText(asked))
+      const runId = stored(`"runId"`, "DECOUPAGE")
+      const { parent_run_id: parent } = await fakeApi(`/runs/${runId}`)
+      report.check(joined && parent !== null, "le message rejoint l'échange, un nouveau run reprend la session")
+      await moveRun(runId, "running")
+      await finish(runId, 191, schema, view, digest)
+      const counted = await shown(main().getByText("3 cartes en Backlog"))
+      const placed = placedCards()
+      report.check(counted && placed.length === 3 && placed[2].includes("alertes/03-resume"), "une seule carte de plus est posée", placed.join(" | "))
+      await shoot(report, "session-terminee")
+    }],
+    ["découpage : merge", async (report) => {
+      const status = await sendPullRequestEvent({ repo: listed.repo, branch: "docs/specs-alertes", number: 191, action: "closed", merged: true })
+      await screens.goto(`${SPECS}/${stored("id", "DECOUPAGE")}`)
+      const ready = (await shown(main().getByText("PR #191 mergée"))) && (await shown(main().getByText("3 cartes en Prêt")))
+      report.check(status === 204 && ready, "au merge, ses trois cartes passent « Prêt »", placedCards().join(" | "))
+      const closed = await shown(main().getByText("La pull request est close : lancez une nouvelle session."))
+      report.check(closed && (await main().getByRole("textbox").count()) === 0, "la saisie se ferme avec sa raison")
+      await screens.goto(SPECS)
+      await screens.rows().first().waitFor()
+      const rows = await groupRows()
+      report.check(
+        rows[0]?.toLowerCase().includes("1 pr à relire") && rows.some((row) => row.includes("PR #191") && row.includes("3 cartes")),
+        "la liste montre le résultat de la session, seule la pull request encore ouverte est à relire",
+        rows.join(" / "),
+      )
+      await shoot(report, "liste-resultats")
     }],
     ["console", async (report) => {
       report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))

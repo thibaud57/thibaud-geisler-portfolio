@@ -27,7 +27,7 @@ import type { DevFindingInput } from "@/lib/schemas/dev-finding"
 import { optionalMultilineTextField } from "@/lib/schemas/fields"
 import { listFindings, type AgentOsFinding, type AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
-import { LAUNCH_TRANSACTION_TIMEOUT_MS, lockLaunches } from "@/server/agent-os/launch-lock"
+import { withLaunchLock } from "@/server/agent-os/launch-lock"
 import { createRunOrRenewKey } from "@/server/agent-os/launch-run"
 import { isAnyRunStillActive } from "@/server/agent-os/read-run"
 import { guardedLookup } from "@/server/company-logo/safe-fetch"
@@ -269,9 +269,9 @@ export async function launchAudit(
     return fail({ code: "site_blocked" })
   }
 
-  return prisma.$transaction(
+  return withLaunchLock(
+    `audit:${auditTargetKeyOf(projectId, kind)}`,
     async (tx): Promise<AuditLaunch> => {
-      await lockLaunches(tx, `audit:${auditTargetKeyOf(projectId, kind)}`)
       const target = await findAuditTarget(tx, projectId, kind)
       if (!target.ok) return target
       // Changée depuis sa vérification, l'adresse ne part pas : un nouveau lancement la vérifie.
@@ -297,7 +297,6 @@ export async function launchAudit(
       })
       return ok({ id: devAuditIdSchema.parse(id), runId: read.runId })
     },
-    { timeout: LAUNCH_TRANSACTION_TIMEOUT_MS },
   )
 }
 

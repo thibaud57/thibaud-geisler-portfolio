@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { XIcon } from "lucide-react"
+import { LinkIcon, XIcon } from "lucide-react"
 
 import {
   Attachment,
@@ -11,41 +11,62 @@ import {
   AttachmentTitle,
 } from "@/components/ui/attachment"
 import { attachmentDescriptionOf, type PromptAttachment } from "@/lib/assistant/attachments"
+import { HTTP_SCHEME } from "@/lib/url"
 
 import { AttachmentIcon } from "./AttachmentIcon"
 
-interface Props {
+interface RowProps {
   media: ReactNode
   title: string
-  description: string
+  description?: string
   state?: PromptAttachment["state"]
-  onRemove: () => void
   className?: string | undefined
+  children?: ReactNode
 }
 
-/** Ligne d'une saisie qui se retire avant l'envoi : une pièce jointe, une adresse. */
-export function RemovableAttachment({
+export function AttachmentRow({
   media,
   title,
   description,
   state = "done",
-  onRemove,
   className,
-}: Props) {
+  children,
+}: RowProps) {
   return (
     <Attachment size="sm" state={state} className={className}>
       <AttachmentMedia>{media}</AttachmentMedia>
       <AttachmentContent>
         <AttachmentTitle>{title}</AttachmentTitle>
-        <AttachmentDescription>{description}</AttachmentDescription>
+        {description === undefined ? null : (
+          <AttachmentDescription>{description}</AttachmentDescription>
+        )}
       </AttachmentContent>
+      {children}
+    </Attachment>
+  )
+}
+
+/** Ce que la ligne d'une adresse montre : son glyphe, elle-même sans son protocole et son domaine. */
+export const addressRowOf = (url: string) => ({
+  media: <LinkIcon />,
+  title: url.replace(HTTP_SCHEME, ""),
+  description: new URL(url).host,
+})
+
+/** Ligne d'une saisie qui se retire avant l'envoi : une pièce jointe, une adresse. */
+export function RemovableAttachment({
+  onRemove,
+  ...row
+}: Omit<RowProps, "children"> & { onRemove: () => void }) {
+  return (
+    <AttachmentRow {...row}>
       <AttachmentActions>
         {/* Dans un formulaire, un bouton sans type l'enverrait. */}
-        <AttachmentAction type="button" aria-label={`Retirer ${title}`} onClick={onRemove}>
+        <AttachmentAction type="button" aria-label={`Retirer ${row.title}`} onClick={onRemove}>
           <XIcon className="size-3.5" />
         </AttachmentAction>
       </AttachmentActions>
-    </Attachment>
+    </AttachmentRow>
   )
 }
 

@@ -45,7 +45,12 @@ export type ThreadItem =
       lines: readonly string[]
       outcome: ProposalOutcome | null
     } & Repeatable)
-  | ({ kind: "questionnaire"; questions: readonly RunQuestion[] } & Repeatable)
+  | ({
+      kind: "questionnaire"
+      questions: readonly RunQuestion[]
+      /** Choix donnés par texte de question, `null` sans aucun : une réponse tapée est une bulle `owner`. */
+      answers: Readonly<Record<string, string>> | null
+    } & Repeatable)
   | ({
       kind: "approval"
       approvalId: string
@@ -276,26 +281,46 @@ const proposalOutcomeOf = (answer: AnswerOut): ProposalOutcome | null => {
   }
 }
 
-// Une réponse tranche la question en attente (un run n'en attend qu'une à la fois) : sa clé est le texte de la question.
+// La clé d'une réponse est le texte de sa question
+const isAnsweredBy = (item: ThreadItem, answers: Readonly<Record<string, AnswerOut>>): boolean => {
+  if (item.kind === "proposal")
+    return item.outcome === null && Object.hasOwn(answers, item.question)
+  return (
+    item.kind === "questionnaire" &&
+    item.questions.some(({ question }) => Object.hasOwn(answers, question))
+  )
+}
+
+/** Les choix donnés par texte de question, `null` sans aucun : un texte libre n'en est pas un. */
+export const choicesOf = (
+  questions: readonly RunQuestion[],
+  answers: Readonly<Record<string, AnswerOut>>,
+): Readonly<Record<string, string>> | null => {
+  const chosen = questions.flatMap(({ question }) => {
+    const answer = answers[question]
+    return answer?.kind === "choice" ? [[question, answer.labels.join(", ")] as const] : []
+  })
+  return chosen.length === 0 ? null : Object.fromEntries(chosen)
+}
+
+const withAnswer = (item: ThreadItem, answers: Readonly<Record<string, AnswerOut>>): ThreadItem => {
+  if (item.kind === "questionnaire") {
+    return { ...item, answers: choicesOf(item.questions, answers) }
+  }
+  if (item.kind !== "proposal") return item
+
+  const answer = answers[item.question]
+  return answer === undefined ? item : { ...item, outcome: proposalOutcomeOf(answer) }
+}
+
+// Une réponse tranche la question en attente : un run n'en attend qu'une à la fois.
 const applyAnswer = (
   acc: Accumulator,
   runId: string,
   { answers, attachments }: Extract<RunEvent, { type: "answer" }>,
 ): Accumulator => {
-  const index = acc.items.findLastIndex(
-    (item) =>
-      item.kind === "proposal" && item.outcome === null && Object.hasOwn(answers, item.question),
-  )
-  const target = acc.items[index]
-  const answer = target?.kind === "proposal" ? answers[target.question] : undefined
-  const outcome = answer === undefined ? null : proposalOutcomeOf(answer)
-
-  const decided =
-    outcome === null
-      ? acc.items
-      : acc.items.map((item, i) =>
-          i === index && item.kind === "proposal" ? { ...item, outcome } : item,
-        )
+  const index = acc.items.findLastIndex((item) => isAnsweredBy(item, answers))
+  const decided = acc.items.map((item, i) => (i === index ? withAnswer(item, answers) : item))
   // Les pièces accompagnent la réponse entière : elles vont sous son premier texte
   const typed = Object.values(answers)
     .flatMap((given) => (given.kind === "text" ? [given.text] : []))
@@ -336,7 +361,7 @@ const applyQuestion = (acc: Accumulator, questions: readonly RunQuestion[]): Acc
   const item: PromptItem =
     single !== undefined && proposal !== null
       ? { kind: "proposal", question: single.question, ...proposal, outcome: null }
-      : { kind: "questionnaire", questions }
+      : { kind: "questionnaire", questions, answers: null }
   const prompt: PendingInput =
     single === undefined
       ? { kind: "questionnaire" }

@@ -3,8 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { RunOut } from "@/generated/agent-os/types.gen"
 import { devSpecSessionIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
 import { specSessionInputSchema } from "@/lib/schemas/dev-spec-session"
-import { createRun } from "@/server/agent-os/client"
-import { findDevCard } from "@/server/queries/dev-cards"
+import { logger } from "@/lib/logger"
+import { createRun, sendRunMessage } from "@/server/agent-os/client"
+import { findDevCard, findDevCards } from "@/server/queries/dev-cards"
 import { fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
 import {
   AT,
@@ -12,19 +13,30 @@ import {
   RUN_1,
   RUN_2,
   RUN_3,
+  producedSpecOut,
+  runOut,
   sessionRun,
+  quickSpecRequest,
   specsRequest,
 } from "@/testing/agent-os-fixtures"
 import {
   prisma,
   resetDatabase,
   seedDevCard,
+  seedDevCardRun,
   seedDevProject,
+  seedDevPullRequest,
   seedDevSpecSession,
+  seedDevSpecTurn,
 } from "@/testing/prisma"
 
-import { syncDevRuns } from "./dev-runs"
-import { launchSpecSession, retrySpecSession } from "./spec-sessions"
+import { findSyncedDevSpecSession, syncDevRuns } from "./dev-runs"
+import {
+  abandonSpecSession,
+  launchSpecSession,
+  requestFollowUp,
+  retrySpecSession,
+} from "./spec-sessions"
 
 // `DATABASE_URL` reste lue par le client Prisma de `@/lib/prisma` : l'env remplacé la porte aussi
 const config = vi.hoisted(() => ({
@@ -37,7 +49,11 @@ vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 // Le vrai appel, observable : un test glisse une lecture entre la réponse d'agent-os et l'écriture du lancement.
 vi.mock("@/server/agent-os/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/server/agent-os/client")>()
-  return { ...actual, createRun: vi.fn(actual.createRun) }
+  return {
+    ...actual,
+    createRun: vi.fn(actual.createRun),
+    sendRunMessage: vi.fn(actual.sendRunMessage),
+  }
 })
 
 const fake = installFakeAgentOs(config)
@@ -73,14 +89,6 @@ const quickSpecInput = (overrides: Record<string, unknown> = {}) =>
     instructions: "Une même alerte part deux fois.",
     ...overrides,
   })
-
-const quickSpecRequest = {
-  type: "quick_spec",
-  repo: REPO,
-  feature: "Alertes",
-  slug: "alerte-envoyee-deux-fois",
-  instructions: "Une même alerte part deux fois.",
-} as const
 
 const quickSpecRun = (overrides: Partial<RunOut> = {}): RunOut =>
   sessionRun({ request: quickSpecRequest, ...overrides })
@@ -210,7 +218,7 @@ describe("launchSpecSession", () => {
     expect(results).toEqual(
       expect.arrayContaining([
         { ok: true, value: { id: (await storedSession()).id, runId: RUN_1 } },
-        { ok: false, error: { code: "card_busy" } },
+        { ok: false, error: { code: "card_busy", by: "session" } },
       ]),
     )
   })
@@ -240,7 +248,7 @@ describe("launchSpecSession", () => {
 
     const result = await launchSpecSession(quickSpecInput({ cardId }), "key-1")
 
-    expect(result).toEqual({ ok: false, error: { code: "card_busy" } })
+    expect(result).toEqual({ ok: false, error: { code: "card_busy", by: "session" } })
     expect(posts()).toHaveLength(0)
   })
 
@@ -382,7 +390,7 @@ describe("retrySpecSession", () => {
 
     const result = await retrySpecSession(id)
 
-    expect(result).toEqual({ ok: false, error: { code: "card_busy" } })
+    expect(result).toEqual({ ok: false, error: { code: "card_busy", by: "session" } })
     expect(posts()).toHaveLength(0)
   })
 
@@ -543,8 +551,726 @@ describe("syncDevRuns, on spec sessions", () => {
     const card = await findDevCard(cardId)
 
     expect(card).toMatchObject({
-      session: { id, runId: RUN_1, status: "RUNNING", title: "alerte-envoyee-deux-fois" },
+      session: { id, status: "RUNNING", title: "alerte-envoyee-deux-fois" },
       launch: { kind: "none" },
     })
+  })
+})
+
+const PR_URL = "https://github.com/acme/agent-veille/pull/191"
+
+const SCHEMA = producedSpecOut("01", "schema")
+const SCREEN = producedSpecOut("02", "ecran", { depends_on: ["01"] })
+const SUMMARY = producedSpecOut("03", "resume")
+
+/** Le premier run d'une session, fini avec sa pull request et ses deux specs. */
+const doneRun = (overrides: Partial<RunOut> = {}): RunOut =>
+  sessionRun({
+    status: "done",
+    pr_url: PR_URL,
+    produced_specs: [SCHEMA, SCREEN],
+    updated_at: LATER,
+    ...overrides,
+  })
+
+/** Une retouche du premier run, créée après lui. */
+const followUpRun = (overrides: Partial<RunOut> = {}): RunOut =>
+  sessionRun({
+    id: RUN_2,
+    parent_run_id: RUN_1,
+    created_at: LATER,
+    updated_at: LATER,
+    ...overrides,
+  })
+
+const storedCards = () =>
+  prisma.devCard.findMany({
+    orderBy: { number: "asc" },
+    select: {
+      id: true,
+      projectId: true,
+      title: true,
+      type: true,
+      priority: true,
+      origin: true,
+      status: true,
+      subproject: true,
+      notes: true,
+      specSessionId: true,
+    },
+  })
+
+const cardRefs = async () => (await storedCards()).map(({ subproject }) => subproject)
+
+const turnRunIds = async () => {
+  const turns = await prisma.devSpecTurn.findMany({ orderBy: { runCreatedAt: "asc" } })
+  return turns.map(({ runId }) => runId)
+}
+
+const onlySession = () => prisma.devSpecSession.findFirstOrThrow({ include: { pullRequest: true } })
+
+const replyMessage = (runId: string, run: RunOut, status = 201) => {
+  fake.reply("POST", `/runs/${runId}/messages`, { status, body: run })
+}
+
+const replyNotFound = (method: "GET" | "POST", path: string) => {
+  fake.reply(method, path, { status: 404, body: { code: "run_not_found", request_id: null } })
+}
+
+/** Une session à deux tours, le second étant celui qu'elle montre. */
+async function seedFollowedSession(data: Partial<Parameters<typeof seedDevSpecSession>[0]> = {}) {
+  const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+  await seedDevSpecTurn({ sessionId: id, runId: RUN_2, runCreatedAt: new Date(LATER) })
+  await prisma.devSpecSession.update({
+    where: { id },
+    data: { runId: RUN_2, status: "FAILED", failureReason: "session_error", ...data },
+  })
+  return id
+}
+
+describe("syncDevRuns, on the result of a session", () => {
+  it.each([
+    ["a session of the app", true],
+    ["a session launched elsewhere", false],
+  ])(
+    "places one card per spec, once, under two simultaneous reads, for %s",
+    async (_case, known) => {
+      if (known) await seedDevSpecSession({ projectId, runId: RUN_1 })
+      replyPage(doneRun())
+
+      await Promise.all([syncDevRuns(), syncDevRuns()])
+
+      const session = await onlySession()
+      const card = {
+        projectId,
+        type: "FEATURE",
+        priority: "MOYENNE",
+        origin: "ADMIN",
+        status: "BACKLOG",
+        specSessionId: session.id,
+      }
+      expect(await storedCards()).toMatchObject([
+        {
+          ...card,
+          title: "Spec schema",
+          subproject: "alertes/01-schema",
+          notes: "Objectif schema.",
+        },
+        {
+          ...card,
+          title: "Spec ecran",
+          subproject: "alertes/02-ecran",
+          notes: "Objectif ecran.\n\nDépend de : 01",
+        },
+      ])
+      expect(session.pullRequest).toMatchObject({
+        projectId,
+        repo: REPO,
+        number: 191,
+        url: PR_URL,
+        state: "OPEN",
+      })
+    },
+  )
+
+  it.each([
+    {
+      session: "a split",
+      data: {},
+      request: specsRequest,
+      branch: "docs/specs-alertes",
+    },
+    {
+      session: "a document",
+      data: { type: "DOCUMENT", document: "ARCHITECTURE" },
+      request: {
+        type: "document",
+        repo: REPO,
+        feature: "Alertes",
+        new_feature: false,
+        document: "architecture",
+      },
+      branch: "docs/architecture-alertes",
+    },
+    {
+      session: "a quick spec",
+      data: { type: "SPEC_RAPIDE", slug: "alerte-envoyee-deux-fois" },
+      request: quickSpecRequest,
+      branch: "docs/quick-spec-alerte-envoyee-deux-fois",
+    },
+  ] as const)(
+    "records the pull request of $session on its documents branch",
+    async ({ data, request, branch }) => {
+      await seedDevSpecSession({ projectId, runId: RUN_1, ...data })
+      replyPage(doneRun({ request, produced_specs: [] }))
+
+      await syncDevRuns()
+
+      expect((await onlySession()).pullRequest).toMatchObject({ branch })
+    },
+  )
+
+  it("keeps the pull request of a project that changed repository before its run ended", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    await prisma.devProject.update({
+      where: { id: projectId },
+      data: { repo: "acme/agent-alertes" },
+    })
+    replyPage(doneRun())
+
+    await syncDevRuns()
+
+    expect((await onlySession()).pullRequest).toMatchObject({ repo: REPO, url: PR_URL })
+    const blocked = {
+      status: "BACKLOG",
+      specHref: PR_URL,
+      launch: { kind: "blocked", reason: "spec_not_merged" },
+    }
+    expect(await findDevCards()).toMatchObject([blocked, blocked])
+  })
+
+  it("adds only the new specs after a follow-up", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(doneRun())
+    await syncDevRuns()
+    const first = await storedCards()
+    fake.reset()
+    replyPage(
+      followUpRun({ status: "done", pr_url: PR_URL, produced_specs: [SCHEMA, SCREEN, SUMMARY] }),
+      doneRun(),
+    )
+
+    await syncDevRuns()
+
+    const cards = await storedCards()
+    expect(cards.slice(0, 2)).toEqual(first)
+    expect(await cardRefs()).toEqual(["alertes/01-schema", "alertes/02-ecran", "alertes/03-resume"])
+    expect(await prisma.devPullRequest.count()).toBe(1)
+  })
+
+  it("keeps the card of a spec removed by a follow-up", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(doneRun())
+    await syncDevRuns()
+    fake.reset()
+    replyPage(followUpRun({ status: "done", pr_url: PR_URL, produced_specs: [SCHEMA] }), doneRun())
+
+    await syncDevRuns()
+
+    const { id } = await onlySession()
+    expect(await storedCards()).toMatchObject([
+      { subproject: "alertes/01-schema", specSessionId: id },
+      { subproject: "alertes/02-ecran", specSessionId: id },
+    ])
+  })
+
+  it("gives the spec to the card that asked for it, even moved meanwhile", async () => {
+    const cardId = await seedCard()
+    const id = await seedCardSession(cardId)
+    await prisma.devCard.update({ where: { id: cardId }, data: { status: "EN_COURS" } })
+    replyPage(doneRun({ request: quickSpecRequest, produced_specs: [SCHEMA] }))
+
+    await syncDevRuns()
+
+    expect(await storedCards()).toMatchObject([
+      {
+        id: cardId,
+        title: "Alerte envoyée deux fois",
+        status: "EN_COURS",
+        subproject: "alertes/01-schema",
+        specSessionId: id,
+      },
+    ])
+  })
+
+  it.each(["was deleted", "took another sub-project", "moved to another project"] as const)(
+    "creates a card when the asking card %s",
+    async (change) => {
+      const cardId = await seedCard()
+      const id = await seedCardSession(cardId)
+      const otherId = await seedDevProject({ name: "Tri", repo: "acme/tri-factures" })
+      if (change === "was deleted") await prisma.devCard.delete({ where: { id: cardId } })
+      if (change === "took another sub-project") {
+        await prisma.devCard.update({
+          where: { id: cardId },
+          data: { subproject: "alertes/09-envoi" },
+        })
+      }
+      if (change === "moved to another project") {
+        await prisma.devCard.update({ where: { id: cardId }, data: { projectId: otherId } })
+      }
+      replyPage(doneRun({ request: quickSpecRequest, produced_specs: [SCHEMA] }))
+
+      await syncDevRuns()
+
+      const written = (await storedCards()).filter(({ specSessionId }) => specSessionId === id)
+      expect(written).toMatchObject([{ projectId, subproject: "alertes/01-schema" }])
+      expect(written[0]?.id).not.toBe(cardId)
+    },
+  )
+
+  it("links a spec to the card that already carries its sub-project", async () => {
+    const holder = await seedDevCard({
+      projectId,
+      title: "Schéma des alertes",
+      status: "PRET",
+      subproject: "alertes/01-schema",
+    })
+    const asking = await seedCard()
+    const id = await seedCardSession(asking)
+    replyPage(doneRun({ request: quickSpecRequest, produced_specs: [SCHEMA] }))
+
+    await syncDevRuns()
+
+    expect(await storedCards()).toMatchObject([
+      { id: holder, title: "Schéma des alertes", status: "PRET", specSessionId: id },
+      { id: asking, subproject: null, specSessionId: null },
+    ])
+  })
+
+  it("places no card for a document", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1, type: "DOCUMENT", document: "DESIGN" })
+    const request: RunOut["request"] = {
+      type: "document",
+      repo: REPO,
+      feature: "Alertes",
+      new_feature: false,
+      document: "design",
+    }
+    replyPage(doneRun({ request }))
+
+    await syncDevRuns()
+
+    expect(await storedCards()).toHaveLength(0)
+    expect((await onlySession()).pullRequest).toMatchObject({ number: 191 })
+  })
+
+  it.each([
+    ["an empty list", []],
+    ["no list", null],
+  ])("ends without result when nothing was written, with %s", async (_case, produced_specs) => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(doneRun({ pr_url: null, produced_specs }))
+
+    await syncDevRuns()
+
+    expect(await onlySession()).toMatchObject({ status: "DONE", pullRequest: null })
+    expect(await storedCards()).toHaveLength(0)
+    expect(await prisma.devPullRequest.count()).toBe(0)
+  })
+
+  it("drops a spec it cannot read and logs it without the text of the agent", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(doneRun({ produced_specs: [producedSpecOut("01", "e--mail"), SCREEN] }))
+
+    await syncDevRuns()
+
+    expect(await cardRefs()).toEqual(["alertes/02-ecran"])
+    expect(logger.warn).toHaveBeenCalledWith({
+      event: "dev_spec_session:spec_discarded",
+      id,
+      runId: RUN_1,
+    })
+  })
+})
+
+describe("syncDevRuns, on the turns of a session", () => {
+  it("records a follow-up asked outside the admin as a turn", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    replyPage(followUpRun({ status: "running" }))
+
+    await syncDevRuns()
+
+    expect(await storedSessions()).toMatchObject([
+      { runId: RUN_2, status: "RUNNING", runUpdatedAt: new Date(LATER) },
+    ])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+
+  it("orders the turns by their creation at agent-os", async () => {
+    replyPage(
+      followUpRun({
+        id: RUN_3,
+        parent_run_id: RUN_2,
+        status: "running",
+        created_at: "2027-01-06T09:00:00Z",
+      }),
+      followUpRun({ status: "done" }),
+      doneRun(),
+    )
+
+    await syncDevRuns()
+
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_3, status: "RUNNING" }])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2, RUN_3])
+  })
+
+  it("keeps the latest turn when an older one is read late", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    await seedDevSpecTurn({ sessionId: id, runId: RUN_2, runCreatedAt: new Date(LATER) })
+    await prisma.devSpecSession.update({ where: { id }, data: { runId: RUN_2 } })
+    replyPage(followUpRun({ id: RUN_3, status: "failed", created_at: "2027-01-04T18:00:00Z" }))
+
+    await syncDevRuns()
+
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_2, status: "DONE" }])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_3, RUN_2])
+  })
+
+  it("takes a follow-up only once the turn it follows is read as done", async () => {
+    await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(followUpRun({ status: "running" }))
+    fake.reply("GET", `/runs/${RUN_1}`, { drop: true })
+    await syncDevRuns()
+    const early = await turnRunIds()
+    fake.reset()
+    replyPage(followUpRun({ status: "running" }))
+    replyRun(doneRun())
+
+    await syncDevRuns()
+
+    expect(early).toEqual([RUN_1])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+    expect(await cardRefs()).toEqual(["alertes/01-schema", "alertes/02-ecran"])
+  })
+
+  it("gives the session back its finished state when a follow-up was abandoned elsewhere", async () => {
+    await seedFollowedSession()
+    replyPage(followUpRun({ status: "failed", abandoned_at: "2027-01-06T10:00:00Z" }))
+    await syncDevRuns()
+    fake.reset()
+    replyPage(
+      followUpRun({ status: "failed", updated_at: "2027-01-07T09:00:00Z" }),
+      doneRun({ updated_at: LATER }),
+    )
+
+    await syncDevRuns()
+
+    expect(await storedSessions()).toMatchObject([
+      { runId: RUN_1, status: "DONE", failureReason: null, abandonedAt: null },
+    ])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+})
+
+describe("abandonSpecSession", () => {
+  const abandonedAt = "2027-01-06T10:00:00Z"
+
+  const replyAbandoned = (run: RunOut) => {
+    fake.reply("POST", `/runs/${run.id}/abandon`, { status: 200, body: run })
+  }
+
+  it("gives the session back its finished state when a follow-up is abandoned", async () => {
+    const id = await seedFollowedSession()
+    replyAbandoned(followUpRun({ status: "failed", abandoned_at: abandonedAt }))
+
+    const result = await abandonSpecSession(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect(await storedSessions()).toMatchObject([
+      { runId: RUN_1, status: "DONE", failureReason: null, abandonedAt: null },
+    ])
+    expect(await prisma.devSpecTurn.findUniqueOrThrow({ where: { runId: RUN_2 } })).toMatchObject({
+      abandonedAt: new Date(abandonedAt),
+    })
+  })
+
+  it("keeps the session, abandoned, when its first turn is abandoned", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    replyAbandoned(sessionRun({ status: "failed", abandoned_at: abandonedAt }))
+
+    await abandonSpecSession(id)
+
+    expect(await storedSessions()).toMatchObject([
+      { runId: RUN_1, status: "FAILED", abandonedAt: new Date(abandonedAt) },
+    ])
+  })
+
+  it("settles the first turn agent-os has purged", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    replyNotFound("POST", `/runs/${RUN_1}/abandon`)
+
+    const result = await abandonSpecSession(id)
+
+    expect(result).toEqual({ ok: true, value: { id } })
+    expect((await storedSession()).abandonedAt).not.toBeNull()
+  })
+
+  it("leaves the previous turn to the session when the purged one is a follow-up", async () => {
+    const id = await seedFollowedSession()
+    replyNotFound("POST", `/runs/${RUN_2}/abandon`)
+
+    await abandonSpecSession(id)
+
+    expect(await storedSessions()).toMatchObject([
+      { runId: RUN_1, status: "DONE", abandonedAt: null },
+    ])
+  })
+
+  it("writes nothing when agent-os refuses", async () => {
+    const id = await seedFollowedSession()
+    fake.reply("POST", `/runs/${RUN_2}/abandon`, {
+      status: 409,
+      body: { code: "not_abandonable", request_id: null },
+    })
+
+    const result = await abandonSpecSession(id)
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "agent_os", error: { reason: "not_abandonable" } },
+    })
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_2, status: "FAILED" }])
+  })
+})
+
+describe("requestFollowUp", () => {
+  const MESSAGE = "Ajoute une spec pour l'e-mail de résumé"
+
+  const followUp = (id: Awaited<ReturnType<typeof seedDevSpecSession>>) =>
+    requestFollowUp(id, MESSAGE, "key-1", [ATTACHMENT_ID])
+
+  it("turns a new run into a turn of the session", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    replyMessage(RUN_1, followUpRun())
+
+    const result = await followUp(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_2 } })
+    expect(posts().map(({ body }) => body)).toEqual([
+      { message: MESSAGE, idempotency_key: "key-1", attachments: [ATTACHMENT_ID] },
+    ])
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_2, status: "QUEUED" }])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+
+  it("restarts the same run with the message, without a new turn", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    replyMessage(RUN_1, sessionRun({ updated_at: LATER }), 200)
+
+    const result = await followUp(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    expect(await storedSessions()).toMatchObject([{ status: "QUEUED" }])
+    expect(await turnRunIds()).toEqual([RUN_1])
+  })
+
+  it("completes a turn the read attached before the write", async () => {
+    const { sendRunMessage: send } = await vi.importActual<
+      typeof import("@/server/agent-os/client")
+    >("@/server/agent-os/client")
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    replyMessage(RUN_1, followUpRun())
+    replyPage(followUpRun())
+    vi.mocked(sendRunMessage).mockImplementationOnce(async (...args) => {
+      const sent = await send(...args)
+      await syncDevRuns()
+      return sent
+    })
+
+    const result = await followUp(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_2 } })
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_2 }])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+
+  it("reads the turn it follows when agent-os had already finished it", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    replyMessage(RUN_1, followUpRun())
+    replyRun(doneRun())
+
+    await followUp(id)
+
+    expect(await storedSessions()).toMatchObject([{ runId: RUN_2, status: "QUEUED" }])
+    expect(await cardRefs()).toEqual(["alertes/01-schema", "alertes/02-ecran"])
+  })
+
+  it("fails when the turn it follows cannot be read, and records it at the replay", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    replyMessage(RUN_1, followUpRun())
+    fake.reply("GET", `/runs/${RUN_1}`, { drop: true })
+    const lost = await followUp(id)
+    fake.reset()
+    replyMessage(RUN_1, followUpRun(), 200)
+    replyRun(doneRun())
+
+    const replayed = await followUp(id)
+
+    expect(lost).toEqual({ ok: false, error: { code: "agent_os", error: { code: "unreachable" } } })
+    expect(replayed).toEqual({ ok: true, value: { runId: RUN_2 } })
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+
+  it.each(["MERGED", "CLOSED"] as const)(
+    "refuses a follow-up once the pull request is %s, before calling agent-os",
+    async (state) => {
+      const { id: pullRequestId } = await seedDevPullRequest({ projectId, state })
+      const id = await seedDevSpecSession({ projectId, status: "DONE", pullRequestId })
+
+      const result = await followUp(id)
+
+      expect(result).toEqual({ ok: false, error: { code: "pull_request_closed" } })
+      expect(fake.requests).toHaveLength(0)
+    },
+  )
+
+  it.each([
+    ["queued", { status: "QUEUED" }],
+    ["running", { status: "RUNNING" }],
+    ["waiting", { status: "WAITING" }],
+    ["abandoned", { status: "FAILED", abandonedAt: new Date(LATER) }],
+  ] as const)("refuses a follow-up on a session that is %s", async (_case, data) => {
+    const id = await seedDevSpecSession({ projectId, ...data })
+
+    const result = await followUp(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "input_closed" } })
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it.each(["FAILED", "INTERRUPTED"] as const)(
+    "leaves only the relaunch when a %s session takes no message",
+    async (status) => {
+      const id = await seedDevSpecSession({ projectId, runId: RUN_1, status })
+      fake.reply("POST", `/runs/${RUN_1}/messages`, {
+        status: 409,
+        body: { code: "not_retouchable", request_id: null },
+      })
+
+      const result = await followUp(id)
+
+      expect(result).toEqual({ ok: false, error: { code: "relaunch_only" } })
+      expect(await storedSessions()).toMatchObject([{ runId: RUN_1, status }])
+    },
+  )
+
+  it("replays a lost reply under its key and records the run once", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    fake.reply("POST", `/runs/${RUN_1}/messages`, { drop: true })
+    replyMessage(RUN_1, followUpRun(), 200)
+    await followUp(id)
+
+    const replayed = await followUp(id)
+
+    expect(replayed).toEqual({ ok: true, value: { runId: RUN_2 } })
+    expect(posts().map(({ body }) => body)).toMatchObject([
+      { idempotency_key: "key-1" },
+      { idempotency_key: "key-1" },
+    ])
+    expect(await turnRunIds()).toEqual([RUN_1, RUN_2])
+  })
+
+  it("writes nothing when agent-os refuses", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    fake.reply("POST", `/runs/${RUN_1}/messages`, {
+      status: 409,
+      body: { code: "not_retouchable", request_id: null },
+    })
+
+    const result = await followUp(id)
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "agent_os", error: { reason: "not_retouchable" } },
+    })
+    expect(await turnRunIds()).toEqual([RUN_1])
+  })
+
+  it("lets a session born from an idle card restart its own run", async () => {
+    const cardId = await seedCard()
+    const id = await seedCardSession(cardId, { status: "FAILED" })
+    replyRun(quickSpecRun({ status: "running" }))
+    replyMessage(RUN_1, quickSpecRun({ status: "running", updated_at: LATER }), 200)
+
+    const result = await followUp(id)
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+  })
+})
+
+describe("a card shared by runs and sessions", () => {
+  const cardRun = runOut({
+    id: RUN_3,
+    worker: "dev",
+    status: "running",
+    request: { type: "implementation", repo: REPO, feature_slug: "alertes", subproject: "01" },
+  })
+
+  it.each([
+    {
+      start: "launch",
+      act: (cardId: DevCardId) => launchSpecSession(quickSpecInput({ cardId }), "key-1"),
+    },
+    {
+      start: "relaunch",
+      act: async (cardId: DevCardId) =>
+        retrySpecSession(await seedCardSession(cardId, { status: "FAILED" })),
+    },
+    {
+      start: "follow-up",
+      act: async (cardId: DevCardId) =>
+        requestFollowUp(
+          await seedCardSession(cardId, { status: "DONE" }),
+          "Précise le cas.",
+          "key-1",
+          [],
+        ),
+    },
+  ])("refuses a session while a run of its card works, at its $start", async ({ act }) => {
+    const cardId = await seedCard()
+    await seedDevCardRun({ cardId, runId: RUN_3 })
+    replyRun(cardRun)
+    replyRun(quickSpecRun({ status: "failed" }))
+
+    const result = await act(cardId)
+
+    expect(result).toEqual({ ok: false, error: { code: "card_busy", by: "run" } })
+    expect(posts()).toHaveLength(0)
+  })
+})
+
+describe("findSyncedDevSpecSession", () => {
+  it("reads the runs again before the session, its result with them", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1 })
+    replyPage(doneRun())
+    replyRun(doneRun())
+
+    const page = await findSyncedDevSpecSession(id)
+
+    expect(page).toMatchObject({
+      runKept: true,
+      session: {
+        status: "DONE",
+        pullRequest: { number: 191 },
+        cards: [{ title: "Spec schema" }, { title: "Spec ecran" }],
+      },
+    })
+  })
+
+  it("says agent-os no longer keeps the run of a purged session", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    replyPage()
+    replyNotFound("GET", `/runs/${RUN_1}`)
+
+    const page = await findSyncedDevSpecSession(id)
+
+    expect(page).toMatchObject({ runKept: false, session: { status: "DONE" } })
+  })
+
+  it("keeps the thread of a session while agent-os is silent", async () => {
+    const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
+    fake.reply("GET", "/runs", { drop: true })
+    fake.reply("GET", `/runs/${RUN_1}`, { drop: true })
+
+    const page = await findSyncedDevSpecSession(id)
+
+    expect(page).toMatchObject({ runKept: true, session: { status: "DONE" } })
+  })
+
+  it("finds no page for an unknown session", async () => {
+    const page = await findSyncedDevSpecSession(devSpecSessionIdSchema.parse("inconnue"))
+
+    expect(page).toBeNull()
   })
 })

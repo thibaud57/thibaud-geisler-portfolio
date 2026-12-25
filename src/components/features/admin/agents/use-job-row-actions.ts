@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
-import { OctagonX } from "lucide-react"
+import { Ban, OctagonX, RotateCcw } from "lucide-react"
 
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import type { CrmJob } from "@/generated/prisma/client"
@@ -114,6 +114,20 @@ export const stopRunAction = (onClick: () => void) =>
     variant: "destructive",
     onClick,
   }) satisfies FooterAction
+
+/** L'abandon d'un run de dev en échec ou arrêté. */
+export const abandonRunAction = (onClick: () => void) =>
+  ({
+    key: "abandon",
+    label: "Abandonner",
+    icon: Ban,
+    variant: "destructive",
+    onClick,
+  }) satisfies FooterAction
+
+/** La relance d'un run de dev ou d'un audit. */
+export const retryRunAction = (onClick: () => void) =>
+  ({ key: "retry", label: "Relancer", icon: RotateCcw, onClick }) satisfies FooterAction
 
 /** Action du pied de la vue détail : un run actif ne se relance pas, la fiche propose de l'arrêter, sinon de lancer. */
 export function runDetailAction(

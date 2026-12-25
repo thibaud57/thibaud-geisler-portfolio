@@ -15,6 +15,7 @@ export const sameRepo = (repo: string) =>
 export async function withTrackedProjects<T extends { readonly repo: string }>(
   reads: readonly T[],
 ): Promise<(T & { readonly projectId: string })[]> {
+  if (reads.length === 0) return []
   const projects = await prisma.devProject.findMany({
     where: { OR: reads.map(({ repo }) => ({ repo: sameRepo(repo) })) },
     select: { id: true, repo: true },

@@ -70,7 +70,7 @@ function companyHref(id: string) {
   return detailHref(ADMIN_COMPANIES_PATH, id)
 }
 
-// La même allure pour une fiche qui n'a pas d'adresse et s'ouvre sur place (le fil d'un run).
+// La même allure pour une fiche qui n'a pas d'adresse et s'ouvre sur place.
 export function InlineRecordButton({
   onClick,
   children,
@@ -88,13 +88,16 @@ export function InlineRecordButton({
 // Sans TruncateTooltip : la ligne de StackedCell tronque déjà. Sans prefetch : une page de liste en porte des dizaines.
 export function InlineRecordLink({
   href,
+  className,
   children,
 }: {
   href: ComponentProps<typeof Link>["href"] | null
+  /** Là où le survol seul ne dirait pas que c'est un lien. */
+  className?: string
   children: string
 }) {
   return href ? (
-    <Link href={href} prefetch={false} className={RECORD_LINK_CLASS}>
+    <Link href={href} prefetch={false} className={cn(RECORD_LINK_CLASS, className)}>
       {children}
     </Link>
   ) : (

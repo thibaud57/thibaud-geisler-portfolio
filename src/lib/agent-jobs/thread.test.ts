@@ -784,7 +784,7 @@ describe("reduceThread", () => {
       NO_QUOTA,
     )
 
-    expect(thread.items).toContainEqual({ kind: "questionnaire", questions })
+    expect(thread.items).toContainEqual({ kind: "questionnaire", questions, answers: null })
     expect(thread.pending).toEqual({ kind: "question", question: questions[0]?.question })
   })
 
@@ -799,7 +799,7 @@ describe("reduceThread", () => {
       NO_QUOTA,
     )
 
-    expect(thread.items).toContainEqual({ kind: "questionnaire", questions })
+    expect(thread.items).toContainEqual({ kind: "questionnaire", questions, answers: null })
     expect(thread.pending).toEqual({ kind: "questionnaire" })
   })
 
@@ -934,19 +934,70 @@ describe("reduceThread", () => {
     expect(thread.items).not.toContainEqual({ kind: "telegram" })
   })
 
-  it("keeps a questionnaire as is when its answer is replayed", () => {
-    const questions = [choice("Société", ["Acme", "Globex"], "Quelle société ?")]
+  it("gives an answered question its choices", () => {
+    const questions = [
+      choice("Société", ["Acme", "Globex"], "Quelle société ?"),
+      { ...choice("Sections", ["Workflows", "Agents"], "Quelles sections ?"), multiSelect: true },
+    ]
     const entries = [
       status("run-1", "waiting"),
       question("run-1", ...questions),
-      answer("run-1", { "Quelle société ?": { kind: "choice", labels: ["Acme"] } }),
+      answer("run-1", {
+        "Quelle société ?": { kind: "choice", labels: ["Acme"] },
+        "Quelles sections ?": { kind: "choice", labels: ["Workflows", "Agents"] },
+      }),
       status("run-1", "running"),
     ]
 
     const thread = reduceThread(entries, NO_QUOTA)
 
-    expect(thread.items).toEqual([{ kind: "questionnaire", questions }])
+    expect(thread.items).toEqual([
+      {
+        kind: "questionnaire",
+        questions,
+        answers: { "Quelle société ?": "Acme", "Quelles sections ?": "Workflows, Agents" },
+      },
+    ])
     expect(thread.pending).toEqual({ kind: "none" })
+  })
+
+  it.each<{
+    given: string
+    society: Parameters<typeof answer>[1][string]
+    answers: Record<string, string> | null
+    typed: readonly string[]
+  }>([
+    {
+      given: "beside a choice",
+      society: { kind: "choice", labels: ["Acme"] },
+      answers: { "Quelle société ?": "Acme" },
+      typed: ["La fintech"],
+    },
+    {
+      given: "for every question",
+      society: { kind: "text", text: "Garde Acme" },
+      answers: null,
+      typed: ["Garde Acme", "La fintech"],
+    },
+  ])("leaves a typed answer to the owner turn: $given", ({ society, answers, typed }) => {
+    const questions = [
+      choice("Société", ["Acme", "Globex"], "Quelle société ?"),
+      choice("Secteur", ["Banque", "Santé"], "Quel secteur ?"),
+    ]
+    const entries = [
+      question("run-1", ...questions),
+      answer("run-1", {
+        "Quelle société ?": society,
+        "Quel secteur ?": { kind: "text", text: "La fintech" },
+      }),
+    ]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items).toEqual([
+      { kind: "questionnaire", questions, answers },
+      ...typed.map((value) => ({ kind: "owner", runId: "run-1", text: value, attachments: [] })),
+    ])
   })
 
   it.each([

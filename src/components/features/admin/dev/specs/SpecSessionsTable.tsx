@@ -1,26 +1,29 @@
 "use client"
 
 import { FilePenLine } from "lucide-react"
+import { useRouter } from "next/navigation"
 import { useMemo } from "react"
 
-import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
 import { projectFacet, projectSections } from "@/components/features/admin/dev/project-grouping"
 import { runStatusFacet } from "@/components/features/admin/dev/run-status-facet"
 import { SPEC_SESSION_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/specs/spec-session-table-widths"
-import {
-  specSessionRunRefOf,
-  specSessionThreadOf,
-} from "@/components/features/admin/dev/specs/spec-session-thread"
 import { enumBadge } from "@/components/features/admin/display/badges"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { EmptyStateContent } from "@/components/features/admin/table/EmptyState"
-import { dateTimeCell, enumFacet } from "@/components/features/admin/table/table-cells"
+import {
+  dateTimeCell,
+  enumFacet,
+  stackedLinesCell,
+} from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
+import { devSpecSessionPath } from "@/lib/admin/routes"
 import { joinParts } from "@/lib/agent-jobs/jobs"
 import { runStatusOf } from "@/lib/dev/card-runs"
+import { pullRequestName } from "@/lib/dev/pull-requests"
 import {
+  sessionGroupMeta,
   SPEC_SESSION_FIELD_LABELS as LABELS,
   SPEC_SESSION_ICONS,
   SPEC_SESSION_TYPE_LABELS,
@@ -83,16 +86,25 @@ const COLUMNS: Column<SpecSessionRow>[] = [
     width: WIDTHS.status,
     cell: (session) => <RunStatusBadge status={runStatusOf(session.status)} />,
   },
+  {
+    key: "result",
+    header: LABELS.result,
+    width: WIDTHS.result,
+    cell: ({ pullRequest, cardCount }) =>
+      stackedLinesCell(
+        pullRequest && {
+          primary: pullRequestName(pullRequest),
+          secondary: cardCount > 0 ? countOf(cardCount, "carte") : null,
+        },
+      ),
+  },
 ]
 
 export function SpecSessionsTable({ sessions }: { sessions: readonly SpecSessionRow[] }) {
-  const { open } = useDevRunThread()
+  const router = useRouter()
 
   const facets = useMemo(() => [TYPE_FACET, STATUS_FACET, projectFacet(sessions)], [sessions])
-  const sections = useMemo(
-    () => projectSections(sessions, (members) => countOf(members.length, "session")),
-    [sessions],
-  )
+  const sections = useMemo(() => projectSections(sessions, sessionGroupMeta), [sessions])
 
   return (
     <DataTable
@@ -103,12 +115,11 @@ export function SpecSessionsTable({ sessions }: { sessions: readonly SpecSession
       facets={facets}
       searchPlaceholder="Rechercher une session"
       noun="session"
-      // Le fil tient lieu de page : la session n'en a pas.
       onRowClick={(session) => {
-        open(specSessionThreadOf(specSessionRunRefOf(session)))
+        router.push(devSpecSessionPath(session.id))
       }}
-      rowAriaLabel={(session) =>
-        `Ouvrir le fil : ${specSessionThreadOf(specSessionRunRefOf(session)).name}`
+      rowAriaLabel={({ type, title }) =>
+        `Ouvrir la page : ${joinParts(SPEC_SESSION_TYPE_LABELS[type], title)}`
       }
       empty={EMPTY}
     />

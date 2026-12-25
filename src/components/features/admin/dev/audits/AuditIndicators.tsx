@@ -1,11 +1,7 @@
 import type { ComponentProps } from "react"
 import { CalendarDays, CircleCheck, FolderKanban, TriangleAlert } from "lucide-react"
 
-import {
-  RUNNING_CARD,
-  runningCardOf,
-  runningLinesOf,
-} from "@/components/features/admin/dev/running-indicator"
+import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/running-indicator"
 import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatShortInstantDate } from "@/lib/date-time"
@@ -17,7 +13,7 @@ import type { AuditIndicatorsData } from "@/server/queries/dev-audits"
 const CARDS = {
   open: { label: "Constats ouverts", icon: tintedIcon(TriangleAlert, "warning") },
   last: { label: "Dernier audit", icon: tintedIcon(CalendarDays, "muted") },
-  running: RUNNING_CARD,
+  running: RUNNING.idle,
   projects: { label: "Projets suivis", icon: tintedIcon(FolderKanban, "muted") },
 } as const
 
@@ -30,7 +26,7 @@ export function AuditIndicators({ indicators }: { indicators: AuditIndicatorsDat
   const cards = {
     ...CARDS,
     open: { ...CARDS.open, icon: open === 0 ? NOTHING_OPEN_ICON : CARDS.open.icon },
-    running: runningCardOf(running),
+    running: RUNNING.of(running),
   }
   const lines: Record<CardKey, ComponentProps<typeof StackedValue>["lines"]> = {
     open: { primary: String(open), secondary: countOf(critical, "critique") },

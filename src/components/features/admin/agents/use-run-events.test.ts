@@ -127,4 +127,33 @@ describe("useRunEvents", () => {
       text(RUN_2, "Quatre"),
     ])
   })
+
+  it("replays a forgotten run from its start once the chain is read again, the runs before it kept", () => {
+    const { result, rerender } = renderHook(({ runIds }) => useRunEvents(runIds), {
+      initialProps: { runIds: [RUN_1, RUN_2] },
+    })
+    act(() => {
+      source().send(text(RUN_1, "Un", true).event)
+      source().send({ type: "end" })
+      source(1).send(text(RUN_2, "Deux", true).event)
+      source(1).send({ type: "end" })
+    })
+
+    act(() => {
+      result.current.forget(RUN_2)
+    })
+    rerender({ runIds: [RUN_1, RUN_2] })
+    act(() => {
+      source(2).send(text(RUN_2, "Deux", true).event)
+      source(2).send(text(RUN_2, "Trois", true).event)
+    })
+
+    expect(FakeEventSource.instances).toHaveLength(3)
+    expect(result.current.entries).toEqual([
+      text(RUN_1, "Un", true),
+      { runId: RUN_1, event: { type: "end" } },
+      text(RUN_2, "Deux", true),
+      text(RUN_2, "Trois", true),
+    ])
+  })
 })

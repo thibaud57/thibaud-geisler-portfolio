@@ -2,26 +2,20 @@
 
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import type { CrmJob } from "@/generated/prisma/client"
-import { followUpScope } from "@/lib/agent-jobs/follow-up-scope"
-import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_LABELS, JOB_STOP_TEXTS, launchedFromText, withTarget } from "@/lib/agent-jobs/jobs"
 import { runPromptModeOf } from "@/lib/agent-jobs/prompt-mode"
-import { assertNever } from "@/lib/assert-never"
 import { followUpJobRun } from "@/server/actions/agent-jobs"
 
 import { ChatPrompt } from "./ChatPrompt"
 import { JOB_ICONS } from "./job-icons"
 import { PageMarker } from "./PageMarker"
 import { RunThreadFrame } from "./RunThreadFrame"
+import { sendFollowUp, threadDeliveryOf } from "./thread-delivery"
 import { JOB_TOASTS } from "./ThreadContentItem"
-import { answerWithText, reportResult, ThreadItems } from "./ThreadItems"
+import { ThreadItems } from "./ThreadItems"
 import { useJobChain, useRefreshOnRunStatus } from "./use-job-chain"
-import { usePromptDraft, type Delivery, type SentPiece } from "./use-prompt-draft"
+import { usePromptDraft, type Delivery } from "./use-prompt-draft"
 import { useThreadActivity } from "./use-thread-activity"
-
-// Une suite dont le délai est dépassé a pu créer son run chez agent-os : renvoyer le même texte et les mêmes
-// pièces au même run rejoue la même clé (agent-os rend le run, le serveur l'enregistre) au lieu d'en créer un second.
-const followUpKeys = createIdempotencyKeys()
 
 interface Props {
   runId: string
@@ -51,42 +45,25 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
   const mode = runPromptModeOf({ unreadable, status, thread, awaitingNewRun }, { followUps: true })
 
   const askFollowUp = async (text: string, attachmentIds: string[]): Promise<Delivery> => {
-    const scope = followUpScope(latestRunId, text, attachmentIds)
-    const result = await followUpJobRun(
-      latestRunId,
+    const result = await sendFollowUp({
+      runId: latestRunId,
       text,
-      followUpKeys.keyFor(scope),
       attachmentIds,
-    )
-    if (result.ok) followUpKeys.forget(scope)
-    reportResult(
-      result,
-      { title: "Suite demandée", description: "Un nouveau run reprend la session du job." },
-      reload,
-    )
+      send: (idempotencyKey) => followUpJobRun(latestRunId, text, idempotencyKey, attachmentIds),
+      done: { title: "Suite demandée", description: "Un nouveau run reprend la session du job." },
+      onConflict: reload,
+    })
     if (result.ok) follow(result.value.runId)
     return result
   }
 
-  const deliver = (text: string, pieces: readonly SentPiece[]): Promise<Delivery> => {
-    const attachmentIds = pieces.map(({ id }) => id)
-    switch (mode.kind) {
-      case "answer":
-        return answerWithText(
-          { runId: latestRunId, question: mode.question, text, attachmentIds },
-          JOB_TOASTS.answered,
-          reload,
-        )
-      case "follow-up":
-        return askFollowUp(text, attachmentIds)
-      // La saisie est retenue ou absente : elle n'envoie rien
-      case "hold":
-      case "none":
-        return Promise.resolve({ ok: false })
-      default:
-        return assertNever(mode)
-    }
-  }
+  const deliver = threadDeliveryOf({
+    mode,
+    runId: latestRunId,
+    answered: JOB_TOASTS.answered,
+    onConflict: reload,
+    followUp: askFollowUp,
+  })
 
   const JobIcon = JOB_ICONS[job]
 

@@ -61,7 +61,7 @@ export type CardLaunch =
   | { readonly kind: "finalize"; readonly featureSlug: string }
   // Une session de specs, lancée par son formulaire et non par la carte.
   | { readonly kind: "write_spec" }
-  | { readonly kind: "blocked"; readonly reason: "no_repo" }
+  | { readonly kind: "blocked"; readonly reason: "no_repo" | "spec_not_merged" }
   | { readonly kind: "none" }
 
 interface LaunchableCard {
@@ -72,8 +72,15 @@ interface LaunchableCard {
   readonly repo: string | null
   readonly projectStatus: DevProjectStatus
   /** La session de specs de la carte qui tourne. */
-  readonly session: { readonly runId: string } | null
+  readonly session: { readonly id: string } | null
+  /** La pull request de la session qui a écrit sa spec n'est pas mergée. */
+  readonly specPending: boolean
 }
+
+export type CardBlockReason = Extract<CardLaunch, { kind: "blocked" }>["reason"]
+
+/** Ce qui travaille sur une carte : un run et une session ne tournent jamais ensemble sur la même. */
+export type CardWorker = "run" | "session"
 
 const NOTHING_TO_LAUNCH: CardLaunch = { kind: "none" }
 
@@ -84,6 +91,10 @@ export function cardLaunchOf(
 ): CardLaunch {
   if (card.repo === null) return { kind: "blocked", reason: "no_repo" }
   if (card.status === "FAIT" || card.session !== null) return NOTHING_TO_LAUNCH
+  // Un run part de `develop`, où une spec n'arrive qu'au merge, qui sort sa carte de « Backlog ». Plus loin, elle y est
+  // déjà, même réécrite depuis par une autre session.
+  if (card.specPending && card.status === "BACKLOG")
+    return { kind: "blocked", reason: "spec_not_merged" }
 
   const inReview = card.status === "EN_REVUE"
 
@@ -122,13 +133,19 @@ const LAUNCH_ACTIONS: Readonly<Record<CardLaunch["kind"], readonly CardRunAction
   none: [],
 }
 
+export type RunAction = Extract<CardRunAction, "stop" | "retry" | "abandon">
+
+/** Ce qu'un run appelle : l'arrêter, le solder (abandon ou relance), ou rien. */
+export function runActionsOf(run: LatestRun): readonly RunAction[] {
+  if (run === null) return []
+  if (isActiveRun(run)) return ["stop"]
+  return isFailedRunStatus(runStatusOf(run.status)) ? ["abandon", "retry"] : []
+}
+
 /** Un run à arrêter ou à solder passe avant ce que la carte pourrait lancer. */
 export function cardRunActions(run: LatestRun, launch: CardLaunch): readonly CardRunAction[] {
-  if (run !== null) {
-    if (isActiveRun(run)) return ["stop"]
-    if (isFailedRunStatus(runStatusOf(run.status))) return ["abandon", "retry"]
-  }
-  return LAUNCH_ACTIONS[launch.kind]
+  const actions = runActionsOf(run)
+  return actions.length > 0 ? actions : LAUNCH_ACTIONS[launch.kind]
 }
 
 interface RunChange {

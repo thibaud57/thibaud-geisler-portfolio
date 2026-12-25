@@ -8,6 +8,7 @@ import {
   seedDevCard,
   seedDevProject,
   seedDevPullRequest,
+  seedDevSpecSession,
   storedRecordVersion,
 } from "@/testing/prisma"
 
@@ -228,6 +229,38 @@ describe("a card whose pull request is open", () => {
     const result = await updateDevCard(id, { priority: "BASSE" })
 
     expect(result.ok).toBe(true)
+  })
+})
+
+describe("a card whose spec a session wrote", () => {
+  const seedWritten = async () => {
+    const specSessionId = await seedDevSpecSession({ projectId, status: "DONE" })
+    const id = await seedDevCard({ projectId, specSessionId, subproject: "alertes/01-schema" })
+    return { id, specSessionId }
+  }
+
+  it.each([
+    ["another project", () => ({ projectId: otherProjectId })],
+    ["another reference", () => ({ subproject: "resume/01-schema" })],
+    ["no reference", () => ({ subproject: null })],
+  ])("forgets the session once it takes %s", async (_case, patch) => {
+    const { id } = await seedWritten()
+
+    await updateDevCard(id, patch())
+
+    expect((await storedCard(id)).specSessionId).toBeNull()
+  })
+
+  it("keeps the session on a new Sentry issue or an unchanged placement", async () => {
+    const { id, specSessionId } = await seedWritten()
+
+    await updateDevCard(id, {
+      projectId,
+      subproject: "alertes/01-schema",
+      sentryIssue: "ALERTES-12",
+    })
+
+    expect((await storedCard(id)).specSessionId).toBe(specSessionId)
   })
 })
 

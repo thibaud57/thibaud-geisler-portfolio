@@ -20,13 +20,20 @@ export const TRACE_TARGET = "relative after:absolute after:inset-x-0 after:-inse
 export const TRACE_WRAP =
   "items-start **:data-[slot=trace-icon]:mt-0.5 **:data-[slot=trace-title]:whitespace-normal"
 
+/** Un titre qui passe à la ligne et porte un lien, sans rogner son anneau de focus. */
+export const LINKED_LINE = cn(
+  TRACE_WRAP,
+  "**:data-[slot=trace-title]:overflow-visible **:data-[slot=trace-title]:wrap-anywhere",
+)
+
 interface Props {
   icon: IconComponent
   tone?: TraceTone
   status?: TraceStatus
   /** État que le glyphe et la couleur sont seuls à montrer, dit aux lecteurs d'écran. */
   stateLabel?: string
-  title: string
+  /** Texte, ou lien qui sort de la ligne. */
+  title: ReactNode
   /** Dossier d'un fichier, devant son nom : il se tronque le premier. */
   folder?: string
   /** Prend la place de la durée. */

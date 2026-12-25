@@ -24,7 +24,8 @@ import { syncDevRuns, type DevRunsReading } from "@/server/dev/dev-runs"
 import { UNSETTLED_DEV_RUN } from "@/server/dev/run-state"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { devPullRequestSelect, LATEST_DEV_RUN } from "./dev-cards"
+import { LATEST_DEV_RUN } from "./dev-cards"
+import { devPullRequestSelect } from "./dev-pull-requests"
 import { devSessionTitleSelect } from "./dev-spec-sessions"
 import { findActiveJobRuns } from "./job-runs"
 

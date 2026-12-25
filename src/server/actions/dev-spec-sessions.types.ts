@@ -26,3 +26,9 @@ export type SpecSessionFormState = FormActionState<
 >
 
 export type SpecSessionRunResult = JobActionResult<{ runId: string }>
+
+/** `relaunchOnly` : la saisie se ferme, la session ne reprend que par « Relancer ». */
+export type SpecSessionFollowUpResult =
+  SpecSessionRunResult | { ok: false; message: string; relaunchOnly: true }
+
+export type SpecSessionAbandonResult = JobActionResult<{ id: DevSpecSessionId }>

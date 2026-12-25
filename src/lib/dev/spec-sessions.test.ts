@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 
+import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { FOLLOW_UP_MAX_LENGTH } from "@/lib/schemas/agent-job"
 
 import {
@@ -7,7 +8,10 @@ import {
   defaultFeatureOf,
   featureSlugOf,
   instructionsLengthOf,
+  ownerInstructionsOf,
   presetInstructionsOf,
+  sessionGroupMeta,
+  sessionStatusTextsOf,
   sessionTitleOf,
 } from "./spec-sessions"
 
@@ -71,6 +75,37 @@ describe("composeInstructions", () => {
     const composed = composeInstructions("", ["https://docs.example.com"])
 
     expect(composed).toBe("Sources :\n- https://docs.example.com")
+  })
+})
+
+describe("ownerInstructionsOf", () => {
+  const urls = ["https://docs.example.com", "http://example.test/cadrage"]
+  const sourceNames = ["cadrage-alertes.pdf", ...urls]
+
+  it.each(["Découper par canal.", "Sources : la BRAINSTORM.\n\nPuis le RECAP.", ""])(
+    "gives back the instructions the addresses were joined after: %j",
+    (instructions) => {
+      const composed = composeInstructions(instructions, urls)
+
+      const owned = ownerInstructionsOf(composed, sourceNames)
+
+      expect(owned).toBe(instructions)
+    },
+  )
+
+  it.each([
+    "Lire les sources :\n- https://docs.example.com",
+    "Sources :\n- https://other.example.com",
+  ])("keeps whole what was not joined by the launch: %j", (instructions) => {
+    const owned = ownerInstructionsOf(instructions, sourceNames)
+
+    expect(owned).toBe(instructions)
+  })
+
+  it("keeps the instructions of a session without address", () => {
+    const owned = ownerInstructionsOf("Sources :\n- la BRAINSTORM", ["cadrage-alertes.pdf"])
+
+    expect(owned).toBe("Sources :\n- la BRAINSTORM")
   })
 })
 
@@ -165,5 +200,76 @@ describe("defaultFeatureOf", () => {
     const choice = defaultFeatureOf([], { type: "SPEC_RAPIDE", fromCard: true })
 
     expect(choice).toEqual({ kind: "new" })
+  })
+})
+
+describe("sessionStatusTextsOf", () => {
+  const session = { abandoned: false, pullRequest: null, relaunchOnly: false }
+  const linesOf = (texts: ThreadStatusTexts) => [texts.failed("Quota atteint"), texts.interrupted]
+
+  it.each([null, { state: "OPEN" as const }])(
+    "invites to answer or retry while the session takes a message: %j",
+    (pullRequest) => {
+      const texts = sessionStatusTextsOf({ ...session, pullRequest })
+
+      expect(linesOf(texts)).toEqual([
+        "Quota atteint · répondez ou relancez la session",
+        "Arrêtée depuis l'admin · répondez ou relancez la session",
+      ])
+    },
+  )
+
+  it.each([
+    { pullRequest: { state: "MERGED" as const }, relaunchOnly: false },
+    { pullRequest: { state: "CLOSED" as const }, relaunchOnly: false },
+    { pullRequest: null, relaunchOnly: true },
+  ])("invites only to retry once the field is closed: %j", (closed) => {
+    const texts = sessionStatusTextsOf({ ...session, ...closed })
+
+    expect(linesOf(texts)).toEqual([
+      "Quota atteint · relancez la session",
+      "Arrêtée depuis l'admin · relancez la session",
+    ])
+  })
+
+  it("invites neither to answer nor to retry an abandoned session", () => {
+    const texts = sessionStatusTextsOf({ ...session, abandoned: true, relaunchOnly: true })
+
+    expect(linesOf(texts)).toEqual(["Quota atteint", "Arrêtée depuis l'admin"])
+  })
+
+  it("keeps the same texts from one reading to the next", () => {
+    const first = sessionStatusTextsOf({ ...session, relaunchOnly: true })
+
+    expect(sessionStatusTextsOf({ ...session, relaunchOnly: true })).toBe(first)
+  })
+})
+
+describe("sessionGroupMeta", () => {
+  const inPullRequest = (number: number, state: "OPEN" | "MERGED" | "CLOSED") => ({
+    pullRequest: { url: `https://github.com/acme/agent-veille/pull/${String(number)}`, state },
+  })
+
+  it("counts each open pull request once, whatever the number of its sessions", () => {
+    const sessions = [
+      inPullRequest(148, "OPEN"),
+      inPullRequest(148, "OPEN"),
+      inPullRequest(149, "OPEN"),
+      inPullRequest(150, "MERGED"),
+      inPullRequest(151, "CLOSED"),
+      { pullRequest: null },
+    ]
+
+    const meta = sessionGroupMeta(sessions)
+
+    expect(meta).toBe("6 sessions · 2 PR à relire")
+  })
+
+  it("says nothing of pull requests when none is left to review", () => {
+    const sessions = [inPullRequest(150, "MERGED")]
+
+    const meta = sessionGroupMeta(sessions)
+
+    expect(meta).toBe("1 session")
   })
 })

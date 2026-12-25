@@ -2,15 +2,19 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Columns3, ListTodo, RotateCcw, ShieldCheck } from "lucide-react"
+import { Columns3, ListTodo, ShieldCheck } from "lucide-react"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
-import { RunProgressList } from "@/components/features/admin/agents/RunProgressList"
+import { RunProgressCard } from "@/components/features/admin/agents/RunProgressCard"
+import { RunResultCard } from "@/components/features/admin/agents/RunResultCard"
 import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
 import { StopRunDialog } from "@/components/features/admin/agents/StopRunDialog"
 import { ThreadBadge } from "@/components/features/admin/agents/ThreadBadge"
 import { TraceEntry, TRACE_WRAP } from "@/components/features/admin/agents/TraceEntry"
-import { stopRunAction } from "@/components/features/admin/agents/use-job-row-actions"
+import {
+  retryRunAction,
+  stopRunAction,
+} from "@/components/features/admin/agents/use-job-row-actions"
 import { auditRunRefOf, auditThreadOf } from "@/components/features/admin/dev/audits/audit-thread"
 import { AUDIT_PAGE_FINDING_WIDTH } from "@/components/features/admin/dev/audits/audit-table-widths"
 import {
@@ -19,18 +23,14 @@ import {
 } from "@/components/features/admin/dev/audits/finding-columns"
 import { useFindingDetail } from "@/components/features/admin/dev/audits/use-finding-detail"
 import { useRelaunchAudit } from "@/components/features/admin/dev/audits/use-relaunch-audit"
-import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { TableCard } from "@/components/features/admin/detail/TableCard"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import {
+  HeaderActions,
   HeaderSubtitle,
   RecordPageHeader,
 } from "@/components/features/admin/display/RecordPageHeader"
 import { FormColumns } from "@/components/features/admin/form/FormColumns"
-import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
-import { Trace } from "@/components/ui/trace"
 import { devAuditPagePath } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { joinParts } from "@/lib/agent-jobs/jobs"
@@ -68,12 +68,7 @@ function AuditHeader({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept
     ? stopRunAction(() => {
         setStopping(true)
       })
-    : ({
-        label: "Relancer",
-        icon: RotateCcw,
-        variant: "outline",
-        onClick: () => void relaunchAndFollow(),
-      } as const)
+    : retryRunAction(() => void relaunchAndFollow())
 
   return (
     <>
@@ -99,12 +94,7 @@ function AuditHeader({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept
             {joinParts(audit.project.name, formatShortDateTime(audit.runCreatedAt))}
           </HeaderSubtitle>
         }
-        actions={
-          <Button type="button" variant={action.variant} size="sm" onClick={action.onClick}>
-            <action.icon />
-            <CompactLabel>{action.label}</CompactLabel>
-          </Button>
-        }
+        actions={<HeaderActions actions={[action]} />}
       />
       <StopRunDialog
         target={stopping ? { runId: audit.runId, name: thread.name } : null}
@@ -153,27 +143,22 @@ function ResultCard({ findings }: Pick<AuditPageData, "findings">) {
   const counts = auditResultOf(findings)
 
   return (
-    <Card size="sm">
-      <CardHeading title="Résultat" />
-      <CardContent>
-        <Trace>
-          <TraceEntry
-            icon={ListTodo}
-            title={counts.findings ?? "Constats"}
-            status={counts.findings === null ? "pending" : undefined}
-            durationMs={null}
-            // Les comptes par gravité ne se tronquent pas
-            className={TRACE_WRAP}
-          />
-          <TraceEntry
-            icon={Columns3}
-            title={counts.cards ?? "Aucune carte créée"}
-            status={counts.cards === null ? "pending" : undefined}
-            durationMs={null}
-          />
-        </Trace>
-      </CardContent>
-    </Card>
+    <RunResultCard>
+      <TraceEntry
+        icon={ListTodo}
+        title={counts.findings ?? "Constats"}
+        status={counts.findings === null ? "pending" : undefined}
+        durationMs={null}
+        // Les comptes par gravité ne se tronquent pas
+        className={TRACE_WRAP}
+      />
+      <TraceEntry
+        icon={Columns3}
+        title={counts.cards ?? "Aucune carte créée"}
+        status={counts.cards === null ? "pending" : undefined}
+        durationMs={null}
+      />
+    </RunResultCard>
   )
 }
 
@@ -186,12 +171,7 @@ export function AuditPage({ audit, runKept, tasks }: SyncedDevAudit) {
         aside={
           <>
             {tasks === null ? null : (
-              <Card size="sm">
-                <CardHeading title="Avancement" description={auditProgressText(audit)} />
-                <CardContent>
-                  <RunProgressList tasks={tasks} />
-                </CardContent>
-              </Card>
+              <RunProgressCard description={auditProgressText(audit)} tasks={tasks} />
             )}
             <ResultCard findings={audit.findings} />
           </>

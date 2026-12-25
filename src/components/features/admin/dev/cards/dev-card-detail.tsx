@@ -13,7 +13,8 @@ import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge, labelBadge } from "@/components/features/admin/display/badges"
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
-import { InlineRecordButton } from "@/components/features/admin/display/record-links"
+import { InlineRecordLink } from "@/components/features/admin/display/record-links"
+import { devSpecSessionPath } from "@/lib/admin/routes"
 import { standaloneFailureText } from "@/lib/agent-jobs/run-display"
 import { formatShortDateTime } from "@/lib/date-time"
 import { runStatusOf } from "@/lib/dev/card-runs"
@@ -27,9 +28,8 @@ import {
   DEV_CARD_TYPE_LABELS,
   devCardRef,
 } from "@/lib/dev/dev-cards"
-import { githubFileUrl } from "@/lib/dev/dev-projects"
 import { pullRequestLabel } from "@/lib/dev/pull-requests"
-import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
+import { devCardBlockedMessage } from "@/lib/dev/run-refusals"
 import { SPEC_SESSION_FIELD_LABELS } from "@/lib/dev/spec-sessions"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
@@ -38,27 +38,26 @@ import { sentryIssueUrl } from "@/lib/sentry-issue"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
 // Le nom du fichier suffit au lien : son dossier se déduit du libellé de la ligne.
-function fileLink(label: string, repo: string, path: string): DetailRow {
-  return {
-    label,
-    value: (
-      <ExternalUrl url={githubFileUrl(repo, path)}>
-        {path.slice(path.lastIndexOf("/") + 1)}
-      </ExternalUrl>
-    ),
-  }
+function fileRows(label: string, href: string | null, path: string): DetailRow[] {
+  if (href === null) return []
+  const name = path.slice(path.lastIndexOf("/") + 1)
+  return [{ label, value: <ExternalUrl url={href}>{name}</ExternalUrl> }]
 }
 
 function linkRows({
   subproject,
+  specHref,
+  planHref,
   sentryIssue,
   pullRequest,
-  project: { repo },
 }: DevCardRow): DetailRow[] {
-  const files = subproject && repo ? { repo, ...parseSubprojectRef(subproject) } : null
+  const files = subproject ? parseSubprojectRef(subproject) : null
   return [
     ...(files
-      ? [fileLink("Spec", files.repo, files.specPath), fileLink("Plan", files.repo, files.planPath)]
+      ? [
+          ...fileRows("Spec", specHref, files.specPath),
+          ...fileRows("Plan", planHref, files.planPath),
+        ]
       : []),
     ...(pullRequest
       ? [
@@ -105,19 +104,19 @@ function runValue(
 
 // Sans run, la ligne dit pourquoi la carte n'en lancera pas.
 function runRow({ run, launch }: DevCardRow, onOpenThread: () => void): DetailRow {
-  const without = launch.kind === "blocked" ? DEV_CARD_NO_REPO_MESSAGE : null
+  const without = launch.kind === "blocked" ? devCardBlockedMessage(launch.reason) : null
   return { label: LABELS.run, value: run ? runValue(run, onOpenThread) : without }
 }
 
-// La spec rapide en cours de la carte, à part de son run. Sans page de session, son titre ouvre son fil.
-function sessionRows({ session }: DevCardRow, onOpenThread: () => void): DetailRow[] {
+// La spec rapide en cours de la carte, à part de son run.
+function sessionRows({ session }: DevCardRow): DetailRow[] {
   if (session === null) return []
   return [
     {
       label: SPEC_SESSION_FIELD_LABELS.session,
       value: statusLine(
         <RunStatusBadge status={runStatusOf(session.status)} />,
-        <InlineRecordButton onClick={onOpenThread}>{session.title}</InlineRecordButton>,
+        <InlineRecordLink href={devSpecSessionPath(session.id)}>{session.title}</InlineRecordLink>,
       ),
     },
   ]
@@ -137,13 +136,12 @@ function progressSections({ tasks }: DevCardRow): DetailSection[] {
 interface Handlers {
   onEdit: () => void
   onOpenThread: () => void
-  onOpenSessionThread: () => void
   actions: readonly FooterAction[]
 }
 
 export function buildDevCardDetail(
   card: DevCardRow,
-  { onEdit, onOpenThread, onOpenSessionThread, actions }: Handlers,
+  { onEdit, onOpenThread, actions }: Handlers,
 ): DetailContent {
   const links = linkRows(card)
   const linkSection: DetailSection[] = links.length > 0 ? [{ title: "Liens", rows: links }] : []
@@ -159,7 +157,7 @@ export function buildDevCardDetail(
       {
         rows: [
           runRow(card, onOpenThread),
-          ...sessionRows(card, onOpenSessionThread),
+          ...sessionRows(card),
           {
             label: LABELS.priority,
             value: enumBadge(card.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),
@@ -167,7 +165,7 @@ export function buildDevCardDetail(
           { label: LABELS.origin, value: labelBadge(DEV_CARD_ORIGIN_LABELS[card.origin]) },
           { label: LABELS.updatedAt, value: formatShortDateTime(card.updatedAt) },
           // Sans dépôt, aucun fichier à ouvrir : la référence reste lisible en texte.
-          ...(card.subproject && !card.project.repo
+          ...(card.subproject && card.specHref === null
             ? [{ label: LABELS.subproject, value: card.subproject }]
             : []),
         ],

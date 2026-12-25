@@ -8,20 +8,37 @@ import type { ErrorCode } from "@/generated/agent-os/types.gen"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { DEV_PROJECT_GONE_TOAST, DEV_SPEC_SESSION_GONE_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
-import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
-import { getCurrentUser } from "@/lib/get-current-user"
-import { devSpecSessionIdSchema } from "@/lib/ids"
-import { idempotencyKeySchema } from "@/lib/schemas/agent-job"
-import { specSessionInputSchema } from "@/lib/schemas/dev-spec-session"
-import { createActionLogger, stringField, stringValues } from "@/lib/server-utils"
-import type { AgentOsError } from "@/server/agent-os/errors"
 import {
+  DEV_CARD_NO_REPO_MESSAGE,
+  DEV_SPEC_SESSION_CHANGED_MESSAGE,
+  devCardBusyMessage,
+} from "@/lib/dev/run-refusals"
+import { SESSION_CLOSED_INPUT_TEXTS } from "@/lib/dev/spec-sessions"
+import { getCurrentUser } from "@/lib/get-current-user"
+import { devSpecSessionIdSchema, type DevSpecSessionId } from "@/lib/ids"
+import {
+  followUpMessageSchema,
+  followUpEnvelopeSchema,
+  idempotencyKeySchema,
+} from "@/lib/schemas/agent-job"
+import { specSessionInputSchema } from "@/lib/schemas/dev-spec-session"
+import {
+  createActionLogger,
+  stringField,
+  stringValues,
+  type ActionContext,
+} from "@/lib/server-utils"
+import type { AgentOsError } from "@/server/agent-os/errors"
+import type { CardIdleError } from "@/server/dev/card-idle"
+import {
+  abandonSpecSession,
   launchSpecSession,
+  requestFollowUp,
   retrySpecSession,
-  type CardSessionError,
+  type FollowUpError,
   type SpecSessionLaunchError,
 } from "@/server/dev/spec-sessions"
-import { ok, type NotFound } from "@/server/result"
+import { ok, type DomainResult, type NotFound } from "@/server/result"
 
 import {
   devRunFailure,
@@ -29,14 +46,21 @@ import {
   refusal,
   type JobFailure,
 } from "./_support/job-results"
+import type { ActionEvents } from "./_support/shared"
 import { INVALID_REQUEST_MESSAGE } from "./agent-jobs.types"
-import type { SpecSessionFormState, SpecSessionRunResult } from "./dev-spec-sessions.types"
-
-const CARD_BUSY_MESSAGE = "Une session travaille déjà sur cette carte"
+import type {
+  SpecSessionAbandonResult,
+  SpecSessionFollowUpResult,
+  SpecSessionFormState,
+  SpecSessionRunResult,
+} from "./dev-spec-sessions.types"
 
 // Les refus qu'une session dit en parlant de ses documents, les autres se lisent comme ceux d'un run de dev.
 const SESSION_REFUSAL_MESSAGES: Readonly<Partial<Record<ErrorCode | "unknown", string>>> = {
   branch_busy: "Une session travaille déjà sur ces documents",
+  pull_request_closed: SESSION_CLOSED_INPUT_TEXTS.pullRequestClosed,
+  // D'une session terminée seule : le domaine rend `relaunch_only` pour les autres.
+  not_retouchable: DEV_SPEC_SESSION_CHANGED_MESSAGE,
   pull_request_open:
     "Une session a déjà produit ces documents : reprenez-la, ou mergez sa pull request",
   branch_exists:
@@ -63,7 +87,7 @@ function launchRefusalOf(error: SpecSessionLaunchError): Refused {
     case "no_repo":
       return onProject(DEV_CARD_NO_REPO_MESSAGE)
     case "card_busy":
-      return onForm(CARD_BUSY_MESSAGE)
+      return onForm(devCardBusyMessage(error.by))
     case "agent_os": {
       const { message, reason } = sessionFailure(error.error)
       return reason === "attachment_unavailable"
@@ -133,17 +157,76 @@ export async function launchSpecSessionAction(
   })
 }
 
-function retryRefusalOf(error: NotFound | CardSessionError): JobFailure {
+function sessionRefusalOf(error: NotFound | CardIdleError): JobFailure {
   switch (error.code) {
     case "not_found":
       return refusal(DEV_SPEC_SESSION_GONE_TOAST)
     case "card_busy":
-      return refusal(CARD_BUSY_MESSAGE)
+      return refusal(devCardBusyMessage(error.by))
     case "agent_os":
       return sessionFailure(error.error)
     default:
       return assertNever(error)
   }
+}
+
+function followUpRefusalOf(
+  error: FollowUpError,
+): Extract<SpecSessionFollowUpResult, { ok: false }> {
+  switch (error.code) {
+    case "pull_request_closed":
+      return refusal(SESSION_CLOSED_INPUT_TEXTS.pullRequestClosed)
+    // Le message a pu partir, une lecture l'ayant enregistré entre-temps : l'écran se relit.
+    case "input_closed":
+      return { ...refusal(DEV_SPEC_SESSION_CHANGED_MESSAGE), conflict: true }
+    case "relaunch_only":
+      return { ...refusal(SESSION_CLOSED_INPUT_TEXTS.relaunchOnly), relaunchOnly: true }
+    case "not_found":
+    case "card_busy":
+    case "agent_os":
+      return sessionRefusalOf(error)
+    default:
+      return assertNever(error)
+  }
+}
+
+interface SessionCall<TDone, TError extends { code: string }, TRefusal> {
+  readonly events: ActionEvents
+  readonly run: (id: DevSpecSessionId) => Promise<DomainResult<TDone, TError>>
+  readonly refusalOf: (error: TError) => TRefusal
+}
+
+// Ces refus disent que la page montre une session dépassée : elle se relit.
+const STALE_SCREEN_REASONS: ReadonlySet<string> = new Set([
+  "not_found",
+  "input_closed",
+  "pull_request_closed",
+  // `relaunch_only` est le `not_retouchable` d'une session en échec ou arrêtée.
+  "relaunch_only",
+  "not_retouchable",
+  "state_changed",
+])
+
+async function actOnSession<
+  TDone extends object,
+  TError extends Parameters<typeof devRunRefusalLogFields>[0],
+  TRefusal,
+>(
+  log: ActionContext["log"],
+  id: DevSpecSessionId,
+  { events, run, refusalOf }: SessionCall<TDone, TError, TRefusal>,
+): Promise<{ ok: true; value: TDone } | TRefusal> {
+  const done = await run(id)
+  if (!done.ok) {
+    const fields = devRunRefusalLogFields(done.error)
+    log.warn({ event: events.failure, id, ...fields })
+    if (STALE_SCREEN_REASONS.has(fields.reason)) revalidateAdminPages()
+    return refusalOf(done.error)
+  }
+
+  revalidateAdminPages()
+  log.info({ event: events.success, id, ...done.value })
+  return ok(done.value)
 }
 
 export async function retrySpecSessionAction(id: string): Promise<SpecSessionRunResult> {
@@ -152,22 +235,64 @@ export async function retrySpecSessionAction(id: string): Promise<SpecSessionRun
   return createActionLogger("retrySpecSession", async ({ log }) => {
     const parsedId = devSpecSessionIdSchema.safeParse(id)
     if (!parsedId.success) return refusal(INVALID_REQUEST_MESSAGE)
-    const sessionId = parsedId.data
 
-    const retried = await retrySpecSession(sessionId)
-    if (!retried.ok) {
-      const { error } = retried
-      log.warn({
-        event: "dev_spec_session:retry_failed",
-        id: sessionId,
-        ...devRunRefusalLogFields(error),
-      })
-      if (error.code === "not_found") revalidateAdminPages()
-      return retryRefusalOf(error)
-    }
+    return actOnSession(log, parsedId.data, {
+      events: { success: "dev_spec_session:retried", failure: "dev_spec_session:retry_failed" },
+      run: retrySpecSession,
+      refusalOf: sessionRefusalOf,
+    })
+  })
+}
 
-    revalidateAdminPages()
-    log.info({ event: "dev_spec_session:retried", id: sessionId, ...retried.value })
-    return ok(retried.value)
+export async function requestFollowUpAction(
+  id: string,
+  message: string,
+  idempotencyKey: string,
+  attachmentIds: string[],
+): Promise<SpecSessionFollowUpResult> {
+  await getCurrentUser()
+
+  return createActionLogger("requestFollowUp", async ({ log }) => {
+    const parsedId = devSpecSessionIdSchema.safeParse(id)
+    const envelope = followUpEnvelopeSchema.safeParse({
+      idempotencyKey,
+      attachments: attachmentIds,
+    })
+    if (!parsedId.success || !envelope.success) return refusal(INVALID_REQUEST_MESSAGE)
+    const text = followUpMessageSchema.safeParse(message)
+    if (!text.success) return refusal(text.error.issues[0]?.message ?? INVALID_REQUEST_MESSAGE)
+
+    return actOnSession(log, parsedId.data, {
+      events: {
+        success: "dev_spec_session:follow_up_requested",
+        failure: "dev_spec_session:follow_up_failed",
+      },
+      run: (sessionId) =>
+        requestFollowUp(
+          sessionId,
+          text.data,
+          envelope.data.idempotencyKey,
+          envelope.data.attachments,
+        ),
+      refusalOf: followUpRefusalOf,
+    })
+  })
+}
+
+export async function abandonSpecSessionAction(id: string): Promise<SpecSessionAbandonResult> {
+  await getCurrentUser()
+
+  return createActionLogger("abandonSpecSession", async ({ log }) => {
+    const parsedId = devSpecSessionIdSchema.safeParse(id)
+    if (!parsedId.success) return refusal(INVALID_REQUEST_MESSAGE)
+
+    return actOnSession(log, parsedId.data, {
+      events: {
+        success: "dev_spec_session:abandoned",
+        failure: "dev_spec_session:abandon_failed",
+      },
+      run: abandonSpecSession,
+      refusalOf: sessionRefusalOf,
+    })
   })
 }

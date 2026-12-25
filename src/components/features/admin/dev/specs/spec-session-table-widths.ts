@@ -5,6 +5,7 @@ export const SPEC_SESSION_COLUMN_WIDTHS = {
   type: 128,
   updatedAt: 120,
   status: 120,
+  result: 104,
 } as const
 
 // Aucune colonne d'actions : `skeletonWidths` en poserait une.

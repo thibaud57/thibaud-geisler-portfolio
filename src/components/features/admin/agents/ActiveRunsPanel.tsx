@@ -1,6 +1,7 @@
 "use client"
 
 import { RotateCcw } from "lucide-react"
+import { useRouter } from "next/navigation"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import type { OpenDevRun } from "@/components/features/admin/agents/DevRunThread"
@@ -11,14 +12,16 @@ import { auditThreadOf } from "@/components/features/admin/dev/audits/audit-thre
 import { useRelaunchAudit } from "@/components/features/admin/dev/audits/use-relaunch-audit"
 import { devCardThreadOf } from "@/components/features/admin/dev/cards/dev-card-thread"
 import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
-import { specSessionThreadOf } from "@/components/features/admin/dev/specs/spec-session-thread"
 import { useRetrySpecSession } from "@/components/features/admin/dev/specs/use-retry-spec-session"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Button } from "@/components/ui/button"
+import { devSpecSessionPath } from "@/lib/admin/routes"
 import {
   panelRuns,
   relaunchOf,
+  type ActiveAuditRun,
+  type ActiveCardRun,
   type ActiveDevRun,
   type ActiveJobRun,
   type ActiveRun,
@@ -76,11 +79,8 @@ function rowTextsOf(run: ActiveRun): { label: string; detail: string | null } {
   }
 }
 
-function devThreadOf(run: ActiveDevRun): OpenDevRun {
-  if (run.type === "AUDIT") return auditThreadOf(run)
-  if (run.type === "SPEC_SESSION") return specSessionThreadOf(run)
-  return devCardThreadOf(run)
-}
+const devThreadOf = (run: ActiveCardRun | ActiveAuditRun): OpenDevRun =>
+  run.type === "AUDIT" ? auditThreadOf(run) : devCardThreadOf(run)
 
 function RunRow({
   run,
@@ -139,6 +139,7 @@ export function ActiveRunsPanel({
   launchKeys: IdempotencyKeys
   onClose: () => void
 }) {
+  const router = useRouter()
   const openJobThread = useOpenJobThread(targetLabelOf)
   const { open: openDevRunThread } = useDevRunThread()
   const launchJob = useLaunchJob(launchKeys)
@@ -147,9 +148,11 @@ export function ActiveRunsPanel({
   const retrySession = useRetrySpecSession()
   const { active, failed } = panelRuns(runs)
 
-  const openThread = (run: ActiveRun) => {
+  // Une session a sa page, les autres runs leur fil dans la fenêtre
+  const openRun = (run: ActiveRun) => {
     onClose()
     if (run.kind === "job") openJobThread(run, run)
+    else if (run.type === "SPEC_SESSION") router.push(devSpecSessionPath(run.session.id))
     else openDevRunThread(devThreadOf(run))
   }
 
@@ -182,8 +185,8 @@ export function ActiveRunsPanel({
 
   return (
     <div className="flex flex-col gap-2">
-      <RunSection title="En cours" runs={active} onOpen={openThread} />
-      <RunSection title="Échecs" runs={failed} onOpen={openThread} onRelaunch={relaunch} />
+      <RunSection title="En cours" runs={active} onOpen={openRun} />
+      <RunSection title="Échecs" runs={failed} onOpen={openRun} onRelaunch={relaunch} />
     </div>
   )
 }

@@ -1,8 +1,10 @@
 import "server-only"
 
-import type { DocumentKind, RunCreate } from "@/generated/agent-os/types.gen"
+import type { RunCreate } from "@/generated/agent-os/types.gen"
 import type { DevDocument, Prisma } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
+import { isActiveRun } from "@/lib/dev/card-runs"
+import { isPullRequestClosed } from "@/lib/dev/pull-requests"
 import { devSlugOf } from "@/lib/dev/slug"
 import { composeInstructions } from "@/lib/dev/spec-sessions"
 import {
@@ -13,112 +15,17 @@ import {
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { SpecSessionInput } from "@/lib/schemas/dev-spec-session"
-import { retryRun, type AgentOsRun } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
-import { LAUNCH_TRANSACTION_TIMEOUT_MS, lockLaunches } from "@/server/agent-os/launch-lock"
+import { abandonRun, retryRun, sendRunMessage } from "@/server/agent-os/client"
+import { isRunNotFound, type AgentOsError } from "@/server/agent-os/errors"
 import { createRunOrRenewKey } from "@/server/agent-os/launch-run"
-import { isAnyRunStillActive } from "@/server/agent-os/read-run"
+import { getRunIfKept } from "@/server/agent-os/read-run"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { withTrackedProjects } from "./repos"
-import { devRunStateOf, hasNews, olderThan, UNSETTLED_DEV_RUN } from "./run-state"
-
-type SessionRequest = Extract<AgentOsRun["request"], { type: "document" | "specs" | "quick_spec" }>
-
-function sessionKindOf(request: SessionRequest) {
-  switch (request.type) {
-    case "document":
-      return {
-        type: "DOCUMENT" as const,
-        // La base et le contrat ne diffèrent que par la casse : un document de plus d'un seul côté casse au typage.
-        document: request.document.toUpperCase() as Uppercase<DocumentKind>,
-        slug: null,
-      }
-    case "specs":
-      return { type: "DECOUPAGE" as const, document: null, slug: null }
-    case "quick_spec":
-      return { type: "SPEC_RAPIDE" as const, document: null, slug: request.slug }
-    default:
-      return assertNever(request)
-  }
-}
-
-// La copie d'un run de session, `null` pour un autre run et pour une retouche, qui appartient à une session déjà là.
-function sessionReadOf(run: AgentOsRun) {
-  const { request } = run
-  if (run.parent_run_id !== null) return null
-  if (request.type !== "document" && request.type !== "specs" && request.type !== "quick_spec") {
-    return null
-  }
-
-  return {
-    repo: request.repo,
-    row: {
-      runId: run.id,
-      ...sessionKindOf(request),
-      feature: request.feature,
-      newFeature: request.new_feature,
-      instructions: request.instructions ?? null,
-      runCreatedAt: new Date(run.created_at),
-    },
-    state: devRunStateOf(run),
-  }
-}
-
-type SessionRead = NonNullable<ReturnType<typeof sessionReadOf>>
-
-// Une session lancée hors de l'admin sur un dépôt suivi rejoint son projet, sans ce que seul le formulaire sait.
-async function attachSessions(reads: readonly SessionRead[]): Promise<void> {
-  if (reads.length === 0) return
-  const tracked = await withTrackedProjects(reads)
-  // `skipDuplicates` : une lecture et un lancement simultanés voient le même run, aucun des deux n'échoue.
-  await prisma.devSpecSession.createMany({
-    data: tracked.map(({ projectId, row, state }) => ({
-      ...row,
-      ...state,
-      projectId,
-      sourceNames: [],
-    })),
-    skipDuplicates: true,
-  })
-}
-
-/** Recopie les runs de sessions d'une lecture. */
-export async function recordSessionRuns(runs: readonly AgentOsRun[]): Promise<void> {
-  const reads = runs.flatMap((run) => sessionReadOf(run) ?? [])
-  if (reads.length === 0) return
-
-  const stored = await prisma.devSpecSession.findMany({
-    where: { runId: { in: reads.map(({ row }) => row.runId) } },
-    select: { runId: true, abandonedAt: true, runUpdatedAt: true },
-  })
-  const known = new Map(stored.map((session) => [session.runId, session]))
-  await attachSessions(reads.filter(({ row }) => !known.has(row.runId)))
-  await Promise.all(
-    reads.flatMap(({ row: { runId }, state }) => {
-      const session = known.get(runId)
-      // Le filtre reste : une lecture simultanée a pu écrire depuis.
-      return session && hasNews(session, state)
-        ? [prisma.devSpecSession.updateMany({ where: olderThan(runId, state), data: state })]
-        : []
-    }),
-  )
-}
-
-// Un run purgé par agent-os ne repartira plus : sa session est soldée comme abandonnée, sa carte se libère.
-export async function settlePurgedSessions(runIds: readonly string[]): Promise<void> {
-  if (runIds.length === 0) return
-  await prisma.devSpecSession.updateMany({
-    where: { runId: { in: [...runIds] }, ...UNSETTLED_DEV_RUN },
-    data: { abandonedAt: new Date() },
-  })
-}
+import { whileCardIdle, type CardIdleError } from "./card-idle"
+import { recordLaunchIn, recordSessionRuns, settlePurgedSessions } from "./spec-session-runs"
 
 export type SpecSessionLaunchError =
-  | { code: "project_not_found" }
-  | { code: "no_repo" }
-  | { code: "card_busy" }
-  | { code: "agent_os"; error: AgentOsError }
+  { code: "project_not_found" } | { code: "no_repo" } | CardIdleError
 
 type SpecSessionLaunch = DomainResult<
   { id: DevSpecSessionId; runId: string },
@@ -161,30 +68,18 @@ async function originCardOf(input: SpecSessionInput): Promise<DevCardId | null> 
   return kept > 0 ? input.cardId : null
 }
 
-export type CardSessionError = { code: "card_busy" } | { code: "agent_os"; error: AgentOsError }
+// Une session née d'une carte ne travaille ni avec une autre de ses sessions ni avec un de ses runs.
+const EVERY_CARD_WORKER = ["session", "run"] as const
 
-/**
- * Ce qui fait travailler une session d'une carte (lancement, relance) passe ici : sous son verrou, refusé tant qu'une
- * de ses sessions tourne. Toutes les non soldées se relisent, une ancienne pouvant avoir été relancée.
- */
-export function whileCardIdle<T, E extends { code: string }>(
-  cardId: DevCardId,
-  start: (tx: Prisma.TransactionClient) => Promise<DomainResult<T, E>>,
-): Promise<DomainResult<T, E | CardSessionError>> {
-  return prisma.$transaction(
-    async (tx): Promise<DomainResult<T, E | CardSessionError>> => {
-      await lockLaunches(tx, `spec:${cardId}`)
-      const pending = await tx.devSpecSession.findMany({
-        where: { cardId, ...UNSETTLED_DEV_RUN },
-        select: { runId: true },
-      })
-      const running = await isAnyRunStillActive(pending)
-      if (!running.ok) return fail<CardSessionError>({ code: "agent_os", error: running.error })
-      if (running.value) return fail<CardSessionError>({ code: "card_busy" })
-      return start(tx)
-    },
-    { timeout: LAUNCH_TRANSACTION_TIMEOUT_MS },
-  )
+// Sans carte d'origine, rien à attendre ; avec, `start` passe sous son verrou et reçoit sa transaction.
+function whenCardIdle<T, E extends { code: string }>(
+  cardId: string | null,
+  start: (locked?: Prisma.TransactionClient) => Promise<DomainResult<T, E>>,
+  except?: string,
+): Promise<DomainResult<T, E | CardIdleError>> {
+  return cardId === null
+    ? start()
+    : whileCardIdle(devCardIdSchema.parse(cardId), { blockers: EVERY_CARD_WORKER, except }, start)
 }
 
 interface Launch {
@@ -194,29 +89,22 @@ interface Launch {
   readonly idempotencyKey: string
 }
 
-// La carte reste dans l'app : agent-os la refuse sur ces runs.
+// La carte reste dans l'app : agent-os la refuse sur ces runs. `locked` : la transaction du verrou de sa carte.
 async function sendSession(
-  db: Prisma.TransactionClient,
   { input, repo, cardId, idempotencyKey }: Launch,
+  locked?: Prisma.TransactionClient,
 ): Promise<SpecSessionLaunch> {
   const created = await createRunOrRenewKey(requestOf(input, repo), idempotencyKey)
   if (!created.ok) return fail({ code: "agent_os", error: created.error })
-  const read = sessionReadOf(created.value.run)
-  if (read === null) throw new Error("agent-os answered a spec session with another type of run")
-
-  const fromForm = {
+  const { run } = created.value
+  const form = {
     title: input.type === "SPEC_RAPIDE" ? input.title : null,
     sourceNames: [...input.attachmentNames, ...input.urls],
     cardId,
   }
-  // Une lecture a pu rattacher le run avant cette écriture : il lui manque ce que seul le formulaire sait.
-  const { id } = await db.devSpecSession.upsert({
-    where: { runId: read.row.runId },
-    create: { ...read.row, ...read.state, ...fromForm, projectId: input.projectId },
-    update: fromForm,
-    select: { id: true },
-  })
-  return ok({ id: devSpecSessionIdSchema.parse(id), runId: read.row.runId })
+  const record = (tx: Prisma.TransactionClient) => recordLaunchIn(tx, input.projectId, run, form)
+  const id = locked ? await record(locked) : await prisma.$transaction(record)
+  return ok({ id: devSpecSessionIdSchema.parse(id), runId: run.id })
 }
 
 /** Une carte n'a qu'une session active. */
@@ -233,14 +121,13 @@ export async function launchSpecSession(
 
   const cardId = await originCardOf(input)
   const launch: Launch = { input, repo: project.repo, cardId, idempotencyKey }
-  if (cardId === null) return sendSession(prisma, launch)
-  return whileCardIdle(cardId, (tx) => sendSession(tx, launch))
+  return whenCardIdle(cardId, (locked) => sendSession(launch, locked))
 }
 
-/** Relance le run d'une session, qui le garde : sa carte, s'il en a une, ne doit pas avoir d'autre session au travail. */
+/** Relance le run d'une session, qui le garde : sa carte, s'il en a une, ne doit avoir ni autre session ni run au travail. */
 export async function retrySpecSession(
   id: DevSpecSessionId,
-): Promise<DomainResult<{ runId: string }, NotFound | CardSessionError>> {
+): Promise<DomainResult<{ runId: string }, NotFound | CardIdleError>> {
   const session = await prisma.devSpecSession.findUnique({
     where: { id },
     select: { runId: true, cardId: true },
@@ -248,11 +135,84 @@ export async function retrySpecSession(
   if (session === null) return fail({ code: "not_found" })
   const { runId, cardId } = session
 
-  const retry = async (): Promise<DomainResult<{ runId: string }, CardSessionError>> => {
+  const retry = async (): Promise<DomainResult<{ runId: string }, CardIdleError>> => {
     const retried = await retryRun(runId)
     if (!retried.ok) return fail({ code: "agent_os", error: retried.error })
     await recordSessionRuns([retried.value])
     return ok({ runId })
   }
-  return cardId === null ? retry() : whileCardIdle(devCardIdSchema.parse(cardId), retry)
+  return whenCardIdle(cardId, retry)
+}
+
+// `relaunch_only` : en échec ou arrêtée, son run ne prend plus de message.
+export type FollowUpError =
+  | NotFound
+  | { code: "input_closed" }
+  | { code: "pull_request_closed" }
+  | { code: "relaunch_only" }
+  | CardIdleError
+
+const isNotRetouchable = (error: AgentOsError): boolean =>
+  error.code === "rejected" && error.reason === "not_retouchable"
+
+/**
+ * Un message à une session à l'arrêt : une retouche, nouveau tour, sur une session terminée, sinon la relance de son
+ * run. Tant qu'aucune lecture n'a enregistré le run, la clé rejouée après une réponse perdue le retrouve.
+ */
+export async function requestFollowUp(
+  id: DevSpecSessionId,
+  message: string,
+  idempotencyKey: string,
+  attachmentIds: string[],
+): Promise<DomainResult<{ runId: string }, FollowUpError>> {
+  const session = await prisma.devSpecSession.findUnique({
+    where: { id },
+    select: {
+      runId: true,
+      cardId: true,
+      status: true,
+      abandonedAt: true,
+      pullRequest: { select: { state: true } },
+    },
+  })
+  if (session === null) return fail({ code: "not_found" })
+  const { runId, cardId, status, abandonedAt, pullRequest } = session
+  if (abandonedAt !== null || isActiveRun({ status })) return fail({ code: "input_closed" })
+  if (isPullRequestClosed(pullRequest)) return fail({ code: "pull_request_closed" })
+
+  const send = async (): Promise<DomainResult<{ runId: string }, FollowUpError>> => {
+    const sent = await sendRunMessage(runId, message, idempotencyKey, attachmentIds)
+    if (!sent.ok) {
+      // Jugé sur le statut qui a décidé de l'envoi : relu après le refus, il aurait pu changer.
+      return status !== "DONE" && isNotRetouchable(sent.error)
+        ? fail({ code: "relaunch_only" })
+        : fail({ code: "agent_os", error: sent.error })
+    }
+    const run = sent.value
+    // Une retouche d'un run que la base ne sait pas terminé : il se relit d'abord, son résultat avec. Illisible,
+    // rien ne s'écrit : l'envoi échoue et sa clé rejouée le reprend.
+    const followed = run.id !== runId && status !== "DONE" ? await getRunIfKept(runId) : null
+    if (followed && !followed.ok) return fail({ code: "agent_os", error: followed.error })
+    await recordSessionRuns(followed?.value ? [followed.value, run] : [run])
+    return ok({ runId: run.id })
+  }
+  return whenCardIdle(cardId, send, runId)
+}
+
+/** Abandonne le dernier tour d'une session, un run purgé comme un autre. */
+export async function abandonSpecSession(
+  id: DevSpecSessionId,
+): Promise<
+  DomainResult<{ id: DevSpecSessionId }, NotFound | { code: "agent_os"; error: AgentOsError }>
+> {
+  const session = await prisma.devSpecSession.findUnique({ where: { id }, select: { runId: true } })
+  if (session === null) return fail({ code: "not_found" })
+
+  const abandoned = await abandonRun(session.runId)
+  if (!abandoned.ok && !isRunNotFound(abandoned.error)) {
+    return fail({ code: "agent_os", error: abandoned.error })
+  }
+  if (abandoned.ok) await recordSessionRuns([abandoned.value])
+  else await settlePurgedSessions([session.runId])
+  return ok({ id })
 }

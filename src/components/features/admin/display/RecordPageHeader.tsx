@@ -1,10 +1,13 @@
 import type { ReactNode } from "react"
 
+import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import {
   ADMIN_SCREEN_TITLE_CLASS,
+  CompactLabel,
   PHONE_COMPACT_BUTTONS,
 } from "@/components/layout/admin/AdminPageShell"
+import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
 interface HeadingProps {
@@ -24,6 +27,23 @@ export function HeaderSubtitle({ children }: { children: string }) {
       <TruncateTooltip className="min-w-0">{children}</TruncateTooltip>
     </p>
   )
+}
+
+/** Les gestes d'une page sur sa fiche, réduits à leur glyphe au téléphone. */
+export function HeaderActions({ actions }: { actions: readonly FooterAction[] }) {
+  return actions.map(({ key, label, icon: Icon, variant = "outline", disabled, onClick }) => (
+    <Button
+      key={key}
+      type="button"
+      variant={variant}
+      size="sm"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {Icon ? <Icon /> : null}
+      <CompactLabel>{label}</CompactLabel>
+    </Button>
+  ))
 }
 
 // Seul `h1` de la page : le nom de la fiche.

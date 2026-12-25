@@ -9,8 +9,9 @@ import { DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
 import {
   DEV_CARD_CHANGED_MESSAGE,
-  DEV_CARD_NO_REPO_MESSAGE,
   DEV_RUN_CHANGED_MESSAGE,
+  devCardBlockedMessage,
+  devCardBusyMessage,
 } from "@/lib/dev/run-refusals"
 import { getCurrentUser } from "@/lib/get-current-user"
 import type { DevCardId } from "@/lib/ids"
@@ -34,9 +35,11 @@ const refusalOf = (error: CardRunError, nothingMessage: string): JobActionResult
     case "not_found":
       return refusal(DEV_CARD_GONE_TOAST)
     case "blocked":
-      return refusal(DEV_CARD_NO_REPO_MESSAGE)
+      return refusal(devCardBlockedMessage(error.reason))
     case "nothing_to_launch":
       return refusal(nothingMessage)
+    case "card_busy":
+      return refusal(devCardBusyMessage(error.by))
     case "agent_os":
       return devRunFailure(error.error)
     default:

@@ -2,7 +2,7 @@ import "server-only"
 
 import { toListedTask } from "@/lib/agent-os/run-events"
 import { tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
-import { devCardIdSchema, type DevAuditId } from "@/lib/ids"
+import { devCardIdSchema, type DevAuditId, type DevSpecSessionId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { listRuns, type AgentOsRun } from "@/server/agent-os/client"
@@ -16,7 +16,13 @@ import {
   type DevAuditLists,
 } from "@/server/queries/dev-audits"
 import { findDevCards, type DevCardRow, type TasksByRun } from "@/server/queries/dev-cards"
-import { findDevSpecSessions, type DevSpecSessionList } from "@/server/queries/dev-spec-sessions"
+import {
+  findDevSpecSession,
+  findDevSpecSessionRunId,
+  findDevSpecSessions,
+  type DevSpecSessionList,
+  type SpecSessionView,
+} from "@/server/queries/dev-spec-sessions"
 
 import { recordAuditRuns, settlePurgedAudits, UNSETTLED_DEV_AUDIT } from "./audits"
 import {
@@ -27,7 +33,7 @@ import {
   type StoredDevRun,
 } from "./card-runs"
 import { UNSETTLED_DEV_RUN } from "./run-state"
-import { recordSessionRuns, settlePurgedSessions } from "./spec-sessions"
+import { recordSessionRuns, settlePurgedSessions } from "./spec-session-runs"
 
 const PAGE_SIZE = 100
 // Un écran attend cette lecture : passé ce délai, il montre le dernier état connu.
@@ -156,6 +162,23 @@ export async function findSyncedDevSpecSessions(): Promise<DevSpecSessionList> {
   return findDevSpecSessions()
 }
 
+// Le run d'une fiche, lu en même temps que ceux des écrans : un agent-os muet ne se fait attendre qu'une fois.
+async function syncWithRun(
+  runId: string,
+  timeoutMs: number,
+  unreadEvent: "dev_audit:run_unread" | "dev_spec_session:run_unread",
+) {
+  const [reading, read] = await Promise.all([
+    syncDevRuns(timeoutMs),
+    getRunIfKept(runId, AbortSignal.timeout(timeoutMs)),
+  ])
+  if (!read.ok) logger.warn({ event: unreadEvent, error: agentOsErrorLogFields(read.error) })
+
+  const run = read.ok ? read.value : null
+  // Illisible n'est pas purgé : seule la réponse qui le dit fait perdre son fil à la fiche.
+  return { reading, run, runKept: !read.ok || run !== null }
+}
+
 export interface SyncedDevAudit {
   readonly audit: AuditPageData
   /** `false` : agent-os a purgé le run, il n'a plus de fil. */
@@ -172,18 +195,29 @@ export async function findSyncedDevAudit(
   const runId = await findDevAuditRunId(id)
   if (runId === null) return null
 
-  // Ensemble : un agent-os muet ne se fait attendre qu'une fois.
-  const [reading, read] = await Promise.all([
-    syncDevRuns(timeoutMs),
-    getRunIfKept(runId, AbortSignal.timeout(timeoutMs)),
-  ])
+  const { reading, run, runKept } = await syncWithRun(runId, timeoutMs, "dev_audit:run_unread")
   const audit = await findDevAudit(id)
   if (audit === null) return null
-  if (!read.ok) {
-    logger.warn({ event: "dev_audit:run_unread", error: agentOsErrorLogFields(read.error) })
-  }
 
-  const run = read.ok ? read.value : null
   const tasks = reading.tasks.get(runId) ?? (run ? runTasksOf(run) : [])
-  return { audit, runKept: !read.ok || run !== null, tasks: tasks.length > 0 ? tasks : null }
+  return { audit, runKept, tasks: tasks.length > 0 ? tasks : null }
+}
+
+export interface SyncedDevSpecSession {
+  readonly session: SpecSessionView
+  /** `false` : agent-os a purgé le run de son dernier tour, l'échange n'est plus lisible. */
+  readonly runKept: boolean
+}
+
+/** La page d'une session, les runs relus d'abord. */
+export async function findSyncedDevSpecSession(
+  id: DevSpecSessionId,
+  timeoutMs = READ_TIMEOUT_MS,
+): Promise<SyncedDevSpecSession | null> {
+  const runId = await findDevSpecSessionRunId(id)
+  if (runId === null) return null
+
+  const { runKept } = await syncWithRun(runId, timeoutMs, "dev_spec_session:run_unread")
+  const session = await findDevSpecSession(id)
+  return session && { session, runKept }
 }

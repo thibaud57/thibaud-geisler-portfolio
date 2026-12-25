@@ -48,6 +48,12 @@ export const DEV_RUN_TOASTS: ThreadToasts = {
   denied: { title: "Outil refusé", description: "Le run continue sans lui." },
 }
 
+export const SESSION_TOASTS: ThreadToasts = {
+  answered: { title: "Réponse envoyée", description: "La session reprend." },
+  approved: { title: "Outil autorisé", description: "La session reprend." },
+  denied: { title: "Outil refusé", description: "La session continue sans lui." },
+}
+
 /** Réponses du propriétaire : chacune rend `true` quand l'action a réussi (le toast est déjà posé), `false` sinon. */
 export interface ThreadActions {
   answer: (answers: AnswerIn["answers"], done: ToastText) => Promise<boolean>
@@ -211,6 +217,7 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
       return (
         <ThreadQuestionnaire
           questions={item.questions}
+          answers={item.answers}
           pending={pending}
           onAnswer={(answers) => actions.answer(answers, toasts.answered)}
         />

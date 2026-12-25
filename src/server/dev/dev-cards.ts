@@ -28,14 +28,17 @@ export type DevCardDeleteError =
   | { code: "has_run" }
   | { code: "has_pull_request" }
 
-// Les runs d'une carte, leurs branches et sa pull request restent ceux du dépôt et de la référence d'origine.
-const rebinds = (
+type CardBinding = Pick<DevCardInput, "projectId" | "subproject" | "sentryIssue">
+
+// Ce qui désigne la spec d'une carte, puis ce qui désigne son travail : une issue Sentry n'a pas de spec.
+const SPEC_FIELDS = ["projectId", "subproject"] as const
+const WORK_FIELDS = [...SPEC_FIELDS, "sentryIssue"] as const
+
+const changes = (
   patch: Partial<DevCardInput>,
-  current: { projectId: string; subproject: string | null; sentryIssue: string | null },
-): boolean =>
-  (["projectId", "subproject", "sentryIssue"] as const).some(
-    (field) => patch[field] !== undefined && patch[field] !== current[field],
-  )
+  current: Readonly<Record<keyof CardBinding, string | null>>,
+  fields: readonly (keyof CardBinding)[],
+): boolean => fields.some((field) => patch[field] !== undefined && patch[field] !== current[field])
 
 // Un échec qu'un run plus récent recouvre ne repart plus : seul le dernier run engage la carte.
 async function isEngaged(tx: Prisma.TransactionClient, cardId: DevCardId): Promise<boolean> {
@@ -138,7 +141,8 @@ export function updateDevCard(
       const version = checkRowVersion(current, expectedVersion)
       if (!version.ok) return version
       if (current === null) return fail({ code: "not_found" })
-      const rebound = rebinds(patch, current)
+      // Les runs d'une carte, leurs branches et sa pull request restent ceux du dépôt et de la référence d'origine.
+      const rebound = changes(patch, current, WORK_FIELDS)
       if (rebound) {
         if (await isEngaged(tx, id)) return fail({ code: "run_not_settled" })
         if (current.pullRequest?.state === "OPEN") return fail({ code: "open_pull_request" })
@@ -152,7 +156,12 @@ export function updateDevCard(
       }
 
       // Sa pull request, close, reste celle de l'ancienne référence : rouverte, elle déplacerait encore la carte.
-      const data = rebound ? { ...patch, pullRequestId: null } : patch
+      // La session qui a écrit sa spec aussi : ses liens, son attente du merge et sa place dans « Résultat ».
+      const data = {
+        ...patch,
+        ...(rebound && { pullRequestId: null }),
+        ...(changes(patch, current, SPEC_FIELDS) && { specSessionId: null }),
+      }
       await tx.devCard.update({ where: { id }, data })
       return ok({ id })
     },

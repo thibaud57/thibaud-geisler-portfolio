@@ -534,23 +534,41 @@ export async function seedDevAudit(
 export const seedDoneDevAudit = (data: Parameters<typeof seedDevAudit>[0]) =>
   seedDevAudit({ status: "DONE", findingsReadAt: new Date("2027-01-04T09:12:00Z"), ...data })
 
-/** Un découpage dont le run court encore. */
+/** Un découpage dont le run court encore, avec le premier tour que toute session a. */
 export async function seedDevSpecSession(
   data: { projectId: string } & Partial<Prisma.DevSpecSessionUncheckedCreateInput>,
 ) {
+  const {
+    runId = crypto.randomUUID(),
+    runCreatedAt = new Date("2027-01-04T09:00:00Z"),
+    abandonedAt,
+  } = data
   const row = await prisma.devSpecSession.create({
     data: {
       type: "DECOUPAGE",
       feature: "Alertes",
       newFeature: false,
-      runId: crypto.randomUUID(),
       status: "RUNNING",
-      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
       runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
       ...data,
+      runId,
+      runCreatedAt,
+      turns: { create: { runId, runCreatedAt, abandonedAt } },
     },
   })
   return devSpecSessionIdSchema.parse(row.id)
+}
+
+export function seedDevSpecTurn(
+  data: { sessionId: string } & Partial<Prisma.DevSpecTurnUncheckedCreateInput>,
+) {
+  return prisma.devSpecTurn.create({
+    data: {
+      runId: crypto.randomUUID(),
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
 }
 
 export async function seedDevFinding(

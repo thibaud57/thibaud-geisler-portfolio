@@ -22,6 +22,7 @@ const card = (overrides: Partial<LaunchableCard> = {}): LaunchableCard => ({
   repo: "acme/agent-veille",
   projectStatus: "ACTIF",
   session: null,
+  specPending: false,
   ...overrides,
 })
 
@@ -128,10 +129,31 @@ describe("cardLaunchOf", () => {
   })
 
   it.each([
-    ["a card without reference", card({ session: { runId: "run-1" } })],
-    ["a sub-project", card({ subproject: "alertes/01-schema", session: { runId: "run-1" } })],
+    ["a card without reference", card({ session: { id: "session-1" } })],
+    ["a sub-project", card({ subproject: "alertes/01-schema", session: { id: "session-1" } })],
   ])("offers nothing while its session runs: %s", (_case, input) => {
     const result = cardLaunchOf(input, featureOf(input.status))
+
+    expect(result).toEqual(NONE)
+  })
+
+  it("does not launch a backlog card whose spec is not merged yet", () => {
+    const result = cardLaunchOf({ ...subprojectCard("BACKLOG"), specPending: true }, [])
+
+    expect(result).toEqual({ kind: "blocked", reason: "spec_not_merged" })
+  })
+
+  it.each(["PRET", "EN_COURS"] as const)(
+    "keeps a %s card launchable when a later session rewrites its spec",
+    (status) => {
+      const result = cardLaunchOf({ ...subprojectCard(status), specPending: true }, [])
+
+      expect(result).toEqual(IMPLEMENTATION)
+    },
+  )
+
+  it("offers nothing on a done card, merged spec or not", () => {
+    const result = cardLaunchOf({ ...subprojectCard("FAIT"), specPending: true }, [])
 
     expect(result).toEqual(NONE)
   })
