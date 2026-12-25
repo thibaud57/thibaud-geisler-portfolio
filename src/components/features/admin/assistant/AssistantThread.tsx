@@ -31,7 +31,6 @@ import { Marker, MarkerContent } from "@/components/ui/marker"
 import { Message, MessageContent } from "@/components/ui/message"
 import { MessageScrollerItem } from "@/components/ui/message-scroller"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
-import { ADMIN_CONVERSATIONS_PATH } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { failedRunText } from "@/lib/agent-jobs/run-display"
 import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
@@ -289,7 +288,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
     [thread.items],
   )
 
-  // La liste des conversations montre le compte de messages du tour réglé : elle seule se recharge
+  // Le tour a pu écrire une fiche que la page ouverte affiche : elle relit ses données, comme à la fin d'un job
   const onSettled = useEffectEvent((runId: string, result: AssistantActionResult<null>) => {
     if (!result.ok) {
       toast.error(result.message)
@@ -297,7 +296,7 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
       return
     }
     reload()
-    if (pathname === ADMIN_CONVERSATIONS_PATH) router.refresh()
+    router.refresh()
   })
 
   const finished = thread.status !== null && !isActiveRunStatus(thread.status)
