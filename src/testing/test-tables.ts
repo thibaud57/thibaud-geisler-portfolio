@@ -39,6 +39,7 @@ const TABLE_SCHEMAS = {
   AccountingRate: "freelance",
   UrssafDeclaration: "freelance",
   VatDeclaration: "freelance",
+  Purchase: "freelance",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -69,4 +70,5 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "LegalEntity",
   "UrssafDeclaration",
   "VatDeclaration",
+  "Purchase",
 ]

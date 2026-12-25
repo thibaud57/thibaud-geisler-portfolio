@@ -8,7 +8,7 @@ const parse = (overrides: Record<string, string> = {}) =>
     declaredOn: "",
     debitedOn: "",
     dueOn: "",
-    deductibleCents: "",
+    otherDeductibleCents: "",
     depositCents: "",
     notes: "",
     ...overrides,
@@ -24,15 +24,15 @@ describe("vatDeclarationInputSchema", () => {
   })
 
   it("converts deductible and deposit amounts to cents", () => {
-    expect(parse({ deductibleCents: "200", depositCents: "1000,50" }).data).toMatchObject({
-      deductibleCents: 20000,
+    expect(parse({ otherDeductibleCents: "200", depositCents: "1000,50" }).data).toMatchObject({
+      otherDeductibleCents: 20000,
       depositCents: 100050,
     })
-    expect(parse().data).toMatchObject({ deductibleCents: null, depositCents: null })
+    expect(parse().data).toMatchObject({ otherDeductibleCents: null, depositCents: null })
   })
 
   it("accepts a zero deductible, never a zero deposit", () => {
-    expect(parse({ deductibleCents: "0" }).data?.deductibleCents).toBe(0)
+    expect(parse({ otherDeductibleCents: "0" }).data?.otherDeductibleCents).toBe(0)
     expect(parse({ depositCents: "0" }).success).toBe(false)
   })
 })

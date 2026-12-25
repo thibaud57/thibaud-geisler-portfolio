@@ -783,29 +783,90 @@ enum VatDeclarationKind {
 
 // Suivi d'une déclaration de TVA, sur le même principe ; un acompte 3514 n'existe que par sa fiche.
 model VatDeclaration {
-  id              String             @id @default(uuid(7))
-  kind            VatDeclarationKind
-  periodStart     DateTime           @db.Date
-  periodEnd       DateTime           @db.Date
-  dueOn           DateTime?          @db.Date
-  declaredOn      DateTime?          @db.Date
-  debitedOn       DateTime?          @db.Date
-  deductibleCents Int?
+  id                   String             @id @default(uuid(7))
+  kind                 VatDeclarationKind
+  periodStart          DateTime           @db.Date
+  periodEnd            DateTime           @db.Date
+  dueOn                DateTime?          @db.Date
+  declaredOn           DateTime?          @db.Date
+  debitedOn            DateTime?          @db.Date
+  otherDeductibleCents Int?
   // Montant d'un acompte, nul sur les autres types.
-  depositCents    Int?
-  notes           String?
-  fileKey         String?            @unique
-  fileName        String?
-  size            Int?
+  depositCents         Int?
+  notes                String?
+  fileKey              String?            @unique
+  fileName             String?
+  size                 Int?
 
   // Copie à la première déclaration : l'à reverser s'en déduit, avec les montants saisis.
-  declaredBaseCents      Int?
-  declaredCollectedCents Int?
+  declaredBaseCents         Int?
+  declaredCollectedCents    Int?
+  declaredSelfAssessedCents Int?
+  declaredPurchaseVatCents  Int?
+
+  purchases Purchase[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@unique([kind, periodStart])
+  @@schema("freelance")
+}
+
+enum PurchaseCategory {
+  MATERIEL
+  LOGICIEL
+  TELECOM
+  ASSURANCE
+  TRANSPORT
+  HOTEL
+  REPAS
+  FORMATION
+  HONORAIRES
+  VEHICULE
+  CADEAU
+  CARBURANT
+  AUTRE
+
+  @@schema("freelance")
+}
+
+enum PurchaseVatKind {
+  FACTUREE
+  AUTOLIQUIDEE
+  SANS_TVA
+
+  @@schema("freelance")
+}
+
+// Achat de l'activité, recopié de la facture du fournisseur : sa TVA récupérable se calcule, jamais stockée.
+model Purchase {
+  id                String           @id @default(uuid(7))
+  label             String
+  supplier          String
+  invoiceNumber     String?
+  category          PurchaseCategory
+  vatKind           PurchaseVatKind
+  htCents           Int
+  // Seulement quand la TVA est facturée : autoliquidée, elle se calcule depuis le HT.
+  vatCents          Int?
+  professionalShare Int              @default(100)
+  issuedOn          DateTime         @db.Date
+  paidOn            DateTime?        @db.Date
+  notes             String?
+  fileKey           String?          @unique
+  fileName          String?
+  size              Int?
+
+  // Posée à la déclaration qui a compté l'achat.
+  vatDeclarationId String?
+  vatDeclaration   VatDeclaration? @relation(fields: [vatDeclarationId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([supplier, invoiceNumber])
+  @@index([vatDeclarationId])
   @@schema("freelance")
 }
 

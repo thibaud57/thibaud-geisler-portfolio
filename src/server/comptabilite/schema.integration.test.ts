@@ -8,6 +8,7 @@ import {
   resetDatabase,
   seedAccountingRate,
   seedInvoicedMission,
+  seedPurchase,
   seedUrssafDeclaration,
   seedVatDeclaration,
 } from "@/testing/prisma"
@@ -113,6 +114,47 @@ describe("invoice and accounting rate constraints", () => {
   })
 })
 
+describe("purchase constraints", () => {
+  it.each<[string, Parameters<typeof seedPurchase>[0], string]>([
+    [
+      "an invoiced VAT on a self-assessed purchase",
+      { vatKind: "AUTOLIQUIDEE" },
+      "Purchase_vatCents_check",
+    ],
+    ["an invoiced purchase without its VAT", { vatCents: null }, "Purchase_vatCents_check"],
+    ["an amount excluding tax of zero", { htCents: 0 }, "Purchase_htCents_check"],
+    ["a professional share of zero", { professionalShare: 0 }, "Purchase_professionalShare_check"],
+    [
+      "a professional share above 100",
+      { professionalShare: 101 },
+      "Purchase_professionalShare_check",
+    ],
+  ])("rejects %s", async (_case, data, constraint) => {
+    const creation = seedPurchase(data)
+
+    await expect(creation).rejects.toMatchObject(checkViolation(constraint))
+  })
+
+  it("counts an invoice of a supplier once", async () => {
+    await seedPurchase({ invoiceNumber: "AS-1" })
+    await seedPurchase()
+
+    await expect(seedPurchase({ invoiceNumber: "AS-1" })).rejects.toMatchObject({ code: "P2002" })
+    await expect(seedPurchase()).resolves.toEqual(expect.any(String))
+  })
+
+  it("keeps a purchase when its declaration is cleared", async () => {
+    const vatDeclarationId = await seedVatDeclaration(JANUARY)
+    const id = await seedPurchase({ vatDeclarationId })
+
+    await prisma.vatDeclaration.delete({ where: { id: vatDeclarationId } })
+
+    expect(await prisma.purchase.findUnique({ where: { id } })).toMatchObject({
+      vatDeclarationId: null,
+    })
+  })
+})
+
 describe("declaration constraints", () => {
   it("rejects unordered periods", async () => {
     const creation = seedVatDeclaration({ ...JANUARY, periodEnd: new Date("2026-12-31") })
@@ -120,13 +162,26 @@ describe("declaration constraints", () => {
     await expect(creation).rejects.toMatchObject(checkViolation("VatDeclaration_period_check"))
   })
 
-  it("rejects negative amounts", async () => {
-    await expect(seedVatDeclaration({ ...JANUARY, deductibleCents: -1 })).rejects.toMatchObject(
-      checkViolation("VatDeclaration_deductibleCents_check"),
-    )
-    await expect(seedUrssafDeclaration({ declaredRevenueEuros: -1 })).rejects.toMatchObject(
-      checkViolation("UrssafDeclaration_declaredRevenueEuros_check"),
-    )
+  it.each([
+    [
+      "other deductible VAT",
+      () => seedVatDeclaration({ ...JANUARY, otherDeductibleCents: -1 }),
+      "VatDeclaration_otherDeductibleCents_check",
+    ],
+    [
+      "declared revenue",
+      () => seedUrssafDeclaration({ declaredRevenueEuros: -1 }),
+      "UrssafDeclaration_declaredRevenueEuros_check",
+    ],
+    [
+      "frozen purchase VAT",
+      () => seedVatDeclaration({ ...JANUARY, declaredPurchaseVatCents: -1 }),
+      "VatDeclaration_declaredPurchaseVatCents_check",
+    ],
+  ])("rejects a negative %s", async (_case, create, constraint) => {
+    const creation = create()
+
+    await expect(creation).rejects.toMatchObject(checkViolation(constraint))
   })
 
   it("allows a deposit amount on a deposit only", async () => {

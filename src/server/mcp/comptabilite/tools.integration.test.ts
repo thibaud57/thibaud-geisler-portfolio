@@ -23,13 +23,18 @@ import { adminR2 } from "@/lib/r2"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
 import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
 import {
+  holdWrite,
   invoiceOfRank,
   prisma,
   resetDatabase,
   seedAccountingRate,
   seedActivityReport,
+  seedFebruaryReturn,
+  seedMonthlyVatPublisher,
   seedPublisher,
+  seedPurchase,
   seedReportedMission,
+  storedPurchase,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys } from "@/testing/upload"
@@ -348,6 +353,196 @@ describe("invoice", () => {
   })
 })
 
+const purchaseData = {
+  label: "Écran 27 pouces",
+  supplier: "Acme Store",
+  invoiceNumber: "AC-2027-001",
+  category: "MATERIEL",
+  vatKind: "FACTUREE",
+  ht: 1000,
+  vat: 200,
+  issuedOn: "2027-02-12",
+  paidOn: "2027-02-12",
+}
+
+const createPurchaseCall = (data: Record<string, unknown> = {}) =>
+  call("comptabilite_create", { entity: "purchase", data: { ...purchaseData, ...data } })
+
+const updatePurchaseCall = (id: string, fields: Record<string, unknown>) =>
+  call("comptabilite_update", { entity: "purchase", id, fields })
+
+const fetchPurchaseCall = (id: string) => call("comptabilite_fetch", { entity: "purchase", id })
+
+const removePurchaseCall = (id: string, label = "Écran 27 pouces") =>
+  call("comptabilite_delete", deleteArgs("purchase", id, label))
+
+const seedDeclaredReturn = () => seedFebruaryReturn({ declaredOn: isoDayToDate("2027-03-05") })
+
+describe("purchase", () => {
+  it("creates, finds, reads, updates and deletes a purchase", async () => {
+    await seedMonthlyVatPublisher()
+    await seedPurchase({
+      label: "Billet de train",
+      supplier: "Globex Cloud",
+      category: "TRANSPORT",
+    })
+
+    const created = await createPurchaseCall()
+    const { id } = z.object({ id: z.string() }).parse(jsonOf(created))
+    const byName = await call("comptabilite_search", { query: "acme", entities: ["purchase"] })
+    const byNumber = await call("comptabilite_search", { query: "AC-2027", entities: ["purchase"] })
+    const fetched = await fetchPurchaseCall(id)
+    const listed = await call("comptabilite_query", {
+      entity: "purchase",
+      filters: { status: "SANS_FACTURE", category: "MATERIEL", year: 2027 },
+    })
+    const otherYear = await call("comptabilite_query", {
+      entity: "purchase",
+      filters: { year: 2026 },
+    })
+    const updated = await updatePurchaseCall(id, {
+      vatKind: "AUTOLIQUIDEE",
+      professionalShare: 60,
+      invoiceNumber: null,
+    })
+    const stored = await storedPurchase(id)
+    const deleted = await removePurchaseCall(id)
+
+    const hit = {
+      entity: "purchase",
+      id,
+      label: "Écran 27 pouces",
+      hint: "Acme Store · AC-2027-001 · 2027-02-12",
+    }
+    expect(jsonOf(byName)).toEqual({ results: [hit] })
+    expect(jsonOf(byNumber)).toEqual({ results: [hit] })
+    const summary = {
+      id,
+      label: "Écran 27 pouces",
+      supplier: "Acme Store",
+      invoiceNumber: "AC-2027-001",
+      category: "MATERIEL",
+      vatKind: "FACTUREE",
+      ht: 1000,
+      vat: 200,
+      ttc: 1200,
+      professionalShare: 100,
+      recoverable: 0,
+      status: "SANS_FACTURE",
+      attached: false,
+      issuedOn: "2027-02-12",
+      paidOn: "2027-02-12",
+      vatPeriod: null,
+    }
+    expect(jsonOf(fetched)).toEqual({ ...summary, notes: null, fileName: null })
+    expect(jsonOf(listed)).toEqual({ rows: [summary], total: 1 })
+    expect(jsonOf(otherYear)).toEqual({ rows: [], total: 0 })
+    expect(jsonOf(updated)).toEqual({ id })
+    expect(stored).toMatchObject({
+      vatKind: "AUTOLIQUIDEE",
+      htCents: 100000,
+      vatCents: null,
+      professionalShare: 60,
+      invoiceNumber: null,
+    })
+    expect(jsonOf(deleted)).toEqual({
+      deleted: { entity: "purchase", id, label: "Écran 27 pouces" },
+      cascade: [],
+    })
+    expect(await prisma.purchase.count()).toBe(1)
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
+  })
+
+  it.each([
+    ["a charged VAT without its amount", { vat: null }, "vat_required", "send vat"],
+    [
+      "an amount on a self-assessed purchase",
+      { vatKind: "AUTOLIQUIDEE" },
+      "vat_not_allowed",
+      "leave vat out",
+    ],
+    [
+      "an amount on a purchase without VAT",
+      { vatKind: "SANS_TVA" },
+      "vat_not_allowed",
+      "leave vat out",
+    ],
+  ])("says how to correct %s", async (_label, fields, code, correction) => {
+    const result = await createPurchaseCall(fields)
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(code)
+    expect(textOf(result)).toContain(correction)
+    expect(await prisma.purchase.count()).toBe(0)
+  })
+
+  it("points an invoice already recorded to the search tool", async () => {
+    await seedPurchase({ invoiceNumber: "AC-2027-001" })
+
+    const result = await createPurchaseCall({ supplier: "ACME STORE" })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("invoice_taken")
+    expect(textOf(result)).toContain("comptabilite_search")
+    expect(await prisma.purchase.count()).toBe(1)
+  })
+
+  it.each([
+    ["a recovered purchase", "MATERIEL", "RECUPEREE"],
+    ["a purchase read as not recoverable", "HOTEL", "NON_RECUPERABLE"],
+  ] as const)(
+    "neither deletes %s attached to a declaration nor clears its payment",
+    async (_label, category, status) => {
+      await seedMonthlyVatPublisher()
+      const vatDeclarationId = await seedDeclaredReturn()
+      const id = await seedPurchase({ category, vatDeclarationId })
+
+      const fetched = await fetchPurchaseCall(id)
+      const removed = await removePurchaseCall(id)
+      const unpaid = await updatePurchaseCall(id, { paidOn: null })
+
+      expect(jsonOf(fetched)).toMatchObject({ status, attached: true })
+      for (const result of [removed, unpaid]) {
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain("attached to a VAT declaration")
+        expect(textOf(result)).toContain("only the owner")
+      }
+      expect(await storedPurchase(id)).toMatchObject({ paidOn: isoDayToDate("2027-01-12") })
+    },
+  )
+
+  it("refuses to clear a payment when a declaration attaches the purchase meanwhile", async () => {
+    await seedMonthlyVatPublisher()
+    const vatDeclarationId = await seedDeclaredReturn()
+    // Version antérieure : l'horloge figée du test rendrait sinon la même après le rattachement.
+    const id = await seedPurchase({ updatedAt: new Date("2027-03-01T10:00:00Z") })
+    const attachment = await holdWrite((tx) =>
+      tx.purchase.updateMany({ where: { id }, data: { vatDeclarationId } }),
+    )
+
+    const unpaid = await attachment.resolveAfterCommit(updatePurchaseCall(id, { paidOn: null }))
+
+    expect(unpaid.isError).toBe(true)
+    expect(textOf(unpaid)).toContain("changed in the meantime")
+    expect(await storedPurchase(id)).toMatchObject({ paidOn: isoDayToDate("2027-01-12") })
+  })
+
+  it("clears the payment of a free purchase then deletes it with its invoice", async () => {
+    const fileKey = "freelance/comptabilite/achats/facture-fictive.pdf"
+    const id = await seedPurchase({ fileKey })
+
+    const unpaid = await updatePurchaseCall(id, { paidOn: null })
+    const stored = await storedPurchase(id)
+    const deleted = await removePurchaseCall(id)
+
+    expect(jsonOf(unpaid)).toEqual({ id })
+    expect(stored.paidOn).toBeNull()
+    expect(jsonOf(deleted)).toMatchObject({ cascade: [{ entity: "file", ids: [fileKey] }] })
+    expect(await prisma.purchase.count()).toBe(0)
+    expect(deletedKeys()).toEqual([fileKey])
+  })
+})
+
 const rateData = {
   validFrom: "2027-01-01",
   contributionRate: 25.8,
@@ -390,7 +585,9 @@ describe("accounting-rate", () => {
     expect(refreshed.filter((path) => path === ADMIN_ROOT)).toHaveLength(2)
     const deleteTool = tools.find(({ name }) => name === "comptabilite_delete")
     expect(deleteTool?.inputSchema).toMatchObject({
-      properties: { entity: { enum: ["invoice", "urssaf-declaration", "vat-declaration"] } },
+      properties: {
+        entity: { enum: ["invoice", "purchase", "urssaf-declaration", "vat-declaration"] },
+      },
     })
   })
 

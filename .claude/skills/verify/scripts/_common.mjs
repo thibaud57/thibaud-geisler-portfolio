@@ -360,9 +360,12 @@ export function adminScreens(page) {
         throw new Error(`calendrier : clic impossible, ${shown} jour(s) affiché(s) | ${String(error).split("\n")[0]}`)
       }
     }
-    // Un jour de fin de mois ou un vendredi à venir est sur une page suivante du calendrier
-    for (let attempt = 0; attempt < 3 && (await day.count()) === 0; attempt += 1) {
-      await clickInCalendar(page.locator('button.rdp-button_next:visible'))
+    // Un vendredi à venir est sur une page suivante du calendrier, le jour d'une période écoulée sur une page précédente
+    const isoOf = (shown) => shown.split("/").reverse().join("-")
+    const middle = await page.locator("button[data-day]").nth(15).getAttribute("data-day")
+    const way = isoOf(label) < isoOf(middle) ? "previous" : "next"
+    for (let attempt = 0; attempt < 12 && (await day.count()) === 0; attempt += 1) {
+      await clickInCalendar(page.locator(`button.rdp-button_${way}:visible`))
       await page.locator("button[data-day]").first().waitFor()
     }
     // Jour introuvable : dire ce que le calendrier affiche, un clic en attente ne dirait rien de la cause

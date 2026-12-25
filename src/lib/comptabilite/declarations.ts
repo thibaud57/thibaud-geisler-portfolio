@@ -11,6 +11,7 @@ import { capitalize } from "@/lib/text"
 import { tintedIcons } from "@/lib/tinted-icon"
 
 import type { DatedRate } from "./accounting-rates"
+import type { PurchaseVat } from "./purchase-periods"
 
 // Tous les jours sont ceux des colonnes `@db.Date` : minuit UTC.
 
@@ -43,12 +44,15 @@ export const DECLARATION_FIELD_LABELS = {
   type: "Type",
   status: "Statut",
   invoices: "Factures liées",
+  purchases: "Achats liés",
   revenue: "CA déclaré",
   contributionRate: "Taux de cotisations",
   contributions: "Cotisations",
   base: "Base HT",
   collected: "Collectée",
+  selfAssessed: "Autoliquidée",
   deductible: "Déductible",
+  otherDeductible: "Autre TVA déductible",
   depositsImputed: "Acomptes imputés",
   // Insécable : en tête de colonne, « À » resterait seul sur sa ligne.
   payable: "À\u00a0reverser",
@@ -324,6 +328,10 @@ export interface VatInvoiceLine {
 export interface VatAmounts {
   readonly baseCents: number
   readonly collectedCents: number
+  readonly selfAssessedCents: number
+  // TVA récupérable des achats, à part de l'autre déductible saisie.
+  readonly purchaseVatCents: number
+  readonly deductibleCents: number
   readonly depositsImputedCents: number
   readonly payableCents: number
 }
@@ -340,14 +348,30 @@ export function vatInvoicesOf<T extends Pick<VatInvoiceLine, "paidOn" | "vatRate
   )
 }
 
+export const deductibleVatCents = (
+  purchaseVatCents: number,
+  otherDeductibleCents: number | null,
+): number => purchaseVatCents + (otherDeductibleCents ?? 0)
+
 // Signé : négatif, c'est un crédit de TVA.
-export function vatPayableCents(
-  collectedCents: number,
-  deductibleCents: number,
-  depositsImputedCents: number,
-): number {
-  return collectedCents - deductibleCents - depositsImputedCents
+export function vatPayableCents({
+  collectedCents,
+  selfAssessedCents,
+  deductibleCents,
+  depositsImputedCents,
+}: Pick<
+  VatAmounts,
+  "collectedCents" | "selfAssessedCents" | "deductibleCents" | "depositsImputedCents"
+>): number {
+  return collectedCents + selfAssessedCents - deductibleCents - depositsImputedCents
 }
+
+// Un acompte 3514 ne reverse que son montant.
+const periodPayableCents = (
+  kind: VatDeclarationKind,
+  depositCents: number,
+  totals: Parameters<typeof vatPayableCents>[0],
+): number => (kind === "ACOMPTE_3514" ? depositCents : vatPayableCents(totals))
 
 export interface StoredVatPeriod extends VatPeriodKey {
   readonly depositCents: number | null
@@ -372,25 +396,34 @@ export function exerciseDepositsCents(
 export function vatAmounts(
   period: VatPeriodKey,
   invoices: readonly VatInvoiceLine[],
-  record: { readonly deductibleCents: number | null; readonly depositCents: number | null } | null,
+  record: {
+    readonly otherDeductibleCents: number | null
+    readonly depositCents: number | null
+  } | null,
   imputedDepositsCents: readonly number[],
+  purchaseVat: PurchaseVat,
 ): VatAmounts {
   const taxed = vatInvoicesOf(period, invoices)
-  const collectedCents = sum(taxed.map((invoice) => invoice.vatCents))
-  const depositsImputedCents = sum(imputedDepositsCents)
+  const totals = {
+    collectedCents: sum(taxed.map((invoice) => invoice.vatCents)),
+    selfAssessedCents: purchaseVat.selfAssessedCents,
+    deductibleCents: deductibleVatCents(
+      purchaseVat.recoverableCents,
+      record?.otherDeductibleCents ?? null,
+    ),
+    depositsImputedCents: sum(imputedDepositsCents),
+  }
   return {
+    ...totals,
     baseCents: sum(taxed.map((invoice) => invoice.vatBaseCents ?? invoice.htCents)),
-    collectedCents,
-    depositsImputedCents,
-    payableCents:
-      period.kind === "ACOMPTE_3514"
-        ? (record?.depositCents ?? 0)
-        : vatPayableCents(collectedCents, record?.deductibleCents ?? 0, depositsImputedCents),
+    purchaseVatCents: purchaseVat.recoverableCents,
+    payableCents: periodPayableCents(period.kind, record?.depositCents ?? 0, totals),
   }
 }
 
 type CurrentAmounts = Partial<
-  Pick<UrssafAmounts, "revenueEuros"> & Pick<VatAmounts, "baseCents" | "collectedCents">
+  Pick<UrssafAmounts, "revenueEuros"> &
+    Pick<VatAmounts, "baseCents" | "collectedCents" | "selfAssessedCents" | "purchaseVatCents">
 >
 
 type FrozenAmounts = { readonly [K in keyof CurrentAmounts]: number | null }
@@ -402,6 +435,66 @@ export function hasDrift(frozen: FrozenAmounts, current: CurrentAmounts): boolea
   return (
     differs(frozen.revenueEuros, current.revenueEuros) ||
     differs(frozen.baseCents, current.baseCents) ||
-    differs(frozen.collectedCents, current.collectedCents)
+    differs(frozen.collectedCents, current.collectedCents) ||
+    differs(frozen.selfAssessedCents, current.selfAssessedCents) ||
+    differs(frozen.purchaseVatCents, current.purchaseVatCents)
   )
+}
+
+// Montants d'une période tels que ses factures et ses achats les donnent aujourd'hui.
+export interface CurrentVatPeriod
+  extends VatAmounts, Pick<PurchaseVat, "selfAssessedBaseCents" | "equipmentCents" | "lateCents"> {
+  readonly purchases: readonly unknown[]
+}
+
+export type FrozenVatAmounts = Readonly<
+  Record<"baseCents" | "collectedCents" | "selfAssessedCents" | "purchaseVatCents", number | null>
+>
+
+// Ce qu'une période affiche : ses montants figés à la déclaration, sinon les courants.
+export function shownVatAmounts(
+  kind: VatDeclarationKind,
+  current: CurrentVatPeriod,
+  frozen: FrozenVatAmounts,
+  otherDeductibleCents: number | null,
+) {
+  // Une colonne jamais figée vaut le montant courant.
+  const collectedCents = frozen.collectedCents ?? current.collectedCents
+  const selfAssessedCents = frozen.selfAssessedCents ?? current.selfAssessedCents
+  const purchaseVatCents = frozen.purchaseVatCents ?? current.purchaseVatCents
+  const purchasesMoved =
+    selfAssessedCents !== current.selfAssessedCents || purchaseVatCents !== current.purchaseVatCents
+  const detailOf = (currentCents: number) => (purchasesMoved ? 0 : currentCents)
+  // Nul sans achat ni saisie.
+  const deductibleCents =
+    current.purchases.length === 0 && purchaseVatCents === 0 && otherDeductibleCents === null
+      ? null
+      : deductibleVatCents(purchaseVatCents, otherDeductibleCents)
+  return {
+    baseCents: frozen.baseCents ?? current.baseCents,
+    collectedCents,
+    selfAssessedCents,
+    // La base ne tient qu'à l'autoliquidée : l'écart d'un achat facturé ne la touche pas.
+    selfAssessedBaseCents:
+      selfAssessedCents === current.selfAssessedCents ? current.selfAssessedBaseCents : 0,
+    purchaseVatCents,
+    equipmentCents: detailOf(current.equipmentCents),
+    lateCents: detailOf(current.lateCents),
+    deductibleCents,
+    // Suit les montants figés ; l'autre déductible et les acomptes restent ceux saisis.
+    payableCents: periodPayableCents(kind, current.payableCents, {
+      collectedCents,
+      selfAssessedCents,
+      deductibleCents: deductibleCents ?? 0,
+      depositsImputedCents: current.depositsImputedCents,
+    }),
+    drift: hasDrift(frozen, current)
+      ? {
+          currentBaseCents: current.baseCents,
+          currentCollectedCents: current.collectedCents,
+          currentSelfAssessedCents: current.selfAssessedCents,
+          currentPurchaseVatCents: current.purchaseVatCents,
+        }
+      : null,
+  }
 }

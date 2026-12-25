@@ -4,7 +4,7 @@ import type { z } from "zod"
 
 import { assertNever } from "@/lib/assert-never"
 import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
-import { invoiceIdSchema, type InvoiceId } from "@/lib/ids"
+import { invoiceIdSchema, purchaseIdSchema, type InvoiceId, type PurchaseId } from "@/lib/ids"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import {
   saveUrssafDeclaration,
@@ -13,6 +13,7 @@ import {
   type SaveResult,
 } from "@/server/comptabilite/declarations"
 import { updateInvoice, type InvoiceWriteError } from "@/server/comptabilite/invoices"
+import { updatePurchase, type PurchaseWriteError } from "@/server/comptabilite/purchases"
 import { notFoundMessage } from "@/server/mcp/results"
 import { resolvedOrThrow } from "@/server/mcp/upload/attach"
 import { fileOf, rejection, stored } from "@/server/mcp/upload/stored-file"
@@ -25,6 +26,7 @@ import {
   type UploadTarget,
 } from "@/server/mcp/upload/targets"
 import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
+import { findPurchaseState } from "@/server/queries/comptabilite"
 import { fail, type DomainResult } from "@/server/result"
 
 import type { DeclarationEntity } from "./declaration-tools"
@@ -41,7 +43,7 @@ const RECEIPT_EXTENSIONS = [
   "pdf",
 ] as const satisfies readonly UploadExtension[]
 
-const DOCS = `Targets: { entity: "invoice", id, slot: "${INVOICE_SLOT}" } attaches the PDF of an existing invoice (PDF only; comptabilite_search and comptabilite_query give its id). { entity: "urssaf-declaration" or "vat-declaration", id, slot: "${RECEIPT_SLOT}" } attaches the receipt of a declaration (PDF or image), id being the key of its period (urssaf:YYYY-MM or vat:<KIND>:YYYY-MM-DD); the period needs a record, which comptabilite_update creates. A record holds one file: the upload replaces the one it had. No target takes name, and there is no fixed file: leave name and file out. The answer of the upload gives the key of the stored file, and its cascade the key of the file it replaced.`
+const DOCS = `Targets: { entity: "invoice", id, slot: "${INVOICE_SLOT}" } attaches the PDF of an existing invoice (PDF only; comptabilite_search and comptabilite_query give its id). { entity: "purchase", id, slot: "${RECEIPT_SLOT}" } attaches the supplier's invoice of an existing purchase (PDF or image). { entity: "urssaf-declaration" or "vat-declaration", id, slot: "${RECEIPT_SLOT}" } attaches the receipt of a declaration (PDF or image), id being the key of its period (urssaf:YYYY-MM or vat:<KIND>:YYYY-MM-DD); the period needs a record, which comptabilite_update creates. A record holds one file: the upload replaces the one it had. No target takes name, and there is no fixed file: leave name and file out. The answer of the upload gives the key of the stored file, and its cascade the key of the file it replaced.`
 
 interface DeclarationTarget {
   readonly idSchema: z.ZodType<string>
@@ -86,6 +88,7 @@ const DECLARATION_TARGETS: Record<DeclarationEntity, DeclarationTarget> = {
 type Resolution =
   | { message: string }
   | { kind: "invoice"; id: InvoiceId }
+  | { kind: "purchase"; id: PurchaseId }
   | { kind: "receipt"; entity: DeclarationEntity; periodId: string }
 
 const wrongSlot = (noun: string, slot: string): string => `${noun} takes the slot "${slot}".`
@@ -102,7 +105,7 @@ function resolveTarget(target: UploadTarget): Resolution {
   if (target.kind === "file") {
     return {
       message:
-        'The comptabilite domain has no fixed file to replace. Pass entity "invoice", "urssaf-declaration" or "vat-declaration", with id and slot.',
+        'The comptabilite domain has no fixed file to replace. Pass entity "invoice", "purchase", "urssaf-declaration" or "vat-declaration", with id and slot.',
     }
   }
   if (target.name !== undefined) {
@@ -115,6 +118,13 @@ function resolveTarget(target: UploadTarget): Resolution {
       return id.success
         ? { kind: "invoice", id: id.data }
         : { message: notFoundMessage("comptabilite", "invoice") }
+    }
+    case "purchase": {
+      if (target.slot !== RECEIPT_SLOT) return { message: wrongSlot("A purchase", RECEIPT_SLOT) }
+      const id = purchaseIdSchema.safeParse(target.id)
+      return id.success
+        ? { kind: "purchase", id: id.data }
+        : { message: notFoundMessage("comptabilite", "purchase") }
     }
     case "urssaf-declaration":
     case "vat-declaration":
@@ -133,6 +143,10 @@ async function checkRecord(resolution: Exclude<Resolution, { message: string }>)
       return (await findInvoice(resolution.id)) === null
         ? notFoundMessage("comptabilite", "invoice")
         : null
+    case "purchase":
+      return (await findPurchaseState(resolution.id)) === null
+        ? notFoundMessage("comptabilite", "purchase")
+        : null
     case "receipt": {
       const { entity, periodId } = resolution
       const { find, periodNotFound } = DECLARATION_TARGETS[entity]
@@ -147,7 +161,7 @@ async function checkRecord(resolution: Exclude<Resolution, { message: string }>)
 
 // Le patch est vide : un refus du domaine vient des valeurs déjà stockées, que l'agent peut corriger.
 function writeRejection(
-  error: InvoiceWriteError | DeclarationWriteError | MissionFileError,
+  error: InvoiceWriteError | PurchaseWriteError | DeclarationWriteError | MissionFileError,
 ): UploadStoreError {
   switch (error.code) {
     case "not_found":
@@ -172,6 +186,10 @@ function writeRejection(
     case "issued_before_month":
     case "paid_before_issue":
     case "paid_in_future":
+    case "invoice_taken":
+    case "vat_required":
+    case "vat_not_allowed":
+    case "vat_too_high":
     case "debit_without_declaration":
     case "deposit_required":
     case "deposit_not_allowed":
@@ -192,7 +210,7 @@ function attached(change: StoredFileChange | null): DomainResult<StoredUpload, U
 
 export const comptabiliteUploads: DomainUploads = {
   docs: DOCS,
-  entities: ["invoice", "urssaf-declaration", "vat-declaration"],
+  entities: ["invoice", "purchase", "urssaf-declaration", "vat-declaration"],
   slots: { [INVOICE_SLOT]: INVOICE_FILE_EXTENSIONS, [RECEIPT_SLOT]: RECEIPT_EXTENSIONS },
   files: {},
   async check(target) {
@@ -211,6 +229,18 @@ export const comptabiliteUploads: DomainUploads = {
           resolution.id,
           {},
           fileOf(invoice.number, extension, bytes),
+          new Date(),
+        )
+        return updated.ok ? attached(updated.value.file) : fail(writeRejection(updated.error))
+      }
+      case "purchase": {
+        const purchase = await findPurchaseState(resolution.id)
+        if (purchase === null) return fail({ code: "target_gone" })
+
+        const updated = await updatePurchase(
+          resolution.id,
+          {},
+          fileOf(purchase.label, extension, bytes),
           new Date(),
         )
         return updated.ok ? attached(updated.value.file) : fail(writeRejection(updated.error))

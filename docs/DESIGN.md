@@ -287,6 +287,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Ligne de groupe d'une liste | `GroupRow` | partagé | Libellé et total d'un groupe d'affichage |
 | Pied de pagination | `PaginationFooter` | partagé | Sous toute liste paginée |
 | Barre d'outils d'une liste | `ListToolbar`, `OptionsPopover` | partagé | Recherche et « Filtres » ; « Colonnes » sur une liste en page seulement |
+| Filtres à facettes hors `DataTable` | `FacetFilter` | partagé | Liste rendue sans `DataTable` : le même bouton « Filtres » dans sa barre d'outils |
 | Sélecteur de période | `PeriodSelect` | partagé | Choix unique avec valeur par défaut |
 | Tableau court d'une fiche | `TableCard`, `CardTable` | partagé | Sans tri, ajout `outline` `sm` dans l'en-tête |
 | Ligne d'élément éditable en place | `ItemRow` | partagé | Tâche, note, point ouvert : édition sur la ligne, sans menu ni modale |
@@ -326,7 +327,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
 | Panneau latéral | `Sheet` | shadcn/ui | Menu mobile, navigation de l'admin au téléphone |
-| Confirmation | `AlertDialog` | shadcn/ui | Avant une action de run |
+| Confirmation destructive | `ConfirmDialog` | partagé | Avant toute action irréversible, hors suppression d'un élément : Annuler puis action destructive |
 | Suppression | `ConfirmDeleteDialog` | partagé | Titre qui nomme l'élément, bouton « Supprimer » |
 | Retrait en place | `RemovalConfirmation` | partagé | Confirmation dans un popover, sur une ligne d'élément |
 | Modale de lecture | `Dialog` | shadcn/ui | |

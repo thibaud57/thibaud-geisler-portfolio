@@ -81,6 +81,11 @@ export function dateOnlyToLocal(dateOnly: Date): Date {
   return new Date(dateOnly.getUTCFullYear(), dateOnly.getUTCMonth(), dateOnly.getUTCDate())
 }
 
+// Inverse de `dateOnlyToLocal` : le jour choisi dans un `DatePicker`, en minuit UTC.
+export function localToDateOnly(date: Date): Date {
+  return isoDayToDate(toIsoDate(date))
+}
+
 // Colonne date : minuit UTC, relue en UTC pour ne pas reculer d'un jour à l'ouest de Greenwich.
 const DATE_ONLY = new Intl.DateTimeFormat("fr-FR", {
   day: "2-digit",
