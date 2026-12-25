@@ -99,7 +99,7 @@ Base "documents-prives"           nouvelle, credentials distincts
 ## Positives
 
 - Les jointures entre le CRM et les projets du portfolio restent triviales
-- Une compromission du site public ou du chatbot n'atteint pas les documents personnels : base distincte, credentials distincts, processus distinct
+- Une compromission du site public ou du chatbot n'atteint pas directement la base des documents personnels : base distincte, credentials distincts, processus distinct
 - Chaque service peut recevoir une chaîne de connexion restreinte à son schema
 - Une seule sauvegarde couvre l'essentiel du système
 
@@ -113,7 +113,7 @@ Base "documents-prives"           nouvelle, credentials distincts
 
 # 📝 Notes complémentaires
 
-**Pourquoi l'isolation des documents personnels n'est pas négociable.** Le reste de l'architecture peut tomber sans conséquence hors ligne. Ici une fuite a des effets réels et irréversibles. L'isolation est appliquée à trois niveaux : base distincte, processus distinct de `portfolio-chatbot`, et aucune exposition hors du réseau Docker interne, où seul le portfolio le joint ([ADR-019](019-communication-inter-services.md)).
+**Pourquoi l'isolation des documents personnels n'est pas négociable.** Ici une fuite a des effets réels et irréversibles. L'isolation est appliquée à trois niveaux : base distincte, processus distinct de `portfolio-chatbot`, et aucune exposition hors du réseau Docker interne, où seul le portfolio le joint ([ADR-019](019-communication-inter-services.md)).
 
 **Sauvegardes.** Deux bases signifient deux sauvegardes, celle des documents personnels méritant une rétention et un chiffrement propres. La stratégie opérationnelle appartient à [PRODUCTION.md](../PRODUCTION.md) § Backup & Recovery.
 

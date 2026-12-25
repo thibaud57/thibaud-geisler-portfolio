@@ -82,7 +82,7 @@ shadcn/ui comme socle fonctionnel pour tous les composants complexes (dialog, co
 
 ## Positives
 
-- Aucune dépendance package à monter pour les effets : le code copié appartient au dépôt
+- Aucune bibliothèque d'effets à monter : le code copié appartient au dépôt, seul `motion` restant une dépendance
 
 ## Négatives
 
