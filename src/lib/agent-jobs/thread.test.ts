@@ -38,6 +38,16 @@ const choice = (
   multiSelect: false,
 })
 
+const proposalWithDetail = (detail: string): RunQuestion => ({
+  question: "Créer Acme ?",
+  header: "Proposition",
+  options: [
+    { label: "Accepter", description: detail },
+    { label: "Refuser", description: "" },
+  ],
+  multiSelect: false,
+})
+
 const proposalKey = (title: string) => `${title}\n- Entreprise Acme : secteur`
 
 const waitingProposal = (runId: string, title: string) =>
@@ -200,6 +210,35 @@ describe("reduceThread", () => {
       lines: [],
       outcome: null,
     })
+  })
+
+  it("shows the detail carried by the Accepter option as a message above the proposal card", () => {
+    const detail = "- Entreprise : créer « Acme »\n- Lead : créer « Jane Doe »"
+    const entries = [status("run-1", "waiting"), question("run-1", proposalWithDetail(detail))]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items.slice(0, 2)).toEqual([
+      { kind: "text", markdown: detail },
+      {
+        kind: "proposal",
+        question: "Créer Acme ?",
+        title: "Créer Acme ?",
+        lines: [],
+        outcome: null,
+      },
+    ])
+  })
+
+  it("leaves out an Accepter description that lists no write", () => {
+    const entries = [
+      status("run-1", "waiting"),
+      question("run-1", proposalWithDetail("Écrire la fiche dans l'app")),
+    ]
+
+    const thread = reduceThread(entries, NO_QUOTA)
+
+    expect(thread.items.map((item) => item.kind)).not.toContain("text")
   })
 
   it("turns a Proposition header with three options into a questionnaire", () => {

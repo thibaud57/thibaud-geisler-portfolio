@@ -109,6 +109,17 @@ export function parseProposal(
   }
 }
 
+// Le texte qu'un agent écrit juste avant un appel d'outil peut être rendu en réflexion et ne jamais
+// arriver : le détail voyage dans la description d'« Accepter », seule partie transmise à coup sûr.
+const proposalDetail = (question: RunQuestion): string | null => {
+  const detail =
+    question.options.find((option) => option.label === PROPOSAL_OPTIONS[0])?.description ?? ""
+
+  return detail.split("\n").some((line) => line.trimStart().startsWith(WRITE_LINE_PREFIX))
+    ? detail
+    : null
+}
+
 const statusItem = (
   event: Extract<RunEvent, { type: "status" }>,
   context: ThreadContext,
@@ -290,6 +301,9 @@ const applyDecision = (
 const applyQuestion = (acc: Accumulator, questions: readonly RunQuestion[]): Accumulator => {
   const single = questions.length === 1 ? questions[0] : undefined
   const proposal = single === undefined ? null : parseProposal(single)
+  const detail = single === undefined || proposal === null ? null : proposalDetail(single)
+  const items: readonly ThreadItem[] =
+    detail === null ? acc.items : [...acc.items, { kind: "text", markdown: detail }]
 
   const item: ThreadItem =
     single !== undefined && proposal !== null
@@ -300,7 +314,7 @@ const applyQuestion = (acc: Accumulator, questions: readonly RunQuestion[]): Acc
       ? { kind: "questionnaire" }
       : { kind: "question", question: single.question }
 
-  return { ...acc, items: [...acc.items, item], prompt }
+  return { ...acc, items: [...items, item], prompt }
 }
 
 const applyStatus = (
