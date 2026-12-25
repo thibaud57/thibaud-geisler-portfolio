@@ -40,10 +40,10 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : `ClientMission` (phases, CRA avec mois, envoi et contenu), `missionClientIdOf`, `phasesSpan`, `ADMIN_MISSIONS_PATH`.
-- `03-ecran-mission-phases-design.md` (statut: draft) : `loadMissionPage`, `missionHeaderProps`, `MissionHeader` (props `{ client; missions; selectedId; dayPhaseLabel; ongoing; via }`), page Mission.
-- `05-onglet-cra-design.md` (statut: draft) : page CRA (qui rend `MissionHeader`), `monthWorkWeeks`, titres de semaine `## Semaine <n> : …` d'un CRA.
-- `08-bascule-commandes-missions-design.md` (statut: draft) : commandes `mission-daily-review "<id>"`, `mission-daily-wrap "<id>"`, `mission-cra "<id>" "<JJ/MM/AAAA>"`, domaine `missions` des jobs d'`agent-os`.
+- `01-phases-cra-donnees-design.md` : `ClientMission` (phases, CRA avec mois, envoi et contenu), `missionClientIdOf`, `phasesSpan`, `ADMIN_MISSIONS_PATH`.
+- `03-ecran-mission-phases-design.md` : `loadMissionPage`, `missionHeaderProps`, `MissionHeader` (props `{ client; missions; selectedId; dayPhaseLabel; ongoing; via }`), page Mission.
+- `05-onglet-cra-design.md` : page CRA (qui rend `MissionHeader`), `monthWorkWeeks`, titres de semaine `## Semaine <n> : …` d'un CRA.
+- `08-bascule-commandes-missions-design.md` : commandes `mission-daily-review "<id>"`, `mission-daily-wrap "<id>"`, `mission-cra "<id>" "<JJ/MM/AAAA>"`, domaine `missions` des jobs d'`agent-os`.
 
 ## Références de design
 

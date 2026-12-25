@@ -25,8 +25,8 @@ S'y ajoutent, en premier dans l'epic, deux éléments transverses que les sub-pr
 
 ## Dependencies
 
-- `06-shell-admin-design.md` (statut: implemented) : fournit le shell admin, `AdminSidebar` et `admin-nav-items.ts`, que ce sub-project étend à toute l'arborescence de la maquette.
-- `07-crud-tags-design.md` (statut: draft) : pose le pattern CRUD repris ici (Server Actions, état de formulaire, traitement des erreurs Prisma) et le `DataTable` partagé, que ce sub-project prolonge d'un sélecteur de colonnes.
+- `06-shell-admin-design.md` : fournit le shell admin, `AdminSidebar` et `admin-nav-items.ts`, que ce sub-project étend à toute l'arborescence de la maquette.
+- `07-crud-tags-design.md` : pose le pattern CRUD repris ici (Server Actions, état de formulaire, traitement des erreurs Prisma) et le `DataTable` partagé, que ce sub-project prolonge d'un sélecteur de colonnes.
 
 ## Références de design
 

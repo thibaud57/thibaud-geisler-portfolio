@@ -21,7 +21,7 @@ date: "2026-09-26"
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : champs, enums, libellés, validation et actions que le formulaire alimente
+- `02-entreprise-enrichie-donnees-design.md` : champs, enums, libellés, validation et actions que le formulaire alimente
 
 ## Références de design
 

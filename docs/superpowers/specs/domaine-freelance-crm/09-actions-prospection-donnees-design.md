@@ -21,7 +21,7 @@ Crée le modèle `ProspectingAction` (une action envers une personne : connexion
 
 ## Dependencies
 
-- `07-leads-donnees-design.md` (statut: draft) : modèle `Person`, action `erasePersonExchanges` étendue ici, lectures des leads
+- `07-leads-donnees-design.md` : modèle `Person`, action `erasePersonExchanges` étendue ici, lectures des leads
 
 ## Files touched
 

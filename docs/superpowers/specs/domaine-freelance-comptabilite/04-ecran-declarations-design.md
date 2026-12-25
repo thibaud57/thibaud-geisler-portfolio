@@ -24,8 +24,8 @@ Couvre l'entrée Déclarations du menu et ses vues URSSAF et TVA (groupes par an
 
 ## Dependencies
 
-- `02-ecran-facturation-design.md` (statut: implemented) : `DataTable` avec `sections` et `footer`, `ContributionsAmount`, `findPublisherCompanyId`, `formatEuroCents`, motifs de la vue détail, du formulaire avec dépôt de fichier et du bouton d'en-tête (`NewInvoiceHeaderButton`).
-- `03-declarations-donnees-design.md` (statut: implemented) : périodes, montants figés, statut, lectures et Server Actions des déclarations.
+- `02-ecran-facturation-design.md` : `DataTable` avec `sections` et `footer`, `ContributionsAmount`, `findPublisherCompanyId`, `formatEuroCents`, motifs de la vue détail, du formulaire avec dépôt de fichier et du bouton d'en-tête (`NewInvoiceHeaderButton`).
+- `03-declarations-donnees-design.md` : périodes, montants figés, statut, lectures et Server Actions des déclarations.
 
 ## Références de design
 

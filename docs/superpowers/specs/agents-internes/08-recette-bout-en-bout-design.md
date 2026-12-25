@@ -24,8 +24,8 @@ Joue la campagne de la feature en deux passes : en local, tous les scénarios de
 
 ## Dependencies
 
-- `06-jobs-ecrans-design.md` (statut: draft) : jobs des écrans et vue Sourcing ; porte avec lui les `01`, `03` et `05`
-- `07-assistant-interne-design.md` (statut: draft) : assistant et page Conversations ; porte avec lui le `04`
+- `06-jobs-ecrans-design.md` : jobs des écrans et vue Sourcing ; porte avec lui les `01`, `03` et `05`
+- `07-assistant-interne-design.md` : assistant et page Conversations ; porte avec lui le `04`
 
 Hors de ce dépôt :
 - **Toolkit** : PR des `02` et `03` fusionnées sur la branche principale, qu'`agent-os` sert à ses workers

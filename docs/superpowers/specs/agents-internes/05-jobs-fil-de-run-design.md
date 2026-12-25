@@ -24,8 +24,8 @@ Pose le socle des jobs dans l'admin sur le premier d'entre eux, l'enrichissement
 
 ## Dependencies
 
-- `03-bascule-toolkit-commandes-design.md` (statut: draft) : `crm-enrich-company "<id>"` et la forme de la proposition qu'elle pose
-- `04-client-agent-os-design.md` (statut: draft) : client typé, relais `/admin/api/runs/[id]/events` et format d'événements du portfolio
+- `03-bascule-toolkit-commandes-design.md` : `crm-enrich-company "<id>"` et la forme de la proposition qu'elle pose
+- `04-client-agent-os-design.md` : client typé, relais `/admin/api/runs/[id]/events` et format d'événements du portfolio
 
 Hors de ce dépôt : les événements `answer` et `decision` du flux d'`agent-os` (v1.1.0, sub-project `attente-longue-et-reprise/04` d'`agent-os`), sans lesquels le fil ne sait pas dire l'issue d'une question ou d'un accord passés. Ils ne portent pas de provenance (admin ou Telegram) : l'admin n'affiche que l'issue. La tâche qui les traduit vient en dernier, après le rafraîchissement de la copie du contrat.
 

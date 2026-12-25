@@ -21,10 +21,10 @@ Installe l'EventCalendar ReUI (registre `@reui` déclaré par le `11`) et crée 
 
 ## Dependencies
 
-- `09-actions-prospection-donnees-design.md` (statut: draft) : Server Actions des actions de prospection et leur test, étendus par la replanification
-- `10-ecran-actions-prospection-design.md` (statut: draft) : formulaire des actions, `timeOf` et `toInstant`, rang des relances
-- `11-pipeline-actions-kanban-design.md` (statut: draft) : registre `@reui`, vue détail partagée (`action-detail.tsx`), formulaire en mode contrôlé, bouton « Nouvelle action » de l'en-tête
-- `07-leads-donnees-design.md` (statut: draft) : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
+- `09-actions-prospection-donnees-design.md` : Server Actions des actions de prospection et leur test, étendus par la replanification
+- `10-ecran-actions-prospection-design.md` : formulaire des actions, `timeOf` et `toInstant`, rang des relances
+- `11-pipeline-actions-kanban-design.md` : registre `@reui`, vue détail partagée (`action-detail.tsx`), formulaire en mode contrôlé, bouton « Nouvelle action » de l'en-tête
+- `07-leads-donnees-design.md` : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
 
 ## Références de design
 
