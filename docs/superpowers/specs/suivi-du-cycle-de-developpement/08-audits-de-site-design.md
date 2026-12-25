@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "audits-de-site"
 goal: "Ajouter à l'audit du dépôt celui du site en ligne d'un projet (SEO, Core Web Vitals, accessibilité) : la commande qui l'exécute, le run d'agent-os qui la lance et son choix dans l'app."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -74,7 +74,7 @@ Exclut : l'audit du dépôt (`audits-depots`), une page derrière une connexion,
 - **Clé PageSpeed Insights** : nécessaire à la mesure de vitesse, l'API refusant l'accès anonyme (`docs/PRODUCTION.md` § Benchmarks). Réglage facultatif dans le code : sans clé, le domaine Vitesse rend son constat « non mesurée ». La commande la référence sans jamais l'afficher
 - **Site d'un projet** : champ « Site », facultatif, sur la fiche ; lien parmi ses fiches rattachées
 - **Deux audits dans l'app** :
-  - lancement : « Audit » (Dépôt ou Site) puis « Projet » ; un audit de site exige un dépôt et un site, l'aide du champ le dit ;
+  - lancement : « Audit » (Dépôt ou Site) puis « Projet » ; un audit de site exige un dépôt et un site, l'aide du champ le dit. Passer à « Site » avec un projet sans site vide le champ Projet (décision du propriétaire du 2026-12-24, la maquette choisit le premier projet avec un site) ;
   - titres « Audit du dépôt » et « Audit du site », facette Type sur les deux listes ;
   - « un audit à la fois » et « dernier audit terminé » valent par projet et par type : un audit de site ne masque pas les constats du dépôt
 - **Carte d'un constat de site** : ses notes donnent la page avant le fichier
