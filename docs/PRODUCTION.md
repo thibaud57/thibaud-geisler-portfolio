@@ -309,7 +309,7 @@ Jouée une fois, après le premier déploiement validé.
 | Contrat OpenAPI d'`agent-os` | À chaque PR de contrat d'`agent-os` | Rafraîchir la copie hors ligne selon [VERSIONS.md](VERSIONS.md) (ligne agent-os), relire le diff de `src/server/agent-os/openapi.json`, puis PR dans ce dépôt. Les types sont régénérés au `postinstall` et dans l'image. Un nouveau type de run (ex. jobs de mission) se déploie dans `agent-os` avant l'app, qui sinon reçoit un `422` au lancement | Dev |
 | Image Docker Postgres | Trimestrielle | **Production** : image de la Database Dokploy, déclarée dans Dokploy et non dans le dépôt, donc hors de portée de Dependabot : changer `dockerImage` sur la Database → Deploy. **Dev local** : `postgres:18-alpine` (`compose.override.yaml`). **CI** : `postgres:18.6-alpine` (service container de `ci.yml`). Les deux se montent à la main ([VERSIONS.md § PostgreSQL](VERSIONS.md)) | Dev |
 
-> ❌ **Ne jamais mettre à jour Next.js et Prisma simultanément** : isoler les mises à jour critiques
+> Une majeure de Next.js et une majeure de Prisma ne se montent jamais dans la même PR : isoler les mises à jour à risque. Mineures et patchs arrivent groupés (groupe `minor-patch` de Dependabot).
 
 ## Plateforme d'hébergement
 
