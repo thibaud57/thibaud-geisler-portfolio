@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "seed-verify-sans-docker"
 goal: "Permettre à une session lancée sur ce dépôt de vérifier l'app dans le worker de dev d'agent-os, sans Docker, sur sa propre base remplie de données fictives dans chaque domaine."
-status: "approved"
+status: "implemented"
 complexity: "M"
 tdd_scope: "partial"
 execution: "subagent-driven"
@@ -39,13 +39,14 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 
 **Base et port par worktree**
 - **À modifier** : `Justfile` (isolation ; `db`, `dev`, `dev-login`, `verify` ; nouvelles recettes `db-fresh`, `db-drop`, `db-sql`)
-- **À créer** : `scripts/run-database.ts` (rend l'adresse de la base et le port d'un worktree, crée ou retire la base), `scripts/db-sql.ts` (exécute le SQL reçu sur l'entrée standard)
+- **À créer** : `scripts/run-database.ts` (rend l'adresse de la base et le port d'un worktree, crée ou retire la base), `scripts/db-sql.ts` (exécute le SQL reçu sur l'entrée standard), `scripts/failure-reason.mjs` (raison d'un échec sans l'adresse de la base)
 - **À modifier** : `src/testing/test-database.ts`, `test-database.test.ts` (base et port d'un worktree, garde)
 - **À modifier** : le fichier d'exemple des variables (`CHECKOUT_ISOLATION`)
 
 **Seed**
-- **À modifier** : `prisma/seed.ts` (point d'entrée seul)
-- **À créer** : `prisma/seed/ids.ts`, `site.ts`, `crm.ts`, `missions.ts`, `agents.ts`, `dev.ts`, `index.ts` (un fichier par domaine)
+- **À modifier** : `prisma/seed.ts` (point d'entrée seul), `src/lib/prisma.ts`
+- **À créer** : `src/lib/prisma-client.ts` (création du client hors de `server-only` : le seed réemploie les calculs de l'app)
+- **À créer** : `prisma/seed/ids.ts`, `dates.ts`, `site.ts`, `crm.ts`, `missions.ts`, `accounting.ts`, `agents.ts`, `dev.ts`, `index.ts` (un fichier par domaine)
 - **À créer** : `src/testing/seed.integration.test.ts`
 
 **Recette et docs**
@@ -77,7 +78,7 @@ Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le r
 - **Seed tenu à jour** : un test le joue sur une base vide et échoue si un modèle du schéma reste sans donnée, sauf exemption écrite avec sa raison (fichiers du stockage, sessions de connexion, etc.)
 - **Stockage partagé** : le bucket de dev n'est pas isolé. Le scénario qui remplace le CV sur sa clé fixe ne se joue donc pas sous isolation, les autres écrivent sous le préfixe de leur passage
 - **Recette `/verify`** : une section « Sans Docker » dit quoi lancer dans le worker. `just db-sql` remplace `docker exec` et `psql`, l'adresse annoncée par `just dev` remplace `localhost:3000`. L'image de production ne se construit pas dans le worker : une montée de dépendance s'y vérifie sur `just build` et le serveur qu'il produit, le rapport dit que l'image reste à jouer sur le poste
-- **Navigateur du worker** : son image installe le Chromium d'une autre version de `playwright-core` que celle du dépôt. Un scénario joué dans `worker-dev` avant le run réel tranche : il passe, ou bien `agent-os` installe aussi la révision du dépôt, ou bien les scénarios passent `executablePath`
+- **Navigateur du worker** : son image installe le Chromium d'une autre version de `playwright-core` que celle du dépôt. Même révision des deux côtés le 2026-12-25. Un scénario joué dans `worker-dev` avant le run réel tranche : il passe, ou bien `agent-os` installe aussi la révision du dépôt, ou bien les scénarios passent `executablePath`
 
 ## Acceptance criteria
 
