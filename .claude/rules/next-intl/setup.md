@@ -26,7 +26,7 @@ paths:
 - Utiliser la config `i18n` dans `next.config.ts` : **Pages Router only**, provoque des bugs/warnings en App Router
 
 ## Gotchas
-- `getTranslations()` sous `'use cache'` exige **Next.js >= 16.3** : c'est la 16.3.0 qui active les root params par défaut (`docs/VERSIONS.md` § next-intl)
+- `getTranslations()` sous `'use cache'` exige **Next.js >= 16.3** : c'est la 16.3.0 qui active les root params par défaut (`docs/VERSIONS.md` § Contraintes croisées)
 - **Cookies de locale** : expiration par session par défaut depuis next-intl 4
 - Ordre de détection de la locale : prefix URL → cookie `NEXT_LOCALE` → header `Accept-Language` → `defaultLocale`
 
