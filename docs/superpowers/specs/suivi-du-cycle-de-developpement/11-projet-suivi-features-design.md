@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "projet-suivi-features"
 goal: "Montrer sur la page d'un projet où en sont ses features, lues dans son dépôt, avec ses cartes et son dernier audit, puis résumer cette avancée dans la liste des projets."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -62,13 +62,13 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 - **À modifier** : `src/app/admin/(protected)/dev/projets/page.tsx`, `[id]/page.tsx`, `[id]/loading.tsx`, `src/app/admin/(protected)/dev/specs/page.tsx`, `src/app/admin/(protected)/dev/audits/page.tsx`, `src/lib/admin/routes.ts`
 
 **Recette et docs**
-- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/VERSIONS.md`, `.claude/rules/nextjs/rendering-caching.md` (péremption immédiate depuis un webhook)
+- **À modifier** : `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/VERSIONS.md`, `.claude/rules/nextjs/rendering-caching.md` (ce que `revalidatePath` périme)
 
 ## Architecture approach
 
 - **`GET /repos/{owner}/{name}/specs` d'`agent-os`** : les specs de `docs/superpowers/specs/` sur `develop`, chacune avec sa feature (nom du dossier), son numéro, son slug, son titre, son statut, le chemin de sa spec et celui de son plan s'il existe. Une seule requête GraphQL à GitHub pour tout le dossier, dont les erreurs rendent 503 comme celles de l'API REST. La lecture d'une spec est celle des specs produites par une session, plus le statut. Une spec illisible est rendue avec son statut vide, jamais perdue. Sans dossier de specs, liste vide
 - **Contrat et déploiement** comme au 01 : `agent-os` d'abord, copie du contrat refaite sur le tag de sa release, `agent-os` déployé avant l'app
-- **Rien n'est stocké** : le dépôt fait foi. L'app garde la lecture en cache une heure (`.claude/rules/nextjs/rendering-caching.md`), un merge reçu par le webhook la rend périmée tout de suite. Un échec ne se met jamais en cache
+- **Rien n'est stocké** : le dépôt fait foi. L'app garde la lecture une heure en mémoire, hors de `'use cache'` que chaque écriture de l'admin viderait (`.claude/rules/nextjs/rendering-caching.md`), un merge reçu par le webhook l'oublie tout de suite. Un échec ne se met jamais en cache
 - **État d'un sub-project** :
 
 | Dans le dépôt | Sa carte | État |
@@ -79,6 +79,7 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 | spec `archived` | peu importe | non compté |
 
 - **État d'une feature** : « À cadrer » sans sub-project, « Livrée » quand tous le sont, « En cours » dès qu'un sub-project est livré ou en cours, « Cadrée » sinon
+- **Découpage en attente de merge** : tant que la pull request de specs d'une feature « À cadrer » est ouverte, sa fiche dit « Découpage en attente de merge. » et ne propose pas « Découper ». La première feature « À cadrer » que choisit le bouton est alors la suivante (décision du 2026-12-25)
 - **Rattachement** par le slug de la feature, qui nomme son dossier de specs. Un dossier sans feature à son nom rejoint le groupe « Specs sans feature », pour que rien ne disparaisse
 - **Page d'un projet**, entre sa barre et ses deux colonnes (`children` de `DevProjectEditor`), dans cet ordre :
   - **Faits** : Features (« MVP · 2 sur 3 livrées », Post-MVP dessous), En cours (feature et ses sub-projects livrés), Kanban (cartes ouvertes, puis runs qui attendent une réponse), Dernier audit (date, constats ouverts) ;
@@ -86,8 +87,9 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
   - **Kanban** : sur le modèle de la card Chantiers, avec sa barre et sa bascule Table et Board. Il réemploie les colonnes de la table et du board du Kanban général, sans le nom du projet sur les cartes, avec la période de 30 jours sur « Fait ». La fiche d'une carte s'ouvre hors de l'adresse ;
   - **Journal** et champs, inchangés, puis **Fiches rattachées**, où s'ajoutent « Specs & docs » et « Audits » avec leurs comptes. Ils ouvrent la liste filtrée sur le projet. Rien de ces cards n'entre dans le formulaire de la page : déplacer une carte n'enregistre pas le journal, ni l'inverse
 - **Projet sans dépôt** : ni Features ni faits, son Kanban et son journal seulement
-- **« Découper une feature »** ouvre « Nouvelle session » sur place, projet et feature déjà choisis : la feature ouverte, sinon la première « À cadrer ». Après le lancement, la page de la session s'ouvre
-- **Liste des projets** : colonnes Features (deux anneaux, MVP puis Post-MVP), En cours et Cartes (ouvertes). Une phase sans feature n'a pas d'anneau, un projet sans aucune phase une cellule vide. Tri par défaut inchangé
+- **« Découper une feature »** ouvre « Nouvelle session » sur place, projet et feature déjà choisis : la feature ouverte, sinon la première « À cadrer ». Après le lancement, la page de la session s'ouvre, comme depuis « Specs & docs » ; lancée depuis une carte, une session laisse sur la carte (décision du 2026-12-25)
+- **Projet archivé** : ni « Découper une feature » ni « Nouvelle carte », que les formulaires ne lui proposent déjà pas
+- **Liste des projets** : colonnes Features (deux anneaux, MVP puis Post-MVP), En cours et Cartes (ouvertes). Une phase sans feature n'a pas d'anneau, un projet sans aucune phase une cellule vide. Tri par défaut inchangé. La liste s'affiche sans attendre GitHub, chaque ligne se remplit quand son dépôt répond
 - **`agent-os` injoignable** : la page et la liste s'affichent sans les features (« Features indisponibles pour le moment. »), tout le reste est là
 
 ## Acceptance criteria

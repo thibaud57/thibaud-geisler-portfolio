@@ -18,6 +18,7 @@
 - **Textes** : card « Features », « Lues dans la BRAINSTORM et les specs du dépôt. » ; card « Kanban », « Les cartes de ce projet. » ; « Specs sans feature » ; « Aucune feature », « Rédigez la BRAINSTORM depuis Specs & docs. » ; « Features indisponibles pour le moment. »
 - **Cache** : `cacheLife("hours")`, tag `dev-repo:<propriétaire/nom en minuscules>`. Une lecture en échec lève dans la fonction en cache, pour ne jamais y entrer.
 - **Filtre d'une liste par projet** : `?projet=<id>`, par `defaultFacetSelections`.
+- **Découpage en attente de merge** : « Découpage en attente de merge. » dans la fiche d'une feature « À cadrer » dont une carte porte une session à pull request ouverte, sans « Découper » ; sinon « Pas encore découpée : aucune spec dans le dépôt. »
 - **Hors périmètre** : écriture dans le dépôt, features par MCP, ordre par défaut de la liste.
 - **Données fictives** : `acme/agent-veille`, « Agent de veille », « Alertes », « Tendances ». Dépôt public.
 - **Aucun commit en cours de plan** ; tests ciblés par `just vitest <fichier>` ; gate de clôture par `/implement-subproject`.
@@ -103,7 +104,7 @@
   - `ProjectCardsCard({ project, cards, projectOptions })` : sa propre barre (recherche, facettes, période, bascule Table et Board) ; `DevCardsBoard` avec `showProject={false}`, sans `fillHeight` ; `useDevCardDetail({ cards, projectOptions, inUrl: false })`, seule la vue complète recevant `?detail=` ;
   - `DevCardFormDialog` accepte `defaultProjectId: DevProjectId | null` ;
   - `preset` de `NewSpecSessionDialog` (09) gagne la variante `{ kind: "split"; projectId: DevProjectId; feature: string | null }` ;
-  - `NewSpecSessionDialog` gagne `onLaunched?: (id: DevSpecSessionId) => void`, par lequel la page du projet ouvre `devSpecSessionPath(id)` (10) ;
+  - `NewSpecSessionDialog` gagne `onLaunched?: (id: DevSpecSessionId) => void`, par lequel la page du projet et « Specs & docs » ouvrent `devSpecSessionPath(id)` (10), pas une carte ;
   - `devSpecSessionsPath(projectId?: DevProjectId): Route`, `devAuditsPath(projectId?: DevProjectId): Route`.
 
 - [ ] **Step 1 : card Kanban** : barre et bascule sur le modèle de `WorkstreamsCard` ; table Carte, Type, Priorité, Statut, PR, composée des colonnes de `dev-card-columns.tsx` ; board à cinq colonnes, `PeriodSelect` compris. Sans carte : « Un découpage de feature en pose une par sub-project. »
