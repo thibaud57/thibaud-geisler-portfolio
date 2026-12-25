@@ -10,6 +10,7 @@ paths:
 ## À faire
 - Valider les variables d'environnement avec `@t3-oss/env-nextjs` + Zod dans `src/env.ts`, en séparant `server` (runtime) et `client` (inliné au build)
 - Préfixer `NEXT_PUBLIC_*` toute variable exposée au bundle client : elle est inlinée au build, un changement exige un rebuild
+- Faire suivre toute variable ajoutée à `src/env.ts` jusqu'au container : `environment:` de `compose.yaml` (aucun `env_file`), ou `build.args` puis `ARG` et `ENV` du `Dockerfile` pour une `NEXT_PUBLIC_*`, et sa ligne dans `PRODUCTION.md` § Variables d'Environnement. Requise et absente du container : 500 à chaque requête
 - Activer `poweredByHeader: false` pour retirer l'en-tête `X-Powered-By: Next.js`
 - Garder `serverExternalPackages: ['pino', 'pino-pretty', 'thread-stream']` (détail : `pino/logger.md`)
 - Activer `cacheComponents: true` et `partialPrefetching: true` (ce qu'ils remplacent et leurs contraintes : `nextjs/rendering-caching.md`)
