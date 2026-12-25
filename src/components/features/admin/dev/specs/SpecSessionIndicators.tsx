@@ -3,8 +3,11 @@ import { CalendarDays, CirclePause, GitPullRequest } from "lucide-react"
 
 import { countedCard } from "@/components/features/admin/dev/counted-card"
 import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/running-indicator"
-import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  IndicatorCards,
+  StackedValue,
+  FactValueSkeleton,
+} from "@/components/features/admin/display/FactCard"
 import { joinParts } from "@/lib/agent-jobs/jobs"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { SPEC_SESSION_TYPE_LABELS } from "@/lib/dev/spec-sessions"
@@ -48,5 +51,5 @@ export function SpecSessionIndicators({ indicators }: { indicators: IndicatorsDa
 }
 
 export function SpecSessionIndicatorsSkeleton() {
-  return <IndicatorCards cards={CARDS} value={() => <Skeleton className="h-9 w-24" />} />
+  return <IndicatorCards cards={CARDS} value={() => <FactValueSkeleton />} />
 }

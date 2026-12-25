@@ -262,12 +262,13 @@ export function shownFindingState({
 export const isOpenFinding = (shown: ShownFindingState): boolean =>
   shown === "OUVERT" || shown === "CARTE_CREEE"
 
+export const openFindingsText = (open: number): string =>
+  open > 1 ? `${open} constats ouverts` : `${open} constat ouvert`
+
 /** Méta d'un groupe de la liste des audits : « 2 audits · 5 constats ouverts ». */
 export function auditGroupMeta(audits: readonly { readonly openCount: number }[]): string {
   const open = audits.reduce((total, { openCount }) => total + openCount, 0)
-  const openText = open > 1 ? `${open} constats ouverts` : `${open} constat ouvert`
-
-  return joinParts(countOf(audits.length, "audit"), open > 0 ? openText : null)
+  return joinParts(countOf(audits.length, "audit"), open > 0 ? openFindingsText(open) : null)
 }
 
 /** Méta d'un groupe de la liste des constats : « 7 constats · 5 ouverts ». */

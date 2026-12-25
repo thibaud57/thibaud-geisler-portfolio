@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { useCallback } from "react"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider } from "./page-record"
+import { PageRecordProvider, usePageRecord } from "./page-record"
 import { useEditableRowDetail } from "./use-editable-row-detail"
 
 vi.mock("next/navigation", () => ({
@@ -18,7 +18,11 @@ interface Row {
 
 const rows: readonly Row[] = [{ id: "f1", title: "Flux sans reprise" }]
 
-function List() {
+function PublishedRecord() {
+  return <output>{usePageRecord().detail?.id ?? "aucune fiche"}</output>
+}
+
+function List({ publish }: { publish?: boolean }) {
   const build = useCallback(
     (row: Row, { onEdit }: { onEdit: () => void }) => ({
       title: row.title,
@@ -31,6 +35,7 @@ function List() {
     rows,
     build,
     inUrl: false,
+    publish,
   })
 
   return (
@@ -73,11 +78,12 @@ function List() {
 
 const save = () => screen.findByRole("button", { name: "Enregistrer Flux sans reprise" })
 
-function renderList() {
+function renderList(publish?: boolean) {
   const user = userEvent.setup()
   render(
     <PageRecordProvider>
-      <List />
+      <List publish={publish} />
+      <PublishedRecord />
     </PageRecordProvider>,
   )
   return user
@@ -105,5 +111,17 @@ describe("useEditableRowDetail", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     })
+  })
+
+  it.each([
+    { publish: undefined, published: "f1" },
+    { publish: false, published: "aucune fiche" },
+  ])("leaves the assistant with $published as the open record", async ({ publish, published }) => {
+    const user = renderList(publish)
+
+    await user.click(screen.getByRole("button", { name: "Ouvrir" }))
+    await screen.findByRole("dialog")
+
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent(published)
   })
 })

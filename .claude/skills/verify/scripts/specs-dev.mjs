@@ -1,19 +1,20 @@
 // Parcours d'une session de specs contre le faux agent-os. « Specs & docs » : un dépôt sans BRAINSTORM ne propose
 // qu'une nouvelle feature, au nom obligatoire ; un découpage part avec sa consigne, un PDF et une adresse (un `.docx`
-// reste à quai), prend la tête de son groupe et sa ligne mène à sa page. Depuis une carte sans spec : « Rédiger la
-// spec » ouvre la spec rapide préremplie, la fiche montre ensuite la session à la place du bouton. La spec rapide finie
-// va à cette carte. Sur sa page, le découpage pose ses questions, puis deux cartes en « Backlog » ; une retouche n'en
-// ajoute qu'une ; le merge de sa pull request les passe « Prêt » et ferme la saisie. Hors `verify-all` : l'app doit
-// tourner contre le faux (SKILL.md § Faux agent-os) : `AGENT_OS_URL=<adresse> just verify specs-dev [dossier des
-// captures]`. Projets, carte et session d'avant semés en SQL, tout porte le préfixe du passage.
+// reste à quai), ouvre sa page, prend la tête de son groupe et sa ligne y ramène. Depuis une carte sans spec :
+// « Rédiger la spec » ouvre la spec rapide préremplie, on reste sur la carte, qui montre la session à la place du
+// bouton. La spec rapide finie va à cette carte. Sur sa page, le découpage pose ses questions, puis deux cartes en
+// « Backlog » ; une retouche n'en ajoute qu'une ; le merge de sa pull request les passe « Prêt » et ferme la saisie.
+// Hors `verify-all` : l'app doit tourner contre le faux (SKILL.md § Faux agent-os) : `AGENT_OS_URL=<adresse> just
+// verify specs-dev [dossier des captures]`. Projets, carte et session d'avant semés en SQL, tout porte le préfixe
+// du passage.
 
-import { randomUUID } from "node:crypto"
 import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, content, factTexts, fakeApi, flat, interruptRuns, moveRun, one, openAdmin,
-  overflows, play, purgeDevProject, requireFakeAgentOs, runPrefix, sampleErrors, seedDevProject, sendRunEvents, shown, sql,
+  BASE, blankPdf, cleanupStage, closeAdmin, factTexts, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, overflows,
+  play, purgeDevProject, requireFakeAgentOs, runPrefix, runsOf, sampleErrors, seedDevCard, seedDevProject, sendRunEvents,
+  shown, sql,
 } from "./_common.mjs"
 import { sendPullRequestEvent } from "./_github-event.mjs"
 
@@ -42,6 +43,7 @@ const sent = `${typed}\n\nSources :\n- ${url}`
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
+const { main } = screens
 const uploads = []
 page.on("request", (request) => {
   if (request.method() === "POST" && new URL(request.url()).pathname === "/admin/api/attachments") uploads.push(request)
@@ -51,12 +53,10 @@ const newSession = () => screens.titledDialog("Nouvelle session")
 const field = (form, name) => form.getByRole("combobox", { name, exact: true })
 const instructions = (form) => form.getByRole("textbox", { name: "Consigne", exact: true })
 const launch = (form) => form.getByRole("button", { name: "Lancer la session" }).click()
-const main = () => content(page).filter({ visible: true })
 const stored = (column, type) =>
   one(`select ${column} from dev_tracking."DevSpecSession" where "projectId" = '${listed.id}' and type = '${type}' order by "runCreatedAt" desc limit 1`)
 const sessionCount = () =>
   one(`select count(*) from dev_tracking."DevSpecSession" where "projectId" in ('${listed.id}', '${bare.id}')`)
-const runsOf = async (repo) => (await fakeApi("/runs?limit=100")).items.filter((run) => run.request.repo === repo)
 const running = async () => Number(/^En cours\s*(\d+)/.exec((await factTexts(page)).find((text) => text.startsWith("En cours")) ?? "")?.[1])
 
 // Les lignes du groupe du projet du passage, telles qu'affichées : son en-tête est mis en capitales par le style
@@ -134,9 +134,8 @@ await play(
       for (const project of projects) seedDevProject(project)
       // Une session d'hier : la nouvelle doit passer devant elle
       sql(`insert into dev_tracking."DevSpecSession" (id, "projectId", type, feature, "newFeature", document, "sourceNames", "runId", status, "runCreatedAt", "runUpdatedAt", "updatedAt")
-          values ('${prefix}-ancienne', '${listed.id}', 'DOCUMENT', 'Résumé du matin', false, 'ARCHITECTURE', '{}', '${prefix}-run-ancien', 'DONE', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day');
-        insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, notes, "updatedAt")
-          values ('${card.id}', '${listed.id}', '${card.title}', 'FEATURE', 'HAUTE', 'BACKLOG', 'ADMIN', '${card.notes}', now());`)
+          values ('${prefix}-ancienne', '${listed.id}', 'DOCUMENT', 'Résumé du matin', false, 'ARCHITECTURE', '{}', '${prefix}-run-ancien', 'DONE', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day');`)
+      seedDevCard({ ...card, projectId: listed.id, priority: "HAUTE", status: "BACKLOG" })
       report.check(sessionCount() === "1", "deux projets, une session d'hier et une carte sans spec semés", listed.name)
     }],
     ["écran depuis le menu", async (report) => {
@@ -214,6 +213,11 @@ await play(
       report.check(request?.instructions === sent, "et la consigne suivie de « Sources : » et de l'adresse", JSON.stringify(request?.instructions))
       const saved = stored(`concat_ws(' ; ', "runId", array_to_string("sourceNames", ', '))`, "DECOUPAGE")
       report.check(saved === `${runs[0]?.id} ; cadrage-alertes.pdf, ${url}`, "la session enregistre son run et le nom de ses sources", saved)
+      await page.waitForURL(`${BASE}${SPECS}/${stored("id", "DECOUPAGE")}`)
+      report.check(await shown(main().getByRole("heading", { name: "Alertes" })), "lancée depuis « Specs & docs », sa page s'ouvre")
+      // Retour sans rechargement : la liste se relit d'elle-même
+      await page.goBack()
+      await page.waitForURL(`${BASE}${SPECS}`)
       await screens.rows().filter({ hasText: "En file" }).first().waitFor()
       const rows = await groupRows()
       report.check(
@@ -267,6 +271,8 @@ await play(
       await launch(form)
       await screens.toasts().filter({ hasText: "Session lancée" }).first().waitFor()
       await form.waitFor({ state: "hidden" })
+      await page.waitForTimeout(1500)
+      report.check(new URL(page.url()).pathname === CARDS, "lancée depuis une carte, la session laisse sur elle", page.url().replace(BASE, ""))
     }],
     ["carte : la session à la place du bouton", async (report) => {
       const [run] = (await runsOf(listed.repo)).filter(({ request }) => request.type === "quick_spec")

@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma"
 import { devProjectFeaturesResponseSchema } from "@/lib/schemas/dev-spec-session"
 import { listFeatures } from "@/server/agent-os/client"
 import { ok } from "@/server/result"
-import { rejected, unreachable } from "@/testing/agent-os-fixtures"
+import { featureOut, rejected, unreachable } from "@/testing/agent-os-fixtures"
 
 import { GET } from "./route"
 
@@ -32,16 +32,9 @@ const storedProject = (repo: string | null, ...subprojects: string[]) => {
   } as never)
 }
 
-const feature = (title: string, slug: string, section: "mvp" | "post_mvp" = "mvp") => ({
-  title,
-  slug,
-  section,
-  number: 1,
-})
-
 beforeEach(() => {
   storedProject("acme/agent-veille")
-  vi.mocked(listFeatures).mockResolvedValue(ok([feature("Collecte", "collecte")]))
+  vi.mocked(listFeatures).mockResolvedValue(ok([featureOut("Collecte", "collecte")]))
 })
 
 describe("GET /admin/api/dev/projects/[id]/features", () => {
@@ -57,7 +50,10 @@ describe("GET /admin/api/dev/projects/[id]/features", () => {
   it("marks the features that already have cards", async () => {
     storedProject("acme/agent-veille", "collecte/01-schema", "collecte/02-ecran")
     vi.mocked(listFeatures).mockResolvedValue(
-      ok([feature("Collecte", "collecte"), feature("Alertes", "alertes", "post_mvp")]),
+      ok([
+        featureOut("Collecte", "collecte"),
+        featureOut("Alertes", "alertes", { section: "post_mvp" }),
+      ]),
     )
 
     const response = await read()

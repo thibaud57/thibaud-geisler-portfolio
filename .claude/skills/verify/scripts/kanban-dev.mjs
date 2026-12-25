@@ -2,7 +2,9 @@
 // rechargement, sa référence de sub-project refusée à une seconde carte, une carte faite de 31 jours absente du board sur
 // 30 jours mais présente au journal, puis supprimée par le journal. Tout porte le préfixe du passage.
 
-import { cleanupStage, closeAdmin, flat, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevProject, sql } from "./_common.mjs"
+import {
+  cleanupStage, closeAdmin, flat, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevCard, seedDevProject, sql,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -85,11 +87,8 @@ await play(
       await form.waitFor({ state: "hidden" })
     }],
     ["carte faite depuis 31 jours", async (report) => {
-      sql(`
-        insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, "updatedAt")
-          values ('${prefix}-faite', '${projectId}', '${names.done}', 'DOCS', 'BASSE', 'FAIT', 'ADMIN', now());
-        update dev_tracking."DevCard" set "updatedAt" = now() - interval '31 days' where "projectId" = '${projectId}';
-      `)
+      seedDevCard({ id: `${prefix}-faite`, projectId, title: names.done, type: "DOCS", priority: "BASSE", status: "FAIT" })
+      sql(`update dev_tracking."DevCard" set "updatedAt" = now() - interval '31 days' where "projectId" = '${projectId}';`)
       await screens.openForm(BOARD)
       await boardCard(names.card, "PRET").waitFor()
       const hidden = await boardCard(names.done, "FAIT").count()

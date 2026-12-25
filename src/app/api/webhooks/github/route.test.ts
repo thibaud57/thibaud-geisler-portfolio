@@ -13,11 +13,13 @@ vi.mock("@/env", () => ({
 }))
 vi.mock("@/lib/logger", () => ({ logger: { child: () => log } }))
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }))
+vi.mock("@/server/dev/repo-features", () => ({ forgetRepoFeatures: vi.fn() }))
 vi.mock("@/server/dev/pull-requests", () => ({ recordPullRequest: vi.fn() }))
 
 import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { recordPullRequest } from "@/server/dev/pull-requests"
+import { forgetRepoFeatures } from "@/server/dev/repo-features"
 
 import { POST } from "./route"
 
@@ -119,6 +121,39 @@ describe("POST /api/webhooks/github", () => {
       number: 148,
     })
   })
+
+  it.each([
+    { kind: "recorded", cards: 2 } as const,
+    { kind: "ignored", reason: "no_card" } as const,
+    { kind: "ignored", reason: "outdated" } as const,
+  ])(
+    "refreshes the features of the repository at a merge, card or not: $kind",
+    async (recording) => {
+      vi.mocked(recordPullRequest).mockResolvedValue(recording)
+
+      await POST(delivery(pullRequestEvent("closed", { merged: true })))
+
+      expect(forgetRepoFeatures).toHaveBeenCalledWith(REPO)
+    },
+  )
+
+  it("forgets the features of a merged repository even when the write fails", async () => {
+    vi.mocked(recordPullRequest).mockRejectedValue(new Error("database down"))
+
+    const response = POST(delivery(pullRequestEvent("closed", { merged: true })))
+
+    await expect(response).rejects.toThrow("database down")
+    expect(forgetRepoFeatures).toHaveBeenCalledWith(REPO)
+  })
+
+  it.each(["opened", "closed"])(
+    "refreshes nothing for a pull request closed without merge or still open: %s",
+    async (action) => {
+      await POST(delivery(pullRequestEvent(action)))
+
+      expect(forgetRepoFeatures).not.toHaveBeenCalled()
+    },
+  )
 
   it.each([
     ["without signature", null],

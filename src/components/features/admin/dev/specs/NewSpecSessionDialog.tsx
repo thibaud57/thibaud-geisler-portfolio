@@ -29,6 +29,7 @@ import {
   DEV_SPEC_SESSION_LAUNCHED_TOAST,
 } from "@/lib/admin/toasts"
 import { createIdempotencyKeys, type IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
+import { UNREAD_FEATURES_MESSAGE } from "@/lib/dev/features"
 import { DEV_NO_REPO_PROJECT_MESSAGE } from "@/lib/dev/run-refusals"
 import {
   defaultFeatureOf,
@@ -45,7 +46,12 @@ import {
   type FeatureChoice,
 } from "@/lib/dev/spec-sessions"
 import { INITIAL_FORM_STATE } from "@/lib/form-state"
-import { devProjectIdSchema, type DevCardId, type DevProjectId } from "@/lib/ids"
+import {
+  devProjectIdSchema,
+  type DevCardId,
+  type DevProjectId,
+  type DevSpecSessionId,
+} from "@/lib/ids"
 import { FOLLOW_UP_MAX_LENGTH } from "@/lib/schemas/agent-job"
 import { cn } from "@/lib/utils"
 import { launchSpecSessionAction } from "@/server/actions/dev-spec-sessions"
@@ -60,13 +66,31 @@ export interface QuickSpecPreset {
   readonly cardId: DevCardId
 }
 
+// La page d'un projet l'ouvre sur un découpage.
+export interface SplitPreset {
+  readonly kind: "split"
+  readonly projectId: DevProjectId
+  // `null` : une nouvelle feature.
+  readonly feature: string | null
+}
+
+type SpecSessionPreset = QuickSpecPreset | SplitPreset
+
+const PRESET_TYPES: Readonly<Record<SpecSessionPreset["kind"], DevSpecSessionType>> = {
+  quick_spec: "SPEC_RAPIDE",
+  split: "DECOUPAGE",
+}
+
+function imposedFeatureOf(preset: SpecSessionPreset | null): FeatureChoice | null {
+  if (preset?.kind !== "split") return null
+  return preset.feature === null ? { kind: "new" } : { kind: "listed", title: preset.feature }
+}
+
 const INSTRUCTION_PLACEHOLDERS: Readonly<Record<DevSpecSessionType, string>> = {
   DOCUMENT: "Ce que le document doit couvrir, ce qui est déjà tranché…",
   DECOUPAGE: "La feature à découper, son périmètre, ce qui est hors scope…",
   SPEC_RAPIDE: "Le besoin en quelques lignes : il devient une spec, son plan et une carte.",
 }
-
-const UNREAD_FEATURES_MESSAGE = "Features indisponibles pour le moment."
 
 // La valeur d'une feature listée est son titre : celle-ci n'en est pas un.
 const NEW_FEATURE_VALUE = "__new-feature__"
@@ -79,13 +103,21 @@ const NEW_FEATURE_OPTION: SingleSelectOption = {
 interface Props {
   // Les seuls projets qui ont un dépôt.
   projectOptions: readonly SingleSelectOption[]
-  preset: QuickSpecPreset | null
+  preset: SpecSessionPreset | null
+  // Après un lancement réussi, la modale fermée.
+  onLaunched?: (id: DevSpecSessionId) => void
   // Sans `open`, le formulaire porte son bouton « Nouvelle session ».
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }
 
-export function NewSpecSessionDialog({ projectOptions, preset, open, onOpenChange }: Props) {
+export function NewSpecSessionDialog({
+  projectOptions,
+  preset,
+  onLaunched,
+  open,
+  onOpenChange,
+}: Props) {
   // Hors du formulaire, remonté à chaque ouverture : une réponse perdue se rejoue sous la même clé.
   const [launchKeys] = useState(createIdempotencyKeys)
   const surface =
@@ -99,6 +131,7 @@ export function NewSpecSessionDialog({ projectOptions, preset, open, onOpenChang
         <NewSpecSessionForm
           projectOptions={projectOptions}
           preset={preset}
+          {...(onLaunched && { onLaunched })}
           launchKeys={launchKeys}
           onDone={onDone}
         />
@@ -107,30 +140,39 @@ export function NewSpecSessionDialog({ projectOptions, preset, open, onOpenChang
   )
 }
 
-interface FormProps extends Pick<Props, "projectOptions" | "preset"> {
+interface FormProps extends Pick<Props, "projectOptions" | "preset" | "onLaunched"> {
   launchKeys: IdempotencyKeys
   onDone: () => void
 }
 
-function NewSpecSessionForm({ projectOptions, preset: openedWith, launchKeys, onDone }: FormProps) {
+function NewSpecSessionForm({
+  projectOptions,
+  preset: openedWith,
+  onLaunched,
+  launchKeys,
+  onDone,
+}: FormProps) {
   const id = useId()
   const { refresh } = useActiveRuns()
   // Celui de l'ouverture : la modale qui se ferme ne change pas de formulaire.
   const [preset] = useState(openedWith)
-  const [notes] = useState(() => presetInstructionsOf(preset?.notes ?? null))
+  const card = preset?.kind === "quick_spec" ? preset : null
+  const [notes] = useState(() => presetInstructionsOf(card?.notes ?? null))
 
-  const [type, setType] = useState<DevSpecSessionType>(preset ? "SPEC_RAPIDE" : "DOCUMENT")
+  const [type, setType] = useState<DevSpecSessionType>(
+    preset ? PRESET_TYPES[preset.kind] : "DOCUMENT",
+  )
   const [project, setProject] = useState<ProjectChoice>(() => {
-    // Le projet d'une carte peut ne pas être proposé (archivé) : aucun autre ne prend sa place.
+    // Le projet imposé peut ne pas être proposé (archivé) : aucun autre ne prend sa place.
     const offered = preset
       ? projectOptions.find(({ value }) => value === preset.projectId)
       : projectOptions[0]
     return { id: offered ? devProjectIdSchema.parse(offered.value) : null }
   })
-  const [pickedFeature, setPickedFeature] = useState<FeatureChoice | null>(null)
+  const [pickedFeature, setPickedFeature] = useState(() => imposedFeatureOf(preset))
   const [newName, setNewName] = useState("")
   const [document, setDocument] = useState<DevDocument>("ARCHITECTURE")
-  const [title, setTitle] = useState(preset?.title ?? "")
+  const [title, setTitle] = useState(card?.title ?? "")
   const [instructions, setInstructions] = useState(notes.text)
   const [urls, setUrls] = useState<readonly string[]>([])
   const attachments = usePromptAttachments()
@@ -141,9 +183,13 @@ function NewSpecSessionForm({ projectOptions, preset: openedWith, launchKeys, on
   const unread = features.ok === false && features.reason === "unavailable"
   // Sans BRAINSTORM, seule une nouvelle feature se propose. Pas de réponse, pas de choix.
   const selectable = features.ok !== null && !unread
-  const feature = selectable
-    ? (pickedFeature ?? defaultFeatureOf(listed, { type, fromCard: preset !== null }))
-    : null
+  // Une feature imposée que la BRAINSTORM ne nomme pas : au propriétaire de choisir.
+  const unlisted =
+    pickedFeature?.kind === "listed" && !listed.some(({ title }) => title === pickedFeature.title)
+  const feature =
+    !selectable || unlisted
+      ? null
+      : (pickedFeature ?? defaultFeatureOf(listed, { type, fromCard: card !== null }))
   const isNew = feature?.kind === "new"
   const listedTitle = feature?.kind === "listed" ? feature.title : null
   const featureOptions = selectable
@@ -170,7 +216,7 @@ function NewSpecSessionForm({ projectOptions, preset: openedWith, launchKeys, on
       formData.append("attachmentNames", piece.name)
     }
     for (const url of urls) formData.append("urls", url)
-    const scope = `spec:${preset?.cardId ?? ""}:${type}:${project.id ?? ""}`
+    const scope = `spec:${card?.cardId ?? ""}:${type}:${project.id ?? ""}`
     sent.current = { scope, pieces: new Set(pieces.map(({ key }) => key)) }
     formData.set("idempotencyKey", launchKeys.keyFor(scope))
     return true
@@ -184,17 +230,20 @@ function NewSpecSessionForm({ projectOptions, preset: openedWith, launchKeys, on
       })
       refresh()
       onDone()
+      if (state.ok === true) onLaunched?.(state.id)
     },
   })
 
   function chooseProject(next: string | null) {
     const chosen = next === null ? null : devProjectIdSchema.parse(next)
+    const changed = chosen !== project.id
     // Features illisibles : reprendre le même projet les redemande, sans fermer le formulaire.
-    if (chosen === project.id && !unread) return
-    setProject({ id: chosen })
-    // La feature du projet quitté ne part pas avec le nouveau.
-    setPickedFeature(null)
-    setNewName("")
+    if (changed || unread) setProject({ id: chosen })
+    // La feature du projet quitté ne part pas avec le nouveau, le même projet repris garde la sienne.
+    if (changed) {
+      setPickedFeature(null)
+      setNewName("")
+    }
   }
 
   function chooseFeature(value: string | null) {
@@ -217,7 +266,7 @@ function NewSpecSessionForm({ projectOptions, preset: openedWith, launchKeys, on
         disabled: uploading,
       }}
     >
-      <input type="hidden" name="cardId" value={preset?.cardId ?? ""} />
+      <input type="hidden" name="cardId" value={card?.cardId ?? ""} />
       <input type="hidden" name="feature" value={isNew ? newName : (listedTitle ?? "")} />
       <input type="hidden" name="newFeature" value={String(isNew)} />
       <SelectField

@@ -6,6 +6,7 @@ import { rateLimiter } from "@/lib/rate-limiter"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { createRequestLogger, extractClientIp } from "@/lib/server-utils"
 import { recordPullRequest } from "@/server/dev/pull-requests"
+import { forgetRepoFeatures } from "@/server/dev/repo-features"
 import { readPullRequestEvent } from "@/server/github/pull-request-event"
 import { isSignedByGithub } from "@/server/github/webhook-signature"
 import { readCappedBody } from "@/server/http/capped-body"
@@ -50,7 +51,10 @@ export async function POST(request: NextRequest): Promise<Response> {
     return reply(204)
   }
 
-  const { repo, number } = read.fact
+  const { repo, number, state } = read.fact
+  // Un merge peut changer les specs du dépôt sans toucher de carte. Oubliées avant l'écriture : une base qui lève ne
+  // laisse pas l'ancienne lecture.
+  if (state === "MERGED") forgetRepoFeatures(repo)
   const recording = await recordPullRequest(read.fact)
   if (recording.kind === "ignored") {
     log.info({ event: "github_webhook:ignored", reason: recording.reason, repo, number })

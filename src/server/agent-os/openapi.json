@@ -1128,6 +1128,73 @@
         }
       }
     },
+    "/repos/{owner}/{name}/specs": {
+      "get": {
+        "tags": ["repos"],
+        "summary": "Read Repo Specs",
+        "description": "Specs de sub-project de `docs/superpowers/specs/` sur `develop`, lues à chaque appel, triées par feature puis numéro. Liste vide sans dossier.",
+        "operationId": "read_repo_specs_repos__owner___name__specs_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "title": "Name" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RepoSpecOut" },
+                  "title": "Response Read Repo Specs Repos  Owner   Name  Specs Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Dépôt non piloté (`repo_not_piloted`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/attachments": {
       "post": {
         "tags": ["attachments"],
@@ -2564,6 +2631,31 @@
         "required": ["full_name", "archived"],
         "title": "RepoOut"
       },
+      "RepoSpecOut": {
+        "properties": {
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "subproject": { "type": "string", "title": "Subproject" },
+          "slug": { "type": "string", "title": "Slug" },
+          "title": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Title" },
+          "status": {
+            "anyOf": [{ "$ref": "#/components/schemas/SpecStatus" }, { "type": "null" }]
+          },
+          "spec_path": { "type": "string", "title": "Spec Path" },
+          "plan_path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Plan Path" }
+        },
+        "type": "object",
+        "required": [
+          "feature_slug",
+          "subproject",
+          "slug",
+          "title",
+          "status",
+          "spec_path",
+          "plan_path"
+        ],
+        "title": "RepoSpecOut",
+        "description": "`status` et `title` nuls quand le spec ne les dit pas ou ne se lit pas."
+      },
       "RunCreate": {
         "properties": {
           "request": { "$ref": "#/components/schemas/LaunchableRunRequestBody" },
@@ -2818,6 +2910,11 @@
         },
         "type": "object",
         "title": "SourceLeadsJob"
+      },
+      "SpecStatus": {
+        "type": "string",
+        "enum": ["draft", "approved", "implemented", "archived"],
+        "title": "SpecStatus"
       },
       "SpecsRun-Input": {
         "properties": {

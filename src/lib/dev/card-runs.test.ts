@@ -7,6 +7,7 @@ import {
   cardRunTargetOf,
   cardStatusAfter,
   isEngagingRun,
+  openRunCounts,
   type CardLaunch,
   type CardRunAction,
 } from "./card-runs"
@@ -321,6 +322,20 @@ describe("isEngagingRun", () => {
     const result = isEngagingRun(status && { status })
 
     expect(result).toBe(engaged)
+  })
+})
+
+describe("openRunCounts", () => {
+  it("counts the runs of the open cards, the waiting ones among the active", () => {
+    const counts = openRunCounts([
+      { status: "EN_COURS", run: { status: "WAITING" } },
+      { status: "EN_COURS", run: { status: "RUNNING" } },
+      { status: "PRET", run: { status: "DONE" } },
+      { status: "PRET", run: null },
+      { status: "FAIT", run: { status: "WAITING" } },
+    ])
+
+    expect(counts).toEqual({ waitingRuns: 1, activeRuns: 2 })
   })
 })
 

@@ -7,6 +7,7 @@ import type {
 } from "@/generated/prisma/client"
 import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
+import { isOpenDevCard } from "@/lib/dev/dev-cards"
 import { devSlugOf } from "@/lib/dev/slug"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 
@@ -54,6 +55,22 @@ export const isActiveRun = ({ status }: Pick<RunState, "status">): boolean =>
 
 /** Un run qui n'est pas terminé peut encore repartir : il retient le projet et la référence de sa carte. */
 export const isEngagingRun = (run: LatestRun): boolean => run !== null && run.status !== "DONE"
+
+export interface CardWithRun {
+  readonly status: DevCardStatus
+  readonly run: Pick<RunState, "status"> | null
+}
+
+/** Les runs des cartes ouvertes : ceux qui attendent une réponse comptent aussi parmi les actifs. */
+export function openRunCounts(cards: readonly CardWithRun[]) {
+  const runs = cards.flatMap(({ status, run }) =>
+    isOpenDevCard(status) && run !== null ? [run] : [],
+  )
+  return {
+    waitingRuns: runs.filter(({ status }) => status === "WAITING").length,
+    activeRuns: runs.filter(isActiveRun).length,
+  }
+}
 
 export type CardLaunch =
   | { readonly kind: "implementation"; readonly featureSlug: string; readonly subproject: string }

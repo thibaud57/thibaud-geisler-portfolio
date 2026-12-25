@@ -10,6 +10,7 @@ import type {
   FeatureOut,
   MessageIn,
   RepoOut,
+  RepoSpecOut,
   RunCreate,
   StopOut,
   TranscriptionOut,
@@ -21,6 +22,7 @@ import {
   zHealthDownOut,
   zHealthOut,
   zReadFeaturesReposOwnerNameFeaturesGetResponse,
+  zReadRepoSpecsReposOwnerNameSpecsGetResponse,
   zReadReposReposGetResponse,
   zReadRunFindingsRunsRunIdFindingsGetResponse,
   zRunOut,
@@ -163,6 +165,9 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
 const FINDINGS: Accepted<AgentOsFinding[]> = { 200: zReadRunFindingsRunsRunIdFindingsGetResponse }
 const REPOS: Accepted<RepoOut[]> = { 200: zReadReposReposGetResponse }
 const FEATURES: Accepted<FeatureOut[]> = { 200: zReadFeaturesReposOwnerNameFeaturesGetResponse }
+const REPO_SPECS: Accepted<RepoSpecOut[]> = {
+  200: zReadRepoSpecsReposOwnerNameSpecsGetResponse,
+}
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
@@ -240,9 +245,13 @@ export const getHealth = () => call("GET", "/health", HEALTH)
 
 export const listRepos = () => call("GET", "/repos", REPOS)
 
+const repoPath = (repo: string) => `/repos/${repo.split("/").map(encodeURIComponent).join("/")}`
+
 /** Les features de la BRAINSTORM du dépôt `owner/name`, MVP puis Post-MVP. */
-export const listFeatures = (repo: string) =>
-  call("GET", `/repos/${repo.split("/").map(encodeURIComponent).join("/")}/features`, FEATURES)
+export const listFeatures = (repo: string) => call("GET", `${repoPath(repo)}/features`, FEATURES)
+
+/** Les specs de sub-project du dépôt `owner/name`, sur `develop`, triées par feature puis numéro. */
+export const listRepoSpecs = (repo: string) => call("GET", `${repoPath(repo)}/specs`, REPO_SPECS)
 
 type StreamedResponse = Response & { readonly body: ReadableStream<Uint8Array> }
 

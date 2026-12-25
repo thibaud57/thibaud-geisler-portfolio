@@ -31,6 +31,7 @@ import {
   DEV_CARD_TYPES,
 } from "@/lib/dev/dev-cards"
 import { INITIAL_FORM_STATE } from "@/lib/form-state"
+import type { DevProjectId } from "@/lib/ids"
 import { WORKSTREAM_PRIORITY_ICONS, WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import { createDevCardAction, updateDevCardAction } from "@/server/actions/dev-cards"
 import type { DevCardFormMessage, DevCardFormState } from "@/server/actions/dev-cards.types"
@@ -52,7 +53,12 @@ interface BaseProps {
 }
 
 // `card: null` : création, où `open` omis fait porter à la modale son propre bouton « Nouvelle carte ».
-type Props = BaseProps & ({ card: null; open?: boolean } | { card: DevCardRow; open: boolean })
+// `defaultProjectId` : le projet déjà choisi d'une création ouverte depuis sa page.
+type Props = BaseProps &
+  (
+    | { card: null; open?: boolean; defaultProjectId?: DevProjectId | null }
+    | { card: DevCardRow; open: boolean; defaultProjectId?: never }
+  )
 
 export function DevCardFormDialog({ open, onOpenChange, ...form }: Props) {
   return (
@@ -68,11 +74,13 @@ export function DevCardFormDialog({ open, onOpenChange, ...form }: Props) {
 
 function DevCardForm({
   card,
+  defaultProjectId = null,
   projectOptions,
   onSaved,
   onDone,
 }: Pick<BaseProps, "projectOptions" | "onSaved"> & {
   card: DevCardRow | null
+  defaultProjectId?: DevProjectId | null
   onDone: () => void
 }) {
   const formId = useId()
@@ -83,7 +91,7 @@ function DevCardForm({
   )
   const handleSubmit = useFormActionSubmit(submitAction)
 
-  const [projectId, setProjectId] = useState<string | null>(card?.project.id ?? null)
+  const [projectId, setProjectId] = useState<string | null>(card?.project.id ?? defaultProjectId)
   // Le projet de la carte reste proposé, même archivé.
   const options =
     card === null || projectOptions.some(({ value }) => value === card.project.id)

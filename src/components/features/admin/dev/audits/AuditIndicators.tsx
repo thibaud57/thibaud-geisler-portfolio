@@ -2,8 +2,11 @@ import type { ComponentProps } from "react"
 import { CalendarDays, CircleCheck, FolderKanban, TriangleAlert } from "lucide-react"
 
 import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/running-indicator"
-import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  IndicatorCards,
+  StackedValue,
+  FactValueSkeleton,
+} from "@/components/features/admin/display/FactCard"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { auditNameOf } from "@/lib/dev/audits"
 import { countOf } from "@/lib/text"
@@ -42,5 +45,5 @@ export function AuditIndicators({ indicators }: { indicators: AuditIndicatorsDat
 }
 
 export function AuditIndicatorsSkeleton() {
-  return <IndicatorCards cards={CARDS} value={() => <Skeleton className="h-9 w-24" />} />
+  return <IndicatorCards cards={CARDS} value={() => <FactValueSkeleton />} />
 }

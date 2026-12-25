@@ -5,11 +5,13 @@ import type {
   DevCardPriority,
   DevCardStatus,
   DevCardType,
+  DevPullRequestState,
   DevRunStatus,
   Prisma,
 } from "@/generated/prisma/client"
 import { cardLaunchOf, isActiveRun, type CardLaunch } from "@/lib/dev/card-runs"
 import { compareDevCards } from "@/lib/dev/dev-cards"
+import type { FeatureCard } from "@/lib/dev/features"
 import { specLinkOf } from "@/lib/dev/produced-specs"
 import { isAwaitingMerge, type PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunTask } from "@/lib/dev/run-progress"
@@ -78,6 +80,8 @@ export interface DevCardRow {
   /** Liste de session de son run non soldé, `null` tant qu'aucune lecture d'agent-os ne la porte. */
   readonly tasks: readonly RunTask[] | null
   readonly session: DevCardSession | null
+  /** L'état de la pull request de la session qui a écrit sa spec, `null` sans elle. */
+  readonly specPullRequestState: DevPullRequestState | null
   readonly launch: CardLaunch
   /** La dernière pull request qui porte le travail de la carte. */
   readonly pullRequest: PullRequestSummary | null
@@ -176,6 +180,7 @@ async function toDevCardRows(
       run: runs[0] ?? null,
       tasks: (runs[0] && tasks.get(runs[0].runId)) ?? null,
       session,
+      specPullRequestState: specPullRequest?.state ?? null,
       launch: cardLaunchOf(
         {
           ...row,
@@ -202,6 +207,31 @@ export async function findDevCards(
     orderBy: { number: "asc" },
   })
   return (await toDevCardRows(rows, tasks)).toSorted(compareDevCards)
+}
+
+/** Les cartes de tous les projets en une lecture, réduites à ce qu'une feature en attend. */
+export async function findFeatureCardsByProject(): Promise<
+  ReadonlyMap<DevProjectId, readonly FeatureCard[]>
+> {
+  const rows = await prisma.devCard.findMany({
+    select: {
+      id: true,
+      number: true,
+      status: true,
+      subproject: true,
+      projectId: true,
+      specSession: { select: { pullRequest: { select: { state: true } } } },
+    },
+  })
+  return Map.groupBy(
+    rows.map(({ id, projectId, specSession, ...row }) => ({
+      ...row,
+      id: devCardIdSchema.parse(id),
+      projectId: devProjectIdSchema.parse(projectId),
+      specPullRequestState: specSession?.pullRequest?.state ?? null,
+    })),
+    ({ projectId }) => projectId,
+  )
 }
 
 export async function findDevCard(id: DevCardId): Promise<DevCardRow | null> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { projectFacet, projectSections } from "./project-grouping"
+import { projectFacet, projectFilterOf, projectSections } from "./project-grouping"
 
 const rows = [
   { project: { id: "d2", name: "Tri des factures" } },
@@ -32,5 +32,31 @@ describe("projectFacet", () => {
       { value: "d1", label: "Agent de veille" },
       { value: "d2", label: "Tri des factures" },
     ])
+  })
+})
+
+describe("projectFilterOf", () => {
+  it("filters the list on the project of its address", () => {
+    const filter = projectFilterOf(rows, { projet: "d1" })
+
+    expect(filter).toEqual({ tableKey: "d1", selections: { project: ["d1"] } })
+  })
+
+  it.each([
+    { address: "a project without a row", params: { projet: "d9" } },
+    { address: "a repeated parameter", params: { projet: ["d1", "d1"] } },
+    { address: "no parameter", params: {} },
+  ])("ignores $address", ({ params }) => {
+    const filter = projectFilterOf(rows, params)
+
+    expect(filter.selections).toBeUndefined()
+  })
+
+  it("changes its table identity with the address, so the list starts over", () => {
+    const identities = [{}, { projet: "d1" }, { projet: "d9" }].map(
+      (params) => projectFilterOf(rows, params).tableKey,
+    )
+
+    expect(new Set(identities).size).toBe(3)
   })
 })

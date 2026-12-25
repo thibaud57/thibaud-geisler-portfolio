@@ -1,10 +1,10 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
-import { updateDevCardAction } from "@/server/actions/dev-cards"
-import type { DevCardRow } from "@/server/queries/dev-cards"
+import { devProjectIdSchema } from "@/lib/ids"
+import { createDevCardAction, updateDevCardAction } from "@/server/actions/dev-cards"
+import { devCardRow } from "@/testing/dev-cards"
 
 import { DevCardFormDialog } from "./DevCardFormDialog"
 
@@ -16,28 +16,13 @@ vi.mock("@/server/actions/dev-cards", () => ({
 
 const PROJECT_ID = devProjectIdSchema.parse("d1")
 
-const card: DevCardRow = {
-  id: devCardIdSchema.parse("c1"),
+const card = devCardRow({
   number: 22,
   title: "Alerte quand une source tombe",
-  type: "FEATURE",
   priority: "HAUTE",
   status: "EN_COURS",
-  origin: "ADMIN",
   subproject: "alertes/01-schema",
-  specHref: null,
-  planHref: null,
-  sentryIssue: null,
-  notes: null,
-  project: { id: PROJECT_ID, name: "Agent de veille", repo: "acme/agent-veille" },
-  run: null,
-  tasks: null,
-  session: null,
-  launch: { kind: "none" },
-  pullRequest: null,
-  updatedAt: new Date("2027-01-04T09:00:00Z"),
-  version: "2027-01-04T09:00:00.000Z",
-}
+})
 
 const projectOptions = [
   { value: PROJECT_ID, label: "Agent de veille" },
@@ -91,5 +76,28 @@ describe("DevCardFormDialog on an engaged card", () => {
     await user.click(screen.getByRole("button", { name: "Enregistrer" }))
 
     expect(await screen.findByRole("alert")).toBeInTheDocument()
+  })
+})
+
+describe("DevCardFormDialog opened from a project", () => {
+  it("creates the card on that project without choosing it", async () => {
+    vi.mocked(createDevCardAction).mockResolvedValue({ ok: false, errors: {}, message: null })
+    const user = userEvent.setup()
+    render(
+      <DevCardFormDialog
+        card={null}
+        open
+        projectOptions={projectOptions}
+        defaultProjectId={PROJECT_ID}
+      />,
+    )
+
+    expect(screen.getByRole("combobox", { name: "Projet" })).toHaveTextContent("Agent de veille")
+
+    await user.click(screen.getByRole("button", { name: "Enregistrer" }))
+
+    await waitFor(() => {
+      expect(vi.mocked(createDevCardAction).mock.calls[0]?.[1].get("projectId")).toBe(PROJECT_ID)
+    })
   })
 })

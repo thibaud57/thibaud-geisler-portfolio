@@ -10,6 +10,13 @@ export interface SubprojectRef {
   readonly planPath: string
 }
 
+/** La référence d'une carte, depuis les trois champs par lesquels agent-os désigne une spec. */
+export const subprojectRefOf = (spec: {
+  readonly feature_slug: string
+  readonly subproject: string
+  readonly slug: string
+}): string => `${spec.feature_slug}/${spec.subproject}-${spec.slug}`
+
 /** `ref` est déjà validée à la saisie : une autre forme est une erreur. */
 export function parseSubprojectRef(ref: string): SubprojectRef {
   const { featureSlug, number, slug } = SUBPROJECT_REF_PATTERN.exec(ref)?.groups ?? {}

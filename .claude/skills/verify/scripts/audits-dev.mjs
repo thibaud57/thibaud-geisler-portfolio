@@ -6,7 +6,7 @@
 // `AGENT_OS_URL=<adresse> just verify audits-dev`. Projet semé en SQL, tout porte le préfixe du passage.
 
 import {
-  BASE, cleanupStage, closeAdmin, content, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, play, purgeDevProject,
+  BASE, cleanupStage, closeAdmin, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, play, purgeDevProject,
   requireFakeAgentOs, runPrefix, sampleErrors, scriptFake, seedDevProject, sendRunEvents, shown, sql,
 } from "./_common.mjs"
 
@@ -42,11 +42,11 @@ const siteNote = "Je relève les pages du sitemap."
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
+const { main } = screens
 const state = { first: { url: "", runId: "" }, second: { url: "", runId: "" }, site: { url: "", runId: "" }, high: "", medium: "" }
 
 // Un run relu par l'app au plus toutes les 15 s
 const appears = (locator) => shown(locator, 45_000)
-const main = () => content(page).filter({ visible: true })
 const rowOf = (item) => screens.rows().filter({ hasText: item.title })
 const listed = async (...items) => Promise.all(items.map((item) => rowOf(item).count()))
 const auditRuns = () => sql(`select "runId" from dev_tracking."DevAudit" where "projectId" = '${projectId}'`).split("\n").filter(Boolean)

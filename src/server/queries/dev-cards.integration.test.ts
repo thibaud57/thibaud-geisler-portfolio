@@ -40,7 +40,7 @@ describe("findDevCard, links to its spec and plan", () => {
 
       const card = await findDevCard(cardId)
 
-      expect(card).toMatchObject(links)
+      expect(card).toMatchObject({ ...links, specPullRequestState: state })
     },
   )
 
@@ -54,6 +54,6 @@ describe("findDevCard, links to its spec and plan", () => {
 
     const card = await findDevCard(cardId)
 
-    expect(card).toMatchObject(links)
+    expect(card).toMatchObject({ ...links, specPullRequestState: null })
   })
 })

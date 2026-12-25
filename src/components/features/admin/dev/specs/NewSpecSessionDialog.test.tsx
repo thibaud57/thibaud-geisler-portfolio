@@ -2,7 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
-import { devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
+import { devCardIdSchema, devProjectIdSchema, devSpecSessionIdSchema } from "@/lib/ids"
 import type { DevProjectFeaturesResponse } from "@/lib/schemas/dev-spec-session"
 import { launchSpecSessionAction } from "@/server/actions/dev-spec-sessions"
 import type { SpecSessionFormState } from "@/server/actions/dev-spec-sessions.types"
@@ -66,6 +66,28 @@ const cardPreset = () => ({
   notes: "La même alerte part à chaque relance.",
   cardId: devCardIdSchema.parse("c1"),
 })
+
+const splitPreset = (feature: string | null) => ({
+  kind: "split" as const,
+  projectId: MUSIC_ID,
+  feature,
+})
+
+// Le découpage lancé depuis la page d'un projet, ses features lues.
+async function openSplit(user: UserEvent, feature: string | null) {
+  vi.stubGlobal("fetch", (path: string) =>
+    path.includes(MUSIC_ID)
+      ? answering(listing("Catalogue", "Tendances"))
+      : answering(listing("Alertes")),
+  )
+  render(
+    <NewSpecSessionDialog projectOptions={projectOptions()} preset={splitPreset(feature)} open />,
+  )
+  await waitFor(() => {
+    expect(screen.getByRole("combobox", { name: "Projet" })).toHaveTextContent("Veille musicale")
+  })
+  await user.click(screen.getByLabelText("Consigne"))
+}
 
 const SOURCE_URL = "https://docs.example.com/alertes"
 const REMOVE_SOURCE = "Retirer docs.example.com/alertes"
@@ -240,5 +262,113 @@ describe("NewSpecSessionDialog", () => {
       SOURCE_URL,
     ])
     expect(screen.getByRole("button", { name: REMOVE_SOURCE })).toBeInTheDocument()
+  })
+
+  it("opens a split on the project and the feature it was asked from", async () => {
+    const user = userEvent.setup()
+    await openSplit(user, "Tendances")
+    await waitFor(() => {
+      expect(featureField()).toHaveTextContent("Tendances")
+    })
+
+    await submit(user)
+
+    expect(["type", "projectId", "feature", "newFeature", "cardId"].map(sentField)).toEqual([
+      "DECOUPAGE",
+      MUSIC_ID,
+      "Tendances",
+      "false",
+      "",
+    ])
+  })
+
+  it("opens a split without a feature to frame on a new feature", async () => {
+    const user = userEvent.setup()
+    await openSplit(user, null)
+
+    await user.type(await screen.findByLabelText("Nom de la feature"), "Alertes")
+    await submit(user)
+
+    expect([sentField("type"), sentField("feature"), sentField("newFeature")]).toEqual([
+      "DECOUPAGE",
+      "Alertes",
+      "true",
+    ])
+  })
+
+  it("leaves the feature to be chosen when the asked one is not listed", async () => {
+    const user = userEvent.setup()
+    await openSplit(user, "Relances")
+    await screen.findByText("Choisir une feature")
+
+    await submit(user)
+
+    expect(["type", "feature", "newFeature"].map(sentField)).toEqual(["DECOUPAGE", "", "false"])
+  })
+
+  it("does not carry the asked feature to another project", async () => {
+    const user = userEvent.setup()
+    await openSplit(user, "Tendances")
+
+    await user.click(screen.getByRole("combobox", { name: "Projet" }))
+    await user.click(await screen.findByRole("option", { name: /Agent de veille/ }))
+    await waitFor(() => {
+      expect(featureField()).toHaveTextContent("Alertes")
+    })
+    await submit(user)
+
+    expect([sentField("projectId"), sentField("feature")]).toEqual([WATCH_ID, "Alertes"])
+  })
+
+  it("keeps the asked feature when its unreadable features are read again", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn(() => answering(listing("Catalogue", "Tendances")))
+        .mockRejectedValueOnce(new TypeError("offline")),
+    )
+    const user = userEvent.setup()
+    render(
+      <NewSpecSessionDialog
+        projectOptions={projectOptions()}
+        preset={splitPreset("Tendances")}
+        open
+      />,
+    )
+    await screen.findByText("Features indisponibles pour le moment.")
+
+    await user.click(screen.getByRole("combobox", { name: "Projet" }))
+    await user.click(await screen.findByRole("option", { name: /Veille musicale/ }))
+
+    await waitFor(() => {
+      expect(featureField()).toHaveTextContent("Tendances")
+    })
+  })
+
+  it("hands over the session it launched", async () => {
+    const id = devSpecSessionIdSchema.parse("s1")
+    vi.mocked(launchSpecSessionAction).mockResolvedValue({
+      ok: true,
+      errors: {},
+      message: null,
+      id,
+    })
+    vi.stubGlobal("fetch", () => answering(listing("Alertes")))
+    const onLaunched = vi.fn()
+    const user = userEvent.setup()
+    render(
+      <NewSpecSessionDialog
+        projectOptions={projectOptions()}
+        preset={null}
+        onLaunched={onLaunched}
+      />,
+    )
+    await openDialog(user)
+
+    await submit(user)
+
+    await waitFor(() => {
+      expect(onLaunched).toHaveBeenCalledWith(id)
+    })
   })
 })

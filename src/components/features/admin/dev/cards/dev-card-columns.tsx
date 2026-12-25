@@ -17,6 +17,7 @@ import {
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { Facet } from "@/lib/admin/facets"
+import { matchesQuery } from "@/lib/admin/search"
 import { DEV_RUN_TYPE_LABELS, runStatusOf } from "@/lib/dev/card-runs"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
@@ -40,8 +41,10 @@ export const DEV_CARDS_EMPTY: EmptyStateContent = {
 }
 
 // Le board et le journal cherchent sur la même chaîne.
-export const devCardSearchText = (card: DevCardRow): string =>
-  `${card.title} ${devCardRef(card.number)}`
+const devCardSearchText = (card: DevCardRow): string => `${card.title} ${devCardRef(card.number)}`
+
+export const matchesDevCard = (card: DevCardRow, search: string): boolean =>
+  matchesQuery(search, devCardSearchText(card))
 
 // Le statut du run d'une carte, au vocabulaire des badges et des glyphes.
 export const devCardRunStatus = ({ run }: DevCardRow) => run && runStatusOf(run.status)

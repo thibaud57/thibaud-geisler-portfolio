@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest"
 import { devAuditIdSchema, devProjectIdSchema } from "@/lib/ids"
 import { launchAuditAction } from "@/server/actions/dev-audits"
 import type { DevAuditLaunchState } from "@/server/actions/dev-audits.types"
+import { devProjectOption } from "@/testing/dev-cards"
 
 import { LaunchAuditDialog } from "./LaunchAuditDialog"
 
@@ -19,20 +20,12 @@ vi.mock("@/components/features/admin/agents/ActiveRunsProvider", () => ({
 }))
 
 const projectOptions = [
-  {
-    value: devProjectIdSchema.parse("d1"),
-    label: "Agent de veille",
-    secondary: "acme/agent-veille",
-    hasRepo: true,
-    hasSite: true,
-  },
-  {
+  devProjectOption({ secondary: "acme/agent-veille", hasSite: true }),
+  devProjectOption({
     value: devProjectIdSchema.parse("d2"),
     label: "Tri des factures",
     secondary: "acme/tri-factures",
-    hasRepo: true,
-    hasSite: false,
-  },
+  }),
 ]
 
 const REFUSAL = "Un audit est déjà en cours sur ce projet."

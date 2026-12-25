@@ -2,7 +2,7 @@ import type { ProducedSpecOut as AgentOsProducedSpec } from "@/generated/agent-o
 import type { DevPullRequest } from "@/generated/prisma/client"
 import { githubFileUrl } from "@/lib/dev/dev-projects"
 import { isAwaitingMerge } from "@/lib/dev/pull-requests"
-import { SUBPROJECT_REF_PATTERN } from "@/lib/dev/subproject-ref"
+import { SUBPROJECT_REF_PATTERN, subprojectRefOf } from "@/lib/dev/subproject-ref"
 import type { DevProjectId } from "@/lib/ids"
 import {
   DEV_CARD_TITLE_MAX_LENGTH,
@@ -25,7 +25,7 @@ export interface ProducedSpec {
 
 /** `null` : la référence ne suit pas le format des cartes, qu'agent-os n'impose pas au slug. */
 export function producedSpecOf(raw: AgentOsProducedSpec): ProducedSpec | null {
-  const subproject = `${raw.feature_slug}/${raw.subproject}-${raw.slug}`
+  const subproject = subprojectRefOf(raw)
   if (!SUBPROJECT_REF_PATTERN.test(subproject)) return null
 
   return {

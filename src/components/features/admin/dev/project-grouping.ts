@@ -1,5 +1,6 @@
 import type { Sections } from "@/components/features/admin/table/sections"
 import type { Facet } from "@/lib/admin/facets"
+import { PROJECT_FILTER_PARAM } from "@/lib/admin/routes"
 import { DEV_CARD_FIELD_LABELS } from "@/lib/dev/dev-cards"
 
 interface ProjectRow {
@@ -40,4 +41,19 @@ export function projectSections<T extends ProjectRow>(
     compare: (a, b) => nameOf(a).localeCompare(nameOf(b), "fr"),
     meta,
   }
+}
+
+/**
+ * Le filtre que l'adresse pose sur une liste groupée par projet : un projet sans ligne, inconnu ou mal écrit est
+ * ignoré. `tableKey` suit l'adresse, la table ne lisant sa sélection de départ qu'à son montage.
+ */
+export function projectFilterOf(
+  rows: readonly ProjectRow[],
+  { [PROJECT_FILTER_PARAM]: requested }: Readonly<Record<string, string | string[] | undefined>>,
+) {
+  const selections =
+    typeof requested === "string" && rows.some(({ project }) => project.id === requested)
+      ? { project: [requested] }
+      : undefined
+  return { tableKey: String(requested ?? ""), selections }
 }

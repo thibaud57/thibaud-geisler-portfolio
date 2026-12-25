@@ -18,6 +18,14 @@ export interface EmptyStateContent {
   description: ReactNode
 }
 
+// Texte commun à toutes les listes admin : un écart de formulation d'un écran à l'autre se lirait comme une
+// différence de comportement. Seule l'icône reste celle de l'écran.
+export const filteredEmptyContent = (icon: LucideIcon): EmptyStateContent => ({
+  icon,
+  title: "Aucun résultat ne correspond à ces filtres",
+  description: "Essayez une autre recherche ou modifiez les filtres actifs.",
+})
+
 interface Props extends EmptyStateContent {
   onReset?: () => void
   // Bordure pleine des surfaces admin, pas le border-dashed d'Empty. Désactivée dans une cellule de table, qui a la sienne.

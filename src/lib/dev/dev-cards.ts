@@ -93,6 +93,11 @@ export function compareDevCards(a: SortableDevCard, b: SortableDevCard): number 
   )
 }
 
+// L'ordre d'une liste de cartes, le board gardant celui de la lecture (priorité d'abord).
+export const devCardsByLatestUpdate = <T extends { readonly updatedAt: Date }>(
+  cards: readonly T[],
+): readonly T[] => cards.toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
+
 // Au-delà, la carte porte un travail : seul le propriétaire la supprime.
 export const UNSTARTED_DEV_CARD_STATUSES = [
   "BACKLOG",
@@ -110,6 +115,11 @@ export function parseDevCardRef(query: string): number | null {
   return digits === undefined ? null : Number(digits)
 }
 
+export const isOpenDevCard = (status: DevCardStatus): boolean => status !== "FAIT"
+
+export const openCardCount = (cards: readonly { readonly status: DevCardStatus }[]): number =>
+  cards.filter(({ status }) => isOpenDevCard(status)).length
+
 // Seules les cartes faites sortent du board avec l'âge : la période ne cache jamais du travail à faire.
 export function devCardsWithinPeriod<T extends { status: DevCardStatus; updatedAt: Date }>(
   cards: readonly T[],
@@ -117,7 +127,7 @@ export function devCardsWithinPeriod<T extends { status: DevCardStatus; updatedA
   now: Date,
 ): readonly T[] {
   return cards.filter(
-    (card) => card.status !== "FAIT" || isWithinBoardPeriod(card.updatedAt, period, now),
+    (card) => isOpenDevCard(card.status) || isWithinBoardPeriod(card.updatedAt, period, now),
   )
 }
 

@@ -4,7 +4,6 @@ import { useId, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 
 import { DevProjectFields } from "@/components/features/admin/dev/projects/DevProjectFields"
-import { DevProjectLinksCard } from "@/components/features/admin/dev/projects/DevProjectLinksCard"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { HeaderSubtitle, RecordHeading } from "@/components/features/admin/display/RecordPageHeader"
@@ -37,6 +36,8 @@ interface Props {
   project: DevProjectPageData
   repoOptions: RepoOptions
   publicProjectOptions: readonly ComboboxOption<ProjectId>[]
+  // La card « Fiches rattachées », dont les comptes se lisent sans retenir le journal.
+  links: ReactNode
   // Rendus entre la barre et les colonnes.
   children?: ReactNode
 }
@@ -69,6 +70,7 @@ function EditorBody({
   project,
   repoOptions,
   publicProjectOptions,
+  links,
   children,
   state,
   formAction,
@@ -117,7 +119,7 @@ function EditorBody({
               publicProjectOptions={publicProjectOptions}
               errors={state.errors}
             />
-            <DevProjectLinksCard project={project} />
+            {links}
           </>
         }
       />

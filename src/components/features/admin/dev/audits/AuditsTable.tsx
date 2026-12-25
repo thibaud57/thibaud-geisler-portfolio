@@ -109,7 +109,12 @@ function auditColumns(openThread: (audit: AuditRow) => void): Column<AuditRow>[]
   ]
 }
 
-export function AuditsTable({ audits }: { audits: readonly AuditRow[] }) {
+interface Props {
+  audits: readonly AuditRow[]
+  defaultFacetSelections?: Record<string, readonly string[]> | undefined
+}
+
+export function AuditsTable({ audits, defaultFacetSelections }: Props) {
   const router = useRouter()
   const { open } = useDevRunThread()
 
@@ -130,6 +135,7 @@ export function AuditsTable({ audits }: { audits: readonly AuditRow[] }) {
       getRowId={(audit) => audit.id}
       sections={sections}
       facets={facets}
+      {...(defaultFacetSelections && { defaultFacetSelections })}
       searchPlaceholder="Rechercher un audit"
       noun="audit"
       onRowClick={(audit) => {

@@ -13,6 +13,7 @@ import {
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
 import { projectFacet } from "@/components/features/admin/dev/project-grouping"
 import { DataTable } from "@/components/features/admin/table/DataTable"
+import { devCardsByLatestUpdate } from "@/lib/dev/dev-cards"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 import type { DevProjectOption } from "@/server/queries/dev-projects"
 
@@ -24,11 +25,7 @@ interface Props {
 export function DevCardsTable({ cards, projectOptions }: Props) {
   const { openDetail, openEdit, dialogs } = useDevCardDetail({ cards, projectOptions })
 
-  // La lecture rend les cartes dans l'ordre du board (priorité d'abord).
-  const rows = useMemo(
-    () => cards.toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()),
-    [cards],
-  )
+  const rows = useMemo(() => devCardsByLatestUpdate(cards), [cards])
   const columns = useMemo(() => {
     const { card, project, type, priority, status, pullRequest, updatedAt, notes, actions } =
       devCardColumns({

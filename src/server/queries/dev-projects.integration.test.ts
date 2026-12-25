@@ -8,11 +8,16 @@ import {
   projectIdOf,
   resetDatabase,
   seedCompany,
+  seedDevCard,
+  seedDevCardRun,
+  seedDevFinding,
   seedDevProject,
+  seedDevSpecSession,
+  seedDoneDevAudit,
   seedProject,
 } from "@/testing/prisma"
 
-import { findPublicProjectOptions, findRepoOptions } from "./dev-projects"
+import { findProjectActivity, findPublicProjectOptions, findRepoOptions } from "./dev-projects"
 
 vi.mock("@/server/agent-os/client", () => ({ listRepos: vi.fn() }))
 
@@ -88,5 +93,35 @@ describe("findPublicProjectOptions", () => {
     const options = await findPublicProjectOptions(existing ? own : null)
 
     expect(options.map(({ label }) => label)).toEqual(expected)
+  })
+})
+
+describe("findProjectActivity", () => {
+  const at = (day: number) => new Date(Date.UTC(2027, 0, day, 9))
+
+  it("sums up the cards, runs, audits and sessions of its project alone", async () => {
+    const projectId = await seedDevProject({ repo: OWN })
+    const otherId = await seedDevProject({ name: "Site vitrine", repo: FREE })
+    const cardId = await seedDevCard({ projectId, status: "EN_COURS" })
+    await seedDevCardRun({ cardId, status: "WAITING" })
+    await seedDevCard({ projectId: otherId })
+    const auditId = await seedDoneDevAudit({ projectId, runCreatedAt: at(5) })
+    await seedDevFinding({ auditId })
+    await seedDevFinding({ auditId, position: 1, state: "ACCEPTE" })
+    const otherAuditId = await seedDoneDevAudit({ projectId: otherId, runCreatedAt: at(8) })
+    await seedDevFinding({ auditId: otherAuditId })
+    await seedDevSpecSession({ projectId })
+    await seedDevSpecSession({ projectId: otherId })
+
+    const activity = await findProjectActivity(projectId)
+
+    expect(activity).toMatchObject({
+      cards: [{ id: cardId, run: { status: "WAITING" } }],
+      lastAudit: { at: at(5), status: "DONE" },
+      openFindings: 1,
+      auditCount: 1,
+      sessionCount: 1,
+    })
+    expect(activity.cards).toHaveLength(1)
   })
 })

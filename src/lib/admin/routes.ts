@@ -92,6 +92,18 @@ export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_P
 export const devSpecSessionPath = (id: DevSpecSessionId): Route =>
   `${ADMIN_DEV_SPECS_PATH}/${id}` as Route
 
+/** Le paramètre qui ouvre une liste de Dev sur un projet. */
+export const PROJECT_FILTER_PARAM = "projet"
+
+const projectListPath = (path: string, projectId: DevProjectId): Route =>
+  `${path}?${PROJECT_FILTER_PARAM}=${projectId}` as Route
+
+export const devSpecSessionsPath = (projectId: DevProjectId): Route =>
+  projectListPath(ADMIN_DEV_SPECS_PATH, projectId)
+
+export const devAuditsPath = (projectId: DevProjectId): Route =>
+  projectListPath(ADMIN_DEV_AUDITS_PATH, projectId)
+
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>
   `/admin/api/activity-reports/${id}/pdf`

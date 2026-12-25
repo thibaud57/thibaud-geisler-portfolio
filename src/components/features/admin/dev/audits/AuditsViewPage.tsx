@@ -9,6 +9,7 @@ import {
 import { AuditsTable } from "@/components/features/admin/dev/audits/AuditsTable"
 import { FindingsTable } from "@/components/features/admin/dev/audits/FindingsTable"
 import { NewAuditButton } from "@/components/features/admin/dev/audits/NewAuditButton"
+import { projectFilterOf } from "@/components/features/admin/dev/project-grouping"
 import { DataTableSkeleton } from "@/components/features/admin/table/DataTableSkeleton"
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { findSyncedDevAuditLists } from "@/server/dev/dev-runs"
@@ -29,19 +30,33 @@ const VIEWS = {
 
 interface Props {
   view: keyof typeof VIEWS
+  // La vue des audits seule s'ouvre filtrée sur un projet.
+  searchParams?: PageProps<"/admin/dev/audits">["searchParams"]
 }
 
-async function AuditsSection({ view }: Props) {
-  const { audits, findings, indicators } = await findSyncedDevAuditLists()
+async function AuditsSection({ view, searchParams }: Props) {
+  const [{ audits, findings, indicators }, params = {}] = await Promise.all([
+    findSyncedDevAuditLists(),
+    searchParams,
+  ])
+  const filter = projectFilterOf(audits, params)
   return (
     <>
       <AuditIndicators indicators={indicators} />
-      {view === "audits" ? <AuditsTable audits={audits} /> : <FindingsTable findings={findings} />}
+      {view === "audits" ? (
+        <AuditsTable
+          key={filter.tableKey}
+          audits={audits}
+          defaultFacetSelections={filter.selections}
+        />
+      ) : (
+        <FindingsTable findings={findings} />
+      )}
     </>
   )
 }
 
-export function AuditsViewPage({ view }: Props) {
+export function AuditsViewPage({ view, searchParams }: Props) {
   const { title, subtitle, skeletonWidths } = VIEWS[view]
 
   return (
@@ -56,7 +71,7 @@ export function AuditsViewPage({ view }: Props) {
         </>
       }
     >
-      <AuditsSection view={view} />
+      <AuditsSection view={view} {...(searchParams && { searchParams })} />
     </AdminListPage>
   )
 }

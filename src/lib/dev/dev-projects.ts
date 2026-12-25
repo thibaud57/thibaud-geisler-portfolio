@@ -16,6 +16,9 @@ export const DEV_PROJECT_FIELD_LABELS = {
   name: "Nom",
   description: "Description",
   status: "Statut",
+  features: "Features",
+  current: "En cours",
+  cards: "Cartes",
   repo: "Dépôt",
   site: "Site",
   publicProjects: "Projets publics",
@@ -67,6 +70,10 @@ export function githubRepoUrl(repo: string): string {
 // `develop` : une spec ou un plan y arrive avant toute release.
 export function githubFileUrl(repo: string, path: string): string {
   return `${githubRepoUrl(repo)}/blob/develop/${path}`
+}
+
+export function githubFolderUrl(repo: string, path: string): string {
+  return `${githubRepoUrl(repo)}/tree/develop/${path}`
 }
 
 // `HEAD` : la branche par défaut varie d'un dépôt à l'autre.

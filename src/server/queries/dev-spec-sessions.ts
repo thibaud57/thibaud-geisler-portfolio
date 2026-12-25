@@ -19,11 +19,9 @@ import {
   type DevProjectId,
   type DevSpecSessionId,
 } from "@/lib/ids"
-import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import type { DevProjectFeature } from "@/lib/schemas/dev-spec-session"
-import { listFeatures } from "@/server/agent-os/client"
-import { agentOsErrorLogFields } from "@/server/agent-os/errors"
+import { readBrainstormFeatures, type BrainstormError } from "@/server/dev/repo-features"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { devPullRequestSelect, devSpecPullRequestSelect } from "./dev-pull-requests"
@@ -230,7 +228,7 @@ export async function findDevSpecSession(id: DevSpecSessionId): Promise<SpecSess
   }
 }
 
-export type DevProjectFeaturesError = NotFound | { code: "no_brainstorm" } | { code: "unavailable" }
+export type DevProjectFeaturesError = NotFound | BrainstormError
 
 /** Les features de la BRAINSTORM du dépôt d'un projet, chacune disant si le projet a des cartes sur elle. */
 export async function findDevProjectFeatures(
@@ -242,15 +240,8 @@ export async function findDevProjectFeatures(
   })
   if (!project?.repo) return fail({ code: "not_found" })
 
-  const listed = await listFeatures(project.repo)
-  if (!listed.ok) {
-    const { error } = listed
-    if (error.code === "rejected" && error.reason === "brainstorm_not_found") {
-      return fail({ code: "no_brainstorm" })
-    }
-    logger.warn({ event: "dev_spec_session:features_unread", ...agentOsErrorLogFields(error) })
-    return fail({ code: "unavailable" })
-  }
+  const listed = await readBrainstormFeatures(project.repo)
+  if (!listed.ok) return listed
 
   const carded = new Set(
     project.cards.flatMap(({ subproject }) =>

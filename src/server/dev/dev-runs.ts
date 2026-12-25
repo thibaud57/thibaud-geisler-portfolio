@@ -2,7 +2,12 @@ import "server-only"
 
 import { toListedTask } from "@/lib/agent-os/run-events"
 import { tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
-import { devCardIdSchema, type DevAuditId, type DevSpecSessionId } from "@/lib/ids"
+import {
+  devCardIdSchema,
+  type DevAuditId,
+  type DevProjectId,
+  type DevSpecSessionId,
+} from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { prisma } from "@/lib/prisma"
 import { listRuns, type AgentOsRun } from "@/server/agent-os/client"
@@ -16,6 +21,7 @@ import {
   type DevAuditLists,
 } from "@/server/queries/dev-audits"
 import { findDevCards, type DevCardRow, type TasksByRun } from "@/server/queries/dev-cards"
+import { findProjectActivity, type ProjectActivity } from "@/server/queries/dev-projects"
 import {
   findDevSpecSession,
   findDevSpecSessionRunId,
@@ -148,6 +154,12 @@ export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsR
 export async function findSyncedDevCards(): Promise<DevCardRow[]> {
   const { tasks } = await syncDevRuns()
   return findDevCards({}, tasks)
+}
+
+/** L'activité d'un projet, les runs relus d'abord. */
+export async function findSyncedProjectActivity(id: DevProjectId): Promise<ProjectActivity> {
+  const { tasks } = await syncDevRuns()
+  return findProjectActivity(id, tasks)
 }
 
 /** Les listes des audits et des constats, leurs runs relus d'abord. */

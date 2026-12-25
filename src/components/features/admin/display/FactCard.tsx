@@ -2,6 +2,7 @@ import type { ReactNode } from "react"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { weeklyRhythmLines } from "@/lib/crm/opportunities"
 import type { IconComponent } from "@/lib/icons"
@@ -37,6 +38,11 @@ export function FactCard({ label, icon: Icon, children }: FactCardProps) {
       </CardContent>
     </Card>
   )
+}
+
+// La hauteur d'une valeur sur deux lignes : la card ne bouge pas à son arrivée.
+export function FactValueSkeleton() {
+  return <Skeleton className="h-9 w-24" />
 }
 
 interface IndicatorCardsProps<K extends string> {

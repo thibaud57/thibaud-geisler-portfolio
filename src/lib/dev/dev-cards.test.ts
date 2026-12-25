@@ -5,6 +5,7 @@ import {
   devBoardColumns,
   devCardRef,
   devCardsWithinPeriod,
+  openCardCount,
   parseDevCardRef,
 } from "./dev-cards"
 
@@ -40,6 +41,14 @@ describe("parseDevCardRef", () => {
 
   it.each(["C-22a", "alertes", "", "C-", "-22"])("reads no card number in %s", (query) => {
     expect(parseDevCardRef(query)).toBeNull()
+  })
+})
+
+describe("openCardCount", () => {
+  it("counts every card that is not done", () => {
+    const count = openCardCount([{ status: "PRET" }, { status: "EN_COURS" }, { status: "FAIT" }])
+
+    expect(count).toBe(2)
   })
 })
 

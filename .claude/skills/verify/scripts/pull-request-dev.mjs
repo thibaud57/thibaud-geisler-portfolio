@@ -2,7 +2,9 @@
 // feature, la fermeture se lit sur la fiche, le merge les passe en Fait. Signature fausse et dépôt inconnu n'écrivent rien.
 // Projet et cartes semés en SQL, tout porte le préfixe du passage.
 
-import { cleanupStage, closeAdmin, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevProject, sql } from "./_common.mjs"
+import {
+  cleanupStage, closeAdmin, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevCard, seedDevProject,
+} from "./_common.mjs"
 import { sendPullRequestEvent } from "./_github-event.mjs"
 
 const prefix = runPrefix()
@@ -33,13 +35,11 @@ await play(
   [
     ["préparation", async (report) => {
       const card = (key, title, status) =>
-        `('${prefix}-${key}', '${projectId}', '${title}', 'FEATURE', 'MOYENNE', '${status}', 'ADMIN', 'alertes/${key}', now())`
+        seedDevCard({ id: `${prefix}-${key}`, projectId, title, status, subproject: `alertes/${key}` })
       seedDevProject({ id: projectId, name: names.project, repo })
-      sql(`
-        insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, subproject, "updatedAt")
-          values ${card("01-schema", names.started, "EN_COURS")}, ${card("02-envoi", names.reviewed, "EN_REVUE")},
-            ${card("03-resume", names.waiting, "BACKLOG")};
-      `)
+      card("01-schema", names.started, "EN_COURS")
+      card("02-envoi", names.reviewed, "EN_REVUE")
+      card("03-resume", names.waiting, "BACKLOG")
       report.check(cards() === "EN_COURS EN_REVUE BACKLOG", "projet et trois cartes de la feature semés", cards())
     }],
     ["refus", async (report) => {

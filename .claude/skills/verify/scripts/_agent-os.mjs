@@ -5,6 +5,8 @@
 // Panne et lenteur d'une route, à chaud (un identifiant de run s'écrit `{id}`). Les pannes envoyées remplacent les
 // précédentes, `{}` rétablit toujours le cas nominal, un envoi qui ne fait que déplacer des runs les garde :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"GET /repos":{"status":503,"delayMs":12000}}'
+// Une route de dépôt se vise aussi pour lui seul, par son chemin, qui l'emporte sur `{owner}/{name}` :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"GET /repos/acme/veille-musicale/specs":{"delayMs":8000}}'
 // Les runs vivent en mémoire. Un run créé reste « queued » jusqu'à ce qu'un contrôle le déplace, par la même route :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"runs":{"<id>":{"status":"failed","failure_reason":"push_failed"}}}'
 // Les événements d'un run s'envoient de même, au format du contrat (`at` facultatif), avant les déplacements du même envoi.
@@ -29,6 +31,10 @@
 // Les sessions de specs (`document`, `specs`, `quick_spec`) sont des runs comme les autres, une seule active par cible.
 // Leurs sources sont des pièces déposées. Seuls les dépôts de `FEATURES` ont une BRAINSTORM, préfixe d'un passage ignoré
 // (`acme/verify-<hex>-agent-veille` lit celle d'`acme/agent-veille`) : les autres répondent 404.
+// Les specs d'un dépôt sont dans `SPECS`, liste vide pour les autres. Le dépôt archivé répond 409 aux deux lectures.
+// Un merge se simule en changeant les specs d'un dépôt, désigné en entier : chaque ligne envoyée, au format de `SPECS`,
+// remplace celle de même feature et de même numéro ou s'ajoute. Un nouvel envoi remplace le précédent :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"specs":{"acme/agent-veille":[["alertes","02","envoi-des-alertes","Envoi des alertes","implemented",true]]}}'
 
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -202,12 +208,60 @@ const FEATURES = {
     ["mvp", 1, "Alertes", "alertes"],
     ["mvp", 2, "Catalogue des sorties", "catalogue-des-sorties"],
   ],
+  // BRAINSTORM hors format : aucune feature lue
+  "acme/notes-libres": [],
 }
 
+// Les specs d'un dépôt : feature, numéro, slug, titre, statut et présence du plan
+const SPECS = {
+  "acme/agent-veille": [
+    ["alertes", "01", "schema-des-alertes", "Schéma des alertes", "implemented", true],
+    ["alertes", "02", "envoi-des-alertes", "Envoi des alertes", "approved", true],
+    ["alertes", "03", "relance-des-envois", "Relance des envois", "archived", true],
+    ["ancien-essai", "01", "prototype", "Prototype abandonné", "archived", false],
+    ["collecte-des-sources", "01", "lecture-des-flux", "Lecture des flux", "implemented", true],
+    ["collecte-des-sources", "02", "dedoublonnage", "Dédoublonnage des articles", "implemented", true],
+    ["correctifs-divers", "01", "journal-des-erreurs", "Journal des erreurs", "approved", false],
+  ],
+  "acme/veille-musicale": [
+    ["alertes", "01", "suivi-des-artistes", "Suivi des artistes", "approved", true],
+    ["alertes", "02", "notification-des-sorties", "Notification des sorties", "approved", false],
+  ],
+  "acme/assistant-facturation": [["releve-mensuel", "01", "export", "Export du relevé", "implemented", true]],
+  "acme/notes-libres": [["collecte", "01", "import", "Import des notes", "approved", false]],
+}
+
+const ARCHIVED_REPO = "acme/site-vitrine"
+// Lignes posées par `PUT /_fake`, par nom de dépôt entier
+const specChanges = new Map()
+const unprefixed = (repo) => repo.replace(/\/verify-[0-9a-f]{6}-/, "/")
+
 function featuresOf({ repo }) {
-  const listed = FEATURES[repo.replace(/\/verify-[0-9a-f]{6}-/, "/")]
+  const name = unprefixed(repo)
+  if (name === ARCHIVED_REPO) return refusal(409, "repo_not_piloted")
+  const listed = FEATURES[name]
   if (!listed) return refusal(404, "brainstorm_not_found")
   return listed.map(([section, number, title, slug]) => ({ section, number, title, slug }))
+}
+
+function specsOf({ repo }) {
+  const name = unprefixed(repo)
+  if (name === ARCHIVED_REPO) return refusal(409, "repo_not_piloted")
+  const keyOf = ([feature, subproject]) => `${feature}/${subproject}`
+  const rows = new Map([...(SPECS[name] ?? []), ...(specChanges.get(repo) ?? [])].map((row) => [keyOf(row), row]))
+  // Triées par feature puis numéro, comme agent-os
+  return [...rows.keys()].sort().map((key) => {
+    const [feature_slug, subproject, slug, title, status, planned] = rows.get(key)
+    return {
+      feature_slug,
+      subproject,
+      slug,
+      title,
+      status,
+      spec_path: `docs/superpowers/specs/${feature_slug}/${subproject}-${slug}-design.md`,
+      plan_path: planned ? `docs/superpowers/plans/${feature_slug}/${subproject}-${slug}.md` : null,
+    }
+  })
 }
 
 // Les types que `POST /attachments` accepte, par extension : genre du contrat et type MIME
@@ -330,6 +384,7 @@ const ROUTES = {
     { full_name: "acme/veille-musicale", archived: false },
   ],
   "GET /repos/{owner}/{name}/features": featuresOf,
+  "GET /repos/{owner}/{name}/specs": specsOf,
   "POST /runs": createRun,
   "POST /attachments": upload,
   "GET /runs": ({ query }) => ({
@@ -409,7 +464,7 @@ const server = createServer(async (request, response) => {
   const { pathname, searchParams } = new URL(request.url, "http://localhost")
   const id = /^\/(?:runs|conversations)\/([^/]+)/.exec(pathname)?.[1]
   const attachmentId = /\/attachments\/([^/]+)$/.exec(pathname)?.[1]
-  const repo = /^\/repos\/([^/]+\/[^/]+)\/features$/.exec(pathname)?.[1]
+  const repo = /^\/repos\/([^/]+\/[^/]+)\/(?:features|specs)$/.exec(pathname)?.[1]
   const named = repo ? pathname.replace(repo, "{owner}/{name}") : pathname
   const template = id ? named.replace(id, "{id}") : named
   const route = `${request.method} ${attachmentId ? template.replace(attachmentId, "{attachment_id}") : template}`
@@ -417,20 +472,21 @@ const server = createServer(async (request, response) => {
   if (route === "PUT /_fake") {
     const body = parseFaults(await text(request))
     if (body === null) return reply(response, 400, { error: "objet JSON attendu" })
-    const { runs: moves = {}, events = {}, findings = {}, ...nextFaults } = body
+    const { runs: moves = {}, events = {}, findings = {}, specs = {}, ...nextFaults } = body
     const unknown = [moves, events, findings].flatMap(Object.keys).find((runId) => !runs.has(runId))
     if (unknown) return reply(response, 404, { error: `run inconnu : ${unknown}` })
     // Avant les déplacements : un run qui passe « done » a déjà ses constats
     for (const [runId, sent] of Object.entries(findings)) findingsByRun.set(runId, findingsOf(sent))
     for (const [runId, sent] of Object.entries(events)) for (const event of sent) emit(runs.get(runId), event)
     for (const [runId, changes] of Object.entries(moves)) move(runs.get(runId), changes)
-    const scripted = ["runs", "events", "findings"].some((key) => key in body)
+    for (const [name, rows] of Object.entries(specs)) specChanges.set(name, rows)
+    const scripted = ["runs", "events", "findings", "specs"].some((key) => key in body)
     if (!scripted || Object.keys(nextFaults).length > 0) faults = nextFaults
     if (nextFaults[EVENTS_ROUTE]?.status) for (const runId of [...openStreams.keys()]) closeStreams(runId)
     return reply(response, 200, faults)
   }
 
-  const { status, code, delayMs = 0 } = faults[route] ?? {}
+  const { status, code, delayMs = 0 } = faults[`${request.method} ${pathname}`] ?? faults[route] ?? {}
   console.log(`${route}${status ? ` -> ${status}` : ""}${delayMs ? ` après ${delayMs} ms` : ""}`)
   // Lu avant l'attente : l'app coupe une réponse trop lente, un corps lu ensuite arrêterait le faux
   const sent = await buffer(request)

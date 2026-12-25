@@ -1,20 +1,33 @@
 "use client"
 
+import { useMemo } from "react"
 import { FolderKanban } from "lucide-react"
 import { useRouter } from "next/navigation"
 
 import { DeleteDevProjectDialog } from "@/components/features/admin/dev/projects/DeleteDevProjectDialog"
 import { DEV_PROJECT_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/projects/dev-project-table-widths"
+import { PhaseRings } from "@/components/features/admin/dev/projects/PhaseRings"
+import {
+  useRepoProgress,
+  type RepoProgressReads,
+} from "@/components/features/admin/dev/projects/use-repo-progress"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { FactValueSkeleton } from "@/components/features/admin/display/FactCard"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { recordLinksCell } from "@/components/features/admin/display/record-links"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { EditRowLink } from "@/components/features/admin/table/EditRowLink"
-import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
+import {
+  actionsColumn,
+  enumFacet,
+  stackedLinesCell,
+} from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { Facet } from "@/lib/admin/facets"
 import { JOURNAL_WRITTEN_BADGE } from "@/lib/admin/journal"
 import { devProjectPagePath } from "@/lib/admin/routes"
+import { assertNever } from "@/lib/assert-never"
 import {
   DEV_PROJECT_FIELD_LABELS as LABELS,
   DEV_PROJECT_STATUS_ICONS,
@@ -22,7 +35,51 @@ import {
   DEV_PROJECT_STATUSES,
   devProjectGlyph,
 } from "@/lib/dev/dev-projects"
+import { deliveredShare } from "@/lib/dev/features"
+import type { RepoProgress } from "@/lib/dev/project-facts"
 import type { DevProjectRow } from "@/server/queries/dev-projects"
+
+export type ListedDevProject = DevProjectRow & { readonly openCards: number }
+
+type LineProgress = RepoProgress | { readonly kind: "none" } | { readonly kind: "pending" }
+
+type ProjectLine = ListedDevProject & { readonly progress: LineProgress }
+
+function featuresCell({ progress }: ProjectLine) {
+  switch (progress.kind) {
+    case "none":
+      return null
+    case "pending":
+      return <Skeleton className="ml-auto h-5 w-11" />
+    case "unavailable":
+      return <span className="text-muted-foreground">Indisponible</span>
+    case "read":
+      return <PhaseRings phases={progress.phases} />
+    default:
+      return assertNever(progress)
+  }
+}
+
+function currentCell({ progress }: ProjectLine) {
+  switch (progress.kind) {
+    case "none":
+    case "unavailable":
+      return null
+    case "pending":
+      return <FactValueSkeleton />
+    case "read":
+      return stackedLinesCell(progress.current)
+    default:
+      return assertNever(progress)
+  }
+}
+
+// Une ligne sans anneau, pas encore lue comprise, se range avant toutes les parts.
+const featuresRank = ({ progress }: ProjectLine): number =>
+  (progress.kind === "read" ? deliveredShare(progress.phases) : null) ?? -1
+
+const currentTitle = ({ progress }: ProjectLine): string =>
+  (progress.kind === "read" ? progress.current?.primary : null) ?? ""
 
 function rowActions(project: DevProjectRow) {
   return (
@@ -39,7 +96,7 @@ function publicProjectsCell({ publicProjects }: DevProjectRow) {
   )
 }
 
-const COLUMNS: readonly Column<DevProjectRow>[] = [
+const COLUMNS: readonly Column<ProjectLine>[] = [
   {
     key: "project",
     header: LABELS.project,
@@ -67,6 +124,21 @@ const COLUMNS: readonly Column<DevProjectRow>[] = [
     ),
   },
   {
+    key: "features",
+    header: LABELS.features,
+    width: WIDTHS.features,
+    align: "right",
+    sortValue: featuresRank,
+    cell: featuresCell,
+  },
+  {
+    key: "current",
+    header: LABELS.current,
+    width: WIDTHS.current,
+    sortValue: currentTitle,
+    cell: currentCell,
+  },
+  {
     key: "publicProjects",
     header: LABELS.publicProjects,
     width: WIDTHS.publicProjects,
@@ -81,10 +153,19 @@ const COLUMNS: readonly Column<DevProjectRow>[] = [
         <EnumBadge label={JOURNAL_WRITTEN_BADGE.label} icon={JOURNAL_WRITTEN_BADGE.icon} />
       ) : null,
   },
+  {
+    key: "cards",
+    header: LABELS.cards,
+    width: WIDTHS.cards,
+    align: "right",
+    className: "tabular-nums",
+    sortValue: ({ openCards }) => openCards,
+    cell: ({ openCards }) => (openCards > 0 ? openCards : null),
+  },
   actionsColumn(rowActions),
 ]
 
-const FACETS: readonly Facet<DevProjectRow, "status">[] = [
+const FACETS: readonly Facet<ProjectLine, "status">[] = [
   enumFacet(
     "status",
     LABELS.status,
@@ -94,12 +175,30 @@ const FACETS: readonly Facet<DevProjectRow, "status">[] = [
   ),
 ]
 
-export function DevProjectsTable({ projects }: { projects: readonly DevProjectRow[] }) {
+interface Props {
+  projects: readonly ListedDevProject[]
+  // Une lecture par projet qui a un dépôt.
+  progressReads: RepoProgressReads
+}
+
+export function DevProjectsTable({ projects, progressReads }: Props) {
   const router = useRouter()
+  const answers = useRepoProgress(progressReads)
+  const lines = useMemo(
+    () =>
+      projects.map((project): ProjectLine => ({
+        ...project,
+        progress:
+          project.repo === null
+            ? { kind: "none" }
+            : (answers.get(project.id) ?? { kind: "pending" }),
+      })),
+    [projects, answers],
+  )
 
   return (
     <DataTable
-      rows={projects}
+      rows={lines}
       columns={COLUMNS}
       getRowId={(project) => project.id}
       searchPlaceholder="Rechercher un projet"

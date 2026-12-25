@@ -6,6 +6,7 @@ import {
   ATTACHMENT_CONTENT as CONTENT,
   ATTACHMENT_ID,
   AUDIO_CONTENT as AUDIO,
+  repoSpecOut,
   RUN_ID,
   runOut,
 } from "@/testing/agent-os-fixtures"
@@ -21,6 +22,7 @@ import {
   listFeatures,
   listFindings,
   listRepos,
+  listRepoSpecs,
   listRuns,
   openRunAttachment,
   retryRun,
@@ -595,6 +597,33 @@ describe("listFeatures", () => {
     expect(result).toEqual({
       ok: false,
       error: { code: "rejected", status: 404, reason: "brainstorm_not_found", requestId: null },
+    })
+  })
+})
+
+describe("listRepoSpecs", () => {
+  const path = "/repos/acme/agent-veille/specs"
+
+  it("returns the specs of the repository, readable or not", async () => {
+    const specs = [
+      repoSpecOut("alertes/01-schema", { status: "implemented" }),
+      repoSpecOut("alertes/02-envoi", { title: null, status: null }),
+    ]
+    fake.reply("GET", path, { status: 200, body: specs })
+
+    const result = await listRepoSpecs("acme/agent-veille")
+
+    expect(result).toEqual({ ok: true, value: specs })
+  })
+
+  it("reads a repository agent-os does not pilot as its reason", async () => {
+    fake.reply("GET", path, { status: 409, body: { code: "repo_not_piloted", request_id: null } })
+
+    const result = await listRepoSpecs("acme/agent-veille")
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 409, reason: "repo_not_piloted", requestId: null },
     })
   })
 })

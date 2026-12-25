@@ -100,7 +100,12 @@ const COLUMNS: Column<SpecSessionRow>[] = [
   },
 ]
 
-export function SpecSessionsTable({ sessions }: { sessions: readonly SpecSessionRow[] }) {
+interface Props {
+  sessions: readonly SpecSessionRow[]
+  defaultFacetSelections?: Record<string, readonly string[]> | undefined
+}
+
+export function SpecSessionsTable({ sessions, defaultFacetSelections }: Props) {
   const router = useRouter()
 
   const facets = useMemo(() => [TYPE_FACET, STATUS_FACET, projectFacet(sessions)], [sessions])
@@ -113,6 +118,7 @@ export function SpecSessionsTable({ sessions }: { sessions: readonly SpecSession
       getRowId={(session) => session.id}
       sections={sections}
       facets={facets}
+      {...(defaultFacetSelections && { defaultFacetSelections })}
       searchPlaceholder="Rechercher une session"
       noun="session"
       onRowClick={(session) => {

@@ -168,9 +168,10 @@ const toFindingRow = (
 
 const bySeverity = (findings: AuditQueryRow["findings"]) => findings.toSorted(compareFindings)
 
-// Tous les audits (le plus récent d'abord) avec ceux de leurs constats qui restent à traiter.
-async function readAudits() {
+// Les audits, d'un projet ou de tous (le plus récent d'abord), avec ceux de leurs constats qui restent à traiter.
+async function readAudits(projectId?: DevProjectId) {
   const rows = await prisma.devAudit.findMany({
+    where: { projectId },
     select: auditSelect,
     orderBy: { runCreatedAt: "desc" },
   })
@@ -186,12 +187,15 @@ async function readAudits() {
   return { audits, toTreat }
 }
 
+const openOnes = (findings: readonly FindingRow[]) =>
+  findings.filter(({ shownState }) => isOpenFinding(shownState))
+
 export async function findDevAuditLists(tasks: TasksByRun = NO_TASKS): Promise<DevAuditLists> {
   const [{ audits, toTreat }, projects] = await Promise.all([
     readAudits(),
     prisma.devProject.count({ where: { repo: { not: null } } }),
   ])
-  const open = toTreat.filter(({ shownState }) => isOpenFinding(shownState))
+  const open = openOnes(toTreat)
   const openByAudit = Map.groupBy(open, ({ audit }) => audit.id)
   const [last] = audits
 
@@ -225,6 +229,26 @@ export async function findDevAuditLists(tasks: TasksByRun = NO_TASKS): Promise<D
       running: audits.filter(({ run }) => isActiveRun(run)).length,
       projects,
     },
+  }
+}
+
+export interface ProjectAuditSummary {
+  readonly lastAudit: { readonly at: Date; readonly status: DevRunStatus } | null
+  /** Les constats à traiter encore ouverts, carte créée comprise. */
+  readonly openFindings: number
+  readonly auditCount: number
+}
+
+export async function findProjectAuditSummary(
+  projectId: DevProjectId,
+): Promise<ProjectAuditSummary> {
+  const { audits, toTreat } = await readAudits(projectId)
+  const [last] = audits
+
+  return {
+    lastAudit: last ? { at: last.run.runCreatedAt, status: last.run.status } : null,
+    openFindings: openOnes(toTreat).length,
+    auditCount: audits.length,
   }
 }
 

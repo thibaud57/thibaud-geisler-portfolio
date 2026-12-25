@@ -7,6 +7,9 @@ import { devProjectIdSchema, projectIdSchema, type DevProjectId, type ProjectId 
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { listRepos } from "@/server/agent-os/client"
+import { findProjectAuditSummary, type ProjectAuditSummary } from "@/server/queries/dev-audits"
+import { findDevCards, type DevCardRow, type TasksByRun } from "@/server/queries/dev-cards"
+import { countDevSpecSessions } from "@/server/queries/dev-spec-sessions"
 import { toPublicProjectLink, type PublicProjectLink } from "@/server/queries/public-project-link"
 
 export interface DevProjectRow {
@@ -154,4 +157,22 @@ export async function findRepoOptions(current: string | null): Promise<RepoOptio
     status: "available",
     repos: [...kept, ...free].toSorted((a, b) => a.value.localeCompare(b.value, "fr")),
   }
+}
+
+/** Ce que la base sait du travail d'un projet : ses cartes, leurs runs, ses audits et ses sessions de specs. */
+export interface ProjectActivity extends ProjectAuditSummary {
+  readonly cards: readonly DevCardRow[]
+  readonly sessionCount: number
+}
+
+export async function findProjectActivity(
+  id: DevProjectId,
+  tasks?: TasksByRun,
+): Promise<ProjectActivity> {
+  const [cards, audits, sessionCount] = await Promise.all([
+    findDevCards({ projectId: id }, tasks),
+    findProjectAuditSummary(id),
+    countDevSpecSessions(id),
+  ])
+  return { cards, ...audits, sessionCount }
 }

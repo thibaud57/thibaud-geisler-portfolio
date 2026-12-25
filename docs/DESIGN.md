@@ -244,7 +244,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Appel à l'action du hero | `ShimmerButton` | Magic UI | Un seul par page |
 | Téléchargement du CV | `DownloadCvButton` | partagé | |
 | Connexion par un tiers | `GoogleSignInButton` | partagé | `outline`, convention des boutons de connexion tiers |
-| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
+| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`, `ExternalRowLink`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
 | Création depuis une liste | `CreateLinkButton` | partagé | `default` dans l'en-tête d'une liste à fiche en page, `outline` `sm` dans une card |
 | Libellé d'un bouton d'en-tête | `CompactLabel` | partagé | Bouton réduit à son glyphe au téléphone |
 | Lancement d'un job | `JobButton`, `JobMenuButton` | partagé | Glyphe d'état pendant le run, jamais de badge à côté ; menu quand le job demande un choix |
@@ -294,6 +294,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Filtres à facettes hors `DataTable` | `FacetFilter` | partagé | Liste rendue sans `DataTable` : le même bouton « Filtres » dans sa barre d'outils |
 | Sélecteur de période | `PeriodSelect` | partagé | Choix unique avec valeur par défaut |
 | Tableau court d'une fiche | `TableCard`, `CardTable` | partagé | Sans tri, ajout `outline` `sm` dans l'en-tête |
+| Card à deux vues | `CardViews`, `CardViewsToolbar` | partagé | Un même contenu en table et en board : recherche, filtres et bascule dans l'en-tête, la période passant sous la barre au téléphone |
 | Ligne d'élément éditable en place | `ItemRow` | partagé | Tâche, note, point ouvert : édition sur la ligne, sans menu ni modale |
 | Liste repliable | `Collapsible` | shadcn/ui | Groupe de lignes à replier |
 | Notes datées | `DatedNotesBlock` | partagé | Fil d'un élément suivi dans le temps |
@@ -318,6 +319,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Type d'une session de specs | `GlyphTile`, `EnumBadge`, option de `Select` | partagé | Document `FilePenLine`, découpage `ListTodo`, spec rapide `Plus`, neutres |
 | Gravité d'un constat | `EnumBadge` | partagé | Barres de signal décroissantes (`Signal`, `SignalHigh`, `SignalMedium`, `SignalLow`) : `--destructive` aux deux niveaux hauts, puis `--warning` et `--info` |
 | État d'un constat | `EnumBadge` | partagé | Ouvert `CircleDot` atténué, carte créée `Columns3` `--info`, corrigé `CircleCheck` `--success`, accepté `CircleSlash` atténué |
+| État d'une feature | `EnumBadge` | partagé | À cadrer `CircleDashed` atténué, cadrée `ClipboardList` `--primary`, en cours `CircleDashed` `--info`, livrée `CircleCheck` `--success` |
+| État d'un sub-project | Glyphe de ligne de `RelatedLinksList` | partagé | À faire `CircleDashed` atténué, en cours `CircleDashed` `--info`, livré `CircleCheck` `--success`, libellé neutre en fin de ligne |
 
 ### Feedback et chargement
 
@@ -354,7 +357,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
-| Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle |
+| Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle, des phases qui se comptent seules ayant chacune leur anneau |
 | Graphique | `Chart` | shadcn/ui (Recharts) | Dans une card titrée ; queue regroupée en « Autres » au-delà de cinq séries |
 
 ### Contenu et texte
@@ -368,7 +371,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Bande défilante | `Marquee` | Magic UI | |
 | Rendu markdown | `MarkdownContent` | partagé | `prose` sur le site public, variante `admin` dans une fiche |
 | Texte tronqué | `TruncateTooltip` | partagé | Toute cellule ou libellé tronqué de l'admin, relu au survol s'il déborde |
-| Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran |
+| Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran ; une lecture en échec n'en est pas une : la colonne qui la porte (Features) dit seule « Indisponible » en texte atténué, les valeurs qui en dépendent (En cours, faits de la page) restant vides |
 | Adresse web, email, téléphone | `ExternalUrl` (`externalUrlLine`, `emailLine`, `phoneLine`) | partagé | Texte simple quand la valeur ne forme pas une adresse valide |
 | Image selon le thème | `ThemedImage` | partagé | Visuel à variante claire et sombre |
 | Image du stockage | `AssetImage` | partagé | Route publique ou gardée selon la clé |
@@ -563,6 +566,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 - **Saisie fermée d'une session** : la raison seule, en texte centré à la place du champ, là où la maquette (`sessionPrompt`) la porte dans un champ grisé. Décidé le 2026-12-25
 - **Carte à spec pas encore mergée** : « Lancer » retiré en « Backlog » seulement, une carte plus loin ayant déjà sa spec sur `develop`, là où la maquette (`unmergedOf`) le retire dans toutes les colonnes. Décidé le 2026-12-25
 - **Résultat d'une session** : une ligne par carte au titre de la carte, son numéro et sa colonne à côté, là où la maquette (`specSessionView`) la nomme par le fichier de sa spec. Décidé le 2026-12-25
+- **Découpage en attente de merge** : tant que la pull request de specs d'une feature « À cadrer » est ouverte, sa fiche dit « Découpage en attente de merge. » sans « Découper », là où la maquette (`featureDetail`) propose « Découper » tant qu'aucune spec n'est sur `develop`. Décidé le 2026-12-25
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

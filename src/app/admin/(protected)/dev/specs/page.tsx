@@ -1,4 +1,5 @@
-import { NewSpecSessionDialog } from "@/components/features/admin/dev/specs/NewSpecSessionDialog"
+import { projectFilterOf } from "@/components/features/admin/dev/project-grouping"
+import { OpeningSpecSessionDialog } from "@/components/features/admin/dev/specs/OpeningSpecSessionDialog"
 import { SPEC_SESSION_SKELETON_WIDTHS } from "@/components/features/admin/dev/specs/spec-session-table-widths"
 import {
   SpecSessionIndicators,
@@ -13,12 +14,22 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { findSyncedDevSpecSessions } from "@/server/dev/dev-runs"
 import { findRepoProjectOptions, type DevProjectOption } from "@/server/queries/dev-projects"
 
-async function SessionsSection() {
-  const { sessions, indicators } = await findSyncedDevSpecSessions()
+type SearchParams = PageProps<"/admin/dev/specs">["searchParams"]
+
+async function SessionsSection({ searchParams }: { searchParams: SearchParams }) {
+  const [{ sessions, indicators }, params] = await Promise.all([
+    findSyncedDevSpecSessions(),
+    searchParams,
+  ])
+  const filter = projectFilterOf(sessions, params)
   return (
     <>
       <SpecSessionIndicators indicators={indicators} />
-      <SpecSessionsTable sessions={sessions} />
+      <SpecSessionsTable
+        key={filter.tableKey}
+        sessions={sessions}
+        defaultFacetSelections={filter.selections}
+      />
     </>
   )
 }
@@ -29,10 +40,10 @@ async function NewSessionButton({
 }: {
   projectOptions: Promise<DevProjectOption[]>
 }) {
-  return <NewSpecSessionDialog projectOptions={await projectOptions} preset={null} />
+  return <OpeningSpecSessionDialog projectOptions={await projectOptions} preset={null} />
 }
 
-export default async function AdminDevSpecsPage() {
+export default async function AdminDevSpecsPage({ searchParams }: PageProps<"/admin/dev/specs">) {
   await getCurrentUser()
 
   return (
@@ -51,7 +62,7 @@ export default async function AdminDevSpecsPage() {
         </>
       }
     >
-      <SessionsSection />
+      <SessionsSection searchParams={searchParams} />
     </AdminListPage>
   )
 }

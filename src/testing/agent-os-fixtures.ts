@@ -1,10 +1,13 @@
 import type {
   AttachmentRefOut,
   ErrorCode,
+  FeatureOut,
   ProducedSpecOut,
   RepoOut,
+  RepoSpecOut,
   RunOut,
 } from "@/generated/agent-os/types.gen"
+import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import type { AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { fail, ok } from "@/server/result"
@@ -100,6 +103,28 @@ export const producedSpecOut = (
   plan_path: null,
   ...overrides,
 })
+
+/** Une feature de la BRAINSTORM d'un dépôt. */
+export const featureOut = (
+  title: string,
+  slug: string,
+  overrides: Partial<FeatureOut> = {},
+): FeatureOut => ({ section: "mvp", number: 1, title, slug, ...overrides })
+
+/** Une spec lue dans un dépôt, d'après sa référence `<feature>/<NN>-<slug>`. */
+export const repoSpecOut = (ref: string, overrides: Partial<RepoSpecOut> = {}): RepoSpecOut => {
+  const { featureSlug, number, slug, specPath } = parseSubprojectRef(ref)
+  return {
+    feature_slug: featureSlug,
+    subproject: number,
+    slug,
+    title: `Spec ${slug}`,
+    status: "approved",
+    spec_path: specPath,
+    plan_path: null,
+    ...overrides,
+  }
+}
 
 export const QUOTA_RESETS_AT = new Date("2026-11-30T14:00:00Z")
 

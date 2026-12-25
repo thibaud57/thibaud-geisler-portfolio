@@ -188,6 +188,13 @@ export const seedDevProject = ({ id, name, repo }) =>
   sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
     values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
 
+// Carte d'un projet semé, sans sub-project ni notes quand ils sont omis
+export const seedDevCard = ({ id, projectId, title, status, type = "FEATURE", priority = "MOYENNE", subproject, notes }) => {
+  const optional = (value) => (value === undefined ? "null" : `'${value}'`)
+  sql(`insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, subproject, notes, "updatedAt")
+    values ('${id}', '${projectId}', '${title}', '${type}', '${priority}', '${status}', 'ADMIN', ${optional(subproject)}, ${optional(notes)}, now());`)
+}
+
 // Les sessions, les cartes et les audits d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
 export function purgeDevProject(id) {
   sql(`delete from dev_tracking."DevSpecSession" where "projectId" = '${id}';
@@ -309,6 +316,8 @@ export function purgeCrmLeftovers(prefix, scope = {}) {
 // Gestes de l'espace admin partagés par les scénarios : la page est celle du scénario, rien n'est jugé ici
 export function adminScreens(page) {
   const dialog = () => page.locator('[role="dialog"][data-state="open"]').last()
+  // Le contenu de la page affichée, celles que le navigateur garde en cache écartées
+  const main = () => content(page).filter({ visible: true })
   // Modale ouverte repérée par son titre : la liste d'un combobox est elle aussi une couche ouverte, `dialog()` la viserait
   const titledDialog = (title) =>
     page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: title }) })
@@ -525,7 +534,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, main, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }
@@ -633,6 +642,9 @@ export async function fakeApi(path, body) {
   })
   return response.json()
 }
+
+// Les runs que le faux tient sur un dépôt
+export const runsOf = async (repo) => (await fakeApi("/runs?limit=100")).items.filter((run) => run.request.repo === repo)
 
 // Avant tout lancement, sous la session admin : un vrai agent-os recevrait des runs
 export async function requireFakeAgentOs(context) {
