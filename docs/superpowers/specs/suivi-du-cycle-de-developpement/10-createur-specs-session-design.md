@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "createur-specs-session"
 goal: "Donner sa page à une session de specs : l'échange avec elle, son avancement, ses sources et son résultat, puis poser les cartes des specs qu'elle a écrites."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "full"
 execution: "subagent-driven"
@@ -42,7 +42,7 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 
 **Données et domaine**
 - **À modifier** : `prisma/schema.prisma` (modèle `DevSpecTurn`, `DevSpecSession.pullRequestId`, `DevCard.specSessionId`) ; **à créer** : sa migration
-- **À modifier** : `src/lib/agent-jobs/thread.ts`, `thread.test.ts` (réponses données sur un questionnaire)
+- **À modifier** : `src/lib/agent-jobs/thread.ts`, `thread.test.ts` (choix donnés sur un questionnaire)
 - **À créer** : `src/lib/dev/produced-specs.ts`, `produced-specs.test.ts` (specs produites vers cartes)
 - **À modifier** : `src/server/dev/spec-sessions.ts`, `src/server/dev/dev-runs.ts`, `src/server/dev/pull-requests.ts`, `src/lib/dev/pull-requests.ts`, `src/lib/dev/card-runs.ts`, `src/lib/dev/spec-sessions.ts` et leurs tests, `src/server/dev/card-runs.ts`, `prisma/seed.ts`
 - **À modifier** : `src/server/queries/dev-spec-sessions.ts`, `src/server/queries/dev-cards.ts` (lien vers une spec pas encore mergée)
@@ -53,7 +53,7 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 - **À modifier** : `SpecSessionsTable.tsx`, `spec-session-table-widths.ts`, `SpecSessionIndicators.tsx` (même dossier)
 - **À modifier** : `src/components/features/admin/agents/ThreadQuestionnaire.tsx`, `ThreadContentItem.tsx` (réponses données)
 - **À modifier** : `src/server/actions/dev-spec-sessions.ts`, `dev-spec-sessions.types.ts`, `dev-spec-sessions.test.ts` (retouche)
-- **À modifier** : `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx` (une session s'ouvre sur sa page), `dev-card-detail.tsx`, `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`
+- **À modifier** : `src/lib/agent-jobs/prompt-mode.ts`, `src/components/features/admin/agents/RunThreadFrame.tsx` (corps du fil partagé avec la page), `src/components/features/admin/agents/ActiveRunsPanel.tsx`, `src/components/features/admin/dev/cards/use-dev-card-run.tsx` (une session s'ouvre sur sa page), `dev-card-detail.tsx`, `src/lib/admin/routes.ts`, `src/lib/admin/toasts.ts`
 
 **Recette et docs**
 - **À modifier** : `src/testing/prisma.ts`, `src/testing/test-tables.ts`, `.claude/skills/verify/SKILL.md`, `.claude/skills/verify/scripts/_agent-os.mjs`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`
@@ -61,10 +61,11 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Architecture approach
 
 - **Une page, pas une fenêtre** : une session est un échange de plusieurs questions, comme sur la maquette. Le panneau des runs et la carte y mènent ; la fenêtre du 05 reste aux cartes et aux audits
-- **Échange** : la consigne du propriétaire, puis le fil commun (`agents-internes/10`), lu par `reduceThread` sur les runs de tous les tours : texte gardé en entier, étapes d'outils et sous-agents, images (chacune retirée à la réponse qui la suit), messages du propriétaire en bulle, questions avec la réponse donnée. Le message en cours se tape et « Le run travaille… » s'affiche au pied
+- **Échange** : la consigne du propriétaire, puis le fil commun (`agents-internes/10`), lu par `useRunChain` depuis le dernier run, comme le fil d'une carte : texte gardé en entier, étapes d'outils et sous-agents, images (chacune retirée à la réponse qui la suit), messages du propriétaire en bulle, questions avec le choix donné (une réponse tapée reste en bulle). Le message en cours se tape et « Le run travaille… » s'affiche au pied
 - **Répondre** : une question par ses options ou la saisie, plusieurs par le questionnaire. Ici ou sur Telegram, la première réponse compte
-- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), avec son message ; celle demandée depuis Telegram se lit dans l'échange comme les autres, par son événement `message`. Les tours suivent la date de création d'`agent-os`
-- **Session en échec ou arrêtée** : la saisie reste ouverte, seul moyen de répondre à une question restée en texte. `agent-os` relance le même run avec le message : aucun tour de plus, le message est gardé sur le tour. S'il le refuse (`not_retouchable`), seul « Relancer » reste
+- **Retouche** : sur une session terminée, la saisie devient « Demander une retouche… ». `agent-os` reprend la même session sur la même branche et met à jour la pull request. Chaque retouche est un tour de la session (`DevSpecTurn`), qui dit seulement à quelle session son run appartient : son message se lit dans l'échange par l'événement `message` d'`agent-os`, qu'elle vienne de l'admin ou de Telegram. Les tours suivent la date de création d'`agent-os`
+- **Session en échec ou arrêtée** : la saisie reste ouverte, seul moyen de répondre à une question restée en texte. `agent-os` relance le même run avec le message : aucun tour de plus, le message rejoint l'échange de la même façon. S'il le refuse (`not_retouchable`), seul « Relancer » reste
+- **Pièces** : la réponse, la retouche et le message de reprise portent celles de la saisie commune, comme la suite d'un job
 - **Saisie pendant le travail** : active en `hold`, l'envoi retenu. Elle se ferme une fois la pull request mergée ou fermée (« La pull request est close : lancez une nouvelle session. »). Une session abandonnée n'a plus de saisie
 - **À droite** : « Avancement » (tâches de la session), « Sources » (noms gardés au lancement), « Résultat » (pull request et son état, specs écrites, cartes)
 - **Pull request** : rattachée à la fin du run par l'adresse qu'il rend. Le webhook du 06 enregistre aussi les branches `docs/…` d'un dépôt suivi, pour qu'un merge lu avant la fin du run ne se perde pas
@@ -74,10 +75,11 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
   - une session lancée depuis une carte rattache la spec à **cette** carte, sans en créer d'autre ;
   - une spec dont la référence ne suit pas le format des cartes est écartée
 - **Gardé dans l'app** : les tours et la pull request. Chaque carte retient la session qui a écrit sa spec. Le résultat se lit sur ces cartes, il reste donc là après la purge d'`agent-os`
-- **« Prêt » au merge** : un run part de `develop`, donc une spec non mergée ne peut pas encore être implémentée. Au merge de la pull request de la session, ses cartes en « Backlog » passent « Prêt ». D'ici là, ou si elle est fermée sans merge, la fiche dit « Spec pas encore mergée. » à la place de « Lancer »
+- **« Prêt » au merge** : un run part de `develop`, donc une spec non mergée ne peut pas encore être implémentée. Au merge de la pull request de la session, ses cartes en « Backlog » passent « Prêt ». D'ici là, ou si elle est fermée sans merge, la fiche d'une carte en « Backlog » dit « Spec pas encore mergée. » à la place de « Lancer » ; plus loin que « Backlog », sa spec est déjà sur `develop`, même réécrite par une autre session
 - **Liens vers une spec** : le fichier sur `develop` une fois mergée, la pull request sinon, fermée comprise
-- **Arrêter, relancer, abandonner** : comme une carte. Abandonner une retouche rend la session à son état terminé d'avant ; abandonner le premier run la laisse en liste, sans action
-- **Liste** : colonne « Résultat » (« PR #191 », nombre de cartes dessous), indicateur « PR à relire »
+- **Un seul travail par carte** : un run et une session ne tournent jamais ensemble sur une même carte, au lancement comme à la relance, dans les deux sens
+- **Arrêter, relancer, abandonner** : comme une carte, depuis la page, y compris pour une session remplacée par une plus récente. Abandonner une retouche rend la session à son état terminé d'avant ; abandonner le premier run la laisse en liste, sans action
+- **Liste** : colonne « Résultat » en dernier (« PR #191 », nombre de cartes dessous), « PR à relire » en indicateur et sur la ligne de chaque projet
 
 ## Acceptance criteria
 
@@ -127,13 +129,13 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 ## Tests à écrire
 
 ### Unit
-- `src/lib/agent-jobs/thread.test.ts` : une question répondue garde sa réponse, choix ou texte libre
+- `src/lib/agent-jobs/thread.test.ts` : une question répondue garde ses choix ; un texte libre reste la bulle du propriétaire
 - `src/lib/dev/produced-specs.test.ts` :
   - spec vers carte, dépendances en notes, titre absent remplacé par le slug
   - specs déjà portées par une carte écartées
   - référence hors du format des cartes écartée
 - `src/lib/dev/pull-requests.test.ts` : une branche `docs/…` est enregistrée sans carte
-- `src/server/actions/dev-spec-sessions.test.ts` : refus d'une retouche traduits, message gardé
+- `src/server/actions/dev-spec-sessions.test.ts` : refus d'une retouche traduits, pièces transmises
 
 ### Integration
 - `src/server/dev/spec-sessions.integration.test.ts` :
@@ -156,20 +158,6 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 - **Spec ancienne, sans carte, retouchée par une session** : elle reçoit une carte, le propriétaire la supprime
 - **Carte d'une spec supprimée** : la spec quitte « Résultat », elle reste dans la pull request
 - **Projet déplacé vers un autre dépôt** : la session garde ses liens
-
-## Points à trancher avant l'implémentation
-
-Nés du fil commun (`agents-internes/10`), à poser au propriétaire avant la première tâche :
-
-- **`DevSpecTurn.resumes`** : l'événement `message` d'`agent-os` porte déjà le texte envoyé, rien ne lirait plus ce champ. Le retirer du modèle ?
-- **Trombone d'une session** : la saisie commune en a un, `requestFollowUp` ne transporte aucune pièce. Transmettre les pièces ou masquer le trombone ?
-- **Saisie d'une session en échec ou arrêtée** : `runPromptModeOf` la ferme, la spec la garde ouverte. Quelle variante du mode pour une session ?
-- **Images de l'échange** : la spec retire chacune à la réponse qui la suit, une première version les gardait toutes. Laquelle retenir ?
-
-Nés du lancement des sessions (`createur-specs-lancement`) :
-
-- **Fil d'un échec remplacé ou abandonné** : il dit « relancez depuis le panneau des runs », qui ne le liste plus. Quel texte, ou une relance depuis la page de la session ?
-- **Run et session d'une même carte** : une session ne regarde que les sessions de sa carte et un run que ses runs. Faut-il les exclure dans les deux sens ?
 
 ## Architectural decisions
 
