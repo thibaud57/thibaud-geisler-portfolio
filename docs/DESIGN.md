@@ -388,7 +388,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Pièce jointe | `Attachment` | shadcn/ui | États `uploading`, `done`, `error` |
 | Questions de l'agent | `Questionnaire` | shadcn/ui | Posées une à une |
 | Étapes d'une session | `Trace` | shadcn/ui | Lignes regroupées sous un repliable ; l'état colore le seul glyphe |
-| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; tranchée, son glyphe d'issue remplace les boutons |
+| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; texte entier, qui défile au-delà de 240px ; tranchée, son glyphe d'issue remplace les boutons |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
 
 ### Effets visuels
