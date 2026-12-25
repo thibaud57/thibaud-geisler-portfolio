@@ -1431,6 +1431,7 @@
         "properties": {
           "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
           "repo": { "type": "string", "title": "Repo" },
+          "site": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Site" },
           "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
           "thinking": {
             "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
@@ -1445,6 +1446,7 @@
         "properties": {
           "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
           "repo": { "type": "string", "title": "Repo" },
+          "site": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Site" },
           "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
           "thinking": {
             "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
@@ -1896,7 +1898,17 @@
       },
       "FindingCategory": {
         "type": "string",
-        "enum": ["security", "dependency", "quality", "tests", "docs", "feature"],
+        "enum": [
+          "security",
+          "dependency",
+          "quality",
+          "tests",
+          "docs",
+          "feature",
+          "seo",
+          "performance",
+          "accessibility"
+        ],
         "title": "FindingCategory"
       },
       "FindingEventOut": {
@@ -1907,11 +1919,12 @@
           "title": { "type": "string", "title": "Title" },
           "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
           "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "page": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Page" },
           "kind": { "type": "string", "const": "finding", "title": "Kind" },
           "at": { "type": "string", "format": "date-time", "title": "At" }
         },
         "type": "object",
-        "required": ["id", "severity", "category", "title", "path", "line", "kind", "at"],
+        "required": ["id", "severity", "category", "title", "path", "line", "page", "kind", "at"],
         "title": "FindingEventOut"
       },
       "FindingOut": {
@@ -1922,11 +1935,22 @@
           "title": { "type": "string", "title": "Title" },
           "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
           "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "page": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Page" },
           "detail": { "type": "string", "title": "Detail" },
           "created_at": { "type": "string", "format": "date-time", "title": "Created At" }
         },
         "type": "object",
-        "required": ["id", "severity", "category", "title", "path", "line", "detail", "created_at"],
+        "required": [
+          "id",
+          "severity",
+          "category",
+          "title",
+          "path",
+          "line",
+          "page",
+          "detail",
+          "created_at"
+        ],
         "title": "FindingOut"
       },
       "FindingSeverity": {

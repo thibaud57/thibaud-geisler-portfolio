@@ -32,7 +32,7 @@ export function AuditIndicators({ indicators }: { indicators: AuditIndicatorsDat
     open: { primary: String(open), secondary: countOf(critical, "critique") },
     last: last && {
       primary: formatShortInstantDate(last.at),
-      secondary: auditNameOf(last.projectName),
+      secondary: auditNameOf(last.kind, last.projectName),
     },
     running: { primary: String(running), secondary: "file d'agent-os" },
     projects: { primary: String(projects), secondary: "lecture GitHub" },

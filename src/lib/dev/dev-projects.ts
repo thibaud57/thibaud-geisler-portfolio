@@ -17,6 +17,7 @@ export const DEV_PROJECT_FIELD_LABELS = {
   description: "Description",
   status: "Statut",
   repo: "Dépôt",
+  site: "Site",
   publicProjects: "Projets publics",
   journal: "Journal",
   details: "Bilan",

@@ -17,6 +17,7 @@ const failed: AuditRow = {
   id: devAuditIdSchema.parse("a1"),
   runId: "run-1",
   project: { id: devProjectIdSchema.parse("d1"), name: "Agent de veille" },
+  kind: "DEPOT",
   status: "FAILED",
   failureReason: "scanner_failed",
   runCreatedAt: new Date("2027-01-04T09:00:00Z"),

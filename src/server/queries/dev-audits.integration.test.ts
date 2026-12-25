@@ -72,7 +72,7 @@ describe("findDevAuditLists", () => {
     expect(indicators).toEqual({
       open: 3,
       critical: 1,
-      last: { at: at(7), projectName: "Site vitrine" },
+      last: { at: at(7), kind: "DEPOT", projectName: "Site vitrine" },
       running: 1,
       projects: 2,
     })

@@ -43,7 +43,7 @@
   {
     "name": "dev_fetch",
     "title": "Fetch a development tracking record",
-    "description": "Fetch one record of the development tracking by id. For a dev-project: name, description, status, repository, its journal (details, markdown) and its public portfolio projects (id, title, publication status). For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project, run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null) and pullRequest (the last GitHub pull request that carries its work: number, url, state OPEN, MERGED or CLOSED, or null). Call dev_search first to get the id. Returns an error naming the id if nothing matches.",
+    "description": "Fetch one record of the development tracking by id. For a dev-project: name, description, status, repository, site address (siteUrl), its journal (details, markdown) and its public portfolio projects (id, title, publication status). For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project, run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null) and pullRequest (the last GitHub pull request that carries its work: number, url, state OPEN, MERGED or CLOSED, or null). Call dev_search first to get the id. Returns an error naming the id if nothing matches.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -76,7 +76,7 @@
   {
     "name": "dev_query",
     "title": "List development tracking records",
-    "description": "List the records of one entity, filtered and paginated. Returns { rows, total }: summary rows (for a dev-project id, name, description, status, repository, journal (written or to_write) and publicProjects (filter status); for a dev-card id, card, title, type, priority, status, subproject, sentryIssue and project (filters projectId, status, type and open)) and the total count before pagination. Page with offset. Projects are listed in the order of the admin, by status (ACTIF, CONCEPTION, EN_PAUSE, ARCHIVE) then name: sort is ignored, order desc reverses the list. Cards are listed by priority (HAUTE, MOYENNE, BASSE) then latest change: sort is ignored, order desc reverses the list.",
+    "description": "List the records of one entity, filtered and paginated. Returns { rows, total }: summary rows (for a dev-project id, name, description, status, repository, siteUrl, journal (written or to_write) and publicProjects (filter status); for a dev-card id, card, title, type, priority, status, subproject, sentryIssue and project (filters projectId, status, type and open)) and the total count before pagination. Page with offset. Projects are listed in the order of the admin, by status (ACTIF, CONCEPTION, EN_PAUSE, ARCHIVE) then name: sort is ignored, order desc reverses the list. Cards are listed by priority (HAUTE, MOYENNE, BASSE) then latest change: sort is ignored, order desc reverses the list.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -254,6 +254,19 @@
                     }
                   ],
                   "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "siteUrl": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Public address of the live site of the project (e.g. \"https://veille.example.com\"): https with a domain name (no IP address, localhost or internal name) without a trailing dot, no port, credentials, query or fragment, a path made of letters, digits and / - _ . ~ only, at most 200 characters. null removes it."
                 },
                 "publicProjectIds": {
                   "default": [],
@@ -455,6 +468,18 @@
                     }
                   ],
                   "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "siteUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Public address of the live site of the project (e.g. \"https://veille.example.com\"): https with a domain name (no IP address, localhost or internal name) without a trailing dot, no port, credentials, query or fragment, a path made of letters, digits and / - _ . ~ only, at most 200 characters. null removes it."
                 },
                 "publicProjectIds": {
                   "type": "array",

@@ -15,6 +15,7 @@ export interface DevProjectRow {
   readonly description: string
   readonly status: DevProjectStatus
   readonly repo: string | null
+  readonly siteUrl: string | null
   readonly journal: JournalState
   readonly publicProjects: readonly PublicProjectLink[]
 }
@@ -39,6 +40,7 @@ const devProjectSelect = {
   description: true,
   status: true,
   repo: true,
+  siteUrl: true,
   details: true,
   updatedAt: true,
   publicProjects: {
@@ -55,6 +57,7 @@ const toDevProjectRow = (row: DevProjectQueryRow): DevProjectRow => ({
   description: row.description,
   status: row.status,
   repo: row.repo,
+  siteUrl: row.siteUrl,
   journal: journalState(row.details),
   publicProjects: row.publicProjects.map(({ project }) => toPublicProjectLink(project)),
 })
@@ -84,23 +87,25 @@ export async function findActiveDevProjects(): Promise<ActiveDevProject[]> {
   return rows.map(({ id, name }) => ({ id: devProjectIdSchema.parse(id), name }))
 }
 
-interface DevProjectOption {
-  value: DevProjectId
-  label: string
-  secondary?: string
+export interface DevProjectOption {
+  readonly value: DevProjectId
+  readonly label: string
+  readonly secondary?: string
+  readonly hasSite: boolean
 }
 
 // Archivé : plus proposé à l'écran, le domaine l'accepte encore.
 async function findOptions(where: Prisma.DevProjectWhereInput = {}): Promise<DevProjectOption[]> {
   const rows = await prisma.devProject.findMany({
     where: { status: { not: "ARCHIVE" }, ...where },
-    select: { id: true, name: true, repo: true },
+    select: { id: true, name: true, repo: true, siteUrl: true },
     orderBy: { name: "asc" },
   })
-  return rows.map(({ id, name, repo }) => ({
+  return rows.map(({ id, name, repo, siteUrl }) => ({
     value: devProjectIdSchema.parse(id),
     label: name,
     secondary: repo ?? undefined,
+    hasSite: siteUrl !== null,
   }))
 }
 

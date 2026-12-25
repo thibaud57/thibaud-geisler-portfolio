@@ -3,6 +3,7 @@ import * as z from "zod"
 import { zRunStatus } from "@/generated/agent-os/zod.gen"
 import { CrmJob, DevPullRequestState, DevRunType } from "@/generated/prisma/browser"
 import type { ActiveRun } from "@/lib/agent-jobs/active-runs"
+import { DEV_AUDIT_KINDS } from "@/lib/dev/audits"
 import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
 
 export const ACTIVE_RUNS_PATH = "/admin/api/runs/active"
@@ -39,6 +40,7 @@ const devRunSchema = z.discriminatedUnion("type", [
     type: z.literal("AUDIT"),
     audit: z.object({
       id: devAuditIdSchema,
+      kind: z.enum(DEV_AUDIT_KINDS),
       projectId: devProjectIdSchema,
       projectName: z.string(),
     }),

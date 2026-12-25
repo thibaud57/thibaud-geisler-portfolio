@@ -3,12 +3,15 @@ import {
   CircleDot,
   CircleSlash,
   Columns3,
+  FolderGit2,
+  Globe,
   Signal,
   SignalHigh,
   SignalLow,
   SignalMedium,
 } from "lucide-react"
 
+import type { FailureReason } from "@/generated/agent-os"
 import { DevFindingSeverity, type DevCardPriority } from "@/generated/prisma/browser"
 import type {
   DevCardStatus,
@@ -25,15 +28,38 @@ import { formatShortInstantDate, formatShortTimeOrNull } from "@/lib/date-time"
 import { DEV_RUN_QUEUED_TEXT, DEV_RUN_STOP_REQUESTED_TOAST } from "@/lib/dev/card-runs"
 import { formatRunDuration } from "@/lib/dev/run-progress"
 import type { IconComponent } from "@/lib/icons"
+import { keysOf } from "@/lib/keys-of"
 import { toSingleLine } from "@/lib/schemas/fields"
 import { capitalize, countOf } from "@/lib/text"
 import { tintedIcons } from "@/lib/tinted-icon"
 
-// Le nom d'un audit partout dans l'admin, sa date s'affiche dessous.
-export const AUDIT_NAME = "Audit du dépôt"
+export type DevAuditKind = "DEPOT" | "SITE"
 
-export const auditNameOf = (projectName: string | null): string =>
-  joinParts(AUDIT_NAME, projectName)
+export const AUDIT_KIND_LABELS: Record<DevAuditKind, string> = { DEPOT: "Dépôt", SITE: "Site" }
+
+export const DEV_AUDIT_KINDS = keysOf(AUDIT_KIND_LABELS)
+
+export const AUDIT_KIND_ICONS: Record<DevAuditKind, IconComponent> = {
+  DEPOT: FolderGit2,
+  SITE: Globe,
+}
+
+// Aucun type n'est enregistré : un audit qui a visité une adresse porte sur elle, les autres sur le dépôt.
+export const auditKindOf = ({ site }: { readonly site: string | null }): DevAuditKind =>
+  site === null ? "DEPOT" : "SITE"
+
+// Ce qu'un audit vise : « un seul à la fois » et « dernier terminé » valent par projet et par type.
+export const auditTargetKeyOf = (projectId: string, kind: DevAuditKind): string =>
+  `${projectId}:${kind}`
+
+// Le nom d'un audit partout dans l'admin, sa date s'affiche dessous.
+export const AUDIT_NAMES: Record<DevAuditKind, string> = {
+  DEPOT: "Audit du dépôt",
+  SITE: "Audit du site",
+}
+
+export const auditNameOf = (kind: DevAuditKind, projectName: string | null): string =>
+  joinParts(AUDIT_NAMES[kind], projectName)
 
 export const LAUNCH_AUDIT_LABEL = "Lancer un audit"
 
@@ -54,10 +80,17 @@ function stoppedText(reason: string | null): string {
   return `${standaloneFailureText(reason, null)} : ${STOPPED_CLAUSE}.`
 }
 
+// Un site injoignable ne laisse aucun fichier de constats : agent-os n'a alors rien de plus précis à en dire.
+const isSilentSiteFailure = (kind: DevAuditKind, reason: string | null): boolean =>
+  kind === "SITE" && (reason === null || reason === ("findings_unreadable" satisfies FailureReason))
+
 /** Ce que la page d'un audit sans constat dit à leur place. */
 export function auditEmptyStateOf(audit: {
   readonly status: DevRunStatus
   readonly failureReason: string | null
+  readonly kind: DevAuditKind
+  /** `false` : agent-os a purgé le run, il n'a plus de fil à lire. */
+  readonly runKept: boolean
 }): { readonly title: string; readonly description: string } {
   switch (audit.status) {
     case "QUEUED":
@@ -68,7 +101,13 @@ export function auditEmptyStateOf(audit: {
     case "DONE":
       return { title: "Aucun constat", description: "L'audit n'a rien relevé." }
     case "FAILED":
-      return { title: "Audit en échec", description: stoppedText(audit.failureReason) }
+      return {
+        title: "Audit en échec",
+        description:
+          audit.runKept && isSilentSiteFailure(audit.kind, audit.failureReason)
+            ? "Aucun constat rendu : voir le fil du run."
+            : stoppedText(audit.failureReason),
+      }
     case "INTERRUPTED":
       return { title: "Audit interrompu", description: stoppedText(audit.failureReason) }
     default:
@@ -142,6 +181,7 @@ export function auditDateLabel({
 
 export const AUDIT_FIELD_LABELS = {
   audit: "Audit",
+  kind: "Type",
   status: "État",
   findings: "Constats",
 } as const
@@ -154,6 +194,7 @@ export const DEV_FINDING_FIELD_LABELS = {
   state: "État",
   card: "Carte",
   recordedOn: "Relevé le",
+  page: "Page",
   path: "Chemin",
   detail: "Détail",
 } as const
@@ -176,6 +217,9 @@ export const DEV_FINDING_CATEGORY_LABELS: Record<DevFindingCategory, string> = {
   TESTS: "Tests",
   DOCS: "Docs",
   FEATURE: "Features",
+  SEO: "SEO",
+  PERFORMANCE: "Vitesse",
+  ACCESSIBILITY: "Accessibilité",
 }
 
 /** L'état d'un constat tel qu'il s'affiche : « Carte créée » se déduit de sa carte, rien ne l'enregistre. */
@@ -264,6 +308,7 @@ export function auditDeleteDescription(findingCount: number): string {
 interface ListedAudit {
   readonly id: string
   readonly project: { readonly id: string }
+  readonly kind: DevAuditKind
   readonly status: DevRunStatus
   readonly runCreatedAt: Date
 }
@@ -273,19 +318,20 @@ interface ListedFinding {
   readonly shownState: ShownFindingState
 }
 
-// Chaque audit relit tout le dépôt : les constats d'un audit plus ancien ne restent à traiter que par leur carte ouverte.
+// Chaque audit relit tout ce qu'il vise : les constats d'un audit plus ancien du même type ne restent à traiter
+// que par leur carte ouverte.
 export function openFindings<T extends ListedFinding>(
   findings: readonly T[],
   audits: readonly ListedAudit[],
 ): T[] {
-  // Le dernier posé l'emporte : il reste l'audit le plus récent de chaque projet.
-  const lastByProject = new Map(
+  // Le dernier posé l'emporte : il reste l'audit le plus récent de chaque projet et de chaque type.
+  const lastByTarget = new Map(
     audits
       .filter(({ status }) => status === "DONE")
       .toSorted((a, b) => a.runCreatedAt.getTime() - b.runCreatedAt.getTime())
-      .map(({ project, id }) => [project.id, id]),
+      .map(({ project, kind, id }) => [auditTargetKeyOf(project.id, kind), id]),
   )
-  const lastAudits = new Set(lastByProject.values())
+  const lastAudits = new Set(lastByTarget.values())
 
   return findings.filter(
     ({ audit, shownState }) => lastAudits.has(audit.id) || shownState === "CARTE_CREEE",
@@ -323,12 +369,14 @@ interface FindingPlace {
 export const findingLocationOf = ({ path, line }: FindingPlace): string | null =>
   path === null || line === null ? path : `${path}:${line}`
 
+/** Le détail, puis où corriger : la page visitée avant le fichier. */
 export function cardNotesOf({
   detail,
+  page,
   ...place
-}: FindingPlace & { readonly detail: string }): string {
-  const location = findingLocationOf(place)
-  return location === null ? detail : `${detail}\n\n${location}`
+}: FindingPlace & { readonly detail: string; readonly page: string | null }): string {
+  const places = [page, findingLocationOf(place)].filter((part) => part !== null)
+  return places.length === 0 ? detail : `${detail}\n\n${places.join("\n")}`
 }
 
 export const cardTitleOf = (title: string): string => toSingleLine(title)

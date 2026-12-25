@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { Columns3, FolderGit2, ListTodo, RotateCcw, ShieldCheck } from "lucide-react"
+import { Columns3, ListTodo, RotateCcw, ShieldCheck } from "lucide-react"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { RunProgressList } from "@/components/features/admin/agents/RunProgressList"
@@ -37,7 +37,8 @@ import { joinParts } from "@/lib/agent-jobs/jobs"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { formatShortDateTime } from "@/lib/date-time"
 import {
-  AUDIT_NAME,
+  AUDIT_KIND_ICONS,
+  AUDIT_NAMES,
   AUDIT_STOP_TEXTS,
   auditEmptyStateOf,
   auditProgressText,
@@ -77,8 +78,8 @@ function AuditHeader({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept
   return (
     <>
       <RecordPageHeader
-        leading={<GlyphTile icon={FolderGit2} size="lg" />}
-        title={AUDIT_NAME}
+        leading={<GlyphTile icon={AUDIT_KIND_ICONS[audit.kind]} size="lg" />}
+        title={AUDIT_NAMES[audit.kind]}
         badges={
           // Run purgé chez agent-os : plus de fil à ouvrir.
           runKept ? (
@@ -116,7 +117,7 @@ function AuditHeader({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept
   )
 }
 
-function FindingsCard({ audit }: { audit: AuditPageData }) {
+function FindingsCard({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept">) {
   const { openDetail, openEdit, dialogs } = useFindingDetail(audit.findings)
   const { severity, state, card } = findingColumns({ onEdit: openEdit })
 
@@ -141,7 +142,7 @@ function FindingsCard({ audit }: { audit: AuditPageData }) {
         getRowId={(finding) => finding.id}
         onRowClick={openDetail}
         rowLabel={(finding) => finding.title}
-        empty={{ icon: ShieldCheck, ...auditEmptyStateOf(audit) }}
+        empty={{ icon: ShieldCheck, ...auditEmptyStateOf({ ...audit, runKept }) }}
       />
       {dialogs}
     </>
@@ -181,7 +182,7 @@ export function AuditPage({ audit, runKept, tasks }: SyncedDevAudit) {
     <>
       <AuditHeader audit={audit} runKept={runKept} />
       <FormColumns
-        main={<FindingsCard audit={audit} />}
+        main={<FindingsCard audit={audit} runKept={runKept} />}
         aside={
           <>
             {tasks === null ? null : (

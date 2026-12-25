@@ -3,6 +3,7 @@
 import { ShieldCheck } from "lucide-react"
 import { useMemo } from "react"
 
+import { auditKindFacet } from "@/components/features/admin/dev/audits/audit-kind-facet"
 import { findingColumns } from "@/components/features/admin/dev/audits/finding-columns"
 import { useFindingDetail } from "@/components/features/admin/dev/audits/use-finding-detail"
 import { projectSections } from "@/components/features/admin/dev/project-grouping"
@@ -49,6 +50,7 @@ const FACETS = [
     DEV_FINDING_CATEGORY_LABELS,
     (finding: FindingRow) => finding.category,
   ),
+  auditKindFacet((finding: FindingRow) => finding.audit.kind),
 ]
 
 export function FindingsTable({ findings }: { findings: readonly FindingRow[] }) {

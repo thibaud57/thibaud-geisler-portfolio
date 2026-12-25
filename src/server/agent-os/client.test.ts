@@ -295,6 +295,7 @@ describe("listFindings", () => {
         path: "src/feed.ts",
         line: 42,
         detail: "Un flux qui ne répond pas bloque la collecte.",
+        page: null,
         created_at: "2026-11-29T10:00:00Z",
       },
     ]

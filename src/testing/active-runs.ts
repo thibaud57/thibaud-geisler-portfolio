@@ -24,6 +24,7 @@ export const activeDevRun = (
 export const activeAuditRun = (
   overrides: Partial<Omit<ActiveAuditRun, "kind" | "type" | "audit">> = {},
   projectId = "project-1",
+  kind: ActiveAuditRun["audit"]["kind"] = "DEPOT",
 ): ActiveAuditRun => ({
   kind: "dev",
   type: "AUDIT",
@@ -32,6 +33,7 @@ export const activeAuditRun = (
   createdAt: new Date("2026-12-04T11:00:00.000Z"),
   audit: {
     id: devAuditIdSchema.parse("audit-1"),
+    kind,
     projectId: devProjectIdSchema.parse(projectId),
     projectName: "Agent de veille",
   },

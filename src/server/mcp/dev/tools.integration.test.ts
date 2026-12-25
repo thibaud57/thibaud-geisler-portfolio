@@ -65,7 +65,8 @@ const listed = async (entity: string, column: string, args: Record<string, unkno
 
 describe("dev_create", () => {
   it("creates then fetches a project with the template", async () => {
-    const created = await call("dev_create", createArgs({ repo: REPO }))
+    const siteUrl = "https://veille.example.com"
+    const created = await call("dev_create", createArgs({ repo: REPO, siteUrl }))
 
     const { id } = idSchema.parse(jsonOf(created))
     const fetched = await call("dev_fetch", { entity: "dev-project", id })
@@ -75,6 +76,7 @@ describe("dev_create", () => {
       description: "Veille automatisée pour Acme",
       status: "CONCEPTION",
       repo: REPO,
+      siteUrl,
       details: DEV_PROJECT_DETAILS_TEMPLATE,
       publicProjects: [],
     })
@@ -82,6 +84,19 @@ describe("dev_create", () => {
 })
 
 describe("dev_update", () => {
+  // Les outils écrivent sans passer par le schéma du formulaire : ils portent la même règle d'adresse.
+  it("refuses a site address that is not public", async () => {
+    const id = await seedDevProject()
+
+    const refused = await call(
+      "dev_update",
+      updateArgs(id, { fields: { siteUrl: "https://10.0.0.1" } }),
+    )
+
+    expect(refused.isError).toBe(true)
+    expect(textOf(refused)).toContain("siteUrl must be a public https address")
+  })
+
   it("fills one section and keeps the others", async () => {
     const id = await seedDevProject()
 

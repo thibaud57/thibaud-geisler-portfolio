@@ -5,11 +5,14 @@ import { randomUUID } from "node:crypto"
 import type { FindingCategory, FindingSeverity } from "@/generated/agent-os/types.gen"
 import type { DevFindingSeverity, Prisma } from "@/generated/prisma/client"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
+import { assertNever } from "@/lib/assert-never"
 import {
   AUDIT_FINDINGS_LOST_REASON,
   cardNotesOf,
   cardPriorityOf,
   cardTitleOf,
+  auditTargetKeyOf,
+  type DevAuditKind,
 } from "@/lib/dev/audits"
 import { devRunStatusOf, isActiveRun } from "@/lib/dev/card-runs"
 import {
@@ -33,6 +36,7 @@ import {
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { LAUNCH_TRANSACTION_TIMEOUT_MS, lockLaunches } from "@/server/agent-os/launch-lock"
 import { isRunStillActive } from "@/server/agent-os/read-run"
+import { guardedLookup } from "@/server/company-logo/safe-fetch"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
@@ -61,6 +65,7 @@ function auditReadOf(run: AgentOsRun) {
   return {
     runId: run.id,
     repo: request.repo,
+    site: request.site ?? null,
     done,
     runCreatedAt: new Date(run.created_at),
     copy: {
@@ -81,9 +86,10 @@ const insertAudits = (
   audits: readonly (AuditRead & { readonly projectId: string })[],
 ) =>
   db.devAudit.createMany({
-    data: audits.map(({ projectId, runId, runCreatedAt, copy }) => ({
+    data: audits.map(({ projectId, runId, site, runCreatedAt, copy }) => ({
       projectId,
       runId,
+      site,
       runCreatedAt,
       ...copy,
     })),
@@ -123,7 +129,7 @@ const FINDING_SEVERITIES: Readonly<Record<FindingSeverity, DevFindingSeverity>> 
 
 const findingRowOf = (
   auditId: string,
-  { severity, category, title, detail, path, line }: AgentOsFinding,
+  { severity, category, title, detail, path, line, page }: AgentOsFinding,
   position: number,
 ) => ({
   auditId,
@@ -134,6 +140,7 @@ const findingRowOf = (
   detail,
   path,
   line,
+  page,
 })
 
 // Les constats se lisent hors transaction, puis s'écrivent d'un bloc avec l'état qui solde l'audit.
@@ -196,13 +203,14 @@ export async function settlePurgedAudits(runIds: readonly string[]): Promise<voi
   })
 }
 
-// L'état enregistré peut dater : le dernier audit non soldé se relit avant de refuser.
+// L'état enregistré peut dater : le dernier audit non soldé du même type se relit avant de refuser.
 async function isAuditRunning(
   db: Prisma.TransactionClient,
   projectId: DevProjectId,
+  kind: DevAuditKind,
 ): Promise<AgentOsResult<boolean>> {
   const pending = await db.devAudit.findFirst({
-    where: { projectId, ...UNSETTLED_DEV_AUDIT },
+    where: { projectId, site: kind === "SITE" ? { not: null } : null, ...UNSETTLED_DEV_AUDIT },
     orderBy: { runCreatedAt: "desc" },
     select: { runId: true },
   })
@@ -212,13 +220,59 @@ async function isAuditRunning(
 export type AuditLaunchError =
   | { code: "project_not_found" }
   | { code: "no_repo" }
+  | { code: "no_site" }
+  | { code: "site_blocked" }
+  | { code: "site_changed" }
   | { code: "audit_active" }
   | { code: "agent_os"; error: AgentOsError }
 
+interface AuditTarget {
+  readonly repo: string
+  /** `null` pour un audit du dépôt. */
+  readonly site: string | null
+}
+
+async function findAuditTarget(
+  db: Prisma.TransactionClient,
+  projectId: DevProjectId,
+  kind: DevAuditKind,
+): Promise<
+  DomainResult<
+    AuditTarget,
+    Extract<AuditLaunchError, { code: "project_not_found" | "no_repo" | "no_site" }>
+  >
+> {
+  const project = await db.devProject.findUnique({
+    where: { id: projectId },
+    select: { repo: true, siteUrl: true },
+  })
+  if (project === null) return fail({ code: "project_not_found" })
+  if (project.repo === null) return fail({ code: "no_repo" })
+
+  switch (kind) {
+    case "DEPOT":
+      return ok({ repo: project.repo, site: null })
+    case "SITE":
+      return project.siteUrl === null
+        ? fail({ code: "no_site" })
+        : ok({ repo: project.repo, site: project.siteUrl })
+    default:
+      return assertNever(kind)
+  }
+}
+
+// La session d'un audit de site tourne sur le réseau du serveur : une adresse interne ou introuvable ne part pas.
+const resolvesPublicly = (site: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    guardedLookup(new URL(site).hostname, {}, (error) => {
+      resolve(error === null)
+    })
+  })
+
 // Un envoi dont la réponse s'est perdue garde sa clé chez l'appelant : rejouée après la fin du run, elle rendrait
 // l'ancien audit au lieu d'en lancer un.
-async function createAuditRun(repo: string, idempotencyKey: string) {
-  const request = { type: "audit", repo } as const
+async function createAuditRun({ repo, site }: AuditTarget, idempotencyKey: string) {
+  const request = { type: "audit", repo, ...(site === null ? {} : { site }) } as const
   const created = await createRun(request, idempotencyKey)
   const spent = created.ok && !created.value.created && !isActiveRunStatus(created.value.run.status)
   return spent ? createRun(request, randomUUID()) : created
@@ -226,23 +280,33 @@ async function createAuditRun(repo: string, idempotencyKey: string) {
 
 type AuditLaunch = DomainResult<{ id: DevAuditId; runId: string }, AuditLaunchError>
 
-/** agent-os ne refuse pas un second audit : un seul à la fois par projet, sous verrou. */
-export function launchAudit(projectId: DevProjectId, idempotencyKey: string): Promise<AuditLaunch> {
+/** agent-os ne refuse pas un second audit : un seul à la fois par projet et par type, sous verrou. */
+export async function launchAudit(
+  projectId: DevProjectId,
+  kind: DevAuditKind,
+  idempotencyKey: string,
+): Promise<AuditLaunch> {
+  // La résolution DNS se fait avant la transaction : elle ne retient ni verrou ni connexion.
+  const checked = await findAuditTarget(prisma, projectId, kind)
+  if (!checked.ok) return checked
+  const { site: checkedSite } = checked.value
+  if (checkedSite !== null && !(await resolvesPublicly(checkedSite))) {
+    return fail({ code: "site_blocked" })
+  }
+
   return prisma.$transaction(
     async (tx): Promise<AuditLaunch> => {
-      await lockLaunches(tx, `audit:${projectId}`)
-      const project = await tx.devProject.findUnique({
-        where: { id: projectId },
-        select: { repo: true },
-      })
-      if (project === null) return fail({ code: "project_not_found" })
-      if (project.repo === null) return fail({ code: "no_repo" })
+      await lockLaunches(tx, `audit:${auditTargetKeyOf(projectId, kind)}`)
+      const target = await findAuditTarget(tx, projectId, kind)
+      if (!target.ok) return target
+      // Changée depuis sa vérification, l'adresse ne part pas : un nouveau lancement la vérifie.
+      if (target.value.site !== checkedSite) return fail({ code: "site_changed" })
 
-      const running = await isAuditRunning(tx, projectId)
+      const running = await isAuditRunning(tx, projectId, kind)
       if (!running.ok) return fail({ code: "agent_os", error: running.error })
       if (running.value) return fail({ code: "audit_active" })
 
-      const created = await createAuditRun(project.repo, idempotencyKey)
+      const created = await createAuditRun(target.value, idempotencyKey)
       if (!created.ok) return fail({ code: "agent_os", error: created.error })
       const read = auditReadOf(created.value.run)
       if (read === null) throw new Error("agent-os answered an audit with another type of run")
@@ -281,6 +345,7 @@ export async function createFindingCard(id: DevFindingId): Promise<FindingCard> 
         detail: true,
         path: true,
         line: true,
+        page: true,
         severity: true,
         card: { select: { number: true } },
       },

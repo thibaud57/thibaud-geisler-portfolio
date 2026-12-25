@@ -18,14 +18,21 @@ import {
   isOpenFinding,
   openFindings,
   shownFindingState,
+  type DevAuditKind,
   type ShownFindingState,
 } from "./audits"
 
 const audit = (id: string, projectId: string, day: number, status: DevRunStatus = "DONE") => ({
   id,
   project: { id: projectId },
+  kind: "DEPOT" as DevAuditKind,
   status,
   runCreatedAt: new Date(Date.UTC(2027, 0, day)),
+})
+
+const siteAudit = (id: string, projectId: string, day: number) => ({
+  ...audit(id, projectId, day),
+  kind: "SITE" as const,
 })
 
 const finding = (id: string, auditId: string, shownState: ShownFindingState = "OUVERT") => ({
@@ -51,6 +58,20 @@ describe("shownFindingState", () => {
 })
 
 describe("openFindings", () => {
+  it("keeps the last audit of each kind", () => {
+    const audits = [
+      audit("depot-1", "veille", 1),
+      audit("depot-2", "veille", 2),
+      siteAudit("site-1", "veille", 3),
+      siteAudit("site-2", "veille", 4),
+    ]
+    const findings = audits.map(({ id }) => finding(`constat-${id}`, id))
+
+    const kept = openFindings(findings, audits)
+
+    expect(idsOf(kept)).toEqual(["constat-depot-2", "constat-site-2"])
+  })
+
   it("keeps the findings of the last finished audit of each project", () => {
     const audits = [
       audit("veille-1", "veille", 1),
@@ -151,15 +172,27 @@ describe("cardNotesOf", () => {
     { path: "src/feed.ts", line: 42, location: "src/feed.ts:42" },
     { path: "src/feed.ts", line: null, location: "src/feed.ts" },
   ])("writes the detail then $location in the notes", ({ path, line, location }) => {
-    const notes = cardNotesOf({ detail, path, line })
+    const notes = cardNotesOf({ detail, page: null, path, line })
 
     expect(notes).toBe(`${detail}\n\n${location}`)
   })
 
   it("leaves the path out when there is none", () => {
-    const notes = cardNotesOf({ detail, path: null, line: null })
+    const notes = cardNotesOf({ detail, page: null, path: null, line: null })
 
     expect(notes).toBe(detail)
+  })
+
+  it("writes the page before the file in the notes of a card", () => {
+    const notes = cardNotesOf({ detail, page: "/fr/services", path: "src/feed.ts", line: 42 })
+
+    expect(notes).toBe(`${detail}\n\n/fr/services\nsrc/feed.ts:42`)
+  })
+
+  it("writes the page alone when no file was found", () => {
+    const notes = cardNotesOf({ detail, page: "/fr/services", path: null, line: null })
+
+    expect(notes).toBe(`${detail}\n\n/fr/services`)
   })
 })
 
@@ -295,7 +328,54 @@ describe("auditEmptyStateOf", () => {
   ] as const)(
     "says why a $status audit with reason $failureReason has no finding",
     ({ status, failureReason, title, description }) => {
-      expect(auditEmptyStateOf({ status, failureReason })).toEqual({ title, description })
+      expect(auditEmptyStateOf({ status, failureReason, kind: "DEPOT", runKept: true })).toEqual({
+        title,
+        description,
+      })
+    },
+  )
+
+  const silent = "Aucun constat rendu : voir le fil du run."
+
+  it.each([
+    { status: "FAILED", failureReason: null, description: silent },
+    // Site injoignable : la commande n'écrit aucun fichier de constats
+    { status: "FAILED", failureReason: "findings_unreadable", description: silent },
+    {
+      status: "FAILED",
+      failureReason: "worker_lost",
+      description: "Session perdue : l'audit s'est arrêté avant de rendre ses constats.",
+    },
+    {
+      status: "FAILED",
+      failureReason: "findings_lost",
+      description: "Constats perdus : relancez l'audit.",
+    },
+    { status: "INTERRUPTED", failureReason: null, description: stopped },
+  ] as const)(
+    "says why a $status site audit with reason $failureReason has no finding",
+    ({ status, failureReason, description }) => {
+      const empty = auditEmptyStateOf({ status, failureReason, kind: "SITE", runKept: true })
+
+      expect(empty.description).toBe(description)
+    },
+  )
+
+  it.each([
+    { failureReason: null, description: stopped },
+    {
+      failureReason: "findings_unreadable",
+      description:
+        "Findings d'audit illisibles : l'audit s'est arrêté avant de rendre ses constats.",
+    },
+  ])(
+    "does not send to the thread of a purged site audit with reason $failureReason",
+    ({ failureReason, description }) => {
+      const audit = { status: "FAILED", failureReason, kind: "SITE", runKept: false } as const
+
+      const empty = auditEmptyStateOf(audit)
+
+      expect(empty.description).toBe(description)
     },
   )
 })

@@ -6,6 +6,7 @@ import {
   type ActiveCardRun,
   type ActiveRun,
 } from "@/lib/agent-jobs/active-runs"
+import { auditKindOf } from "@/lib/dev/audits"
 import { runStatusOf } from "@/lib/dev/card-runs"
 import { progressOf } from "@/lib/dev/run-progress"
 import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
@@ -64,12 +65,13 @@ async function findPanelCardRuns(tasks: DevRunsReading["tasks"]): Promise<Active
 }
 
 async function findPanelAuditRuns(tasks: DevRunsReading["tasks"]): Promise<ActiveAuditRun[]> {
-  // Les audits terminés sont lus aussi : le plus récent d'un projet écarte ses échecs
+  // Les audits terminés sont lus aussi : le plus récent d'un projet écarte les échecs de son type
   const audits = await prisma.devAudit.findMany({
     where: { project: { audits: { some: { status: { not: "DONE" } } } } },
     select: {
       id: true,
       runId: true,
+      site: true,
       status: true,
       runCreatedAt: true,
       project: { select: { id: true, name: true } },
@@ -77,7 +79,7 @@ async function findPanelAuditRuns(tasks: DevRunsReading["tasks"]): Promise<Activ
   })
 
   return panelAuditRuns(
-    audits.map(({ id, runId, status, runCreatedAt, project }) => ({
+    audits.map(({ id, runId, site, status, runCreatedAt, project }) => ({
       kind: "dev",
       type: "AUDIT",
       runId,
@@ -85,6 +87,7 @@ async function findPanelAuditRuns(tasks: DevRunsReading["tasks"]): Promise<Activ
       createdAt: runCreatedAt,
       audit: {
         id: devAuditIdSchema.parse(id),
+        kind: auditKindOf({ site }),
         projectId: devProjectIdSchema.parse(project.id),
         projectName: project.name,
       },

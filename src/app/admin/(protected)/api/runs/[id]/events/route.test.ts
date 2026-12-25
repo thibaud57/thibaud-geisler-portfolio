@@ -144,6 +144,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
             title: "Confidential finding title",
             path: null,
             line: null,
+            page: null,
             at: AT,
           },
         },

@@ -254,6 +254,18 @@ describe("panelAuditRuns", () => {
     expect(runIds).toEqual(["latest"])
   })
 
+  it("keeps a failed audit that only the other kind of audit followed", () => {
+    const site = activeAuditRun(
+      { runId: "site", status: "done", createdAt: new Date(Date.UTC(2027, 0, 4, 9)) },
+      "project-1",
+      "SITE",
+    )
+
+    const runIds = listed([audit("depot", "failed", 8), site])
+
+    expect(runIds).toEqual(["depot"])
+  })
+
   // Lancé hors de l'admin, un audit peut en doubler un autre.
   it("keeps every running audit of a project", () => {
     const audits = [audit("older", "running", 8), audit("newer", "queued", 9)]

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CirclePlus, FolderGit2 } from "lucide-react"
+import { CirclePlus } from "lucide-react"
 
 import { FINDING_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/audits/audit-table-widths"
 import { createCardFromFinding } from "@/components/features/admin/dev/audits/create-finding-card"
@@ -19,6 +19,8 @@ import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { Badge } from "@/components/ui/badge"
 import { formatShortInstantDate } from "@/lib/date-time"
 import {
+  AUDIT_KIND_ICONS,
+  AUDIT_NAMES,
   DEV_FINDING_CATEGORY_LABELS,
   DEV_FINDING_FIELD_LABELS as LABELS,
   DEV_FINDING_SEVERITIES,
@@ -43,12 +45,12 @@ function cardCell(finding: FindingRow) {
   )
 }
 
-/** Titre d'un constat, son chemin dessous, sa catégorie sans lui. */
-export function findingTitleCell({ title, path, category }: FindingRow, leading?: ReactNode) {
+/** Titre d'un constat, dessous son chemin, sinon sa page, sinon sa catégorie. */
+export function findingTitleCell({ title, path, page, category }: FindingRow, leading?: ReactNode) {
   return (
     <TitleCell
       title={title}
-      subtitle={path ?? DEV_FINDING_CATEGORY_LABELS[category]}
+      subtitle={path ?? page ?? DEV_FINDING_CATEGORY_LABELS[category]}
       leading={leading}
     />
   )
@@ -63,8 +65,9 @@ export function findingColumns({ onEdit }: { onEdit: (finding: FindingRow) => vo
       width: WIDTHS.finding,
       identity: true,
       sortValue: (finding) => finding.title,
-      searchValue: ({ title, path }) => `${title} ${path ?? ""}`,
-      cell: (finding) => findingTitleCell(finding, <GlyphTile icon={FolderGit2} />),
+      searchValue: ({ title, path, page }) => `${title} ${path ?? ""} ${page ?? ""}`,
+      cell: (finding) =>
+        findingTitleCell(finding, <GlyphTile icon={AUDIT_KIND_ICONS[finding.audit.kind]} />),
     },
     category: {
       key: "category",
@@ -80,6 +83,7 @@ export function findingColumns({ onEdit }: { onEdit: (finding: FindingRow) => vo
       width: WIDTHS.audit,
       ...DATE_COLUMN,
       sortValue: ({ audit }) => audit.runCreatedAt.getTime(),
+      searchValue: ({ audit }) => AUDIT_NAMES[audit.kind],
       cell: (finding) => (
         <StackedCell
           primary={findingAuditLink(finding)}

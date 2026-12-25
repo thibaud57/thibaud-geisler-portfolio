@@ -13,6 +13,9 @@
 // Les constats d'un run d'audit se posent par la même route, en remplaçant les précédents : aucun sans envoi. L'app ne
 // les lit qu'une fois le run « done », et une panne de `GET /runs/{id}/findings` les rend illisibles :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"findings":{"<id>":[{"severity":"high","category":"quality","title":"Flux lu sans délai","detail":"Un flux muet bloque la collecte.","path":"src/feed.ts","line":42}]}}'
+// Un run d'audit qui porte une adresse `site` audite le site : ses constats visent une page et ses catégories s'ajoutent
+// à celles du dépôt (`seo`, `performance`, `accessibility`) :
+//   curl -X PUT http://localhost:<port>/_fake -d '{"findings":{"<id>":[{"severity":"medium","category":"accessibility","title":"Image sans texte","detail":"Une image ne se décrit pas.","page":"/fr/services"}]}}'
 // Une panne de statut sur `GET /runs/{id}/events` coupe aussi les flux ouverts.
 // Une panne peut porter son code d'erreur : '{"POST /runs/{id}/answer":{"status":409,"code":"attachment_unavailable"}}'.
 // Une pièce déposée par `POST /attachments` se relit sur tout run dont une réponse ou un message la cite ; un événement
@@ -50,12 +53,13 @@ const errorOut = (code) => ({ code, request_id: null })
 const refusal = (status, code) => new Reply(status, errorOut(code))
 const branchOf = ({ type, repo, slug, feature_slug }) => `${repo} ${type === "correction" ? `fix/${slug}` : `feat/${feature_slug}`}`
 
-// Un run actif par carte et par branche, comme agent-os
+// Un run actif par carte et par branche, comme agent-os : un audit lit une copie détachée, sans branche
 function busy(request, cardId) {
   const active = [...runs.values()].filter((run) => ACTIVE.has(run.status))
   if (cardId && active.some((run) => run.card_id === cardId)) return refusal(409, "card_busy")
   // Un job n'a ni dépôt ni branche
-  const taken = request.repo && active.some((run) => branchOf(run.request) === branchOf(request))
+  const branched = request.repo && request.type !== "audit"
+  const taken = branched && active.some((run) => branchOf(run.request) === branchOf(request))
   return taken ? refusal(409, "branch_busy") : null
 }
 
@@ -123,14 +127,18 @@ function createRun({ body: { request, card_id = null, idempotency_key } }) {
   const refused = busy(request, card_id)
   if (refused) return refused
 
-  const run = queueRun({ request, card_id })
+  // agent-os rend l'adresse d'un audit, nulle pour celui du dépôt
+  const stored = request.type === "audit" ? { site: null, ...request } : request
+  const run = queueRun({ request: stored, card_id })
   runIdsByKey.set(idempotency_key, run.id)
   return new Reply(201, run)
 }
 
 // Constats d'un audit, complétés des champs que le contrat émet toujours
 const findingsOf = (sent) =>
-  sent.map((finding) => ({ id: randomUUID(), path: null, line: null, created_at: new Date().toISOString(), ...finding }))
+  sent.map((finding) => ({
+    id: randomUUID(), path: null, line: null, page: null, created_at: new Date().toISOString(), ...finding,
+  }))
 
 // Les références des pièces citées, `null` si l'une est inconnue : agent-os ne dit pas laquelle
 const refsOf = (ids) => (ids.every((id) => uploads.has(id)) ? ids.map((id) => uploads.get(id).ref) : null)

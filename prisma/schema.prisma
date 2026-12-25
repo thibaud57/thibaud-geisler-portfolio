@@ -1528,6 +1528,7 @@ model DevProject {
   description    String
   status         DevProjectStatus          @default(CONCEPTION)
   repo           String?                   @unique
+  siteUrl        String?
   details        String?
   publicProjects DevProjectPublicProject[]
   cards          DevCard[]
@@ -1687,12 +1688,14 @@ model DevCardRun {
   @@schema("dev_tracking")
 }
 
-// Audit du dépôt lancé chez agent-os : la copie de son run, dont les constats survivent à sa purge.
+// Audit du dépôt ou du site en ligne lancé chez agent-os : la copie de son run, dont les constats survivent à sa purge.
 model DevAudit {
   id             String       @id @default(uuid(7))
   projectId      String
   project        DevProject   @relation(fields: [projectId], references: [id], onDelete: Restrict)
   runId          String       @unique
+  // Adresse visitée par un audit de site, nulle pour un audit du dépôt : celle du projet peut changer après.
+  site           String?
   status         DevRunStatus
   failureReason  String?
   // Nul tant que les constats du run n'ont pas été enregistrés : l'audit reste à relire.
@@ -1725,6 +1728,9 @@ enum DevFindingCategory {
   TESTS
   DOCS
   FEATURE
+  SEO
+  PERFORMANCE
+  ACCESSIBILITY
 
   @@schema("dev_tracking")
 }
@@ -1749,6 +1755,8 @@ model DevFinding {
   detail    String
   path      String?
   line      Int?
+  // Chemin sur le site de la page visée, pour un audit de site.
+  page      String?
   state     DevFindingState    @default(OUVERT)
   cardId    String?            @unique
   card      DevCard?           @relation(fields: [cardId], references: [id], onDelete: SetNull)

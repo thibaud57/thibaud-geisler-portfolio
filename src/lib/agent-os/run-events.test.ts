@@ -85,6 +85,7 @@ const finding = (): AgentOsEvent => ({
   title: "Typo",
   path: null,
   line: null,
+  page: null,
   at: AT,
 })
 

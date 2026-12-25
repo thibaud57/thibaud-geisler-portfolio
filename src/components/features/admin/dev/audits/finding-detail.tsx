@@ -8,7 +8,7 @@ import { ADMIN_DEV_CARDS_PATH, devAuditPagePath } from "@/lib/admin/routes"
 import { joinParts } from "@/lib/agent-jobs/jobs"
 import { formatShortInstantDate } from "@/lib/date-time"
 import {
-  AUDIT_NAME,
+  AUDIT_NAMES,
   DEV_FINDING_CATEGORY_LABELS,
   DEV_FINDING_FIELD_LABELS as LABELS,
   DEV_FINDING_SEVERITY_ICONS,
@@ -21,7 +21,9 @@ import { devCardRef } from "@/lib/dev/dev-cards"
 import type { FindingRow } from "@/server/queries/dev-audits"
 
 export function findingAuditLink({ audit }: FindingRow) {
-  return <InlineRecordLink href={devAuditPagePath(audit.id)}>{AUDIT_NAME}</InlineRecordLink>
+  return (
+    <InlineRecordLink href={devAuditPagePath(audit.id)}>{AUDIT_NAMES[audit.kind]}</InlineRecordLink>
+  )
 }
 
 export function findingCardLink(card: NonNullable<FindingRow["card"]>) {
@@ -41,11 +43,11 @@ export function buildFindingDetail(
   finding: FindingRow,
   { onEdit, onCreateCard }: Handlers,
 ): DetailContent {
-  const { title, category, severity, shownState, card, audit, project, detail } = finding
+  const { title, category, severity, shownState, card, audit, project, page, detail } = finding
 
   return {
     title,
-    subtitle: joinParts(project.name, AUDIT_NAME),
+    subtitle: joinParts(project.name, AUDIT_NAMES[audit.kind]),
     badges: [
       headerBadge(shownState, SHOWN_FINDING_STATE_LABELS, SHOWN_FINDING_STATE_ICONS),
       headerBadge(severity, DEV_FINDING_SEVERITY_LABELS, DEV_FINDING_SEVERITY_ICONS),
@@ -56,6 +58,7 @@ export function buildFindingDetail(
           { label: LABELS.category, value: DEV_FINDING_CATEGORY_LABELS[category] },
           { label: LABELS.audit, value: findingAuditLink(finding) },
           { label: LABELS.recordedOn, value: formatShortInstantDate(audit.runCreatedAt) },
+          ...(page === null ? [] : [{ label: LABELS.page, value: page }]),
           { label: LABELS.path, value: findingLocationOf(finding) },
           { label: LABELS.card, value: card && findingCardLink(card) },
         ],

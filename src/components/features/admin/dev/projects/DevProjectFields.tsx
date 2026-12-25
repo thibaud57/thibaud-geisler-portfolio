@@ -110,6 +110,18 @@ export function DevProjectFields({
           />
         )}
       </div>
+      <div className="sm:col-span-2">
+        <FieldInput
+          id={`${formId}-siteUrl`}
+          form={formId}
+          name="siteUrl"
+          label={LABELS.site}
+          type="url"
+          defaultValue={project?.siteUrl ?? ""}
+          placeholder="https://veille.example.com"
+          errors={errors.siteUrl}
+        />
+      </div>
       <div className="min-w-0 sm:col-span-2">
         <FormField
           id={publicProjectsId}

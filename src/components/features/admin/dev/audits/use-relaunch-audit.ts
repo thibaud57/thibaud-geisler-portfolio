@@ -13,13 +13,13 @@ export function useRelaunchAudit(launchKeys: IdempotencyKeys) {
   const launchOnce = useIdempotentLaunch(launchKeys)
 
   return useCallback(
-    async ({ runId, audit: { projectId, projectName } }: AuditRunRef) => {
+    async ({ runId, audit: { projectId, kind, projectName } }: AuditRunRef) => {
       const launched = await launchOnce(
         // Une clé par projet rejouerait un vieux run après une relance dont la réponse s'est perdue.
         `relaunch:${runId}`,
-        (key) => relaunchAuditAction(projectId, key),
+        (key) => relaunchAuditAction(projectId, kind, key),
         () => {
-          toastAuditLaunched(projectName)
+          toastAuditLaunched(kind, projectName)
         },
       )
       // Même refusée : un audit a bougé depuis la lecture qui offrait « Relancer »

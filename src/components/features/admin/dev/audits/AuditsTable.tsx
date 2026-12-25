@@ -1,12 +1,13 @@
 "use client"
 
-import { FolderGit2, ShieldCheck } from "lucide-react"
+import { ShieldCheck } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useMemo } from "react"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
 import { ThreadBadge } from "@/components/features/admin/agents/ThreadBadge"
 import { auditRunRefOf, auditThreadOf } from "@/components/features/admin/dev/audits/audit-thread"
+import { auditKindFacet } from "@/components/features/admin/dev/audits/audit-kind-facet"
 import { AUDIT_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/audits/audit-table-widths"
 import { DeleteAuditDialog } from "@/components/features/admin/dev/audits/DeleteAuditDialog"
 import { projectFacet, projectSections } from "@/components/features/admin/dev/project-grouping"
@@ -27,11 +28,12 @@ import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import {
   AUDIT_FIELD_LABELS as LABELS,
-  AUDIT_NAME,
-  auditNameOf,
+  AUDIT_KIND_ICONS,
+  AUDIT_NAMES,
   auditDateLabel,
   auditFindingsSummary,
   auditGroupMeta,
+  auditNameOf,
 } from "@/lib/dev/audits"
 import { runStatusOf } from "@/lib/dev/card-runs"
 import { sessionProgressOf } from "@/lib/dev/run-progress"
@@ -43,6 +45,8 @@ const EMPTY: EmptyStateContent = {
   description: "Aucun audit pour le moment. Lancez-en un via le bouton ci-dessus.",
 }
 
+const KIND_FACET = auditKindFacet((audit: AuditRow) => audit.kind)
+
 const STATUS_FACET = enumFacet(
   "status",
   LABELS.status,
@@ -51,7 +55,7 @@ const STATUS_FACET = enumFacet(
   (audit: AuditRow) => runStatusOf(audit.status),
 )
 
-const nameOf = ({ project }: AuditRow) => auditNameOf(project.name)
+const nameOf = ({ kind, project }: AuditRow) => auditNameOf(kind, project.name)
 
 // Badge du run qui ouvre son fil, l'anneau de ses tâches tant qu'il travaille.
 function StatusCell({ audit, onOpen }: { audit: AuditRow; onOpen: () => void }) {
@@ -84,9 +88,9 @@ function auditColumns(openThread: (audit: AuditRow) => void): Column<AuditRow>[]
       searchValue: (audit) => joinParts(nameOf(audit), auditDateLabel(audit)),
       cell: (audit) => (
         <TitleCell
-          title={AUDIT_NAME}
+          title={AUDIT_NAMES[audit.kind]}
           subtitle={auditDateLabel(audit)}
-          leading={<GlyphTile icon={FolderGit2} />}
+          leading={<GlyphTile icon={AUDIT_KIND_ICONS[audit.kind]} />}
         />
       ),
     },
@@ -125,7 +129,7 @@ export function AuditsTable({ audits }: { audits: readonly AuditRow[] }) {
       }),
     [open],
   )
-  const facets = useMemo(() => [STATUS_FACET, projectFacet(audits)], [audits])
+  const facets = useMemo(() => [KIND_FACET, STATUS_FACET, projectFacet(audits)], [audits])
   const sections = useMemo(() => projectSections(audits, auditGroupMeta), [audits])
 
   return (

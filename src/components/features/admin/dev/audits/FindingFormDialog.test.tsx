@@ -24,10 +24,15 @@ const finding: FindingRow = {
   detail: "Une coupure perd la collecte.",
   path: "src/feed.ts",
   line: 42,
+  page: null,
   state: "OUVERT",
   shownState: "OUVERT",
   card: null,
-  audit: { id: devAuditIdSchema.parse("a1"), runCreatedAt: new Date("2027-01-04T09:00:00Z") },
+  audit: {
+    id: devAuditIdSchema.parse("a1"),
+    kind: "DEPOT",
+    runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+  },
   project: { id: devProjectIdSchema.parse("d1"), name: "Agent de veille" },
   version: "2027-01-04T09:00:00.000Z",
 }

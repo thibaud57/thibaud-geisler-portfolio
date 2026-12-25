@@ -48,7 +48,7 @@ const VERSION = "2027-01-04T09:00:00.000Z"
 const ALREADY_RUNNING = "Un audit est déjà en cours sur ce projet."
 
 const launchForm = (fields: Record<string, string> = {}) =>
-  form({ projectId: "d1", idempotencyKey: "key-1", ...fields })
+  form({ projectId: "d1", kind: "DEPOT", idempotencyKey: "key-1", ...fields })
 
 const findingForm = (fields: Record<string, string> = {}) =>
   form({ severity: "BASSE", state: "ACCEPTE", [RECORD_VERSION_FIELD]: VERSION, ...fields })
@@ -64,7 +64,7 @@ beforeEach(() => {
 describe("authentication", () => {
   it.each([
     ["launchAuditAction", (data: FormData) => launchAuditAction(INITIAL_FORM_STATE, data)],
-    ["relaunchAuditAction", () => relaunchAuditAction("d1", "key-1")],
+    ["relaunchAuditAction", () => relaunchAuditAction("d1", "DEPOT", "key-1")],
     ["createFindingCardAction", () => createFindingCardAction("f1")],
     [
       "updateFindingAction",
@@ -91,7 +91,7 @@ describe("launchAuditAction", () => {
   it("launches under the key of the click and gives the audit back", async () => {
     const state = await launch()
 
-    expect(launchAudit).toHaveBeenCalledWith("d1", "key-1")
+    expect(launchAudit).toHaveBeenCalledWith("d1", "DEPOT", "key-1")
     expect(state).toEqual({ ok: true, errors: {}, message: null, id: AUDIT_ID, runId: RUN_1 })
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
     expect(log.info).toHaveBeenCalledWith({
@@ -143,6 +143,24 @@ describe("launchAuditAction", () => {
     expect(state).toMatchObject({ errors: { projectId: ["Ce projet n'a pas de dépôt."] } })
   })
 
+  it.each([
+    { code: "no_site" as const, message: "Ce projet n'a pas de site." },
+    {
+      code: "site_blocked" as const,
+      message: "Adresse du site interne ou introuvable : vérifiez la fiche du projet.",
+    },
+    {
+      code: "site_changed" as const,
+      message: "L'adresse du site vient de changer : relancez l'audit.",
+    },
+  ])("says why the site cannot be audited: $code", async ({ code, message }) => {
+    vi.mocked(launchAudit).mockResolvedValue(fail({ code }))
+
+    const state = await launch(launchForm({ kind: "SITE" }))
+
+    expect(state).toMatchObject({ errors: { projectId: [message] } })
+  })
+
   it("realigns the screen on a project deleted elsewhere", async () => {
     vi.mocked(launchAudit).mockResolvedValue(fail({ code: "project_not_found" }))
 
@@ -155,6 +173,7 @@ describe("launchAuditAction", () => {
   it.each([
     ["projectId", "", "Choisissez un projet"],
     ["idempotencyKey", "key with spaces", "Demande invalide"],
+    ["kind", "AUTRE", "Demande invalide"],
   ])("refuses the %s « %s » without launching", async (field, value, message) => {
     const state = await launch(launchForm({ [field]: value }))
 
@@ -164,17 +183,17 @@ describe("launchAuditAction", () => {
 })
 
 describe("relaunchAuditAction", () => {
-  it("launches a new run on the project of the audit", async () => {
-    const result = await relaunchAuditAction("d1", "key-2")
+  it("launches a new run of the same kind on the project of the audit", async () => {
+    const result = await relaunchAuditAction("d1", "SITE", "key-2")
 
-    expect(launchAudit).toHaveBeenCalledWith("d1", "key-2")
+    expect(launchAudit).toHaveBeenCalledWith("d1", "SITE", "key-2")
     expect(result).toEqual({ ok: true, value: { id: AUDIT_ID, runId: RUN_1 } })
   })
 
   it("says an audit is already running on the project", async () => {
     vi.mocked(launchAudit).mockResolvedValue(fail({ code: "audit_active" }))
 
-    const result = await relaunchAuditAction("d1", "key-2")
+    const result = await relaunchAuditAction("d1", "SITE", "key-2")
 
     expect(result).toEqual({ ok: false, message: ALREADY_RUNNING })
   })

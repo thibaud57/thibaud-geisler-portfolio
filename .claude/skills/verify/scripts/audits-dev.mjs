@@ -1,8 +1,9 @@
-// Parcours d'un audit de dépôt contre le faux agent-os : lancé par la modale, suivi sans recharger jusqu'à ses constats triés,
-// une carte créée depuis un constat puis faite, un second audit qui ne laisse dans « Constats » que ce qui reste à traiter
-// puis la suppression du premier. Hors `verify-all` : l'app doit tourner contre le faux (SKILL.md § Faux agent-os), dont
-// l'adresse se passe par la même variable : `AGENT_OS_URL=<adresse> just verify audits-dev`. Projet semé en SQL, tout porte
-// le préfixe du passage.
+// Parcours des audits d'un projet contre le faux agent-os. Le dépôt : audit lancé par la modale, suivi sans recharger jusqu'à
+// ses constats triés, une carte créée depuis un constat puis faite, un second audit qui ne laisse dans « Constats » que ce qui
+// reste à traiter puis la suppression du premier. Le site : adresse saisie sur la fiche du projet, audit « Site » et son fil,
+// constats avec leur page à côté de ceux du dépôt, carte qui donne la page avant le fichier. Hors `verify-all` : l'app doit
+// tourner contre le faux (SKILL.md § Faux agent-os), dont l'adresse se passe par la même variable :
+// `AGENT_OS_URL=<adresse> just verify audits-dev`. Projet semé en SQL, tout porte le préfixe du passage.
 
 import {
   BASE, cleanupStage, closeAdmin, content, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, play, purgeDevProject,
@@ -15,6 +16,10 @@ const projectId = `${prefix}-projet`
 const project = `${prefix} Agent de veille`
 const AUDITS = "/admin/dev/audits"
 const FINDINGS = "/admin/dev/audits/constats"
+const PROJECTS = "/admin/dev/projets"
+// L'app résout l'adresse avant de lancer : elle doit exister sur le DNS public. Le faux agent-os ne la visite jamais
+const SITE = "https://example.com"
+const SITE_HELP = "Un audit de site exige un dépôt et un site, à renseigner sur la fiche du projet."
 
 const finding = (severity, category, title, location = {}) =>
   ({ severity, category, title: `${prefix} ${title}`, detail: "Constat fictif de vérification.", ...location })
@@ -22,6 +27,9 @@ const critical = finding("critical", "security", "Jeton écrit dans les logs", {
 const high = finding("high", "quality", "Flux lu sans délai d'expiration", { path: "src/feed.ts", line: 42 })
 const medium = finding("medium", "dependency", "Dépendance de lecture à monter")
 const low = finding("low", "docs", "Installation non décrite")
+const slow = finding("high", "performance", "Contenu affiché en plus de 4 secondes", { page: "/" })
+const unlabeled = finding("medium", "accessibility", "Image sans texte alternatif", { page: "/fr/services", path: "src/app/services/page.tsx" })
+const undescribed = finding("low", "seo", "Description absente", { page: "/fr/contact" })
 
 const task = (label, status) => ({
   label,
@@ -30,10 +38,11 @@ const task = (label, status) => ({
   finished_at: status === "completed" ? new Date().toISOString() : null,
 })
 const todo = { kind: "todo", tasks: [task("Sécurité", "completed"), task("Qualité", "in_progress"), task("Docs", "pending")] }
+const siteNote = "Je relève les pages du sitemap."
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
-const state = { first: { url: "", runId: "" }, second: { url: "", runId: "" }, high: "", medium: "" }
+const state = { first: { url: "", runId: "" }, second: { url: "", runId: "" }, site: { url: "", runId: "" }, high: "", medium: "" }
 
 // Un run relu par l'app au plus toutes les 15 s
 const appears = (locator) => shown(locator, 45_000)
@@ -44,12 +53,21 @@ const auditRuns = () => sql(`select "runId" from dev_tracking."DevAudit" where "
 const auditCount = () => one(`select count(*) from dev_tracking."DevAudit" where "projectId" = '${projectId}'`)
 const cards = () =>
   one(`select string_agg(concat_ws(' ', status, type, priority, origin), ', ' order by number) from dev_tracking."DevCard" where "projectId" = '${projectId}'`)
+// Toute la valeur et non sa première ligne : les notes en tiennent plusieurs
 const cardOf = (item, column) =>
-  one(`select ${column} from dev_tracking."DevCard" where "projectId" = '${projectId}' and title = '${item.title.replaceAll("'", "''")}'`)
+  sql(`select ${column} from dev_tracking."DevCard" where "projectId" = '${projectId}' and title = '${item.title.replaceAll("'", "''")}'`)
 
 // Témoin posé dans la page : un rechargement l'efface
 const mark = () => page.evaluate(() => (window.__verifyMark = true))
 const marked = () => page.evaluate(() => window.__verifyMark === true)
+
+async function openLaunchForm() {
+  await screens.openForm(AUDITS)
+  await page.getByRole("button", { name: "Lancer un audit" }).click()
+  return screens.titledDialog("Lancer un audit")
+}
+
+const launch = (form) => form.getByRole("button", { name: "Lancer", exact: true }).click()
 
 // L'audit que la page vient d'ouvrir, une fois son adresse atteinte
 async function openedAudit(previousUrl = "") {
@@ -74,11 +92,9 @@ await play(
       report.check(one(`select count(*) from dev_tracking."DevProject" where id = '${projectId}'`) === "1", "projet semé", project)
     }],
     ["lancement depuis la modale", async (report) => {
-      await screens.openForm(AUDITS)
-      await page.getByRole("button", { name: "Lancer un audit" }).click()
-      const form = screens.titledDialog("Lancer un audit")
+      const form = await openLaunchForm()
       await screens.choose(form, "Projet", project)
-      await form.getByRole("button", { name: "Lancer", exact: true }).click()
+      await launch(form)
       state.first = await openedAudit()
       const { request } = await fakeApi(`/runs/${state.first.runId}`)
       report.check(request?.type === "audit" && request.repo === repo, "agent-os reçoit un audit du dépôt du projet", JSON.stringify(request))
@@ -181,6 +197,90 @@ await play(
         || ' ' || (select count(*) from dev_tracking."DevCard" where "projectId" = '${projectId}')`)
       report.check(back === 0 && auditCount() === "1" && left === "1 2", "l'audit part avec ses constats, les deux cartes restent, il ne revient pas", `${auditCount()} audit, ${left}`)
     }],
+    ["projet sans site absent de « Site »", async (report) => {
+      const form = await openLaunchForm()
+      await screens.choose(form, "Projet", project)
+      await screens.choose(form, "Audit", "Site")
+      const field = form.getByRole("combobox", { name: "Projet", exact: true })
+      const emptied = await appears(field.getByText("Choisir un projet"))
+      await launch(form)
+      const refused = await appears(form.getByText("Choisissez un projet", { exact: true }))
+      report.check(emptied && refused && auditCount() === "1", "choisi sous « Dépôt », il quitte le champ sous « Site », un lancement sans projet se refuse dessous", `${auditCount()} audit`)
+      await field.click()
+      await page.getByPlaceholder("Rechercher un projet").waitFor()
+      const offered = await page.getByRole("option", { name: project }).count()
+      await page.keyboard.press("Escape")
+      // La modale reste hors du rôle « dialog » le temps que la liste se ferme : l'aide s'attend
+      const helped = await appears(form.getByText(SITE_HELP))
+      report.check(offered === 0 && helped, "le projet sans site n'est pas proposé, l'aide dit ce qu'un audit de site exige", `${offered} proposé`)
+      await form.getByRole("button", { name: "Annuler" }).click()
+    }],
+    ["adresse saisie sur la fiche du projet", async (report) => {
+      await screens.openForm(`${PROJECTS}/${projectId}`)
+      await page.getByRole("textbox", { name: "Site", exact: true }).fill(SITE)
+      await screens.save(page)
+      await page.waitForURL(`${BASE}${PROJECTS}`)
+      const stored = one(`select "siteUrl" from dev_tracking."DevProject" where id = '${projectId}'`)
+      report.check(stored === SITE, "la fiche enregistre l'adresse du site", stored)
+    }],
+    ["lancement d'un audit du site", async (report) => {
+      const form = await openLaunchForm()
+      await screens.choose(form, "Audit", "Site")
+      await screens.choose(form, "Projet", project)
+      await launch(form)
+      state.site = await openedAudit()
+      const { request } = await fakeApi(`/runs/${state.site.runId}`)
+      report.check(request?.type === "audit" && request.repo === repo && request.site === SITE, "agent-os reçoit un audit avec l'adresse du site", JSON.stringify(request))
+      const titled = await appears(main().getByRole("heading", { name: "Audit du site" }))
+      report.check(titled, "sa page s'ouvre sous « Audit du site »")
+    }],
+    ["fil de l'audit du site", async (report) => {
+      await moveRun(state.site.runId, "running")
+      await sendRunEvents(state.site.runId, { kind: "text", text: siteNote, starts_message: true })
+      await main().getByRole("button", { name: "Ouvrir le fil du run : En cours" }).click()
+      const panel = page.locator('[data-slot="floating-panel"]')
+      const written = await appears(panel.getByText(siteNote))
+      const text = written ? flat(await panel.innerText()) : ""
+      report.check(written && text.includes("Audit du site"), "le fil montre ce que la session écrit et l'audit dont il vient", text.slice(0, 120))
+      await panel.getByRole("button", { name: "Fermer" }).click()
+    }],
+    ["constats du site avec leur page", async (report) => {
+      await scriptFake({
+        findings: { [state.site.runId]: [undescribed, slow, unlabeled] },
+        runs: { [state.site.runId]: { status: "done" } },
+      })
+      await appears(rowOf(undescribed))
+      const paged = flat(await rowOf(undescribed).innerText())
+      const filed = flat(await rowOf(unlabeled).innerText())
+      report.check(
+        paged.includes("/fr/contact") && filed.includes(unlabeled.path) && !filed.includes(unlabeled.page),
+        "sous le titre : le fichier, sinon la page",
+        `${paged} | ${filed}`,
+      )
+      await screens.openList(FINDINGS)
+      await screens.search(prefix)
+      const both = await listed(slow, unlabeled, undescribed, low)
+      report.check(both.join(" ") === "1 1 1 1", "« Constats » montre ceux du site à côté de ceux du dépôt", both.join(" "))
+      await screens.search(unlabeled.page)
+      const byPage = await listed(unlabeled, undescribed, low)
+      report.check(byPage.join(" ") === "1 0 0", "la recherche trouve un constat par sa page, même sous son fichier", byPage.join(" "))
+      await screens.search("Audit du site")
+      const byAudit = await listed(slow, unlabeled, undescribed, low)
+      report.check(byAudit.join(" ") === "1 1 1 0", "la recherche connaît le nom de l'audit", byAudit.join(" "))
+    }],
+    ["carte depuis un constat du site", async (report) => {
+      await screens.openForm(new URL(state.site.url).pathname)
+      await rowOf(unlabeled).getByText(unlabeled.title, { exact: true }).click()
+      const sheet = screens.titledDialog(unlabeled.title)
+      await sheet.waitFor()
+      const text = flat(await sheet.innerText())
+      const place = text.indexOf(`Page ${unlabeled.page}`)
+      report.check(place > -1 && place < text.indexOf(`Chemin ${unlabeled.path}`), "sa fiche donne la page puis le chemin", text.slice(0, 160))
+      await sheet.getByRole("button", { name: "Créer une carte" }).click()
+      await createdFromRow(unlabeled)
+      const notes = cardOf(unlabeled, "notes")
+      report.check(notes === `${unlabeled.detail}\n\n${unlabeled.page}\n${unlabeled.path}`, "les notes de la carte donnent la page avant le fichier", JSON.stringify(notes))
+    }],
     ["console", async (report) => {
       report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
     }],
@@ -189,7 +289,7 @@ await play(
     const stage = cleanupStage(report)
     // Plus aucune lecture des runs pendant que les données partent
     await stage("page", () => page.goto(`${BASE}/api/health`))
-    const runs = () => [state.first.runId, state.second.runId, ...auditRuns()].filter(Boolean)
+    const runs = () => [state.first.runId, state.second.runId, state.site.runId, ...auditRuns()].filter(Boolean)
     await stage("runs du faux agent-os", () => interruptRuns(new Set(runs())))
     await stage("données", () => {
       // Le run d'un audit supprimé par l'écran a laissé sa trace, sans lien avec le projet

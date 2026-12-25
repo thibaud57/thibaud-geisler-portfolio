@@ -3,7 +3,7 @@ import { notFound } from "next/navigation"
 import { AuditPage } from "@/components/features/admin/dev/audits/AuditPage"
 import { AdminFormContent, AdminFormPage } from "@/components/layout/admin/AdminFormPage"
 import { ADMIN_DEV_AUDITS_PATH } from "@/lib/admin/routes"
-import { AUDIT_NAME } from "@/lib/dev/audits"
+import { AUDIT_NAMES } from "@/lib/dev/audits"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { devAuditIdSchema } from "@/lib/ids"
 import { findSyncedDevAudit } from "@/server/dev/dev-runs"
@@ -18,7 +18,10 @@ async function AuditSection({ rawId }: { rawId: string }) {
 
   return (
     <AdminFormContent
-      breadcrumb={[{ label: "Audits", href: ADMIN_DEV_AUDITS_PATH }, { label: AUDIT_NAME }]}
+      breadcrumb={[
+        { label: "Audits", href: ADMIN_DEV_AUDITS_PATH },
+        { label: AUDIT_NAMES[page.audit.kind] },
+      ]}
     >
       <AuditPage {...page} />
     </AdminFormContent>

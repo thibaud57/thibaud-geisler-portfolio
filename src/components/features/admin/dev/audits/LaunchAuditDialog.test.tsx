@@ -3,7 +3,7 @@ import userEvent, { type UserEvent } from "@testing-library/user-event"
 import { toast } from "sonner"
 import { describe, expect, it, vi } from "vitest"
 
-import { devAuditIdSchema } from "@/lib/ids"
+import { devAuditIdSchema, devProjectIdSchema } from "@/lib/ids"
 import { launchAuditAction } from "@/server/actions/dev-audits"
 import type { DevAuditLaunchState } from "@/server/actions/dev-audits.types"
 
@@ -19,8 +19,18 @@ vi.mock("@/components/features/admin/agents/ActiveRunsProvider", () => ({
 }))
 
 const projectOptions = [
-  { value: "d1", label: "Agent de veille", secondary: "acme/agent-veille" },
-  { value: "d2", label: "Tri des factures", secondary: "acme/tri-factures" },
+  {
+    value: devProjectIdSchema.parse("d1"),
+    label: "Agent de veille",
+    secondary: "acme/agent-veille",
+    hasSite: true,
+  },
+  {
+    value: devProjectIdSchema.parse("d2"),
+    label: "Tri des factures",
+    secondary: "acme/tri-factures",
+    hasSite: false,
+  },
 ]
 
 const REFUSAL = "Un audit est déjà en cours sur ce projet."
@@ -51,9 +61,17 @@ async function chooseProject(user: UserEvent, name: RegExp) {
   await user.click(await screen.findByRole("option", { name }))
 }
 
+async function chooseKind(user: UserEvent, name: string) {
+  // Au clavier : jsdom n'a pas la capture de pointeur que le Select Radix appelle au clic.
+  screen.getByRole("combobox", { name: "Audit" }).focus()
+  await user.keyboard("{Enter}")
+  await user.click(await screen.findByRole("option", { name }))
+}
+
 async function submit(user: UserEvent) {
   const calls = vi.mocked(launchAuditAction).mock.calls.length
-  await user.click(screen.getByRole("button", { name: "Lancer" }))
+  // Le bouton retrouve son libellé une fois l'envoi précédent soldé.
+  await user.click(await screen.findByRole("button", { name: "Lancer" }))
   await waitFor(() => {
     expect(launchAuditAction).toHaveBeenCalledTimes(calls + 1)
   })
@@ -74,6 +92,60 @@ describe("LaunchAuditDialog", () => {
     const [first, replayed, other] = sentKeys()
     expect(replayed).toBe(first)
     expect(other).not.toBe(first)
+  })
+
+  it("empties the project field for a site audit when the chosen project has no site", async () => {
+    vi.mocked(launchAuditAction).mockResolvedValue(refused)
+    const user = userEvent.setup()
+    render(<LaunchAuditDialog projectOptions={projectOptions} />)
+    await openDialog(user)
+    await chooseProject(user, /Tri des factures/)
+
+    await chooseKind(user, "Site")
+
+    expect(screen.getByLabelText("Projet")).toHaveTextContent("Choisir un projet")
+  })
+
+  it("sends no project and no key once the field was emptied, back on a repository audit too", async () => {
+    vi.mocked(launchAuditAction).mockResolvedValue(refused)
+    const user = userEvent.setup()
+    render(<LaunchAuditDialog projectOptions={projectOptions} />)
+    await openDialog(user)
+    await chooseProject(user, /Tri des factures/)
+    await chooseKind(user, "Site")
+    await chooseKind(user, "Dépôt")
+
+    await submit(user)
+
+    const [[, sent] = []] = vi.mocked(launchAuditAction).mock.calls
+    expect([sent?.get("projectId"), sent?.get("idempotencyKey")]).toEqual(["", null])
+  })
+
+  it("keeps a project that has a site from one kind to the other, each under its own key", async () => {
+    vi.mocked(launchAuditAction).mockResolvedValue(refused)
+    const user = userEvent.setup()
+    render(<LaunchAuditDialog projectOptions={projectOptions} />)
+    await openDialog(user)
+    await chooseProject(user, /Agent de veille/)
+
+    await chooseKind(user, "Site")
+    await submit(user)
+    await chooseKind(user, "Dépôt")
+    await submit(user)
+    await chooseKind(user, "Site")
+    await submit(user)
+
+    const sent = vi
+      .mocked(launchAuditAction)
+      .mock.calls.map(([, data]) => [data.get("kind"), data.get("projectId")])
+    expect(sent).toEqual([
+      ["SITE", "d1"],
+      ["DEPOT", "d1"],
+      ["SITE", "d1"],
+    ])
+    const [site, depot, again] = sentKeys()
+    expect(depot).not.toBe(site)
+    expect(again).toBe(site)
   })
 
   it("drops the refusal once the project changes", async () => {

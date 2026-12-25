@@ -49,6 +49,7 @@ function collectValues(formData: FormData) {
     description: stringField(formData, "description"),
     status: stringField(formData, "status"),
     repo: optionalStringField(formData, "repo"),
+    siteUrl: stringField(formData, "siteUrl"),
     // Le combobox n'émet aucun champ pour une sélection vide : elle retire tous les liens.
     publicProjectIds: stringValues(formData, "publicProjectIds"),
     details: stringField(formData, "details"),

@@ -27,9 +27,20 @@ describe("useRelaunchAudit", () => {
     await act(() => result.current(failedRun("run-1")))
     await act(() => result.current(failedRun("run-2")))
 
-    const [first, replayed, next] = vi.mocked(relaunchAuditAction).mock.calls.map(([, key]) => key)
+    const [first, replayed, next] = vi
+      .mocked(relaunchAuditAction)
+      .mock.calls.map(([, , key]) => key)
     expect(replayed).toBe(first)
     expect(next).not.toBe(first)
+  })
+
+  it("relaunches an audit of its own kind", async () => {
+    vi.mocked(relaunchAuditAction).mockResolvedValue({ ok: false, message: "Refusé" })
+    const { result } = renderHook(() => useRelaunchAudit(createIdempotencyKeys()))
+
+    await act(() => result.current(activeAuditRun({ status: "failed" }, "d1", "SITE")))
+
+    expect(relaunchAuditAction).toHaveBeenCalledWith("d1", "SITE", expect.any(String))
   })
 
   it("resolves to the new audit once relaunched and to nothing when refused", async () => {

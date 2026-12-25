@@ -24,7 +24,7 @@ import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { JOB_LABELS, joinParts } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
-import { AUDIT_RUN_LABEL } from "@/lib/dev/audits"
+import { AUDIT_RUN_LABEL, auditNameOf } from "@/lib/dev/audits"
 import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
 import { devCardRef } from "@/lib/dev/dev-cards"
 import {
@@ -57,7 +57,10 @@ const targetLabelOf = (run: ActiveJobRun): string | null => run.targetLabel
 
 function rowTextsOf(run: ActiveRun): { label: string; detail: string | null } {
   if (run.kind === "job") return { label: JOB_LABELS[run.job], detail: run.targetLabel }
-  if (run.type === "AUDIT") return { label: AUDIT_RUN_LABEL, detail: run.audit.projectName }
+  if (run.type === "AUDIT") {
+    const { kind, projectName } = run.audit
+    return { label: AUDIT_RUN_LABEL, detail: auditNameOf(kind, projectName) }
+  }
   return {
     label: DEV_RUN_TYPE_LABELS[run.type],
     detail: joinParts(devCardRef(run.card.number), run.card.projectName),

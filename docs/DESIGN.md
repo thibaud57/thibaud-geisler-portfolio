@@ -311,6 +311,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Liste de badges | `BadgeList` | partagé | Trois puis « +N » en affichage ; vue détail et édition les montrent tous |
 | Valeur d'énumération | `EnumBadge` | partagé | Un état colore son seul glyphe par son token, une catégorie reste neutre |
 | Puce d'état | `StatusDot` | partagé | État porté sans libellé |
+| Type d'un audit | `GlyphTile`, option de `Select` | partagé | Dépôt `FolderGit2`, site `Globe`, neutres |
 | Gravité d'un constat | `EnumBadge` | partagé | Barres de signal décroissantes (`Signal`, `SignalHigh`, `SignalMedium`, `SignalLow`) : `--destructive` aux deux niveaux hauts, puis `--warning` et `--info` |
 | État d'un constat | `EnumBadge` | partagé | Ouvert `CircleDot` atténué, carte créée `Columns3` `--info`, corrigé `CircleCheck` `--success`, accepté `CircleSlash` atténué |
 

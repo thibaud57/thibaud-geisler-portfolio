@@ -8,10 +8,12 @@ import type {
   Prisma,
 } from "@/generated/prisma/client"
 import {
+  auditKindOf,
   compareFindings,
   isOpenFinding,
   openFindings,
   shownFindingState,
+  type DevAuditKind,
   type ShownFindingState,
 } from "@/lib/dev/audits"
 import { isActiveRun } from "@/lib/dev/card-runs"
@@ -36,6 +38,7 @@ export interface AuditRunRow {
   readonly id: DevAuditId
   readonly runId: string
   readonly project: { readonly id: DevProjectId; readonly name: string }
+  readonly kind: DevAuditKind
   readonly status: DevRunStatus
   readonly failureReason: string | null
   /** Date du run chez agent-os, celle qui décide du dernier audit. */
@@ -52,11 +55,12 @@ export interface FindingRow {
   readonly detail: string
   readonly path: string | null
   readonly line: number | null
+  readonly page: string | null
   /** L'état enregistré, celui du formulaire. */
   readonly state: DevFindingState
   readonly shownState: ShownFindingState
   readonly card: { readonly id: DevCardId; readonly number: number } | null
-  readonly audit: { readonly id: DevAuditId; readonly runCreatedAt: Date }
+  readonly audit: Pick<AuditRunRow, "id" | "kind" | "runCreatedAt">
   readonly project: AuditRunRow["project"]
   readonly version: string
 }
@@ -77,7 +81,11 @@ export interface AuditPageData extends AuditRunRow {
 export interface AuditIndicatorsData {
   readonly open: number
   readonly critical: number
-  readonly last: { readonly at: Date; readonly projectName: string } | null
+  readonly last: {
+    readonly at: Date
+    readonly kind: DevAuditKind
+    readonly projectName: string
+  } | null
   readonly running: number
   readonly projects: number
 }
@@ -95,6 +103,7 @@ const NO_TASKS: TasksByRun = new Map()
 const auditSelect = {
   id: true,
   runId: true,
+  site: true,
   status: true,
   failureReason: true,
   runCreatedAt: true,
@@ -111,6 +120,7 @@ const auditSelect = {
       detail: true,
       path: true,
       line: true,
+      page: true,
       state: true,
       updatedAt: true,
       card: { select: { id: true, number: true, status: true } },
@@ -121,11 +131,13 @@ const auditSelect = {
 type AuditQueryRow = Prisma.DevAuditGetPayload<{ select: typeof auditSelect }>
 
 function toAuditRunRow(row: AuditQueryRow): AuditRunRow {
-  const { id, runId, status, failureReason, runCreatedAt, startedAt, finishedAt, project } = row
+  const { id, runId, site, status, failureReason, runCreatedAt, startedAt, finishedAt, project } =
+    row
   return {
     id: devAuditIdSchema.parse(id),
     runId,
     project: { id: devProjectIdSchema.parse(project.id), name: project.name },
+    kind: auditKindOf({ site }),
     status,
     failureReason,
     runCreatedAt,
@@ -136,7 +148,7 @@ function toAuditRunRow(row: AuditQueryRow): AuditRunRow {
 
 const toFindingRow = (
   { card, state, updatedAt, ...finding }: AuditQueryRow["findings"][number],
-  { id, runCreatedAt, project }: AuditRunRow,
+  { id, kind, runCreatedAt, project }: AuditRunRow,
 ): FindingRow => ({
   id: devFindingIdSchema.parse(finding.id),
   severity: finding.severity,
@@ -145,10 +157,11 @@ const toFindingRow = (
   detail: finding.detail,
   path: finding.path,
   line: finding.line,
+  page: finding.page,
   state,
   shownState: shownFindingState({ state, card }),
   card: card && { id: devCardIdSchema.parse(card.id), number: card.number },
-  audit: { id, runCreatedAt },
+  audit: { id, kind, runCreatedAt },
   project,
   version: recordVersion([updatedAt]),
 })
@@ -202,7 +215,13 @@ export async function findDevAuditLists(tasks: TasksByRun = NO_TASKS): Promise<D
     indicators: {
       open: open.length,
       critical: open.filter(({ severity }) => severity === "CRITIQUE").length,
-      last: last ? { at: last.run.runCreatedAt, projectName: last.run.project.name } : null,
+      last: last
+        ? {
+            at: last.run.runCreatedAt,
+            kind: last.run.kind,
+            projectName: last.run.project.name,
+          }
+        : null,
       running: audits.filter(({ run }) => isActiveRun(run)).length,
       projects,
     },

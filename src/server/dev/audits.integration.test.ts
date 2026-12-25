@@ -5,6 +5,7 @@ import { AUDIT_FINDINGS_LOST_REASON } from "@/lib/dev/audits"
 import { devAuditIdSchema, type DevProjectId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import { createRun } from "@/server/agent-os/client"
+import { BlockedAddressError, guardedLookup } from "@/server/company-logo/safe-fetch"
 import { lockRow } from "@/server/record-version"
 import { installFakeAgentOs } from "@/testing/agent-os"
 import { AT, RUN_1, RUN_2, runOut } from "@/testing/agent-os-fixtures"
@@ -38,9 +39,21 @@ vi.mock("@/server/agent-os/client", async (importOriginal) => {
   return { ...actual, createRun: vi.fn(actual.createRun) }
 })
 
+// Aucune vraie résolution DNS : toute adresse est publique, sauf quand un test la dit interne.
+vi.mock("@/server/company-logo/safe-fetch", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/company-logo/safe-fetch")>()
+  return {
+    ...actual,
+    guardedLookup: vi.fn<typeof actual.guardedLookup>((_hostname, _options, callback) => {
+      callback(null, "93.184.216.34", 4)
+    }),
+  }
+})
+
 const fake = installFakeAgentOs(config)
 
 const REPO = "acme/agent-veille"
+const SITE = "https://veille.example.com"
 
 let projectId: DevProjectId
 
@@ -48,6 +61,8 @@ beforeEach(async () => {
   await resetDatabase(["DevProject", "DevIgnoredRun"])
   projectId = await seedDevProject({ repo: REPO })
 })
+
+const siteRequest = { type: "audit", repo: REPO, site: SITE } as const
 
 const auditRun = (overrides: Partial<RunOut> = {}): RunOut =>
   runOut({
@@ -77,6 +92,7 @@ const finding = (overrides: Partial<FindingOut> = {}): FindingOut => ({
   title: "Flux lu sans délai d'expiration",
   path: "src/feed.ts",
   line: 42,
+  page: null,
   detail: "Un flux qui ne répond pas bloque la collecte.",
   created_at: AT,
   ...overrides,
@@ -114,7 +130,7 @@ describe("launchAudit", () => {
   it("records the run asked for the repository of the project", async () => {
     replyCreated(auditRun({ status: "queued" }))
 
-    const result = await launchAudit(projectId, "key-1")
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
 
     const audit = await storedAudit()
     expect(result).toEqual({ ok: true, value: { id: audit.id, runId: RUN_1 } })
@@ -128,7 +144,7 @@ describe("launchAudit", () => {
     await seedAudit()
     replyRun(auditRun())
 
-    const result = await launchAudit(projectId, "key-1")
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
 
     expect(result).toEqual({ ok: false, error: { code: "audit_active" } })
     expect(posts()).toHaveLength(0)
@@ -139,7 +155,7 @@ describe("launchAudit", () => {
     replyRun(auditRun({ status: "done" }))
     replyCreated(auditRun({ id: RUN_2, status: "queued" }))
 
-    const result = await launchAudit(projectId, "key-1")
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
 
     expect(result).toMatchObject({ ok: true, value: { runId: RUN_2 } })
     expect(await prisma.devAudit.count()).toBe(2)
@@ -150,8 +166,8 @@ describe("launchAudit", () => {
     replyRun(auditRun({ status: "queued" }))
 
     const results = await Promise.all([
-      launchAudit(projectId, "key-1"),
-      launchAudit(projectId, "key-2"),
+      launchAudit(projectId, "DEPOT", "key-1"),
+      launchAudit(projectId, "DEPOT", "key-2"),
     ])
 
     expect(posts()).toHaveLength(1)
@@ -166,7 +182,7 @@ describe("launchAudit", () => {
   it("refuses a project without repository", async () => {
     const withoutRepo = await seedDevProject({ repo: null })
 
-    const result = await launchAudit(withoutRepo, "key-1")
+    const result = await launchAudit(withoutRepo, "DEPOT", "key-1")
 
     expect(result).toEqual({ ok: false, error: { code: "no_repo" } })
     expect(fake.requests).toHaveLength(0)
@@ -176,7 +192,7 @@ describe("launchAudit", () => {
     await seedAudit({ status: "FAILED" })
     replyCreated(auditRun({ id: RUN_2, status: "queued" }))
 
-    const result = await launchAudit(projectId, "key-2")
+    const result = await launchAudit(projectId, "DEPOT", "key-2")
 
     expect(result).toMatchObject({ ok: true, value: { runId: RUN_2 } })
     expect(posts().map(({ path }) => path)).toEqual(["/runs"])
@@ -189,7 +205,7 @@ describe("launchAudit", () => {
     fake.reply("POST", "/runs", { status: 200, body: auditRun({ status: "done" }) })
     replyCreated(auditRun({ id: RUN_2, status: "queued" }))
 
-    const result = await launchAudit(projectId, "key-1")
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
 
     const [replayed, fresh] = posts().map(({ body }) => body as { idempotency_key: string })
     expect(result).toMatchObject({ ok: true, value: { runId: RUN_2 } })
@@ -209,7 +225,7 @@ describe("launchAudit", () => {
       return created
     })
 
-    const result = await launchAudit(projectId, "key-1")
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
 
     const [audit, ...others] = await storedAudits()
     expect(others).toHaveLength(0)
@@ -217,7 +233,129 @@ describe("launchAudit", () => {
   })
 })
 
+describe("launchAudit, on a site", () => {
+  const setSiteUrl = (siteUrl: string | null = SITE) =>
+    prisma.devProject.update({ where: { id: projectId }, data: { siteUrl } })
+
+  it("lets a site audit start while the repository is audited", async () => {
+    await setSiteUrl()
+    await seedAudit()
+    replyCreated(auditRun({ id: RUN_2, status: "queued", request: siteRequest }))
+
+    const result = await launchAudit(projectId, "SITE", "key-1")
+
+    expect(result).toMatchObject({ ok: true, value: { runId: RUN_2 } })
+    expect((await storedAudit(RUN_2)).site).toBe(SITE)
+    expect(posts().map(({ body }) => body)).toEqual([
+      { request: siteRequest, idempotency_key: "key-1" },
+    ])
+  })
+
+  it("lets a repository audit start while the site is audited", async () => {
+    await seedAudit({ site: SITE })
+    replyRun(auditRun({ request: siteRequest }))
+    replyCreated(auditRun({ id: RUN_2, status: "queued" }))
+
+    const result = await launchAudit(projectId, "DEPOT", "key-1")
+
+    expect(result).toMatchObject({ ok: true, value: { runId: RUN_2 } })
+    expect(posts().map(({ body }) => body)).toEqual([
+      { request: { type: "audit", repo: REPO }, idempotency_key: "key-1" },
+    ])
+  })
+
+  it("refuses a second site audit while one runs on the project", async () => {
+    await setSiteUrl()
+    await seedAudit({ site: SITE })
+    replyRun(auditRun({ request: siteRequest }))
+
+    const result = await launchAudit(projectId, "SITE", "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "audit_active" } })
+    expect(posts()).toHaveLength(0)
+  })
+
+  it("refuses a site audit on a project without site", async () => {
+    const result = await launchAudit(projectId, "SITE", "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "no_site" } })
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it("refuses a site audit on a project without repository", async () => {
+    const withoutRepo = await seedDevProject({ repo: null, siteUrl: SITE })
+
+    const result = await launchAudit(withoutRepo, "SITE", "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "no_repo" } })
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it("refuses a site that resolves to an internal address", async () => {
+    await setSiteUrl()
+    vi.mocked(guardedLookup).mockImplementationOnce((hostname, _options, callback) => {
+      callback(new BlockedAddressError(hostname), "", 0)
+    })
+
+    const result = await launchAudit(projectId, "SITE", "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "site_blocked" } })
+    expect(vi.mocked(guardedLookup).mock.lastCall?.[0]).toBe("veille.example.com")
+    expect(fake.requests).toHaveLength(0)
+  })
+
+  it("does not launch on an address changed since it was checked", async () => {
+    await setSiteUrl()
+    vi.mocked(guardedLookup).mockImplementationOnce((_hostname, _options, callback) => {
+      void setSiteUrl("https://interne.example.com").then(() => {
+        callback(null, "93.184.216.34", 4)
+      })
+    })
+
+    const result = await launchAudit(projectId, "SITE", "key-1")
+
+    expect(result).toEqual({ ok: false, error: { code: "site_changed" } })
+    expect(posts()).toHaveLength(0)
+  })
+
+  it("keeps the address an audit visited when the project changes it", async () => {
+    await setSiteUrl()
+    replyCreated(auditRun({ status: "queued", request: siteRequest }))
+    await launchAudit(projectId, "SITE", "key-1")
+    await setSiteUrl(null)
+    replyPage(auditRun({ status: "done", request: siteRequest }))
+    replyFindings(RUN_1)
+
+    await syncDevRuns()
+
+    expect(await storedAudit()).toMatchObject({ status: "DONE", site: SITE })
+  })
+})
+
 describe("syncDevRuns, on audits", () => {
+  it("attaches a site audit launched outside the admin as a site audit", async () => {
+    replyPage(auditRun({ status: "done", request: siteRequest }))
+    replyFindings(RUN_1)
+
+    await syncDevRuns()
+
+    expect(await storedAudit()).toMatchObject({ projectId, site: SITE })
+  })
+
+  it("stores the page of a finding", async () => {
+    await seedAudit({ site: SITE })
+    replyPage(auditRun({ status: "done", request: siteRequest }))
+    replyFindings(RUN_1, [
+      finding({ category: "accessibility", page: "/fr/services", path: null, line: null }),
+    ])
+
+    await syncDevRuns()
+
+    expect((await storedAudit()).findings).toMatchObject([
+      { category: "ACCESSIBILITY", page: "/fr/services", path: null },
+    ])
+  })
+
   it("stores the findings once under two simultaneous reads", async () => {
     const id = await seedAudit()
     replyPage(auditRun({ status: "done" }))

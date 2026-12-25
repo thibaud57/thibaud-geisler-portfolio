@@ -3,6 +3,7 @@ import type { CrmJob, DevRunType } from "@/generated/prisma/client"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
+import { auditTargetKeyOf, type DevAuditKind } from "@/lib/dev/audits"
 import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunProgress } from "@/lib/dev/run-progress"
 import type { DevAuditId, DevCardId, DevProjectId } from "@/lib/ids"
@@ -48,7 +49,7 @@ export interface ActiveCardRun extends ActiveDevRunFields {
 
 export interface ActiveAuditRun extends ActiveDevRunFields {
   type: "AUDIT"
-  audit: { id: DevAuditId; projectId: DevProjectId; projectName: string }
+  audit: { id: DevAuditId; kind: DevAuditKind; projectId: DevProjectId; projectName: string }
 }
 
 export type ActiveDevRun = ActiveCardRun | ActiveAuditRun
@@ -142,10 +143,12 @@ export function latestPerJobTarget<
   return latestPerKey(rows, ({ job, target }) => keyOf(job, target))
 }
 
-// Un échec ne reste que si son audit est le dernier de son projet. Un audit actif reste toujours : lancé hors
-// de l'admin, il peut en doubler un autre.
+// Un échec ne reste que si son audit est le dernier de son projet et de son type. Un audit actif reste toujours :
+// lancé hors de l'admin, il peut en doubler un autre.
 export function panelAuditRuns(runs: readonly ActiveAuditRun[]): ActiveAuditRun[] {
-  const latest = new Set(latestPerKey(runs, ({ audit }) => audit.projectId))
+  const latest = new Set(
+    latestPerKey(runs, ({ audit }) => auditTargetKeyOf(audit.projectId, audit.kind)),
+  )
   return runs.filter(
     (run) => run.status !== "done" && (isActiveRunStatus(run.status) || latest.has(run)),
   )

@@ -265,6 +265,15 @@ const DEV_PROJECTS: readonly WithId<Prisma.DevProjectUncheckedCreateInput>[] = [
     status: "CONCEPTION",
     details: DEV_PROJECT_DETAILS_TEMPLATE,
   },
+  {
+    id: id(1103),
+    name: "Agent de veille",
+    description: "Résumé quotidien des sources suivies par Acme.",
+    status: "ACTIF",
+    repo: "acme/agent-veille",
+    siteUrl: "https://veille.example.com",
+    details: DEV_PROJECT_DETAILS_TEMPLATE,
+  },
 ]
 
 const DEV_PROJECT_LINKS: readonly Prisma.DevProjectPublicProjectUncheckedCreateInput[] = [
@@ -359,6 +368,17 @@ const DEV_AUDITS: readonly WithId<Prisma.DevAuditUncheckedCreateInput>[] = [
     finishedAt: new Date("2027-01-02T10:12:00Z"),
     findingsReadAt: new Date("2027-01-02T10:12:00Z"),
   },
+  {
+    id: id(2602),
+    projectId: id(1103),
+    runId: id(2613),
+    site: "https://veille.example.com",
+    status: "DONE",
+    runCreatedAt: new Date("2027-01-03T09:00:00Z"),
+    startedAt: new Date("2027-01-03T09:00:00Z"),
+    finishedAt: new Date("2027-01-03T09:09:00Z"),
+    findingsReadAt: new Date("2027-01-03T09:09:00Z"),
+  },
 ]
 
 // Le run d'un audit supprimé : la lecture des runs ne le recrée pas.
@@ -417,6 +437,37 @@ const DEV_FINDINGS: readonly WithId<Prisma.DevFindingUncheckedCreateInput>[] = [
     category: "DOCS",
     title: "Variables d'environnement non documentées",
     detail: "Le README ne liste pas les variables attendues au démarrage.",
+  },
+  {
+    id: id(2626),
+    auditId: id(2602),
+    position: 0,
+    severity: "HAUTE",
+    category: "PERFORMANCE",
+    title: "Contenu principal affiché en plus de 4 secondes",
+    detail: "La mesure mobile de la page d'accueil dépasse le seuil du LCP.",
+    page: "/",
+  },
+  {
+    id: id(2627),
+    auditId: id(2602),
+    position: 1,
+    severity: "MOYENNE",
+    category: "ACCESSIBILITY",
+    title: "Image sans texte alternatif",
+    detail: "Le visuel principal n'a pas d'attribut alt.",
+    page: "/fr/services",
+    path: "src/app/services/page.tsx",
+  },
+  {
+    id: id(2628),
+    auditId: id(2602),
+    position: 2,
+    severity: "BASSE",
+    category: "SEO",
+    title: "Description absente de la page de contact",
+    detail: "La page n'a pas de balise meta description.",
+    page: "/fr/contact",
   },
 ]
 

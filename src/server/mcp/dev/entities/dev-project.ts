@@ -9,6 +9,8 @@ import { devProjectIdSchema, projectIdSchema } from "@/lib/ids"
 import {
   DEV_PROJECT_DESCRIPTION_MAX_LENGTH,
   DEV_PROJECT_NAME_MAX_LENGTH,
+  isSiteUrl,
+  SITE_URL_MAX_LENGTH,
 } from "@/lib/schemas/dev-project"
 import { isSingleLine } from "@/lib/schemas/fields"
 import {
@@ -38,6 +40,9 @@ import { devProjectRefusal, KEPT_PROJECT_REFUSALS } from "../delete-refusals"
 const entityField = z
   .literal("dev-project")
   .describe('Type of development tracking record: always "dev-project" here.')
+
+// Le refus et la description disent la même règle à l'agent.
+const SITE_URL_RULE = `https with a domain name (no IP address, localhost or internal name) without a trailing dot, no port, credentials, query or fragment, a path made of letters, digits and / - _ . ~ only, at most ${SITE_URL_MAX_LENGTH} characters`
 
 // Les `.describe()` arrivent au modèle.
 const fieldShape = {
@@ -72,6 +77,16 @@ const fieldShape = {
     .describe(
       'GitHub repository as "owner/name" (e.g. "acme/agent-veille"). It must belong to the GitHub App of agent-os and to no other project. null removes it.',
     ),
+  siteUrl: z
+    .string()
+    .max(SITE_URL_MAX_LENGTH)
+    .refine(isSiteUrl, {
+      error: `siteUrl must be a public https address such as https://veille.example.com: ${SITE_URL_RULE}. Pass null to remove it.`,
+    })
+    .nullable()
+    .describe(
+      `Public address of the live site of the project (e.g. "https://veille.example.com"): ${SITE_URL_RULE}. null removes it.`,
+    ),
   publicProjectIds: z
     .array(projectIdSchema)
     .refine((ids) => new Set(ids).size === ids.length, {
@@ -89,6 +104,7 @@ const createDataSchema = z
     description: fieldShape.description,
     status: fieldShape.status.default("CONCEPTION"),
     repo: fieldShape.repo.default(null),
+    siteUrl: fieldShape.siteUrl.default(null),
     publicProjectIds: fieldShape.publicProjectIds.default([]),
     details: fieldShape.details
       .optional()
@@ -137,6 +153,7 @@ const rowView = (row: DevProjectRow) => ({
   description: row.description,
   status: row.status,
   repo: row.repo,
+  siteUrl: row.siteUrl,
   journal: row.journal,
   publicProjects: publicProjectsView(row),
 })
@@ -178,9 +195,9 @@ export const devProjectEntity = defineEntity({
     search:
       '"repository · status" for a dev-project (found by name or repository). A dev-project is the private development project of the owner: its public case study is another record, found with portfolio_search. Pass entities ["dev-project"] to look for a project alone, so that cards do not crowd it out.',
     fetch:
-      "For a dev-project: name, description, status, repository, its journal (details, markdown) and its public portfolio projects (id, title, publication status).",
+      "For a dev-project: name, description, status, repository, site address (siteUrl), its journal (details, markdown) and its public portfolio projects (id, title, publication status).",
     queryRow:
-      "for a dev-project id, name, description, status, repository, journal (written or to_write) and publicProjects (filter status)",
+      "for a dev-project id, name, description, status, repository, siteUrl, journal (written or to_write) and publicProjects (filter status)",
     querySort:
       "Projects are listed in the order of the admin, by status (ACTIF, CONCEPTION, EN_PAUSE, ARCHIVE) then name: sort is ignored, order desc reverses the list.",
     create:
@@ -206,13 +223,14 @@ export const devProjectEntity = defineEntity({
     const project = await findDevProjectForAdmin(devProjectIdSchema.parse(id))
     if (!project) return null
 
-    const { name, description, status, repo, details: journal } = project
+    const { name, description, status, repo, siteUrl, details: journal } = project
     return {
       id: project.id,
       name,
       description,
       status,
       repo,
+      siteUrl,
       details: journal,
       publicProjects: publicProjectsView(project),
     }

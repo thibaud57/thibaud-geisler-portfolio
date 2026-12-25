@@ -7,6 +7,7 @@ import { z } from "zod"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { DEV_FINDING_GONE_TOAST, DEV_PROJECT_GONE_TOAST } from "@/lib/admin/toasts"
 import { assertNever } from "@/lib/assert-never"
+import type { DevAuditKind } from "@/lib/dev/audits"
 import { devCardRef } from "@/lib/dev/dev-cards"
 import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
 import { getCurrentUser } from "@/lib/get-current-user"
@@ -47,6 +48,9 @@ import type {
 } from "./dev-audits.types"
 
 const ALREADY_RUNNING_MESSAGE = "Un audit est déjà en cours sur ce projet."
+const NO_SITE_MESSAGE = "Ce projet n'a pas de site."
+const SITE_BLOCKED_MESSAGE = "Adresse du site interne ou introuvable : vérifiez la fiche du projet."
+const SITE_CHANGED_MESSAGE = "L'adresse du site vient de changer : relancez l'audit."
 
 const launchRefusalOf = (error: AuditLaunchError): JobActionResult<never> => {
   switch (error.code) {
@@ -54,6 +58,12 @@ const launchRefusalOf = (error: AuditLaunchError): JobActionResult<never> => {
       return refusal(DEV_PROJECT_GONE_TOAST)
     case "no_repo":
       return refusal(DEV_CARD_NO_REPO_MESSAGE)
+    case "no_site":
+      return refusal(NO_SITE_MESSAGE)
+    case "site_blocked":
+      return refusal(SITE_BLOCKED_MESSAGE)
+    case "site_changed":
+      return refusal(SITE_CHANGED_MESSAGE)
     case "audit_active":
       return refusal(ALREADY_RUNNING_MESSAGE)
     case "agent_os":
@@ -72,8 +82,8 @@ function startAudit(actionName: string, rawInput: unknown): Promise<DevAuditRunR
       return refusal(projectMessage ?? INVALID_REQUEST_MESSAGE)
     }
 
-    const { projectId, idempotencyKey } = input.data
-    const launched = await launchAudit(projectId, idempotencyKey)
+    const { projectId, kind, idempotencyKey } = input.data
+    const launched = await launchAudit(projectId, kind, idempotencyKey)
     if (!launched.ok) {
       const { error } = launched
       const fields =
@@ -97,6 +107,7 @@ export async function launchAuditAction(
 
   const result = await startAudit("launchAudit", {
     projectId: stringField(formData, "projectId"),
+    kind: stringField(formData, "kind"),
     idempotencyKey: stringField(formData, "idempotencyKey"),
   })
   return result.ok
@@ -106,11 +117,12 @@ export async function launchAuditAction(
 
 export async function relaunchAuditAction(
   projectId: string,
+  kind: DevAuditKind,
   idempotencyKey: string,
 ): Promise<DevAuditRunResult> {
   await getCurrentUser()
 
-  return startAudit("relaunchAudit", { projectId, idempotencyKey })
+  return startAudit("relaunchAudit", { projectId, kind, idempotencyKey })
 }
 
 const cardRefusalOf = (error: FindingCardError): JobActionResult<never> => {

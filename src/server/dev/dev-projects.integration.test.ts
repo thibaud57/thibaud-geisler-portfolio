@@ -32,6 +32,7 @@ function input(overrides: Partial<DevProjectInput> = {}): DevProjectInput {
     repo: null,
     publicProjectIds: [],
     details: null,
+    siteUrl: null,
     ...overrides,
   }
 }
@@ -178,6 +179,14 @@ describe("updateDevProject", () => {
 
     expect(updated).toEqual({ ok: false, error: { code: "stale" } })
     expect((await storedProject(id)).name).toBe("Agent renommé")
+  })
+
+  it("clears the site of a project", async () => {
+    const id = await seedDevProject({ siteUrl: "https://veille.example.com" })
+
+    await updateDevProject(id, { siteUrl: null })
+
+    expect((await storedProject(id)).siteUrl).toBeNull()
   })
 
   it("fills a section of a null journal from the template", async () => {
