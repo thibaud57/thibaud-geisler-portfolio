@@ -27,10 +27,10 @@ Deux champs que la maquette montre sur ce formulaire n'ont pas de colonne Prisma
 
 ## Dependencies
 
-- `08-crud-entreprises-design.md` (statut: draft) : fournit la liste des entreprises existantes, consommée par le champ Entreprise, l'écran plein où elles se créent, et `AdminBreadcrumb`, qu'il crée pour son propre fil d'ariane et que ce formulaire réutilise à l'identique.
-- `10-gestion-assets-admin-design.md` (statut: draft) : fournit `AssetPicker` pour le choix de la couverture.
-- `11-crud-projets-actions-design.md` (statut: draft) : fournit `createProject`, `updateProject` et les types `AdminProjectDetail` / `AdminProjectListItem`, consommés directement par ce formulaire.
-- `12-ecran-liste-projets-design.md` (statut: draft) : fournit les deux pages d'attente `/admin/projets/nouveau` et `/admin/projets/[id]` que ce sub-project remplace, la liste depuis laquelle on arrive, et `src/lib/projects.ts` (`PROJECT_TYPE_LABELS`, `PROJECT_STATUS_LABELS`, `PROJECT_FORMAT_LABELS`, `CONTRACT_STATUS_LABELS`), que ce formulaire réutilise pour ses libellés d'énumération plutôt que de les redéfinir, et complète de `WORK_MODE_LABELS`.
+- `08-crud-entreprises-design.md` : fournit la liste des entreprises existantes, consommée par le champ Entreprise, l'écran plein où elles se créent, et `AdminBreadcrumb`, qu'il crée pour son propre fil d'ariane et que ce formulaire réutilise à l'identique.
+- `10-gestion-assets-admin-design.md` : fournit `AssetPicker` pour le choix de la couverture.
+- `11-crud-projets-actions-design.md` : fournit `createProject`, `updateProject` et les types `AdminProjectDetail` / `AdminProjectListItem`, consommés directement par ce formulaire.
+- `12-ecran-liste-projets-design.md` : fournit les deux pages d'attente `/admin/projets/nouveau` et `/admin/projets/[id]` que ce sub-project remplace, la liste depuis laquelle on arrive, et `src/lib/projects.ts` (`PROJECT_TYPE_LABELS`, `PROJECT_STATUS_LABELS`, `PROJECT_FORMAT_LABELS`, `CONTRACT_STATUS_LABELS`), que ce formulaire réutilise pour ses libellés d'énumération plutôt que de les redéfinir, et complète de `WORK_MODE_LABELS`.
 
 ## Références de design
 

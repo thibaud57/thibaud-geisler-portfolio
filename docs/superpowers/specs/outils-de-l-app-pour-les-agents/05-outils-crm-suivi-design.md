@@ -28,7 +28,7 @@ Couvre cinq entrées du registre des outils CRM, `opportunity`, `interview`, `pr
 
 ## Dependencies
 
-- `04-outils-crm-personnes-design.md` (statut: implemented) : gardes de personnes dans `src/server/crm/person-guards.ts`, textes des conflits dans `src/server/actions/_support/person-form.ts`, rendu des personnes liées `personRef`, entrées `lead` et `contact` (les actions et signaux visent un lead, les entretiens des contacts), motif d'extraction et registre du 03
+- `04-outils-crm-personnes-design.md` : gardes de personnes dans `src/server/crm/person-guards.ts`, textes des conflits dans `src/server/actions/_support/person-form.ts`, rendu des personnes liées `personRef`, entrées `lead` et `contact` (les actions et signaux visent un lead, les entretiens des contacts), motif d'extraction et registre du 03
 
 ## Files touched
 

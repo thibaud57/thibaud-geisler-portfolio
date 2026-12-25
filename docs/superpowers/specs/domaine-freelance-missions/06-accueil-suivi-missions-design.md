@@ -31,10 +31,10 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : phases, CRA, règles (`isMissionOngoing`, `consumedDays`, `expectedTools`), lectures des missions.
-- `02-chantiers-donnees-design.md` (statut: draft) : statuts des chantiers et points ouverts.
-- `03-ecran-mission-phases-design.md` (statut: draft) : `missionPagePath`, `viaLabel`, `phaseOfDay`, `formatDayCount`, glyphes et formats.
-- `05-onglet-cra-design.md` (statut: draft) : `missionReportsPath`, `reportToolRows`.
+- `01-phases-cra-donnees-design.md` : phases, CRA, règles (`isMissionOngoing`, `consumedDays`, `expectedTools`), lectures des missions.
+- `02-chantiers-donnees-design.md` : statuts des chantiers et points ouverts.
+- `03-ecran-mission-phases-design.md` : `missionPagePath`, `viaLabel`, `phaseOfDay`, `formatDayCount`, glyphes et formats.
+- `05-onglet-cra-design.md` : `missionReportsPath`, `reportToolRows`.
 
 ## Références de design
 

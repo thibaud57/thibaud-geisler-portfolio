@@ -21,8 +21,8 @@ date: "2026-04-28"
 
 ## Dependencies
 
-- `01-schema-prisma-legal-entity-seed-design.md` (statut: draft), fournit les queries Prisma `getPublisher()`, `getDataProcessors()`, `getHostingProvider()` consommées par les Server Components des 2 pages. Sans le schema + le seed + les queries, les pages ne peuvent pas afficher les données légales.
-- `03-bandeau-consentement-cookies-design.md` (statut: draft), fournit le hook `useConsentManager()` (de `@c15t/nextjs`) consommé par `<OpenCookiePreferencesButton>` (section Cookies de `/confidentialite`). Le `<ConsentManagerProvider>` mounté dans `Providers.tsx` au sub 3 wrap déjà l'arbre de toutes les pages publiques, donc le bouton fonctionne sans modification supplémentaire.
+- `01-schema-prisma-legal-entity-seed-design.md`, fournit les queries Prisma `getPublisher()`, `getDataProcessors()`, `getHostingProvider()` consommées par les Server Components des 2 pages. Sans le schema + le seed + les queries, les pages ne peuvent pas afficher les données légales.
+- `03-bandeau-consentement-cookies-design.md`, fournit le hook `useConsentManager()` (de `@c15t/nextjs`) consommé par `<OpenCookiePreferencesButton>` (section Cookies de `/confidentialite`). Le `<ConsentManagerProvider>` mounté dans `Providers.tsx` au sub 3 wrap déjà l'arbre de toutes les pages publiques, donc le bouton fonctionne sans modification supplémentaire.
 
 ## Files touched
 

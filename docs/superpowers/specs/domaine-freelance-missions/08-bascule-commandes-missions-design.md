@@ -40,15 +40,15 @@ Exclut :
 
 ## Dependencies
 
-- `04-ecran-chantiers-design.md` (statut: draft) : détail d'un chantier ouvert par `?detail=` sur la page Mission, cible du lien d'une fiche écrite.
-- `05-onglet-cra-design.md` (statut: draft) : gabarit du contenu d'un CRA, semaines d'un mois, détail d'un CRA par `?detail=` sur l'onglet CRA.
-- `07-outils-mcp-missions-design.md` (statut: draft) : outils `missions_*` dont `missions_delete` et `missions_upload`, sections d'un CRA par `reportSection`, éléments d'une période, domaine `missions` cochable sur une clé.
+- `04-ecran-chantiers-design.md` : détail d'un chantier ouvert par `?detail=` sur la page Mission, cible du lien d'une fiche écrite.
+- `05-onglet-cra-design.md` : gabarit du contenu d'un CRA, semaines d'un mois, détail d'un CRA par `?detail=` sur l'onglet CRA.
+- `07-outils-mcp-missions-design.md` : outils `missions_*` dont `missions_delete` et `missions_upload`, sections d'un CRA par `reportSection`, éléments d'une période, domaine `missions` cochable sur une clé.
 
 **Prérequis hors feature** (il ne figure pas dans `depends_on`, qui ne cite que des specs de cette feature) : la reprise finale du CRM de la feature Agents internes (`docs/superpowers/plans/agents-internes/09-reprise-finale-gel-notion.md`, pas encore jouée) retire du dépôt des skills la branche `notion` et son dossier voisin. Ce sub-project recrée cette branche pour le suivi de mission : une reprise du CRM jouée après lui supprimerait la branche du suivi de mission. La reprise du CRM se joue donc avant la création de la branche ; le plan contrôle l'état des branches avant de la créer.
 
 **Prérequis livré d'une autre feature** (même raison : absent de `depends_on`) :
 
-- `docs/superpowers/specs/outils-de-l-app-pour-les-agents/08-suppression-et-depot-portfolio-design.md` (statut: implemented) : logique du hook du dépôt des skills qui reconnaît un outil de l'app à son nom, exige une Proposition acceptée pour toute écriture, y ajoute le libellé et l'identifiant pour une suppression. Ce sub-project le déplace tel quel vers la configuration globale. Son test a été retiré du dépôt des skills par le propriétaire le 2026-12-15 : la garde globale n'a pas de test automatisé.
+- `docs/superpowers/specs/outils-de-l-app-pour-les-agents/08-suppression-et-depot-portfolio-design.md` : logique du hook du dépôt des skills qui reconnaît un outil de l'app à son nom, exige une Proposition acceptée pour toute écriture, y ajoute le libellé et l'identifiant pour une suppression. Ce sub-project le déplace tel quel vers la configuration globale. Son test a été retiré du dépôt des skills par le propriétaire le 2026-12-15 : la garde globale n'a pas de test automatisé.
 
 ## Files touched
 

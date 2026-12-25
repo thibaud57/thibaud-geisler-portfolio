@@ -40,7 +40,7 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : il fournit ce que l'écran consomme :
+- `01-phases-cra-donnees-design.md` : il fournit ce que l'écran consomme :
   - les modèles ;
   - les règles déduites (`phaseStatus`, `phaseAmount`, `consumedDays`, `isMissionOngoing`, `proposedContractorIdOf`) ;
   - les lectures `findActiveClientsForAdmin` et `findClientMissionsForAdmin`, avec les types `ClientMission`, `ClientMissionPhase`, `ClientMissionDocument` de `src/server/queries/missions.ts` ;
