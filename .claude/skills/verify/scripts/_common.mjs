@@ -325,6 +325,21 @@ export function adminScreens(page) {
     await page.getByRole("option", { name: option }).first().click()
   }
 
+  // Table différée : sans cette attente, elle passerait pour une ligne absente. Une vue vide n'a ni table ni recherche
+  async function openTable(path, term) {
+    await goto(path)
+    await rows().or(page.locator('main [data-slot="empty"]:visible')).first().waitFor()
+    await page.waitForTimeout(1500)
+    if (term && (await rows().count()) > 0) await search(term)
+  }
+
+  // L'indicateur « Par mois » du Budget, en centimes, attendu avant d'être lu
+  async function monthlyCents() {
+    await page.locator('main [data-slot="card"][data-size="sm"]').filter({ hasText: "€" }).first().waitFor()
+    const card = (await factTexts(page)).find((text) => text.startsWith("Par mois"))
+    return Number(card.replace(/\D/g, ""))
+  }
+
   const save = (scope) => scope.getByRole("button", { name: "Enregistrer" }).click()
 
   // Texte d'une vue détail ouverte par `?detail=<id>`
@@ -506,7 +521,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, rows, toasts, column, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, rows, toasts, column, goto, openList, openForm, openTable, monthlyCents, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }

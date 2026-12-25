@@ -1,8 +1,7 @@
-import { tz } from "@date-fns/tz"
 import { getISOWeek } from "date-fns"
 
 import type { CompanyToolKind } from "@/generated/prisma/client"
-import { DAY_MS } from "@/lib/date-time"
+import { DAY_MS, UTC } from "@/lib/date-time"
 import { markdownTextFor, markdownTextOf } from "@/lib/markdown-text"
 import { monthBounds } from "@/lib/missions/phases"
 import {
@@ -48,8 +47,6 @@ export type ReportToolRow =
     }
 
 const twoDigits = (value: number): string => String(value).padStart(2, "0")
-
-const UTC = tz("UTC")
 
 export const isoWeekOf = (day: Date): number => getISOWeek(day, { in: UTC })
 

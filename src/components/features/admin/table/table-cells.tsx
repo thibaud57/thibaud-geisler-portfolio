@@ -43,6 +43,10 @@ export function actionsColumn<T>(cell: (row: T) => ReactNode): Column<T> {
   }
 }
 
+// Une valeur absente ou inconnue se range après toutes les autres, jamais parmi les zéros.
+export const sortedLast = (value: number | null | undefined): number =>
+  value ?? Number.POSITIVE_INFINITY
+
 // Colonnes de même nature dans toutes les tables comptables.
 export const AMOUNT_COLUMN = { align: "right", className: "tabular-nums" } as const
 export const DATE_COLUMN = { className: "tabular-nums" } as const

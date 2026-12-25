@@ -162,6 +162,18 @@ describe("companyInUseReason", () => {
     )
   })
 
+  it("names the placements in the admin refusal", () => {
+    const reason = companyInUseReason({
+      opportunities: [],
+      projects: [],
+      placements: [{ name: "ETF Monde" }, { name: "Livret" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 2 placements et ne peut pas être supprimée. Placements : ETF Monde, Livret.",
+    )
+  })
+
   it("falls back to a generic sentence when no cause could be read", () => {
     const reason = companyInUseReason({ opportunities: [], projects: [] })
 

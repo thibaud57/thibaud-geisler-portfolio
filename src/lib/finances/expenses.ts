@@ -1,4 +1,3 @@
-import { tz } from "@date-fns/tz"
 import { addMonths, differenceInCalendarMonths } from "date-fns"
 import {
   Activity,
@@ -20,7 +19,7 @@ import type {
   ExpenseFrequency,
   ExpenseUsage,
 } from "@/generated/prisma/client"
-import { DAY_MS } from "@/lib/date-time"
+import { DAY_MS, UTC } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { sum } from "@/lib/sum"
 import { compareNames, type Named } from "@/lib/text"
@@ -122,9 +121,6 @@ export const OCCURRENCES_PER_YEAR: Record<ExpenseFrequency, number> = {
   SEMESTRIEL: 2,
   ANNUEL: 1,
 }
-
-// date-fns compterait sinon les mois dans le fuseau du runtime.
-const UTC = tz("UTC")
 
 const WEEK_MS = 7 * DAY_MS
 

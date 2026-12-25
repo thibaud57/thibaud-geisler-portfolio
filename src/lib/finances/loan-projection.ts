@@ -1,5 +1,4 @@
 import {
-  chargeDatesFrom,
   latestBalance,
   LOAN_HORIZON_MONTHS,
   phaseOn,
@@ -7,6 +6,7 @@ import {
   type LoanLine,
   type LoanPhaseLine,
 } from "./loans"
+import { chargeDatesFrom } from "./monthly-dates"
 
 type ProjectedLoan = Pick<LoanLine, "chargeDay" | "phases" | "balances">
 

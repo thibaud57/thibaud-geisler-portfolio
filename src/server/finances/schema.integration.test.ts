@@ -7,6 +7,7 @@ import {
   seedCompanyId,
   seedExpense,
   seedLoan,
+  seedPlacement,
   seedPurchase,
   storedPurchase,
 } from "@/testing/prisma"
@@ -187,6 +188,120 @@ describe("loan constraints", () => {
 
     await expect(deletion).rejects.toMatchObject(
       constraintViolation("P2003", "Loan_companyId_fkey"),
+    )
+  })
+})
+
+describe("placement constraints", () => {
+  it("rejects amounts, targets and days out of range", async () => {
+    const companyId = await seedCompanyId()
+    const placementId = await seedPlacement({ placement: { companyId } })
+    const statement = { placementId, on: new Date("2027-01-31"), valueCents: 1900000 }
+
+    const creations = await Promise.allSettled([
+      prisma.placementStatement.create({ data: { ...statement, valueCents: -1 } }),
+      prisma.placementStatement.create({
+        data: {
+          ...statement,
+          fileKey: "freelance/finances/placements/vide.pdf",
+          fileName: "v.pdf",
+          size: 0,
+        },
+      }),
+      seedPlacement({ placement: { companyId, monthlyPaymentCents: -1 } }),
+      seedPlacement({ placement: { companyId, targetShare: 0 } }),
+      seedPlacement({ placement: { companyId, targetShare: 101 } }),
+      seedPlacement({ placement: { companyId, paymentDay: 32 } }),
+    ])
+
+    expect(creations).toMatchObject([
+      rejectedBy("PlacementStatement_valueCents_check"),
+      rejectedBy("PlacementStatement_size_check"),
+      rejectedBy("Placement_monthlyPaymentCents_check"),
+      rejectedBy("Placement_targetShare_check"),
+      rejectedBy("Placement_targetShare_check"),
+      rejectedBy("Placement_paymentDay_range_check"),
+    ])
+  })
+
+  it("wants a payment day with a monthly payment", async () => {
+    const creation = seedPlacement({ placement: { paymentDay: null } })
+
+    await expect(creation).rejects.toMatchObject(checkViolation("Placement_paymentDay_check"))
+  })
+
+  it.each([
+    ["an invested placement without a target", { category: "ACTIONS", targetShare: null }],
+    ["savings with a target", { category: "EPARGNE", targetShare: 10 }],
+    ["retirement with a target", { category: "RETRAITE", targetShare: 10 }],
+  ] as const)("rejects %s", async (_case, placement) => {
+    const creation = seedPlacement({ placement })
+
+    await expect(creation).rejects.toMatchObject(
+      checkViolation("Placement_targetShare_category_check"),
+    )
+  })
+
+  it.each(["EPARGNE", "RETRAITE"] as const)("accepts %s without a target", async (category) => {
+    const creation = seedPlacement({ placement: { category, targetShare: null } })
+
+    await expect(creation).resolves.toBeDefined()
+  })
+
+  it("accepts a negative paid-in amount", async () => {
+    const placementId = await seedPlacement()
+
+    const creation = prisma.placementStatement.create({
+      data: { placementId, on: new Date("2027-01-31"), valueCents: 1700000, paidInCents: -150000 },
+    })
+
+    await expect(creation).resolves.toMatchObject({ paidInCents: -150000 })
+  })
+
+  it("refuses a half-filled report", async () => {
+    const placementId = await seedPlacement()
+
+    const creation = prisma.placementStatement.create({
+      data: {
+        placementId,
+        on: new Date("2027-01-31"),
+        valueCents: 1900000,
+        fileKey: "freelance/finances/placements/releve.pdf",
+        size: 1024,
+      },
+    })
+
+    await expect(creation).rejects.toMatchObject(checkViolation("PlacementStatement_file_check"))
+  })
+
+  it("keeps one statement per day", async () => {
+    const placementId = await seedPlacement()
+
+    const creation = prisma.placementStatement.create({
+      data: { placementId, on: new Date("2026-12-31"), valueCents: 1900000 },
+    })
+
+    await expect(creation).rejects.toMatchObject(
+      constraintViolation("P2002", "PlacementStatement_placementId_on_key"),
+    )
+  })
+
+  it("removes its statements with a placement", async () => {
+    const placementId = await seedPlacement()
+
+    await prisma.placement.delete({ where: { id: placementId } })
+
+    expect(await prisma.placementStatement.count()).toBe(0)
+  })
+
+  it("keeps a company a placement points to", async () => {
+    const companyId = await seedCompanyId()
+    await seedPlacement({ placement: { companyId } })
+
+    const deletion = prisma.company.delete({ where: { id: companyId } })
+
+    await expect(deletion).rejects.toMatchObject(
+      constraintViolation("P2003", "Placement_companyId_fkey"),
     )
   })
 })

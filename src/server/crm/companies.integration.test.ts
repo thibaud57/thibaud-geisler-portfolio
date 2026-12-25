@@ -28,6 +28,7 @@ import {
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
+  seedPlacement,
   seedProject,
   seedPublisher,
   storedCompanyVersion,
@@ -875,6 +876,7 @@ describe("deleteCompany", () => {
         invoices: [],
         expenses: [],
         loans: [],
+        placements: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -1021,6 +1023,7 @@ describe("deleteCompany", () => {
         invoices: [],
         expenses: [],
         loans: [],
+        placements: [],
       },
     })
   })
@@ -1071,6 +1074,19 @@ describe("deleteCompany", () => {
     expect(result).toMatchObject({
       ok: false,
       error: { code: "company_in_use", loans: [{ id: loanId, name: "Prêt auto" }] },
+    })
+    expect(await prisma.company.count()).toBe(1)
+  })
+
+  it("refuses to delete a company a placement points to", async () => {
+    const company = await seedCompany()
+    const placementId = await seedPlacement({ placement: { companyId: company.id } })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "company_in_use", placements: [{ id: placementId, name: "ETF Monde" }] },
     })
     expect(await prisma.company.count()).toBe(1)
   })

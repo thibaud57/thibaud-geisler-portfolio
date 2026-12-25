@@ -16,6 +16,7 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
+  sortedLast,
   truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
@@ -27,6 +28,7 @@ import {
   BUDGET_FREQUENCY_LABELS,
   LOAN_ROW_CATEGORY_LABEL,
   loanRowSubtitle,
+  PAYMENT_ROW_CATEGORY_LABEL,
   rowAmountCents,
   rowCharge,
   rowExpense,
@@ -44,7 +46,7 @@ import {
   EXPENSE_USAGE_ICONS,
   EXPENSE_USAGE_LABELS,
 } from "@/lib/finances/expenses"
-import { LoanIcon } from "@/lib/icons"
+import { LoanIcon, PlacementIcon } from "@/lib/icons"
 
 // Visuel de la première colonne : le logo de l'entreprise liée, sinon le glyphe de la catégorie.
 function leadingVisual(row: BudgetRow) {
@@ -59,6 +61,8 @@ function leadingVisual(row: BudgetRow) {
     }
     case "loan":
       return <LoanCounterpartyTile company={row.loan.company} />
+    case "payment":
+      return <CompanyLogoTile logoFilename={row.placement.company.logoFilename} />
     case "purchase":
       return <GlyphTile icon={PURCHASE_CATEGORY_ICONS[row.purchase.category] ?? Coins} />
     default:
@@ -72,6 +76,8 @@ function categoryCell(row: BudgetRow) {
       return enumBadge(row.expense.category, EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_ICONS)
     case "loan":
       return <EnumBadge label={LOAN_ROW_CATEGORY_LABEL} icon={LoanIcon} />
+    case "payment":
+      return <EnumBadge label={PAYMENT_ROW_CATEGORY_LABEL} icon={PlacementIcon} />
     case "purchase":
       return enumBadge(row.purchase.category, PURCHASE_CATEGORY_LABELS, PURCHASE_CATEGORY_ICONS)
     default:
@@ -148,8 +154,7 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
     }),
     column("nextCharge", {
       ...DATE_COLUMN,
-      // Sans prochain prélèvement, après toute date.
-      sortValue: (row) => nextCharge(row)?.getTime() ?? Number.POSITIVE_INFINITY,
+      sortValue: (row) => sortedLast(nextCharge(row)?.getTime()),
       cell: (row) => formatDateOnly(nextCharge(row)),
     }),
     column("firstChargeOn", {

@@ -1,3 +1,4 @@
+import type { Route } from "next"
 import Link from "next/link"
 
 import {
@@ -11,7 +12,7 @@ import { DataTableSkeleton } from "@/components/features/admin/table/DataTableSk
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
-import { ADMIN_LOANS_PATH } from "@/lib/admin/routes"
+import { ADMIN_LOANS_PATH, ADMIN_PLACEMENTS_PATH } from "@/lib/admin/routes"
 import { zonedToday } from "@/lib/date-time"
 import {
   budgetIndicators,
@@ -21,20 +22,39 @@ import {
   viewUsage,
   type BudgetView,
 } from "@/lib/finances/budget-views"
-import { LoanIcon } from "@/lib/icons"
+import { LoanIcon, PlacementIcon, type IconComponent } from "@/lib/icons"
 import { findBudgetForAdmin, type BudgetData } from "@/server/queries/finances"
 
-const PAGES: Record<BudgetView, { title: string; subtitle: string }> = {
+// L'écran où se modifient les lignes d'une vue qui ne s'alimente pas d'ici.
+interface SourceScreen {
+  label: string
+  href: Route
+  icon: IconComponent
+}
+
+const PAGES: Record<BudgetView, { title: string; subtitle: string; source?: SourceScreen }> = {
   all: {
     title: "Budget",
-    subtitle: "Tout ce qui sort chaque mois : dépenses, prêts et achats ponctuels.",
+    subtitle: "Tout ce qui sort chaque mois : dépenses, prêts, versements et achats ponctuels.",
   },
-  perso: { title: "Budget perso", subtitle: "Les dépenses personnelles et les prêts." },
+  perso: {
+    title: "Budget perso",
+    subtitle: "Les dépenses personnelles, les prêts et les versements.",
+  },
   pro: {
     title: "Budget pro",
     subtitle: "Ce que l'activité coûte chaque mois et les achats ponctuels de l'année.",
   },
-  prets: { title: "Mensualités des prêts", subtitle: "La mensualité du moment de chaque prêt." },
+  prets: {
+    title: "Mensualités des prêts",
+    subtitle: "La mensualité du moment de chaque prêt.",
+    source: { label: "Ouvrir Dettes", href: ADMIN_LOANS_PATH, icon: LoanIcon },
+  },
+  versements: {
+    title: "Versements programmés",
+    subtitle: "Le versement mensuel de chaque placement.",
+    source: { label: "Ouvrir Investissement", href: ADMIN_PLACEMENTS_PATH, icon: PlacementIcon },
+  },
 }
 
 interface SectionProps {
@@ -58,19 +78,19 @@ async function BudgetSection({ view, today, budget }: SectionProps) {
   )
 }
 
-function OpenLoansButton() {
+function OpenScreenButton({ label, href, icon: Icon }: SourceScreen) {
   return (
     <Button asChild variant="outline">
-      <Link href={ADMIN_LOANS_PATH}>
-        <LoanIcon aria-hidden data-icon="inline-start" />
-        <CompactLabel>Ouvrir Dettes</CompactLabel>
+      <Link href={href}>
+        <Icon aria-hidden data-icon="inline-start" />
+        <CompactLabel>{label}</CompactLabel>
       </Link>
     </Button>
   )
 }
 
 export function BudgetViewPage({ view }: { view: BudgetView }) {
-  const { title, subtitle } = PAGES[view]
+  const { title, subtitle, source } = PAGES[view]
   const now = new Date()
   const today = zonedToday(now)
   // Une seule lecture, partagée par le bouton et la table.
@@ -81,8 +101,8 @@ export function BudgetViewPage({ view }: { view: BudgetView }) {
       title={title}
       subtitle={subtitle}
       actions={
-        view === "prets" ? (
-          <OpenLoansButton />
+        source ? (
+          <OpenScreenButton {...source} />
         ) : (
           <NewExpenseHeaderButton data={budget} defaultUsage={viewUsage(view) ?? "PERSO"} />
         )

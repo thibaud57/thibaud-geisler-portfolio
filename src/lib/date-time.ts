@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz"
+import { tz, TZDate } from "@date-fns/tz"
 import { capitalize } from "@/lib/text"
 
 export function timeOf(date: Date): string {
@@ -12,6 +12,9 @@ export function toInstant(date: Date | undefined, time: string): string | null {
   const minutes = Number(time.slice(3, 5))
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes).toISOString()
 }
+
+// Les colonnes `@db.Date` sont à minuit UTC : date-fns compterait sinon dans le fuseau du runtime.
+export const UTC = tz("UTC")
 
 // Fuseau fixé : le rendu serveur (UTC) et l'hydratation navigateur doivent produire le même texte.
 export const TIME_ZONE = "Europe/Paris"

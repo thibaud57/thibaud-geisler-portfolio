@@ -45,6 +45,8 @@ const TABLE_SCHEMAS = {
   LoanPhase: "finances",
   LoanBalance: "finances",
   LoanDocument: "finances",
+  Placement: "finances",
+  PlacementStatement: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -78,5 +80,5 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "Purchase",
 ]
 
-// Company en plus : une dépense ou un prêt peut s'y rattacher.
-export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense", "Loan"]
+// Company en plus : une dépense, un prêt ou un placement peut s'y rattacher.
+export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense", "Loan", "Placement"]

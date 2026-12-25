@@ -59,7 +59,10 @@ export function BudgetIndicators({ indicators, monthlyHint }: Props) {
     yearlyCents: <TextValue>{formatWholeEuros(yearlyCents)}</TextValue>,
     vitalCents: (
       <StackedValue
-        lines={{ primary: formatEuroCents(vitalCents), secondary: "dépenses et prêts" }}
+        lines={{
+          primary: formatEuroCents(vitalCents),
+          secondary: "dépenses et prêts, sans les versements",
+        }}
       />
     ),
     next: (

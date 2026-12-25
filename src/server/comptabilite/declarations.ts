@@ -22,10 +22,11 @@ import type { StaleError } from "@/lib/record-version"
 import { debitIssue } from "@/lib/schemas/declaration-tracking"
 import type { UrssafDeclarationInput } from "@/lib/schemas/urssaf-declaration"
 import type { VatDeclarationInput } from "@/lib/schemas/vat-declaration"
-import type {
-  MissionFileError,
-  StoredFileChange,
-  StoredMissionFile,
+import {
+  type MissionFileError,
+  type StoredFileChange,
+  type StoredMissionFile,
+  withOptionalFile,
 } from "@/server/missions/storage"
 import { notFoundOnMissing } from "@/server/missions/workstream-writes"
 import { checkRowVersion } from "@/server/record-version"
@@ -39,7 +40,7 @@ import {
   urssafPeriodAmounts,
   vatPeriodAmounts,
 } from "./declaration-amounts"
-import { discardDeclarationFile, withOptionalFile, withStoredDeclarationFile } from "./storage"
+import { discardDeclarationFile, withStoredDeclarationFile } from "./storage"
 
 export type DeclarationWriteError =
   | { code: "period_not_found" }

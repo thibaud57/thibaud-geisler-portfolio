@@ -89,12 +89,7 @@ import {
 } from "@/server/comptabilite/declaration-amounts"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
 import { findPublisherCompanyId } from "@/server/queries/legal"
-
-interface StoredFile {
-  readonly fileKey: string
-  readonly fileName: string
-  readonly size: number
-}
+import { toStoredFile, type StoredFile } from "@/server/queries/stored-file"
 
 export interface AdminInvoice {
   readonly id: InvoiceId
@@ -193,15 +188,6 @@ const toAppliedRate = (rate: DatedRate): DatedRate => ({
   contributionRateBp: rate.contributionRateBp,
   taxProvisionRateBp: rate.taxProvisionRateBp,
 })
-
-const toStoredFile = ({
-  fileKey,
-  fileName,
-  size,
-}: {
-  readonly [K in keyof StoredFile]: StoredFile[K] | null
-}): StoredFile | null =>
-  fileKey !== null && fileName !== null && size !== null ? { fileKey, fileName, size } : null
 
 const toAdminInvoice = (
   row: InvoiceRow,

@@ -82,6 +82,7 @@ type CompanyLinks = Pick<
   | "invoices"
   | "expenses"
   | "loans"
+  | "placements"
 >
 
 const listed = (items: readonly string[]): string => items.join(", ")
@@ -96,6 +97,7 @@ export function companyLinksRefusal({
   invoices,
   expenses,
   loans,
+  placements,
 }: CompanyLinks): string | null {
   const causes = [
     ...(persons.length > 0
@@ -128,7 +130,7 @@ export function companyLinksRefusal({
           `${counted(contractDocuments.length, "contract document")} (${listed(contractDocuments.map(({ id, kind, reference }) => `${[kind, reference].filter((part) => part !== null).join(" ")} (${id})`))}): no tool deletes a contract document, so the owner removes it from the admin`,
         ]
       : []),
-    // Le compte seul : aucun libellé de dépense ni de prêt ne sort par un outil.
+    // Le compte seul : aucun libellé de dépense, de prêt ni de placement ne sort par un outil.
     ...(expenses.length > 0
       ? [
           `${counted(expenses.length, "budget expense")}: no tool changes an expense, so the owner detaches ${expenses.length === 1 ? "it" : "them"} in the admin`,
@@ -137,6 +139,11 @@ export function companyLinksRefusal({
     ...(loans.length > 0
       ? [
           `${counted(loans.length, "loan")}: no tool changes a loan, so the owner changes the lender of ${loans.length === 1 ? "the loan or deletes it" : "the loans or deletes them"} in the admin`,
+        ]
+      : []),
+    ...(placements.length > 0
+      ? [
+          `${counted(placements.length, "placement")}: no tool changes a placement, so the owner changes the institution of ${placements.length === 1 ? "the placement or deletes it" : "the placements or deletes them"} in the admin`,
         ]
       : []),
   ]

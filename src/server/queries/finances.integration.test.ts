@@ -7,6 +7,8 @@ import {
   budgetRows,
   loanRowSubtitle,
   rowAmountCents,
+  rowCharge,
+  rowFacts,
   toExpenseRow,
   viewRows,
 } from "@/lib/finances/budget-views"
@@ -20,6 +22,7 @@ import {
   seedExpense,
   seedGlobex,
   seedLoan,
+  seedPlacement,
   seedPurchase,
   storedRecordVersion,
 } from "@/testing/prisma"
@@ -199,6 +202,34 @@ describe("findBudgetForAdmin", () => {
     expect(rows.map(({ kind }) => kind)).toEqual(["expense"])
     expect(budgetIndicators("all", rows, TODAY)).toMatchObject({
       monthlyCents: 3000,
+      vitalCents: 3000,
+    })
+  })
+
+  it("lists the running payment in the budget, outside the vital minimum", async () => {
+    await seedInsurance()
+    await seedPlacement()
+    await seedPlacement({
+      placement: {
+        name: "Or",
+        category: "OR",
+        status: "EN_PAUSE",
+        monthlyPaymentCents: 10000,
+        companyId: await seedCompanyId({ slug: "initech", name: "Initech Assurances" }),
+      },
+      statements: [],
+    })
+
+    const budget = await findBudgetForAdmin(NOW)
+
+    const rows = budgetRows(budget, TODAY)
+    const payments = viewRows("versements", rows)
+    expect(payments.map((row) => rowFacts(row).name)).toEqual(["ETF Monde"])
+    expect(payments.map((row) => rowCharge(row, TODAY))).toEqual([
+      { on: new Date("2027-03-15"), amountCents: 30000 },
+    ])
+    expect(budgetIndicators("all", rows, TODAY)).toMatchObject({
+      monthlyCents: 33000,
       vitalCents: 3000,
     })
   })

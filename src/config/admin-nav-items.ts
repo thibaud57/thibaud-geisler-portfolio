@@ -4,7 +4,6 @@ import {
   Building2,
   CalendarClock,
   ChartLine,
-  ChartPie,
   Coins,
   Columns3,
   Folder,
@@ -37,13 +36,15 @@ import {
   ADMIN_INTERVIEWS_PATH,
   ADMIN_LOANS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
+  ADMIN_PLACEMENT_VIEW_PATHS,
+  ADMIN_PLACEMENTS_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { BillingIcon, LinkedinIcon, LoanIcon, PurchaseIcon } from "@/lib/icons"
+import { BillingIcon, LinkedinIcon, LoanIcon, PlacementIcon, PurchaseIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
@@ -225,10 +226,19 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Perso", href: ADMIN_BUDGET_VIEW_PATHS.perso },
           { label: "Pro", href: ADMIN_BUDGET_VIEW_PATHS.pro },
           { label: "Prêts", href: ADMIN_BUDGET_VIEW_PATHS.prets },
+          { label: "Versements", href: ADMIN_BUDGET_VIEW_PATHS.versements },
         ],
       },
       { label: "Dettes", icon: LoanIcon, href: ADMIN_LOANS_PATH },
-      { label: "Investissement", icon: ChartPie },
+      {
+        label: "Investissement",
+        icon: PlacementIcon,
+        href: ADMIN_PLACEMENTS_PATH,
+        subItems: [
+          { label: "Placements", href: ADMIN_PLACEMENT_VIEW_PATHS.placements },
+          { label: "Par année", href: ADMIN_PLACEMENT_VIEW_PATHS.annees },
+        ],
+      },
     ],
   },
   {

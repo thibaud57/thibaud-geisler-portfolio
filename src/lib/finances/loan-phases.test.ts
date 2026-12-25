@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
 import { suspendedThenResumed } from "@/testing/finances"
+import { refused } from "@/testing/matchers"
 
 import { planPhaseWrite } from "./loan-phases"
 
@@ -13,8 +14,6 @@ const resumedUntilDecember = { ...resumed, endsOn: isoDayToDate("2027-12-31") }
 
 // Trou voulu : la reprise ne commence pas le lendemain de la suspension.
 const later = { ...resumed, startsOn: isoDayToDate("2027-11-01") }
-
-const refused = (code: string) => ({ ok: false, error: { code } })
 
 const written = (shifted: unknown) => ({ ok: true, value: { host: undefined, parts: [], shifted } })
 

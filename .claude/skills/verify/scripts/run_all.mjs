@@ -31,6 +31,7 @@ const SCENARIOS = [
   "achats",
   "budget",
   "dettes",
+  "investissement",
   "declarations",
   "historique-experiences",
   "signaux",

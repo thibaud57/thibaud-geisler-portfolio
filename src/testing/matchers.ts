@@ -19,3 +19,6 @@ export function checkViolation(constraint: string) {
     meta: { driverAdapterError: { cause: { originalCode: "23514", originalMessage } } },
   }
 }
+
+// Le refus d'un `DomainResult`.
+export const refused = (code: string) => ({ ok: false, error: { code } })

@@ -18,7 +18,7 @@ import { RowActionButton } from "@/components/features/admin/table/RowActionButt
 import type { Sections } from "@/components/features/admin/table/sections"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
-import { loanDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
+import { loanDetailHref, placementDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
 import {
@@ -33,6 +33,7 @@ import {
   showsGroups,
   type BudgetRow,
   type BudgetView,
+  type ExpenseRow,
 } from "@/lib/finances/budget-views"
 import {
   EXPENSE_FIELD_LABELS as LABELS,
@@ -45,6 +46,38 @@ import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminExpense } from "@/server/queries/finances"
 
 type FacetKey = "usage" | "category" | "frequency"
+
+const NO_EXPENSE_MESSAGE =
+  "Aucune dépense pour le moment. Enregistrez-en une via le bouton ci-dessus."
+
+// Les vues des prêts et des versements ne s'alimentent pas d'ici : elles renvoient à leur écran.
+const EMPTY_DESCRIPTIONS: Record<BudgetView, string> = {
+  all: NO_EXPENSE_MESSAGE,
+  perso: NO_EXPENSE_MESSAGE,
+  pro: NO_EXPENSE_MESSAGE,
+  prets: "Aucun prêt en cours. Enregistrez-en un dans Dettes.",
+  versements: "Aucun versement programmé. Enregistrez-en un dans Investissement.",
+}
+
+// Une ligne en lecture seule se modifie dans l'écran qui la porte.
+function rowLink(row: Exclude<BudgetRow, ExpenseRow>): { label: string; href: Route } {
+  switch (row.kind) {
+    case "loan":
+      return { label: `Ouvrir ${row.loan.name} dans Dettes`, href: loanDetailHref(row.id) }
+    case "payment":
+      return {
+        label: `Ouvrir ${row.placement.name} dans Investissement`,
+        href: placementDetailHref(row.id),
+      }
+    case "purchase":
+      return {
+        label: `Ouvrir ${row.purchase.label} dans Achats`,
+        href: purchaseDetailHref(row.id),
+      }
+    default:
+      return assertNever(row)
+  }
+}
 
 function OpenRowLink({ label, href }: { label: string; href: Route }) {
   return (
@@ -131,38 +164,21 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
   const columns = useMemo(
     () => [
       ...budgetColumns(view, today),
-      actionsColumn<BudgetRow>((row) => {
-        switch (row.kind) {
-          case "expense":
-            return (
-              <>
-                <EditRowButton
-                  label={`Modifier ${row.expense.name}`}
-                  onClick={() => {
-                    setFormTarget(row.expense)
-                  }}
-                />
-                <DeleteExpenseDialog expense={row.expense} />
-              </>
-            )
-          case "loan":
-            return (
-              <OpenRowLink
-                label={`Ouvrir ${row.loan.name} dans Dettes`}
-                href={loanDetailHref(row.id)}
-              />
-            )
-          case "purchase":
-            return (
-              <OpenRowLink
-                label={`Ouvrir ${row.purchase.label} dans Achats`}
-                href={purchaseDetailHref(row.id)}
-              />
-            )
-          default:
-            return assertNever(row)
-        }
-      }),
+      actionsColumn<BudgetRow>((row) =>
+        row.kind === "expense" ? (
+          <>
+            <EditRowButton
+              label={`Modifier ${row.expense.name}`}
+              onClick={() => {
+                setFormTarget(row.expense)
+              }}
+            />
+            <DeleteExpenseDialog expense={row.expense} />
+          </>
+        ) : (
+          <OpenRowLink {...rowLink(row)} />
+        ),
+      ),
     ],
     [view, today],
   )
@@ -191,19 +207,8 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
         sections={sections}
         footer={footer}
         onRowClick={(row) => {
-          switch (row.kind) {
-            case "expense":
-              openDetail(row.expense)
-              break
-            case "loan":
-              router.push(loanDetailHref(row.id))
-              break
-            case "purchase":
-              router.push(purchaseDetailHref(row.id))
-              break
-            default:
-              assertNever(row)
-          }
+          if (row.kind === "expense") openDetail(row.expense)
+          else router.push(rowLink(row).href)
         }}
         rowLabel={(row) => rowFacts(row).name}
         facets={facets}
@@ -212,11 +217,7 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
         empty={{
           icon: Coins,
           title: "Aucune ligne",
-          // La vue des prêts ne s'alimente pas d'ici : elle renvoie à Dettes.
-          description:
-            view === "prets"
-              ? "Aucun prêt en cours. Enregistrez-en un dans Dettes."
-              : "Aucune dépense pour le moment. Enregistrez-en une via le bouton ci-dessus.",
+          description: EMPTY_DESCRIPTIONS[view],
         }}
       />
       {dialog}

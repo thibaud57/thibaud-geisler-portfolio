@@ -438,7 +438,14 @@ export async function setCompanyLogo(
 
 type CompanyCauses = Pick<
   CompanyDeletionFacts,
-  "opportunities" | "projects" | "contractDocuments" | "phases" | "invoices" | "expenses" | "loans"
+  | "opportunities"
+  | "projects"
+  | "contractDocuments"
+  | "phases"
+  | "invoices"
+  | "expenses"
+  | "loans"
+  | "placements"
 >
 
 export type CompanyDeleteError =
@@ -464,6 +471,7 @@ const causesOf = ({
   invoices,
   expenses,
   loans,
+  placements,
 }: CompanyDeletionFacts): CompanyCauses => ({
   opportunities,
   projects,
@@ -472,6 +480,7 @@ const causesOf = ({
   invoices,
   expenses,
   loans,
+  placements,
 })
 
 const companyInUse = (facts: CompanyDeletionFacts) =>

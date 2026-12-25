@@ -1,7 +1,15 @@
 import { isoDayToDate } from "@/lib/date-time"
 import type { LoanLine, LoanPhaseLine } from "@/lib/finances/loans"
-import { expenseIdSchema, loanBalanceIdSchema, loanIdSchema, loanPhaseIdSchema } from "@/lib/ids"
-import type { AdminExpense, AdminLoan } from "@/server/queries/finances"
+import type { PlacementLine } from "@/lib/finances/placements"
+import {
+  expenseIdSchema,
+  loanBalanceIdSchema,
+  loanIdSchema,
+  loanPhaseIdSchema,
+  placementIdSchema,
+  placementStatementIdSchema,
+} from "@/lib/ids"
+import type { AdminExpense, AdminLoan, AdminPlacement } from "@/server/queries/finances"
 
 export function adminExpense({
   id = "hosting",
@@ -64,6 +72,55 @@ export function loanLine(overrides: Partial<LoanLine> = {}): LoanLine {
     phases: [loanPhaseLine()],
     balances: [{ on: new Date("2027-03-10"), balanceCents: 300000 }],
     ...overrides,
+  }
+}
+
+export const statement = (
+  isoDay: string,
+  valueCents: number,
+  paidInCents: number | null = null,
+) => ({
+  on: isoDayToDate(isoDay),
+  valueCents,
+  paidInCents,
+})
+
+// Le placement de départ, celui que sème `seedPlacement` : relevés du plus récent au plus ancien.
+export function placementLine(overrides: Partial<PlacementLine> = {}): PlacementLine {
+  return {
+    category: "ACTIONS",
+    status: "EN_COURS",
+    targetShare: 65,
+    monthlyPaymentCents: 30000,
+    paymentDay: 15,
+    statements: [statement("2026-12-31", 1850000, 360000), statement("2025-12-31", 1420000)],
+    ...overrides,
+  }
+}
+
+export function adminPlacement({
+  id = "etf",
+  ...overrides
+}: Partial<Omit<AdminPlacement, "id" | "statements"> & Pick<PlacementLine, "statements">> & {
+  id?: string
+} = {}): AdminPlacement {
+  const placement = {
+    version: "v1",
+    name: "ETF Monde",
+    company: { id: "globex-bourse", name: "Globex Bourse", logoFilename: null },
+    vehicle: "PEA",
+    notes: null,
+    ...placementLine(),
+    ...overrides,
+  }
+  return {
+    ...placement,
+    id: placementIdSchema.parse(id),
+    statements: placement.statements.map((line, index) => ({
+      ...line,
+      id: placementStatementIdSchema.parse(`${id}-statement-${index}`),
+      file: null,
+    })),
   }
 }
 

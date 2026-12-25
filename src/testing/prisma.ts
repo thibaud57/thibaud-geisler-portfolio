@@ -23,6 +23,7 @@ import {
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
+  placementIdSchema,
   projectIdSchema,
   prospectingActionIdSchema,
   publisherIdSchema,
@@ -48,6 +49,7 @@ import {
   type LoanId,
   type MissionPhaseId,
   type OpportunityId,
+  type PlacementId,
   type PublisherId,
   type PurchaseId,
   type UrssafDeclarationId,
@@ -59,7 +61,7 @@ import {
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
-import { loanLine, loanPhaseLine } from "@/testing/finances"
+import { loanLine, loanPhaseLine, placementLine } from "@/testing/finances"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -375,14 +377,14 @@ export async function seedExpense(
   return expenseIdSchema.parse(row.id)
 }
 
-// Rejouable : deux prêts semés dans un même test partagent l'établissement.
-async function seedLender() {
-  const lender = await prisma.company.upsert({
-    where: { slug: "globex-banque" },
-    create: { slug: "globex-banque", name: "Globex Banque", types: ["ETABLISSEMENT_FINANCIER"] },
+// Rejouable : deux prêts ou deux placements semés dans un même test partagent l'établissement.
+export async function seedInstitution(slug: string, name: string) {
+  const institution = await prisma.company.upsert({
+    where: { slug },
+    create: { slug, name, types: ["ETABLISSEMENT_FINANCIER"] },
     update: {},
   })
-  return lender.id
+  return institution.id
 }
 
 // Une entreprise n'est semée que si `loan` ne dit rien de la contrepartie.
@@ -397,7 +399,7 @@ export async function seedLoan({
 } = {}): Promise<LoanId> {
   const companyId =
     loan.companyId === undefined && loan.counterpartyName === undefined
-      ? await seedLender()
+      ? await seedInstitution("globex-banque", "Globex Banque")
       : loan.companyId
   const { direction, capitalCents, startedOn, chargeDay } = loanLine()
   const row = await prisma.loan.create({
@@ -415,6 +417,32 @@ export async function seedLoan({
     },
   })
   return loanIdSchema.parse(row.id)
+}
+
+export async function seedPlacement({
+  placement = {},
+  statements = placementLine().statements,
+}: {
+  placement?: Partial<Prisma.PlacementUncheckedCreateInput>
+  statements?: readonly { on: Date; valueCents: number; paidInCents?: number | null }[]
+} = {}): Promise<PlacementId> {
+  const companyId = placement.companyId ?? (await seedInstitution("globex-bourse", "Globex Bourse"))
+  const { category, status, targetShare, monthlyPaymentCents, paymentDay } = placementLine()
+  const row = await prisma.placement.create({
+    data: {
+      name: "ETF Monde",
+      vehicle: "PEA",
+      category,
+      status,
+      targetShare,
+      monthlyPaymentCents,
+      paymentDay,
+      ...placement,
+      companyId,
+      statements: { create: [...statements] },
+    },
+  })
+  return placementIdSchema.parse(row.id)
 }
 
 // Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.

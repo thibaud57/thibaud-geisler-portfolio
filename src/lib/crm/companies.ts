@@ -225,7 +225,7 @@ export function companyOpportunities<T>(company: {
   ]
 }
 
-// Pièces, phases, factures, dépenses et prêts ne se lisent qu'à la suppression : le refus préalable de l'écran les omet.
+// Pièces, phases, factures, dépenses, prêts et placements ne se lisent qu'à la suppression : le refus préalable de l'écran les omet.
 interface CompanyCauses {
   opportunities: readonly { title: string; role: "client" | "intermediary" }[]
   projects: readonly { titleFr: string }[]
@@ -234,6 +234,7 @@ interface CompanyCauses {
   invoices?: readonly { number: string }[]
   expenses?: readonly { name: string }[]
   loans?: readonly { name: string }[]
+  placements?: readonly { name: string }[]
 }
 
 // L'ordre des clés est celui de la phrase.
@@ -245,6 +246,7 @@ const CAUSE_NOUNS = {
   invoices: ["facture", "factures"],
   expenses: ["dépense", "dépenses"],
   loans: ["prêt", "prêts"],
+  placements: ["placement", "placements"],
 } as const satisfies Record<keyof CompanyCauses, readonly [string, string]>
 
 // « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
@@ -271,6 +273,7 @@ export function companyInUseReason({
   invoices = [],
   expenses = [],
   loans = [],
+  placements = [],
 }: CompanyCauses): string {
   const links = companyLinksLabel({
     projects: projects.length,
@@ -280,6 +283,7 @@ export function companyInUseReason({
     invoices: invoices.length,
     expenses: expenses.length,
     loans: loans.length,
+    placements: placements.length,
   })
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
@@ -303,6 +307,7 @@ export function companyInUseReason({
     invoices.length > 0 ? `Factures : ${invoices.map(({ number }) => number).join(", ")}.` : null,
     expenses.length > 0 ? `Dépenses : ${expenses.map(({ name }) => name).join(", ")}.` : null,
     loans.length > 0 ? `Prêts : ${loans.map(({ name }) => name).join(", ")}.` : null,
+    placements.length > 0 ? `Placements : ${placements.map(({ name }) => name).join(", ")}.` : null,
   ].filter((part): part is string => part !== null)
 
   return [

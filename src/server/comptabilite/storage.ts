@@ -10,7 +10,6 @@ import {
   checkFile,
   checkMissionFile,
   discarderOf,
-  type MissionFileError,
   type StoredMissionFile,
   withCheckedStoredFile,
 } from "@/server/missions/storage"
@@ -66,17 +65,3 @@ export const withStoredPurchaseFile = <T, E extends { code: string }>(
   )
 
 export const discardPurchaseFile = discarderOf(PURCHASE_ORPHAN_EVENT)
-
-type WithStoredFile = <T, E extends { code: string }>(
-  file: File,
-  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
-) => Promise<DomainResult<T, E | MissionFileError>>
-
-// Le fichier d'une facture, d'une déclaration ou d'un achat est facultatif : sans lui, rien à déposer.
-export function withOptionalFile<T, E extends { code: string }>(
-  file: File | null,
-  withStoredFile: WithStoredFile,
-  write: (stored: StoredMissionFile | null) => Promise<DomainResult<T, E>>,
-): Promise<DomainResult<T, E | MissionFileError>> {
-  return file === null ? write(null) : withStoredFile(file, write)
-}

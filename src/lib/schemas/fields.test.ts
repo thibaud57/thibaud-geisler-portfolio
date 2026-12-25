@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { hundredths, notesField, optionalDateField } from "./fields"
+import { hundredths, notesField, optionalDateField, optionalSignedEuroCentsField } from "./fields"
 
 describe("optionalDateField", () => {
   it("reads a day as the midnight UTC of a date column", () => {
@@ -23,6 +23,27 @@ describe("optionalDateField", () => {
       expect(result.success).toBe(false)
     },
   )
+})
+
+describe("optionalSignedEuroCentsField", () => {
+  const schema = optionalSignedEuroCentsField("Montant invalide")
+
+  it.each([
+    { typed: "600", cents: 60000 },
+    { typed: "-250,50", cents: -25050 },
+    { typed: "-0.29", cents: -29 },
+    { typed: " ", cents: null },
+  ])("reads '$typed' as $cents cents", ({ typed, cents }) => {
+    const result = schema.parse(typed)
+
+    expect(result).toBe(cents)
+  })
+
+  it.each(["-", "--1", "+5", "1e3", "-30000000"])("rejects %s", (typed) => {
+    const result = schema.safeParse(typed)
+
+    expect(result.success).toBe(false)
+  })
 })
 
 describe("notesField", () => {

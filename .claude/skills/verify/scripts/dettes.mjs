@@ -40,16 +40,8 @@ const form = (title) => page.getByRole("dialog", { name: title, exact: true })
 const toast = (text) => screens.toasts().filter({ hasText: text }).first().waitFor()
 const fileStatus = async () => (await context.request.get(`${BASE}${state.href}`)).status()
 
-// Indicateurs et table arrivent ensemble, en différé : une vue sans ligne n'a ni table ni champ de recherche
-async function openTable(path) {
-  await screens.goto(path)
-  await screens.rows().or(page.locator('main [data-slot="empty"]:visible')).first().waitFor()
-  await page.waitForTimeout(1500)
-  if ((await screens.rows().count()) > 0) await screens.search(prefix)
-}
-
 async function openDetail() {
-  await openTable("/admin/dettes")
+  await screens.openTable("/admin/dettes", prefix)
   await loanRow().click()
   await detail().waitFor()
   await page.waitForTimeout(600)
@@ -66,7 +58,7 @@ await play(
       )
     }],
     ["saisie", async (report) => {
-      await openTable("/admin/dettes")
+      await screens.openTable("/admin/dettes", prefix)
       await page.getByRole("button", { name: "Nouveau prêt" }).first().click()
       const added = form("Nouveau prêt")
       await added.getByRole("textbox", { name: "Nom", exact: true }).fill(loan)
@@ -89,7 +81,7 @@ await play(
       await toast("Prêt créé")
     }],
     ["fin", async (report) => {
-      await openTable("/admin/dettes")
+      await screens.openTable("/admin/dettes", prefix)
       const row = await rowText()
       report.check(
         ["En cours", "3 000,00 €", "254,00 €", shortMonth(endBefore)].every((part) => row.includes(part)),
@@ -114,7 +106,7 @@ await play(
         `AMORTISSEMENT|${isoDay(suspension.resumes)}|`,
       ]
       report.check(phases.join() === expected.join(), "la suspension scinde l'amortissement en trois phases", phases.join(" ; "))
-      await openTable("/admin/dettes")
+      await screens.openTable("/admin/dettes", prefix)
       const row = await rowText()
       report.check(
         row.includes("Suspendu") && row.includes(shortMonth(endAfter)),
@@ -127,7 +119,7 @@ await play(
       await detail().getByRole("spinbutton", { name: "Restant dû", exact: true }).fill("2700")
       await detail().getByRole("button", { name: "Ajouter le restant dû" }).click()
       await toast("Restant dû ajouté")
-      await openTable("/admin/dettes")
+      await screens.openTable("/admin/dettes", prefix)
       const row = await rowText()
       report.check(
         row.includes("2 700,00 €") && count(`from finances."LoanBalance" where "loanId" in (select id ${ofLoan})`) === 2,
@@ -153,7 +145,7 @@ await play(
       )
     }],
     ["budget", async (report) => {
-      await openTable("/admin/budget")
+      await screens.openTable("/admin/budget", prefix)
       const row = await rowText()
       const resumes = `Reprend en ${longMonth(suspension.resumes)}`
       // Cellule entière : le texte de la ligne porte aussi « 250,00 € », qui contient « 0,00 € »

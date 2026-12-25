@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { z } from "zod"
+
+import { errorsOf } from "@/testing/schemas"
 
 import { loanFormSchema, loanPhaseSchema, type LoanFormInput, type LoanPhaseInput } from "./loan"
 
@@ -30,11 +31,6 @@ const phaseFields = (overrides: Partial<Record<keyof LoanPhaseInput, string>> = 
   insuranceCents: "",
   ...overrides,
 })
-
-function errorsOf(schema: z.ZodType, input: object) {
-  const result = schema.safeParse(input)
-  return result.success ? {} : z.flattenError(result.error).fieldErrors
-}
 
 describe("loanFormSchema", () => {
   it.each([

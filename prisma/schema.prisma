@@ -460,6 +460,7 @@ model Company {
   tools                CompanyTool[]
   expenses             Expense[]
   loans                Loan[]
+  placements           Placement[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -1620,6 +1621,66 @@ model LoanDocument {
   createdAt DateTime @default(now()) @db.Timestamptz
 
   @@index([loanId])
+  @@schema("finances")
+}
+
+enum PlacementCategory {
+  ACTIONS
+  OR
+  CRYPTO
+  EPARGNE
+  RETRAITE
+
+  @@schema("finances")
+}
+
+enum PlacementStatus {
+  EN_COURS
+  EN_PAUSE
+  CLOTURE
+
+  @@schema("finances")
+}
+
+// La migration ajoute en SQL les CHECK que Prisma ne sait pas écrire.
+model Placement {
+  id                  String               @id @default(uuid(7))
+  name                String
+  companyId           String
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category            PlacementCategory
+  vehicle             String
+  // Part visée en pour cent : un placement sans cible reste hors de la répartition.
+  targetShare         Int?
+  monthlyPaymentCents Int                  @default(0)
+  paymentDay          Int?
+  status              PlacementStatus      @default(EN_COURS)
+  notes               String?
+  statements          PlacementStatement[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+model PlacementStatement {
+  id          String    @id @default(uuid(7))
+  placementId String
+  placement   Placement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  on          DateTime  @db.Date
+  valueCents  Int
+  // Versé depuis le relevé précédent, retraits déduits : saisi, jamais recalculé.
+  paidInCents Int?
+  fileKey     String?   @unique
+  fileName    String?
+  size        Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([placementId, on])
   @@schema("finances")
 }
 

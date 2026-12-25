@@ -100,12 +100,16 @@ export const dailyRateField = z
   .refine((rate) => rate > 0 && rate <= POSTGRES_INT_MAX, { error: DAILY_RATE_MESSAGE })
 
 // Décimal simple à virgule ou point : `Number` accepterait « 0x10 » ou « 1e2 ».
-export function twoDecimalsField(message: string) {
+function decimalField(pattern: RegExp, message: string) {
   return z
     .string()
     .trim()
-    .regex(/^\d+([.,]\d{1,2})?$/, { error: message })
+    .regex(pattern, { error: message })
     .transform((value) => Number(value.replace(",", ".")))
+}
+
+export function twoDecimalsField(message: string) {
+  return decimalField(/^\d+([.,]\d{1,2})?$/, message)
 }
 
 export function percentBasisPointsField(message: string) {
@@ -126,6 +130,32 @@ export function optionalEuroCentsField(message: string, minimumCents = 1) {
       .nullable(),
   )
 }
+
+// Un retrait se saisit avec le signe moins. Vide : non saisi.
+export function optionalSignedEuroCentsField(message: string) {
+  return optionalTextField.pipe(
+    decimalField(/^-?\d+([.,]\d{1,2})?$/, message)
+      .transform((euros) => Math.round(euros * 100))
+      .refine((cents) => Math.abs(cents) <= POSTGRES_INT_MAX, { error: message })
+      .nullable(),
+  )
+}
+
+export function requiredEuroCentsField(message: string, minimumCents?: number) {
+  return optionalEuroCentsField(message, minimumCents).pipe(z.number({ error: message }))
+}
+
+export const AMOUNT_MESSAGE = "Saisissez un montant en euros, zéro compris"
+
+export const amountField = requiredEuroCentsField(AMOUNT_MESSAGE, 0)
+
+export const amountOrZeroField = optionalEuroCentsField(AMOUNT_MESSAGE, 0).transform(
+  (cents) => cents ?? 0,
+)
+
+export const MONTH_DAY_MESSAGE = "Saisissez un jour entre 1 et 31"
+
+export const monthDayField = optionalInt(1, 31, MONTH_DAY_MESSAGE)
 
 const typedAmountSchema = optionalEuroCentsField("Montant invalide", 0)
 

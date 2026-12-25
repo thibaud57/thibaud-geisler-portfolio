@@ -37,6 +37,7 @@ const CONSTANT_COLUMNS: Record<BudgetView, readonly BudgetColumnKey[]> = {
   perso: ["usage"],
   pro: ["usage"],
   prets: ["usage", "category", "frequency", "endsOn", "notes"],
+  versements: ["usage", "category", "frequency", "firstChargeOn", "endsOn", "notes"],
 }
 
 export const hasBudgetColumn = (view: BudgetView, key: string): boolean =>

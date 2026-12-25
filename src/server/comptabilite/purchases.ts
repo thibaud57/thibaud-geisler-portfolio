@@ -8,11 +8,15 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { PurchaseCreateInput, PurchaseUpdateInput } from "@/lib/schemas/purchase"
 import { isPrismaError, violatedConstraint } from "@/lib/server-utils"
-import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
+import {
+  type MissionFileError,
+  type StoredFileChange,
+  withOptionalFile,
+} from "@/server/missions/storage"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { discardPurchaseFile, withOptionalFile, withStoredPurchaseFile } from "./storage"
+import { discardPurchaseFile, withStoredPurchaseFile } from "./storage"
 
 export type PurchaseWriteError =
   | { code: "not_found" }

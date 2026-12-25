@@ -98,10 +98,10 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | `--popover` | `oklch(1 0 0)` | `oklch(0.205 0 0)` | Fond des popovers |
 | `--popover-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` | Texte des popovers |
 | `--chart-1` | `oklch(0.42 0.05 140)` | `oklch(0.82 0.05 140)` | Première série d'un graphique, sauge profond |
-| `--chart-2` | `oklch(0.62 0.045 140)` | `oklch(0.64 0.045 140)` | Deuxième série, sauge clair. Réservé |
-| `--chart-3` | `oklch(0.45 0.06 250)` | `oklch(0.8 0.06 250)` | Troisième série, ardoise profonde. Réservé |
-| `--chart-4` | `oklch(0.65 0.055 250)` | `oklch(0.62 0.06 250)` | Quatrième série, ardoise claire. Réservé |
-| `--chart-5` | `oklch(0.8 0 0)` | `oklch(0.48 0 0)` | Cinquième série, gris neutre. Réservé |
+| `--chart-2` | `oklch(0.62 0.045 140)` | `oklch(0.64 0.045 140)` | Deuxième série, sauge clair |
+| `--chart-3` | `oklch(0.45 0.06 250)` | `oklch(0.8 0.06 250)` | Troisième série, ardoise profonde |
+| `--chart-4` | `oklch(0.65 0.055 250)` | `oklch(0.62 0.06 250)` | Quatrième série, ardoise claire |
+| `--chart-5` | `oklch(0.8 0 0)` | `oklch(0.48 0 0)` | Cinquième série, gris neutre |
 
 ### Couleurs Sémantiques
 
@@ -348,6 +348,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle |
 | Graphique | `Chart` | shadcn/ui (Recharts) | Dans une card titrée ; queue regroupée en « Autres » au-delà de cinq séries |
+| Évolution dans le temps | `AreaTrendChart` | partagé | Aire d'une ou plusieurs séries, nommées en légende à partir de deux |
+| Ligne d'infobulle d'un graphique | `ChartTooltipRow` | partagé | Libellé et valeur formatée d'une série ou d'une part |
 
 ### Contenu et texte
 
@@ -371,7 +373,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`) | partagé | Tout nom d'une autre fiche se lie ; texte simple sans fiche à ouvrir |
 | Première colonne d'une liste | `TitleCell` | partagé | Titre, sous-titre et visuel : ni logo, ni slug, ni entreprise en colonne propre |
-| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus |
+| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus ; `wrapOnPhone` quand la seconde ligne nomme la fiche, faute d'infobulle au téléphone |
 | État d'un run en liste | `RunGlyph` | partagé | Devant le nom tant que le run est actif ou en échec ; aucune colonne Run |
 | Client d'une mission en liste | `ClientCell` | partagé | Logo, nom du client, intermédiaire dessous |
 | Logo d'entreprise | `CompanyLogoTile` | partagé | 16px devant une référence, 28px en première colonne, 48px en en-tête |

@@ -10,27 +10,24 @@ import {
   loanPhaseIdSchema,
 } from "@/lib/ids"
 import {
+  AMOUNT_MESSAGE,
+  amountField,
+  amountOrZeroField,
+  MONTH_DAY_MESSAGE,
+  monthDayField,
   notesField,
   optionalDateField,
   optionalEuroCentsField,
   optionalId,
-  optionalInt,
   optionalPercentBasisPointsField,
   optionalTextField,
   percentBasisPointsField,
   requiredDateField,
+  requiredEuroCentsField,
 } from "@/lib/schemas/fields"
 
 const CAPITAL_MESSAGE = "Saisissez un montant positif en euros"
-const AMOUNT_MESSAGE = "Saisissez un montant en euros, zéro compris"
-const CHARGE_DAY_MESSAGE = "Saisissez un jour entre 1 et 31"
 const RATE_MESSAGE = "Saisissez un taux entre 0 et 100"
-
-const amountField = optionalEuroCentsField(AMOUNT_MESSAGE, 0).pipe(
-  z.number({ error: AMOUNT_MESSAGE }),
-)
-
-const insuranceField = optionalEuroCentsField(AMOUNT_MESSAGE, 0).transform((cents) => cents ?? 0)
 
 const rateField = percentBasisPointsField(RATE_MESSAGE)
 
@@ -42,16 +39,14 @@ export const loanFormSchema = z
     direction: z.enum(LoanDirection, { error: "Indiquez qui prête" }),
     companyId: optionalId(companyIdSchema),
     counterpartyName: optionalTextField,
-    capitalCents: optionalEuroCentsField(CAPITAL_MESSAGE).pipe(
-      z.number({ error: CAPITAL_MESSAGE }),
-    ),
+    capitalCents: requiredEuroCentsField(CAPITAL_MESSAGE),
     startedOn: requiredDateField,
     balanceCents: amountField,
     balanceOn: requiredDateField,
     paymentCents: amountField,
-    insuranceCents: insuranceField,
+    insuranceCents: amountOrZeroField,
     rateBp: rateField,
-    chargeDay: optionalInt(1, 31, CHARGE_DAY_MESSAGE).pipe(z.number({ error: CHARGE_DAY_MESSAGE })),
+    chargeDay: monthDayField.pipe(z.number({ error: MONTH_DAY_MESSAGE })),
     notes: notesField,
   })
   // Le champ de l'autre type n'est pas refusé : le domaine l'efface.
@@ -83,7 +78,7 @@ export const loanPhaseSchema = z
     // Les champs désactivés d'une suspension ne sont pas envoyés : le vide y vaut zéro.
     rateBp: optionalPercentBasisPointsField(RATE_MESSAGE),
     paymentCents: optionalEuroCentsField(AMOUNT_MESSAGE, 0),
-    insuranceCents: insuranceField,
+    insuranceCents: amountOrZeroField,
   })
   .superRefine(({ nature, startsOn, endsOn, rateBp, paymentCents }, ctx) => {
     if (endsOn && endsOn < startsOn) {

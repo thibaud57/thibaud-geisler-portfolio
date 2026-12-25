@@ -22,6 +22,7 @@ interface OptionBase<T extends string> {
   labels: Record<T, string>
   icons?: Record<T, IconComponent | null>
   placeholder?: string
+  disabled?: boolean
   // undefined : non contrôlé (defaultValue) ; null : contrôlé sans choix ; T : contrôlé avec choix.
   value?: T | null
   defaultValue?: T | null
@@ -58,20 +59,32 @@ export function OptionSelect<T extends string>(props: OptionSelectProps<T>) {
   }
 
   return (
-    <Select name={name} value={radixValue} defaultValue={radixDefault} onValueChange={handleChange}>
-      <SelectTrigger
-        id={props.id}
-        className="w-full"
-        aria-label={props["aria-label"]}
-        aria-invalid={props["aria-invalid"]}
-        aria-describedby={props["aria-describedby"]}
+    <>
+      <Select
+        name={name}
+        value={radixValue}
+        defaultValue={radixDefault}
+        onValueChange={handleChange}
+        disabled={props.disabled ?? false}
       >
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {hasNone && <SelectItem value={NONE_VALUE}>{props.noneLabel}</SelectItem>}
-        <EnumSelectItems values={options} labels={labels} icons={icons} />
-      </SelectContent>
-    </Select>
+        <SelectTrigger
+          id={props.id}
+          className="w-full"
+          aria-label={props["aria-label"]}
+          aria-invalid={props["aria-invalid"]}
+          aria-describedby={props["aria-describedby"]}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {hasNone && <SelectItem value={NONE_VALUE}>{props.noneLabel}</SelectItem>}
+          <EnumSelectItems values={options} labels={labels} icons={icons} />
+        </SelectContent>
+      </Select>
+      {/* Désactivé, un sélecteur ne s'envoie pas. */}
+      {props.disabled && name ? (
+        <input type="hidden" name={name} value={radixValue ?? radixDefault ?? ""} />
+      ) : null}
+    </>
   )
 }

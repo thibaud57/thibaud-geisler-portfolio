@@ -16,7 +16,7 @@ import type {
   LoanPhase,
   LoanPhaseNature,
 } from "@/generated/prisma/client"
-import { addUtcMonths } from "@/lib/date-time"
+import { chargeDatesFrom } from "@/lib/finances/monthly-dates"
 import type { IconComponent } from "@/lib/icons"
 import { typedEuroCents } from "@/lib/schemas/fields"
 import { sum } from "@/lib/sum"
@@ -218,14 +218,6 @@ export function balanceDayFor(typed: string, latest: LoanBalanceLine, today: Dat
 // La situation saisie avec le prêt n'écrit la phase du jour que si elle amortit.
 export function writablePhase<P extends LoanPhaseLine>(phase: P | null): P | null {
   return phase?.nature === "AMORTISSEMENT" ? phase : null
-}
-
-// Une échéance par mois depuis celui de `from`, comptée de janvier qui porte tout jour de prélèvement.
-export function chargeDatesFrom(from: Date, chargeDay: number, count: number): readonly Date[] {
-  const january = new Date(Date.UTC(from.getUTCFullYear(), 0, chargeDay))
-  return Array.from({ length: count }, (_, offset) =>
-    addUtcMonths(january, from.getUTCMonth() + offset),
-  )
 }
 
 // Premier prélèvement, jour de lecture compris, sur une phase retenue.

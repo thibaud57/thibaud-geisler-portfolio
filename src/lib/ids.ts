@@ -42,6 +42,9 @@ export const loanIdSchema = nonEmptyId().brand<"LoanId">()
 export const loanPhaseIdSchema = nonEmptyId().brand<"LoanPhaseId">()
 export const loanBalanceIdSchema = nonEmptyId().brand<"LoanBalanceId">()
 export const loanDocumentIdSchema = nonEmptyId().brand<"LoanDocumentId">()
+export const placementIdField = (message?: string) => nonEmptyId(message).brand<"PlacementId">()
+export const placementIdSchema = placementIdField()
+export const placementStatementIdSchema = nonEmptyId().brand<"PlacementStatementId">()
 
 export type PersonId = z.infer<typeof personIdSchema>
 export type CompanyId = z.infer<typeof companyIdSchema>
@@ -76,3 +79,5 @@ export type LoanId = z.infer<typeof loanIdSchema>
 export type LoanPhaseId = z.infer<typeof loanPhaseIdSchema>
 export type LoanBalanceId = z.infer<typeof loanBalanceIdSchema>
 export type LoanDocumentId = z.infer<typeof loanDocumentIdSchema>
+export type PlacementId = z.infer<typeof placementIdSchema>
+export type PlacementStatementId = z.infer<typeof placementStatementIdSchema>

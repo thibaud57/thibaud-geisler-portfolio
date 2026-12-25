@@ -3,7 +3,7 @@
 // se modifie et se supprime avant elle. La base de dev porte d'autres dépenses : l'indicateur se compare, il ne se prédit pas.
 
 import {
-  cleanupStage, closeAdmin, factTexts, flat, frDate, one, openAdmin, play, runPrefix, sampleErrors, sql,
+  cleanupStage, closeAdmin, flat, frDate, one, openAdmin, play, runPrefix, sampleErrors, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -25,21 +25,7 @@ const count = (of) => Number(one(`select count(*) ${of}`))
 const expenseRow = () => screens.rows().filter({ hasText: expense })
 const rowText = async () => flat((await expenseRow().textContent()) ?? "")
 
-// Indicateurs et table arrivent ensemble, en différé. Une vue sans ligne n'a ni table ni champ de recherche
-async function openBudget(path = "/admin/budget") {
-  await screens.goto(path)
-  await page.locator('main [data-slot="card"][data-size="sm"]').filter({ hasText: "€" }).first().waitFor()
-  // Sans cette attente, une table pas encore rendue passerait pour une dépense absente
-  await screens.rows().or(page.locator('main [data-slot="empty"]:visible')).first().waitFor()
-  await page.waitForTimeout(1500)
-  if ((await screens.rows().count()) > 0) await screens.search(prefix)
-}
-
-// L'indicateur « Par mois », en centimes
-async function monthlyTotal() {
-  const card = (await factTexts(page)).find((text) => text.startsWith("Par mois"))
-  return Number(card.replace(/\D/g, ""))
-}
+const openBudget = (path = "/admin/budget") => screens.openTable(path, prefix)
 
 const expenseForm = (title) => page.locator('[role="dialog"][data-state="open"]').filter({ hasText: title })
 
@@ -55,7 +41,7 @@ await play(
     }],
     ["saisie", async (report) => {
       await openBudget()
-      state.monthlyBefore = await monthlyTotal()
+      state.monthlyBefore = await screens.monthlyCents()
       await page.getByRole("button", { name: "Nouvelle dépense" }).first().click()
       const form = expenseForm("Nouvelle dépense")
       await form.getByRole("textbox", { name: "Nom", exact: true }).fill(expense)
@@ -76,7 +62,7 @@ await play(
       )
       const due = frDate(nextCharge)
       report.check(row.includes(due), "son prochain prélèvement tombe trois mois après le premier", `attendu ${due}`)
-      const raise = (await monthlyTotal()) - state.monthlyBefore
+      const raise = (await screens.monthlyCents()) - state.monthlyBefore
       report.check(raise === 8000, "l'indicateur « Par mois » monte du coût par mois de la dépense", `${raise} centimes`)
     }],
     ["vue pro", async (report) => {
@@ -84,7 +70,7 @@ await play(
       report.check((await expenseRow().count()) === 0, "la dépense Perso est absente de la vue Pro")
       const submenu = page.locator('[data-slot="sidebar-menu-sub"]').filter({ has: page.locator('a[href="/admin/budget/pro"]') })
       const entries = (await submenu.locator("a").allTextContents()).join(", ")
-      report.check(entries === "Tout, Perso, Pro, Prêts", "le sous-menu de Budget liste ses vues", entries)
+      report.check(entries === "Tout, Perso, Pro, Prêts, Versements", "le sous-menu de Budget liste ses vues", entries)
     }],
     ["entreprise retenue", async (report) => {
       await screens.openList("/admin/entreprises")
@@ -115,14 +101,14 @@ await play(
         "le nouveau montant recalcule les coûts de la ligne",
         row,
       )
-      const raise = (await monthlyTotal()) - state.monthlyBefore
+      const raise = (await screens.monthlyCents()) - state.monthlyBefore
       report.check(raise === 10000, "l'indicateur « Par mois » suit le nouveau montant", `${raise} centimes`)
     }],
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/budget", expense)
       await openBudget()
       report.check(
-        count(ofExpense) === 0 && (await monthlyTotal()) === state.monthlyBefore,
+        count(ofExpense) === 0 && (await screens.monthlyCents()) === state.monthlyBefore,
         "la dépense supprimée sort de la base, « Par mois » revient à sa valeur de départ",
       )
       await screens.deleteRow("/admin/entreprises", supplier.name)

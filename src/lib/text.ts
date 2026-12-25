@@ -4,6 +4,9 @@ export function capitalize(text: string): string {
 
 export const countOf = (count: number, noun: string) => `${count} ${count > 1 ? `${noun}s` : noun}`
 
+// `Intl` en fr-FR signe un négatif d'un trait d'union, pas du signe moins.
+export const typographicMinus = (formatted: string): string => formatted.replace("-", "−")
+
 export interface Named {
   readonly id: string
   readonly name: string

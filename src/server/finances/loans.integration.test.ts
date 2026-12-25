@@ -27,6 +27,7 @@ import type { LoanFormInput, LoanPhaseInput } from "@/lib/schemas/loan"
 import { readAssetBytes } from "@/server/assets/buckets"
 import { pdfBytes, pdfFile } from "@/testing/files"
 import { loanPhaseLine, suspendedThenResumed } from "@/testing/finances"
+import { refused } from "@/testing/matchers"
 import { prisma, resetDatabase, seedLoan, storedRecordVersion } from "@/testing/prisma"
 import { fakeBucket } from "@/testing/r2"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
@@ -108,8 +109,6 @@ const firstBalanceId = async (loanId: LoanId) =>
   loanBalanceIdSchema.parse(
     (await prisma.loanBalance.findFirstOrThrow({ where: { loanId }, orderBy: { on: "asc" } })).id,
   )
-
-const refused = (code: string) => ({ ok: false, error: { code } })
 
 const DOCUMENT_KEY = /^freelance\/finances\/dettes\/.+\.pdf$/
 

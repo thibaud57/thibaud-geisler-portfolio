@@ -1,19 +1,24 @@
 import "server-only"
 
-import type { Expense, Loan, LoanDocument, Prisma } from "@/generated/prisma/client"
+import type { Expense, Loan, LoanDocument, Placement, Prisma } from "@/generated/prisma/client"
 import type { LoanBalanceLine, LoanPhaseLine } from "@/lib/finances/loans"
+import type { StatementLine } from "@/lib/finances/placements"
 import {
   expenseIdSchema,
   loanBalanceIdSchema,
   loanDocumentIdSchema,
   loanIdSchema,
   loanPhaseIdSchema,
+  placementIdSchema,
+  placementStatementIdSchema,
   purchaseIdSchema,
   type ExpenseId,
   type LoanBalanceId,
   type LoanDocumentId,
   type LoanId,
   type LoanPhaseId,
+  type PlacementId,
+  type PlacementStatementId,
   type PurchaseId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
@@ -22,6 +27,7 @@ import { compareNames } from "@/lib/text"
 import { findPurchasesForAdmin, type AdminPurchase } from "@/server/queries/comptabilite"
 import { findCompanyOptions, type CompanyOption } from "@/server/queries/companies"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
+import { toStoredFile, type StoredFile } from "@/server/queries/stored-file"
 
 export interface AdminExpense extends Readonly<
   Omit<Expense, "id" | "companyId" | "createdAt" | "updatedAt">
@@ -43,6 +49,19 @@ export interface AdminLoan extends Readonly<
   readonly balances: readonly (LoanBalanceLine & { readonly id: LoanBalanceId })[]
   readonly documents: readonly (Readonly<Pick<LoanDocument, "fileKey" | "fileName" | "size">> & {
     readonly id: LoanDocumentId
+  })[]
+}
+
+export interface AdminPlacement extends Readonly<
+  Omit<Placement, "id" | "companyId" | "createdAt" | "updatedAt">
+> {
+  readonly id: PlacementId
+  readonly version: string
+  readonly company: CompanyRef
+  // Du plus récent au plus ancien.
+  readonly statements: readonly (StatementLine & {
+    readonly id: PlacementStatementId
+    readonly file: StoredFile | null
   })[]
 }
 
@@ -92,6 +111,32 @@ const adminLoanSelect = {
   },
 } as const satisfies Prisma.LoanSelect
 
+const adminPlacementSelect = {
+  id: true,
+  name: true,
+  category: true,
+  vehicle: true,
+  targetShare: true,
+  monthlyPaymentCents: true,
+  paymentDay: true,
+  status: true,
+  notes: true,
+  updatedAt: true,
+  company: { select: companyRefSelect },
+  statements: {
+    select: {
+      id: true,
+      on: true,
+      valueCents: true,
+      paidInCents: true,
+      fileKey: true,
+      fileName: true,
+      size: true,
+    },
+    orderBy: { on: "desc" },
+  },
+} as const satisfies Prisma.PlacementSelect
+
 // Partagée par l'écran Dettes et le Budget.
 async function findAdminLoans(): Promise<readonly AdminLoan[]> {
   const rows = await prisma.loan.findMany({ select: adminLoanSelect })
@@ -115,7 +160,7 @@ async function findAdminLoans(): Promise<readonly AdminLoan[]> {
 
 export interface LoansData {
   readonly loans: readonly AdminLoan[]
-  // Toutes, avec leurs types : le champ Prêteur ne propose que les établissements financiers et celui du prêt.
+  // Toutes, sans filtre par type : n'importe laquelle peut prêter ou emprunter.
   readonly companies: readonly CompanyOption[]
 }
 
@@ -124,17 +169,45 @@ export async function findLoansForAdmin(): Promise<LoansData> {
   return { loans, companies }
 }
 
+// Partagée par l'écran Investissement et le Budget.
+async function findAdminPlacements(): Promise<readonly AdminPlacement[]> {
+  const rows = await prisma.placement.findMany({ select: adminPlacementSelect })
+  return rows.toSorted(compareNames).map(({ id, updatedAt, statements, ...placement }) => ({
+    ...placement,
+    id: placementIdSchema.parse(id),
+    version: recordVersion([updatedAt]),
+    statements: statements.map(({ fileKey, fileName, size, ...statement }) => ({
+      ...statement,
+      id: placementStatementIdSchema.parse(statement.id),
+      file: toStoredFile({ fileKey, fileName, size }),
+    })),
+  }))
+}
+
+export interface PlacementsData {
+  readonly placements: readonly AdminPlacement[]
+  // Toutes, sans filtre par type : n'importe laquelle peut être l'établissement.
+  readonly companies: readonly CompanyOption[]
+}
+
+export async function findPlacementsForAdmin(): Promise<PlacementsData> {
+  const [placements, companies] = await Promise.all([findAdminPlacements(), findCompanyOptions()])
+  return { placements, companies }
+}
+
 export interface BudgetData {
   readonly expenses: readonly AdminExpense[]
   readonly loans: readonly AdminLoan[]
+  readonly placements: readonly AdminPlacement[]
   readonly companies: readonly CompanyOption[]
   readonly purchases: readonly AdminPurchase[]
 }
 
 export async function findBudgetForAdmin(now: Date): Promise<BudgetData> {
-  const [rows, loans, companies, purchases] = await Promise.all([
+  const [rows, loans, placements, companies, purchases] = await Promise.all([
     prisma.expense.findMany({ select: adminExpenseSelect }),
     findAdminLoans(),
+    findAdminPlacements(),
     findCompanyOptions(),
     findPurchasesForAdmin(now),
   ])
@@ -151,6 +224,7 @@ export async function findBudgetForAdmin(now: Date): Promise<BudgetData> {
         })),
       })),
     loans,
+    placements,
     companies,
     purchases,
   }

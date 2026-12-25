@@ -1,3 +1,5 @@
+import { typographicMinus } from "@/lib/text"
+
 const EUROS = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",
@@ -14,6 +16,31 @@ export function formatEuros(amount: number | null): string | null {
 // Des centimes écrits à l'euro : les montants à reporter se lisent ainsi.
 export const formatWholeEuros = (cents: number): string => formatEuros(cents / 100)
 
+const SIGNED_EUROS = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 0,
+  signDisplay: "exceptZero",
+})
+
+export const formatSignedEuros = (cents: number): string =>
+  typographicMinus(SIGNED_EUROS.format(cents / 100))
+
+const SIGNED_EURO_CENTS = new Intl.NumberFormat("fr-FR", {
+  style: "currency",
+  currency: "EUR",
+  minimumFractionDigits: 2,
+  signDisplay: "exceptZero",
+})
+
+export const formatSignedEuroCents = (cents: number): string =>
+  typographicMinus(SIGNED_EURO_CENTS.format(cents / 100))
+
+const THOUSANDS = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 })
+
+// En milliers d'euros ; les décimales évitent deux graduations de même libellé sur un petit total.
+export const formatKiloEuros = (cents: number): string => `${THOUSANDS.format(cents / 100_000)} k€`
+
 const EURO_CENTS = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",
@@ -28,7 +55,7 @@ export function formatEuroCents(cents: number | null): string | null {
 
 // À l'euro quand le montant est rond, au centime sinon : 18,50 € ne s'arrondit pas.
 export const formatExactEuros = (cents: number): string =>
-  cents % 100 === 0 ? formatWholeEuros(cents) : formatEuroCents(cents)
+  typographicMinus(cents % 100 === 0 ? formatWholeEuros(cents) : formatEuroCents(cents))
 
 const BASIS_POINTS = new Intl.NumberFormat("fr-FR", {
   style: "percent",

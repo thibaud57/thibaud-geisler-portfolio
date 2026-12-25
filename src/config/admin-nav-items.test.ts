@@ -55,7 +55,14 @@ describe("ADMIN_NAV_GROUPS", () => {
     const landing = budget?.href && entryHref({ ...budget, href: budget.href })
 
     expect(landing).toBe("/admin/budget")
-    expect(budget?.subItems?.map((item) => item.label)).toEqual(["Tout", "Perso", "Pro", "Prêts"])
+    expect(budget?.subItems?.map((item) => item.label)).toEqual([
+      "Tout",
+      "Perso",
+      "Pro",
+      "Prêts",
+      "Versements",
+    ])
+    expect(budget?.subItems?.at(-1)?.href).toBe("/admin/budget/versements")
   })
 
   it("lists Dettes between Budget and Investissement", () => {
@@ -70,6 +77,19 @@ describe("ADMIN_NAV_GROUPS", () => {
       "Investissement",
     ])
     expect(items[3]?.href).toBe("/admin/dettes")
+  })
+
+  it("lands on Placements, then lists Par année", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const investment = items.find((item) => item.label === "Investissement")
+
+    const landing = investment?.href && entryHref({ ...investment, href: investment.href })
+
+    expect(landing).toBe("/admin/investissement")
+    expect(investment?.subItems).toEqual([
+      { label: "Placements", href: "/admin/investissement" },
+      { label: "Par année", href: "/admin/investissement/annees" },
+    ])
   })
 
   it("ends the mission group with the Historique entry", () => {

@@ -48,6 +48,7 @@ import {
   Bot,
   BrainCircuit,
   Bug,
+  ChartPie,
   ChevronRight,
   Clapperboard,
   Coffee,
@@ -85,6 +86,8 @@ export const BillingIcon: LucideIcon = ReceiptEuro
 export const PurchaseIcon: LucideIcon = ShoppingCart
 
 export const LoanIcon: LucideIcon = Banknote
+
+export const PlacementIcon: LucideIcon = ChartPie
 
 const TAG_ICONS = {
   "simple-icons:android": SiAndroid,

@@ -4,12 +4,12 @@ import { purchaseTotals, purchaseYear } from "@/lib/comptabilite/purchase-views"
 import { PURCHASE_CATEGORY_LABELS } from "@/lib/comptabilite/purchases"
 import { formatEuroCents } from "@/lib/currency"
 import { formatMonthYear } from "@/lib/date-time"
-import type { ExpenseId, LoanId, PurchaseId } from "@/lib/ids"
+import type { ExpenseId, LoanId, PlacementId, PurchaseId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import { sum } from "@/lib/sum"
 import { countOf } from "@/lib/text"
 import type { AdminPurchase } from "@/server/queries/comptabilite"
-import type { AdminExpense, AdminLoan, BudgetData } from "@/server/queries/finances"
+import type { AdminExpense, AdminLoan, AdminPlacement, BudgetData } from "@/server/queries/finances"
 
 import {
   EXPENSE_CATEGORY_LABELS,
@@ -33,8 +33,9 @@ import {
   owedMonthlyCents,
   type LoanLine,
 } from "./loans"
+import { isFed, nextPaymentOn } from "./placements"
 
-export const BUDGET_VIEWS = ["all", "perso", "pro", "prets"] as const
+export const BUDGET_VIEWS = ["all", "perso", "pro", "prets", "versements"] as const
 
 export type BudgetView = (typeof BUDGET_VIEWS)[number]
 
@@ -51,6 +52,13 @@ export interface LoanRow {
   readonly loan: AdminLoan
 }
 
+// Un placement alimenté : il se lit ici et se modifie dans Investissement.
+export interface PaymentRow {
+  readonly kind: "payment"
+  readonly id: PlacementId
+  readonly placement: AdminPlacement
+}
+
 // Un achat de l'année sans ligne du budget : il se lit ici et se modifie dans Achats.
 export interface PurchaseRow {
   readonly kind: "purchase"
@@ -58,20 +66,22 @@ export interface PurchaseRow {
   readonly purchase: AdminPurchase
 }
 
-export type BudgetRow = ExpenseRow | LoanRow | PurchaseRow
+export type BudgetRow = ExpenseRow | LoanRow | PaymentRow | PurchaseRow
 
-export type BudgetGroup = "expenses" | "loans" | "purchases"
+export type BudgetGroup = "expenses" | "loans" | "payments" | "purchases"
 
 // Dans l'ordre d'affichage des groupes.
 export const BUDGET_GROUP_LABELS: Record<BudgetGroup, string> = {
   expenses: "Dépenses",
   loans: "Prêts",
+  payments: "Versements",
   purchases: "Achats ponctuels",
 }
 
 const GROUP_OF_KIND: Record<BudgetRow["kind"], BudgetGroup> = {
   expense: "expenses",
   loan: "loans",
+  payment: "payments",
   purchase: "purchases",
 }
 
@@ -79,10 +89,12 @@ const GROUP_OF_KIND: Record<BudgetRow["kind"], BudgetGroup> = {
 const GROUP_NOUNS: Record<BudgetGroup, string> = {
   expenses: "dépenses",
   loans: "prêts",
+  payments: "versements",
   purchases: "achats",
 }
 
 export const LOAN_ROW_CATEGORY_LABEL = "Prêt"
+export const PAYMENT_ROW_CATEGORY_LABEL = "Placement"
 
 // « Ponctuel » n'est pas une fréquence de dépense : seul un achat le porte.
 export const BUDGET_FREQUENCIES = [...EXPENSE_FREQUENCIES, "PONCTUEL"] as const
@@ -99,16 +111,26 @@ const VIEW_USAGE: Record<BudgetView, ExpenseUsage | null> = {
   perso: "PERSO",
   pro: "PRO",
   prets: "PERSO",
+  versements: "PERSO",
+}
+
+// La seule nature de ligne d'une vue ; `null` : la vue les mêle.
+const VIEW_KIND: Record<BudgetView, BudgetRow["kind"] | null> = {
+  all: null,
+  perso: null,
+  pro: null,
+  prets: "loan",
+  versements: "payment",
 }
 
 // `null` : la vue mêle les usages.
 export const viewUsage = (view: BudgetView): ExpenseUsage | null => VIEW_USAGE[view]
 
-// Le minimum vital compte les dépenses personnelles et les prêts : ni la vue pro ni celle des prêts ne le montrent.
+// Le minimum vital compte les dépenses personnelles et les prêts, sans les versements : seules les vues Tout et Perso le montrent.
 export const showsVitalMinimum = (view: BudgetView): boolean => view === "all" || view === "perso"
 
-// La vue des prêts n'a qu'un groupe : elle s'en passe.
-export const showsGroups = (view: BudgetView): boolean => view !== "prets"
+// Une vue d'une seule nature de ligne n'a qu'un groupe : elle s'en passe.
+export const showsGroups = (view: BudgetView): boolean => VIEW_KIND[view] === null
 
 export const toExpenseRow = (expense: AdminExpense): ExpenseRow => ({
   kind: "expense",
@@ -117,6 +139,12 @@ export const toExpenseRow = (expense: AdminExpense): ExpenseRow => ({
 })
 
 export const toLoanRow = (loan: AdminLoan): LoanRow => ({ kind: "loan", id: loan.id, loan })
+
+export const toPaymentRow = (placement: AdminPlacement): PaymentRow => ({
+  kind: "payment",
+  id: placement.id,
+  placement,
+})
 
 export const toPurchaseRow = (purchase: AdminPurchase): PurchaseRow => ({
   kind: "purchase",
@@ -135,12 +163,18 @@ export function oneOffPurchases(
 }
 
 export function budgetRows(
-  { expenses, loans, purchases }: Pick<BudgetData, "expenses" | "loans" | "purchases">,
+  {
+    expenses,
+    loans,
+    placements,
+    purchases,
+  }: Pick<BudgetData, "expenses" | "loans" | "placements" | "purchases">,
   today: Date,
 ): readonly BudgetRow[] {
   return [
     ...expenses.map(toExpenseRow),
     ...loans.filter(isOwedLoan).map(toLoanRow),
+    ...placements.filter(isFed).map(toPaymentRow),
     ...oneOffPurchases(purchases, today).map(toPurchaseRow),
   ]
 }
@@ -149,7 +183,7 @@ export const rowGroup = (row: BudgetRow): BudgetGroup => GROUP_OF_KIND[row.kind]
 
 interface BudgetRowFacts {
   readonly name: string
-  // Entreprise de la dépense, prêteur du prêt ou fournisseur de l'achat.
+  // Entreprise de la dépense, prêteur du prêt, établissement du placement ou fournisseur de l'achat.
   readonly party: string | null
   readonly usage: ExpenseUsage
   // Libellé et non valeur : les catégories d'une dépense et d'un achat ne sont pas les mêmes.
@@ -176,6 +210,14 @@ export function rowFacts(row: BudgetRow): BudgetRowFacts {
         party: loanCounterparty(row.loan),
         usage: "PERSO",
         categoryLabel: LOAN_ROW_CATEGORY_LABEL,
+        frequency: "MENSUEL",
+      }
+    case "payment":
+      return {
+        name: row.placement.name,
+        party: row.placement.company.name,
+        usage: "PERSO",
+        categoryLabel: PAYMENT_ROW_CATEGORY_LABEL,
         frequency: "MENSUEL",
       }
     case "purchase": {
@@ -208,13 +250,14 @@ export function loanRowSubtitle(loan: AdminLoan, today: Date): string {
   return on === null ? LOAN_STATUS_LABELS.SUSPENDU : `Reprend en ${formatMonthYear(on)}`
 }
 
-// Un achat ne se prélève pas, un prêt se prélève depuis son début.
+// Un achat ne se prélève pas, un prêt se prélève depuis son début, un versement n'en date aucun.
 export function rowFirstChargeOn(row: BudgetRow): Date | null {
   switch (row.kind) {
     case "expense":
       return row.expense.firstChargeOn
     case "loan":
       return row.loan.startedOn
+    case "payment":
     case "purchase":
       return null
     default:
@@ -228,6 +271,8 @@ export function rowAmountCents(row: BudgetRow, today: Date): number {
       return row.expense.amountCents
     case "loan":
       return currentPaymentCents(row.loan, today)
+    case "payment":
+      return row.placement.monthlyPaymentCents
     case "purchase":
       return row.purchase.ttcCents
     default:
@@ -241,7 +286,8 @@ export function rowYearlyCents(row: BudgetRow, today: Date): number | null {
     case "expense":
       return yearlyCostCents(row.expense, today)
     case "loan":
-      return currentPaymentCents(row.loan, today) * OCCURRENCES_PER_YEAR.MENSUEL
+    case "payment":
+      return rowAmountCents(row, today) * OCCURRENCES_PER_YEAR.MENSUEL
     case "purchase":
       return null
     default:
@@ -265,6 +311,10 @@ export function rowCharge(row: BudgetRow, today: Date) {
       const on = nextLoanChargeOn(row.loan, today)
       return on === null ? null : { on, amountCents: currentPaymentCents(row.loan, on) }
     }
+    case "payment": {
+      const on = nextPaymentOn(row.placement, today)
+      return on === null ? null : { on, amountCents: row.placement.monthlyPaymentCents }
+    }
     case "purchase":
       return null
     default:
@@ -273,7 +323,8 @@ export function rowCharge(row: BudgetRow, today: Date) {
 }
 
 export function viewRows(view: BudgetView, rows: readonly BudgetRow[]): readonly BudgetRow[] {
-  if (view === "prets") return rows.filter((row) => row.kind === "loan")
+  const kind = VIEW_KIND[view]
+  if (kind !== null) return rows.filter((row) => row.kind === kind)
   const usage = viewUsage(view)
   return usage === null ? rows : rows.filter((row) => rowFacts(row).usage === usage)
 }
@@ -313,7 +364,8 @@ export function groupMeta(rows: readonly BudgetRow[], today: Date): string {
       return `${countOf(purchases.length, "achat")} · ${formatEuroCents(ttcCents)} TTC en ${today.getUTCFullYear()}, hors coût mensuel`
     }
     case "expenses":
-    case "loans": {
+    case "loans":
+    case "payments": {
       const { monthlyCents } = budgetTotals(rows, today)
       return `${countOf(rows.length, "ligne")} · ${formatEuroCents(monthlyCents)} par mois`
     }

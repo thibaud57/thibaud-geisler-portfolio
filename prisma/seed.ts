@@ -1526,6 +1526,101 @@ const LOANS: readonly WithId<Prisma.LoanUncheckedCreateInput>[] = [
   },
 ]
 
+const yearEnd = (yearsAgo: number): Date =>
+  new Date(Date.UTC(TODAY.getUTCFullYear() - yearsAgo, 11, 31))
+// Le 30 juin de l'année du passage, ou le jour même tant qu'il n'est pas passé : jamais un relevé futur.
+const midYear = new Date(Math.min(Date.UTC(TODAY.getUTCFullYear(), 5, 30), TODAY.getTime()))
+
+// Sans rapport déposé ; le premier relevé d'un placement n'a pas de versé.
+const PLACEMENTS: readonly WithId<Prisma.PlacementUncheckedCreateInput>[] = [
+  {
+    id: id(2901),
+    name: "ETF Monde",
+    companyId: id(210),
+    category: "ACTIONS",
+    vehicle: "PEA",
+    targetShare: 65,
+    monthlyPaymentCents: 30000,
+    paymentDay: 15,
+    statements: {
+      create: [
+        { on: yearEnd(4), valueCents: 800000 },
+        { on: yearEnd(3), valueCents: 1240000, paidInCents: 360000 },
+        { on: yearEnd(2), valueCents: 1750000, paidInCents: 360000 },
+        { on: yearEnd(1), valueCents: 2190000, paidInCents: 360000 },
+        { on: midYear, valueCents: 2420000, paidInCents: 180000 },
+      ],
+    },
+  },
+  {
+    id: id(2902),
+    name: "Or physique",
+    companyId: id(211),
+    category: "OR",
+    vehicle: "Compte-titres",
+    targetShare: 20,
+    monthlyPaymentCents: 10000,
+    paymentDay: 31,
+    statements: {
+      create: [
+        { on: yearEnd(3), valueCents: 380000 },
+        { on: yearEnd(2), valueCents: 540000, paidInCents: 120000 },
+        { on: yearEnd(1), valueCents: 710000, paidInCents: 120000 },
+      ],
+    },
+  },
+  {
+    id: id(2903),
+    name: "Bitcoin",
+    companyId: id(211),
+    category: "CRYPTO",
+    vehicle: "Portefeuille",
+    targetShare: 15,
+    monthlyPaymentCents: 5000,
+    paymentDay: 5,
+    statements: {
+      create: [
+        { on: yearEnd(2), valueCents: 310000 },
+        { on: yearEnd(1), valueCents: 325000, paidInCents: 60000 },
+        { on: midYear, valueCents: 395000, paidInCents: 30000 },
+      ],
+    },
+  },
+  {
+    id: id(2904),
+    name: "Livret",
+    companyId: id(210),
+    category: "EPARGNE",
+    vehicle: "Livret réglementé",
+    monthlyPaymentCents: 20000,
+    paymentDay: 1,
+    statements: {
+      create: [
+        { on: yearEnd(4), valueCents: 600000 },
+        { on: yearEnd(3), valueCents: 858000, paidInCents: 240000 },
+        { on: yearEnd(2), valueCents: 1124000, paidInCents: 240000 },
+        { on: yearEnd(1), valueCents: 1391000, paidInCents: 240000 },
+      ],
+    },
+  },
+  {
+    id: id(2905),
+    name: "Plan retraite",
+    companyId: id(211),
+    category: "RETRAITE",
+    vehicle: "PER",
+    monthlyPaymentCents: 16000,
+    paymentDay: 28,
+    status: "EN_PAUSE",
+    statements: {
+      create: [
+        { on: yearEnd(2), valueCents: 420000 },
+        { on: yearEnd(1), valueCents: 640000, paidInCents: 192000 },
+      ],
+    },
+  },
+]
+
 async function seedAdmin(): Promise<void> {
   const now = new Date()
   await prisma.user.create({
@@ -1680,8 +1775,9 @@ async function seedFinances(): Promise<void> {
     data: { expenseId: HOSTING_EXPENSE_ID },
   })
   await prisma.company.createMany({ data: [...LENDERS] })
-  // Les phases et les restants dus s'écrivent avec leur prêt, hors de portée de createMany.
+  // Phases, restants dus et relevés s'écrivent avec leur prêt ou leur placement, hors de portée de createMany.
   for (const loan of LOANS) await prisma.loan.create({ data: loan })
+  for (const placement of PLACEMENTS) await prisma.placement.create({ data: placement })
 }
 
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { adminPurchase } from "@/testing/comptabilite"
-import { adminExpense, adminLoan, loanPhaseLine } from "@/testing/finances"
+import { adminExpense, adminLoan, adminPlacement, loanPhaseLine } from "@/testing/finances"
 
 import {
   BUDGET_GROUP_LABELS,
@@ -16,11 +16,14 @@ import {
   monthlyBreakdown,
   oneOffPurchases,
   rowAmountCents,
+  rowCharge,
+  rowFacts,
   rowFirstChargeOn,
   rowGroup,
   showsGroups,
   toExpenseRow,
   toLoanRow,
+  toPaymentRow,
   toPurchaseRow,
   viewRows,
 } from "./budget-views"
@@ -78,8 +81,13 @@ const CAR = toLoanRow(adminLoan())
 const STARTING_DATA = {
   expenses: STARTING_EXPENSES,
   loans: [adminLoan()],
+  placements: [],
   purchases: [adminPurchase({ id: "screen" })],
 }
+
+const PAYMENT = toPaymentRow(adminPlacement())
+
+const DATA_WITH_PAYMENT = { ...STARTING_DATA, placements: [adminPlacement()] }
 
 // Suspendu au jour de lecture, la mensualité reprenant au prélèvement du 10 octobre 2027.
 const suspendedLoan = ({ insuranceCents = 0, resumes = true } = {}) =>
@@ -106,6 +114,7 @@ describe("budget views", () => {
       { monthlyCents: 21800, yearlyCents: 261600 },
       { monthlyCents: 11000, yearlyCents: 132000 },
       { monthlyCents: 10800, yearlyCents: 129600 },
+      { monthlyCents: 0, yearlyCents: 0 },
       { monthlyCents: 0, yearlyCents: 0 },
     ])
   })
@@ -134,7 +143,7 @@ describe("budget views", () => {
       (view) => budgetIndicators(view, STARTING_ROWS, TODAY).vitalCents,
     )
 
-    expect(vital).toEqual([21800, 11000, null, null])
+    expect(vital).toEqual([21800, 11000, null, null, null])
   })
 
   it("picks the earliest next charge of the view", () => {
@@ -200,7 +209,7 @@ describe("budget views", () => {
   it("shows one-off purchases on the all and pro views only", () => {
     const shown = BUDGET_VIEWS.map((view) => viewRows(view, [HOSTING, SCREEN]).includes(SCREEN))
 
-    expect(shown).toEqual([true, false, true, false])
+    expect(shown).toEqual([true, false, true, false, false])
   })
 
   it("writes the group meta in singular and plural", () => {
@@ -216,9 +225,8 @@ describe("budget views", () => {
       (view) => budgetTotals(viewRows(view, rows), TODAY).monthlyCents,
     )
 
-    expect(monthly).toEqual([47200, 36400, 10800, 25400])
+    expect(monthly).toEqual([47200, 36400, 10800, 25400, 0])
     expect([...new Set(rows.map(rowGroup))]).toEqual(["expenses", "loans", "purchases"])
-    expect(Object.values(BUDGET_GROUP_LABELS)).toEqual(["Dépenses", "Prêts", "Achats ponctuels"])
     expect(groupMeta([CAR], TODAY)).toBe("1 ligne · 254,00\u00a0€ par mois")
   })
 
@@ -280,7 +288,10 @@ describe("budget views", () => {
       adminLoan({ id: "granted", direction: "PRETE" }),
     ]
 
-    const rows = budgetRows({ expenses: STARTING_EXPENSES, loans, purchases: [] }, TODAY)
+    const rows = budgetRows(
+      { expenses: STARTING_EXPENSES, loans, placements: [], purchases: [] },
+      TODAY,
+    )
 
     expect(rows.map(rowGroup)).toEqual(["expenses", "expenses", "expenses"])
     expect(budgetVitalCents(STARTING_EXPENSES, loans, TODAY)).toBe(21800)
@@ -292,7 +303,7 @@ describe("budget views", () => {
     const shown = viewRows("prets", rows)
 
     expect(shown).toEqual([CAR])
-    expect(BUDGET_VIEWS.map(showsGroups)).toEqual([true, true, true, false])
+    expect(BUDGET_VIEWS.map(showsGroups)).toEqual([true, true, true, false, false])
     expect(budgetIndicators("prets", rows, TODAY).vitalCents).toBeNull()
   })
 
@@ -304,6 +315,7 @@ describe("budget views", () => {
     expect(hints).toEqual([
       "218,00\u00a0€ de dépenses, 254,00\u00a0€ de prêts",
       "110,00\u00a0€ de dépenses, 254,00\u00a0€ de prêts",
+      null,
       null,
       null,
     ])
@@ -321,5 +333,100 @@ describe("budget views", () => {
     const { next } = budgetIndicators("prets", [toLoanRow(suspendedLoan())], TODAY)
 
     expect(next).toEqual({ on: new Date("2027-10-10"), name: "Prêt auto", amountCents: 25400 })
+  })
+
+  it("adds running payments after loans", () => {
+    const rows = budgetRows(DATA_WITH_PAYMENT, TODAY)
+
+    const indicators = budgetIndicators("all", rows, TODAY)
+
+    expect(indicators).toMatchObject({
+      monthlyCents: 77200,
+      next: { on: new Date("2027-03-15"), name: "ETF Monde", amountCents: 30000 },
+    })
+    expect(budgetTotals(viewRows("perso", rows), TODAY).monthlyCents).toBe(66400)
+    expect([...new Set(rows.map(rowGroup))]).toEqual(["expenses", "loans", "payments", "purchases"])
+    expect(Object.values(BUDGET_GROUP_LABELS)).toEqual([
+      "Dépenses",
+      "Prêts",
+      "Versements",
+      "Achats ponctuels",
+    ])
+  })
+
+  it("describes a payment as a monthly personal line without a first charge", () => {
+    const facts = rowFacts(PAYMENT)
+    const firstChargeOn = rowFirstChargeOn(PAYMENT)
+
+    expect(facts).toEqual({
+      name: "ETF Monde",
+      party: "Globex Bourse",
+      usage: "PERSO",
+      categoryLabel: "Placement",
+      frequency: "MENSUEL",
+    })
+    expect(firstChargeOn).toBeNull()
+  })
+
+  it("writes the monthly cost of the payments group", () => {
+    const meta = groupMeta([PAYMENT], TODAY)
+
+    expect(meta).toBe("1 ligne · 300,00\u00a0€ par mois")
+  })
+
+  it("keeps payments out of the vital minimum", () => {
+    const rows = budgetRows(DATA_WITH_PAYMENT, TODAY)
+
+    const indicators = (["all", "perso"] as const).map((view) =>
+      budgetIndicators(view, rows, TODAY),
+    )
+
+    expect(indicators).toMatchObject([{ vitalCents: 47200 }, { vitalCents: 36400 }])
+  })
+
+  it("leaves out paused, closed and unfed placements", () => {
+    const placements = [
+      adminPlacement({ id: "paused", status: "EN_PAUSE" }),
+      adminPlacement({ id: "closed", status: "CLOTURE" }),
+      adminPlacement({ id: "unfed", monthlyPaymentCents: 0, paymentDay: null }),
+      adminPlacement(),
+    ]
+
+    const rows = budgetRows({ ...STARTING_DATA, placements }, TODAY)
+
+    expect(viewRows("versements", rows)).toEqual([PAYMENT])
+  })
+
+  it("lists payments alone on the versements view, without groups or vital minimum", () => {
+    const rows = budgetRows(DATA_WITH_PAYMENT, TODAY)
+
+    const shown = viewRows("versements", rows)
+
+    expect(shown).toEqual([PAYMENT])
+    expect(showsGroups("versements")).toBe(false)
+    expect(budgetIndicators("versements", rows, TODAY)).toEqual({
+      monthlyCents: 30000,
+      yearlyCents: 360000,
+      vitalCents: null,
+      next: { on: new Date("2027-03-15"), name: "ETF Monde", amountCents: 30000 },
+    })
+  })
+
+  it("breaks the monthly cost down over three groups", () => {
+    const rows = budgetRows(DATA_WITH_PAYMENT, TODAY)
+
+    const hint = monthlyBreakdown(rows, TODAY)
+
+    expect(hint).toBe(
+      "218,00\u00a0€ de dépenses, 254,00\u00a0€ de prêts, 300,00\u00a0€ de versements",
+    )
+  })
+
+  it("brings a payment on day 31 back to the month end", () => {
+    const row = toPaymentRow(adminPlacement({ paymentDay: 31 }))
+
+    const charge = rowCharge(row, new Date("2027-02-10"))
+
+    expect(charge).toEqual({ on: new Date("2027-02-28"), amountCents: 30000 })
   })
 })

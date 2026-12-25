@@ -581,6 +581,7 @@ describe("deleteCompany", () => {
         invoices: [{ id: "i1", number: "F202701-1" }],
         expenses: [{ id: "e1", name: "Hébergement web" }],
         loans: [{ id: "l1", name: "Prêt auto" }],
+        placements: [{ id: "pl1", name: "ETF Monde" }],
       }),
     )
 
@@ -597,6 +598,7 @@ describe("deleteCompany", () => {
       invoices: [{ id: "i1", number: "F202701-1" }],
       expenses: [{ id: "e1", name: "Hébergement web" }],
       loans: [{ id: "l1", name: "Prêt auto" }],
+      placements: [{ id: "pl1", name: "ETF Monde" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })
