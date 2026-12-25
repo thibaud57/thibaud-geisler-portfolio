@@ -65,7 +65,7 @@ Détails (validation Zod, lecture R2, headers cache) : [`.claude/rules/nextjs/as
 | [docs/DESIGN.md](docs/DESIGN.md) | Design system, typographie, couleurs |
 | [docs/PRODUCTION.md](docs/PRODUCTION.md) | Release, déploiement, monitoring |
 | [docs/adrs/](docs/adrs/) | Décisions d'architecture actées |
-| [docs/knowledges/](docs/knowledges/) | Fiches techniques par librairie |
+| [docs/knowledges/](docs/knowledges/) | Fiches de référence par librairie ou par domaine |
 | [docs/baselines/](docs/baselines/) | Relevés Core Web Vitals datés |
 | [docs/reports/](docs/reports/) | Audits ponctuels (SEO, etc.) |
 | [CHANGELOG.md](CHANGELOG.md) | Historique des versions, tenu par release-please |

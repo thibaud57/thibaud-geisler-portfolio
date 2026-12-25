@@ -54,7 +54,7 @@ function collectValues(formData: FormData): DeclarationFormValues {
     declaredOn: stringField(formData, "declaredOn"),
     debitedOn: stringField(formData, "debitedOn"),
     dueOn: stringField(formData, "dueOn"),
-    deductibleCents: stringField(formData, "deductibleCents"),
+    otherDeductibleCents: stringField(formData, "otherDeductibleCents"),
     depositCents: stringField(formData, "depositCents"),
     notes: stringField(formData, "notes"),
   }
@@ -84,7 +84,10 @@ function mapDomainError(
     case "deposit_not_allowed":
       return onField("depositCents", "Seul un acompte 3514 porte ce montant")
     case "deductible_not_allowed":
-      return onField("deductibleCents", "Un acompte 3514 ne porte pas de TVA déductible")
+      return onField(
+        "otherDeductibleCents",
+        "L'autre TVA déductible ne concerne pas un acompte 3514",
+      )
     case "file_empty":
     case "file_too_large":
     case "file_type_not_allowed":

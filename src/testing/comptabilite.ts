@@ -3,8 +3,15 @@ import {
   invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
+  purchaseIdSchema,
 } from "@/lib/ids"
-import type { AdminInvoice, AdminReportToInvoice } from "@/server/queries/comptabilite"
+import type { PurchaseVat, VatPurchase } from "@/lib/comptabilite/purchase-periods"
+import type { PurchaseLine } from "@/lib/comptabilite/purchases"
+import type {
+  AdminInvoice,
+  AdminPurchase,
+  AdminReportToInvoice,
+} from "@/server/queries/comptabilite"
 
 export const JANUARY_RETURN = {
   kind: "CA3_MENSUELLE",
@@ -17,6 +24,69 @@ export const CLIENT = { id: "acme", name: "Acme", logoFilename: null }
 
 export function month(value: string): Date {
   return new Date(`${value}-01T00:00:00.000Z`)
+}
+
+export const NO_PURCHASE_VAT: PurchaseVat = {
+  selfAssessedBaseCents: 0,
+  selfAssessedCents: 0,
+  recoverableCents: 0,
+  equipmentCents: 0,
+  lateCents: 0,
+}
+
+// Les trois colonnes d'un fichier sont nulles ensemble.
+export const NO_PURCHASE_FILE = { fileKey: null, fileName: null, size: null } as const
+
+export function purchaseLine(overrides: Partial<PurchaseLine> = {}): PurchaseLine {
+  return {
+    category: "MATERIEL",
+    vatKind: "FACTUREE",
+    htCents: 100_000,
+    vatCents: 20_000,
+    professionalShare: 100,
+    issuedOn: new Date("2027-01-12"),
+    paidOn: new Date("2027-01-15"),
+    hasFile: true,
+    ...overrides,
+  }
+}
+
+export function vatPurchase({
+  id = "screen",
+  label = "Écran",
+  vatDeclarationId = null,
+  ...line
+}: Partial<Omit<VatPurchase, "id">> & { id?: string } = {}): VatPurchase {
+  return { ...purchaseLine(line), id: purchaseIdSchema.parse(id), label, vatDeclarationId }
+}
+
+export function adminPurchase({
+  id,
+  ...overrides
+}: Partial<Omit<AdminPurchase, "id">> & { id: string }): AdminPurchase {
+  return {
+    id: purchaseIdSchema.parse(id),
+    version: "v1",
+    label: "Écran",
+    supplier: "Acme Store",
+    invoiceNumber: null,
+    category: "MATERIEL",
+    vatKind: "FACTUREE",
+    htCents: 100_000,
+    vatCents: 20_000,
+    ttcCents: 120_000,
+    professionalShare: 100,
+    recoverableCents: 20_000,
+    awaitedCents: 0,
+    status: "A_RECUPERER",
+    attached: false,
+    issuedOn: new Date("2027-01-12"),
+    paidOn: new Date("2027-01-15"),
+    notes: null,
+    file: null,
+    vatPeriod: null,
+    ...overrides,
+  }
 }
 
 export function adminInvoice({

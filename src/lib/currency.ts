@@ -11,6 +11,9 @@ export function formatEuros(amount: number | null): string | null {
   return amount === null ? null : EUROS.format(amount)
 }
 
+// Des centimes écrits à l'euro : les montants à reporter se lisent ainsi.
+export const formatWholeEuros = (cents: number): string => formatEuros(cents / 100)
+
 const EURO_CENTS = new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR",

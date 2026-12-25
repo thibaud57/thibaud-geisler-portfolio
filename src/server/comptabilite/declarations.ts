@@ -7,11 +7,13 @@ import {
   urssafMonths,
   vatPeriods,
 } from "@/lib/comptabilite/declarations"
-import { formatPeriodId, type PeriodId } from "@/lib/comptabilite/period-ids"
+import { formatPeriodId, vatPeriodKey, type PeriodId } from "@/lib/comptabilite/period-ids"
+import { assignVatPurchases } from "@/lib/comptabilite/purchase-periods"
 import { zonedToday } from "@/lib/date-time"
 import {
   urssafDeclarationIdSchema,
   vatDeclarationIdSchema,
+  type PurchaseId,
   type UrssafDeclarationId,
   type VatDeclarationId,
 } from "@/lib/ids"
@@ -32,6 +34,7 @@ import { fail, ok, type DomainResult } from "@/server/result"
 import { readPublisherRates } from "./accounting-rates"
 import {
   readPaidInvoices,
+  readVatPurchases,
   readVatRegime,
   urssafPeriodAmounts,
   vatPeriodAmounts,
@@ -176,6 +179,28 @@ export function saveUrssafDeclaration(
   })
 }
 
+// Une écriture d'achat en cours se termine avant la lecture : la déclaration ne fige pas un montant périmé. Dans l'ordre des ids : deux déclarations ne s'interbloquent pas.
+async function lockFreePurchases(tx: Prisma.TransactionClient): Promise<void> {
+  await tx.$queryRaw`SELECT id FROM "freelance"."Purchase" WHERE "vatDeclarationId" IS NULL ORDER BY id FOR UPDATE`
+}
+
+// La première déclaration rattache les achats qu'elle a comptés, le retrait de sa date les rend tous.
+async function relinkPurchases(
+  tx: Prisma.TransactionClient,
+  vatDeclarationId: VatDeclarationId,
+  { declaredOn, wasDeclared }: { declaredOn: Date | null; wasDeclared: boolean },
+  counted: readonly PurchaseId[],
+): Promise<void> {
+  if (declaredOn === null) {
+    await tx.purchase.updateMany({ where: { vatDeclarationId }, data: { vatDeclarationId: null } })
+  } else if (!wasDeclared) {
+    await tx.purchase.updateMany({
+      where: { id: { in: [...counted] }, vatDeclarationId: null },
+      data: { vatDeclarationId },
+    })
+  }
+}
+
 // Un acompte ne se déduit d'aucun régime : seul celui déjà stocké se modifie.
 export function saveVatDeclaration(
   kind: VatDeclarationKind,
@@ -188,14 +213,14 @@ export function saveVatDeclaration(
     { kind: "vat", declarationKind: kind, periodStart },
     file,
     async (tx, stored) => {
+      await lockFreePurchases(tx)
       const records = await tx.vatDeclaration.findMany()
       const row = records.find((record) => isSameVatPeriod(record, { kind, periodStart })) ?? null
       if (isStaleRecord(row, expectedVersion)) return fail({ code: "stale" })
 
       const regime = await readVatRegime(tx)
-      const period = vatPeriods(regime, records, zonedToday(now)).periods.find((known) =>
-        isSameVatPeriod(known, { kind, periodStart }),
-      )
+      const { periods } = vatPeriods(regime, records, zonedToday(now))
+      const period = periods.find((known) => isSameVatPeriod(known, { kind, periodStart }))
       if (!period) return fail({ code: "period_not_found" })
 
       const entered = {
@@ -203,16 +228,24 @@ export function saveVatDeclaration(
         debitedOn: merged(patch.debitedOn, row?.debitedOn),
         dueOn: merged(patch.dueOn, row?.dueOn),
         notes: merged(patch.notes, row?.notes),
-        deductibleCents: merged(patch.deductibleCents, row?.deductibleCents),
+        otherDeductibleCents: merged(patch.otherDeductibleCents, row?.otherDeductibleCents),
         depositCents: merged(patch.depositCents, row?.depositCents),
       }
       if (debitIssue(entered) !== null) return fail({ code: "debit_without_declaration" })
       if (kind === "ACOMPTE_3514") {
         if (entered.depositCents === null) return fail({ code: "deposit_required" })
-        if (entered.deductibleCents !== null) return fail({ code: "deductible_not_allowed" })
+        if (entered.otherDeductibleCents !== null) return fail({ code: "deductible_not_allowed" })
       } else if (entered.depositCents !== null) {
         return fail({ code: "deposit_not_allowed" })
       }
+
+      const assigned = assignVatPurchases(
+        await readVatPurchases(tx),
+        periods,
+        records,
+        regime.vatLiableSince,
+      )
+      const purchases = assigned.get(vatPeriodKey({ kind, periodStart })) ?? []
 
       const data = {
         ...entered,
@@ -222,13 +255,20 @@ export function saveVatDeclaration(
           entered.declaredOn,
           async () => {
             const invoices = await readPaidInvoices(tx)
-            const amounts = vatPeriodAmounts(period, invoices, entered, records)
+            const amounts = vatPeriodAmounts(period, invoices, entered, records, purchases)
             return {
               declaredBaseCents: amounts.baseCents,
               declaredCollectedCents: amounts.collectedCents,
+              declaredSelfAssessedCents: amounts.selfAssessedCents,
+              declaredPurchaseVatCents: amounts.purchaseVatCents,
             }
           },
-          { declaredBaseCents: null, declaredCollectedCents: null },
+          {
+            declaredBaseCents: null,
+            declaredCollectedCents: null,
+            declaredSelfAssessedCents: null,
+            declaredPurchaseVatCents: null,
+          },
         )),
       }
       const saved = await tx.vatDeclaration.upsert({
@@ -237,10 +277,14 @@ export function saveVatDeclaration(
         update: data,
         select: { id: true },
       })
-      return ok({
-        id: vatDeclarationIdSchema.parse(saved.id),
-        previousFileKey: row?.fileKey ?? null,
-      })
+      const id = vatDeclarationIdSchema.parse(saved.id)
+      await relinkPurchases(
+        tx,
+        id,
+        { declaredOn: entered.declaredOn, wasDeclared: Boolean(row?.declaredOn) },
+        purchases.map((purchase) => purchase.id),
+      )
+      return ok({ id, previousFileKey: row?.fileKey ?? null })
     },
   )
 }

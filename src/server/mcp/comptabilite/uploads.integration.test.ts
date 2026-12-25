@@ -24,6 +24,7 @@ import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
+import { NO_PURCHASE_FILE } from "@/testing/comptabilite"
 import { pdfBytes } from "@/testing/files"
 import { jsonOf, setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
 import {
@@ -37,8 +38,10 @@ import {
   seedInvoicedMission,
   seedJulyDeposit,
   seedMonthlyVatPublisher,
+  seedPurchase,
   seedUrssafDeclaration,
   storedInvoice,
+  storedPurchase,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys, imageOf, mockedAdminR2Send, uploadedKeys, type Bytes } from "@/testing/upload"
@@ -179,6 +182,33 @@ describe("comptabilite_upload on an invoice", () => {
   })
 })
 
+describe("comptabilite_upload on a purchase", () => {
+  it("attaches the invoice of a purchase, a PDF then an image", async () => {
+    const id = await seedPurchase(NO_PURCHASE_FILE)
+    const image = await imageOf("png")
+
+    const first = await putTo(await ticketUrl(uploadArgs("purchase", id, "receipt")), pdfBytes())
+    const pdf = await storedPurchase(id)
+    const second = await putTo(
+      await ticketUrl(uploadArgs("purchase", id, "receipt", "image/png")),
+      image,
+    )
+
+    const replaced = await storedPurchase(id)
+    expect(first).toEqual({ status: 200, body: { key: pdf.fileKey, path: null, cascade: [] } })
+    expect(pdf.fileKey).toMatch(/^freelance\/comptabilite\/achats\/.+\.pdf$/)
+    expect(pdf.fileName).toBe("Écran 27 pouces.pdf")
+    expect(second.body).toEqual({
+      key: replaced.fileKey,
+      path: null,
+      cascade: [{ entity: "file", ids: [pdf.fileKey] }],
+    })
+    expect(replaced).toMatchObject({ fileName: "Écran 27 pouces.png", size: image.length })
+    expect(deletedKeys()).toEqual([pdf.fileKey])
+    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
+  })
+})
+
 describe("comptabilite_upload on a declaration", () => {
   it.each([
     ["a URSSAF month", "urssaf-declaration", FEBRUARY, "pdf", "février 2027.pdf", seedUrssafRecord],
@@ -276,6 +306,8 @@ describe("comptabilite_upload refusals", () => {
       '"receipt"',
     ],
     ["the receipt slot on an invoice", uploadArgs("invoice", MISSING_ID, "receipt"), '"pdf"'],
+    ["the invoice slot on a purchase", uploadArgs("purchase", MISSING_ID, "pdf"), '"receipt"'],
+    ["an unknown purchase", uploadArgs("purchase", MISSING_ID, "receipt"), "No purchase"],
     ["an unknown invoice", invoiceArgs(MISSING_ID), "No invoice"],
     ["an invoice id that is not one", invoiceArgs("F202701-1"), "No invoice"],
     [

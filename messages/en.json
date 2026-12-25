@@ -440,7 +440,7 @@
       "session12Months": "Session duration, plus 12 months (consent cookie)",
       "recipientTerms": "Per the recipient's terms",
       "backups30Days": "Data deleted from the database remains for up to 30 days in the daily backups",
-      "missionDocuments": "Documents and activity reports backing an invoice: 10 years from 31 December of the year of the document. Other contractual documents: term of the contract, plus 5 years"
+      "missionDocuments": "Invoices, and the documents and activity reports backing them: 10 years from 31 December of the year of the document. Other contractual documents: term of the contract, plus 5 years"
     },
     "legalBasis": {
       "CONSENT": "Consent (GDPR art. 6-1-a)",
@@ -476,7 +476,7 @@
       "TECHNICAL_LOGS": "Technical logs",
       "COOKIE_DATA": "Cookie data",
       "PROFESSIONAL_INFO": "Professional information (job title, company, exchange notes)",
-      "MISSION_DOCUMENTS": "Mission documents (contractual documents, supporting activity records)"
+      "MISSION_DOCUMENTS": "Mission and accounting documents (contractual documents, supporting activity records, invoices)"
     }
   }
 }

@@ -25,6 +25,13 @@ export const invoiceRow = (fileKey: string) => ({
   opportunity: { client: { name: "Acme" }, intermediary: null },
 })
 
+export const purchaseRow = (fileKey: string) => ({
+  fileKey,
+  fileName: "achat.pdf",
+  label: "Écran 27 pouces",
+  supplier: "Acme Store",
+})
+
 export const urssafDeclarationRow = (fileKey: string) => ({
   fileKey,
   fileName: "attestation.pdf",

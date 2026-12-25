@@ -10,8 +10,10 @@ import {
   vatDeductible,
   vatDepositsImputed,
   vatPayable,
+  vatSelfAssessed,
 } from "@/components/features/admin/comptabilite/declarations/vat-columns"
 import { LinkedInvoices } from "@/components/features/admin/comptabilite/LinkedInvoices"
+import { LinkedPurchases } from "@/components/features/admin/comptabilite/LinkedPurchases"
 import {
   headerBadge,
   type DetailContent,
@@ -20,7 +22,9 @@ import {
 import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import {
+  deductibleParts,
   isDeposit,
+  selfAssessedText,
   type DeclarationRow,
   type UrssafRow,
   type VatRow,
@@ -32,7 +36,7 @@ import {
   VAT_DECLARATION_KIND_LABELS,
   vatPeriodTitle,
 } from "@/lib/comptabilite/declarations"
-import { formatEuros } from "@/lib/currency"
+import { formatWholeEuros } from "@/lib/currency"
 import { formatDateOnly, formatMonthYear } from "@/lib/date-time"
 import type { CompanyId } from "@/lib/ids"
 import { capitalize } from "@/lib/text"
@@ -108,24 +112,35 @@ export function buildUrssafDetail(
   })
 }
 
-// Les montants à reporter se lisent à l'euro.
-const wholeEuros = (cents: number) => formatEuros(cents / 100)
-
-// Un acompte 3514 ne porte que son montant : ni les autres, ni factures liées.
+// Un acompte 3514 ne porte que son montant : ni les autres, ni factures ni achats liés.
 function vatAmountRows(period: VatRow): readonly DetailRow[] {
   if (isDeposit(period)) {
     const { depositCents } = period
     return [
-      { label: LABELS.deposit, value: depositCents === null ? null : wholeEuros(depositCents) },
+      {
+        label: LABELS.deposit,
+        value: depositCents === null ? null : formatWholeEuros(depositCents),
+      },
     ]
   }
   return [
     invoicesRow(period),
-    { label: LABELS.base, value: vatBase(period, wholeEuros) },
-    { label: LABELS.collected, value: vatCollected(period, wholeEuros) },
-    { label: LABELS.deductible, value: vatDeductible(period, wholeEuros) },
-    { label: LABELS.depositsImputed, value: vatDepositsImputed(period, wholeEuros) },
-    { label: LABELS.payable, value: vatPayable(period, wholeEuros) },
+    {
+      label: LABELS.purchases,
+      value: <LinkedPurchases purchases={period.purchases} max={Infinity} />,
+    },
+    { label: LABELS.base, value: vatBase(period, formatWholeEuros) },
+    { label: LABELS.collected, value: vatCollected(period, formatWholeEuros) },
+    {
+      label: LABELS.selfAssessed,
+      value: vatSelfAssessed(period, formatWholeEuros, selfAssessedText(period)),
+    },
+    {
+      label: LABELS.deductible,
+      value: vatDeductible(period, formatWholeEuros, deductibleParts(period)),
+    },
+    { label: LABELS.depositsImputed, value: vatDepositsImputed(period, formatWholeEuros) },
+    { label: LABELS.payable, value: vatPayable(period, formatWholeEuros) },
   ]
 }
 

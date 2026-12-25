@@ -6,7 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 
 import { DriftAmount } from "./DriftAmount"
 
-const DRIFT_MESSAGE = "Déclaré : 23 700 €. Factures actuelles : 11 700 €."
+const DRIFT_MESSAGE = "Déclaré : 23 700 €. Montant actuel : 11 700 €."
 
 describe("DriftAmount", () => {
   it("shows the declared and current amounts on drift", async () => {

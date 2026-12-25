@@ -7,9 +7,10 @@ import {
   ADMIN_DECLARATIONS_URSSAF_PATH,
   ADMIN_DECLARATIONS_VAT_PATH,
   invoiceDetailHref,
+  purchaseDetailHref,
 } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
-import { invoiceIdSchema } from "@/lib/ids"
+import { invoiceIdSchema, purchaseIdSchema } from "@/lib/ids"
 import { isOneOf } from "@/lib/is-one-of"
 
 import { parsePeriodId } from "./period-ids"
@@ -17,6 +18,7 @@ import { parsePeriodId } from "./period-ids"
 // Les entités du domaine `comptabilite` qu'un agent écrit : celles dont le fil de l'admin ouvre la fiche.
 export const ACCOUNTING_ENTITIES = [
   "invoice",
+  "purchase",
   "accounting-rate",
   "urssaf-declaration",
   "vat-declaration",
@@ -34,6 +36,10 @@ export function accountingRecordHref(entity: AccountingEntity, id: string): Rout
     case "invoice": {
       const invoiceId = z.uuid().pipe(invoiceIdSchema).safeParse(id)
       return invoiceId.success ? invoiceDetailHref(invoiceId.data) : null
+    }
+    case "purchase": {
+      const purchaseId = z.uuid().pipe(purchaseIdSchema).safeParse(id)
+      return purchaseId.success ? purchaseDetailHref(purchaseId.data) : null
     }
     case "urssaf-declaration":
       return parsePeriodId(id)?.kind === "urssaf"

@@ -65,6 +65,7 @@ import {
   ShieldBan,
   ShieldHalf,
   Ship,
+  ShoppingCart,
   Sparkles,
   SquareFunction,
   UserRoundCheck,
@@ -79,6 +80,8 @@ export type IconComponent = React.ComponentType<{ size?: number; className?: str
 // Glyphe de la facturation dans la maquette, que Lucide déprécie sans remplaçant : une montée majeure le retirera.
 // eslint-disable-next-line @typescript-eslint/no-deprecated
 export const BillingIcon: LucideIcon = ReceiptEuro
+
+export const PurchaseIcon: LucideIcon = ShoppingCart
 
 const TAG_ICONS = {
   "simple-icons:android": SiAndroid,

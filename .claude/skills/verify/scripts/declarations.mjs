@@ -143,7 +143,7 @@ await play(
       const label = flat((await row().locator('[aria-label^="Déclaré :"]').getAttribute("aria-label")) ?? "")
       const text = await rowText()
       report.check(
-        label === `Déclaré : ${AMOUNTS.revenue}. Factures actuelles : 12 000 €.` && text.includes(AMOUNTS.revenue),
+        label === `Déclaré : ${AMOUNTS.revenue}. Montant actuel : 12 000 €.` && text.includes(AMOUNTS.revenue),
         "une facture modifiée après coup signale l'écart, le montant déclaré reste",
         label,
       )
@@ -163,7 +163,7 @@ await play(
         before,
       )
       const form = await openPeriodForm()
-      await form.getByRole("spinbutton", { name: "Déductible", exact: true }).fill("200")
+      await form.getByRole("spinbutton", { name: "Autre TVA déductible", exact: true }).fill("200")
       const help = flat(await form.innerText())
       report.check(help.includes("À reverser : 2 080 €"), "l'à reverser se recalcule pendant la saisie", /À reverser[^€]*€/.exec(help)?.[0] ?? "absent")
       await savePeriod(form)

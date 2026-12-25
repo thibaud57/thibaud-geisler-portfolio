@@ -13,7 +13,9 @@ const PERCENT_MESSAGE =
 const EUROS_MESSAGE =
   "An amount is a positive number of euros with two decimals at most (5000.5), not cents."
 const DEDUCTIBLE_MESSAGE =
-  "A deductible VAT is zero or a positive number of euros with two decimals at most, not cents."
+  "The other deductible VAT is zero or a positive number of euros with two decimals at most, not cents."
+const PURCHASE_VAT_MESSAGE =
+  "The VAT of a purchase is zero or a positive number of euros with two decimals at most, not cents."
 const QUANTITY_MESSAGE = "A quantity is a positive number with two decimals at most."
 
 // En points de base.
@@ -31,12 +33,16 @@ export const eurosField = z
   .transform(String)
   .pipe(optionalEuroCentsField(EUROS_MESSAGE))
 
+// En centimes, pour un montant que rien ne peut effacer.
+export const requiredEurosField = eurosField.pipe(z.number())
+
 // En centimes, 0 permis.
-export const deductibleEurosField = z
-  .number()
-  .min(0, DEDUCTIBLE_MESSAGE)
-  .transform(String)
-  .pipe(optionalEuroCentsField(DEDUCTIBLE_MESSAGE, 0))
+const zeroOrMoreEurosField = (message: string) =>
+  z.number().min(0, message).transform(String).pipe(optionalEuroCentsField(message, 0))
+
+export const deductibleEurosField = zeroOrMoreEurosField(DEDUCTIBLE_MESSAGE)
+
+export const purchaseVatField = zeroOrMoreEurosField(PURCHASE_VAT_MESSAGE)
 
 export const quantityField = z
   .number()

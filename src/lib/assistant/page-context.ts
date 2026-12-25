@@ -9,6 +9,7 @@ import {
   ADMIN_MISSIONS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
+  ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
@@ -26,6 +27,7 @@ const ENTITY_PATHS = [
   { path: ADMIN_WEEKLY_REVIEWS_PATH, entity: "weekly-review" },
   { path: ADMIN_MISSIONS_PATH, entity: "mission" },
   { path: ADMIN_BILLING_PATH, entity: "invoice" },
+  { path: ADMIN_PURCHASES_PATH, entity: "purchase" },
   { path: ADMIN_DECLARATIONS_URSSAF_PATH, entity: "urssaf-declaration" },
   { path: ADMIN_DECLARATIONS_VAT_PATH, entity: "vat-declaration" },
 ] as const

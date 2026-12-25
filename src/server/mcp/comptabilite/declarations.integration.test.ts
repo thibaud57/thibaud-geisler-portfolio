@@ -30,7 +30,10 @@ import {
   seedJulyDeposit,
   seedMonthlyVatPublisher,
   seedPublisher,
+  seedPurchase,
+  seedSelfAssessedPurchase,
   seedUrssafDeclaration,
+  seedVatDeclaration,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import { deletedKeys } from "@/testing/upload"
@@ -377,6 +380,12 @@ describe("vat-declaration", () => {
           dueOn: null,
           base: 23700,
           collected: 4740,
+          selfAssessed: 0,
+          selfAssessedBase: 0,
+          purchaseVat: 0,
+          equipmentVat: 0,
+          lateVat: 0,
+          otherDeductible: null,
           deductible: null,
           deposit: null,
           depositsImputed: 0,
@@ -385,6 +394,7 @@ describe("vat-declaration", () => {
             { id: first, number: "F202701-1" },
             { id: second, number: "F202702-2" },
           ],
+          purchases: [],
           record: null,
           drift: null,
         },
@@ -456,12 +466,54 @@ describe("vat-declaration", () => {
     expect(textOf(result)).toContain("VAT return frequency is missing")
   })
 
+  it("fetches a period with its purchases, self-assessed VAT and composed deductible", async () => {
+    await seedFebruaryPayments()
+    await seedMonthlyVatPublisher()
+    await seedVatDeclaration({
+      kind: "CA3_MENSUELLE",
+      periodStart: isoDayToDate("2027-01-01"),
+      periodEnd: isoDayToDate("2027-01-31"),
+      declaredOn: isoDayToDate("2027-02-10"),
+    })
+    const late = await seedPurchase({
+      label: "Formation",
+      category: "FORMATION",
+      htCents: 5000,
+      vatCents: 1000,
+    })
+    const service = await seedSelfAssessedPurchase({ issuedOn: isoDayToDate("2027-02-05") })
+    const screen = await seedPurchase({
+      issuedOn: isoDayToDate("2027-02-10"),
+      paidOn: isoDayToDate("2027-02-10"),
+    })
+    await update("vat-declaration", FEBRUARY_RETURN, { otherDeductible: 100 })
+
+    const result = await fetchPeriod("vat-declaration", FEBRUARY_RETURN)
+
+    expect(jsonOf(result)).toMatchObject({
+      collected: 4740,
+      selfAssessed: 21.6,
+      selfAssessedBase: 108,
+      purchaseVat: 231.6,
+      equipmentVat: 200,
+      lateVat: 10,
+      otherDeductible: 100,
+      deductible: 331.6,
+      payable: 4430,
+      purchases: [
+        { id: late, label: "Formation" },
+        { id: service, label: "Hébergement" },
+        { id: screen, label: "Écran 27 pouces" },
+      ],
+    })
+  })
+
   it("updates the deductible VAT of a CA3", async () => {
     await seedFebruaryPayments()
     await seedMonthlyVatPublisher()
 
     const result = await update("vat-declaration", FEBRUARY_RETURN, {
-      deductible: 1000.55,
+      otherDeductible: 1000.55,
       declaredOn: "2027-04-08",
     })
     const fetched = await fetchPeriod("vat-declaration", FEBRUARY_RETURN)
@@ -470,41 +522,43 @@ describe("vat-declaration", () => {
     expect(await storedVat()).toMatchObject([
       {
         kind: "CA3_MENSUELLE",
-        deductibleCents: 100055,
+        otherDeductibleCents: 100055,
         declaredBaseCents: 2370000,
         declaredCollectedCents: 474000,
       },
     ])
     expect(jsonOf(fetched)).toMatchObject({
       status: "DECLAREE",
-      deductible: 1000.55,
+      otherDeductible: 1000.55,
       payable: 3739.45,
     })
   })
 
   it("keeps the deductible a patch leaves out and clears it on null", async () => {
     await seedMonthlyVatPublisher()
-    await update("vat-declaration", FEBRUARY_RETURN, { deductible: 1000 })
+    await update("vat-declaration", FEBRUARY_RETURN, { otherDeductible: 1000 })
 
     await update("vat-declaration", FEBRUARY_RETURN, { notes: "Accusé attendu" })
     const kept = await storedVat()
-    await update("vat-declaration", FEBRUARY_RETURN, { deductible: null })
+    await update("vat-declaration", FEBRUARY_RETURN, { otherDeductible: null })
 
-    expect(kept).toMatchObject([{ deductibleCents: 100000, notes: "Accusé attendu" }])
-    expect(await storedVat()).toMatchObject([{ deductibleCents: null, notes: "Accusé attendu" }])
+    expect(kept).toMatchObject([{ otherDeductibleCents: 100000, notes: "Accusé attendu" }])
+    expect(await storedVat()).toMatchObject([
+      { otherDeductibleCents: null, notes: "Accusé attendu" },
+    ])
   })
 
   it("renders a VAT credit as a negative payable and accepts a zero deductible", async () => {
     await seedFebruaryPayments()
     await seedMonthlyVatPublisher()
 
-    await update("vat-declaration", FEBRUARY_RETURN, { deductible: 5000 })
+    await update("vat-declaration", FEBRUARY_RETURN, { otherDeductible: 5000 })
     const credit = await fetchPeriod("vat-declaration", FEBRUARY_RETURN)
-    await update("vat-declaration", FEBRUARY_RETURN, { deductible: 0 })
+    await update("vat-declaration", FEBRUARY_RETURN, { otherDeductible: 0 })
     const none = await fetchPeriod("vat-declaration", FEBRUARY_RETURN)
 
-    expect(jsonOf(credit)).toMatchObject({ deductible: 5000, payable: -260 })
-    expect(jsonOf(none)).toMatchObject({ deductible: 0, payable: 4740 })
+    expect(jsonOf(credit)).toMatchObject({ otherDeductible: 5000, payable: -260 })
+    expect(jsonOf(none)).toMatchObject({ otherDeductible: 0, payable: 4740 })
   })
 
   it("keeps the declared amounts and shows what the payments give now", async () => {
@@ -518,7 +572,12 @@ describe("vat-declaration", () => {
     expect(jsonOf(result)).toMatchObject({
       base: 23700,
       collected: 4740,
-      drift: { currentBase: 11700, currentCollected: 2340 },
+      drift: {
+        currentBase: 11700,
+        currentCollected: 2340,
+        currentSelfAssessed: 0,
+        currentPurchaseVat: 0,
+      },
     })
   })
 
@@ -533,11 +592,17 @@ describe("vat-declaration", () => {
 
   it.each([
     ["a deposit on a return", FEBRUARY_RETURN, { deposit: 100 }, "deposit_not_allowed"],
-    ["a deductible on an instalment", JULY_DEPOSIT, { deductible: 0 }, "deductible_not_allowed"],
+    [
+      "a deductible on an instalment",
+      JULY_DEPOSIT,
+      { otherDeductible: 0 },
+      "deductible_not_allowed",
+    ],
     ["an instalment without amount", JULY_DEPOSIT, { deposit: null }, "deposit_required"],
     ["a new instalment", "vat:ACOMPTE_3514:2027-01-01", { deposit: 100 }, "period_not_found"],
     ["a zero deposit", JULY_DEPOSIT, { deposit: 0 }, "positive number of euros"],
-    ["a negative deductible", FEBRUARY_RETURN, { deductible: -1 }, "zero or a positive"],
+    ["a negative deductible", FEBRUARY_RETURN, { otherDeductible: -1 }, "zero or a positive"],
+    ["the former deductible field", FEBRUARY_RETURN, { deductible: 100 }, "Unrecognized key"],
   ])("refuses %s", async (_label, id, fields, message) => {
     await seedMonthlyVatPublisher()
     await seedJulyDeposit(receipt)
@@ -546,7 +611,7 @@ describe("vat-declaration", () => {
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain(message)
-    expect(await storedVat()).toMatchObject([{ depositCents: 100000, deductibleCents: null }])
+    expect(await storedVat()).toMatchObject([{ depositCents: 100000, otherDeductibleCents: null }])
   })
 
   it("clears an instalment, which then leaves the list", async () => {

@@ -19,7 +19,7 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 | `docs/aipd-prospection.md` | Analyse d'impact (AIPD) du profilage par agents en prospection, hors dépôt (ignoré par git) | Risques, mesures et conditions de révision du score de qualification, document interne |
 | [CHANGELOG.md](../CHANGELOG.md) | Historique des versions, tenu par release-please | Savoir ce que contient une version déployée |
 | [adrs/](../docs/adrs/) | Architecture Decision Records | Justification des décisions actées |
-| [knowledges/](../docs/knowledges/) | Fiches techniques par techno | Références détaillées par librairie |
+| [knowledges/](../docs/knowledges/) | Fiches de référence par techno ou par domaine | Détail d'une librairie, règles fiscales de la micro-entreprise |
 | [baselines/](../docs/baselines/) | Relevés Core Web Vitals datés | Comparer les perfs avant/après une optimisation |
 | [reports/](../docs/reports/) | Audits ponctuels (SEO, etc.) | Retrouver le constat d'un audit passé |
 | [superpowers/](../docs/superpowers/) | Specs et plans d'implémentation par sub-project | Savoir ce qui est prévu, décomposé ou déjà spécifié |

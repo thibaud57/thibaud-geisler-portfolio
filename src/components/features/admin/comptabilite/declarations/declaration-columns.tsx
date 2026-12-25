@@ -53,7 +53,7 @@ interface SharedColumns<T> {
   visibleByDefault: readonly DeclarationColumnKey[]
   yearOf: (row: T) => number
   period: Column<T>
-  // Les montants de la vue, entre les factures liées et les dates.
+  // Les colonnes propres à la vue (achats liés, montants), entre les factures liées et les dates.
   amounts: (column: ColumnOf<T>) => readonly Column<T>[]
 }
 

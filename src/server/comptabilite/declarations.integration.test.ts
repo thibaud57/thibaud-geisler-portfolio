@@ -9,7 +9,9 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 import type { VatDeclarationKind } from "@/generated/prisma/client"
 import { isoDayToDate as day } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
+import { findVatDeclarationsForAdmin } from "@/server/queries/comptabilite"
 import type { VatDeclarationInput } from "@/lib/schemas/vat-declaration"
+import { declareJanuary } from "@/testing/declarations"
 import { pdfFile } from "@/testing/files"
 import {
   holdWrite,
@@ -18,10 +20,14 @@ import {
   seedAccountingRate,
   seedFebruaryPayments,
   seedInvoicedMission,
+  seedKeyboard,
   seedMonthlyVatPublisher,
   seedPublisher,
+  seedPurchase,
+  seedSelfAssessedPurchase,
   seedUrssafDeclaration,
   seedVatDeclaration,
+  storedPurchase,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
@@ -34,6 +40,7 @@ import {
   saveVatDeclaration,
   type DeclarationWriteError,
 } from "./declarations"
+import { updatePurchase } from "./purchases"
 
 const DECLARATION_KEY = /^freelance\/comptabilite\/declarations\/.+\.(pdf|png)$/
 const PREVIOUS_FILE = {
@@ -317,7 +324,7 @@ describe("saveVatDeclaration", () => {
     const result = await saveVatDeclaration(
       "CA3_MENSUELLE",
       JANUARY,
-      { declaredOn: day("2027-02-15"), deductibleCents: 20000 },
+      { declaredOn: day("2027-02-15"), otherDeductibleCents: 20000 },
       null,
       { now: NOW },
     )
@@ -330,7 +337,7 @@ describe("saveVatDeclaration", () => {
       depositCents: null,
       declaredBaseCents: 1170000,
       declaredCollectedCents: 234000,
-      deductibleCents: 20000,
+      otherDeductibleCents: 20000,
     })
   })
 
@@ -399,7 +406,7 @@ describe("saveVatDeclaration", () => {
     {
       title: "a deductible VAT on a deposit",
       kind: "ACOMPTE_3514",
-      patch: { deductibleCents: 20000 },
+      patch: { otherDeductibleCents: 20000 },
       code: "deductible_not_allowed",
     },
     {
@@ -451,5 +458,112 @@ describe("clearVatDeclaration", () => {
     expect(result).toEqual({ ok: true, value: { removedFile: PREVIOUS_FILE.fileKey } })
     expect(await prisma.vatDeclaration.findMany()).toMatchObject([{ kind: "ACOMPTE_3514" }])
     expect(deletedKeys()).toEqual([PREVIOUS_FILE.fileKey])
+  })
+})
+
+describe("saveVatDeclaration with purchases", () => {
+  // La facture de janvier (2 340 € de TVA) et l'écran acheté le même mois (200 €).
+  async function seedJanuary() {
+    await seedMonthlyVatPublisher()
+    const seed = await seedInvoicedMission()
+    await seed({ paidOn: day("2027-01-31") })
+    return seedPurchase()
+  }
+
+  it("freezes and attaches the purchases at the first declaration", async () => {
+    const screen = await seedJanuary()
+
+    await declareJanuary(NOW)
+
+    const stored = await vatRow("CA3_MENSUELLE", JANUARY)
+    expect(stored).toMatchObject({
+      declaredCollectedCents: 234000,
+      declaredSelfAssessedCents: 0,
+      declaredPurchaseVatCents: 20000,
+    })
+    expect((await storedPurchase(screen)).vatDeclarationId).toBe(stored.id)
+  })
+
+  it("freezes the self-assessed VAT of the period", async () => {
+    await seedJanuary()
+    await seedSelfAssessedPurchase()
+
+    await declareJanuary(NOW)
+
+    expect(await vatRow("CA3_MENSUELLE", JANUARY)).toMatchObject({
+      declaredSelfAssessedCents: 2160,
+      declaredPurchaseVatCents: 22160,
+    })
+  })
+
+  it("waits for a purchase write in progress before freezing its VAT", async () => {
+    const screen = await seedJanuary()
+    const held = await holdWrite((tx) =>
+      tx.purchase.update({ where: { id: screen }, data: { vatCents: 18000 } }),
+    )
+
+    await held.resolveAfterCommit(declareJanuary(NOW))
+
+    expect((await vatRow("CA3_MENSUELLE", JANUARY)).declaredPurchaseVatCents).toBe(18000)
+  })
+
+  it("detaches the purchases when the declaration date is cleared", async () => {
+    const screen = await seedJanuary()
+    await declareJanuary(NOW)
+
+    await declareJanuary(NOW, null)
+
+    expect((await storedPurchase(screen)).vatDeclarationId).toBeNull()
+    expect(await vatRow("CA3_MENSUELLE", JANUARY)).toMatchObject({
+      declaredBaseCents: null,
+      declaredCollectedCents: null,
+      declaredSelfAssessedCents: null,
+      declaredPurchaseVatCents: null,
+    })
+  })
+
+  it("detaches them when the record is deleted", async () => {
+    const screen = await seedJanuary()
+    await declareJanuary(NOW)
+
+    await clearVatDeclaration("CA3_MENSUELLE", JANUARY)
+
+    expect((await storedPurchase(screen)).vatDeclarationId).toBeNull()
+    expect(await prisma.vatDeclaration.count()).toBe(0)
+  })
+
+  it("attaches them again when the period is declared once more", async () => {
+    const screen = await seedJanuary()
+    await declareJanuary(NOW)
+    const keyboard = await seedKeyboard()
+    await declareJanuary(NOW, null)
+
+    await declareJanuary(NOW)
+
+    const stored = await vatRow("CA3_MENSUELLE", JANUARY)
+    expect(stored.declaredPurchaseVatCents).toBe(23000)
+    expect((await storedPurchase(screen)).vatDeclarationId).toBe(stored.id)
+    expect((await storedPurchase(keyboard)).vatDeclarationId).toBe(stored.id)
+  })
+
+  it("keeps the declared amount due when an attached purchase changes", async () => {
+    const screen = await seedJanuary()
+    await declareJanuary(NOW)
+
+    await updatePurchase(screen, { vatCents: 18000 }, null, NOW)
+
+    const { periods } = await findVatDeclarationsForAdmin(NOW)
+    expect(periods.at(-1)).toMatchObject({ periodStart: JANUARY, payableCents: 214000 })
+  })
+
+  it("leaves a purchase entered later unattached", async () => {
+    await seedJanuary()
+    await declareJanuary(NOW)
+    const keyboard = await seedKeyboard()
+
+    await saveVatDeclaration("CA3_MENSUELLE", JANUARY, { notes: "Payée" }, null, { now: NOW })
+
+    expect((await storedPurchase(keyboard)).vatDeclarationId).toBeNull()
+    expect((await vatRow("CA3_MENSUELLE", JANUARY)).declaredPurchaseVatCents).toBe(20000)
   })
 })

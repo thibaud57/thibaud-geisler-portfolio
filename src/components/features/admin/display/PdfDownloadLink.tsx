@@ -9,9 +9,11 @@ interface Props {
   label: string
   // Nom du fichier enregistré ; sans lui, celui que la route annonce.
   fileName?: string
+  // Texte visible, quand le fichier peut être autre chose qu'un PDF.
+  text?: string
 }
 
-export function PdfDownloadLink({ href, label, fileName }: Props) {
+export function PdfDownloadLink({ href, label, fileName, text = "PDF" }: Props) {
   return (
     <a
       href={href}
@@ -20,7 +22,7 @@ export function PdfDownloadLink({ href, label, fileName }: Props) {
       className={cn("inline-flex items-center gap-1.5", STANDALONE_LINK_CLASS)}
     >
       <FileDown aria-hidden className="size-4" />
-      PDF
+      {text}
     </a>
   )
 }

@@ -15,7 +15,7 @@ export function DriftAmount({ children, drift }: Props) {
     // Alignement sur le montant : centré par `items-center`, le glyphe donnerait sa ligne de base à l'ensemble.
     <span className="inline-flex items-baseline gap-1">
       <FocusableTooltip
-        label={`Déclaré : ${drift.declared}. Factures actuelles : ${drift.current}.`}
+        label={`Déclaré : ${drift.declared}. Montant actuel : ${drift.current}.`}
         className="self-center"
       >
         <TriangleAlert aria-hidden className="size-3.5 text-warning" />

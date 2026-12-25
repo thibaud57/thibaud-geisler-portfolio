@@ -42,7 +42,7 @@ const DOMAINS: Record<
     registerTools: domainToolsOf(missionsDomain),
   },
   comptabilite: {
-    instructions: `Accounting of the owner's freelance company, entities: ${COMPTABILITE_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about an invoice, an accounting rate or a URSSAF or VAT declaration.${deleteInstructions("comptabilite", comptabiliteDomain)}${uploadInstructions("comptabilite")}`,
+    instructions: `Accounting of the owner's freelance company, entities: ${COMPTABILITE_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about an invoice, a purchase, an accounting rate or a URSSAF or VAT declaration.${deleteInstructions("comptabilite", comptabiliteDomain)}${uploadInstructions("comptabilite")}`,
     registerTools: domainToolsOf(comptabiliteDomain),
   },
 }

@@ -17,6 +17,7 @@ const LOCKABLE_TABLES = {
   Opportunity: Prisma.raw('"freelance"."Opportunity"'),
   ProspectingAction: Prisma.raw('"freelance"."ProspectingAction"'),
   Project: Prisma.raw('"public"."Project"'),
+  Purchase: Prisma.raw('"freelance"."Purchase"'),
   Signal: Prisma.raw('"freelance"."Signal"'),
   Tag: Prisma.raw('"public"."Tag"'),
   WeeklyReview: Prisma.raw('"freelance"."WeeklyReview"'),

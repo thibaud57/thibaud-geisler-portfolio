@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.20.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.2...v2.20.0) (2026-12-25)
+
+
+### Features
+
+* **comptabilite:** achats de l'activité et TVA récupérable dans les déclarations ([#401](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/401)) ([64540ff](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/64540ffe2597de0087ef23d383f2ce20eba17ceb))
+
 ## [2.19.2](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.19.1...v2.19.2) (2026-12-24)
 
 

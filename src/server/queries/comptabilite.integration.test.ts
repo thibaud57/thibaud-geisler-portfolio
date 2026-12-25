@@ -1,7 +1,15 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+
+vi.mock("@/lib/r2", () => ({
+  adminR2: { send: vi.fn() },
+  R2_ADMIN_BUCKET: "test-admin-bucket",
+}))
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 import { isoDayToDate } from "@/lib/date-time"
-import { JANUARY_RETURN as JANUARY } from "@/testing/comptabilite"
+import { updatePurchase } from "@/server/comptabilite/purchases"
+import { JANUARY_RETURN as JANUARY, NO_PURCHASE_FILE } from "@/testing/comptabilite"
+import { declareJanuary } from "@/testing/declarations"
 import {
   invoiceOfRank,
   prisma,
@@ -12,13 +20,17 @@ import {
   seedCompanyId,
   seedFebruaryPayments,
   seedInvoicedMission,
+  seedKeyboard,
   seedMissionPhase,
   seedMonthlyVatPublisher,
   seedPublisher,
+  seedPurchase,
   seedReportedMission,
+  seedSelfAssessedPurchase,
   seedUrssafDeclaration,
   seedVatDeclaration,
   storedInvoice,
+  storedPurchase,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
@@ -28,6 +40,7 @@ import {
   findBillingDataForAdmin,
   findInvoiceFormContextForAdmin,
   findInvoicesForAdmin,
+  findPurchasesForAdmin,
   findUrssafDeclarationsForAdmin,
   findVatDeclarationsForAdmin,
 } from "./comptabilite"
@@ -445,7 +458,7 @@ describe("findVatDeclarationsForAdmin", () => {
   it("derives monthly CA3 with base, collected and payable VAT", async () => {
     await seedMonthlyVatPublisher()
     const taxed = await seedJanuaryPayments()
-    await seedVatDeclaration({ ...JANUARY, deductibleCents: 20000 })
+    await seedVatDeclaration({ ...JANUARY, otherDeductibleCents: 20000 })
 
     const data = await findVatDeclarationsForAdmin(MARCH)
 
@@ -466,7 +479,7 @@ describe("findVatDeclarationsForAdmin", () => {
         derived: true,
         baseCents: 1170000,
         collectedCents: 234000,
-        deductibleCents: 20000,
+        otherDeductibleCents: 20000,
         depositCents: null,
         payableCents: 214000,
         invoices: [{ id: taxed, number: "F202701-1" }],
@@ -482,7 +495,7 @@ describe("findVatDeclarationsForAdmin", () => {
       declaredOn: isoDayToDate("2027-02-15"),
       declaredBaseCents: 1170000,
       declaredCollectedCents: 234000,
-      deductibleCents: 20000,
+      otherDeductibleCents: 20000,
     })
 
     const { periods } = await findVatDeclarationsForAdmin(MARCH)
@@ -555,5 +568,284 @@ describe("findVatDeclarationsForAdmin", () => {
       regimeIncomplete: false,
       vatLiable: false,
     })
+  })
+})
+
+const MID_MARCH = new Date("2027-03-15T10:00:00Z")
+
+// 11 700 € HT à 20 % payés en janvier, 12 000 € en février.
+async function seedTwoTaxedMonths() {
+  await seedMonthlyVatPublisher()
+  const seed = await seedInvoicedMission()
+  await seed({ paidOn: isoDayToDate("2027-01-31") })
+  await seed({ ...invoiceOfRank(2), quantity: 20, paidOn: isoDayToDate("2027-02-28") })
+}
+
+async function readTwoMonths() {
+  const { periods } = await findVatDeclarationsForAdmin(MID_MARCH)
+  const [february, january] = periods
+  return { january, february }
+}
+
+const seedPhoneAndTrain = async () => ({
+  phone: await seedPurchase({
+    label: "Téléphone",
+    category: "TELECOM",
+    htCents: 70000,
+    vatCents: 14000,
+    professionalShare: 60,
+  }),
+  train: await seedPurchase({
+    label: "Train",
+    category: "TRANSPORT",
+    htCents: 16364,
+    vatCents: 1636,
+    issuedOn: isoDayToDate("2027-01-11"),
+  }),
+})
+
+const seedWebcam = () =>
+  seedPurchase({ label: "Webcam", htCents: 7500, vatCents: 1500, ...NO_PURCHASE_FILE })
+
+describe("findVatDeclarationsForAdmin with purchases", () => {
+  beforeEach(seedTwoTaxedMonths)
+
+  it("fills the deductible VAT of the month a purchase was paid in", async () => {
+    const screen = await seedPurchase()
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      purchases: [{ id: screen, label: "Écran 27 pouces" }],
+      purchaseVatCents: 20000,
+      equipmentCents: 20000,
+      lateCents: 0,
+      otherDeductibleCents: null,
+      deductibleCents: 20000,
+      payableCents: 214000,
+    })
+  })
+
+  it("adds a self-assessed VAT on both sides of its month", async () => {
+    await seedSelfAssessedPurchase({ issuedOn: isoDayToDate("2027-02-03") })
+
+    const { february } = await readTwoMonths()
+
+    expect(february).toMatchObject({
+      collectedCents: 240000,
+      selfAssessedBaseCents: 10800,
+      selfAssessedCents: 2160,
+      deductibleCents: 2160,
+      payableCents: 240000,
+    })
+  })
+
+  it("counts the professional share and nothing of an excluded category", async () => {
+    const { phone, train } = await seedPhoneAndTrain()
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      purchases: [{ id: phone, label: "Téléphone" }],
+      deductibleCents: 8400,
+    })
+    expect(await findPurchasesForAdmin(MID_MARCH)).toMatchObject([
+      { id: phone, recoverableCents: 8400, status: "A_RECUPERER" },
+      { id: train, recoverableCents: 0, status: "NON_RECUPERABLE", vatPeriod: null },
+    ])
+  })
+
+  it("counts a purchase only once its invoice is deposited", async () => {
+    const webcam = await seedWebcam()
+    const [missing] = await findPurchasesForAdmin(MID_MARCH)
+    const { january: without } = await readTwoMonths()
+
+    await prisma.purchase.update({
+      where: { id: webcam },
+      data: {
+        fileKey: "freelance/comptabilite/achats/webcam.pdf",
+        fileName: "webcam.pdf",
+        size: 10,
+      },
+    })
+
+    expect(missing).toMatchObject({
+      status: "SANS_FACTURE",
+      recoverableCents: 0,
+      awaitedCents: 1500,
+      file: null,
+    })
+    expect(without).toMatchObject({ purchases: [], deductibleCents: null })
+    expect(await findPurchasesForAdmin(MID_MARCH)).toMatchObject([
+      { status: "A_RECUPERER", recoverableCents: 1500, awaitedCents: 0 },
+    ])
+    expect((await readTwoMonths()).january).toMatchObject({ deductibleCents: 1500 })
+  })
+
+  it("carries a purchase entered after the declaration to the next period", async () => {
+    const screen = await seedPurchase()
+    await declareJanuary(MID_MARCH)
+    const keyboard = await seedKeyboard()
+
+    const { january, february } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      purchases: [{ id: screen }],
+      deductibleCents: 20000,
+      equipmentCents: 20000,
+      drift: null,
+    })
+    expect(february).toMatchObject({
+      purchases: [{ id: keyboard }],
+      purchaseVatCents: 3000,
+      equipmentCents: 0,
+      lateCents: 3000,
+    })
+  })
+
+  it("keeps the declared amounts and flags the drift of a purchase changed afterwards", async () => {
+    const screen = await seedPurchase()
+    await declareJanuary(MID_MARCH)
+    await updatePurchase(screen, { vatCents: 18000 }, null, MID_MARCH)
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      purchaseVatCents: 20000,
+      deductibleCents: 20000,
+      // Le détail d'aujourd'hui ne sommerait plus au montant déclaré.
+      equipmentCents: 0,
+      lateCents: 0,
+      payableCents: 214000,
+      drift: { currentSelfAssessedCents: 0, currentPurchaseVatCents: 18000 },
+    })
+  })
+
+  it("keeps the self-assessed base while only a billed purchase drifts", async () => {
+    const screen = await seedPurchase()
+    await seedSelfAssessedPurchase()
+    await declareJanuary(MID_MARCH)
+    await updatePurchase(screen, { vatCents: 18000 }, null, MID_MARCH)
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      selfAssessedCents: 2160,
+      selfAssessedBaseCents: 10800,
+      equipmentCents: 0,
+      lateCents: 0,
+      drift: { currentSelfAssessedCents: 2160, currentPurchaseVatCents: 20160 },
+    })
+  })
+
+  it("drops the self-assessed base once the self-assessed VAT drifts", async () => {
+    const hosting = await seedSelfAssessedPurchase()
+    await declareJanuary(MID_MARCH)
+    await updatePurchase(hosting, { htCents: 5000 }, null, MID_MARCH)
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      selfAssessedCents: 2160,
+      selfAssessedBaseCents: 0,
+      drift: { currentSelfAssessedCents: 1000 },
+    })
+  })
+
+  it("reads the purchase again once the declaration date is cleared", async () => {
+    const screen = await seedPurchase()
+    await declareJanuary(MID_MARCH)
+    await updatePurchase(screen, { vatCents: 18000 }, null, MID_MARCH)
+
+    await declareJanuary(MID_MARCH, null)
+
+    expect((await readTwoMonths()).january).toMatchObject({ deductibleCents: 18000, drift: null })
+    expect(await findPurchasesForAdmin(MID_MARCH)).toMatchObject([
+      { status: "A_RECUPERER", attached: false },
+    ])
+  })
+
+  it("reads a declaration older than the purchases unchanged", async () => {
+    await seedVatDeclaration({
+      ...JANUARY,
+      declaredOn: isoDayToDate("2027-02-15"),
+      declaredBaseCents: 1170000,
+      declaredCollectedCents: 234000,
+      otherDeductibleCents: 20000,
+    })
+
+    const { january } = await readTwoMonths()
+
+    expect(january).toMatchObject({
+      purchases: [],
+      selfAssessedCents: 0,
+      purchaseVatCents: 0,
+      deductibleCents: 20000,
+      payableCents: 214000,
+      drift: null,
+    })
+  })
+})
+
+describe("findPurchasesForAdmin", () => {
+  beforeEach(seedTwoTaxedMonths)
+
+  it("lists the purchases with their status and period", async () => {
+    const screen = await seedPurchase({ invoiceNumber: "AS-1", notes: "Bureau" })
+    await declareJanuary(MID_MARCH)
+    const hosting = await seedSelfAssessedPurchase({ issuedOn: isoDayToDate("2027-02-03") })
+    const stored = await storedPurchase(screen)
+
+    const purchases = await findPurchasesForAdmin(MID_MARCH)
+
+    expect(purchases).toEqual([
+      expect.objectContaining({
+        id: hosting,
+        vatCents: 2160,
+        ttcCents: 10800,
+        status: "A_RECUPERER",
+        attached: false,
+        vatPeriod: { id: "vat:CA3_MENSUELLE:2027-02-01", label: "Février 2027" },
+      }),
+      {
+        id: screen,
+        version: await storedRecordVersion(storedPurchase(screen)),
+        label: "Écran 27 pouces",
+        supplier: "Acme Store",
+        invoiceNumber: "AS-1",
+        category: "MATERIEL",
+        vatKind: "FACTUREE",
+        htCents: 100000,
+        vatCents: 20000,
+        ttcCents: 120000,
+        professionalShare: 100,
+        recoverableCents: 20000,
+        awaitedCents: 0,
+        status: "RECUPEREE",
+        attached: true,
+        issuedOn: isoDayToDate("2027-01-12"),
+        paidOn: isoDayToDate("2027-01-12"),
+        notes: "Bureau",
+        file: { fileKey: stored.fileKey, fileName: "facture.pdf", size: 1024 },
+        vatPeriod: { id: "vat:CA3_MENSUELLE:2027-01-01", label: "Janvier 2027" },
+      },
+    ])
+  })
+
+  it("recovers nothing before the liability", async () => {
+    const before = { issuedOn: isoDayToDate("2026-12-31") }
+    await seedPurchase(before)
+    await seedPurchase({ ...before, ...NO_PURCHASE_FILE })
+
+    const purchases = await findPurchasesForAdmin(MID_MARCH)
+
+    const nothing = {
+      status: "NON_RECUPERABLE",
+      recoverableCents: 0,
+      awaitedCents: 0,
+      vatPeriod: null,
+    }
+    expect(purchases).toMatchObject([nothing, nothing])
+    expect((await readTwoMonths()).january).toMatchObject({ purchases: [] })
   })
 })

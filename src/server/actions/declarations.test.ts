@@ -45,7 +45,7 @@ const declarationForm = (overrides: Record<string, string> = {}): FormData =>
     declaredOn: "2027-03-20",
     debitedOn: "",
     dueOn: "",
-    deductibleCents: "",
+    otherDeductibleCents: "",
     depositCents: "",
     notes: "",
     ...overrides,
@@ -84,12 +84,12 @@ describe("declaration actions", () => {
     ["the version of the opened record", { version: VERSION }, VERSION],
     ["no record when the form carries no version", {}, null],
   ])("hands the period and %s to the domain", async (_case, version, expectedVersion) => {
-    await saveVat(declarationForm({ ...version, deductibleCents: "200" }))
+    await saveVat(declarationForm({ ...version, otherDeductibleCents: "200" }))
 
     expect(saveVatDeclaration).toHaveBeenCalledWith(
       "CA3_MENSUELLE",
       isoDayToDate(FEBRUARY),
-      objectMatch({ declaredOn: isoDayToDate("2027-03-20"), deductibleCents: 20000 }),
+      objectMatch({ declaredOn: isoDayToDate("2027-03-20"), otherDeductibleCents: 20000 }),
       null,
       objectMatch({ expectedVersion }),
     )
@@ -99,7 +99,7 @@ describe("declaration actions", () => {
   it.each([
     ["deposit_required", "depositCents"],
     ["deposit_not_allowed", "depositCents"],
-    ["deductible_not_allowed", "deductibleCents"],
+    ["deductible_not_allowed", "otherDeductibleCents"],
     ["debit_without_declaration", "debitedOn"],
     ["file_too_large", "file"],
     ["file_type_not_allowed", "file"],

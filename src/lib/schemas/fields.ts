@@ -7,6 +7,10 @@ export const NOTES_MAX_LENGTH = 200
 
 export const POSTGRES_INT_MAX = 2147483647
 
+// Refus du domaine : « aujourd'hui » se lit sur l'horloge du serveur, aucun schéma ne le contrôle.
+export const PAID_IN_FUTURE_MESSAGE =
+  "Le paiement ne peut pas être futur : saisissez sa date réelle ou videz le champ"
+
 // Un mois compte 31 jours au plus.
 export const MAX_WORKED_DAYS = 31
 

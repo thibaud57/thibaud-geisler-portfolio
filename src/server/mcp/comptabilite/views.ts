@@ -8,7 +8,11 @@ import type { PeriodKey } from "@/lib/comptabilite/period-ids"
 import { assertNever } from "@/lib/assert-never"
 import { toMonthValue } from "@/lib/crm/opportunities"
 import { withDays } from "@/server/mcp/day-fields"
-import type { AdminAccountingRate, AdminInvoice } from "@/server/queries/comptabilite"
+import type {
+  AdminAccountingRate,
+  AdminInvoice,
+  AdminPurchase,
+} from "@/server/queries/comptabilite"
 import type { CompanyRef } from "@/server/queries/company-ref"
 
 // Ce que les outils rendent : montants en euros, taux en pourcentage, jours en AAAA-MM-JJ, jamais la clé de fichier ni la version de l'écran.
@@ -90,6 +94,38 @@ export const invoiceView = (invoice: AdminInvoice) => ({
   fileName: invoice.file?.fileName ?? null,
 })
 
+export function purchaseSummaryView(purchase: AdminPurchase) {
+  return {
+    ...withDays(
+      {
+        id: purchase.id,
+        label: purchase.label,
+        supplier: purchase.supplier,
+        invoiceNumber: purchase.invoiceNumber,
+        category: purchase.category,
+        vatKind: purchase.vatKind,
+        professionalShare: purchase.professionalShare,
+        status: purchase.status,
+        attached: purchase.attached,
+        issuedOn: purchase.issuedOn,
+        paidOn: purchase.paidOn,
+        vatPeriod: purchase.vatPeriod,
+      },
+      ["issuedOn", "paidOn"],
+    ),
+    ht: fromHundredths(purchase.htCents),
+    vat: fromHundredths(purchase.vatCents),
+    ttc: fromHundredths(purchase.ttcCents),
+    recoverable: fromHundredths(purchase.recoverableCents),
+  }
+}
+
+export const purchaseView = (purchase: AdminPurchase) => ({
+  ...purchaseSummaryView(purchase),
+  notes: purchase.notes,
+  fileName: purchase.file?.fileName ?? null,
+})
+
 // `label` : le nom de la période, que l'agent recopie pour effacer sa fiche.
 export type ListedPeriod<R extends DeclarationRow> = R & {
   readonly id: PeriodKey
@@ -143,12 +179,21 @@ export const vatPeriodView = (period: ListedPeriod<VatRow>) => ({
   ]),
   base: fromHundredths(period.baseCents),
   collected: fromHundredths(period.collectedCents),
+  selfAssessed: fromHundredths(period.selfAssessedCents),
+  selfAssessedBase: fromHundredths(period.selfAssessedBaseCents),
+  purchaseVat: fromHundredths(period.purchaseVatCents),
+  equipmentVat: fromHundredths(period.equipmentCents),
+  lateVat: fromHundredths(period.lateCents),
+  otherDeductible: fromNullableHundredths(period.otherDeductibleCents),
   deductible: fromNullableHundredths(period.deductibleCents),
   deposit: fromNullableHundredths(period.depositCents),
   depositsImputed: fromHundredths(period.depositsImputedCents),
   payable: fromHundredths(period.payableCents),
+  purchases: period.purchases,
   drift: period.drift && {
     currentBase: fromHundredths(period.drift.currentBaseCents),
     currentCollected: fromHundredths(period.drift.currentCollectedCents),
+    currentSelfAssessed: fromHundredths(period.drift.currentSelfAssessedCents),
+    currentPurchaseVat: fromHundredths(period.drift.currentPurchaseVatCents),
   },
 })

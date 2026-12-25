@@ -34,12 +34,13 @@ import {
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
+  ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { BillingIcon, LinkedinIcon } from "@/lib/icons"
+import { BillingIcon, LinkedinIcon, PurchaseIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
@@ -195,6 +196,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Journal", href: ADMIN_BILLING_VIEW_PATHS.all },
         ],
       },
+      { label: "Achats", icon: PurchaseIcon, href: ADMIN_PURCHASES_PATH },
       {
         label: "Déclarations",
         icon: Landmark,

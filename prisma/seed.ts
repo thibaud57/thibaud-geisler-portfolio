@@ -2,6 +2,7 @@
 // un second passage se reconnaît et ne fait rien. Les dates relatives (entretien à venir, mission en cours) suivent le jour du passage.
 import { env } from "@/env"
 import type { Prisma } from "@/generated/prisma/client"
+import { purchaseFileKey } from "@/lib/asset-keys"
 import { dateColumnIsoDay, DAY_MS, zonedToday } from "@/lib/date-time"
 import { prisma } from "@/lib/prisma"
 
@@ -1120,9 +1121,99 @@ const VAT_DECLARATIONS: readonly WithId<Prisma.VatDeclarationUncheckedCreateInpu
     periodEnd: new Date("2026-03-31"),
     declaredOn: new Date("2026-04-15"),
     debitedOn: new Date("2026-04-24"),
-    deductibleCents: 20000,
     declaredBaseCents: 1400000,
     declaredCollectedCents: 280000,
+    declaredSelfAssessedCents: 0,
+    // La TVA de l'achat qui lui est rattaché.
+    declaredPurchaseVatCents: 20000,
+  },
+]
+
+// Le seed n'écrit rien dans R2 : la clé pointe un objet absent, son téléchargement répond 404.
+const purchaseFile = (n: number, fileName: string) => ({
+  fileKey: purchaseFileKey(id(n), "pdf"),
+  fileName,
+  size: 24_000,
+})
+
+const PURCHASES: readonly WithId<Prisma.PurchaseUncheckedCreateInput>[] = [
+  {
+    id: id(2601),
+    label: "Écran 27 pouces",
+    supplier: "Acme Store",
+    invoiceNumber: "AS-1001",
+    category: "MATERIEL",
+    vatKind: "FACTUREE",
+    htCents: 100000,
+    vatCents: 20000,
+    issuedOn: new Date("2026-02-10"),
+    paidOn: new Date("2026-02-10"),
+    vatDeclarationId: id(2501),
+    ...purchaseFile(2601, "acme-store-as-1001.pdf"),
+  },
+  {
+    id: id(2602),
+    label: "Hébergement applicatif",
+    supplier: "Globex Cloud",
+    invoiceNumber: "GC-2044",
+    category: "LOGICIEL",
+    vatKind: "AUTOLIQUIDEE",
+    htCents: 4000,
+    issuedOn: new Date("2026-04-05"),
+    paidOn: new Date("2026-04-05"),
+    ...purchaseFile(2602, "globex-cloud-gc-2044.pdf"),
+  },
+  {
+    id: id(2603),
+    label: "Plein de gazole",
+    supplier: "Initech Stations",
+    invoiceNumber: "IS-318",
+    category: "CARBURANT",
+    vatKind: "FACTUREE",
+    htCents: 7500,
+    vatCents: 1500,
+    issuedOn: new Date("2026-05-12"),
+    paidOn: new Date("2026-05-12"),
+    ...purchaseFile(2603, "initech-stations-is-318.pdf"),
+  },
+  // Sans facture : sa TVA reste en attente.
+  {
+    id: id(2604),
+    label: "Forfait mobile",
+    supplier: "Umbrella Telecom",
+    invoiceNumber: "UT-0526",
+    category: "TELECOM",
+    vatKind: "FACTUREE",
+    htCents: 3000,
+    vatCents: 600,
+    professionalShare: 70,
+    issuedOn: new Date("2026-05-20"),
+    paidOn: new Date("2026-05-28"),
+  },
+  {
+    id: id(2605),
+    label: "Coffrets de fin de mission",
+    supplier: "Acme Store",
+    invoiceNumber: "AS-1187",
+    category: "CADEAU",
+    vatKind: "FACTUREE",
+    htCents: 18000,
+    vatCents: 3600,
+    issuedOn: new Date("2026-06-18"),
+    paidOn: new Date("2026-06-18"),
+    ...purchaseFile(2605, "acme-store-as-1187.pdf"),
+  },
+  {
+    id: id(2606),
+    label: "Responsabilité civile professionnelle",
+    supplier: "Globex Assurances",
+    invoiceNumber: "GA-077",
+    category: "ASSURANCE",
+    vatKind: "SANS_TVA",
+    htCents: 24000,
+    issuedOn: new Date("2026-01-15"),
+    paidOn: new Date("2026-01-15"),
+    ...purchaseFile(2606, "globex-assurances-ga-077.pdf"),
   },
 ]
 
@@ -1268,6 +1359,7 @@ async function seedAccounting(): Promise<void> {
   await prisma.invoice.createMany({ data: [...INVOICES] })
   await prisma.urssafDeclaration.createMany({ data: [...URSSAF_DECLARATIONS] })
   await prisma.vatDeclaration.createMany({ data: [...VAT_DECLARATIONS] })
+  await prisma.purchase.createMany({ data: [...PURCHASES] })
 }
 
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien
