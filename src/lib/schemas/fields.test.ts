@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { notesField, optionalDateField } from "./fields"
+import { hundredths, notesField, optionalDateField } from "./fields"
 
 describe("optionalDateField", () => {
   it("reads a day as the midnight UTC of a date column", () => {
@@ -32,5 +32,19 @@ describe("notesField", () => {
     const result = notesField.parse(notes)
 
     expect(result).toBe(`${"a".repeat(99)}\n${"b".repeat(100)}`)
+  })
+})
+
+describe("hundredths", () => {
+  it.each([
+    { stored: 2000, shown: "20" },
+    { stored: 550, shown: "5.5" },
+    { stored: 123_456, shown: "1234.56" },
+    { stored: 0, shown: "0" },
+    { stored: null, shown: "" },
+  ])("shows the stored $stored as '$shown'", ({ stored, shown }) => {
+    const result = hundredths(stored)
+
+    expect(result).toBe(shown)
   })
 })

@@ -37,6 +37,7 @@ export const urssafDeclarationIdSchema = nonEmptyId().brand<"UrssafDeclarationId
 export const vatDeclarationIdSchema = nonEmptyId().brand<"VatDeclarationId">()
 export const publisherIdSchema = nonEmptyId().brand<"PublisherId">()
 export const purchaseIdSchema = nonEmptyId().brand<"PurchaseId">()
+export const expenseIdSchema = nonEmptyId().brand<"ExpenseId">()
 
 export type PersonId = z.infer<typeof personIdSchema>
 export type CompanyId = z.infer<typeof companyIdSchema>
@@ -66,3 +67,4 @@ export type UrssafDeclarationId = z.infer<typeof urssafDeclarationIdSchema>
 export type VatDeclarationId = z.infer<typeof vatDeclarationIdSchema>
 export type PublisherId = z.infer<typeof publisherIdSchema>
 export type PurchaseId = z.infer<typeof purchaseIdSchema>
+export type ExpenseId = z.infer<typeof expenseIdSchema>

@@ -22,6 +22,7 @@ import {
   seedCompany,
   seedCompanyWithLegalEntity,
   seedContractDocument,
+  seedExpense,
   seedInvoice,
   seedMissionPhase,
   seedOpportunity,
@@ -871,6 +872,7 @@ describe("deleteCompany", () => {
         contractDocuments: [],
         phases: [],
         invoices: [],
+        expenses: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -1015,6 +1017,7 @@ describe("deleteCompany", () => {
         contractDocuments: [],
         phases: [],
         invoices: [],
+        expenses: [],
       },
     })
   })
@@ -1038,6 +1041,22 @@ describe("deleteCompany", () => {
       },
     })
     expect(await prisma.company.count()).toBe(2)
+  })
+
+  it("refuses to delete a company an expense points to", async () => {
+    const company = await seedCompany()
+    const expenseId = await seedExpense({ companyId: company.id })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "company_in_use", expenses: [{ id: expenseId, name: "Hébergement web" }] },
+    })
+    expect(await prisma.company.count()).toBe(1)
+    expect(await prisma.expense.findUniqueOrThrow({ where: { id: expenseId } })).toMatchObject({
+      companyId: company.id,
+    })
   })
 
   it("refuses a contractor company and names its contract documents and phases", async () => {

@@ -40,6 +40,7 @@ const TABLE_SCHEMAS = {
   UrssafDeclaration: "freelance",
   VatDeclaration: "freelance",
   Purchase: "freelance",
+  Expense: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -72,3 +73,6 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "VatDeclaration",
   "Purchase",
 ]
+
+// Company en plus : une dépense peut s'y rattacher.
+export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense"]

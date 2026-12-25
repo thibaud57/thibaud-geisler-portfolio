@@ -604,6 +604,7 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 - ❌ **Ne jamais logger le texte d'une réponse ni d'une demande de suite à un job** : les events `agent_job:*` ne portent que le job, la nature de la cible, l'id du run, des comptes et un code, jamais le nom ni la société d'un lead, d'un candidat ou d'une entreprise. Ce texte peut citer une personne (registre, Traitement 7)
 - ❌ **Ne jamais logger le texte d'un message ni d'une réponse de l'assistant, ni le nom d'une pièce jointe** : les events `assistant:*` ne portent que des ids (conversation, run), une issue et des comptes. Une conversation peut citer un lead (registre, Traitement 7)
 - ❌ **Ne jamais logger un montant, un taux, un nom d'entreprise ni un fournisseur de la comptabilité** : les events `invoice:*`, `purchase:*`, `accounting_rate:*`, `urssaf_declaration:*`, `vat_declaration:*` et `declaration:*` ne portent que des ids, des périodes, des clés et des tailles
+- ❌ **Ne jamais logger un montant, un nom ni un établissement des finances** : les events `expense:*`, `loan:*`, `placement:*`, `bank_account:*` et `forecast:*` ne portent que des ids, des mois et des clés
 - ❌ **Ne jamais logger une clé d'API ni le bearer d'une requête MCP** : seulement `keyId`. Une clé fuitée ouvre ses domaines jusqu'à sa révocation
 - ❌ **Ne jamais logger une IP en clair** : toujours le hash salé tronqué (`hashIp`). Un hash d'IP non salé se casse par force brute, l'espace IPv4 étant fini
 

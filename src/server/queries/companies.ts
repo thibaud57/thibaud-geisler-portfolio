@@ -25,6 +25,7 @@ import {
 import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import { zonedDayStartOf } from "@/lib/date-time"
 import type { CompanyId } from "@/lib/ids"
+import { compareExpenseNames } from "@/lib/finances/expenses"
 import { prisma } from "@/lib/prisma"
 import { companyVersion, withVersion } from "@/lib/record-version"
 import type { SignalItem } from "@/lib/crm/signals"
@@ -391,6 +392,8 @@ export interface CompanyDeletionFacts {
   }[]
   readonly phases: readonly { readonly id: string; readonly label: string }[]
   readonly invoices: readonly { readonly id: string; readonly number: string }[]
+  // Le nom d'une dépense ne s'affiche que dans l'admin : un agent n'en reçoit que le compte.
+  readonly expenses: readonly { readonly id: string; readonly name: string }[]
 }
 
 // Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
@@ -418,6 +421,7 @@ export async function findCompanyDeletionFacts(
         select: { id: true, number: true },
         orderBy: { issuedOn: "asc" },
       },
+      expenses: { select: { id: true, name: true } },
     },
   })
   if (!company) return null
@@ -438,6 +442,7 @@ export async function findCompanyDeletionFacts(
     contractDocuments: company.contractDocuments,
     phases: company.phasesAsContractor,
     invoices: company.invoicesAsContractor,
+    expenses: company.expenses.toSorted(compareExpenseNames),
   }
 }
 

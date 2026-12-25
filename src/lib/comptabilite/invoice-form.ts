@@ -12,10 +12,6 @@ export interface InvoiceValue {
   readonly dailyRate: string
 }
 
-// Le serveur lit un pourcentage et des euros, la base garde des points de base et des centimes.
-export const hundredths = (value: number | null): string =>
-  value === null ? "" : String(value / 100)
-
 // À l'heure, le CRA compte des jours : la quantité se saisit.
 export const quantityOf = (
   unit: InvoiceUnit,

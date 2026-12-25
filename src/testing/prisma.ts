@@ -17,6 +17,7 @@ import {
   companyToolIdSchema,
   contractDocumentIdSchema,
   engagementNoteIdSchema,
+  expenseIdSchema,
   invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
@@ -41,6 +42,7 @@ import {
   type CompanyToolId,
   type ContractDocumentId,
   type EngagementNoteId,
+  type ExpenseId,
   type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
@@ -352,6 +354,23 @@ export const seedKeyboard = () =>
     issuedOn: new Date("2027-01-20"),
     paidOn: new Date("2027-01-20"),
   })
+
+export async function seedExpense(
+  data: Partial<Prisma.ExpenseUncheckedCreateInput> = {},
+): Promise<ExpenseId> {
+  const row = await prisma.expense.create({
+    data: {
+      name: "Hébergement web",
+      usage: "PRO",
+      category: "LOGICIEL",
+      frequency: "MENSUEL",
+      amountCents: 10800,
+      firstChargeOn: new Date("2026-09-01"),
+      ...data,
+    },
+  })
+  return expenseIdSchema.parse(row.id)
+}
 
 // Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.
 export const FEBRUARY = "urssaf:2027-02"

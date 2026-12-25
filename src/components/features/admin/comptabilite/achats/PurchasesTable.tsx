@@ -27,7 +27,7 @@ import {
 import { formatEuroCents } from "@/lib/currency"
 import { PurchaseIcon } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
-import type { AdminPurchase } from "@/server/queries/comptabilite"
+import type { AdminPurchase, PurchasingData } from "@/server/queries/comptabilite"
 
 type FacetKey = "year" | "category" | "status" | "supplier"
 
@@ -84,13 +84,7 @@ function footer(purchases: readonly AdminPurchase[]) {
   }
 }
 
-interface Props {
-  purchases: readonly AdminPurchase[]
-  // null : franchise.
-  vatLiableSince: Date | null
-}
-
-export function PurchasesTable({ purchases, vatLiableSince }: Props) {
+export function PurchasesTable({ purchases, vatLiableSince, expenseOptions }: PurchasingData) {
   // Survit à la désélection : « Modifier » ferme la vue détail avant d'ouvrir le formulaire.
   const [formTarget, setFormTarget] = useState<AdminPurchase | null>(null)
   const build = useCallback(
@@ -152,6 +146,7 @@ export function PurchasesTable({ purchases, vatLiableSince }: Props) {
           key={formTarget.id}
           purchase={formTarget}
           vatLiableSince={vatLiableSince}
+          expenseOptions={expenseOptions}
           open
           onOpenChange={(isOpen) => {
             if (!isOpen) setFormTarget(null)

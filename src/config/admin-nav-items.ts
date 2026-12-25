@@ -27,6 +27,8 @@ import {
 import {
   ADMIN_BILLING_PATH,
   ADMIN_BILLING_VIEW_PATHS,
+  ADMIN_BUDGET_PATH,
+  ADMIN_BUDGET_VIEW_PATHS,
   ADMIN_CONTACTS_PATH,
   ADMIN_DECLARATIONS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
@@ -213,7 +215,16 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     items: [
       { label: "Trésorerie", icon: Wallet },
       { label: "Prévisionnel", icon: ChartLine },
-      { label: "Budget", icon: Coins },
+      {
+        label: "Budget",
+        icon: Coins,
+        href: ADMIN_BUDGET_PATH,
+        subItems: [
+          { label: "Tout", href: ADMIN_BUDGET_VIEW_PATHS.all },
+          { label: "Perso", href: ADMIN_BUDGET_VIEW_PATHS.perso },
+          { label: "Pro", href: ADMIN_BUDGET_VIEW_PATHS.pro },
+        ],
+      },
       { label: "Investissement", icon: ChartPie },
     ],
   },

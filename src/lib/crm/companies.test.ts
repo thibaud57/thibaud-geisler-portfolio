@@ -92,7 +92,7 @@ describe("companyLinksLabel", () => {
     [0, 1, "1 opportunité"],
     [2, 1, "2 projets et 1 opportunité"],
   ])("names %s projects and %s opportunities as %s", (projects, opportunities, expected) => {
-    const label = companyLinksLabel(projects, opportunities, 0, 0, 0)
+    const label = companyLinksLabel({ projects, opportunities })
 
     expect(label).toBe(expected)
   })
@@ -135,6 +135,18 @@ describe("companyInUseReason", () => {
 
     expect(reason).toBe(
       "Cette entreprise est rattachée à 2 factures et ne peut pas être supprimée. Factures : F202701-1, F202702-2.",
+    )
+  })
+
+  it("names the expenses in the admin refusal", () => {
+    const reason = companyInUseReason({
+      opportunities: [],
+      projects: [],
+      expenses: [{ name: "Hébergement web" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 1 dépense et ne peut pas être supprimée. Dépenses : Hébergement web.",
     )
   })
 

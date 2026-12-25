@@ -11,6 +11,7 @@ const LOCKABLE_TABLES = {
   ActivityReport: Prisma.raw('"freelance"."ActivityReport"'),
   Company: Prisma.raw('"freelance"."Company"'),
   ContractDocument: Prisma.raw('"freelance"."ContractDocument"'),
+  Expense: Prisma.raw('"finances"."Expense"'),
   Interview: Prisma.raw('"freelance"."Interview"'),
   Invoice: Prisma.raw('"freelance"."Invoice"'),
   MissionPhase: Prisma.raw('"freelance"."MissionPhase"'),

@@ -74,7 +74,13 @@ export const OWNER_COMPANY_REFUSAL =
 
 type CompanyLinks = Pick<
   CompanyDeletionFacts,
-  "persons" | "opportunities" | "projects" | "contractDocuments" | "phases" | "invoices"
+  | "persons"
+  | "opportunities"
+  | "projects"
+  | "contractDocuments"
+  | "phases"
+  | "invoices"
+  | "expenses"
 >
 
 const listed = (items: readonly string[]): string => items.join(", ")
@@ -87,6 +93,7 @@ export function companyLinksRefusal({
   contractDocuments,
   phases,
   invoices,
+  expenses,
 }: CompanyLinks): string | null {
   const causes = [
     ...(persons.length > 0
@@ -119,10 +126,17 @@ export function companyLinksRefusal({
           `${counted(contractDocuments.length, "contract document")} (${listed(contractDocuments.map(({ id, kind, reference }) => `${[kind, reference].filter((part) => part !== null).join(" ")} (${id})`))}): no tool deletes a contract document, so the owner removes it from the admin`,
         ]
       : []),
+    // Le compte seul : aucun libellé de dépense ne sort par un outil.
+    ...(expenses.length > 0
+      ? [
+          `${counted(expenses.length, "budget expense")}: no tool changes an expense, so the owner detaches ${expenses.length === 1 ? "it" : "them"} in the admin`,
+        ]
+      : []),
   ]
   return refusalOf(
     causes,
-    (joined) => `This company is still linked: ${joined}. Detach them, then call crm_delete again.`,
+    (joined) =>
+      `This company is still linked: ${joined}. Once every link is removed, call crm_delete again.`,
   )
 }
 

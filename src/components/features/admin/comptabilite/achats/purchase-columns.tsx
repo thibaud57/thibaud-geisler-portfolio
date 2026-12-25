@@ -35,6 +35,7 @@ const HEADERS: Record<PurchaseColumnKey, string> = {
   category: LABELS.category,
   year: LABELS.year,
   vatDeclaration: LABELS.vatDeclaration,
+  budgetLine: LABELS.budgetLine,
   ht: LABELS.ht,
   vat: LABELS.vatKind,
   ttc: LABELS.ttc,
@@ -118,6 +119,7 @@ export function purchaseColumns(): Column<AdminPurchase>[] {
     column("vatDeclaration", {
       cell: (row) => (row.vatPeriod ? <LinkedVatPeriod period={row.vatPeriod} /> : null),
     }),
+    column("budgetLine", { cell: (row) => truncatedCell(row.expense?.name) }),
     column("ht", {
       ...AMOUNT_COLUMN,
       sortValue: (row) => row.htCents,

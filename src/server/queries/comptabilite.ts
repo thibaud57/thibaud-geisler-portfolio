@@ -45,9 +45,11 @@ import {
   type PurchaseStatus,
 } from "@/lib/comptabilite/purchases"
 import { zonedToday } from "@/lib/date-time"
+import { compareExpenseNames, isActiveExpense } from "@/lib/finances/expenses"
 import {
   accountingRateIdSchema,
   activityReportIdSchema,
+  expenseIdSchema,
   invoiceIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
@@ -56,6 +58,7 @@ import {
   type AccountingRateId,
   type ActivityReportId,
   type CompanyId,
+  type ExpenseId,
   type InvoiceId,
   type MissionPhaseId,
   type OpportunityId,
@@ -521,12 +524,19 @@ export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclara
   }
 }
 
+// Dépense du budget qu'un achat règle.
+export interface BudgetLine {
+  readonly id: ExpenseId
+  readonly name: string
+}
+
 export interface AdminPurchase {
   readonly id: PurchaseId
   readonly version: string
   readonly label: string
   readonly supplier: string
   readonly invoiceNumber: string | null
+  readonly expense: BudgetLine | null
   readonly category: PurchaseCategory
   readonly vatKind: PurchaseVatKind
   readonly htCents: number
@@ -553,16 +563,19 @@ const adminPurchaseSelect = {
   fileName: true,
   size: true,
   updatedAt: true,
+  expense: { select: { id: true, name: true } },
 } as const satisfies Prisma.PurchaseSelect
 
 export interface PurchasingData {
   readonly purchases: readonly AdminPurchase[]
   // Le formulaire juge avec elle la TVA récupérable qu'il affiche ; `null` vaut franchise.
   readonly vatLiableSince: Date | null
+  // Dépenses professionnelles actives, que le formulaire propose.
+  readonly expenseOptions: readonly BudgetLine[]
 }
 
 export async function findPurchasesForAdmin(now: Date): Promise<readonly AdminPurchase[]> {
-  const { purchases } = await findPurchasingDataForAdmin(now)
+  const { purchases } = await readAdminPurchases(now)
   return purchases
 }
 
@@ -581,7 +594,9 @@ export async function findPurchaseState(id: PurchaseId) {
   )
 }
 
-export async function findPurchasingDataForAdmin(now: Date): Promise<PurchasingData> {
+async function readAdminPurchases(
+  now: Date,
+): Promise<Pick<PurchasingData, "purchases" | "vatLiableSince">> {
   const [rows, records, regime] = await Promise.all([
     prisma.purchase.findMany({
       select: adminPurchaseSelect,
@@ -614,6 +629,10 @@ export async function findPurchasingDataForAdmin(now: Date): Promise<PurchasingD
       label: line.label,
       supplier: row.supplier,
       invoiceNumber: row.invoiceNumber,
+      expense: row.expense && {
+        id: expenseIdSchema.parse(row.expense.id),
+        name: row.expense.name,
+      },
       category: line.category,
       vatKind: line.vatKind,
       htCents: line.htCents,
@@ -632,4 +651,24 @@ export async function findPurchasingDataForAdmin(now: Date): Promise<PurchasingD
     }
   })
   return { purchases: adminPurchases, vatLiableSince }
+}
+
+// Lues ici et non dans `queries/finances`, qui importe déjà ce module.
+async function readBudgetLineOptions(today: Date): Promise<readonly BudgetLine[]> {
+  const expenses = await prisma.expense.findMany({
+    where: { usage: "PRO" },
+    select: { id: true, name: true, endsOn: true },
+  })
+  return expenses
+    .filter((expense) => isActiveExpense(expense, today))
+    .toSorted(compareExpenseNames)
+    .map(({ id, name }) => ({ id: expenseIdSchema.parse(id), name }))
+}
+
+export async function findPurchasingDataForAdmin(now: Date): Promise<PurchasingData> {
+  const [purchasing, expenseOptions] = await Promise.all([
+    readAdminPurchases(now),
+    readBudgetLineOptions(zonedToday(now)),
+  ])
+  return { ...purchasing, expenseOptions }
 }

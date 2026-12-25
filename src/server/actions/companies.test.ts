@@ -579,6 +579,7 @@ describe("deleteCompany", () => {
         contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
         phases: [{ id: "ph1", label: "BDC T1" }],
         invoices: [{ id: "i1", number: "F202701-1" }],
+        expenses: [{ id: "e1", name: "Hébergement web" }],
       }),
     )
 
@@ -593,6 +594,7 @@ describe("deleteCompany", () => {
       contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
       phases: [{ id: "ph1", label: "BDC T1" }],
       invoices: [{ id: "i1", number: "F202701-1" }],
+      expenses: [{ id: "e1", name: "Hébergement web" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })

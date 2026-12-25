@@ -43,6 +43,7 @@ const purchaseForm = (): FormData =>
     issuedOn: "2027-01-15",
     paidOn: "",
     notes: "",
+    expenseId: "",
   })
 
 describe("purchase actions", () => {
@@ -79,6 +80,7 @@ describe("purchase actions", () => {
       "paidOn",
       "Le paiement ne peut pas être futur : saisissez sa date réelle ou videz le champ",
     ],
+    ["expense_not_professional", "expenseId", "Choisissez une ligne du budget professionnelle"],
   ] as const)("puts %s on its field", async (code, field, message) => {
     vi.mocked(createPurchase).mockResolvedValue(fail({ code }))
 

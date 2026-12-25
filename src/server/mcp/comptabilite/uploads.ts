@@ -190,6 +190,8 @@ function writeRejection(
     case "vat_required":
     case "vat_not_allowed":
     case "vat_too_high":
+    case "expense_not_found":
+    case "expense_not_professional":
     case "debit_without_declaration":
     case "deposit_required":
     case "deposit_not_allowed":

@@ -55,6 +55,7 @@ import {
   seedAcmeCdi,
   seedCompany,
   seedContractDocument,
+  seedExpense,
   seedMissionPhase,
   seedReportWithRecipient,
   seedWorkstream,
@@ -3960,6 +3961,19 @@ describe("crm_delete", () => {
 
       expect(result.isError).toBe(true)
       expect(textOf(result)).toContain("Jane Doe")
+    })
+
+    it("counts the expenses without naming them for an agent", async () => {
+      const acme = await seedCompany()
+      await seedExpense({ companyId: acme.id })
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("1 budget expense")
+      expect(textOf(result)).toContain("the owner detaches it in the admin")
+      expect(textOf(result)).not.toContain("Hébergement web")
+      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
     })
 
     it("refuses the company of the owner", async () => {

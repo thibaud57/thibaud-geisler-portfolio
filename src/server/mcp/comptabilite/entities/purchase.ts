@@ -169,6 +169,11 @@ function purchaseErrorMessage(error: AgentWriteError): string {
       return "paidOn cannot be a future day (paid_in_future). Leave it null until the payment is made."
     case "paid_kept":
       return UNPAY_PURCHASE_REFUSAL
+    // Aucun outil ne pose la ligne du budget : ces deux refus ne sortent pas d'ici.
+    case "expense_not_found":
+      return "The budget line of this purchase no longer exists (expense_not_found). Call comptabilite_fetch to read the purchase, then call the tool again."
+    case "expense_not_professional":
+      return "The budget line of this purchase is not a professional one (expense_not_professional): ask the owner to change it in the app."
     case "stale":
       return STALE_PURCHASE
     // La création et la modification n'envoient aucun fichier (`_upload` s'en charge) : ces codes ne sortent pas d'ici.
@@ -249,7 +254,8 @@ export const purchaseEntity = defineEntity({
   create: ({ data }, ctx) => {
     const { ht, vat, ...input } = data
     return writeRecord({
-      run: () => createPurchase({ ...input, htCents: ht, vatCents: vat }, null, new Date()),
+      run: () =>
+        createPurchase({ ...input, htCents: ht, vatCents: vat, expenseId: null }, null, new Date()),
       ctx,
       texts: WRITES.create,
       logContext: {},

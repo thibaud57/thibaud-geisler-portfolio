@@ -29,6 +29,7 @@ const SCENARIOS = [
   "cra-mission",
   "facturation",
   "achats",
+  "budget",
   "declarations",
   "historique-experiences",
   "signaux",

@@ -2,7 +2,7 @@
 
 import { useActionState, useId, useState, type ReactNode } from "react"
 
-import { NewPurchaseTrigger } from "@/components/features/admin/comptabilite/achats/NewPurchaseTrigger"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import {
   PurchaseFields,
   type PurchaseValue,
@@ -11,17 +11,18 @@ import { FormDialog, FormDialogForm } from "@/components/features/admin/form/For
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
-import { hundredths } from "@/lib/comptabilite/invoice-form"
+import { hundredths } from "@/lib/schemas/fields"
 import { dateOnlyToLocal } from "@/lib/date-time"
 import { createPurchaseAction, updatePurchaseAction } from "@/server/actions/purchases"
 import { initialPurchaseFormState } from "@/server/actions/purchases.types"
-import type { AdminPurchase } from "@/server/queries/comptabilite"
+import type { AdminPurchase, PurchasingData } from "@/server/queries/comptabilite"
 
 interface Props {
   // null : création.
   purchase: AdminPurchase | null
   // null : franchise.
   vatLiableSince: Date | null
+  expenseOptions: PurchasingData["expenseOptions"]
   open?: boolean
   onOpenChange?: (open: boolean) => void
   trigger?: ReactNode
@@ -31,7 +32,7 @@ export function PurchaseFormDialog({
   open,
   onOpenChange,
   // Défaut posé ici : un élément rendu par un Server Component ne porte pas sûrement le déclencheur Radix.
-  trigger = <NewPurchaseTrigger />,
+  trigger = <CreateButton label="Nouvel achat" />,
   ...form
 }: Props) {
   return (
@@ -44,6 +45,7 @@ export function PurchaseFormDialog({
 function initialValue(purchase: AdminPurchase | null): PurchaseValue {
   if (purchase === null) {
     return {
+      expenseId: null,
       category: "MATERIEL",
       vatKind: "FACTUREE",
       ht: "",
@@ -54,6 +56,7 @@ function initialValue(purchase: AdminPurchase | null): PurchaseValue {
     }
   }
   return {
+    expenseId: purchase.expense?.id ?? null,
     category: purchase.category,
     vatKind: purchase.vatKind,
     ht: hundredths(purchase.htCents),
@@ -64,9 +67,11 @@ function initialValue(purchase: AdminPurchase | null): PurchaseValue {
   }
 }
 
-type FormProps = Pick<Props, "purchase" | "vatLiableSince"> & { onDone: () => void }
+type FormProps = Pick<Props, "purchase" | "vatLiableSince" | "expenseOptions"> & {
+  onDone: () => void
+}
 
-function PurchaseForm({ purchase, vatLiableSince, onDone }: FormProps) {
+function PurchaseForm({ purchase, vatLiableSince, expenseOptions, onDone }: FormProps) {
   const formId = useId()
   const [value, setValue] = useState(() => initialValue(purchase))
   const [file, setFile] = useState<File | null>(null)
@@ -105,6 +110,7 @@ function PurchaseForm({ purchase, vatLiableSince, onDone }: FormProps) {
         idPrefix={formId}
         purchase={purchase}
         vatLiableSince={vatLiableSince}
+        expenseOptions={expenseOptions}
         value={value}
         file={file}
         onChange={setValue}

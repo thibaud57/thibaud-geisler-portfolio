@@ -12,7 +12,8 @@ import { RadioField } from "@/components/features/admin/form/RadioField"
 import type { InvoiceUnit } from "@/generated/prisma/client"
 import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
 import { INVOICE_FILE_EXTENSIONS } from "@/lib/comptabilite/invoice-files"
-import { hundredths, type InvoiceValue } from "@/lib/comptabilite/invoice-form"
+import type { InvoiceValue } from "@/lib/comptabilite/invoice-form"
+import { hundredths } from "@/lib/schemas/fields"
 import {
   INVOICE_FIELD_LABELS as LABELS,
   INVOICE_UNIT_LABELS,

@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth"]
+  schemas  = ["public", "freelance", "auth", "finances"]
 }
 
 enum ProjectType {
@@ -97,6 +97,8 @@ enum CompanyType {
   ESN_RECRUTEMENT
   PARTENAIRE
   MA_SOCIETE
+  FOURNISSEUR
+  ETABLISSEMENT_FINANCIER
 
   @@schema("freelance")
 }
@@ -456,6 +458,7 @@ model Company {
   phasesAsContractor   MissionPhase[]     @relation("MissionPhaseContractor")
   invoicesAsContractor Invoice[]          @relation("InvoiceContractor")
   tools                CompanyTool[]
+  expenses             Expense[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -862,11 +865,16 @@ model Purchase {
   vatDeclarationId String?
   vatDeclaration   VatDeclaration? @relation(fields: [vatDeclarationId], references: [id], onDelete: SetNull)
 
+  // Ligne du budget que la facture règle : une dépense d'usage Pro, imposée par le domaine.
+  expenseId String?
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@unique([supplier, invoiceNumber])
   @@index([vatDeclarationId])
+  @@index([expenseId])
   @@schema("freelance")
 }
 
@@ -1469,6 +1477,60 @@ model DataTransfer {
 
   @@unique([processingId, country])
   @@schema("public")
+}
+
+enum ExpenseUsage {
+  PERSO
+  PRO
+
+  @@schema("finances")
+}
+
+enum ExpenseCategory {
+  LOGEMENT
+  ALIMENTATION
+  TRANSPORT
+  ASSURANCE
+  SANTE
+  LOISIRS
+  TELECOM
+  LOGICIEL
+  IMPOT
+  AUTRE
+
+  @@schema("finances")
+}
+
+enum ExpenseFrequency {
+  HEBDOMADAIRE
+  MENSUEL
+  TRIMESTRIEL
+  SEMESTRIEL
+  ANNUEL
+
+  @@schema("finances")
+}
+
+// Dépense récurrente : ses coûts et son prochain prélèvement se calculent, jamais stockés.
+model Expense {
+  id            String           @id @default(uuid(7))
+  name          String
+  companyId     String?
+  company       Company?         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  usage         ExpenseUsage
+  category      ExpenseCategory
+  frequency     ExpenseFrequency
+  amountCents   Int
+  firstChargeOn DateTime?        @db.Date
+  endsOn        DateTime?        @db.Date
+  notes         String?
+  purchases     Purchase[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
 }
 
 // Better Auth fournit id/createdAt/updatedAt à l'insertion : pas de @default(uuid(7))

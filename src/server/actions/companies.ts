@@ -233,6 +233,7 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
         contractDocuments: error.contractDocuments,
         phases: error.phases,
         invoices: error.invoices,
+        expenses: error.expenses,
       }
     default:
       return assertNever(error)

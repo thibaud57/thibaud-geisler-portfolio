@@ -1,4 +1,14 @@
-import { Archive, Building2, CircleCheck, Handshake, House, Moon, Network } from "lucide-react"
+import {
+  Archive,
+  Building2,
+  CircleCheck,
+  Handshake,
+  House,
+  Landmark,
+  Moon,
+  Network,
+  Store,
+} from "lucide-react"
 
 import type {
   CompanySector,
@@ -10,6 +20,7 @@ import type {
 } from "@/generated/prisma/client"
 import type { CompanyRelationDisplayStatus } from "@/lib/crm/company-relation-status"
 import type { IconComponent } from "@/lib/icons"
+import { keysOf } from "@/lib/keys-of"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { OPPORTUNITY_FIELD_LABELS } from "@/lib/crm/opportunities"
 import { CONTRACT_DOCUMENT_KIND_LABELS } from "@/lib/missions/contract-documents"
@@ -52,6 +63,8 @@ export const COMPANY_TYPE_LABELS: Record<CompanyType, string> = {
   ESN_RECRUTEMENT: "ESN / Recrutement",
   PARTENAIRE: "Partenaire",
   MA_SOCIETE: "Ma société",
+  FOURNISSEUR: "Fournisseur",
+  ETABLISSEMENT_FINANCIER: "Établissement financier",
 }
 
 // La société du propriétaire : son entité légale est celle de l'éditeur du site, fermée aux agents.
@@ -63,6 +76,8 @@ export const COMPANY_TYPE_ICONS: Record<CompanyType, IconComponent | null> = {
   ESN_RECRUTEMENT: Network,
   PARTENAIRE: Handshake,
   MA_SOCIETE: House,
+  FOURNISSEUR: Store,
+  ETABLISSEMENT_FINANCIER: Landmark,
 }
 
 export const RELATION_STATUS_LABELS: Record<CompanyRelationDisplayStatus, string> = {
@@ -210,35 +225,34 @@ export function companyOpportunities<T>(company: {
   ]
 }
 
-function counted(count: number, singular: string, plural: string): string | null {
-  return count === 0 ? null : `${count} ${count > 1 ? plural : singular}`
-}
-
-// « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
-export function companyLinksLabel(
-  projects: number,
-  opportunities: number,
-  documents: number,
-  phases: number,
-  invoices: number,
-): string {
-  const parts = [
-    counted(projects, "projet", "projets"),
-    counted(opportunities, "opportunité", "opportunités"),
-    counted(documents, "pièce contractuelle", "pièces contractuelles"),
-    counted(phases, "phase", "phases"),
-    counted(invoices, "facture", "factures"),
-  ].filter((part): part is string => part !== null)
-  return new Intl.ListFormat("fr", { type: "conjunction" }).format(parts)
-}
-
-// Pièces, phases et factures sont des données de mission : l'écran qui n'en lit pas les omet.
+// Pièces, phases, factures et dépenses ne se lisent qu'à la suppression : le refus préalable de l'écran les omet.
 interface CompanyCauses {
   opportunities: readonly { title: string; role: "client" | "intermediary" }[]
   projects: readonly { titleFr: string }[]
   contractDocuments?: readonly { kind: ContractDocumentKind; reference: string | null }[]
   phases?: readonly { label: string }[]
   invoices?: readonly { number: string }[]
+  expenses?: readonly { name: string }[]
+}
+
+// L'ordre des clés est celui de la phrase.
+const CAUSE_NOUNS = {
+  projects: ["projet", "projets"],
+  opportunities: ["opportunité", "opportunités"],
+  contractDocuments: ["pièce contractuelle", "pièces contractuelles"],
+  phases: ["phase", "phases"],
+  invoices: ["facture", "factures"],
+  expenses: ["dépense", "dépenses"],
+} as const satisfies Record<keyof CompanyCauses, readonly [string, string]>
+
+// « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
+export function companyLinksLabel(counts: Partial<Record<keyof CompanyCauses, number>>): string {
+  const parts = keysOf(CAUSE_NOUNS).flatMap((cause) => {
+    const count = counts[cause] ?? 0
+    const [singular, plural] = CAUSE_NOUNS[cause]
+    return count === 0 ? [] : [`${count} ${count > 1 ? plural : singular}`]
+  })
+  return new Intl.ListFormat("fr", { type: "conjunction" }).format(parts)
 }
 
 const IN_USE_ROLE_LABELS = {
@@ -253,14 +267,16 @@ export function companyInUseReason({
   contractDocuments = [],
   phases = [],
   invoices = [],
+  expenses = [],
 }: CompanyCauses): string {
-  const links = companyLinksLabel(
-    projects.length,
-    opportunities.length,
-    contractDocuments.length,
-    phases.length,
-    invoices.length,
-  )
+  const links = companyLinksLabel({
+    projects: projects.length,
+    opportunities: opportunities.length,
+    contractDocuments: contractDocuments.length,
+    phases: phases.length,
+    invoices: invoices.length,
+    expenses: expenses.length,
+  })
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
   }
@@ -281,6 +297,7 @@ export function companyInUseReason({
       : null,
     phases.length > 0 ? `Phases : ${phases.map(({ label }) => label).join(", ")}.` : null,
     invoices.length > 0 ? `Factures : ${invoices.map(({ number }) => number).join(", ")}.` : null,
+    expenses.length > 0 ? `Dépenses : ${expenses.map(({ name }) => name).join(", ")}.` : null,
   ].filter((part): part is string => part !== null)
 
   return [

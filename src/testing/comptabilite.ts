@@ -85,6 +85,7 @@ export function adminPurchase({
     notes: null,
     file: null,
     vatPeriod: null,
+    expense: null,
     ...overrides,
   }
 }

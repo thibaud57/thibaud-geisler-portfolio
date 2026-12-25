@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { adminInvoice, adminReport } from "@/testing/comptabilite"
 
-import { hundredths, initialValue, quantityOf } from "./invoice-form"
+import { initialValue, quantityOf } from "./invoice-form"
 
 const buildInvoice = () => adminInvoice({ id: "edited", quantity: 12.5 })
 
@@ -33,19 +33,5 @@ describe("initialValue", () => {
     const value = initialValue(null, buildReport())
 
     expect(value).toMatchObject({ unit: "JOUR", quantity: "19", dailyRate: "550" })
-  })
-})
-
-describe("hundredths", () => {
-  it.each([
-    { stored: 2000, shown: "20" },
-    { stored: 550, shown: "5.5" },
-    { stored: 123_456, shown: "1234.56" },
-    { stored: 0, shown: "0" },
-    { stored: null, shown: "" },
-  ])("shows the stored $stored as '$shown'", ({ stored, shown }) => {
-    const result = hundredths(stored)
-
-    expect(result).toBe(shown)
   })
 })

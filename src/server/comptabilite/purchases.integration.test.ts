@@ -7,9 +7,11 @@ vi.mock("@/lib/r2", () => ({
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 import { isoDayToDate } from "@/lib/date-time"
+import { expenseIdSchema } from "@/lib/ids"
 import { adminR2 } from "@/lib/r2"
 import type { PurchaseCreateInput } from "@/lib/schemas/purchase"
 import { findVatDeclarationsForAdmin } from "@/server/queries/comptabilite"
+import { lockRow } from "@/server/record-version"
 import { JANUARY_RETURN } from "@/testing/comptabilite"
 import { declareJanuary } from "@/testing/declarations"
 import { pdfFile } from "@/testing/files"
@@ -17,6 +19,7 @@ import {
   holdWrite,
   prisma,
   resetDatabase,
+  seedExpense,
   seedMonthlyVatPublisher,
   seedPurchase,
   storedPurchase,
@@ -47,6 +50,7 @@ function createInput(overrides: Partial<PurchaseCreateInput> = {}): PurchaseCrea
     issuedOn: isoDayToDate("2027-01-12"),
     paidOn: isoDayToDate("2027-01-12"),
     notes: null,
+    expenseId: null,
     ...overrides,
   }
 }
@@ -259,6 +263,91 @@ describe("updatePurchase", () => {
     expect(stored.fileKey).toMatch(PURCHASES_KEY)
     expect(uploadedKeys()).toEqual([stored.fileKey])
     expect(deletedKeys()).toEqual([PREVIOUS_KEY])
+  })
+})
+
+describe("budget line of a purchase", () => {
+  it("ties a purchase to a professional expense", async () => {
+    const expenseId = await seedExpense()
+    const id = await seedPurchase()
+
+    const result = await updatePurchase(id, { expenseId }, null, NOW)
+
+    expect(result.ok).toBe(true)
+    expect(await storedPurchase(id)).toMatchObject({ expenseId })
+  })
+
+  it("unties it", async () => {
+    const expenseId = await seedExpense()
+    const id = await seedPurchase({ expenseId })
+
+    await updatePurchase(id, { expenseId: null }, null, NOW)
+
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
+  })
+
+  it("refuses a personal expense as a budget line", async () => {
+    const expenseId = await seedExpense({ usage: "PERSO" })
+
+    const result = await createPurchase(createInput({ expenseId }), null, NOW)
+
+    expect(result).toEqual({ ok: false, error: { code: "expense_not_professional" } })
+    expect(await prisma.purchase.count()).toBe(0)
+  })
+
+  it("refuses a line that turns personal while the purchase is being created", async () => {
+    const expenseId = await seedExpense()
+    const held = await holdWrite(async (tx) => {
+      await lockRow(tx, "Expense", expenseId)
+      await tx.expense.update({ where: { id: expenseId }, data: { usage: "PERSO" } })
+    })
+
+    const result = await held.resolveAfterCommit(
+      createPurchase(createInput({ expenseId }), null, NOW),
+    )
+
+    expect(result).toEqual({ ok: false, error: { code: "expense_not_professional" } })
+    expect(await prisma.purchase.count()).toBe(0)
+  })
+
+  it("keeps the line through a patch that says nothing about it", async () => {
+    const expenseId = await seedExpense()
+    const id = await seedPurchase({ expenseId })
+
+    await updatePurchase(id, { notes: "Note" }, null, NOW)
+
+    expect(await storedPurchase(id)).toMatchObject({ expenseId, notes: "Note" })
+  })
+
+  it.each([
+    {
+      line: "a personal expense",
+      seedLine: () => seedExpense({ usage: "PERSO" }),
+      code: "expense_not_professional",
+    },
+    {
+      line: "an expense that does not exist",
+      seedLine: () => Promise.resolve(expenseIdSchema.parse("missing")),
+      code: "expense_not_found",
+    },
+  ])("refuses a change that ties a purchase to $line", async ({ seedLine, code }) => {
+    const expenseId = await seedLine()
+    const id = await seedPurchase()
+
+    const result = await updatePurchase(id, { expenseId }, null, NOW)
+
+    expect(result).toEqual({ ok: false, error: { code } })
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
+  })
+
+  it("keeps the line of an ended expense through a change", async () => {
+    const expenseId = await seedExpense({ endsOn: isoDayToDate("2027-02-28") })
+    const id = await seedPurchase({ expenseId })
+
+    const result = await updatePurchase(id, { expenseId, notes: "Note" }, null, NOW)
+
+    expect(result).toEqual({ ok: true, value: { id, file: null } })
+    expect(await storedPurchase(id)).toMatchObject({ expenseId, notes: "Note" })
   })
 })
 

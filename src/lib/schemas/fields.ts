@@ -126,3 +126,13 @@ export function optionalEuroCentsField(message: string, minimumCents = 1) {
       .nullable(),
   )
 }
+
+const typedAmountSchema = optionalEuroCentsField("Montant invalide", 0)
+
+// Pendant la saisie, la lecture du serveur : un montant illisible n'en est pas un.
+export const typedEuroCents = (value: string): number | null =>
+  typedAmountSchema.safeParse(value).data ?? null
+
+// Le serveur lit un pourcentage et des euros, la base garde des points de base et des centimes.
+export const hundredths = (value: number | null): string =>
+  value === null ? "" : String(value / 100)

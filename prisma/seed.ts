@@ -1154,14 +1154,14 @@ const PURCHASES: readonly WithId<Prisma.PurchaseUncheckedCreateInput>[] = [
   {
     id: id(2602),
     label: "Hébergement applicatif",
-    supplier: "Globex Cloud",
-    invoiceNumber: "GC-2044",
+    supplier: "Acme Cloud",
+    invoiceNumber: "AC-2044",
     category: "LOGICIEL",
     vatKind: "AUTOLIQUIDEE",
     htCents: 4000,
     issuedOn: new Date("2026-04-05"),
     paidOn: new Date("2026-04-05"),
-    ...purchaseFile(2602, "globex-cloud-gc-2044.pdf"),
+    ...purchaseFile(2602, "acme-cloud-ac-2044.pdf"),
   },
   {
     id: id(2603),
@@ -1214,6 +1214,166 @@ const PURCHASES: readonly WithId<Prisma.PurchaseUncheckedCreateInput>[] = [
     issuedOn: new Date("2026-01-15"),
     paidOn: new Date("2026-01-15"),
     ...purchaseFile(2606, "globex-assurances-ga-077.pdf"),
+  },
+  // Daté du mois en cours : une date plus ancienne finirait hors des « Achats ponctuels » de l'année.
+  {
+    id: id(2607),
+    label: "Clavier mécanique",
+    supplier: "Acme Store",
+    invoiceNumber: "AS-1302",
+    category: "MATERIEL",
+    vatKind: "FACTUREE",
+    htCents: 8000,
+    vatCents: 1600,
+    issuedOn: monthStart(0),
+    paidOn: monthStart(0),
+    ...purchaseFile(2607, "acme-store-as-1302.pdf"),
+  },
+]
+
+const SUPPLIERS: readonly WithId<Prisma.CompanyUncheckedCreateInput>[] = [
+  {
+    id: id(207),
+    slug: "acme-cloud",
+    name: "Acme Cloud",
+    websiteUrl: "https://cloud.acme.example",
+    types: ["FOURNISSEUR"],
+    zones: ["FRANCE"],
+  },
+  {
+    id: id(208),
+    slug: "globex-mutuelle",
+    name: "Globex Mutuelle",
+    types: ["FOURNISSEUR"],
+    zones: ["FRANCE"],
+  },
+  {
+    id: id(209),
+    slug: "initech-energie",
+    name: "Initech Énergie",
+    types: ["FOURNISSEUR"],
+    zones: ["GRAND_EST"],
+  },
+]
+
+const HOSTING_EXPENSE_ID = id(2710)
+
+const EXPENSES: readonly WithId<Prisma.ExpenseUncheckedCreateInput>[] = [
+  {
+    id: id(2701),
+    name: "Loyer",
+    usage: "PERSO",
+    category: "LOGEMENT",
+    frequency: "MENSUEL",
+    amountCents: 80000,
+    firstChargeOn: new Date("2026-01-05"),
+  },
+  {
+    id: id(2702),
+    name: "Électricité",
+    companyId: id(209),
+    usage: "PERSO",
+    category: "LOGEMENT",
+    frequency: "MENSUEL",
+    amountCents: 7000,
+    firstChargeOn: new Date("2026-01-10"),
+  },
+  {
+    id: id(2703),
+    name: "Complémentaire santé",
+    companyId: id(208),
+    usage: "PERSO",
+    category: "SANTE",
+    frequency: "MENSUEL",
+    amountCents: 4500,
+    firstChargeOn: new Date("2026-01-03"),
+  },
+  {
+    id: id(2704),
+    name: "Courses",
+    usage: "PERSO",
+    category: "ALIMENTATION",
+    frequency: "HEBDOMADAIRE",
+    amountCents: 9000,
+    firstChargeOn: new Date("2026-01-03"),
+  },
+  {
+    id: id(2705),
+    name: "Charges de copropriété",
+    usage: "PERSO",
+    category: "LOGEMENT",
+    frequency: "TRIMESTRIEL",
+    amountCents: 24000,
+    firstChargeOn: new Date("2026-01-31"),
+  },
+  {
+    id: id(2706),
+    name: "Assurance habitation",
+    companyId: id(208),
+    usage: "PERSO",
+    category: "ASSURANCE",
+    frequency: "ANNUEL",
+    amountCents: 18000,
+    firstChargeOn: new Date("2026-09-15"),
+  },
+  // Sans premier prélèvement : aucun prochain prélèvement à calculer.
+  {
+    id: id(2707),
+    name: "Taxe foncière",
+    usage: "PERSO",
+    category: "IMPOT",
+    frequency: "ANNUEL",
+    amountCents: 90000,
+  },
+  {
+    id: id(2708),
+    name: "Salle de sport",
+    usage: "PERSO",
+    category: "LOISIRS",
+    frequency: "MENSUEL",
+    amountCents: 3000,
+    firstChargeOn: new Date("2026-01-08"),
+    endsOn: new Date("2026-06-30"),
+  },
+  {
+    id: id(2709),
+    name: "Assurance véhicule",
+    companyId: id(208),
+    usage: "PERSO",
+    category: "TRANSPORT",
+    frequency: "SEMESTRIEL",
+    amountCents: 21000,
+    firstChargeOn: new Date("2026-02-20"),
+    notes: "Tarif à comparer avant la prochaine échéance.",
+  },
+  {
+    id: HOSTING_EXPENSE_ID,
+    name: "Hébergement web",
+    companyId: id(207),
+    usage: "PRO",
+    category: "LOGICIEL",
+    frequency: "MENSUEL",
+    amountCents: 4000,
+    firstChargeOn: new Date("2026-04-05"),
+  },
+  {
+    id: id(2711),
+    name: "Forfait mobile professionnel",
+    usage: "PRO",
+    category: "TELECOM",
+    frequency: "MENSUEL",
+    amountCents: 2000,
+    firstChargeOn: new Date("2026-01-20"),
+  },
+  {
+    id: id(2712),
+    name: "Suite bureautique",
+    companyId: id(207),
+    usage: "PRO",
+    category: "LOGICIEL",
+    frequency: "ANNUEL",
+    amountCents: 12000,
+    firstChargeOn: new Date("2026-03-01"),
   },
 ]
 
@@ -1362,6 +1522,16 @@ async function seedAccounting(): Promise<void> {
   await prisma.purchase.createMany({ data: [...PURCHASES] })
 }
 
+// Après la comptabilité : le rattachement vise un de ses achats.
+async function seedFinances(): Promise<void> {
+  await prisma.company.createMany({ data: [...SUPPLIERS] })
+  await prisma.expense.createMany({ data: [...EXPENSES] })
+  await prisma.purchase.update({
+    where: { id: id(2602) },
+    data: { expenseId: HOSTING_EXPENSE_ID },
+  })
+}
+
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien
 const alreadySeeded = (await prisma.tag.findUnique({ where: { id: SEED_MARKER_TAG_ID } })) !== null
 if (alreadySeeded) {
@@ -1375,6 +1545,7 @@ if (alreadySeeded) {
   await seedCrm()
   await seedMissions()
   await seedAccounting()
+  await seedFinances()
   console.log("Seed de dev appliqué")
 }
 await prisma.$disconnect()

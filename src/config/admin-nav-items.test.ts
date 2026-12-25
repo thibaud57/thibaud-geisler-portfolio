@@ -51,6 +51,16 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(active).toBe(true)
   })
 
+  it("lands on the full view of the budget", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const budget = items.find((item) => item.label === "Budget")
+
+    const landing = budget?.href && entryHref({ ...budget, href: budget.href })
+
+    expect(landing).toBe("/admin/budget")
+    expect(budget?.subItems?.map((item) => item.label)).toEqual(["Tout", "Perso", "Pro"])
+  })
+
   it("ends the mission group with the Historique entry", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => "missionClients" in candidate)
 

@@ -29,6 +29,7 @@ import {
   resetDatabase,
   seedAccountingRate,
   seedActivityReport,
+  seedExpense,
   seedFebruaryReturn,
   seedMonthlyVatPublisher,
   seedPublisher,
@@ -451,6 +452,16 @@ describe("purchase", () => {
     })
     expect(await prisma.purchase.count()).toBe(1)
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
+  })
+
+  it("keeps the name of the budget line out of a fetched purchase", async () => {
+    const expenseId = await seedExpense({ name: "Abonnement Initech Énergie" })
+    const id = await seedPurchase({ expenseId })
+
+    const fetched = await fetchPurchaseCall(id)
+
+    expect(jsonOf(fetched)).toMatchObject({ id })
+    expect(textOf(fetched)).not.toContain("Abonnement Initech Énergie")
   })
 
   it.each([

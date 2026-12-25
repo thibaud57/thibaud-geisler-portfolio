@@ -18,6 +18,7 @@ import {
   seedAccountingRate,
   seedActivityReport,
   seedCompanyId,
+  seedExpense,
   seedFebruaryPayments,
   seedInvoicedMission,
   seedKeyboard,
@@ -41,6 +42,7 @@ import {
   findInvoiceFormContextForAdmin,
   findInvoicesForAdmin,
   findPurchasesForAdmin,
+  findPurchasingDataForAdmin,
   findUrssafDeclarationsForAdmin,
   findVatDeclarationsForAdmin,
 } from "./comptabilite"
@@ -813,6 +815,7 @@ describe("findPurchasesForAdmin", () => {
         label: "Écran 27 pouces",
         supplier: "Acme Store",
         invoiceNumber: "AS-1",
+        expense: null,
         category: "MATERIEL",
         vatKind: "FACTUREE",
         htCents: 100000,
@@ -847,5 +850,17 @@ describe("findPurchasesForAdmin", () => {
     }
     expect(purchases).toMatchObject([nothing, nothing])
     expect((await readTwoMonths()).january).toMatchObject({ purchases: [] })
+  })
+})
+
+describe("findPurchasingDataForAdmin", () => {
+  it("offers only the active professional expenses as budget lines", async () => {
+    const hosting = await seedExpense()
+    await seedExpense({ name: "Assurance habitation", usage: "PERSO" })
+    await seedExpense({ name: "Ancien forfait", endsOn: isoDayToDate("2027-03-14") })
+
+    const { expenseOptions } = await findPurchasingDataForAdmin(MID_MARCH)
+
+    expect(expenseOptions).toEqual([{ id: hosting, name: "Hébergement web" }])
   })
 })
