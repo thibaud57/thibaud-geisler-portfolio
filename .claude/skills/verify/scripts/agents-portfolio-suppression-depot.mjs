@@ -9,12 +9,15 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin, storedKey,
+  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin, storedKey, refuseInIsolation,
 } from "./_common.mjs"
 
 const CV_KEY = "documents/cv/cv-thibaud-geisler-fr.pdf"
 // PNG d'un pixel : un fichier réel pour la détection du type par les octets
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64")
+
+const NAME = "agents-portfolio-suppression-depot"
+refuseInIsolation(NAME, "remplace le CV de dev sur sa clé fixe du bucket R2, que les worktrees partagent")
 
 const session = await openAdmin()
 const { page, errors } = session
@@ -108,7 +111,7 @@ function purge(report) {
 }
 
 await play(
-  "agents-portfolio-suppression-depot",
+  NAME,
   [
     ["clé et client MCP", async (report) => {
       state.key = await createKey(names.key, "Portfolio")

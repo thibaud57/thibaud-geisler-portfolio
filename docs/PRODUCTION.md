@@ -136,6 +136,9 @@ AGENT_OS_URL=                       # Requis : URL complète (schéma et port, v
 POSTGRES_USER=
 POSTGRES_PASSWORD=
 POSTGRES_DB=
+
+# Worker de dev d'agent-os uniquement : jamais en production ni sur le poste
+CHECKOUT_ISOLATION=                 # `true` : base, port et adresses de l'app propres au worktree (Justfile). `PORT` ne s'y pose pas, il l'emporterait pour toutes les sessions
 ```
 
 ### Variables Secrets
@@ -545,7 +548,7 @@ Un échec porte l'erreur sérialisée par Pino, et `msg` y reprend `err.message`
 {"level":"error","time":"2026-09-03T18:09:24.197Z","service":"thibaud-geisler-portfolio","action":"submitContact","requestId":"b4c784fb-398b-44b9-aa06-34564c598fd7","ip_hash":"7a42ebba","err":{"type":"Error","message":"connect ECONNREFUSED 10.0.0.5:587","stack":"…","code":"ECONNREFUSED"},"event":"email:failed","msg":"connect ECONNREFUSED 10.0.0.5:587"}
 ```
 
-> ⚠️ **Prisma ne passe pas par Pino** : `src/lib/prisma.ts` active son propre `log: ['warn', 'error']`, qui sort en texte natif non JSON. Une erreur de connexion BDD ne se cherche donc pas avec un filtre `"level":"error"`.
+> ⚠️ **Prisma ne passe pas par Pino** : `src/lib/prisma-client.ts` active son propre `log: ['warn', 'error']`, qui sort en texte natif non JSON. Une erreur de connexion BDD ne se cherche donc pas avec un filtre `"level":"error"`.
 
 > ⚠️ **Better Auth ne passe pas non plus par Pino** : chaque refus d'une clé MCP (inconnue, expirée, rate limit) écrit en texte natif une ligne « Failed to validate API key ». Elle ne signale donc pas une panne de base, qui répond elle aussi `401` (`mcp:rejected`, raison `invalid_key`) comme une clé fausse : la panne se lit sur `/api/health`.
 

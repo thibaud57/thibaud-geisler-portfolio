@@ -241,7 +241,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 - ESM-only, provider `prisma-client` avec `output` obligatoire, driver adapter `@prisma/adapter-pg`, `prisma.config.ts` (pas de `url` dans `schema.prisma`).
 - `.env` n'est plus chargé (§ Contraintes croisées).
 - `migrate dev` ne lance plus `generate` ni le seed (`just db-seed`).
-- `@prisma/adapter-pg` reprend les défauts de `pg`, sans timeout de connexion : posé dans `src/lib/prisma.ts`.
+- `@prisma/adapter-pg` reprend les défauts de `pg`, sans timeout de connexion : posé dans `src/lib/prisma-client.ts`.
 - Build séparé du déploiement (prisma#29025) : hash mismatch possible si `prisma generate` est rejoué sur une autre base Node (contournement `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`). À revoir si `.dockerignore` change ou si le build est de nouveau séparé du déploiement.
 
 **Pour monter** : revalider le build d'image à chaque montée de Prisma ou de Next. Une erreur sur le module WASM `query_compiler_fast_bg.postgresql.mjs` imposait `next build --webpack` : non reproduite, aucune issue upstream, le flag reste le repli. Dernier relevé d'une image construite et migrée : Next 16.4.0, le 2026-10-09.

@@ -1,4 +1,4 @@
-// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base de dev, faux agent-os.
+// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base du checkout, faux agent-os.
 // Aucun import de l'app : elle se pilote par ses écrans, ses routes et l'état de sa base.
 
 import { spawnSync } from "node:child_process"
@@ -32,6 +32,16 @@ export class Report {
   note(label) {
     console.log(`NOTE  ${label}`)
   }
+}
+
+// Ni PASS ni FAIL, lu par `run_all.mjs`
+export const NOT_PLAYED_EXIT_CODE = 2
+
+// En tête d'un scénario dont une écriture sort du worktree, avant sa session et sa première écriture
+export function refuseInIsolation(name, reason) {
+  if (process.env.CHECKOUT_ISOLATION !== "true") return
+  console.log(`NON JOUÉ  ${name} : ${reason}`)
+  process.exit(NOT_PLAYED_EXIT_CODE)
 }
 
 // Préfixe des entités d'un passage, retirées en fin de scénario
@@ -151,26 +161,9 @@ export const overflows = (page) => page.evaluate(() => document.documentElement.
 // Un jour décalé de `days` par rapport à maintenant (négatif : dans le passé)
 export const dayFromNow = (days) => new Date(Date.now() + days * DAY_MS)
 
-// `pg` dans un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql. Valeurs en texte
-// brut, rendues comme `psql -A -t` (colonnes séparées par « | », une ligne par rangée).
-const SQL_RUNNER = `
-const { Client } = require("pg")
-const statement = require("fs").readFileSync(0, "utf8")
-const client = new Client({ connectionString: process.env.DATABASE_URL, types: { getTypeParser: () => (value) => value } })
-client.connect()
-  // rowMode array : deux colonnes de même nom (?column?) se fondraient dans un objet
-  .then(() => client.query({ text: statement, rowMode: "array" }))
-  .then((results) => {
-    const rows = [results].flat().flatMap((result) => result.rows ?? [])
-    process.stdout.write(rows.map((row) => row.map((value) => value ?? "").join("|")).join("\\n"))
-  })
-  .catch((error) => { process.stderr.write(error.message); process.exitCode = 1 })
-  .finally(() => client.end())
-`
-
-// SQL sur la base de dev (DATABASE_URL, exportée par just), envoyé sur stdin
+// SQL sur la base du checkout. Un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql
 export function sql(statement) {
-  const result = spawnSync(process.execPath, ["-e", SQL_RUNNER], { cwd: ROOT, input: statement, encoding: "utf8" })
+  const result = spawnSync(process.execPath, ["scripts/db-sql.ts"], { cwd: ROOT, input: statement, encoding: "utf8" })
   if (result.status !== 0) throw new Error(`sql : ${result.stderr.trim()}`)
   return result.stdout.trim()
 }
