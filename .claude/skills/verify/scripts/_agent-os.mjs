@@ -20,6 +20,9 @@
 // Une panne peut porter son code d'erreur : '{"POST /runs/{id}/answer":{"status":409,"code":"attachment_unavailable"}}'.
 // Une pièce déposée par `POST /attachments` se relit sur tout run dont une réponse ou un message la cite ; un événement
 // écrit à la main peut citer une pièce jamais déposée, servie alors par une image ou un PDF d'exemple selon son type.
+// Les sessions de specs (`document`, `specs`, `quick_spec`) sont des runs comme les autres, une seule active par cible.
+// Leurs sources sont des pièces déposées. Seuls les dépôts de `FEATURES` ont une BRAINSTORM, préfixe d'un passage ignoré
+// (`acme/verify-<hex>-agent-veille` lit celle d'`acme/agent-veille`) : les autres répondent 404.
 
 import { randomUUID } from "node:crypto"
 import { createServer } from "node:http"
@@ -51,7 +54,14 @@ class Reply {
 
 const errorOut = (code) => ({ code, request_id: null })
 const refusal = (status, code) => new Reply(status, errorOut(code))
-const branchOf = ({ type, repo, slug, feature_slug }) => `${repo} ${type === "correction" ? `fix/${slug}` : `feat/${feature_slug}`}`
+// Ce qu'une session de specs écrit, à la place de la branche que nomme un run de carte
+const SESSION_BRANCHES = {
+  document: ({ document }) => `docs/${document}`,
+  specs: ({ feature }) => `feat/${feature}`,
+  quick_spec: ({ slug }) => `feat/${slug}`,
+}
+const cardBranch = ({ type, slug, feature_slug }) => (type === "correction" ? `fix/${slug}` : `feat/${feature_slug}`)
+const branchOf = (request) => `${request.repo} ${(SESSION_BRANCHES[request.type] ?? cardBranch)(request)}`
 
 // Un run actif par carte et par branche, comme agent-os : un audit lit une copie détachée, sans branche
 function busy(request, cardId) {
@@ -126,6 +136,7 @@ function createRun({ body: { request, card_id = null, idempotency_key } }) {
   if (replayed) return replayed
   const refused = busy(request, card_id)
   if (refused) return refused
+  if (request.type in SESSION_BRANCHES && !refsOf(request.sources ?? [])) return refusal(409, "attachment_unavailable")
 
   // agent-os rend l'adresse d'un audit, nulle pour celui du dépôt
   const stored = request.type === "audit" ? { site: null, ...request } : request
@@ -171,6 +182,25 @@ function sendMessage(run, { body: { message, idempotency_key, attachments = [] }
   runIdsByKey.set(idempotency_key, retouch.id)
   followUpsByKey.set(idempotency_key, followUp)
   return new Reply(201, retouch)
+}
+
+// La BRAINSTORM d'un dépôt, MVP puis Post-MVP : section, numéro, titre et slug
+const FEATURES = {
+  "acme/agent-veille": [
+    ["mvp", 1, "Collecte des sources", "collecte-des-sources"],
+    ["mvp", 2, "Résumé du matin", "resume-du-matin"],
+    ["post_mvp", 3, "Alertes", "alertes"],
+  ],
+  "acme/veille-musicale": [
+    ["mvp", 1, "Alertes", "alertes"],
+    ["mvp", 2, "Catalogue des sorties", "catalogue-des-sorties"],
+  ],
+}
+
+function featuresOf({ repo }) {
+  const listed = FEATURES[repo.replace(/\/verify-[0-9a-f]{6}-/, "/")]
+  if (!listed) return refusal(404, "brainstorm_not_found")
+  return listed.map(([section, number, title, slug]) => ({ section, number, title, slug }))
 }
 
 // Les types que `POST /attachments` accepte, par extension : genre du contrat et type MIME
@@ -292,6 +322,7 @@ const ROUTES = {
     { full_name: "acme/site-vitrine", archived: true },
     { full_name: "acme/veille-musicale", archived: false },
   ],
+  "GET /repos/{owner}/{name}/features": featuresOf,
   "POST /runs": createRun,
   "POST /attachments": upload,
   "GET /runs": ({ query }) => ({
@@ -371,7 +402,9 @@ const server = createServer(async (request, response) => {
   const { pathname, searchParams } = new URL(request.url, "http://localhost")
   const id = /^\/(?:runs|conversations)\/([^/]+)/.exec(pathname)?.[1]
   const attachmentId = /\/attachments\/([^/]+)$/.exec(pathname)?.[1]
-  const template = id ? pathname.replace(id, "{id}") : pathname
+  const repo = /^\/repos\/([^/]+\/[^/]+)\/features$/.exec(pathname)?.[1]
+  const named = repo ? pathname.replace(repo, "{owner}/{name}") : pathname
+  const template = id ? named.replace(id, "{id}") : named
   const route = `${request.method} ${attachmentId ? template.replace(attachmentId, "{attachment_id}") : template}`
 
   if (route === "PUT /_fake") {
@@ -403,7 +436,7 @@ const server = createServer(async (request, response) => {
   // Une pièce déposée arrive en octets bruts, tout autre corps en JSON
   const raw = request.headers["content-type"] === "application/octet-stream"
   const body = raw ? sent : sent.length > 0 ? JSON.parse(sent.toString("utf8")) : null
-  const input = { id, attachmentId, headers: request.headers, query: searchParams, body }
+  const input = { id, attachmentId, repo, headers: request.headers, query: searchParams, body }
   const result = handler(input)
   if (typeof result === "function") return result(response)
   return result instanceof Reply ? reply(response, result.status, result.body) : reply(response, 200, result)

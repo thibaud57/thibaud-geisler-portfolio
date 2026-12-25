@@ -8,6 +8,7 @@ import { createServer as createTcpServer, type AddressInfo } from "node:net"
 
 import { afterAll, beforeAll, beforeEach, vi } from "vitest"
 
+import type { RunOut } from "@/generated/agent-os/types.gen"
 import { parseJsonOrUndefined } from "@/lib/json"
 
 export const FAKE_TOKEN = "fake-agent-os-token-0123456789ab"
@@ -211,6 +212,20 @@ export async function closedPortUrl(): Promise<string> {
   await new Promise((resolve) => server.close(resolve))
   return `http://127.0.0.1:${port}`
 }
+
+/** Ce qu'un test programme sur les routes des runs de son faux agent-os ainsi que les envois que celui-ci a reçus. */
+export const fakeRunRoutes = (fake: FakeAgentOs) => ({
+  replyCreated: (run: RunOut) => {
+    fake.reply("POST", "/runs", { status: 201, body: run })
+  },
+  replyPage: (...items: RunOut[]) => {
+    fake.reply("GET", "/runs", { status: 200, body: { items, next_before: null } })
+  },
+  replyRun: (run: RunOut) => {
+    fake.reply("GET", `/runs/${run.id}`, { status: 200, body: run })
+  },
+  posts: () => fake.requests.filter(({ method }) => method === "POST"),
+})
 
 /** `vi.waitFor` sondé toutes les 5 ms : les états observés (connexion fermée, log émis) arrivent en quelques ms. */
 export const eventually = <T>(assertion: () => T | Promise<T>): Promise<T> =>

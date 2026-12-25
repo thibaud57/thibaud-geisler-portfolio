@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import type { RunStatus } from "@/generated/agent-os"
 import type { CrmJob } from "@/generated/prisma/client"
-import { activeAuditRun, activeDevRun } from "@/testing/active-runs"
+import { activeAuditRun, activeDevRun, activeSessionRun } from "@/testing/active-runs"
 
 import {
   activeRunCount,
@@ -10,10 +10,12 @@ import {
   latestPerJobTarget,
   panelAuditRuns,
   panelRuns,
+  panelSessions,
   relaunchOf,
   signatureOf,
   type ActiveCardRun,
   type ActiveRun,
+  type PanelSession,
   type RunTargetRef,
 } from "./active-runs"
 
@@ -212,6 +214,14 @@ describe("signatureOf", () => {
     expect(after).not.toBe(before)
   })
 
+  it("changes the signature when a spec session, which has no card, changes state", () => {
+    const before = signatureOf([activeSessionRun({ status: "running" })])
+
+    const after = signatureOf([activeSessionRun({ status: "waiting" })])
+
+    expect(after).not.toBe(before)
+  })
+
   it("keeps the signature of the same runs read in another order", () => {
     const before = signatureOf(advancing(2))
 
@@ -273,6 +283,81 @@ describe("panelAuditRuns", () => {
     const runIds = listed(audits)
 
     expect(runIds).toEqual(["newer", "older"])
+  })
+})
+
+describe("panelSessions", () => {
+  const session = (
+    runId: string,
+    hour: number,
+    overrides: Partial<PanelSession> = {},
+  ): PanelSession & { runId: string } => ({
+    runId,
+    projectId: "project-1",
+    type: "DECOUPAGE",
+    document: null,
+    feature: "Alertes",
+    slug: null,
+    status: "failed",
+    createdAt: new Date(Date.UTC(2027, 0, 4, hour)),
+    abandonedAt: null,
+    ...overrides,
+  })
+  const listed = (sessions: ReturnType<typeof session>[]) =>
+    panelSessions(sessions)
+      .map(({ runId }) => runId)
+      .sort()
+
+  const design = { type: "DOCUMENT", document: "DESIGN" } as const
+  const quickSpec = { type: "SPEC_RAPIDE", slug: "alerte-en-double" } as const
+
+  it.each<[string, Partial<PanelSession>, Partial<PanelSession>]>([
+    ["document", design, { ...design, feature: "Collecte" }],
+    ["feature breakdown", {}, {}],
+    ["quick spec slug", quickSpec, { ...quickSpec, feature: "Collecte" }],
+  ])("drops a failed session once a newer one writes the same %s", (_case, older, newer) => {
+    const sessions = [session("older", 8, older), session("newer", 9, newer)]
+
+    const runIds = listed(sessions)
+
+    expect(runIds).toEqual(["newer"])
+  })
+
+  it.each<[string, Partial<PanelSession>, Partial<PanelSession>]>([
+    ["another document", design, { type: "DOCUMENT", document: "PRODUCTION" }],
+    ["another feature", {}, { feature: "Collecte" }],
+    ["another quick spec", quickSpec, { ...quickSpec, slug: "alerte-en-triple" }],
+    ["another type of session", {}, design],
+    ["another project", {}, { projectId: "project-2" }],
+  ])("keeps a failed session that %s followed", (_case, older, newer) => {
+    const sessions = [session("older", 8, older), session("newer", 9, newer)]
+
+    const runIds = listed(sessions)
+
+    expect(runIds).toEqual(["newer", "older"])
+  })
+
+  // Lancée hors de l'admin, une session peut en doubler une autre.
+  it("keeps every working session of a target", () => {
+    const sessions = [
+      session("older", 8, { status: "running" }),
+      session("newer", 9, { status: "queued" }),
+    ]
+
+    const runIds = listed(sessions)
+
+    expect(runIds).toEqual(["newer", "older"])
+  })
+
+  it.each<[string, Partial<PanelSession>]>([
+    ["finished", { status: "done" }],
+    ["settled", { status: "running", abandonedAt: new Date(Date.UTC(2027, 0, 5)) }],
+  ])("lists neither a %s session nor the failure it replaced", (_case, newer) => {
+    const sessions = [session("older", 8), session("newer", 9, newer)]
+
+    const runIds = listed(sessions)
+
+    expect(runIds).toEqual([])
   })
 })
 

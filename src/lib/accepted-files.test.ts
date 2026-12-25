@@ -14,4 +14,10 @@ describe("acceptedFilesHint", () => {
 
     expect(hint).toBe("PNG, JPG, WebP ou PDF · 8 Mo maximum")
   })
+
+  it("states how many files a multiple drop takes before their size limit", () => {
+    const hint = acceptedFilesHint(["png", "pdf"], 8 * 1024 * 1024, 5)
+
+    expect(hint).toBe("PNG ou PDF · 5 fichiers au plus, 8 Mo maximum")
+  })
 })

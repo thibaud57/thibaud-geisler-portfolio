@@ -12,8 +12,8 @@ export const LAUNCH_TRANSACTION_TIMEOUT_MS = 4 * AGENT_OS_TIMEOUT_MS + 5_000
 /**
  * Sérialise les lancements d'une même cible jusqu'à la fin de la transaction : « dernier run actif ? »
  * puis « créer le run » ne forment une décision atomique que sous ce verrou (deux onglets, liste et détail).
- * `scope` nomme la cible : `company:<id>`, `person:<id>`, `mission:<id>`, `audit:<id>` d'un projet de dev
- * ou `page:<job>`.
+ * `scope` nomme la cible : `company:<id>`, `person:<id>`, `mission:<id>`, `audit:<id>` d'un projet de dev,
+ * `spec:<id>` d'une carte ou `page:<job>`.
  * Premier ordre de la transaction : le verrou pris, les lectures suivantes voient le run de l'autre lancement.
  */
 export async function lockLaunches(db: Prisma.TransactionClient, scope: string): Promise<void> {

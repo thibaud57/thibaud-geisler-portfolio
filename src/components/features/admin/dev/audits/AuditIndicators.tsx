@@ -1,6 +1,11 @@
 import type { ComponentProps } from "react"
-import { CalendarDays, CircleCheck, FolderKanban, LoaderCircle, TriangleAlert } from "lucide-react"
+import { CalendarDays, CircleCheck, FolderKanban, TriangleAlert } from "lucide-react"
 
+import {
+  RUNNING_CARD,
+  runningCardOf,
+  runningLinesOf,
+} from "@/components/features/admin/dev/running-indicator"
 import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
 import { Skeleton } from "@/components/ui/skeleton"
 import { formatShortInstantDate } from "@/lib/date-time"
@@ -12,21 +17,20 @@ import type { AuditIndicatorsData } from "@/server/queries/dev-audits"
 const CARDS = {
   open: { label: "Constats ouverts", icon: tintedIcon(TriangleAlert, "warning") },
   last: { label: "Dernier audit", icon: tintedIcon(CalendarDays, "muted") },
-  running: { label: "En cours", icon: tintedIcon(LoaderCircle, "muted") },
+  running: RUNNING_CARD,
   projects: { label: "Projets suivis", icon: tintedIcon(FolderKanban, "muted") },
 } as const
 
 type CardKey = keyof typeof CARDS
 
 const NOTHING_OPEN_ICON = tintedIcon(CircleCheck, "success")
-const RUNNING_ICON = tintedIcon(LoaderCircle, "info")
 
 export function AuditIndicators({ indicators }: { indicators: AuditIndicatorsData }) {
   const { open, critical, last, running, projects } = indicators
   const cards = {
     ...CARDS,
     open: { ...CARDS.open, icon: open === 0 ? NOTHING_OPEN_ICON : CARDS.open.icon },
-    running: { ...CARDS.running, icon: running > 0 ? RUNNING_ICON : CARDS.running.icon },
+    running: runningCardOf(running),
   }
   const lines: Record<CardKey, ComponentProps<typeof StackedValue>["lines"]> = {
     open: { primary: String(open), secondary: countOf(critical, "critique") },
@@ -34,7 +38,7 @@ export function AuditIndicators({ indicators }: { indicators: AuditIndicatorsDat
       primary: formatShortInstantDate(last.at),
       secondary: auditNameOf(last.kind, last.projectName),
     },
-    running: { primary: String(running), secondary: "file d'agent-os" },
+    running: runningLinesOf(running),
     projects: { primary: String(projects), secondary: "lecture GitHub" },
   }
 

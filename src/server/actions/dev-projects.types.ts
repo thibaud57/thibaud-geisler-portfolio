@@ -9,6 +9,6 @@ export type DevProjectFormMessage =
   | RecordStaleMessage
   | "unknown_error"
 
-export type DevProjectDeleteState = DeleteState<"has_cards" | "has_audits">
+export type DevProjectDeleteState = DeleteState<"has_cards" | "has_audits" | "has_sessions">
 
 export type DevProjectFormState = FormActionState<DevProjectInput, DevProjectFormMessage>

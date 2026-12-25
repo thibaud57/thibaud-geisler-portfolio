@@ -30,6 +30,7 @@ const card: DevCardRow = {
   project: { id: PROJECT_ID, name: "Agent de veille", repo: "acme/agent-veille" },
   run: null,
   tasks: null,
+  session: null,
   launch: { kind: "none" },
   pullRequest: null,
   updatedAt: new Date("2027-01-04T09:00:00Z"),

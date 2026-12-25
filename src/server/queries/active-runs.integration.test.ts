@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { recordJobRun } from "@/server/crm/job-runs"
 import { installFakeAgentOs } from "@/testing/agent-os"
-import { RUN_1, RUN_2, RUN_3, runOut } from "@/testing/agent-os-fixtures"
+import { RUN_1, RUN_2, RUN_3, runOut, sessionRun } from "@/testing/agent-os-fixtures"
 import {
   resetDatabase,
   seedCompanyTarget,
@@ -10,6 +10,7 @@ import {
   seedDevCard,
   seedDevCardRun,
   seedDevProject,
+  seedDevSpecSession,
   seedDoneDevAudit,
 } from "@/testing/prisma"
 
@@ -49,6 +50,66 @@ describe("findActiveRuns, on audits", () => {
       value: [{ type: "AUDIT", status: "failed", audit: { id: failed, projectId } }],
     })
     expect(after).toEqual({ ok: true, value: [] })
+  })
+})
+
+describe("findActiveRuns, on spec sessions", () => {
+  it("lists the unsettled sessions under what they produce", async () => {
+    const projectId = await seedDevProject({ repo: "acme/agent-veille" })
+    const failed = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
+    await seedDevSpecSession({ projectId, runId: RUN_2, status: "DONE", feature: "Collecte" })
+    await seedDevSpecSession({ projectId, runId: RUN_3, abandonedAt: new Date(), feature: "Envoi" })
+    fake.reply("GET", `/runs/${RUN_1}`, { status: 200, body: sessionRun({ status: "failed" }) })
+
+    const runs = await findActiveRuns(new Date())
+
+    expect(runs).toEqual({
+      ok: true,
+      value: [
+        {
+          kind: "dev",
+          type: "SPEC_SESSION",
+          runId: RUN_1,
+          status: "failed",
+          createdAt: new Date("2027-01-04T09:00:00Z"),
+          session: {
+            id: failed,
+            type: "DECOUPAGE",
+            title: "Alertes",
+            projectName: "Agent de veille",
+          },
+          progress: null,
+        },
+      ],
+    })
+  })
+})
+
+describe("findActiveRuns, on a replaced spec session", () => {
+  const quickSpec = { type: "SPEC_RAPIDE", slug: "alerte-en-double" } as const
+
+  it.each([
+    ["on the same feature", {}, {}],
+    [
+      "under the same slug, whatever its title",
+      { ...quickSpec, title: "Alerte en double" },
+      { ...quickSpec, title: "Alerte en double !" },
+    ],
+  ])("drops a failed session once a newer one finishes %s", async (_case, older, newer) => {
+    const projectId = await seedDevProject({ repo: "acme/agent-veille" })
+    await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED", ...older })
+    await seedDevSpecSession({
+      projectId,
+      runId: RUN_2,
+      status: "DONE",
+      runCreatedAt: new Date("2027-01-05T09:00:00Z"),
+      ...newer,
+    })
+    fake.reply("GET", `/runs/${RUN_1}`, { status: 200, body: sessionRun({ status: "failed" }) })
+
+    const runs = await findActiveRuns(new Date())
+
+    expect(runs).toEqual({ ok: true, value: [] })
   })
 })
 

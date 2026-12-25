@@ -24,12 +24,12 @@ import {
   type DevAuditKind,
 } from "@/lib/dev/audits"
 import { DEV_CARD_FIELD_LABELS } from "@/lib/dev/dev-cards"
+import { DEV_NO_REPO_PROJECT_MESSAGE } from "@/lib/dev/run-refusals"
 import { INITIAL_FORM_STATE } from "@/lib/form-state"
 import { launchAuditAction } from "@/server/actions/dev-audits"
 import type { DevAuditLaunchState } from "@/server/actions/dev-audits.types"
 import type { DevProjectOption } from "@/server/queries/dev-projects"
 
-const NO_PROJECT_MESSAGE = "Aucun projet avec un dépôt. Renseignez-en un d'abord."
 const SITE_AUDIT_HELP =
   "Un audit de site exige un dépôt et un site, à renseigner sur la fiche du projet."
 
@@ -72,7 +72,7 @@ function LaunchAuditForm({
   const optionsOf = (of: DevAuditKind) =>
     projectOptions.filter(({ hasSite }) => of === "DEPOT" || hasSite)
   const options = optionsOf(kind)
-  const noProjectHelp = options.length === 0 ? NO_PROJECT_MESSAGE : undefined
+  const noProjectHelp = options.length === 0 ? DEV_NO_REPO_PROJECT_MESSAGE : undefined
   // Les champs peuvent changer pendant l'envoi : la clé et le toast suivent ce qui est envoyé.
   const sent = useRef<{ kind: DevAuditKind; projectId: string } | null>(null)
   const handleSubmit = useFormActionSubmit(submitAction, (formData) => {

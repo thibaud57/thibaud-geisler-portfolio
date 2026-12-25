@@ -1534,6 +1534,7 @@ model DevProject {
   cards          DevCard[]
   pullRequests   DevPullRequest[]
   audits         DevAudit[]
+  specSessions   DevSpecSession[]
   createdAt      DateTime                  @default(now()) @db.Timestamptz
   updatedAt      DateTime                  @updatedAt @db.Timestamptz
 
@@ -1590,14 +1591,14 @@ enum DevCardOrigin {
 
 // Carte du Kanban de Dev. `number` sort d'une séquence : un numéro supprimé ne resert pas.
 model DevCard {
-  id            String          @id @default(uuid(7))
-  number        Int             @unique @default(autoincrement())
+  id            String           @id @default(uuid(7))
+  number        Int              @unique @default(autoincrement())
   projectId     String
-  project       DevProject      @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  project       DevProject       @relation(fields: [projectId], references: [id], onDelete: Restrict)
   title         String
   type          DevCardType
   priority      DevCardPriority
-  status        DevCardStatus   @default(BACKLOG)
+  status        DevCardStatus    @default(BACKLOG)
   // `<feature>/<NN>-<slug>`, le nom des fichiers de `docs/superpowers/` du dépôt.
   subproject    String?
   sentryIssue   String?
@@ -1606,10 +1607,11 @@ model DevCard {
   runs          DevCardRun[]
   // La dernière pull request qui porte son travail.
   pullRequestId String?
-  pullRequest   DevPullRequest? @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  pullRequest   DevPullRequest?  @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
   finding       DevFinding?
-  createdAt     DateTime        @default(now()) @db.Timestamptz
-  updatedAt     DateTime        @updatedAt @db.Timestamptz
+  specSessions  DevSpecSession[]
+  createdAt     DateTime         @default(now()) @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @db.Timestamptz
 
   @@unique([projectId, subproject])
   @@index([status])
@@ -1764,6 +1766,59 @@ model DevFinding {
   updatedAt DateTime           @updatedAt @db.Timestamptz
 
   @@unique([auditId, position])
+  @@schema("dev_tracking")
+}
+
+enum DevSpecSessionType {
+  DOCUMENT
+  DECOUPAGE
+  SPEC_RAPIDE
+
+  @@schema("dev_tracking")
+}
+
+enum DevDocument {
+  BRAINSTORM
+  ARCHITECTURE
+  DESIGN
+  PRODUCTION
+  VERSIONS
+
+  @@schema("dev_tracking")
+}
+
+// Session de rédaction lancée chez agent-os : un document, le découpage d'une feature ou une spec rapide.
+model DevSpecSession {
+  id            String             @id @default(uuid(7))
+  projectId     String
+  project       DevProject         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  type          DevSpecSessionType
+  feature       String
+  newFeature    Boolean
+  // Le seul type `DOCUMENT` en a un, le seul type `SPEC_RAPIDE` a un slug : contraintes CHECK de la migration.
+  document      DevDocument?
+  // D'une spec rapide seule, nul pour une session lancée hors de l'admin.
+  title         String?
+  slug          String?
+  instructions  String?
+  // Les noms seuls : ni le contenu des sources ni leur lien vers agent-os ne sont gardés.
+  sourceNames   String[]
+  // Carte d'où part une spec rapide, gardée dans l'app seule.
+  cardId        String?
+  card          DevCard?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  runId         String             @unique
+  status        DevRunStatus
+  failureReason String?
+  abandonedAt   DateTime?          @db.Timestamptz
+  // Création chez agent-os, seul ordre des sessions.
+  runCreatedAt  DateTime           @db.Timestamptz
+  // Mise à jour chez agent-os, qui ordonne deux lectures d'un même run.
+  runUpdatedAt  DateTime           @db.Timestamptz
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+  updatedAt     DateTime           @updatedAt @db.Timestamptz
+
+  @@index([projectId, runCreatedAt])
+  @@index([cardId])
   @@schema("dev_tracking")
 }
 

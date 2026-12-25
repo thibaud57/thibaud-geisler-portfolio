@@ -18,6 +18,12 @@ export const DEV_FINDING_GONE_TOAST = "Ce constat n'existe plus"
 
 export const DEV_AUDIT_LAUNCHED_TOAST = "Audit lancé"
 
+export const DEV_SPEC_SESSION_GONE_TOAST = "Cette session n'existe plus"
+
+export const DEV_SPEC_SESSION_LAUNCHED_TOAST = "Session lancée"
+export const DEV_SPEC_SESSION_LAUNCHED_DESCRIPTION =
+  "Telegram vous prévient si elle attend une réponse et quand elle se termine."
+
 export const DEV_AUDIT_UNDELETABLE_TOAST =
   "Un audit en cours ne se supprime pas : arrêtez-le d'abord."
 

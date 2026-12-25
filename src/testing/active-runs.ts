@@ -1,5 +1,10 @@
-import type { ActiveAuditRun, ActiveCardRun } from "@/lib/agent-jobs/active-runs"
-import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
+import type { ActiveAuditRun, ActiveCardRun, ActiveSessionRun } from "@/lib/agent-jobs/active-runs"
+import {
+  devAuditIdSchema,
+  devCardIdSchema,
+  devProjectIdSchema,
+  devSpecSessionIdSchema,
+} from "@/lib/ids"
 
 export const activeDevRun = (
   overrides: Partial<Omit<ActiveCardRun, "kind" | "card">> = {},
@@ -35,6 +40,24 @@ export const activeAuditRun = (
     id: devAuditIdSchema.parse("audit-1"),
     kind,
     projectId: devProjectIdSchema.parse(projectId),
+    projectName: "Agent de veille",
+  },
+  progress: null,
+  ...overrides,
+})
+
+export const activeSessionRun = (
+  overrides: Partial<Omit<ActiveSessionRun, "kind" | "type" | "session">> = {},
+): ActiveSessionRun => ({
+  kind: "dev",
+  type: "SPEC_SESSION",
+  runId: "run-session",
+  status: "running",
+  createdAt: new Date("2026-12-04T11:00:00.000Z"),
+  session: {
+    id: devSpecSessionIdSchema.parse("session-1"),
+    type: "DECOUPAGE",
+    title: "Alertes",
     projectName: "Agent de veille",
   },
   progress: null,

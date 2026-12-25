@@ -23,6 +23,7 @@ import {
   seedDevCardRun,
   seedDevProject,
   seedDevPullRequest,
+  seedDevSpecSession,
   seedPublicProjects,
 } from "@/testing/prisma"
 
@@ -382,6 +383,21 @@ describe("dev-card", () => {
     )
 
     expect(textOf(refused)).toContain("This project has 1 card")
+    expect(await prisma.devProject.count()).toBe(1)
+  })
+
+  it("refuses to delete a project that has spec sessions, with their count", async () => {
+    const projectId = await seedDevProject()
+    await seedDevSpecSession({ projectId })
+
+    const refused = await call(
+      "dev_delete",
+      deleteArgs("dev-project", projectId, "Agent de veille"),
+    )
+
+    expect(textOf(refused)).toContain(
+      "This project has 1 spec session, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead.",
+    )
     expect(await prisma.devProject.count()).toBe(1)
   })
 

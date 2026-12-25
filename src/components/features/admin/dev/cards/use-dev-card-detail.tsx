@@ -8,13 +8,17 @@ import {
 } from "@/components/features/admin/dev/cards/dev-card-thread"
 import { DevCardFormDialog } from "@/components/features/admin/dev/cards/DevCardFormDialog"
 import { useDevCardRun } from "@/components/features/admin/dev/cards/use-dev-card-run"
+import {
+  specSessionRunRefOf,
+  specSessionThreadOf,
+} from "@/components/features/admin/dev/specs/spec-session-thread"
 import { useEditableRowDetail } from "@/components/features/admin/detail/use-editable-row-detail"
-import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import type { DevCardRow } from "@/server/queries/dev-cards"
+import type { DevProjectOption } from "@/server/queries/dev-projects"
 
 interface Options {
   cards: readonly DevCardRow[]
-  projectOptions: readonly SingleSelectOption[]
+  projectOptions: readonly DevProjectOption[]
   inUrl?: boolean
 }
 
@@ -25,7 +29,7 @@ interface DevCardDetail {
 }
 
 export function useDevCardDetail({ cards, projectOptions, inUrl }: Options): DevCardDetail {
-  const { actionsOf, renderDialogs } = useDevCardRun()
+  const { actionsOf, renderDialogs } = useDevCardRun(projectOptions)
   const { open: openThread } = useDevRunThread()
 
   const build = useCallback(
@@ -41,6 +45,14 @@ export function useDevCardDetail({ cards, projectOptions, inUrl }: Options): Dev
           // Le fil flotte sous les modales : la fiche se ferme d'abord, comme pour un job.
           closeThen(() => {
             openThread(devCardThreadOf(devCardRunRefOf(card, run)))
+          })
+        },
+        onOpenSessionThread: () => {
+          const { session, project } = card
+          if (!session) return
+          closeThen(() => {
+            const ref = specSessionRunRefOf({ ...session, project })
+            openThread(specSessionThreadOf(ref))
           })
         },
         actions: actionsOf(card),

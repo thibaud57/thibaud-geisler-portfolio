@@ -32,6 +32,12 @@ describe("adminPageTitleOf", () => {
     },
   )
 
+  it("titles the spec sessions page Specs & docs", () => {
+    const title = adminPageTitleOf("/admin/dev/specs")
+
+    expect(title).toBe("Specs & docs")
+  })
+
   it.each(["/admin/dev/kanban", "/admin/dev/kanban/board"])(
     "titles both Kanban views Kanban (%s)",
     (pathname) => {

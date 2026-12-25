@@ -1,10 +1,20 @@
 import * as z from "zod"
 
 import { zRunStatus } from "@/generated/agent-os/zod.gen"
-import { CrmJob, DevPullRequestState, DevRunType } from "@/generated/prisma/browser"
+import {
+  CrmJob,
+  DevPullRequestState,
+  DevRunType,
+  DevSpecSessionType,
+} from "@/generated/prisma/browser"
 import type { ActiveRun } from "@/lib/agent-jobs/active-runs"
 import { DEV_AUDIT_KINDS } from "@/lib/dev/audits"
-import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
+import {
+  devAuditIdSchema,
+  devCardIdSchema,
+  devProjectIdSchema,
+  devSpecSessionIdSchema,
+} from "@/lib/ids"
 
 export const ACTIVE_RUNS_PATH = "/admin/api/runs/active"
 
@@ -42,6 +52,16 @@ const devRunSchema = z.discriminatedUnion("type", [
       id: devAuditIdSchema,
       kind: z.enum(DEV_AUDIT_KINDS),
       projectId: devProjectIdSchema,
+      projectName: z.string(),
+    }),
+  }),
+  z.object({
+    ...devRunFields,
+    type: z.literal("SPEC_SESSION"),
+    session: z.object({
+      id: devSpecSessionIdSchema,
+      type: z.enum(DevSpecSessionType),
+      title: z.string(),
       projectName: z.string(),
     }),
   }),

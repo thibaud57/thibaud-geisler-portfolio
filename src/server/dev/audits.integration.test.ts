@@ -7,7 +7,7 @@ import { logger } from "@/lib/logger"
 import { createRun } from "@/server/agent-os/client"
 import { BlockedAddressError, guardedLookup } from "@/server/company-logo/safe-fetch"
 import { lockRow } from "@/server/record-version"
-import { installFakeAgentOs } from "@/testing/agent-os"
+import { fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
 import { AT, RUN_1, RUN_2, runOut } from "@/testing/agent-os-fixtures"
 import {
   holdWrite,
@@ -51,6 +51,7 @@ vi.mock("@/server/company-logo/safe-fetch", async (importOriginal) => {
 })
 
 const fake = installFakeAgentOs(config)
+const { replyCreated, replyPage, replyRun, posts } = fakeRunRoutes(fake)
 
 const REPO = "acme/agent-veille"
 const SITE = "https://veille.example.com"
@@ -72,18 +73,6 @@ const auditRun = (overrides: Partial<RunOut> = {}): RunOut =>
     status: "running",
     ...overrides,
   })
-
-const replyPage = (...items: RunOut[]) => {
-  fake.reply("GET", "/runs", { status: 200, body: { items, next_before: null } })
-}
-
-const replyRun = (run: RunOut) => {
-  fake.reply("GET", `/runs/${run.id}`, { status: 200, body: run })
-}
-
-const replyCreated = (run: RunOut) => {
-  fake.reply("POST", "/runs", { status: 201, body: run })
-}
 
 const finding = (overrides: Partial<FindingOut> = {}): FindingOut => ({
   id: crypto.randomUUID(),
@@ -107,8 +96,6 @@ const threeFindings = [
 const replyFindings = (runId: string, findings: readonly FindingOut[] = threeFindings) => {
   fake.reply("GET", `/runs/${runId}/findings`, { status: 200, body: findings })
 }
-
-const posts = () => fake.requests.filter(({ method }) => method === "POST")
 
 const seedAudit = (data: Partial<Parameters<typeof seedDevAudit>[0]> = {}) =>
   seedDevAudit({ projectId, runId: RUN_1, ...data })

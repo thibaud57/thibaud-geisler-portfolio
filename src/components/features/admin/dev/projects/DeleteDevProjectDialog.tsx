@@ -17,6 +17,7 @@ export function DeleteDevProjectDialog({
       denials={{
         has_cards: "Ce projet a des cartes : archivez-le.",
         has_audits: "Ce projet a des audits : archivez-le.",
+        has_sessions: "Ce projet a des sessions : archivez-le.",
       }}
       onDelete={() => deleteDevProjectAction(project.id)}
     />

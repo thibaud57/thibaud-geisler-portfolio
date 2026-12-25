@@ -1,12 +1,13 @@
 import type { RunStatus } from "@/generated/agent-os"
-import type { CrmJob, DevRunType } from "@/generated/prisma/client"
+import type { CrmJob, DevRunType, DevSpecSessionType } from "@/generated/prisma/client"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
 import { auditTargetKeyOf, type DevAuditKind } from "@/lib/dev/audits"
 import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import type { RunProgress } from "@/lib/dev/run-progress"
-import type { DevAuditId, DevCardId, DevProjectId } from "@/lib/ids"
+import { sessionTargetKeyOf, type SessionTarget } from "@/lib/dev/spec-sessions"
+import type { DevAuditId, DevCardId, DevProjectId, DevSpecSessionId } from "@/lib/ids"
 
 export type RunTargetRef =
   | { kind: "company"; id: string }
@@ -52,9 +53,14 @@ export interface ActiveAuditRun extends ActiveDevRunFields {
   audit: { id: DevAuditId; kind: DevAuditKind; projectId: DevProjectId; projectName: string }
 }
 
-export type ActiveDevRun = ActiveCardRun | ActiveAuditRun
+export interface ActiveSessionRun extends ActiveDevRunFields {
+  type: "SPEC_SESSION"
+  session: { id: DevSpecSessionId; type: DevSpecSessionType; title: string; projectName: string }
+}
 
-/** Une ligne du panneau des runs : le job d'une fiche, le run d'une carte ou un audit. */
+export type ActiveDevRun = ActiveCardRun | ActiveAuditRun | ActiveSessionRun
+
+/** Une ligne du panneau des runs : le job d'une fiche, le run d'une carte, un audit ou une session de specs. */
 export type ActiveRun = ({ kind: "job" } & ActiveJobRun) | ActiveDevRun
 
 function panelRank(status: RunStatus): number {
@@ -143,18 +149,37 @@ export function latestPerJobTarget<
   return latestPerKey(rows, ({ job, target }) => keyOf(job, target))
 }
 
-// Un échec ne reste que si son audit est le dernier de son projet et de son type. Un audit actif reste toujours :
-// lancé hors de l'admin, il peut en doubler un autre.
-export function panelAuditRuns(runs: readonly ActiveAuditRun[]): ActiveAuditRun[] {
-  const latest = new Set(
-    latestPerKey(runs, ({ audit }) => auditTargetKeyOf(audit.projectId, audit.kind)),
-  )
-  return runs.filter(
-    (run) => run.status !== "done" && (isActiveRunStatus(run.status) || latest.has(run)),
+// Un échec ne reste que si son run est le dernier de sa cible. Un run actif reste toujours : lancé hors de l'admin,
+// il peut en doubler un autre.
+function latestOrActive<T extends { status: RunStatus; createdAt: Date }>(
+  rows: readonly T[],
+  keyOfRow: (row: T) => string,
+): T[] {
+  const latest = new Set(latestPerKey(rows, keyOfRow))
+  return rows.filter(
+    (row) => row.status !== "done" && (isActiveRunStatus(row.status) || latest.has(row)),
   )
 }
 
-// Un run de carte se reprend, un audit se relance : un run de dev a toujours son action
+// La cible d'un audit : son projet et son type.
+export function panelAuditRuns(runs: readonly ActiveAuditRun[]): ActiveAuditRun[] {
+  return latestOrActive(runs, ({ audit }) => auditTargetKeyOf(audit.projectId, audit.kind))
+}
+
+export interface PanelSession extends SessionTarget {
+  readonly status: RunStatus
+  readonly createdAt: Date
+  readonly abandonedAt: Date | null
+}
+
+// Une session soldée ne repart plus, mais remplace encore les échecs qui la précèdent.
+export function panelSessions<T extends PanelSession>(sessions: readonly T[]): T[] {
+  return latestOrActive(sessions, sessionTargetKeyOf).filter(
+    ({ abandonedAt }) => abandonedAt === null,
+  )
+}
+
+// Carte et session se reprennent, un audit se relance : un run de dev a toujours son action
 const isRelaunchable = (run: ActiveRun): boolean => run.kind === "dev" || relaunchOf(run) !== null
 
 export function panelRuns(runs: readonly ActiveRun[]): {
@@ -180,7 +205,8 @@ export const signatureOf = (runs: readonly ActiveRun[]): string =>
   runs
     .map((run) => {
       const progress = run.kind === "dev" ? run.progress : null
-      const pullRequest = run.kind === "dev" && run.type !== "AUDIT" ? run.card.pullRequest : null
+      // Seul le run d'une carte porte une pull request.
+      const pullRequest = "card" in run ? run.card.pullRequest : null
       return [
         run.runId,
         run.status,

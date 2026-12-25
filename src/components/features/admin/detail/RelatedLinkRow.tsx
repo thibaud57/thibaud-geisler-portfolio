@@ -3,7 +3,9 @@
 import Link from "next/link"
 
 import type { LinkMarker, RelatedLink } from "@/lib/admin/related-links"
+import { InlineRecordButton } from "@/components/features/admin/display/record-links"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
+import { RECORD_LINK_CLASS } from "@/lib/typography"
 import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
 
@@ -30,20 +32,18 @@ export function RelatedLinkRow({ link }: Props) {
                   }
                 : undefined
             }
-            className="underline-offset-4 hover:underline"
+            className={RECORD_LINK_CLASS}
           >
             {link.label}
           </Link>
         ) : onClick ? (
-          <button type="button" onClick={onClick} className="underline-offset-4 hover:underline">
-            {link.label}
-          </button>
+          <InlineRecordButton onClick={onClick}>{link.label}</InlineRecordButton>
         ) : externalHref ? (
           <a
             href={externalHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline-offset-4 hover:underline"
+            className={RECORD_LINK_CLASS}
           >
             {link.label}
           </a>

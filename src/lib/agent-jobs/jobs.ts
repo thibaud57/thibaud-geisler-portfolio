@@ -106,7 +106,8 @@ export const joinParts = (...parts: readonly (string | null)[]): string =>
 /** Libellé suivi de sa cible (« Enrichissement · Acme »), le libellé seul quand la cible est absente ou vide. */
 export const withTarget = (label: string, target: string | null): string => joinParts(label, target)
 
-const LAUNCHED_DESCRIPTION = "Telegram te prévient s'il attend une réponse et quand il se termine."
+const LAUNCHED_DESCRIPTION =
+  "Telegram vous prévient s'il attend une réponse et quand il se termine."
 
 export const launchedToastDescription = (target: string | null): string =>
   joinParts(target, LAUNCHED_DESCRIPTION)

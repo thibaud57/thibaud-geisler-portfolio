@@ -14,6 +14,7 @@ import {
 import { MISSION_DAILY_JOBS } from "@/lib/agent-jobs/jobs"
 import { isMondayIso } from "@/lib/missions/cra-weeks"
 import { isSingleLine } from "@/lib/schemas/fields"
+import { codePointLength } from "@/lib/text"
 
 export const FOLLOW_UP_MAX_LENGTH = 1500
 
@@ -78,7 +79,7 @@ const jobTextSchema = z
   .min(1, "Indiquez l'entreprise")
   .refine(isSingleLine, { error: "Sur une seule ligne" })
   .refine((text) => !text.includes('"'), { error: "Sans guillemet double" })
-  .refine((text) => Array.from(text).length <= JOB_TEXT_MAX_LENGTH, {
+  .refine((text) => codePointLength(text) <= JOB_TEXT_MAX_LENGTH, {
     error: `${String(JOB_TEXT_MAX_LENGTH)} caractères au plus`,
   })
 
@@ -104,12 +105,15 @@ export const candidateIdsSchema = z
   .transform((ids) => [...new Set(ids)])
   .pipe(z.array(sourcingCandidateIdSchema))
 
-const attachmentIdsSchema = z
+export const attachmentIdsSchema = z
   .array(z.uuid())
   .max(ATTACHMENT_LIMITS.maxCount)
   // agent-os attend des pièces distinctes, sa copie du contrat ne le dit pas (`uniqueItems` absent)
   .refine((ids) => new Set(ids).size === ids.length)
   .default([])
+
+// 255 : plafond d'un nom de fichier sur les systèmes courants.
+export const attachmentNameSchema = z.string().min(1).max(255)
 
 export const answerSchema = z
   .object({
@@ -142,7 +146,7 @@ export const followUpMessageSchema = z
   .string()
   .trim()
   .min(1, FOLLOW_UP_EMPTY_MESSAGE)
-  .refine((message) => Array.from(message).length <= FOLLOW_UP_MAX_LENGTH, {
+  .refine((message) => codePointLength(message) <= FOLLOW_UP_MAX_LENGTH, {
     error: FOLLOW_UP_TOO_LONG_MESSAGE,
   })
   .refine((message) => !/\p{Cc}/u.test(message.replaceAll("\n", "")), {

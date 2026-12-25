@@ -59,7 +59,7 @@ describe("POST /admin/api/attachments", () => {
   })
 
   it.each([
-    ["attachment_too_large", 413, `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`],
+    ["attachment_too_large", 413, `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo`],
     ["attachment_type_refused", 415, "Format non pris en charge"],
   ] as const)("renders a %s refusal with its reason", async (reason, status, message) => {
     vi.mocked(uploadAttachment).mockResolvedValueOnce(rejected(reason, status))
@@ -88,7 +88,7 @@ describe("POST /admin/api/attachments", () => {
     expect(response.status).toBe(413)
     expect(await response.json()).toEqual({
       ok: false,
-      reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`,
+      reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo`,
     })
     expect(uploadAttachment).not.toHaveBeenCalled()
   })

@@ -1,4 +1,7 @@
+import type { ReactNode } from "react"
+
 import { RunProgressList } from "@/components/features/admin/agents/RunProgressList"
+import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
 import { ThreadBadge } from "@/components/features/admin/agents/ThreadBadge"
 import {
   headerBadge,
@@ -10,6 +13,7 @@ import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge, labelBadge } from "@/components/features/admin/display/badges"
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
+import { InlineRecordButton } from "@/components/features/admin/display/record-links"
 import { standaloneFailureText } from "@/lib/agent-jobs/run-display"
 import { formatShortDateTime } from "@/lib/date-time"
 import { runStatusOf } from "@/lib/dev/card-runs"
@@ -26,6 +30,7 @@ import {
 import { githubFileUrl } from "@/lib/dev/dev-projects"
 import { pullRequestLabel } from "@/lib/dev/pull-requests"
 import { DEV_CARD_NO_REPO_MESSAGE } from "@/lib/dev/run-refusals"
+import { SPEC_SESSION_FIELD_LABELS } from "@/lib/dev/spec-sessions"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
 import { WORKSTREAM_PRIORITY_ICONS, WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
@@ -74,19 +79,27 @@ function linkRows({
   ]
 }
 
+// Un badge d'état et ce qui le précise, sur une ligne.
+function statusLine(badge: ReactNode, detail: ReactNode) {
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {badge}
+      {detail}
+    </span>
+  )
+}
+
 function runValue(
   { status, failureReason, quotaResetsAt }: NonNullable<DevCardRow["run"]>,
   onOpenThread: () => void,
 ) {
   const badge = <ThreadBadge thread="du run" status={runStatusOf(status)} onOpen={onOpenThread} />
   if (status !== "FAILED") return badge
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      {badge}
-      <span className="text-muted-foreground">
-        {standaloneFailureText(failureReason, quotaResetsAt)}
-      </span>
-    </span>
+  return statusLine(
+    badge,
+    <span className="text-muted-foreground">
+      {standaloneFailureText(failureReason, quotaResetsAt)}
+    </span>,
   )
 }
 
@@ -94,6 +107,20 @@ function runValue(
 function runRow({ run, launch }: DevCardRow, onOpenThread: () => void): DetailRow {
   const without = launch.kind === "blocked" ? DEV_CARD_NO_REPO_MESSAGE : null
   return { label: LABELS.run, value: run ? runValue(run, onOpenThread) : without }
+}
+
+// La spec rapide en cours de la carte, à part de son run. Sans page de session, son titre ouvre son fil.
+function sessionRows({ session }: DevCardRow, onOpenThread: () => void): DetailRow[] {
+  if (session === null) return []
+  return [
+    {
+      label: SPEC_SESSION_FIELD_LABELS.session,
+      value: statusLine(
+        <RunStatusBadge status={runStatusOf(session.status)} />,
+        <InlineRecordButton onClick={onOpenThread}>{session.title}</InlineRecordButton>,
+      ),
+    },
+  ]
 }
 
 function progressSections({ tasks }: DevCardRow): DetailSection[] {
@@ -110,12 +137,13 @@ function progressSections({ tasks }: DevCardRow): DetailSection[] {
 interface Handlers {
   onEdit: () => void
   onOpenThread: () => void
+  onOpenSessionThread: () => void
   actions: readonly FooterAction[]
 }
 
 export function buildDevCardDetail(
   card: DevCardRow,
-  { onEdit, onOpenThread, actions }: Handlers,
+  { onEdit, onOpenThread, onOpenSessionThread, actions }: Handlers,
 ): DetailContent {
   const links = linkRows(card)
   const linkSection: DetailSection[] = links.length > 0 ? [{ title: "Liens", rows: links }] : []
@@ -131,6 +159,7 @@ export function buildDevCardDetail(
       {
         rows: [
           runRow(card, onOpenThread),
+          ...sessionRows(card, onOpenSessionThread),
           {
             label: LABELS.priority,
             value: enumBadge(card.priority, WORKSTREAM_PRIORITY_LABELS, WORKSTREAM_PRIORITY_ICONS),

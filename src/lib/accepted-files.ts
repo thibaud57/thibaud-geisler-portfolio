@@ -20,5 +20,12 @@ export function acceptedFormatsLabel(extensions: readonly Extension[]): string {
   return new Intl.ListFormat("fr", { type: "disjunction" }).format(labels)
 }
 
-export const acceptedFilesHint = (extensions: readonly Extension[], maxBytes: number): string =>
-  `${acceptedFormatsLabel(extensions)} · ${maxSizeMb(maxBytes)} Mo maximum`
+// `maxCount` : une zone qui prend plusieurs fichiers dit aussi combien.
+export function acceptedFilesHint(
+  extensions: readonly Extension[],
+  maxBytes: number,
+  maxCount?: number,
+): string {
+  const count = maxCount === undefined ? "" : `${maxCount} fichiers au plus, `
+  return `${acceptedFormatsLabel(extensions)} · ${count}${maxSizeMb(maxBytes)} Mo maximum`
+}

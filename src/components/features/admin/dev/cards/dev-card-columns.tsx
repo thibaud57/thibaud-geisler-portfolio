@@ -3,6 +3,7 @@ import { Columns3 } from "lucide-react"
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { DeleteDevCardDialog } from "@/components/features/admin/dev/cards/DeleteDevCardDialog"
 import { DEV_CARD_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/cards/dev-card-table-widths"
+import { runStatusFacet } from "@/components/features/admin/dev/run-status-facet"
 import { enumBadge } from "@/components/features/admin/display/badges"
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import type { Column } from "@/components/features/admin/table/DataTable"
@@ -15,9 +16,7 @@ import {
   truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { DevRunStatus } from "@/generated/prisma/browser"
 import type { Facet } from "@/lib/admin/facets"
-import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { DEV_RUN_TYPE_LABELS, runStatusOf } from "@/lib/dev/card-runs"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
@@ -157,10 +156,8 @@ export const DEV_CARD_STATUS_FACET: Facet<DevCardRow, "status"> = enumFacet(
   (card: DevCardRow) => card.status,
 )
 
-export const DEV_CARD_RUN_FACET: Facet<DevCardRow, "run"> = enumFacet(
+export const DEV_CARD_RUN_FACET: Facet<DevCardRow, "run"> = runStatusFacet(
   "run",
   LABELS.run,
-  Object.values(DevRunStatus).map(runStatusOf),
-  RUN_STATUS_LABELS,
   devCardRunStatus,
 )

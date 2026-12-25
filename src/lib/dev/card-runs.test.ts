@@ -20,6 +20,8 @@ const card = (overrides: Partial<LaunchableCard> = {}): LaunchableCard => ({
   sentryIssue: null,
   title: "Alerte envoyée deux fois",
   repo: "acme/agent-veille",
+  projectStatus: "ACTIF",
+  session: null,
   ...overrides,
 })
 
@@ -40,6 +42,7 @@ const CORRECTION: CardLaunch = {
 }
 const FINALIZE: CardLaunch = { kind: "finalize", featureSlug: "alertes" }
 const NONE: CardLaunch = { kind: "none" }
+const WRITE_SPEC: CardLaunch = { kind: "write_spec" }
 const BLOCKED: CardLaunch = { kind: "blocked", reason: "no_repo" }
 
 const run = (status: DevRunStatus, abandoned = false): RunState => ({ status, abandoned })
@@ -102,9 +105,32 @@ describe("cardLaunchOf", () => {
   it.each([
     ["a done sub-project", subprojectCard("FAIT")],
     ["a done Sentry issue", sentryCard("FAIT")],
-    ["a card without reference", card()],
     ["a card in review without reference", card({ status: "EN_REVUE" })],
-  ])("offers no launch on a done card, nor on a card without reference: %s", (_case, input) => {
+  ])(
+    "offers no launch on a done card, nor on one in review without reference: %s",
+    (_case, input) => {
+      const result = cardLaunchOf(input, featureOf(input.status))
+
+      expect(result).toEqual(NONE)
+    },
+  )
+
+  it("offers to write the spec of a card without reference", () => {
+    const result = cardLaunchOf(card(), [])
+
+    expect(result).toEqual(WRITE_SPEC)
+  })
+
+  it("offers no spec to write on a card of an archived project", () => {
+    const result = cardLaunchOf(card({ projectStatus: "ARCHIVE" }), [])
+
+    expect(result).toEqual(NONE)
+  })
+
+  it.each([
+    ["a card without reference", card({ session: { runId: "run-1" } })],
+    ["a sub-project", card({ subproject: "alertes/01-schema", session: { runId: "run-1" } })],
+  ])("offers nothing while its session runs: %s", (_case, input) => {
     const result = cardLaunchOf(input, featureOf(input.status))
 
     expect(result).toEqual(NONE)
@@ -148,6 +174,7 @@ describe("cardRunActions", () => {
     ["a done run with nothing left", run("DONE"), NONE, []],
     ["a card never run", null, CORRECTION, ["launch"]],
     ["a card with nothing to run", null, NONE, []],
+    ["a card whose spec is to write", null, WRITE_SPEC, ["write_spec"]],
     ["a project without repository", null, BLOCKED, []],
   ])("offers the actions of %s", (_case, lastRun, launch, actions) => {
     const result = cardRunActions(lastRun, launch)

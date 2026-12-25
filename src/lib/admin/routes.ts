@@ -35,6 +35,7 @@ export const ADMIN_DEV_CARDS_PATH = "/admin/dev/kanban"
 export const ADMIN_DEV_BOARD_PATH = "/admin/dev/kanban/board"
 export const ADMIN_DEV_AUDITS_PATH = "/admin/dev/audits"
 export const ADMIN_DEV_FINDINGS_PATH = `${ADMIN_DEV_AUDITS_PATH}/constats`
+export const ADMIN_DEV_SPECS_PATH = "/admin/dev/specs"
 export const ADMIN_BILLING_PATH = "/admin/facturation"
 export const ADMIN_ACCOUNTING_RATES_PATH = `${ADMIN_BILLING_PATH}/taux`
 export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
@@ -85,3 +86,6 @@ export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_P
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>
   `/admin/api/activity-reports/${id}/pdf`
+
+export const devProjectFeaturesPath = (id: DevProjectId): string =>
+  `/admin/api/dev/projects/${id}/features`

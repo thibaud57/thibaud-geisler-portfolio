@@ -12,13 +12,13 @@ import {
 } from "@/components/features/admin/dev/cards/dev-card-columns"
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
 import { projectFacet } from "@/components/features/admin/dev/project-grouping"
-import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { DataTable } from "@/components/features/admin/table/DataTable"
 import type { DevCardRow } from "@/server/queries/dev-cards"
+import type { DevProjectOption } from "@/server/queries/dev-projects"
 
 interface Props {
   cards: readonly DevCardRow[]
-  projectOptions: readonly SingleSelectOption[]
+  projectOptions: readonly DevProjectOption[]
 }
 
 export function DevCardsTable({ cards, projectOptions }: Props) {

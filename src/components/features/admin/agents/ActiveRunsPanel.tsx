@@ -3,6 +3,7 @@
 import { RotateCcw } from "lucide-react"
 
 import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
+import type { OpenDevRun } from "@/components/features/admin/agents/DevRunThread"
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
@@ -10,12 +11,15 @@ import { auditThreadOf } from "@/components/features/admin/dev/audits/audit-thre
 import { useRelaunchAudit } from "@/components/features/admin/dev/audits/use-relaunch-audit"
 import { devCardThreadOf } from "@/components/features/admin/dev/cards/dev-card-thread"
 import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
+import { specSessionThreadOf } from "@/components/features/admin/dev/specs/spec-session-thread"
+import { useRetrySpecSession } from "@/components/features/admin/dev/specs/use-retry-spec-session"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Button } from "@/components/ui/button"
 import {
   panelRuns,
   relaunchOf,
+  type ActiveDevRun,
   type ActiveJobRun,
   type ActiveRun,
   type Relaunch,
@@ -27,6 +31,7 @@ import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { AUDIT_RUN_LABEL, auditNameOf } from "@/lib/dev/audits"
 import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
 import { devCardRef } from "@/lib/dev/dev-cards"
+import { SPEC_SESSION_TYPE_LABELS } from "@/lib/dev/spec-sessions"
 import {
   launchCompanyJob,
   launchLeadJob,
@@ -61,10 +66,20 @@ function rowTextsOf(run: ActiveRun): { label: string; detail: string | null } {
     const { kind, projectName } = run.audit
     return { label: AUDIT_RUN_LABEL, detail: auditNameOf(kind, projectName) }
   }
+  if (run.type === "SPEC_SESSION") {
+    const { type, title, projectName } = run.session
+    return { label: SPEC_SESSION_TYPE_LABELS[type], detail: joinParts(title, projectName) }
+  }
   return {
     label: DEV_RUN_TYPE_LABELS[run.type],
     detail: joinParts(devCardRef(run.card.number), run.card.projectName),
   }
+}
+
+function devThreadOf(run: ActiveDevRun): OpenDevRun {
+  if (run.type === "AUDIT") return auditThreadOf(run)
+  if (run.type === "SPEC_SESSION") return specSessionThreadOf(run)
+  return devCardThreadOf(run)
 }
 
 function RunRow({
@@ -129,18 +144,25 @@ export function ActiveRunsPanel({
   const launchJob = useLaunchJob(launchKeys)
   const retryDevRun = useRetryDevCardRun()
   const relaunchAudit = useRelaunchAudit(launchKeys)
+  const retrySession = useRetrySpecSession()
   const { active, failed } = panelRuns(runs)
 
   const openThread = (run: ActiveRun) => {
     onClose()
     if (run.kind === "job") openJobThread(run, run)
-    else openDevRunThread(run.type === "AUDIT" ? auditThreadOf(run) : devCardThreadOf(run))
+    else openDevRunThread(devThreadOf(run))
+  }
+
+  const relaunchDevRun = (run: ActiveDevRun) => {
+    if (run.type === "AUDIT") return relaunchAudit(run)
+    if (run.type === "SPEC_SESSION") return retrySession(run.session)
+    return retryDevRun(run.card)
   }
 
   const relaunch = (run: ActiveRun) => {
     if (run.kind === "dev") {
       onClose()
-      void (run.type === "AUDIT" ? relaunchAudit(run) : retryDevRun(run.card))
+      void relaunchDevRun(run)
       return
     }
     const target = relaunchOf(run)

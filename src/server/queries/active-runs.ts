@@ -2,20 +2,30 @@ import "server-only"
 
 import {
   panelAuditRuns,
+  panelSessions,
   type ActiveAuditRun,
   type ActiveCardRun,
   type ActiveRun,
+  type ActiveSessionRun,
 } from "@/lib/agent-jobs/active-runs"
 import { auditKindOf } from "@/lib/dev/audits"
 import { runStatusOf } from "@/lib/dev/card-runs"
 import { progressOf } from "@/lib/dev/run-progress"
-import { devAuditIdSchema, devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
+import { sessionTitleOf } from "@/lib/dev/spec-sessions"
+import {
+  devAuditIdSchema,
+  devCardIdSchema,
+  devProjectIdSchema,
+  devSpecSessionIdSchema,
+} from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { AGENT_OS_TIMEOUT_MS } from "@/server/agent-os/client"
-import { syncDevRuns, UNSETTLED_DEV_RUN, type DevRunsReading } from "@/server/dev/dev-runs"
+import { syncDevRuns, type DevRunsReading } from "@/server/dev/dev-runs"
+import { UNSETTLED_DEV_RUN } from "@/server/dev/run-state"
 import { fail, ok, type DomainResult } from "@/server/result"
 
 import { devPullRequestSelect, LATEST_DEV_RUN } from "./dev-cards"
+import { devSessionTitleSelect } from "./dev-spec-sessions"
 import { findActiveJobRuns } from "./job-runs"
 
 const panelProgressOf = (tasks: DevRunsReading["tasks"], runId: string) => {
@@ -96,6 +106,41 @@ async function findPanelAuditRuns(tasks: DevRunsReading["tasks"]): Promise<Activ
   )
 }
 
+async function findPanelSessionRuns(tasks: DevRunsReading["tasks"]): Promise<ActiveSessionRun[]> {
+  // Les sessions terminées et soldées sont lues aussi : la plus récente d'une cible écarte les échecs précédents
+  const rows = await prisma.devSpecSession.findMany({
+    where: { project: { specSessions: { some: UNSETTLED_DEV_RUN } } },
+    select: {
+      id: true,
+      runId: true,
+      projectId: true,
+      status: true,
+      runCreatedAt: true,
+      abandonedAt: true,
+      project: { select: { name: true } },
+      ...devSessionTitleSelect,
+    },
+  })
+  const sessions = panelSessions(
+    rows.map((row) => ({ ...row, status: runStatusOf(row.status), createdAt: row.runCreatedAt })),
+  )
+
+  return sessions.map((session) => ({
+    kind: "dev",
+    type: "SPEC_SESSION",
+    runId: session.runId,
+    status: session.status,
+    createdAt: session.createdAt,
+    session: {
+      id: devSpecSessionIdSchema.parse(session.id),
+      type: session.type,
+      title: sessionTitleOf(session),
+      projectName: session.project.name,
+    },
+    progress: panelProgressOf(tasks, session.runId),
+  }))
+}
+
 /**
  * Jobs et runs de dev du panneau, les runs de dev recopiés au passage. `agent_os_unavailable` dès que l'état
  * d'un run suivi manque, d'un côté comme de l'autre : le panneau garde alors son dernier état entier.
@@ -108,11 +153,13 @@ export async function findActiveRuns(
     // Aucun écran n'attend cette lecture : elle prend le délai d'un appel ordinaire, comme celle des jobs
     syncDevRuns(AGENT_OS_TIMEOUT_MS),
   ])
-  const [cardRuns, auditRuns] = await Promise.all([
-    findPanelCardRuns(dev.tasks),
-    findPanelAuditRuns(dev.tasks),
-  ])
-  const devRuns = [...cardRuns, ...auditRuns]
+  const devRuns = (
+    await Promise.all([
+      findPanelCardRuns(dev.tasks),
+      findPanelAuditRuns(dev.tasks),
+      findPanelSessionRuns(dev.tasks),
+    ])
+  ).flat()
   // Sans run suivi, le panneau est vide avec ou sans agent-os : rien à signaler au navigateur
   if (!jobs.ok || (dev.stale && devRuns.length > 0)) return fail({ code: "agent_os_unavailable" })
 

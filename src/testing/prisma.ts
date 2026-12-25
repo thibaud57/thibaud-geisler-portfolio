@@ -20,6 +20,7 @@ import {
   devCardIdSchema,
   devFindingIdSchema,
   devProjectIdSchema,
+  devSpecSessionIdSchema,
   engagementNoteIdSchema,
   invoiceIdSchema,
   missionPhaseIdSchema,
@@ -484,6 +485,25 @@ export async function seedDevAudit(
 /** Un audit soldé : il ne passe `DONE` qu'une fois ses constats lus. */
 export const seedDoneDevAudit = (data: Parameters<typeof seedDevAudit>[0]) =>
   seedDevAudit({ status: "DONE", findingsReadAt: new Date("2027-01-04T09:12:00Z"), ...data })
+
+/** Un découpage dont le run court encore. */
+export async function seedDevSpecSession(
+  data: { projectId: string } & Partial<Prisma.DevSpecSessionUncheckedCreateInput>,
+) {
+  const row = await prisma.devSpecSession.create({
+    data: {
+      type: "DECOUPAGE",
+      feature: "Alertes",
+      newFeature: false,
+      runId: crypto.randomUUID(),
+      status: "RUNNING",
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+  return devSpecSessionIdSchema.parse(row.id)
+}
 
 export async function seedDevFinding(
   data: { auditId: string } & Partial<Prisma.DevFindingUncheckedCreateInput>,

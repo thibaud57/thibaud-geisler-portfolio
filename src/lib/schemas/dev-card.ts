@@ -12,14 +12,16 @@ export const DEV_CARD_TITLE_MAX_LENGTH = 200
 export const SENTRY_ISSUE_PATTERN = /^[A-Z0-9][A-Z0-9_-]*-[A-Z0-9]+$/
 export const SENTRY_ISSUE_MAX_LENGTH = 60
 
-const titleField = z
-  .string()
-  .overwrite(toSingleLine)
-  .min(1, "Le titre est requis")
-  .max(
-    DEV_CARD_TITLE_MAX_LENGTH,
-    `Le titre ne peut pas dépasser ${DEV_CARD_TITLE_MAX_LENGTH} caractères`,
-  )
+// Requis et borné : la spec rapide tient son titre de la même règle, sur son propre nettoyage.
+export const devCardTitleOf = (text: z.ZodString) =>
+  text
+    .min(1, "Le titre est requis")
+    .max(
+      DEV_CARD_TITLE_MAX_LENGTH,
+      `Le titre ne peut pas dépasser ${DEV_CARD_TITLE_MAX_LENGTH} caractères`,
+    )
+
+const titleField = devCardTitleOf(z.string().overwrite(toSingleLine))
 
 const subprojectField = optionalTextField.pipe(
   z

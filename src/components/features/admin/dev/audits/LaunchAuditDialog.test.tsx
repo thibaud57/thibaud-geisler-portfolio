@@ -23,12 +23,14 @@ const projectOptions = [
     value: devProjectIdSchema.parse("d1"),
     label: "Agent de veille",
     secondary: "acme/agent-veille",
+    hasRepo: true,
     hasSite: true,
   },
   {
     value: devProjectIdSchema.parse("d2"),
     label: "Tri des factures",
     secondary: "acme/tri-factures",
+    hasRepo: true,
     hasSite: false,
   },
 ]

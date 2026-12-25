@@ -22,3 +22,15 @@ export async function isRunStillActive(runId: string): Promise<AgentOsResult<boo
   if (!state.ok) return state
   return ok(state.value !== null && isActiveRunStatus(state.value.status))
 }
+
+/**
+ * Vrai dès qu'un des runs non soldés d'une cible tourne. L'état enregistré peut dater : chacun se relit avant de refuser
+ * un lancement.
+ */
+export async function isAnyRunStillActive(
+  pending: readonly { readonly runId: string }[],
+): Promise<AgentOsResult<boolean>> {
+  const states = await Promise.all(pending.map(({ runId }) => isRunStillActive(runId)))
+  if (states.some((state) => state.ok && state.value)) return ok(true)
+  return states.find((state) => !state.ok) ?? ok(false)
+}

@@ -57,6 +57,18 @@ export const agentOsRun = (overrides: Partial<AgentOsRun> = {}): AgentOsRun => (
   ...overrides,
 })
 
+export const specsRequest = {
+  type: "specs",
+  repo: "acme/agent-veille",
+  feature: "Alertes",
+  new_feature: false,
+  instructions: "Découper les alertes par canal.",
+} as const
+
+/** Le run d'une session de specs, un découpage en file sans autre précision. */
+export const sessionRun = (overrides: Partial<RunOut> = {}): RunOut =>
+  runOut({ id: RUN_1, worker: "dev", request: specsRequest, status: "queued", ...overrides })
+
 export const QUOTA_RESETS_AT = new Date("2026-11-30T14:00:00Z")
 
 export const rejected = (reason: ErrorCode, status: number) =>

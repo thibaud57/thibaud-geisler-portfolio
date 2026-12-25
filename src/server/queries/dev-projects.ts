@@ -91,6 +91,7 @@ export interface DevProjectOption {
   readonly value: DevProjectId
   readonly label: string
   readonly secondary?: string
+  readonly hasRepo: boolean
   readonly hasSite: boolean
 }
 
@@ -105,14 +106,15 @@ async function findOptions(where: Prisma.DevProjectWhereInput = {}): Promise<Dev
     value: devProjectIdSchema.parse(id),
     label: name,
     secondary: repo ?? undefined,
+    hasRepo: repo !== null,
     hasSite: siteUrl !== null,
   }))
 }
 
 export const findDevProjectOptions = (): Promise<DevProjectOption[]> => findOptions()
 
-/** Les projets qu'un audit peut viser : ceux qui ont un dépôt. */
-export const findAuditableProjectOptions = (): Promise<DevProjectOption[]> =>
+/** Les projets qui ont un dépôt : ceux qu'un audit ou une session de specs peut viser. */
+export const findRepoProjectOptions = (): Promise<DevProjectOption[]> =>
   findOptions({ repo: { not: null } })
 
 // Les liens de `id` sont gardés quel que soit leur type : sans option, le champ afficherait leur identifiant.

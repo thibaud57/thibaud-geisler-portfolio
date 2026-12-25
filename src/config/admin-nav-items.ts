@@ -7,6 +7,7 @@ import {
   ChartPie,
   Coins,
   Columns3,
+  FilePenLine,
   Folder,
   FolderKanban,
   Handshake,
@@ -36,6 +37,7 @@ import {
   ADMIN_DEV_CARDS_PATH,
   ADMIN_DEV_FINDINGS_PATH,
   ADMIN_DEV_PROJECTS_PATH,
+  ADMIN_DEV_SPECS_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
@@ -228,6 +230,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Dev",
     items: [
       { label: "Projets", icon: FolderKanban, href: ADMIN_DEV_PROJECTS_PATH, devProjects: true },
+      { label: "Specs & docs", icon: FilePenLine, href: ADMIN_DEV_SPECS_PATH },
       {
         label: "Kanban",
         icon: Columns3,

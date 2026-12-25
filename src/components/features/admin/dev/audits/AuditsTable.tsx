@@ -11,20 +11,15 @@ import { auditKindFacet } from "@/components/features/admin/dev/audits/audit-kin
 import { AUDIT_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/audits/audit-table-widths"
 import { DeleteAuditDialog } from "@/components/features/admin/dev/audits/DeleteAuditDialog"
 import { projectFacet, projectSections } from "@/components/features/admin/dev/project-grouping"
+import { runStatusFacet } from "@/components/features/admin/dev/run-status-facet"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { EmptyStateContent } from "@/components/features/admin/table/EmptyState"
-import {
-  actionsColumn,
-  enumFacet,
-  stackedLinesCell,
-} from "@/components/features/admin/table/table-cells"
+import { actionsColumn, stackedLinesCell } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { DevRunStatus } from "@/generated/prisma/browser"
 import { devAuditPagePath } from "@/lib/admin/routes"
 import { joinParts } from "@/lib/agent-jobs/jobs"
-import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import {
   AUDIT_FIELD_LABELS as LABELS,
@@ -47,12 +42,8 @@ const EMPTY: EmptyStateContent = {
 
 const KIND_FACET = auditKindFacet((audit: AuditRow) => audit.kind)
 
-const STATUS_FACET = enumFacet(
-  "status",
-  LABELS.status,
-  Object.values(DevRunStatus).map(runStatusOf),
-  RUN_STATUS_LABELS,
-  (audit: AuditRow) => runStatusOf(audit.status),
+const STATUS_FACET = runStatusFacet("status", LABELS.status, (audit: AuditRow) =>
+  runStatusOf(audit.status),
 )
 
 const nameOf = ({ kind, project }: AuditRow) => auditNameOf(kind, project.name)

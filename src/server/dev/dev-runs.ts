@@ -1,6 +1,5 @@
 import "server-only"
 
-import type { Prisma } from "@/generated/prisma/client"
 import { toListedTask } from "@/lib/agent-os/run-events"
 import { tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
 import { devCardIdSchema, type DevAuditId } from "@/lib/ids"
@@ -17,6 +16,7 @@ import {
   type DevAuditLists,
 } from "@/server/queries/dev-audits"
 import { findDevCards, type DevCardRow, type TasksByRun } from "@/server/queries/dev-cards"
+import { findDevSpecSessions, type DevSpecSessionList } from "@/server/queries/dev-spec-sessions"
 
 import { recordAuditRuns, settlePurgedAudits, UNSETTLED_DEV_AUDIT } from "./audits"
 import {
@@ -26,12 +26,8 @@ import {
   storedDevRunSelect,
   type StoredDevRun,
 } from "./card-runs"
-
-// Un run ni terminé ni abandonné peut encore repartir : il se relit.
-export const UNSETTLED_DEV_RUN = {
-  abandonedAt: null,
-  status: { not: "DONE" },
-} as const satisfies Prisma.DevCardRunWhereInput
+import { UNSETTLED_DEV_RUN } from "./run-state"
+import { recordSessionRuns, settlePurgedSessions } from "./spec-sessions"
 
 const PAGE_SIZE = 100
 // Un écran attend cette lecture : passé ce délai, il montre le dernier état connu.
@@ -94,7 +90,7 @@ async function recordRuns(
   }
 }
 
-/** Recopie les runs de cartes et d'audits : une page d'agent-os, puis un à un les runs suivis qu'elle ne porte plus. */
+/** Recopie les runs de cartes, d'audits et de sessions de specs : une page d'agent-os, puis un à un les runs suivis qu'elle ne porte plus. */
 export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsReading> {
   const signal = AbortSignal.timeout(timeoutMs)
   const page = await listRuns({ limit: PAGE_SIZE }, signal)
@@ -102,15 +98,16 @@ export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsR
 
   const listed = page.value.items
   const listedIds = new Set(listed.map(({ id }) => id))
-  const [stored, audits] = await Promise.all([
+  const [stored, audits, sessions] = await Promise.all([
     prisma.devCardRun.findMany({
       where: { OR: [{ runId: { in: [...listedIds] } }, UNSETTLED_DEV_RUN] },
       select: { ...storedDevRunSelect, cardId: true },
     }),
     prisma.devAudit.findMany({ where: UNSETTLED_DEV_AUDIT, select: { runId: true } }),
+    prisma.devSpecSession.findMany({ where: UNSETTLED_DEV_RUN, select: { runId: true } }),
   ])
   const reads = await Promise.all(
-    [...stored, ...audits]
+    [...stored, ...audits, ...sessions]
       .filter(({ runId }) => !listedIds.has(runId))
       .map(async ({ runId }) => ({ runId, result: await getRunIfKept(runId, signal) })),
   )
@@ -120,11 +117,13 @@ export async function syncDevRuns(timeoutMs = READ_TIMEOUT_MS): Promise<DevRunsR
   )
   await settlePurgedRuns(purged)
   await settlePurgedAudits(purged)
+  await settlePurgedSessions(purged)
   const runs = [
     ...listed,
     ...reads.flatMap(({ result }) => (result.ok && result.value !== null ? [result.value] : [])),
   ]
   await recordRuns(runs, new Map(stored.map((run) => [run.runId, run])))
+  await recordSessionRuns(runs)
   const unreadFindings = await recordAuditRuns(runs, signal)
   // Hors de `stale` : l'état des runs est connu, et un échec durable figerait tout le panneau des runs.
   if (unreadFindings.length > 0) {
@@ -149,6 +148,12 @@ export async function findSyncedDevCards(): Promise<DevCardRow[]> {
 export async function findSyncedDevAuditLists(): Promise<DevAuditLists> {
   const { tasks } = await syncDevRuns()
   return findDevAuditLists(tasks)
+}
+
+/** La liste des sessions de specs, leurs runs relus d'abord. */
+export async function findSyncedDevSpecSessions(): Promise<DevSpecSessionList> {
+  await syncDevRuns()
+  return findDevSpecSessions()
 }
 
 export interface SyncedDevAudit {

@@ -1,5 +1,10 @@
 import type { RunOut, RunStatus } from "@/generated/agent-os"
-import type { DevCardStatus, DevRunStatus, DevRunType } from "@/generated/prisma/client"
+import type {
+  DevCardStatus,
+  DevProjectStatus,
+  DevRunStatus,
+  DevRunType,
+} from "@/generated/prisma/client"
 import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus, isFailedRunStatus } from "@/lib/agent-os/run-events"
 import { devSlugOf } from "@/lib/dev/slug"
@@ -54,6 +59,8 @@ export type CardLaunch =
   | { readonly kind: "implementation"; readonly featureSlug: string; readonly subproject: string }
   | { readonly kind: "correction"; readonly slug: string; readonly sentryIssue: string }
   | { readonly kind: "finalize"; readonly featureSlug: string }
+  // Une session de specs, lancée par son formulaire et non par la carte.
+  | { readonly kind: "write_spec" }
   | { readonly kind: "blocked"; readonly reason: "no_repo" }
   | { readonly kind: "none" }
 
@@ -63,6 +70,9 @@ interface LaunchableCard {
   readonly sentryIssue: string | null
   readonly title: string
   readonly repo: string | null
+  readonly projectStatus: DevProjectStatus
+  /** La session de specs de la carte qui tourne. */
+  readonly session: { readonly runId: string } | null
 }
 
 const NOTHING_TO_LAUNCH: CardLaunch = { kind: "none" }
@@ -73,7 +83,7 @@ export function cardLaunchOf(
   featureCards: readonly { readonly status: DevCardStatus }[],
 ): CardLaunch {
   if (card.repo === null) return { kind: "blocked", reason: "no_repo" }
-  if (card.status === "FAIT") return NOTHING_TO_LAUNCH
+  if (card.status === "FAIT" || card.session !== null) return NOTHING_TO_LAUNCH
 
   const inReview = card.status === "EN_REVUE"
 
@@ -87,7 +97,11 @@ export function cardLaunchOf(
     return featureDone ? { kind: "finalize", featureSlug } : NOTHING_TO_LAUNCH
   }
 
-  if (card.sentryIssue === null || inReview) return NOTHING_TO_LAUNCH
+  if (inReview) return NOTHING_TO_LAUNCH
+  if (card.sentryIssue === null) {
+    // Une session de specs ne se lance pas sur un projet archivé.
+    return card.projectStatus === "ARCHIVE" ? NOTHING_TO_LAUNCH : { kind: "write_spec" }
+  }
 
   return {
     kind: "correction",
@@ -97,12 +111,13 @@ export function cardLaunchOf(
   }
 }
 
-export type CardRunAction = "launch" | "stop" | "retry" | "abandon"
+export type CardRunAction = "launch" | "write_spec" | "stop" | "retry" | "abandon"
 
 const LAUNCH_ACTIONS: Readonly<Record<CardLaunch["kind"], readonly CardRunAction[]>> = {
   implementation: ["launch"],
   correction: ["launch"],
   finalize: ["launch"],
+  write_spec: ["write_spec"],
   blocked: [],
   none: [],
 }

@@ -14,6 +14,7 @@ import {
   seedDevAudit,
   seedDevCard,
   seedDevProject,
+  seedDevSpecSession,
   seedPublicProjects,
   storedRecordVersion,
 } from "@/testing/prisma"
@@ -269,6 +270,16 @@ describe("deleteDevProject", () => {
     const result = await deleteDevProject(id)
 
     expect(result).toEqual({ ok: false, error: { code: "has_audits", count: 1 } })
+    expect(await storedProject(id)).toBeDefined()
+  })
+
+  it("refuses to delete a project that has a session", async () => {
+    const id = await seedDevProject()
+    await seedDevSpecSession({ projectId: id })
+
+    const result = await deleteDevProject(id)
+
+    expect(result).toEqual({ ok: false, error: { code: "has_sessions", count: 1 } })
     expect(await storedProject(id)).toBeDefined()
   })
 })

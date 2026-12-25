@@ -27,7 +27,7 @@ import {
 } from "@/server/dev/audits"
 import { ok, type NotFound } from "@/server/result"
 
-import { devRunErrorLogFields, devRunFailure, refusal } from "./_support/job-results"
+import { devRunFailure, devRunRefusalLogFields, refusal } from "./_support/job-results"
 import { withFormVersion } from "./_support/record-version"
 import {
   deleteEntity,
@@ -86,9 +86,7 @@ function startAudit(actionName: string, rawInput: unknown): Promise<DevAuditRunR
     const launched = await launchAudit(projectId, kind, idempotencyKey)
     if (!launched.ok) {
       const { error } = launched
-      const fields =
-        error.code === "agent_os" ? devRunErrorLogFields(error.error) : { reason: error.code }
-      log.warn({ event: "dev_audit:launch_failed", projectId, ...fields })
+      log.warn({ event: "dev_audit:launch_failed", projectId, ...devRunRefusalLogFields(error) })
       if (error.code === "project_not_found") revalidateAdminPages()
       return launchRefusalOf(error)
     }

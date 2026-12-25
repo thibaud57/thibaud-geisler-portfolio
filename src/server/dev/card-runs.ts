@@ -7,7 +7,6 @@ import {
   cardRunActions,
   cardRunTargetOf,
   cardStatusAfter,
-  devRunStatusOf,
   type CardLaunch,
 } from "@/lib/dev/card-runs"
 import { dateOrNull } from "@/lib/date-time"
@@ -21,6 +20,7 @@ import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { lockDevCard } from "./dev-cards"
 import { recordPullRequestIn, type PullRequestFact } from "./pull-requests"
+import { devRunStateOf, hasNews } from "./run-state"
 
 export type CardRunError =
   | NotFound
@@ -47,26 +47,13 @@ function devRunOf(run: AgentOsRun) {
   return {
     runId: run.id,
     ...target,
-    status: devRunStatusOf(run.status),
-    failureReason: run.failure_reason,
+    ...devRunStateOf(run),
     quotaResetsAt: dateOrNull(run.quota_resets_at),
-    abandonedAt: dateOrNull(run.abandoned_at),
     runCreatedAt: new Date(run.created_at),
-    runUpdatedAt: new Date(run.updated_at),
   }
 }
 
 type DevRunCopy = NonNullable<ReturnType<typeof devRunOf>>
-
-const hasNews = (stored: StoredDevRun | undefined, read: DevRunCopy): boolean => {
-  if (stored === undefined) return true
-  // Un abandon est définitif : plus aucune lecture ne réécrit le run.
-  if (stored.abandonedAt !== null) return false
-  // agent-os n'avance pas `updated_at` à l'abandon : il passe sans ordre à garantir.
-  if (read.abandonedAt !== null) return true
-  // Même à état égal : l'heure avance, et une lecture plus ancienne encore en vol ne passe plus.
-  return read.runUpdatedAt > stored.runUpdatedAt
-}
 
 /** Vrai pour un run de carte dont la copie enregistrée est absente ou en retard. */
 export function isNewDevRunState(stored: StoredDevRun | undefined, run: AgentOsRun): boolean {
@@ -171,7 +158,7 @@ export async function settlePurgedRuns(runIds: readonly string[]): Promise<void>
 }
 
 function requestOf(
-  launch: Exclude<CardLaunch, { kind: "blocked" | "none" }>,
+  launch: Exclude<CardLaunch, { kind: "blocked" | "none" | "write_spec" }>,
   repo: string,
 ): RunCreate["request"] {
   switch (launch.kind) {
@@ -210,7 +197,12 @@ export async function launchCardRun(id: DevCardId, idempotencyKey: string): Prom
     return fail({ code: "blocked", reason: "no_repo" })
   }
   // Un échec à solder resterait caché derrière le nouveau run. Un run actif passe : la même clé le retrouve.
-  if (launch.kind === "none" || cardRunActions(card.run, launch).includes("retry")) {
+  // La spec d'une carte se lance par une session, jamais par un run de carte.
+  if (
+    launch.kind === "none" ||
+    launch.kind === "write_spec" ||
+    cardRunActions(card.run, launch).includes("retry")
+  ) {
     return fail({ code: "nothing_to_launch" })
   }
 

@@ -7,6 +7,7 @@ import type {
   AnswerIn,
   AttachmentOut,
   DecisionIn,
+  FeatureOut,
   MessageIn,
   RepoOut,
   RunCreate,
@@ -19,6 +20,7 @@ import {
   zFindingOut,
   zHealthDownOut,
   zHealthOut,
+  zReadFeaturesReposOwnerNameFeaturesGetResponse,
   zReadReposReposGetResponse,
   zReadRunFindingsRunsRunIdFindingsGetResponse,
   zRunOut,
@@ -160,6 +162,7 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
 }
 const FINDINGS: Accepted<AgentOsFinding[]> = { 200: zReadRunFindingsRunsRunIdFindingsGetResponse }
 const REPOS: Accepted<RepoOut[]> = { 200: zReadReposReposGetResponse }
+const FEATURES: Accepted<FeatureOut[]> = { 200: zReadFeaturesReposOwnerNameFeaturesGetResponse }
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
@@ -236,6 +239,10 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
 export const getHealth = () => call("GET", "/health", HEALTH)
 
 export const listRepos = () => call("GET", "/repos", REPOS)
+
+/** Les features de la BRAINSTORM du dépôt `owner/name`, MVP puis Post-MVP. */
+export const listFeatures = (repo: string) =>
+  call("GET", `/repos/${repo.split("/").map(encodeURIComponent).join("/")}/features`, FEATURES)
 
 type StreamedResponse = Response & { readonly body: ReadableStream<Uint8Array> }
 

@@ -1,7 +1,5 @@
 import "server-only"
 
-import { randomUUID } from "node:crypto"
-
 import type { FindingCategory, FindingSeverity } from "@/generated/agent-os/types.gen"
 import type { DevFindingSeverity, Prisma } from "@/generated/prisma/client"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
@@ -27,21 +25,17 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { DevFindingInput } from "@/lib/schemas/dev-finding"
 import { optionalMultilineTextField } from "@/lib/schemas/fields"
-import {
-  createRun,
-  listFindings,
-  type AgentOsFinding,
-  type AgentOsRun,
-} from "@/server/agent-os/client"
+import { listFindings, type AgentOsFinding, type AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { LAUNCH_TRANSACTION_TIMEOUT_MS, lockLaunches } from "@/server/agent-os/launch-lock"
-import { isRunStillActive } from "@/server/agent-os/read-run"
+import { createRunOrRenewKey } from "@/server/agent-os/launch-run"
+import { isAnyRunStillActive } from "@/server/agent-os/read-run"
 import { guardedLookup } from "@/server/company-logo/safe-fetch"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { createDevCardIn } from "./dev-cards"
-import { sameRepo } from "./repos"
+import { withTrackedProjects } from "./repos"
 
 // Un audit sans ses constats se relit. Échoué ou interrompu, il est définitif : agent-os ne le reprend pas.
 export const UNSETTLED_DEV_AUDIT = {
@@ -106,18 +100,7 @@ async function attachAudits(reads: readonly AuditRead[]): Promise<void> {
   const unknown = reads.filter(({ runId }) => !skipped.has(runId))
   if (unknown.length === 0) return
 
-  const projects = await prisma.devProject.findMany({
-    where: { OR: unknown.map(({ repo }) => ({ repo: sameRepo(repo) })) },
-    select: { id: true, repo: true },
-  })
-  const projectIds = new Map(projects.map(({ id, repo }) => [repo?.toLowerCase(), id]))
-  await insertAudits(
-    prisma,
-    unknown.flatMap((read) => {
-      const projectId = projectIds.get(read.repo.toLowerCase())
-      return projectId === undefined ? [] : [{ ...read, projectId }]
-    }),
-  )
+  await insertAudits(prisma, await withTrackedProjects(unknown))
 }
 
 const FINDING_SEVERITIES: Readonly<Record<FindingSeverity, DevFindingSeverity>> = {
@@ -209,12 +192,13 @@ async function isAuditRunning(
   projectId: DevProjectId,
   kind: DevAuditKind,
 ): Promise<AgentOsResult<boolean>> {
-  const pending = await db.devAudit.findFirst({
+  const latest = await db.devAudit.findMany({
     where: { projectId, site: kind === "SITE" ? { not: null } : null, ...UNSETTLED_DEV_AUDIT },
     orderBy: { runCreatedAt: "desc" },
+    take: 1,
     select: { runId: true },
   })
-  return pending === null ? ok(false) : isRunStillActive(pending.runId)
+  return isAnyRunStillActive(latest)
 }
 
 export type AuditLaunchError =
@@ -269,15 +253,6 @@ const resolvesPublicly = (site: string): Promise<boolean> =>
     })
   })
 
-// Un envoi dont la réponse s'est perdue garde sa clé chez l'appelant : rejouée après la fin du run, elle rendrait
-// l'ancien audit au lieu d'en lancer un.
-async function createAuditRun({ repo, site }: AuditTarget, idempotencyKey: string) {
-  const request = { type: "audit", repo, ...(site === null ? {} : { site }) } as const
-  const created = await createRun(request, idempotencyKey)
-  const spent = created.ok && !created.value.created && !isActiveRunStatus(created.value.run.status)
-  return spent ? createRun(request, randomUUID()) : created
-}
-
 type AuditLaunch = DomainResult<{ id: DevAuditId; runId: string }, AuditLaunchError>
 
 /** agent-os ne refuse pas un second audit : un seul à la fois par projet et par type, sous verrou. */
@@ -306,7 +281,11 @@ export async function launchAudit(
       if (!running.ok) return fail({ code: "agent_os", error: running.error })
       if (running.value) return fail({ code: "audit_active" })
 
-      const created = await createAuditRun(target.value, idempotencyKey)
+      const { repo, site } = target.value
+      const created = await createRunOrRenewKey(
+        { type: "audit", repo, ...(site === null ? {} : { site }) },
+        idempotencyKey,
+      )
       if (!created.ok) return fail({ code: "agent_os", error: created.error })
       const read = auditReadOf(created.value.run)
       if (read === null) throw new Error("agent-os answered an audit with another type of run")

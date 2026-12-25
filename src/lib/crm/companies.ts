@@ -317,7 +317,7 @@ export function companyDeletionCauses<O extends { title: string }, P extends { s
   }
 }
 
-export const OWNER_COMPANY_DENIAL = "Ta propre entreprise ne se supprime pas."
+export const OWNER_COMPANY_DENIAL = "Votre propre entreprise ne se supprime pas."
 
 // Refus préalable de l'écran : même texte que le refus tardif, composé depuis la ligne de l'entreprise. Nul quand rien ne la retient.
 export function companyDeletionDenial(company: {

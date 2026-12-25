@@ -38,7 +38,7 @@ describe("usePromptAttachments", () => {
     ])
     expect(result.current.items.at(-1)).toMatchObject({
       name: "devis-acme-2.pdf",
-      reason: "5 pièces au plus par message",
+      reason: "5 pièces au plus",
     })
     expect(fetchMock).toHaveBeenCalledTimes(5)
   })

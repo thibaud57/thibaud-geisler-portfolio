@@ -33,6 +33,7 @@ import {
 } from "@/server/queries/dev-projects"
 import { countDevAudits } from "@/server/queries/dev-audits"
 import { countDevCards } from "@/server/queries/dev-cards"
+import { countDevSpecSessions } from "@/server/queries/dev-spec-sessions"
 
 import { details, detailsErrorMessage } from "../../crm/fields"
 import { devProjectRefusal, KEPT_PROJECT_REFUSALS } from "../delete-refusals"
@@ -205,7 +206,7 @@ export const devProjectEntity = defineEntity({
     update:
       "For a dev-project, detailsSection fills one section of its journal (Technique, Ressenti or Pitch), and publicProjectIds replaces the whole list of public projects.",
     delete:
-      "A dev-project is named by its name, refused while it has cards or audits, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay.",
+      "A dev-project is named by its name, refused while it has cards, audits or spec sessions, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay.",
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -276,15 +277,21 @@ export const devProjectEntity = defineEntity({
       id,
       label,
       current: async () => {
-        const [project, cardCount, auditCount] = await Promise.all([
+        const [project, cardCount, auditCount, sessionCount] = await Promise.all([
           findDevProjectForAdmin(id),
           countDevCards(id),
           countDevAudits(id),
+          countDevSpecSessions(id),
         ])
         if (!project) return null
         return {
           label: project.name,
-          refusal: devProjectRefusal({ journal: project.journal, cardCount, auditCount }),
+          refusal: devProjectRefusal({
+            journal: project.journal,
+            cardCount,
+            auditCount,
+            sessionCount,
+          }),
         }
       },
       run: () => deleteDevProject(id),

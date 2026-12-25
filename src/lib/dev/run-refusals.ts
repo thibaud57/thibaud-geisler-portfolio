@@ -1,6 +1,7 @@
 import type { ErrorCode } from "@/generated/agent-os/types.gen"
 
 export const DEV_CARD_NO_REPO_MESSAGE = "Ce projet n'a pas de dépôt."
+export const DEV_NO_REPO_PROJECT_MESSAGE = "Aucun projet avec un dépôt. Renseignez-en un d'abord."
 export const DEV_CARD_CHANGED_MESSAGE = "Cette carte a changé : rechargez la page"
 export const DEV_RUN_CHANGED_MESSAGE = "Le run a changé : rechargez la page"
 

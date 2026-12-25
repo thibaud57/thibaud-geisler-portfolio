@@ -10,7 +10,6 @@ import {
 import { DevCardsBoard } from "@/components/features/admin/dev/cards/DevCardsBoard"
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
 import { projectFacet } from "@/components/features/admin/dev/project-grouping"
-import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
 import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
@@ -25,6 +24,7 @@ import { DEFAULT_PAGE_SIZE } from "@/lib/admin/pagination"
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { devCardsWithinPeriod } from "@/lib/dev/dev-cards"
 import type { DevCardRow } from "@/server/queries/dev-cards"
+import type { DevProjectOption } from "@/server/queries/dev-projects"
 
 function matchesCard(card: DevCardRow, search: string): boolean {
   return matchesSearch(normalizeForSearch(search.trim()), devCardSearchText(card))
@@ -32,7 +32,7 @@ function matchesCard(card: DevCardRow, search: string): boolean {
 
 interface Props {
   cards: readonly DevCardRow[]
-  projectOptions: readonly SingleSelectOption[]
+  projectOptions: readonly DevProjectOption[]
 }
 
 export function DevCardsBoardView({ cards, projectOptions }: Props) {

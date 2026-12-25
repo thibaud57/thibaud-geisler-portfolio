@@ -12,7 +12,7 @@ import { NewAuditButton } from "@/components/features/admin/dev/audits/NewAuditB
 import { DataTableSkeleton } from "@/components/features/admin/table/DataTableSkeleton"
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { findSyncedDevAuditLists } from "@/server/dev/dev-runs"
-import { findAuditableProjectOptions } from "@/server/queries/dev-projects"
+import { findRepoProjectOptions } from "@/server/queries/dev-projects"
 
 const VIEWS = {
   findings: {
@@ -48,7 +48,7 @@ export function AuditsViewPage({ view }: Props) {
     <AdminListPage
       title={title}
       subtitle={subtitle}
-      actions={<NewAuditButton projectOptions={findAuditableProjectOptions()} />}
+      actions={<NewAuditButton projectOptions={findRepoProjectOptions()} />}
       fallback={
         <>
           <AuditIndicatorsSkeleton />

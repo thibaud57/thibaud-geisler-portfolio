@@ -15,6 +15,7 @@ const LOCKABLE_TABLES = {
   DevCard: Prisma.raw('"dev_tracking"."DevCard"'),
   DevFinding: Prisma.raw('"dev_tracking"."DevFinding"'),
   DevProject: Prisma.raw('"dev_tracking"."DevProject"'),
+  DevSpecSession: Prisma.raw('"dev_tracking"."DevSpecSession"'),
   Interview: Prisma.raw('"freelance"."Interview"'),
   Invoice: Prisma.raw('"freelance"."Invoice"'),
   MissionPhase: Prisma.raw('"freelance"."MissionPhase"'),

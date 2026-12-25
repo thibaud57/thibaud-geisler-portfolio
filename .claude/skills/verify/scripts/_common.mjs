@@ -188,9 +188,10 @@ export const seedDevProject = ({ id, name, repo }) =>
   sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
     values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
 
-// Les cartes et les audits d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
+// Les sessions, les cartes et les audits d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
 export function purgeDevProject(id) {
-  sql(`delete from dev_tracking."DevCard" where "projectId" = '${id}';
+  sql(`delete from dev_tracking."DevSpecSession" where "projectId" = '${id}';
+    delete from dev_tracking."DevCard" where "projectId" = '${id}';
     delete from dev_tracking."DevAudit" where "projectId" = '${id}';
     delete from dev_tracking."DevProject" where id = '${id}';`)
   return one(`select (select count(*) from dev_tracking."DevCard" where "projectId" = '${id}')

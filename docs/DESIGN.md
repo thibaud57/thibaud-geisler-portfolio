@@ -275,7 +275,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Texte markdown | `MarkdownEditorField` | partagé | Tout texte markdown de l'admin |
 | Texte long bilingue | `LocalizedTabsCard` | partagé | Un onglet par langue, puce d'état sur une langue vide ou en erreur |
 | Fichier d'une fiche | `AssetField` | partagé | Logo, couverture : aperçu, puis choisir ou retirer |
-| Zone de dépôt | `FileDropZone` | partagé | Glisser-déposer ou sélecteur natif |
+| Zone de dépôt | `FileDropZone` | partagé | Glisser-déposer ou sélecteur natif ; `multiple` quand l'appelant tient la liste des fichiers, sinon un seul, que le suivant remplace |
+| Ligne retirable d'une saisie | `RemovableAttachment` (`PromptAttachmentItem`) | partagé | Pièce ou adresse jointe, tant que la saisie n'est pas partie |
 
 ### Cards et grilles
 
@@ -312,6 +313,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Valeur d'énumération | `EnumBadge` | partagé | Un état colore son seul glyphe par son token, une catégorie reste neutre |
 | Puce d'état | `StatusDot` | partagé | État porté sans libellé |
 | Type d'un audit | `GlyphTile`, option de `Select` | partagé | Dépôt `FolderGit2`, site `Globe`, neutres |
+| Type d'une session de specs | `GlyphTile`, `EnumBadge`, option de `Select` | partagé | Document `FilePenLine`, découpage `ListTodo`, spec rapide `Plus`, neutres |
 | Gravité d'un constat | `EnumBadge` | partagé | Barres de signal décroissantes (`Signal`, `SignalHigh`, `SignalMedium`, `SignalLow`) : `--destructive` aux deux niveaux hauts, puis `--warning` et `--info` |
 | État d'un constat | `EnumBadge` | partagé | Ouvert `CircleDot` atténué, carte créée `Columns3` `--info`, corrigé `CircleCheck` `--success`, accepté `CircleSlash` atténué |
 
@@ -373,7 +375,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
-| Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`) | partagé | Tout nom d'une autre fiche se lie ; texte simple sans fiche à ouvrir |
+| Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`, `InlineRecordButton`) | partagé | Tout nom d'une autre fiche se lie, en bouton quand il ouvre sans adresse ; texte simple sans fiche à ouvrir |
 | Première colonne d'une liste | `TitleCell` | partagé | Titre, sous-titre et visuel : ni logo, ni slug, ni entreprise en colonne propre |
 | Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus |
 | État d'un run en liste | `RunGlyph` | partagé | Devant le nom tant que le run est actif ou en échec ; aucune colonne Run |
@@ -549,6 +551,9 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 - **Anneau d'une carte de Dev** : à droite du numéro, au pied à gauche, le badge d'état restant seul à droite, gardé après un échec ou un arrêt tant que le run n'est ni relancé ni abandonné, là où la maquette (`isKanban`) le pose devant le badge et seulement pendant le run. Décidé le 2026-12-23
 - **Pull request d'une carte de Dev** : absente du board, où le badge du run reste seul à droite du pied ; elle se lit dans la fiche, au journal et dans le fil du run, là où la maquette (`isKanban`) écrit son numéro devant le badge. Décidé le 2026-12-23
 - **Facette « Projet » des cartes de Dev** : les seuls projets qui ont des cartes, au journal comme au board, là où la maquette (`isKanban`) les liste tous. Décidé le 2026-12-23
+- **Envoi d'une saisie incomplète** : « Lancer la session » reste actif (désactivé seulement pendant le dépôt d'une pièce ou l'envoi de la session), le clic montre sous chaque champ ce qui manque, là où la maquette grise le bouton d'une spec rapide sans titre ni consigne. Décidé le 2026-12-25
+- **Adresse dans un toast** : « vous », comme partout dans l'admin, là où la maquette écrit « Telegram te prévient… ». Décidé le 2026-12-25
+- **Adresse tapée non ajoutée** : le lancement s'arrête et le champ demande de l'ajouter ou de le vider, là où la maquette (`isSpecs`) l'ignore. Décidé le 2026-12-25
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

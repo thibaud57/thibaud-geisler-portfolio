@@ -8,6 +8,7 @@ import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
 import { personDetailHref } from "@/lib/crm/person-links"
 import { OPTED_OUT_LABEL, personDisplayName } from "@/lib/crm/persons"
+import { RECORD_LINK_CLASS } from "@/lib/typography"
 import { cn } from "@/lib/utils"
 
 interface CompanyRef {
@@ -69,6 +70,21 @@ function companyHref(id: string) {
   return detailHref(ADMIN_COMPANIES_PATH, id)
 }
 
+// La même allure pour une fiche qui n'a pas d'adresse et s'ouvre sur place (le fil d'un run).
+export function InlineRecordButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: string
+}) {
+  return (
+    <button type="button" onClick={onClick} className={cn("text-left", RECORD_LINK_CLASS)}>
+      {children}
+    </button>
+  )
+}
+
 // Sans TruncateTooltip : la ligne de StackedCell tronque déjà. Sans prefetch : une page de liste en porte des dizaines.
 export function InlineRecordLink({
   href,
@@ -78,7 +94,7 @@ export function InlineRecordLink({
   children: string
 }) {
   return href ? (
-    <Link href={href} prefetch={false} className="underline-offset-4 hover:underline">
+    <Link href={href} prefetch={false} className={RECORD_LINK_CLASS}>
       {children}
     </Link>
   ) : (

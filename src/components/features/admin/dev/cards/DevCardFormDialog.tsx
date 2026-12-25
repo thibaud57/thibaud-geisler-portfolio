@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react"
 
 import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
+import { FormError } from "@/components/features/admin/form/FormError"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
@@ -215,11 +216,7 @@ function DevCardForm({
           errors={state.errors.notes}
         />
       </div>
-      {refusal ? (
-        <p role="alert" className="text-sm text-destructive sm:col-span-2">
-          {refusal}
-        </p>
-      ) : null}
+      <FormError message={refusal} />
     </FormDialogForm>
   )
 }

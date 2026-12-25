@@ -495,6 +495,38 @@ const DEV_CARD_RUNS: readonly WithId<Prisma.DevCardRunUncheckedCreateInput>[] = 
   },
 ]
 
+// Des sessions terminées seulement : agent-os ne connaîtrait pas un run actif.
+const DEV_SPEC_SESSIONS: readonly WithId<Prisma.DevSpecSessionUncheckedCreateInput>[] = [
+  {
+    id: id(2701),
+    projectId: id(1103),
+    type: "DECOUPAGE",
+    feature: "Alertes",
+    newFeature: false,
+    instructions: "Découper les alertes par canal.",
+    sourceNames: ["cadrage-alertes.pdf"],
+    runId: id(2711),
+    status: "DONE",
+    runCreatedAt: dayFromToday(-3),
+    runUpdatedAt: dayFromToday(-3),
+  },
+  {
+    id: id(2702),
+    projectId: id(1103),
+    type: "SPEC_RAPIDE",
+    feature: "Alertes",
+    newFeature: false,
+    title: "Alerte envoyée deux fois",
+    slug: "alerte-envoyee-deux-fois",
+    instructions: "Une même alerte part deux fois.",
+    runId: id(2712),
+    status: "FAILED",
+    failureReason: "quick_spec_incomplete",
+    runCreatedAt: dayFromToday(-2),
+    runUpdatedAt: dayFromToday(-2),
+  },
+]
+
 const CLIENT_METAS: readonly WithId<Prisma.ClientMetaUncheckedCreateInput>[] = [
   {
     id: id(311),
@@ -1478,6 +1510,7 @@ async function seedDev(): Promise<void> {
   await prisma.devAudit.createMany({ data: [...DEV_AUDITS] })
   await prisma.devFinding.createMany({ data: [...DEV_FINDINGS] })
   await prisma.devIgnoredRun.createMany({ data: [...DEV_IGNORED_RUNS] })
+  await prisma.devSpecSession.createMany({ data: [...DEV_SPEC_SESSIONS] })
 }
 
 async function seedCrm(): Promise<void> {

@@ -24,7 +24,7 @@ import {
 } from "@/server/dev/card-runs"
 import { ok, type DomainResult } from "@/server/result"
 
-import { devRunErrorLogFields, devRunFailure, refusal } from "./_support/job-results"
+import { devRunFailure, devRunRefusalLogFields, refusal } from "./_support/job-results"
 import type { ActionEvents } from "./_support/shared"
 import { INVALID_REQUEST_MESSAGE, type JobActionResult } from "./agent-jobs.types"
 import type { DevCardAbandonResult, DevCardRunResult } from "./dev-card-runs.types"
@@ -43,9 +43,6 @@ const refusalOf = (error: CardRunError, nothingMessage: string): JobActionResult
       return assertNever(error)
   }
 }
-
-const logFieldsOf = (error: CardRunError) =>
-  error.code === "agent_os" ? devRunErrorLogFields(error.error) : { reason: error.code }
 
 interface CardRunCall<TInput, TDone> {
   readonly actionName: string
@@ -67,7 +64,7 @@ function actOnCardRun<TInput extends { cardId: DevCardId }, TDone extends { runI
     const { cardId } = input.data
     const done = await run(input.data)
     if (!done.ok) {
-      log.warn({ event: events.failure, cardId, ...logFieldsOf(done.error) })
+      log.warn({ event: events.failure, cardId, ...devRunRefusalLogFields(done.error) })
       if (done.error.code === "not_found") revalidateAdminPages()
       return refusalOf(done.error, nothingMessage)
     }

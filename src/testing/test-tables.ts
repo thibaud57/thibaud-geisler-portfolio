@@ -43,6 +43,7 @@ const TABLE_SCHEMAS = {
   DevAudit: "dev_tracking",
   DevFinding: "dev_tracking",
   DevIgnoredRun: "dev_tracking",
+  DevSpecSession: "dev_tracking",
   Invoice: "freelance",
   AccountingRate: "freelance",
   UrssafDeclaration: "freelance",

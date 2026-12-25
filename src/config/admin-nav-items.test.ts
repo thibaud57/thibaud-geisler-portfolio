@@ -19,8 +19,16 @@ describe("ADMIN_NAV_GROUPS", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Dev")
 
     expect(group).toMatchObject({
-      items: [{ label: "Projets", href: "/admin/dev/projets", devProjects: true }, {}, {}],
+      items: [{ label: "Projets", href: "/admin/dev/projets", devProjects: true }, {}, {}, {}],
     })
+  })
+
+  it("lists Specs & docs between Projets and Kanban in the Dev group", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Dev")
+
+    const labels = group && "items" in group ? group.items.map(({ label }) => label) : []
+
+    expect(labels).toEqual(["Projets", "Specs & docs", "Kanban", "Audits"])
   })
 
   it("lists Board then Journal under Kanban and lands on the board", () => {

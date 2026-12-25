@@ -8,33 +8,20 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
 } from "react"
-import { ArrowUpIcon, Loader2Icon, MicIcon, OctagonX, PaperclipIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, Loader2Icon, MicIcon, OctagonX, PaperclipIcon } from "lucide-react"
 
 import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
-import {
-  Attachment,
-  AttachmentAction,
-  AttachmentActions,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentGroup,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment"
+import { AttachmentGroup } from "@/components/ui/attachment"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupTextarea,
 } from "@/components/ui/input-group"
-import {
-  ATTACHMENT_ACCEPT,
-  attachmentDescriptionOf,
-  type PromptAttachment,
-} from "@/lib/assistant/attachments"
+import { ATTACHMENT_ACCEPT, type PromptAttachment } from "@/lib/assistant/attachments"
 import { cn } from "@/lib/utils"
 
-import { AttachmentIcon } from "./AttachmentIcon"
+import { PromptAttachmentItem } from "./PromptAttachmentItem"
 import { useDictation, type DictationState } from "./use-dictation"
 
 interface PromptAttachments {
@@ -68,38 +55,6 @@ const DICTATION_LABELS = {
   listening: "Arrêter la dictée",
   transcribing: "Transcription en cours",
 } as const satisfies Record<DictationState, string>
-
-function PromptAttachmentItem({
-  item,
-  onRemove,
-}: {
-  item: PromptAttachment
-  onRemove: (key: string) => void
-}) {
-  return (
-    <Attachment size="sm" state={item.state}>
-      <AttachmentMedia>
-        <AttachmentIcon name={item.name} />
-      </AttachmentMedia>
-      <AttachmentContent>
-        <AttachmentTitle>{item.name}</AttachmentTitle>
-        <AttachmentDescription>
-          {item.state === "error" ? item.reason : attachmentDescriptionOf(item)}
-        </AttachmentDescription>
-      </AttachmentContent>
-      <AttachmentActions>
-        <AttachmentAction
-          aria-label={`Retirer ${item.name}`}
-          onClick={() => {
-            onRemove(item.key)
-          }}
-        >
-          <XIcon className="size-3.5" />
-        </AttachmentAction>
-      </AttachmentActions>
-    </Attachment>
-  )
-}
 
 const withTranscript = (base: string, transcript: string): string => {
   const separator = base === "" || /\s$/.test(base) ? "" : " "

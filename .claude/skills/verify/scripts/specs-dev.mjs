@@ -1,0 +1,288 @@
+// Parcours d'une session de specs contre le faux agent-os. « Specs & docs » : un dépôt sans BRAINSTORM ne propose qu'une
+// nouvelle feature, au nom obligatoire ; un découpage part avec sa consigne, un PDF et une adresse (un `.docx` reste à
+// quai), prend la tête de son groupe et son fil s'ouvre. Depuis une carte sans spec : « Rédiger la spec » ouvre la spec
+// rapide préremplie, la fiche montre ensuite la session à la place du bouton. Hors `verify-all` : l'app doit tourner
+// contre le faux (SKILL.md § Faux agent-os) : `AGENT_OS_URL=<adresse> just verify specs-dev [dossier des captures]`.
+// Projets, carte et session d'avant semés en SQL, tout porte le préfixe du passage.
+
+import { randomUUID } from "node:crypto"
+import { mkdirSync } from "node:fs"
+import { join } from "node:path"
+import { parseArgs } from "node:util"
+import {
+  BASE, blankPdf, cleanupStage, closeAdmin, content, factTexts, fakeApi, flat, interruptRuns, moveRun, one, openAdmin,
+  overflows, play, purgeDevProject, requireFakeAgentOs, runPrefix, sampleErrors, seedDevProject, sendRunEvents, shown, sql,
+} from "./_common.mjs"
+
+const { positionals } = parseArgs({ allowPositionals: true, strict: true })
+const [captures] = positionals
+if (captures) mkdirSync(captures, { recursive: true })
+
+const SIZES = [{ width: 1280, height: 900 }, { width: 390, height: 844 }]
+const SPECS = "/admin/dev/specs"
+const CARDS = "/admin/dev/kanban"
+
+const prefix = runPrefix()
+// Le faux ignore le préfixe : ce dépôt porte la BRAINSTORM de `acme/agent-veille`, sans toucher au projet semé par `db-seed`
+const listed = { id: `${prefix}-projet`, name: `${prefix} Agent de veille`, repo: `acme/${prefix}-agent-veille` }
+// Le faux n'a pas de BRAINSTORM pour ce dépôt
+const bare = { id: `${prefix}-projet-nu`, name: `${prefix} Assistant de facturation`, repo: "acme/assistant-facturation" }
+const projects = [listed, bare]
+const card = {
+  id: `${prefix}-carte`,
+  title: `${prefix} Alerte envoyée deux fois`,
+  notes: "Une même alerte part deux fois.\nConstaté sur le canal e-mail.",
+}
+const typed = "Découper les alertes par canal,\nsans les réglages."
+const url = "https://docs.example.com/alertes"
+const sent = `${typed}\n\nSources :\n- ${url}`
+
+const session = await openAdmin({ timeout: 60_000 })
+const { page, errors, screens } = session
+const uploads = []
+page.on("request", (request) => {
+  if (request.method() === "POST" && new URL(request.url()).pathname === "/admin/api/attachments") uploads.push(request)
+})
+
+const newSession = () => screens.titledDialog("Nouvelle session")
+const field = (form, name) => form.getByRole("combobox", { name, exact: true })
+const instructions = (form) => form.getByRole("textbox", { name: "Consigne", exact: true })
+const launch = (form) => form.getByRole("button", { name: "Lancer la session" }).click()
+const main = () => content(page).filter({ visible: true })
+const stored = (column, type) =>
+  one(`select ${column} from dev_tracking."DevSpecSession" where "projectId" = '${listed.id}' and type = '${type}' order by "runCreatedAt" desc limit 1`)
+const sessionCount = () =>
+  one(`select count(*) from dev_tracking."DevSpecSession" where "projectId" in ('${listed.id}', '${bare.id}')`)
+const runsOf = async (repo) => (await fakeApi("/runs?limit=100")).items.filter((run) => run.request.repo === repo)
+const running = async () => Number(/^En cours\s*(\d+)/.exec((await factTexts(page)).find((text) => text.startsWith("En cours")) ?? "")?.[1])
+
+// Les lignes du groupe du projet du passage, telles qu'affichées : son en-tête est mis en capitales par le style
+async function groupRows() {
+  const rows = (await screens.rows().allInnerTexts()).map(flat)
+  const start = rows.findIndex((row) => row.toLowerCase().includes(listed.name.toLowerCase()))
+  return start < 0 ? [] : rows.slice(start, start + 3)
+}
+
+async function openNewSession() {
+  await page.getByRole("button", { name: "Nouvelle session" }).filter({ visible: true }).click()
+  const form = newSession()
+  await form.waitFor()
+  return form
+}
+
+async function featureOptions(form) {
+  await field(form, "Feature").click()
+  await page.getByRole("option").first().waitFor()
+  const offered = (await page.getByRole("option").allInnerTexts()).map(flat)
+  await page.keyboard.press("Escape")
+  await page.getByRole("option").first().waitFor({ state: "detached" })
+  return offered
+}
+
+// Une modale défile dans son corps : haut puis bas, quand il déborde
+async function shootDialog(name, width, dialog) {
+  const body = dialog.locator('[data-slot="dialog-body"], [data-slot="dialog-content"] .overflow-y-auto').first()
+  const scrollable = (await body.count()) > 0 && (await body.evaluate((node) => node.scrollHeight > node.clientHeight))
+  for (const [part, top] of scrollable ? [["haut", 0], ["bas", 100_000]] : [["entier", 0]]) {
+    if (scrollable) await body.evaluate((node, value) => (node.scrollTop = value), top)
+    await page.screenshot({ path: join(captures, `${width}-${name}-${part}.png`), animations: "disabled" })
+  }
+}
+
+// Capture aux deux largeurs, puis retour au poste. Rien ne doit déborder en largeur
+async function shoot(report, name, dialog) {
+  if (!captures) return
+  await screens.toasts().first().waitFor({ state: "detached" })
+  for (const size of SIZES) {
+    await page.setViewportSize(size)
+    await page.waitForTimeout(600)
+    const wide = dialog
+      ? await dialog.evaluate((node) => [node, ...node.querySelectorAll('[data-slot="dialog-body"]')].some((part) => part.scrollWidth > part.clientWidth))
+      : await overflows(page)
+    report.check(!wide, `${name} à ${size.width} px : aucun débordement horizontal`)
+    if (dialog) await shootDialog(name, size.width, dialog)
+    else await page.screenshot({ path: join(captures, `${size.width}-${name}.png`), fullPage: true, animations: "disabled" })
+  }
+  await page.setViewportSize(SIZES[0])
+  await page.waitForTimeout(600)
+}
+
+await play(
+  "specs-dev",
+  [
+    ["app contre le faux agent-os", () => requireFakeAgentOs(session.context)],
+    ["préparation", async (report) => {
+      for (const project of projects) seedDevProject(project)
+      // Une session d'hier : la nouvelle doit passer devant elle
+      sql(`insert into dev_tracking."DevSpecSession" (id, "projectId", type, feature, "newFeature", document, "sourceNames", "runId", status, "runCreatedAt", "runUpdatedAt", "updatedAt")
+          values ('${prefix}-ancienne', '${listed.id}', 'DOCUMENT', 'Résumé du matin', false, 'ARCHITECTURE', '{}', '${prefix}-run-ancien', 'DONE', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day');
+        insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, notes, "updatedAt")
+          values ('${card.id}', '${listed.id}', '${card.title}', 'FEATURE', 'HAUTE', 'BACKLOG', 'ADMIN', '${card.notes}', now());`)
+      report.check(sessionCount() === "1", "deux projets, une session d'hier et une carte sans spec semés", listed.name)
+    }],
+    ["écran depuis le menu", async (report) => {
+      await screens.openForm(CARDS)
+      await page.getByRole("link", { name: "Specs & docs", exact: true }).click()
+      await page.waitForURL(`${BASE}${SPECS}`)
+      await screens.rows().first().waitFor()
+      await page.waitForTimeout(1500)
+      const titled = await shown(main().getByRole("heading", { name: "Specs & docs" }))
+      const rows = await groupRows()
+      report.check(titled && rows[1]?.includes("ARCHITECTURE.md"), "« Specs & docs » liste la session d'hier sous son projet", rows.join(" / "))
+    }],
+    ["projet sans BRAINSTORM", async (report) => {
+      const form = await openNewSession()
+      await screens.choose(form, "Projet", bare.name)
+      const name = form.getByRole("textbox", { name: "Nom de la feature", exact: true })
+      const asked = await shown(name)
+      const offered = await featureOptions(form)
+      const chosen = flat(await field(form, "Feature").innerText())
+      report.check(
+        asked && offered.length === 1 && offered[0] === "Nouvelle feature" && chosen === "Nouvelle feature",
+        "seule « Nouvelle feature » est proposée, déjà choisie avec son nom demandé",
+        `${offered.join(" | ")} ; choisie : ${chosen}`,
+      )
+      await launch(form)
+      const refused = await shown(form.getByText("Indiquez la feature", { exact: true }))
+      const runs = await runsOf(bare.repo)
+      report.check(refused && sessionCount() === "1" && runs.length === 0, "sans nom, le lancement se refuse sous le champ, rien ne part", `${runs.length} run(s)`)
+      await form.getByRole("button", { name: "Annuler" }).click()
+      await form.waitFor({ state: "hidden" })
+    }],
+    ["découpage : formulaire rempli", async (report) => {
+      const form = await openNewSession()
+      await screens.choose(form, "Session", "Découper une feature")
+      await screens.choose(form, "Projet", listed.name)
+      const preset = await shown(field(form, "Feature").getByText("Collecte des sources"))
+      const offered = await featureOptions(form)
+      report.check(
+        preset && offered.join(" | ") === "Collecte des sources | Résumé du matin | Alertes | Nouvelle feature",
+        "features de la BRAINSTORM, la première sans carte présélectionnée",
+        offered.join(" | "),
+      )
+      await screens.choose(form, "Feature", "Alertes")
+      await instructions(form).fill(typed)
+      const address = form.getByRole("textbox", { name: "Ajouter une URL", exact: true })
+      await address.fill(url)
+      await address.press("Enter")
+      await form.locator('input[type="file"]').setInputFiles([
+        { name: "cadrage-alertes.pdf", mimeType: "application/pdf", buffer: await blankPdf() },
+        { name: "notes-alertes.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: Buffer.from("fictif") },
+      ])
+      const pieces = form.locator('[data-slot="attachment"]')
+      await form.locator('[data-slot="attachment"][data-state="done"]').filter({ hasText: "cadrage-alertes.pdf" }).waitFor()
+      const rejected = flat(await pieces.filter({ hasText: "notes-alertes.docx" }).innerText())
+      report.check(rejected.includes("Format non pris en charge") && uploads.length === 1, "le `.docx` est marqué « Format non pris en charge » et n'est pas envoyé", `${rejected} ; ${uploads.length} envoi(s)`)
+      const counter = `${Array.from(sent).length} / 1500`
+      report.check((await pieces.count()) === 3 && (await shown(form.getByText(counter))), "trois sources en liste, le compteur porte sur la consigne et l'adresse", counter)
+      await shoot(report, "formulaire", form)
+    }],
+    ["découpage : lancement", async (report) => {
+      const before = await running()
+      const form = newSession()
+      await launch(form)
+      await screens.toasts().filter({ hasText: "Session lancée" }).first().waitFor()
+      await form.waitFor({ state: "hidden" })
+      const runs = await runsOf(listed.repo)
+      const request = runs[0]?.request
+      report.check(
+        runs.length === 1 && request.type === "specs" && request.feature === "Alertes" && request.new_feature === false,
+        "agent-os reçoit un découpage de la feature « Alertes »",
+        JSON.stringify(request),
+      )
+      // Le faux refuse une pièce qu'il ne tient pas : sa présence dans le run vaut réception
+      report.check(request?.sources?.length === 1, "avec la seule pièce déposée, le PDF", JSON.stringify(request?.sources))
+      report.check(request?.instructions === sent, "et la consigne suivie de « Sources : » et de l'adresse", JSON.stringify(request?.instructions))
+      const saved = stored(`concat_ws(' ; ', "runId", array_to_string("sourceNames", ', '))`, "DECOUPAGE")
+      report.check(saved === `${runs[0]?.id} ; cadrage-alertes.pdf, ${url}`, "la session enregistre son run et le nom de ses sources", saved)
+      await screens.rows().filter({ hasText: "En file" }).first().waitFor()
+      const rows = await groupRows()
+      report.check(
+        rows[0]?.toLowerCase().includes("2 sessions") && rows[1]?.includes("Alertes") && rows[1].includes("Découpage") && rows[1].includes("En file") && rows[2]?.includes("ARCHITECTURE.md"),
+        "la session est en tête de son groupe, « En file », sans recharger",
+        rows.join(" / "),
+      )
+      const after = await running()
+      report.check(after === before + 1, "l'indicateur « En cours » la compte", `${before} puis ${after}`)
+      await shoot(report, "liste")
+    }],
+    ["fil de la session", async (report) => {
+      const [run] = await runsOf(listed.repo)
+      await page.getByRole("row", { name: "Ouvrir le fil : Découpage · Alertes" }).filter({ hasText: "En file" }).click()
+      const panel = page.locator('[data-slot="floating-panel"]')
+      const queued = await shown(panel.getByText("En file : elle démarre dès qu'une place se libère sur le worker dev"))
+      const opened = flat(await panel.innerText())
+      report.check(queued && opened.includes("Découpage · Alertes") && opened.includes("Specs & docs") && opened.includes(listed.name), "un clic ouvre son fil : type, feature, origine et ligne de file", opened.slice(0, 160))
+      const note = "Je lis la BRAINSTORM du dépôt."
+      await moveRun(run.id, "running")
+      await sendRunEvents(run.id, { kind: "text", text: note, starts_message: true })
+      report.check(await shown(panel.getByText(note)), "le fil montre ce que la session écrit")
+      await panel.getByRole("button", { name: "Fermer" }).click()
+      await panel.waitFor({ state: "hidden" })
+    }],
+    ["carte : « Rédiger la spec » préremplie", async (report) => {
+      await screens.goto(`${CARDS}?detail=${card.id}`)
+      const sheet = screens.titledDialog(card.title)
+      await sheet.waitFor()
+      await page.waitForTimeout(1500)
+      const launchers = await sheet.getByRole("button", { name: "Lancer", exact: true }).count()
+      report.check(launchers === 0, "la fiche d'une carte sans spec ne propose pas « Lancer »", `${launchers} bouton`)
+      await sheet.getByRole("button", { name: "Rédiger la spec" }).click()
+      const form = newSession()
+      await form.waitFor()
+      await field(form, "Feature").getByText("Choisir une feature").waitFor()
+      const values = [
+        flat(await field(form, "Session").innerText()),
+        flat(await field(form, "Projet").innerText()),
+        await form.getByRole("textbox", { name: "Titre", exact: true }).inputValue(),
+        await instructions(form).inputValue(),
+      ]
+      report.check(
+        values[0] === "Spec rapide" && values[1].includes(listed.name) && values[2] === card.title && values[3] === card.notes,
+        "spec rapide, projet, titre et notes de la carte déjà remplis, feature à choisir",
+        JSON.stringify(values),
+      )
+      await launch(form)
+      const refused = await shown(form.getByText("Indiquez la feature", { exact: true }))
+      report.check(refused && (await runsOf(listed.repo)).length === 1, "sans feature, le lancement se refuse sous le champ")
+      await screens.choose(form, "Feature", "Alertes")
+      await launch(form)
+      await screens.toasts().filter({ hasText: "Session lancée" }).first().waitFor()
+      await form.waitFor({ state: "hidden" })
+    }],
+    ["carte : la session à la place du bouton", async (report) => {
+      const [run] = (await runsOf(listed.repo)).filter(({ request }) => request.type === "quick_spec")
+      report.check(
+        run?.request.feature === "Alertes" && run.request.instructions === card.notes && run.card_id === null,
+        "agent-os reçoit la spec rapide, ses notes en consigne et aucune carte",
+        JSON.stringify(run?.request),
+      )
+      const linked = stored(`"cardId"`, "SPEC_RAPIDE")
+      report.check(linked === card.id, "l'app garde la carte d'origine de la session", linked)
+      const sheet = screens.titledDialog(card.title)
+      await sheet.waitFor()
+      const row = await shown(sheet.getByRole("button", { name: card.title }))
+      const text = flat(await sheet.innerText())
+      const button = await sheet.getByRole("button", { name: "Rédiger la spec" }).count()
+      report.check(row && text.includes("Session") && text.includes("En file") && button === 0, "la fiche montre sa ligne « Session » et plus le bouton, sans recharger", text.slice(0, 200))
+      await shoot(report, "carte", sheet)
+    }],
+    ["console", async (report) => {
+      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
+    }],
+  ],
+  async (report) => {
+    const stage = cleanupStage(report)
+    // Plus aucune lecture des runs pendant que les données partent
+    await stage("page", () => page.goto(`${BASE}/api/health`))
+    await stage("runs du faux agent-os", async () => interruptRuns((await runsOf(listed.repo)).map(({ id }) => id)))
+    await stage("données", () => {
+      const left = projects.map(({ id }) => purgeDevProject(id))
+      report.check(left.every((counts) => counts === "0 0") && sessionCount() === "0", "nettoyage : ni carte, ni projet, ni session restant", `${left.join(" | ")} ; ${sessionCount()} session(s)`)
+    })
+    await stage("déconnexion", async () => {
+      const failure = await closeAdmin(session)
+      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    })
+  },
+)

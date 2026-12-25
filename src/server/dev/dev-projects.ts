@@ -178,9 +178,10 @@ export async function updateDevProject(
   )
 }
 
-export type DevProjectDeleteError = NotFound | { code: "has_cards" | "has_audits"; count: number }
+export type DevProjectDeleteError =
+  NotFound | { code: "has_cards" | "has_audits" | "has_sessions"; count: number }
 
-// Les liens partent en cascade, les projets publics restent. Le verrou range la suppression et la création d'une carte ou d'un audit dans un ordre.
+// Les liens partent en cascade, les projets publics restent. Le verrou range la suppression et la création d'une carte, d'un audit ou d'une session dans un ordre.
 export function deleteDevProject(
   id: DevProjectId,
 ): Promise<DomainResult<DevProjectWritten, DevProjectDeleteError>> {
@@ -191,6 +192,8 @@ export function deleteDevProject(
       if (cards > 0) return fail({ code: "has_cards", count: cards })
       const audits = await tx.devAudit.count({ where: { projectId: id } })
       if (audits > 0) return fail({ code: "has_audits", count: audits })
+      const sessions = await tx.devSpecSession.count({ where: { projectId: id } })
+      if (sessions > 0) return fail({ code: "has_sessions", count: sessions })
 
       const { count } = await tx.devProject.deleteMany({ where: { id } })
       return count === 0 ? fail({ code: "not_found" }) : ok({ id })

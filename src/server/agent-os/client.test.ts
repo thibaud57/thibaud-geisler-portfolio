@@ -18,6 +18,7 @@ import {
   decideRun,
   getHealth,
   getRun,
+  listFeatures,
   listFindings,
   listRepos,
   listRuns,
@@ -568,6 +569,33 @@ describe("getHealth", () => {
     const result = await getHealth()
 
     expect(result).toEqual({ ok: true, value: { up: false, stopped: ["telegram"] } })
+  })
+})
+
+describe("listFeatures", () => {
+  const path = "/repos/acme/agent-veille/features"
+
+  it("returns the features of the repository", async () => {
+    const features = [{ section: "post_mvp", number: 1, title: "Alertes", slug: "alertes" }]
+    fake.reply("GET", path, { status: 200, body: features })
+
+    const result = await listFeatures("acme/agent-veille")
+
+    expect(result).toEqual({ ok: true, value: features })
+  })
+
+  it("reads a repository without brainstorm as its reason", async () => {
+    fake.reply("GET", path, {
+      status: 404,
+      body: { code: "brainstorm_not_found", request_id: null },
+    })
+
+    const result = await listFeatures("acme/agent-veille")
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 404, reason: "brainstorm_not_found", requestId: null },
+    })
   })
 })
 
