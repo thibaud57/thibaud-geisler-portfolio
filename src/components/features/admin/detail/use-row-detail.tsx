@@ -44,6 +44,11 @@ function removeDetailFromUrl(): void {
   window.history.replaceState({ detailDepth: 0 }, "", urlWithDetail(null))
 }
 
+// Radix garde pointer-events: none sur le body pendant la fermeture d'un dialog : ce qui s'ouvre après lui attend le tour suivant.
+function afterDialogClose(next: () => void): void {
+  window.setTimeout(next, 0)
+}
+
 // Le retour est asynchrone : la modale reste ouverte jusqu'au popstate, un second rejet ne doit pas relancer `go`.
 let unwinding = false
 
@@ -135,15 +140,24 @@ export function useRowDetail<T extends { id: string }>({
   )
 
   // Sans remonter l'historique : ce retour asynchrone croiserait la navigation qui suit.
-  // Radix garde pointer-events: none sur le body pendant la fermeture : la suite s'ouvre au tour suivant.
   const closeThen = useCallback(
     (next: () => void) => {
       if (inUrl) removeDetailFromUrl()
       else setLocalId(null)
       onClose?.()
-      window.setTimeout(next, 0)
+      afterDialogClose(next)
     },
     [inUrl, onClose],
+  )
+
+  // Rouvre une fiche derrière le formulaire qui se ferme.
+  const openAfterClose = useCallback(
+    (row: T) => {
+      afterDialogClose(() => {
+        open(row)
+      })
+    },
+    [open],
   )
 
   const detail = useMemo(
@@ -155,5 +169,5 @@ export function useRowDetail<T extends { id: string }>({
     <DetailDialog detail={detail} onOpenChange={handleOpenChange} closeThen={closeThen} />
   )
 
-  return { open, dialog, closeThen }
+  return { open, openAfterClose, dialog, closeThen }
 }

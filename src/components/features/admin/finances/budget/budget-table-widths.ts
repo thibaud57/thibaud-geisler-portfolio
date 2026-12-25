@@ -1,7 +1,8 @@
 // Sans "use client" : la page serveur en tire son squelette, la table ses largeurs (lib/admin/table-widths).
 
 import { ACTIONS_COLUMN_WIDTH, columnsWithout, skeletonWidths } from "@/lib/admin/table-widths"
-import { viewUsage, type BudgetView } from "@/lib/finances/budget-views"
+import type { BudgetView } from "@/lib/finances/budget-views"
+import { isOneOf } from "@/lib/is-one-of"
 
 export const BUDGET_COLUMN_WIDTHS = {
   expense: 224,
@@ -30,9 +31,19 @@ const DEFAULT_COLUMNS: readonly BudgetColumnKey[] = [
   "nextCharge",
 ]
 
+// Ce que la vue rendrait constant n'y a ni colonne ni filtre.
+const CONSTANT_COLUMNS: Record<BudgetView, readonly BudgetColumnKey[]> = {
+  all: [],
+  perso: ["usage"],
+  pro: ["usage"],
+  prets: ["usage", "category", "frequency", "endsOn", "notes"],
+}
+
+export const hasBudgetColumn = (view: BudgetView, key: string): boolean =>
+  !isOneOf(CONSTANT_COLUMNS[view], key)
+
 export function budgetDefaultVisibleColumns(view: BudgetView): readonly BudgetColumnKey[] {
-  // Une vue filtrée sur un usage le rendrait constant.
-  return viewUsage(view) === null ? DEFAULT_COLUMNS : columnsWithout(DEFAULT_COLUMNS, "usage")
+  return columnsWithout(DEFAULT_COLUMNS, ...CONSTANT_COLUMNS[view])
 }
 
 export function budgetSkeletonWidths(view: BudgetView): readonly number[] {

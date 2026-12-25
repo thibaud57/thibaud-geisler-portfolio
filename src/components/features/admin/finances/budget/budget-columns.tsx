@@ -3,11 +3,14 @@ import { Coins } from "lucide-react"
 import {
   BUDGET_COLUMN_WIDTHS as WIDTHS,
   budgetDefaultVisibleColumns,
+  hasBudgetColumn,
   type BudgetColumnKey,
 } from "@/components/features/admin/finances/budget/budget-table-widths"
 import { enumBadge, labelBadge } from "@/components/features/admin/display/badges"
 import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogoTile"
+import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
+import { LoanCounterpartyTile } from "@/components/features/admin/finances/dettes/LoanCounterpartyTile"
 import type { Column } from "@/components/features/admin/table/DataTable"
 import {
   AMOUNT_COLUMN,
@@ -22,9 +25,15 @@ import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import {
   BUDGET_FREQUENCY_LABELS,
+  LOAN_ROW_CATEGORY_LABEL,
+  loanRowSubtitle,
+  rowAmountCents,
+  rowCharge,
   rowExpense,
   rowFacts,
-  viewUsage,
+  rowFirstChargeOn,
+  rowMonthlyCents,
+  rowYearlyCents,
   type BudgetRow,
   type BudgetView,
 } from "@/lib/finances/budget-views"
@@ -34,11 +43,8 @@ import {
   EXPENSE_FIELD_LABELS as LABELS,
   EXPENSE_USAGE_ICONS,
   EXPENSE_USAGE_LABELS,
-  monthlyCostCents,
-  nextChargeOn,
-  yearlyCostCents,
 } from "@/lib/finances/expenses"
-import type { AdminExpense } from "@/server/queries/finances"
+import { LoanIcon } from "@/lib/icons"
 
 // Visuel de la première colonne : le logo de l'entreprise liée, sinon le glyphe de la catégorie.
 function leadingVisual(row: BudgetRow) {
@@ -51,6 +57,8 @@ function leadingVisual(row: BudgetRow) {
         <GlyphTile icon={EXPENSE_CATEGORY_ICONS[category] ?? Coins} />
       )
     }
+    case "loan":
+      return <LoanCounterpartyTile company={row.loan.company} />
     case "purchase":
       return <GlyphTile icon={PURCHASE_CATEGORY_ICONS[row.purchase.category] ?? Coins} />
     default:
@@ -62,6 +70,8 @@ function categoryCell(row: BudgetRow) {
   switch (row.kind) {
     case "expense":
       return enumBadge(row.expense.category, EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_ICONS)
+    case "loan":
+      return <EnumBadge label={LOAN_ROW_CATEGORY_LABEL} icon={LoanIcon} />
     case "purchase":
       return enumBadge(row.purchase.category, PURCHASE_CATEGORY_LABELS, PURCHASE_CATEGORY_ICONS)
     default:
@@ -69,7 +79,7 @@ function categoryCell(row: BudgetRow) {
   }
 }
 
-// Une dépense terminée n'a plus de coût, un achat ponctuel n'en a pas de récurrent : la cellule reste vide.
+// Sans coût récurrent, la cellule reste vide.
 function yearlyCell(yearlyCents: number | null) {
   return yearlyCents === null ? null : (
     <span className="text-muted-foreground">{formatWholeEuros(yearlyCents)}</span>
@@ -92,17 +102,11 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
     ...spec,
   })
 
-  const ofExpense =
-    <T,>(compute: (expense: AdminExpense, today: Date) => T | null) =>
-    (row: BudgetRow): T | null => {
-      const expense = rowExpense(row)
-      return expense && compute(expense, today)
-    }
-  const monthly = ofExpense(monthlyCostCents)
-  const yearly = ofExpense(yearlyCostCents)
-  const nextCharge = ofExpense(nextChargeOn)
+  const monthly = (row: BudgetRow) => rowMonthlyCents(row, today)
+  const yearly = (row: BudgetRow) => rowYearlyCents(row, today)
+  const nextCharge = (row: BudgetRow) => rowCharge(row, today)?.on ?? null
 
-  return [
+  const columns: Column<BudgetRow>[] = [
     {
       key: "expense",
       header: LABELS.expense,
@@ -116,25 +120,21 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
       },
       cell: (row) => {
         const { name, party } = rowFacts(row)
-        return <TitleCell title={name} subtitle={party} leading={leadingVisual(row)} />
+        const subtitle = row.kind === "loan" ? loanRowSubtitle(row.loan, today) : party
+        return <TitleCell title={name} subtitle={subtitle} leading={leadingVisual(row)} />
       },
     },
-    ...(viewUsage(view) === null
-      ? [
-          column("usage", {
-            cell: (row) =>
-              enumBadge(rowFacts(row).usage, EXPENSE_USAGE_LABELS, EXPENSE_USAGE_ICONS),
-          }),
-        ]
-      : []),
+    column("usage", {
+      cell: (row) => enumBadge(rowFacts(row).usage, EXPENSE_USAGE_LABELS, EXPENSE_USAGE_ICONS),
+    }),
     column("category", { cell: categoryCell }),
     column("frequency", {
       cell: (row) => labelBadge(BUDGET_FREQUENCY_LABELS[rowFacts(row).frequency]),
     }),
     column("amount", {
       ...AMOUNT_COLUMN,
-      sortValue: (row) => rowFacts(row).amountCents,
-      cell: (row) => formatEuroCents(rowFacts(row).amountCents),
+      sortValue: (row) => rowAmountCents(row, today),
+      cell: (row) => formatEuroCents(rowAmountCents(row, today)),
     }),
     column("monthly", {
       ...AMOUNT_COLUMN,
@@ -154,7 +154,7 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
     }),
     column("firstChargeOn", {
       ...DATE_COLUMN,
-      cell: (row) => formatDateOnly(rowExpense(row)?.firstChargeOn ?? null),
+      cell: (row) => formatDateOnly(rowFirstChargeOn(row)),
     }),
     column("endsOn", {
       ...DATE_COLUMN,
@@ -165,4 +165,5 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
       cell: (row) => truncatedCell(rowExpense(row)?.notes),
     }),
   ]
+  return columns.filter(({ key }) => hasBudgetColumn(view, key))
 }

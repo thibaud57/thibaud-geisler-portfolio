@@ -459,6 +459,7 @@ model Company {
   invoicesAsContractor Invoice[]          @relation("InvoiceContractor")
   tools                CompanyTool[]
   expenses             Expense[]
+  loans                Loan[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -1530,6 +1531,95 @@ model Expense {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([companyId])
+  @@schema("finances")
+}
+
+enum LoanKind {
+  IMMOBILIER
+  CONSOMMATION
+  ENTRE_PROCHES
+
+  @@schema("finances")
+}
+
+enum LoanDirection {
+  EMPRUNTE
+  PRETE
+
+  @@schema("finances")
+}
+
+enum LoanPhaseNature {
+  AMORTISSEMENT
+  DIFFERE
+  SUSPENSION
+
+  @@schema("finances")
+}
+
+// Une contrepartie et une seule : la migration ajoute en SQL les CHECK que Prisma ne sait pas écrire.
+model Loan {
+  id               String         @id @default(uuid(7))
+  name             String
+  kind             LoanKind
+  direction        LoanDirection
+  companyId        String?
+  company          Company?       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  counterpartyName String?
+  capitalCents     Int
+  startedOn        DateTime       @db.Date
+  chargeDay        Int
+  notes            String?
+  phases           LoanPhase[]
+  balances         LoanBalance[]
+  documents        LoanDocument[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+model LoanPhase {
+  id             String          @id @default(uuid(7))
+  loanId         String
+  loan           Loan            @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  nature         LoanPhaseNature
+  startsOn       DateTime        @db.Date
+  endsOn         DateTime?       @db.Date
+  // Taux annuel en centièmes de pour cent.
+  rateBp         Int
+  // Hors assurance.
+  paymentCents   Int
+  insuranceCents Int             @default(0)
+
+  @@index([loanId])
+  @@schema("finances")
+}
+
+model LoanBalance {
+  id           String   @id @default(uuid(7))
+  loanId       String
+  loan         Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  on           DateTime @db.Date
+  balanceCents Int
+
+  @@unique([loanId, on])
+  @@schema("finances")
+}
+
+model LoanDocument {
+  id       String @id @default(uuid(7))
+  loanId   String
+  loan     Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  fileKey  String @unique
+  fileName String
+  size     Int
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([loanId])
   @@schema("finances")
 }
 

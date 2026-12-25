@@ -1,10 +1,24 @@
 import "server-only"
 
-import type { Expense, Prisma } from "@/generated/prisma/client"
-import { compareExpenseNames } from "@/lib/finances/expenses"
-import { expenseIdSchema, purchaseIdSchema, type ExpenseId, type PurchaseId } from "@/lib/ids"
+import type { Expense, Loan, LoanDocument, Prisma } from "@/generated/prisma/client"
+import type { LoanBalanceLine, LoanPhaseLine } from "@/lib/finances/loans"
+import {
+  expenseIdSchema,
+  loanBalanceIdSchema,
+  loanDocumentIdSchema,
+  loanIdSchema,
+  loanPhaseIdSchema,
+  purchaseIdSchema,
+  type ExpenseId,
+  type LoanBalanceId,
+  type LoanDocumentId,
+  type LoanId,
+  type LoanPhaseId,
+  type PurchaseId,
+} from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
+import { compareNames } from "@/lib/text"
 import { findPurchasesForAdmin, type AdminPurchase } from "@/server/queries/comptabilite"
 import { findCompanyOptions, type CompanyOption } from "@/server/queries/companies"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
@@ -17,6 +31,19 @@ export interface AdminExpense extends Readonly<
   readonly company: CompanyRef | null
   // Factures rattachées à la ligne, la plus récente d'abord.
   readonly purchases: readonly { readonly id: PurchaseId; readonly label: string }[]
+}
+
+export interface AdminLoan extends Readonly<
+  Omit<Loan, "id" | "companyId" | "createdAt" | "updatedAt">
+> {
+  readonly id: LoanId
+  readonly version: string
+  readonly company: CompanyRef | null
+  readonly phases: readonly (LoanPhaseLine & { readonly id: LoanPhaseId })[]
+  readonly balances: readonly (LoanBalanceLine & { readonly id: LoanBalanceId })[]
+  readonly documents: readonly (Readonly<Pick<LoanDocument, "fileKey" | "fileName" | "size">> & {
+    readonly id: LoanDocumentId
+  })[]
 }
 
 const adminExpenseSelect = {
@@ -34,21 +61,86 @@ const adminExpenseSelect = {
   purchases: { select: { id: true, label: true }, orderBy: [{ issuedOn: "desc" }, { id: "desc" }] },
 } as const satisfies Prisma.ExpenseSelect
 
+const adminLoanSelect = {
+  id: true,
+  name: true,
+  kind: true,
+  direction: true,
+  counterpartyName: true,
+  capitalCents: true,
+  startedOn: true,
+  chargeDay: true,
+  notes: true,
+  updatedAt: true,
+  company: { select: companyRefSelect },
+  phases: {
+    select: {
+      id: true,
+      nature: true,
+      startsOn: true,
+      endsOn: true,
+      rateBp: true,
+      paymentCents: true,
+      insuranceCents: true,
+    },
+    orderBy: { startsOn: "asc" },
+  },
+  balances: { select: { id: true, on: true, balanceCents: true }, orderBy: { on: "desc" } },
+  documents: {
+    select: { id: true, fileKey: true, fileName: true, size: true },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  },
+} as const satisfies Prisma.LoanSelect
+
+// Partagée par l'écran Dettes et le Budget.
+async function findAdminLoans(): Promise<readonly AdminLoan[]> {
+  const rows = await prisma.loan.findMany({ select: adminLoanSelect })
+  return rows
+    .toSorted(compareNames)
+    .map(({ id, updatedAt, phases, balances, documents, ...loan }) => ({
+      ...loan,
+      id: loanIdSchema.parse(id),
+      version: recordVersion([updatedAt]),
+      phases: phases.map((phase) => ({ ...phase, id: loanPhaseIdSchema.parse(phase.id) })),
+      balances: balances.map((balance) => ({
+        ...balance,
+        id: loanBalanceIdSchema.parse(balance.id),
+      })),
+      documents: documents.map((document) => ({
+        ...document,
+        id: loanDocumentIdSchema.parse(document.id),
+      })),
+    }))
+}
+
+export interface LoansData {
+  readonly loans: readonly AdminLoan[]
+  // Toutes, avec leurs types : le champ Prêteur ne propose que les établissements financiers et celui du prêt.
+  readonly companies: readonly CompanyOption[]
+}
+
+export async function findLoansForAdmin(): Promise<LoansData> {
+  const [loans, companies] = await Promise.all([findAdminLoans(), findCompanyOptions()])
+  return { loans, companies }
+}
+
 export interface BudgetData {
   readonly expenses: readonly AdminExpense[]
+  readonly loans: readonly AdminLoan[]
   readonly companies: readonly CompanyOption[]
   readonly purchases: readonly AdminPurchase[]
 }
 
 export async function findBudgetForAdmin(now: Date): Promise<BudgetData> {
-  const [rows, companies, purchases] = await Promise.all([
+  const [rows, loans, companies, purchases] = await Promise.all([
     prisma.expense.findMany({ select: adminExpenseSelect }),
+    findAdminLoans(),
     findCompanyOptions(),
     findPurchasesForAdmin(now),
   ])
   return {
     expenses: rows
-      .toSorted(compareExpenseNames)
+      .toSorted(compareNames)
       .map(({ id, updatedAt, purchases: linked, ...expense }) => ({
         ...expense,
         id: expenseIdSchema.parse(id),
@@ -58,6 +150,7 @@ export async function findBudgetForAdmin(now: Date): Promise<BudgetData> {
           label: purchase.label,
         })),
       })),
+    loans,
     companies,
     purchases,
   }

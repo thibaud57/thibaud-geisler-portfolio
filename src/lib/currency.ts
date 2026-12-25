@@ -26,6 +26,10 @@ export function formatEuroCents(cents: number | null): string | null {
   return cents === null ? null : EURO_CENTS.format(cents / 100)
 }
 
+// À l'euro quand le montant est rond, au centime sinon : 18,50 € ne s'arrondit pas.
+export const formatExactEuros = (cents: number): string =>
+  cents % 100 === 0 ? formatWholeEuros(cents) : formatEuroCents(cents)
+
 const BASIS_POINTS = new Intl.NumberFormat("fr-FR", {
   style: "percent",
   maximumFractionDigits: 2,

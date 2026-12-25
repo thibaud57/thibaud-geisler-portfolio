@@ -82,6 +82,9 @@ await play(
     ["vue pro", async (report) => {
       await openBudget("/admin/budget/pro")
       report.check((await expenseRow().count()) === 0, "la dépense Perso est absente de la vue Pro")
+      const submenu = page.locator('[data-slot="sidebar-menu-sub"]').filter({ has: page.locator('a[href="/admin/budget/pro"]') })
+      const entries = (await submenu.locator("a").allTextContents()).join(", ")
+      report.check(entries === "Tout, Perso, Pro, Prêts", "le sous-menu de Budget liste ses vues", entries)
     }],
     ["entreprise retenue", async (report) => {
       await screens.openList("/admin/entreprises")

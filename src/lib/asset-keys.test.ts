@@ -8,9 +8,11 @@ import {
   contractDocumentKey,
   declarationFileKey,
   invoiceFileKey,
+  isAdminAssetKey,
   isGuardedAssetKey,
   isOverwritableAssetKey,
   isProjectAssetKey,
+  loanDocumentKey,
   projectAssetFolder,
   purchaseFileKey,
   storedFolderOf,
@@ -80,6 +82,18 @@ describe("purchase keys", () => {
     expect(isGuardedAssetKey(key)).toBe(true)
     expect(validateAssetPath(key.split("/")).ok).toBe(true)
     expect(storedFolderOf(key)).toMatchObject({ domain: "Comptabilité", label: "Achats" })
+  })
+})
+
+describe("loan document keys", () => {
+  it("keeps loan documents in the private folder", () => {
+    const key = loanDocumentKey("0192f3a0-eeee-7000-8000-000000000007", "pdf")
+
+    expect(key).toBe("freelance/finances/dettes/0192f3a0-eeee-7000-8000-000000000007.pdf")
+    expect(isAdminAssetKey(key)).toBe(true)
+    expect(isGuardedAssetKey(key)).toBe(true)
+    expect(validateAssetPath(key.split("/")).ok).toBe(true)
+    expect(storedFolderOf(key)).toMatchObject({ domain: "Finances", label: "Documents de prêt" })
   })
 })
 

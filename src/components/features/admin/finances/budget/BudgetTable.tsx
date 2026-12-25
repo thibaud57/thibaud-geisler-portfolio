@@ -2,11 +2,13 @@
 
 import { useCallback, useMemo, useState } from "react"
 import { Coins, ExternalLink } from "lucide-react"
+import type { Route } from "next"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
 import { budgetColumns } from "@/components/features/admin/finances/budget/budget-columns"
+import { hasBudgetColumn } from "@/components/features/admin/finances/budget/budget-table-widths"
 import { DeleteExpenseDialog } from "@/components/features/admin/finances/budget/DeleteExpenseDialog"
 import { buildExpenseDetail } from "@/components/features/admin/finances/budget/expense-detail"
 import { ExpenseFormDialog } from "@/components/features/admin/finances/budget/ExpenseFormDialog"
@@ -16,7 +18,7 @@ import { RowActionButton } from "@/components/features/admin/table/RowActionButt
 import type { Sections } from "@/components/features/admin/table/sections"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
-import { purchaseDetailHref } from "@/lib/admin/routes"
+import { loanDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
 import {
@@ -28,7 +30,7 @@ import {
   groupMeta,
   rowFacts,
   rowGroup,
-  viewUsage,
+  showsGroups,
   type BudgetRow,
   type BudgetView,
 } from "@/lib/finances/budget-views"
@@ -43,6 +45,16 @@ import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminExpense } from "@/server/queries/finances"
 
 type FacetKey = "usage" | "category" | "frequency"
+
+function OpenRowLink({ label, href }: { label: string; href: Route }) {
+  return (
+    <RowActionButton aria-label={label} asChild>
+      <Link href={href} prefetch={false}>
+        <ExternalLink aria-hidden className="size-4" />
+      </Link>
+    </RowActionButton>
+  )
+}
 
 function buildFacets(
   view: BudgetView,
@@ -64,8 +76,8 @@ function buildFacets(
     (row: BudgetRow) => rowFacts(row).usage,
   )
 
-  return [
-    ...(viewUsage(view) === null ? [usage] : []),
+  const facets: readonly Facet<BudgetRow, FacetKey>[] = [
+    usage,
     {
       key: "category",
       label: LABELS.category,
@@ -80,6 +92,7 @@ function buildFacets(
       (row: BudgetRow) => rowFacts(row).frequency,
     ),
   ]
+  return facets.filter(({ key }) => hasBudgetColumn(view, key))
 }
 
 const GROUPS = keysOf(BUDGET_GROUP_LABELS)
@@ -132,13 +145,19 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
                 <DeleteExpenseDialog expense={row.expense} />
               </>
             )
+          case "loan":
+            return (
+              <OpenRowLink
+                label={`Ouvrir ${row.loan.name} dans Dettes`}
+                href={loanDetailHref(row.id)}
+              />
+            )
           case "purchase":
             return (
-              <RowActionButton aria-label={`Ouvrir ${row.purchase.label} dans Achats`} asChild>
-                <Link href={purchaseDetailHref(row.id)} prefetch={false}>
-                  <ExternalLink aria-hidden className="size-4" />
-                </Link>
-              </RowActionButton>
+              <OpenRowLink
+                label={`Ouvrir ${row.purchase.label} dans Achats`}
+                href={purchaseDetailHref(row.id)}
+              />
             )
           default:
             return assertNever(row)
@@ -148,7 +167,10 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
     [view, today],
   )
   const facets = useMemo(() => buildFacets(view, rows), [view, rows])
-  const sections = useMemo(() => buildSections(today), [today])
+  const sections = useMemo(
+    () => (showsGroups(view) ? buildSections(today) : undefined),
+    [view, today],
+  )
   const footer = useCallback(
     (filtered: readonly BudgetRow[]) => {
       const totals = budgetTotals(filtered, today)
@@ -173,6 +195,9 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
             case "expense":
               openDetail(row.expense)
               break
+            case "loan":
+              router.push(loanDetailHref(row.id))
+              break
             case "purchase":
               router.push(purchaseDetailHref(row.id))
               break
@@ -187,7 +212,11 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
         empty={{
           icon: Coins,
           title: "Aucune ligne",
-          description: "Aucune dépense pour le moment. Enregistrez-en une via le bouton ci-dessus.",
+          // La vue des prêts ne s'alimente pas d'ici : elle renvoie à Dettes.
+          description:
+            view === "prets"
+              ? "Aucun prêt en cours. Enregistrez-en un dans Dettes."
+              : "Aucune dépense pour le moment. Enregistrez-en une via le bouton ci-dessus.",
         }}
       />
       {dialog}

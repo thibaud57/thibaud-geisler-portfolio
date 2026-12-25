@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest"
 import {
   ADMIN_NAV_GROUPS,
   entryHref,
-  isAdminNavItemActive,
   MISSION_NAV_LABEL,
   missionNavItems,
 } from "@/config/admin-nav-items"
@@ -45,10 +44,8 @@ describe("ADMIN_NAV_GROUPS", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Comptabilité")
     const items = group && "items" in group ? group.items : []
 
-    const active = isAdminNavItemActive("/admin/achats", items[1]?.href ?? "")
-
     expect(items.map((item) => item.label)).toEqual(["Facturation", "Achats", "Déclarations"])
-    expect(active).toBe(true)
+    expect(items[1]?.href).toBe("/admin/achats")
   })
 
   it("lands on the full view of the budget", () => {
@@ -58,7 +55,21 @@ describe("ADMIN_NAV_GROUPS", () => {
     const landing = budget?.href && entryHref({ ...budget, href: budget.href })
 
     expect(landing).toBe("/admin/budget")
-    expect(budget?.subItems?.map((item) => item.label)).toEqual(["Tout", "Perso", "Pro"])
+    expect(budget?.subItems?.map((item) => item.label)).toEqual(["Tout", "Perso", "Pro", "Prêts"])
+  })
+
+  it("lists Dettes between Budget and Investissement", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const items = group && "items" in group ? group.items : []
+
+    expect(items.map((item) => item.label)).toEqual([
+      "Trésorerie",
+      "Prévisionnel",
+      "Budget",
+      "Dettes",
+      "Investissement",
+    ])
+    expect(items[3]?.href).toBe("/admin/dettes")
   })
 
   it("ends the mission group with the Historique entry", () => {

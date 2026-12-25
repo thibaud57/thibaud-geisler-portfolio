@@ -1,5 +1,6 @@
 import type { InvoiceFileExtension } from "@/lib/comptabilite/invoice-files"
 import type { ProjectType } from "@/generated/prisma/client"
+import type { LoanDocumentExtension } from "@/lib/finances/loan-files"
 import type { ActivityReportId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
@@ -7,7 +8,7 @@ import type { MissionDocumentExtension } from "@/lib/missions/document-files"
 // Sans Zod, à la différence de `@/lib/schemas/asset` : `buildAssetUrl` s'en sert dans des composants
 // client des pages publiques, qui embarqueraient sinon Zod et son test `new Function`, refusé par la CSP.
 
-// Miroir du schema `freelance` (ADR-011) : une clé qui y commence vit sur portfolio-admin.
+// Une clé `freelance/` vit sur portfolio-admin (ADR-011) : ce préfixe porte aussi les fichiers du schema `finances`.
 export function isAdminAssetKey(key: string): boolean {
   return key.startsWith("freelance/")
 }
@@ -103,12 +104,20 @@ export function purchaseFileKey(token: string, extension: MissionDocumentExtensi
   return `${PURCHASE_FOLDER}/${token}.${extension}`
 }
 
+export const FINANCE_FOLDER = "freelance/finances"
+const LOAN_DOCUMENT_FOLDER = `${FINANCE_FOLDER}/dettes` as const
+
+export function loanDocumentKey(token: string, extension: LoanDocumentExtension): string {
+  return `${LOAN_DOCUMENT_FOLDER}/${token}.${extension}`
+}
+
 type RecordFolder =
   | typeof CONTRACT_DOCUMENT_FOLDER
   | typeof ACTIVITY_REPORT_DOCUMENT_FOLDER
   | typeof INVOICE_FOLDER
   | typeof DECLARATION_FOLDER
   | typeof PURCHASE_FOLDER
+  | typeof LOAN_DOCUMENT_FOLDER
 
 interface FolderCaption {
   readonly domain: string
@@ -126,6 +135,7 @@ const FOLDER_CAPTIONS: Record<AssetFolder | RecordFolder, FolderCaption> = {
   [INVOICE_FOLDER]: { domain: "Comptabilité", label: "Factures" },
   [DECLARATION_FOLDER]: { domain: "Comptabilité", label: "Déclarations" },
   [PURCHASE_FOLDER]: { domain: "Comptabilité", label: "Achats" },
+  [LOAN_DOCUMENT_FOLDER]: { domain: "Finances", label: "Documents de prêt" },
 }
 
 // Dépôt à la main : `ASSET_FOLDERS` seulement.

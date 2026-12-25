@@ -19,6 +19,7 @@ import {
   engagementNoteIdSchema,
   expenseIdSchema,
   invoiceIdSchema,
+  loanIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
@@ -44,6 +45,7 @@ import {
   type EngagementNoteId,
   type ExpenseId,
   type InvoiceId,
+  type LoanId,
   type MissionPhaseId,
   type OpportunityId,
   type PublisherId,
@@ -57,6 +59,7 @@ import {
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
+import { loanLine, loanPhaseLine } from "@/testing/finances"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -370,6 +373,48 @@ export async function seedExpense(
     },
   })
   return expenseIdSchema.parse(row.id)
+}
+
+// Rejouable : deux prêts semés dans un même test partagent l'établissement.
+async function seedLender() {
+  const lender = await prisma.company.upsert({
+    where: { slug: "globex-banque" },
+    create: { slug: "globex-banque", name: "Globex Banque", types: ["ETABLISSEMENT_FINANCIER"] },
+    update: {},
+  })
+  return lender.id
+}
+
+// Une entreprise n'est semée que si `loan` ne dit rien de la contrepartie.
+export async function seedLoan({
+  loan = {},
+  phases = [loanPhaseLine()],
+  balances = [...loanLine().balances],
+}: {
+  loan?: Partial<Prisma.LoanUncheckedCreateInput>
+  phases?: Prisma.LoanPhaseCreateWithoutLoanInput[]
+  balances?: Prisma.LoanBalanceCreateWithoutLoanInput[]
+} = {}): Promise<LoanId> {
+  const companyId =
+    loan.companyId === undefined && loan.counterpartyName === undefined
+      ? await seedLender()
+      : loan.companyId
+  const { direction, capitalCents, startedOn, chargeDay } = loanLine()
+  const row = await prisma.loan.create({
+    data: {
+      name: "Prêt auto",
+      kind: "CONSOMMATION",
+      direction,
+      capitalCents,
+      startedOn,
+      chargeDay,
+      ...loan,
+      companyId,
+      phases: { create: phases },
+      balances: { create: balances },
+    },
+  })
+  return loanIdSchema.parse(row.id)
 }
 
 // Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.

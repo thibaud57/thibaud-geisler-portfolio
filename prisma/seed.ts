@@ -1377,6 +1377,155 @@ const EXPENSES: readonly WithId<Prisma.ExpenseUncheckedCreateInput>[] = [
   },
 ]
 
+const LENDERS: readonly WithId<Prisma.CompanyUncheckedCreateInput>[] = [
+  {
+    id: id(210),
+    slug: "globex-banque",
+    name: "Globex Banque",
+    types: ["ETABLISSEMENT_FINANCIER"],
+    zones: ["FRANCE"],
+  },
+  {
+    id: id(211),
+    slug: "initech-credit",
+    name: "Initech Crédit",
+    types: ["ETABLISSEMENT_FINANCIER"],
+    zones: ["FRANCE"],
+  },
+]
+
+// Tout est daté depuis le mois du passage : statuts, suspension en cours et courbe restent parlants quel que soit le jour.
+const LOANS: readonly WithId<Prisma.LoanUncheckedCreateInput>[] = [
+  {
+    id: id(2801),
+    name: "Prêt immobilier",
+    kind: "IMMOBILIER",
+    direction: "EMPRUNTE",
+    companyId: id(210),
+    capitalCents: 18000000,
+    startedOn: monthStart(-36),
+    chargeDay: 5,
+    // Deux paliers : la mensualité monte dans un an.
+    phases: {
+      create: [
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(-36),
+          endsOn: monthEnd(11),
+          rateBp: 180,
+          paymentCents: 75000,
+          insuranceCents: 3000,
+        },
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(12),
+          rateBp: 180,
+          paymentCents: 95000,
+          insuranceCents: 3000,
+        },
+      ],
+    },
+    balances: {
+      create: [
+        { on: monthStart(-12), balanceCents: 17100000 },
+        { on: monthStart(0), balanceCents: 16300000 },
+      ],
+    },
+  },
+  {
+    id: id(2802),
+    name: "Prêt auto",
+    kind: "CONSOMMATION",
+    direction: "EMPRUNTE",
+    companyId: id(211),
+    capitalCents: 1200000,
+    startedOn: monthStart(-18),
+    chargeDay: 10,
+    phases: {
+      create: [
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(-18),
+          rateBp: 490,
+          paymentCents: 25000,
+          insuranceCents: 800,
+        },
+      ],
+    },
+    balances: {
+      create: [
+        { on: monthStart(-12), balanceCents: 1075000 },
+        { on: monthStart(0), balanceCents: 830000 },
+      ],
+    },
+  },
+  {
+    id: id(2803),
+    name: "Avance familiale",
+    kind: "ENTRE_PROCHES",
+    direction: "EMPRUNTE",
+    counterpartyName: "Jane Doe",
+    capitalCents: 300000,
+    startedOn: monthStart(-10),
+    chargeDay: 15,
+    phases: {
+      create: [
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(-10),
+          endsOn: monthEnd(-2),
+          rateBp: 0,
+          paymentCents: 10000,
+          insuranceCents: 0,
+        },
+        {
+          nature: "SUSPENSION",
+          startsOn: monthStart(-1),
+          endsOn: monthEnd(4),
+          rateBp: 0,
+          paymentCents: 0,
+          insuranceCents: 0,
+        },
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(5),
+          rateBp: 0,
+          paymentCents: 10000,
+          insuranceCents: 0,
+        },
+      ],
+    },
+    balances: { create: [{ on: monthStart(0), balanceCents: 210000 }] },
+  },
+  {
+    id: id(2804),
+    name: "Prêt travaux",
+    kind: "CONSOMMATION",
+    direction: "EMPRUNTE",
+    companyId: id(210),
+    capitalCents: 500000,
+    startedOn: monthStart(-30),
+    chargeDay: 20,
+    phases: {
+      create: [
+        {
+          nature: "AMORTISSEMENT",
+          startsOn: monthStart(-30),
+          rateBp: 300,
+          paymentCents: 21000,
+          insuranceCents: 0,
+        },
+      ],
+    },
+    balances: {
+      create: [
+        { on: monthStart(-12), balanceCents: 160000 },
+        { on: monthStart(-2), balanceCents: 0 },
+      ],
+    },
+  },
+]
+
 async function seedAdmin(): Promise<void> {
   const now = new Date()
   await prisma.user.create({
@@ -1530,6 +1679,9 @@ async function seedFinances(): Promise<void> {
     where: { id: id(2602) },
     data: { expenseId: HOSTING_EXPENSE_ID },
   })
+  await prisma.company.createMany({ data: [...LENDERS] })
+  // Les phases et les restants dus s'écrivent avec leur prêt, hors de portée de createMany.
+  for (const loan of LOANS) await prisma.loan.create({ data: loan })
 }
 
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien

@@ -19,6 +19,7 @@ import { RowActionButton } from "@/components/features/admin/table/RowActionButt
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { deleteOutcomeOf } from "@/lib/admin/delete-outcome"
 import { GENERIC_ERROR_TOAST } from "@/lib/admin/toasts"
 import { formatDateOnly } from "@/lib/date-time"
 import type { DeleteState } from "@/lib/form-state"
@@ -169,63 +170,79 @@ export function CheckLine({
 }
 
 // Le toast dit le résultat, la page se relit d'elle-même.
-export function useDeleteItem(destroy: () => Promise<DeleteState>, deletedToast: string) {
+export function useDeleteItem<TRefusal extends string = never>(
+  destroy: () => Promise<DeleteState<TRefusal>>,
+  deletedToast: string,
+  // Le message de chaque refus du domaine, pour une action qui peut en opposer un.
+  refusalToasts?: Record<TRefusal, string>,
+) {
   const [deleting, startDelete] = useTransition()
 
   function remove() {
     startDelete(async () => {
       const result = await destroy().catch(() => null)
-      if (result?.ok) toast.success(deletedToast)
-      else toast.error(GENERIC_ERROR_TOAST)
+      const outcome = result && deleteOutcomeOf<string>(result, refusalToasts)
+      if (outcome?.status === "deleted") toast.success(deletedToast)
+      else toast.error(outcome?.status === "denied" ? outcome.reason : GENERIC_ERROR_TOAST)
     })
   }
 
   return { deleting, remove }
 }
 
-interface RowActionsProps {
-  // Complète « Modifier » et « Supprimer » dans le nom des boutons.
-  subject: string
+interface Removal {
   // La question de la confirmation : « Supprimer cette tâche ? ».
   confirmMessage: string
   deleting: boolean
-  onEdit: () => void
   onDelete: () => void
 }
 
-export function RowActions({
+type RowActionsProps = {
+  // Complète « Modifier » et « Supprimer » dans le nom des boutons.
+  subject: string
+  onEdit?: () => void
+} & (Removal | { confirmMessage?: never; deleting?: never; onDelete?: never })
+
+export function RowActions({ subject, onEdit, ...removal }: RowActionsProps) {
+  return (
+    <>
+      {onEdit ? (
+        <RowActionButton aria-label={`Modifier ${subject}`} onClick={onEdit}>
+          <Pencil className="size-4" />
+        </RowActionButton>
+      ) : null}
+      {removal.onDelete ? <RemoveAction subject={subject} {...removal} /> : null}
+    </>
+  )
+}
+
+function RemoveAction({
   subject,
   confirmMessage,
   deleting,
-  onEdit,
   onDelete,
-}: RowActionsProps) {
+}: Removal & { subject: string }) {
   const [confirming, setConfirming] = useState(false)
 
   return (
-    <>
-      <RowActionButton aria-label={`Modifier ${subject}`} onClick={onEdit}>
-        <Pencil className="size-4" />
-      </RowActionButton>
-      <Popover open={confirming} onOpenChange={setConfirming}>
-        <PopoverTrigger asChild>
-          <RowActionButton aria-label={`Supprimer ${subject}`} disabled={deleting}>
-            <Trash2 className="size-4" />
-          </RowActionButton>
-        </PopoverTrigger>
-        <PopoverContent align="end">
-          <RemovalConfirmation
-            message={confirmMessage}
-            confirmLabel="Supprimer"
-            deleting={deleting}
-            onCancel={() => {
-              setConfirming(false)
-            }}
-            onConfirm={onDelete}
-          />
-        </PopoverContent>
-      </Popover>
-    </>
+    <Popover open={confirming} onOpenChange={setConfirming}>
+      <PopoverTrigger asChild>
+        <RowActionButton aria-label={`Supprimer ${subject}`} disabled={deleting}>
+          <Trash2 className="size-4" />
+        </RowActionButton>
+      </PopoverTrigger>
+      <PopoverContent align="end">
+        <RemovalConfirmation
+          message={confirmMessage}
+          confirmLabel="Supprimer"
+          deleting={deleting}
+          onCancel={() => {
+            setConfirming(false)
+          }}
+          onConfirm={onDelete}
+        />
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -266,9 +283,14 @@ export function InlineForm({ onSubmit, pending, onCancel, children }: InlineForm
 
   // Le déclencheur de l'édition disparaît avec la ligne : sans cela, le focus reste sur la modale.
   useEffect(() => {
-    const field = formRef.current?.querySelector("textarea")
+    const field = formRef.current?.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      "textarea, input[type=text], input[type=number]",
+    )
     field?.focus()
-    field?.setSelectionRange(field.value.length, field.value.length)
+    // Un champ nombre n'a pas de sélection : la lui poser lève.
+    if (field && field.type !== "number") {
+      field.setSelectionRange(field.value.length, field.value.length)
+    }
   }, [])
 
   return (

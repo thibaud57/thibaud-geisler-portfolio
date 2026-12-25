@@ -150,6 +150,18 @@ describe("companyInUseReason", () => {
     )
   })
 
+  it("names the loans in the admin refusal", () => {
+    const reason = companyInUseReason({
+      opportunities: [],
+      projects: [],
+      loans: [{ name: "Prêt auto" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 1 prêt et ne peut pas être supprimée. Prêts : Prêt auto.",
+    )
+  })
+
   it("falls back to a generic sentence when no cause could be read", () => {
     const reason = companyInUseReason({ opportunities: [], projects: [] })
 

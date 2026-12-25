@@ -25,6 +25,7 @@ export interface CompanyInUseState extends FormFailure<CompanyInput, "company_in
   readonly phases: CompanyDeletionFacts["phases"]
   readonly invoices: CompanyDeletionFacts["invoices"]
   readonly expenses: CompanyDeletionFacts["expenses"]
+  readonly loans: CompanyDeletionFacts["loans"]
 }
 
 export type CompanyDeleteState =

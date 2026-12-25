@@ -234,6 +234,7 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
         phases: error.phases,
         invoices: error.invoices,
         expenses: error.expenses,
+        loans: error.loans,
       }
     default:
       return assertNever(error)

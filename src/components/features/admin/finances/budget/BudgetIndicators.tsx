@@ -44,14 +44,22 @@ function BudgetCards({ withVital, value }: CardsProps) {
   )
 }
 
-export function BudgetIndicators({ indicators }: { indicators: Indicators }) {
+interface Props {
+  indicators: Indicators
+  // Détail du coût par mois quand il mêle plusieurs natures.
+  monthlyHint: string | null
+}
+
+export function BudgetIndicators({ indicators, monthlyHint }: Props) {
   const { monthlyCents, yearlyCents, vitalCents, next } = indicators
   const values: Record<keyof Indicators, ReactNode> = {
-    monthlyCents: <TextValue>{formatEuroCents(monthlyCents)}</TextValue>,
+    monthlyCents: (
+      <StackedValue lines={{ primary: formatEuroCents(monthlyCents), secondary: monthlyHint }} />
+    ),
     yearlyCents: <TextValue>{formatWholeEuros(yearlyCents)}</TextValue>,
     vitalCents: (
       <StackedValue
-        lines={{ primary: formatEuroCents(vitalCents), secondary: "dépenses récurrentes" }}
+        lines={{ primary: formatEuroCents(vitalCents), secondary: "dépenses et prêts" }}
       />
     ),
     next: (

@@ -56,6 +56,7 @@ import {
   seedCompany,
   seedContractDocument,
   seedExpense,
+  seedLoan,
   seedMissionPhase,
   seedReportWithRecipient,
   seedWorkstream,
@@ -3973,6 +3974,21 @@ describe("crm_delete", () => {
       expect(textOf(result)).toContain("1 budget expense")
       expect(textOf(result)).toContain("the owner detaches it in the admin")
       expect(textOf(result)).not.toContain("Hébergement web")
+      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
+    })
+
+    it("counts the loans without naming them for an agent", async () => {
+      const acme = await seedCompany()
+      await seedLoan({ loan: { companyId: acme.id } })
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("1 loan")
+      expect(textOf(result)).toContain(
+        "the owner changes the lender of the loan or deletes it in the admin",
+      )
+      expect(textOf(result)).not.toContain("Prêt auto")
       expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
     })
 

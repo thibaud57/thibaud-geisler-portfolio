@@ -41,6 +41,10 @@ const TABLE_SCHEMAS = {
   VatDeclaration: "freelance",
   Purchase: "freelance",
   Expense: "finances",
+  Loan: "finances",
+  LoanPhase: "finances",
+  LoanBalance: "finances",
+  LoanDocument: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -74,5 +78,5 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "Purchase",
 ]
 
-// Company en plus : une dépense peut s'y rattacher.
-export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense"]
+// Company en plus : une dépense ou un prêt peut s'y rattacher.
+export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense", "Loan"]

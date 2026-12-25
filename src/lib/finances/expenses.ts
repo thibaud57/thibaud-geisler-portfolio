@@ -23,6 +23,7 @@ import type {
 import { DAY_MS } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { sum } from "@/lib/sum"
+import { compareNames, type Named } from "@/lib/text"
 
 // Tous les jours sont ceux des colonnes `@db.Date` : minuit UTC.
 export type ExpenseLine = Readonly<
@@ -127,24 +128,14 @@ const UTC = tz("UTC")
 
 const WEEK_MS = 7 * DAY_MS
 
-interface NamedExpense {
-  readonly id: string
-  readonly name: string
-}
-
-// Tri en français ici : la base range « Électricité » après « Taxe foncière ».
-export function compareExpenseNames(a: NamedExpense, b: NamedExpense): number {
-  return a.name.localeCompare(b.name, "fr") || a.id.localeCompare(b.id)
-}
-
 // Une dépense terminée n'est plus proposée à un achat : celle qu'il porte déjà reste dans sa liste.
-export function withCurrentExpense<T extends NamedExpense>(
+export function withCurrentExpense<T extends Named>(
   options: readonly T[],
   current: T | null,
 ): readonly T[] {
   return current === null || options.some(({ id }) => id === current.id)
     ? options
-    : [...options, current].toSorted(compareExpenseNames)
+    : [...options, current].toSorted(compareNames)
 }
 
 export function isActiveExpense(line: Pick<ExpenseLine, "endsOn">, today: Date): boolean {
@@ -191,7 +182,7 @@ export function nextChargeOn(line: ExpenseLine, today: Date): Date | null {
 }
 
 // Une dépense terminée n'entre dans aucun total.
-export function totalYearlyCostCents(lines: readonly ExpenseLine[], today: Date): number {
+function totalYearlyCostCents(lines: readonly ExpenseLine[], today: Date): number {
   return sum(lines.map((line) => yearlyCostCents(line, today) ?? 0))
 }
 

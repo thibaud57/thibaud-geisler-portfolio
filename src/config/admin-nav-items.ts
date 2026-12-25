@@ -35,6 +35,7 @@ import {
   ADMIN_DECLARATIONS_VAT_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
+  ADMIN_LOANS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
@@ -42,7 +43,7 @@ import {
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { BillingIcon, LinkedinIcon, PurchaseIcon } from "@/lib/icons"
+import { BillingIcon, LinkedinIcon, LoanIcon, PurchaseIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
@@ -223,8 +224,10 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
           { label: "Tout", href: ADMIN_BUDGET_VIEW_PATHS.all },
           { label: "Perso", href: ADMIN_BUDGET_VIEW_PATHS.perso },
           { label: "Pro", href: ADMIN_BUDGET_VIEW_PATHS.pro },
+          { label: "Prêts", href: ADMIN_BUDGET_VIEW_PATHS.prets },
         ],
       },
+      { label: "Dettes", icon: LoanIcon, href: ADMIN_LOANS_PATH },
       { label: "Investissement", icon: ChartPie },
     ],
   },

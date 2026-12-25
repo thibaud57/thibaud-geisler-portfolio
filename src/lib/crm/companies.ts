@@ -225,7 +225,7 @@ export function companyOpportunities<T>(company: {
   ]
 }
 
-// Pièces, phases, factures et dépenses ne se lisent qu'à la suppression : le refus préalable de l'écran les omet.
+// Pièces, phases, factures, dépenses et prêts ne se lisent qu'à la suppression : le refus préalable de l'écran les omet.
 interface CompanyCauses {
   opportunities: readonly { title: string; role: "client" | "intermediary" }[]
   projects: readonly { titleFr: string }[]
@@ -233,6 +233,7 @@ interface CompanyCauses {
   phases?: readonly { label: string }[]
   invoices?: readonly { number: string }[]
   expenses?: readonly { name: string }[]
+  loans?: readonly { name: string }[]
 }
 
 // L'ordre des clés est celui de la phrase.
@@ -243,6 +244,7 @@ const CAUSE_NOUNS = {
   phases: ["phase", "phases"],
   invoices: ["facture", "factures"],
   expenses: ["dépense", "dépenses"],
+  loans: ["prêt", "prêts"],
 } as const satisfies Record<keyof CompanyCauses, readonly [string, string]>
 
 // « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
@@ -268,6 +270,7 @@ export function companyInUseReason({
   phases = [],
   invoices = [],
   expenses = [],
+  loans = [],
 }: CompanyCauses): string {
   const links = companyLinksLabel({
     projects: projects.length,
@@ -276,6 +279,7 @@ export function companyInUseReason({
     phases: phases.length,
     invoices: invoices.length,
     expenses: expenses.length,
+    loans: loans.length,
   })
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
@@ -298,6 +302,7 @@ export function companyInUseReason({
     phases.length > 0 ? `Phases : ${phases.map(({ label }) => label).join(", ")}.` : null,
     invoices.length > 0 ? `Factures : ${invoices.map(({ number }) => number).join(", ")}.` : null,
     expenses.length > 0 ? `Dépenses : ${expenses.map(({ name }) => name).join(", ")}.` : null,
+    loans.length > 0 ? `Prêts : ${loans.map(({ name }) => name).join(", ")}.` : null,
   ].filter((part): part is string => part !== null)
 
   return [

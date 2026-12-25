@@ -4,17 +4,14 @@ import { expenseIdSchema, type ExpenseId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { ExpenseInput } from "@/lib/schemas/expense"
-import { isPrismaError, violatedConstraint } from "@/lib/server-utils"
 import { writeItem } from "@/server/missions/workstream-writes"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
+import { isCompanyGone } from "./company-link"
+
 export type ExpenseWriteError =
   NotFound | StaleError | { code: "company_not_found" } | { code: "usage_has_purchases" }
-
-function isCompanyGone(err: unknown): boolean {
-  return isPrismaError(err, "P2003") && (violatedConstraint(err)?.includes("companyId") ?? false)
-}
 
 export async function createExpense(
   input: ExpenseInput,

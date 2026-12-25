@@ -152,6 +152,14 @@ export function formatMonth(date: Date): string {
   return MONTH.format(date)
 }
 
+export function addUtcMonths(date: Date, months: number): Date {
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth() + months
+  // Jour 0 du mois suivant : dernier jour du mois cible, qui borne le 31 d'un mois plus court.
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)))
+}
+
 // Minuit UTC : la colonne `@db.Date` garde ce jour-là, quel que soit le fuseau du navigateur ou du runtime.
 // L'aller-retour refuse aussi un jour impossible, que `Date` reporterait sans erreur (2026-02-31 → 3 mars).
 export function isoDayToDate(isoDay: string): Date {

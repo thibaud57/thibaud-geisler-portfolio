@@ -45,7 +45,7 @@ import {
   type PurchaseStatus,
 } from "@/lib/comptabilite/purchases"
 import { zonedToday } from "@/lib/date-time"
-import { compareExpenseNames, isActiveExpense } from "@/lib/finances/expenses"
+import { isActiveExpense } from "@/lib/finances/expenses"
 import {
   accountingRateIdSchema,
   activityReportIdSchema,
@@ -74,6 +74,7 @@ import {
 } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
+import { compareNames } from "@/lib/text"
 import { readPublisherRates } from "@/server/comptabilite/accounting-rates"
 import {
   readPaidInvoices,
@@ -661,7 +662,7 @@ async function readBudgetLineOptions(today: Date): Promise<readonly BudgetLine[]
   })
   return expenses
     .filter((expense) => isActiveExpense(expense, today))
-    .toSorted(compareExpenseNames)
+    .toSorted(compareNames)
     .map(({ id, name }) => ({ id: expenseIdSchema.parse(id), name }))
 }
 

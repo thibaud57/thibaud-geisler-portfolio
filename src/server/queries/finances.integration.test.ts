@@ -2,20 +2,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/r2", () => ({ adminR2: { send: vi.fn() }, R2_ADMIN_BUCKET: "test-admin-bucket" }))
 
-import { budgetIndicators, budgetRows, toExpenseRow } from "@/lib/finances/budget-views"
+import {
+  budgetIndicators,
+  budgetRows,
+  loanRowSubtitle,
+  rowAmountCents,
+  toExpenseRow,
+  viewRows,
+} from "@/lib/finances/budget-views"
+import { loanEnd } from "@/lib/finances/loan-projection"
+import { balanceChartPoints, loanFooter, loanIndicators } from "@/lib/finances/loan-views"
+import { loanStatus } from "@/lib/finances/loans"
 import {
   prisma,
   resetDatabase,
   seedCompanyId,
   seedExpense,
   seedGlobex,
+  seedLoan,
   seedPurchase,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
 import { updatePurchase } from "@/server/comptabilite/purchases"
+import { saveLoanPhase } from "@/server/finances/loans"
 
-import { findBudgetForAdmin } from "./finances"
+import { findBudgetForAdmin, findLoansForAdmin } from "./finances"
 
 const NOW = new Date("2027-03-15T12:00:00Z")
 const TODAY = new Date("2027-03-15")
@@ -134,5 +146,60 @@ describe("findBudgetForAdmin", () => {
     expect(rows.map(({ id }) => id)).toEqual([expenseId, screenId])
     expect(budget.expenses[0]?.purchases).toEqual([{ id: billId, label: "Hébergement, mars" }])
     expect(budgetIndicators("all", rows, TODAY).monthlyCents).toBe(10800)
+  })
+
+  it("drops a suspended loan out of the monthly cost until it resumes", async () => {
+    await seedInsurance()
+    const id = await seedLoan()
+    await saveLoanPhase(id, null, {
+      nature: "SUSPENSION",
+      startsOn: new Date("2027-04-01"),
+      endsOn: new Date("2027-09-30"),
+      rateBp: 0,
+      paymentCents: 0,
+      insuranceCents: 0,
+    })
+    const readOn = new Date("2027-04-15")
+
+    const budget = await findBudgetForAdmin(new Date("2027-04-15T12:00:00Z"))
+
+    const rows = budgetRows(budget, readOn)
+    const [loan] = budget.loans
+    expect(loan?.phases).toHaveLength(3)
+    expect(loan && loanStatus(loan, readOn)).toBe("SUSPENDU")
+    expect(loan && loanEnd(loan)).toEqual({ kind: "computed", on: new Date("2028-09-10") })
+    expect(loan && loanRowSubtitle(loan, readOn)).toBe("Reprend en octobre 2027")
+    expect(viewRows("prets", rows).map((row) => rowAmountCents(row, readOn))).toEqual([0])
+    expect(budgetIndicators("all", rows, readOn)).toMatchObject({
+      monthlyCents: 3000,
+      vitalCents: 3000,
+    })
+  })
+
+  it("lists a granted loan in Dettes and counts it nowhere", async () => {
+    await seedInsurance()
+    await seedLoan({
+      loan: {
+        name: "Avance",
+        kind: "ENTRE_PROCHES",
+        direction: "PRETE",
+        counterpartyName: "Jane Doe",
+        capitalCents: 200000,
+      },
+      balances: [{ on: new Date("2027-03-10"), balanceCents: 200000 }],
+    })
+
+    const [{ loans }, budget] = await Promise.all([findLoansForAdmin(), findBudgetForAdmin(NOW)])
+
+    const rows = budgetRows(budget, TODAY)
+    expect(loans.map(({ name }) => name)).toEqual(["Avance"])
+    expect(loanIndicators(loans, TODAY)).toBeNull()
+    expect(loanFooter(loans, TODAY)).toEqual({ owedCents: 0, monthlyCents: 0 })
+    expect(balanceChartPoints(loans, TODAY)).toEqual([])
+    expect(rows.map(({ kind }) => kind)).toEqual(["expense"])
+    expect(budgetIndicators("all", rows, TODAY)).toMatchObject({
+      monthlyCents: 3000,
+      vitalCents: 3000,
+    })
   })
 })

@@ -44,6 +44,7 @@ import {
 } from "@icons-pack/react-simple-icons"
 import {
   AudioWaveform,
+  Banknote,
   Bot,
   BrainCircuit,
   Bug,
@@ -82,6 +83,8 @@ export type IconComponent = React.ComponentType<{ size?: number; className?: str
 export const BillingIcon: LucideIcon = ReceiptEuro
 
 export const PurchaseIcon: LucideIcon = ShoppingCart
+
+export const LoanIcon: LucideIcon = Banknote
 
 const TAG_ICONS = {
   "simple-icons:android": SiAndroid,
