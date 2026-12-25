@@ -41,7 +41,7 @@ import {
 import { expectedToolsFor } from "@/lib/missions/activity-reports"
 import { missionClientIdOf, missionClientOf } from "@/lib/missions/missions"
 import { prisma } from "@/lib/prisma"
-import { getAssetObject } from "@/server/assets/buckets"
+import { readAssetBytes } from "@/server/assets/buckets"
 
 const log = logger.child({ route: "/admin/api/activity-reports/[id]/pdf" })
 
@@ -152,7 +152,7 @@ export async function loadActivityReportPdfData(
         label: row.label,
         kind: row.toolKind,
         extension,
-        bytes: await readObject(row.fileKey),
+        bytes: await readAssetBytes(row.fileKey),
       }
     }),
   )
@@ -168,12 +168,6 @@ export async function loadActivityReportPdfData(
     content: report.content,
     attachments,
   }
-}
-
-async function readObject(fileKey: string): Promise<Uint8Array> {
-  const object = await getAssetObject(fileKey)
-  if (!object.Body) throw new Error(`Objet R2 sans corps : ${fileKey}`)
-  return object.Body.transformToByteArray()
 }
 
 const FONTS_DIR = join(process.cwd(), "src", "lib", "seo", "fonts")

@@ -261,7 +261,7 @@ src/
 │   │                             # état initial et types du client dans <module>.types.ts, helpers partagés
 │   │                             # non exposés dans actions/_support/
 │   ├── agent-os/                 # Client HTTP typé d'agent-os (runs, pièces jointes, transcription), lecture de son flux SSE
-│   ├── assets/                   # Service d'un asset : validation de la clé, lecture R2, réponse
+│   ├── assets/                   # Service d'un asset : validation de la clé, lecture R2, réponse ; chiffrement des fichiers privés
 │   ├── assistant/                # Conversations et tours de l'assistant interne : écriture, règlement d'un tour depuis le flux du run
 │   ├── company-logo/             # Récupération du logo d'une entreprise depuis son site (fetch gardé)
 │   ├── comptabilite/             # Logique de domaine des factures (PDF compris), des taux de la société, du
@@ -323,7 +323,7 @@ Les textes légaux vivent en markdown versionné (`content/legal/<locale>/*.md`,
 
 - **Server Actions** : `submitContact` (formulaire contact), `trackCalendlyEvent` (télémétrie post-booking), actions CRUD de l'espace admin (`src/server/actions/`)
 - **Clés d'API** : page `/admin/cles-api`, ouverte depuis le menu de compte. `createApiKey` passe par `auth.api.createApiKey` du plugin `@better-auth/api-key` et renvoie la valeur une seule fois, `deleteApiKey` et la query `findApiKeysForAdmin` passent par Prisma (le hash n'est jamais lu). Cf. [ADR-025](adrs/025-acces-agents-app.md)
-- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (mêmes objets pour le bucket back-office, derrière la garde de session), `/admin/api/runs/[id]/events` (relais SSE d'un run d'`agent-os`), `/admin/api/runs/active` (runs actifs et échecs non relancés, lus à intervalle par l'espace admin : une route et non une Server Action, que le navigateur exécute une à la fois), `/admin/api/attachments` (relais en flux du corps brut d'une pièce jointe vers `agent-os`), exclue du matcher de `src/proxy.ts`, qui mettrait le corps en tampon et le tronquerait : elle s'authentifie elle-même par `getCurrentUser()`, `/admin/api/transcriptions` (relais de la dictée vers `agent-os`), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
+- **Route handlers** : `/api/assets/[...path]` (streaming des objets R2 publics), `/admin/api/assets/[...path]` (objets du bucket back-office, derrière la garde de session, fichiers privés déchiffrés avant la réponse), `/admin/api/runs/[id]/events` (relais SSE d'un run d'`agent-os`), `/admin/api/runs/active` (runs actifs et échecs non relancés, lus à intervalle par l'espace admin : une route et non une Server Action, que le navigateur exécute une à la fois), `/admin/api/attachments` (relais en flux du corps brut d'une pièce jointe vers `agent-os`), exclue du matcher de `src/proxy.ts`, qui mettrait le corps en tampon et le tronquerait : elle s'authentifie elle-même par `getCurrentUser()`, `/admin/api/transcriptions` (relais de la dictée vers `agent-os`), `/api/auth/[...all]` (catch-all Better Auth), `/api/health` (healthcheck Dokploy), `/api/mcp/[domain]` (serveur MCP des agents, `POST` seul, [ADR-025](adrs/025-acces-agents-app.md)), `/llms.txt` (résumé du site pour les agents). Endpoints tiers post-MVP (chatbot)
 
 ### Sécurité Backend
 
@@ -385,7 +385,7 @@ Aucun tag n'est purgé au démarrage : le build ne cuit aucune donnée ([ADR-022
 
 ### Files / Assets Storage
 
-Cloudflare R2 (cf. [ADR-011](adrs/011-stockage-assets.md)). Assets servis par deux routes API catch-all, jamais depuis `public/` (couplage au build, incompatible avec du contenu dynamique) : `/api/assets/[...path]` pour le bucket vitrine, `/admin/api/assets/[...path]` derrière la garde de session pour le bucket back-office. Buckets privés, aucun domaine public configuré : seules ces routes y accèdent, via le SDK S3, chacune avec le token de son bucket.
+Cloudflare R2 (cf. [ADR-011](adrs/011-stockage-assets.md)). Assets servis par deux routes API catch-all, jamais depuis `public/` (couplage au build, incompatible avec du contenu dynamique) : `/api/assets/[...path]` pour le bucket vitrine, `/admin/api/assets/[...path]` derrière la garde de session pour le bucket back-office. Buckets privés, aucun domaine public configuré : seules ces routes y accèdent, via le SDK S3, chacune avec le token de son bucket. Tout fichier que seule la route gardée sert est chiffré par l'app avant son dépôt et déchiffré à la lecture (cf. [ADR-029](adrs/029-chiffrement-fichiers-prives.md)).
 
 Deux familles de cache sur `/api/assets` (cf. [ADR-011](adrs/011-stockage-assets.md)), selon la clé. Une clé fixe (`branding/`, `documents/cv/`), remplacée sur place, est servie `no-cache` avec l'`ETag` de R2 et un `304` sur `If-None-Match` : un visiteur de retour voit le nouveau CV sans attendre. Toute autre clé, dont le nom change avec le contenu, est servie `public, max-age=31536000, immutable`. L'espace admin n'écrase que les clés fixes.
 
@@ -543,11 +543,11 @@ GitHub Actions porte deux workflows : CI (lint, typecheck, tests, build, audit n
 
 ### Stratégie Sécurité
 
-OWASP Top 10 comme référence : durcissement des headers, validation stricte des entrées, pas de données sensibles en clair.
+OWASP Top 10 comme référence : durcissement des headers, validation stricte des entrées. Données au repos : [§ Protection Données](#protection-données).
 
 ### Authentification
 
-Better Auth avec Google OAuth comme unique provider, aucun provider Credentials. Whitelist email single-user via le hook `databaseHooks.user.create.before` : seul `ADMIN_EMAIL` peut créer un compte, tout autre compte lève une `APIError` et redirige vers `/admin/login?error=FORBIDDEN`. Aucune adresse IP conservée en session : le hook `databaseHooks.session.create.before` la retire avant écriture, l'IP ne servant qu'au rate limiting en mémoire de Better Auth (`disableIpTracking` le couperait aussi). Session réservée à l'espace admin, pages publiques sans auth ; la route MCP des agents s'authentifie par clé d'API ([§ Protection API](#protection-api)). Cf. [ADR-002](adrs/002-auth-better-auth-google-oauth.md).
+Better Auth avec Google OAuth comme unique provider, aucun provider Credentials. Whitelist email single-user via le hook `databaseHooks.user.create.before` : seul `ADMIN_EMAIL` peut créer un compte, tout autre compte lève une `APIError` et redirige vers `/admin/login?error=FORBIDDEN`. Aucune adresse IP conservée en session : le hook `databaseHooks.session.create.before` la retire avant écriture, l'IP ne servant qu'au rate limiting en mémoire de Better Auth (`disableIpTracking` le couperait aussi). Session réservée à l'espace admin, de 24 heures depuis la connexion et sans prolongation, pages publiques sans auth ; la route MCP des agents s'authentifie par clé d'API ([§ Protection API](#protection-api)). Cf. [ADR-002](adrs/002-auth-better-auth-google-oauth.md).
 
 ### Autorisation
 
@@ -565,7 +565,7 @@ Trois couches sur `/admin`. Le proxy Next.js oriente : sans cookie de session, r
 ### Protection Données
 
 - **Transit** : HTTPS/TLS obligatoire (Dokploy + Let's Encrypt)
-- **Repos** : pas de données sensibles stockées en dehors de la BDD PostgreSQL (accès réseau interne Docker via DNS Dokploy)
+- **Repos** : fichiers privés chiffrés par l'app avant leur dépôt sur R2 (cf. [ADR-029](adrs/029-chiffrement-fichiers-prives.md)) ; textes et montants en clair dans la BDD PostgreSQL, joignable du seul réseau interne Docker (DNS Dokploy)
 - **Logs applicatifs** : l'adresse IP n'est jamais journalisée en clair, uniquement un hash SHA-256 salé tronqué (`ip_hash`), soit de l'observabilité sans donnée personnelle réversible
 - **Données personnelles de tiers** : les contacts, prospects et entreprises nominatifs du domaine freelance, dans le schema `freelance`, relèvent du Traitement 7 du registre des traitements et de la finalité « prospection et relations professionnelles » de la politique de confidentialité. Les gardes techniques vivent dans `src/server/crm/person-guards.ts` et la conservation de 3 ans dans `src/lib/crm/person-retention.ts`. Traitement des demandes : [PRODUCTION.md § Demandes RGPD](PRODUCTION.md#demandes-rgpd).
 

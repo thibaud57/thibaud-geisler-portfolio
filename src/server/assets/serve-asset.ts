@@ -8,8 +8,9 @@ import {
   type AssetExtension,
   assetExtensionOf,
 } from "@/lib/asset-extensions"
-import { ASSET_SEGMENT_PATTERN } from "@/lib/asset-keys"
+import { ASSET_SEGMENT_PATTERN, isGuardedAssetKey } from "@/lib/asset-keys"
 import { logger } from "@/lib/logger"
+import { decryptPrivateFile } from "@/server/assets/private-files"
 import { servingHeadersOf } from "@/server/file-serving"
 
 const MAX_SEGMENTS = 5
@@ -52,6 +53,12 @@ interface ServeAssetOptions {
 
 const NOT_MODIFIED = 304
 
+// L'ETag et la longueur de R2 décrivent l'objet chiffré.
+function openPrivateFile(key: string, encrypted: Uint8Array) {
+  const content = decryptPrivateFile(key, encrypted)
+  return { body: content, length: content.byteLength, etag: undefined }
+}
+
 // La garde d'auth et le choix du bucket restent dans chaque route : voir nextjs/assets.md.
 export async function serveAsset(
   rawPath: readonly string[],
@@ -79,14 +86,20 @@ export async function serveAsset(
       return NextResponse.json({ error: "Not found" }, { status: 404 })
     }
 
-    return new Response(object.Body.transformToWebStream(), {
+    const payload = isGuardedAssetKey(validation.joined)
+      ? openPrivateFile(validation.joined, await object.Body.transformToByteArray())
+      : {
+          body: object.Body.transformToWebStream(),
+          length: object.ContentLength,
+          etag: object.ETag,
+        }
+
+    return new Response(payload.body, {
       status: 200,
       headers: {
         ...servingHeadersOf(validation.extension),
-        ...(object.ContentLength !== undefined && {
-          "Content-Length": String(object.ContentLength),
-        }),
-        ...(object.ETag !== undefined && { ETag: object.ETag }),
+        ...(payload.length !== undefined && { "Content-Length": String(payload.length) }),
+        ...(payload.etag !== undefined && { ETag: payload.etag }),
         ...(options.cacheControl !== undefined && { "Cache-Control": options.cacheControl }),
       },
     })

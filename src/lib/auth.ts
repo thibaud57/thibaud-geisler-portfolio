@@ -10,10 +10,14 @@ import { ADMIN_LOGIN_PATH } from "@/lib/admin/routes"
 import { isAdminEmail } from "@/lib/admin-whitelist"
 import { prisma } from "@/lib/prisma"
 
+const SESSION_SECONDS = 24 * 60 * 60
+
 export const auth = betterAuth({
   database: prismaAdapter(prisma, { provider: "postgresql" }),
   baseURL: env.BETTER_AUTH_URL,
   secret: env.BETTER_AUTH_SECRET,
+  // Better Auth ne renouvelle le cookie que depuis une action ou une route : prolongée, la session aurait une durée imprévisible.
+  session: { expiresIn: SESSION_SECONDS, disableSessionRefresh: true },
   socialProviders: {
     google: {
       clientId: env.GOOGLE_CLIENT_ID,
