@@ -53,8 +53,7 @@ const parseMcpTool = (name: string): { server: string; tool: string } | null => 
 export const isGmailTool = (name: string): boolean =>
   parseMcpTool(name)?.server.toLowerCase().includes("gmail") ?? false
 
-export const isBrowserTool = (name: string): boolean =>
-  name.startsWith("mcp__plugin_playwright_playwright__")
+export const isBrowserTool = (name: string): boolean => parseMcpTool(name)?.server === "playwright"
 
 const familyLabel = (name: string): string | undefined => {
   if (isBrowserTool(name)) return "Navigateur"

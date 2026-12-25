@@ -49,7 +49,7 @@ describe("toolIcon", () => {
     ["Skill", Sparkles],
     ["mcp__claude_ai_Gmail__search_threads", Mail],
     ["mcp__gmail__create_draft", Mail],
-    ["mcp__plugin_playwright_playwright__browser_click", MousePointerClick],
+    ["mcp__playwright__browser_click", MousePointerClick],
   ])("gives %s its glyph", (name, icon) => {
     const result = toolIcon(name)
 

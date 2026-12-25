@@ -33,6 +33,8 @@ describe("toolLabel", () => {
     ["mcp__gmail__get_thread", "Lecture d'un fil Gmail"],
     ["mcp__claude_ai_Gmail__unlabel_thread", "Retrait d'un libellé Gmail"],
     ["mcp__claude_ai_Gmail__create_draft", "Claude ai Gmail · create draft"],
+    ["mcp__playwright__browser_click", "Navigateur"],
+    // Les runs gardés d'avant le changement de nom du serveur.
     ["mcp__plugin_playwright_playwright__browser_click", "Navigateur"],
     ["Grep", "Recherche dans les fichiers"],
     ["Glob", "Recherche dans les fichiers"],

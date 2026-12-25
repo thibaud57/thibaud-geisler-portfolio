@@ -48,13 +48,10 @@ describe("summaryOf", () => {
     ["2 recherches web", [...calls(1, "WebSearch"), ...calls(1, "mcp__jina__search_web")]],
     ["3 pages lues", [...calls(2, "WebFetch"), ...calls(1, "mcp__jina__read_url")]],
     ["1 page lue, 1 étape", [...calls(1, "Skill"), ...calls(1, "WebFetch")]],
-    [
-      "14 actions dans le navigateur",
-      calls(14, "mcp__plugin_playwright_playwright__browser_click"),
-    ],
+    ["14 actions dans le navigateur", calls(14, "mcp__playwright__browser_click")],
     [
       "1 action dans le navigateur, 1 agent",
-      [agentStep(), ...calls(1, "mcp__plugin_playwright_playwright__browser_navigate")],
+      [agentStep(), ...calls(1, "mcp__playwright__browser_navigate")],
     ],
     ["2 agents", [agentStep(), agentStep({ id: "agent-2" })]],
     [
