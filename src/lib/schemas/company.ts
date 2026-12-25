@@ -77,7 +77,7 @@ export const companySchema = z
       .transform(emptyToNull),
     types: z
       .array(z.enum(CompanyType, { error: "Type inconnu" }))
-      .min(1, "Sélectionne au moins un type")
+      .min(1, "Sélectionnez au moins un type")
       .optional(),
     relationStatus: z.enum(RelationStatus, { error: "Statut de relation inconnu" }).optional(),
     zones: z

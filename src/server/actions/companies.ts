@@ -117,7 +117,7 @@ function mapDomainError(
       // L'invalidation recharge la fiche sur la liste réellement enregistrée.
       return failure(
         values,
-        { tools: ["Un des outils n'existe plus, recharge la page"] },
+        { tools: ["Un des outils n'existe plus, rechargez la page"] },
         null,
         true,
       )

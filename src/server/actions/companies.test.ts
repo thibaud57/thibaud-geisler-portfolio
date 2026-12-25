@@ -289,7 +289,7 @@ describe("createCompany", () => {
       buildFormData({}, ["SAAS"], { types: [] }),
     )
 
-    expect(state.errors.types).toEqual(["Sélectionne au moins un type"])
+    expect(state.errors.types).toEqual(["Sélectionnez au moins un type"])
     expect(createCompanyRecord).not.toHaveBeenCalled()
   })
 

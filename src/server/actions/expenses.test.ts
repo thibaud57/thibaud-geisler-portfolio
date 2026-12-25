@@ -55,7 +55,7 @@ describe("expense actions", () => {
     expect(state).toMatchObject({
       ok: false,
       message: "company_not_found",
-      errors: { companyId: ["Cette entreprise n'existe plus, recharge la page"] },
+      errors: { companyId: ["Cette entreprise n'existe plus, rechargez la page"] },
     })
   })
 })

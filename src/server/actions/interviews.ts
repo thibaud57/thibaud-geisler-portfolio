@@ -68,7 +68,7 @@ function mapDomainError(
     case "opportunity_not_found":
       return failure(
         values,
-        { opportunityId: ["Cette opportunité n'existe plus, recharge la page"] },
+        { opportunityId: ["Cette opportunité n'existe plus, rechargez la page"] },
         "opportunity_not_found",
       )
     case "opportunity_without_intermediary":
@@ -80,7 +80,7 @@ function mapDomainError(
     case "correspondent_not_found":
       return failure(
         values,
-        { correspondentIds: ["Un des correspondants n'existe plus, recharge la page"] },
+        { correspondentIds: ["Un des correspondants n'existe plus, rechargez la page"] },
         "correspondent_not_found",
       )
     // « exists » comme « opted_out » refusent le doublon ; le message du garde dit lequel des deux.
