@@ -48,6 +48,8 @@ const TABLE_SCHEMAS = {
   Placement: "finances",
   PlacementStatement: "finances",
   BankAccount: "finances",
+  ForecastAdjustment: "finances",
+  ForecastScenario: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -88,6 +90,15 @@ export const FINANCE_TEST_TABLES: NonEmptyTables = [
   "Loan",
   "Placement",
   "BankAccount",
+  "ForecastAdjustment",
+  "ForecastScenario",
+]
+
+// Le prévisionnel lit les missions, la comptabilité et ses deux tables.
+export const FORECAST_TEST_TABLES: NonEmptyTables = [
+  ...ACCOUNTING_TEST_TABLES,
+  "ForecastAdjustment",
+  "ForecastScenario",
 ]
 
 // La trésorerie lit les finances et la comptabilité.

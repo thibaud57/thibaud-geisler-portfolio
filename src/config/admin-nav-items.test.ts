@@ -72,6 +72,15 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(first).toMatchObject({ label: "Trésorerie", href: "/admin/tresorerie" })
   })
 
+  it("links Prévisionnel in Finances", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const items = group && "items" in group ? group.items : []
+
+    const forecast = items.find((item) => item.label === "Prévisionnel")
+
+    expect(forecast?.href).toBe("/admin/previsionnel")
+  })
+
   it("lists Dettes between Budget and Investissement", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
     const items = group && "items" in group ? group.items : []

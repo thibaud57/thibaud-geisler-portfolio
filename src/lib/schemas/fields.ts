@@ -71,6 +71,14 @@ export function requiredHalfDaysField(
     .refine((value) => value >= minimum && isHalfDay(value), { error: halfDayMessage })
 }
 
+// Les jours d'un mois : par demi-journée, de zéro à ce qu'un mois compte.
+export function monthDaysField(requiredMessage: string, halfDayMessage: string) {
+  return requiredHalfDaysField(requiredMessage, halfDayMessage, 0).refine(
+    (days) => days <= MAX_WORKED_DAYS,
+    { error: `Un mois compte ${MAX_WORKED_DAYS} jours au plus` },
+  )
+}
+
 // Vide pour effacer (`null`), sinon un décimal simple en demi-journées : `Number` accepterait « 0x10 » ou « 1e2 ».
 export function optionalHalfDaysField(halfDayMessage: string) {
   return z
@@ -94,7 +102,7 @@ export function optionalInt(min: number, max: number, message: string) {
     .transform((value) => (value === "" ? null : Number(value)))
 }
 
-const DAILY_RATE_MESSAGE = `Le taux journalier est un nombre entier d'euros entre 1 et ${POSTGRES_INT_MAX}`
+const DAILY_RATE_MESSAGE = "Le TJM est un montant en euros entiers, d'au moins 1 €"
 
 export const dailyRateField = z
   .string()

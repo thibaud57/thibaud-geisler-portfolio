@@ -7,6 +7,7 @@ const validInput = {
   contributionRateBp: "25,8",
   withAcre: "false",
   taxProvisionRateBp: "13",
+  microCeilingCents: "83600",
 }
 
 describe("accountingRateInputSchema", () => {
@@ -29,6 +30,24 @@ describe("accountingRateInputSchema", () => {
     const result = accountingRateInputSchema.parse({ ...validInput, withAcre })
 
     expect(result.withAcre).toBe(expected)
+  })
+
+  it.each([
+    ["83600", 8_360_000],
+    ["", null],
+  ])("reads the micro ceiling '%s' in whole euros as cents", (microCeilingCents, expected) => {
+    const result = accountingRateInputSchema.parse({ ...validInput, microCeilingCents })
+
+    expect(result.microCeilingCents).toBe(expected)
+  })
+
+  it.each(["0", "-1", "83600,5", "21474837"])("refuses the micro ceiling '%s'", (typed) => {
+    const result = accountingRateInputSchema.safeParse({
+      ...validInput,
+      microCeilingCents: typed,
+    })
+
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["microCeilingCents"]])
   })
 
   it("requires the start date", () => {

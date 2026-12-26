@@ -297,6 +297,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Fiches rattachées avec création | `RelatedCreateCard`, `PendingRelatedCard` | partagé | Card vide et ajout désactivé tant que la fiche n'existe pas |
 | Fait court d'une page | `FactCard` dans `FactGrid` | partagé | Valeur neutre, glyphe coloré par son token devant le libellé |
 | Indicateurs d'une liste | `IndicatorCards` | partagé | Rangée de `FactCard` au-dessus de la liste, les mêmes cards pendant la lecture |
+| Ligne d'une card chiffrée | `CardLine`, `CardLineLabel` | partagé | Libellé, précision dessous, valeur au bord droit |
 | Tableau kanban | `StatusBoard` (`Kanban`, ReUI) | partagé | Une colonne par statut en ordre fixe, contenu de carte fourni par l'écran |
 | Agenda mensuel | `AdminMonthCalendar` (`EventCalendar`, ReUI) | partagé | Vue mois en lecture, pastille teintée par l'état |
 | Séparateur | `Separator` | shadcn/ui | Entre les blocs d'une vue détail, les axes d'un panneau |
@@ -373,7 +374,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`) | partagé | Tout nom d'une autre fiche se lie ; texte simple sans fiche à ouvrir |
 | Première colonne d'une liste | `TitleCell` | partagé | Titre, sous-titre et visuel : ni logo, ni slug, ni entreprise en colonne propre |
-| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus ; `wrapOnPhone` quand la seconde ligne nomme la fiche, faute d'infobulle au téléphone |
+| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus ; `wrap="phone"` quand la seconde ligne nomme la fiche, faute d'infobulle au téléphone ; `wrap="always"` quand une ligne porte sa propre infobulle ou ne doit jamais se tronquer |
 | État d'un run en liste | `RunGlyph` | partagé | Devant le nom tant que le run est actif ou en échec ; aucune colonne Run |
 | Client d'une mission en liste | `ClientCell` | partagé | Logo, nom du client, intermédiaire dessous |
 | Logo d'entreprise | `CompanyLogoTile` | partagé | 16px devant une référence, 28px en première colonne, 48px en en-tête |

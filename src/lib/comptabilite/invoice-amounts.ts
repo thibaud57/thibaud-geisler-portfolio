@@ -38,8 +38,10 @@ export const receivedCents = ({
   ttcCents,
 }: Pick<InvoiceAmounts, "htCents" | "ttcCents">): number => ttcCents ?? htCents
 
+export const HOURS_PER_DAY = 7
+
 export function hourlyRateCents(dailyRate: number): number {
-  return Math.round((dailyRate * 100) / 7)
+  return Math.round((dailyRate * 100) / HOURS_PER_DAY)
 }
 
 // Quantité en centièmes entiers : le produit flottant de 8,2 par 100 n'est pas exact.
@@ -80,9 +82,21 @@ function hourlyRateFor(line: Pick<InvoiceLine, "unit" | "dailyRate">): number | 
   }
 }
 
+// Une cotisation se doit en euros entiers.
+export const wholeEuroLevyCents = (baseCents: number, rateBp: number): number =>
+  Math.round((baseCents * rateBp) / 1000000) * 100
+
+// Une facture sans taux n'a aucune retenue à additionner.
+export const computedDeductions = (
+  invoices: readonly { readonly amounts: Pick<InvoiceAmounts, "deductions"> }[],
+) =>
+  invoices.flatMap(({ amounts }) =>
+    amounts.deductions.kind === "computed" ? [amounts.deductions] : [],
+  )
+
 function deductionsFor(ht: number, rate: AppliedRate | null): InvoiceDeductions {
   if (rate === null) return { kind: "rate_missing" }
-  const contributionsCents = Math.round((ht * rate.contributionRateBp) / 1000000) * 100
+  const contributionsCents = wholeEuroLevyCents(ht, rate.contributionRateBp)
   const netAfterContributionsCents = ht - contributionsCents
   const taxProvisionCents = Math.round((ht * rate.taxProvisionRateBp) / 10000)
   return {

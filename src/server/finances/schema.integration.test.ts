@@ -7,6 +7,8 @@ import {
   seedBankAccount,
   seedCompanyId,
   seedExpense,
+  seedForecastAdjustment,
+  seedForecastScenario,
   seedLoan,
   seedPlacement,
   seedPurchase,
@@ -317,5 +319,53 @@ describe("bank account constraints", () => {
     await expect(deletion).rejects.toMatchObject(
       constraintViolation("P2003", "BankAccount_companyId_fkey"),
     )
+  })
+})
+
+describe("forecast constraints", () => {
+  it("keeps one adjustment per month", async () => {
+    await seedForecastAdjustment()
+
+    const creation = seedForecastAdjustment()
+
+    await expect(creation).rejects.toMatchObject(
+      constraintViolation("P2002", "ForecastAdjustment_month_key"),
+    )
+  })
+
+  it("rejects quarter days and non-positive rates", async () => {
+    const creations = await Promise.allSettled([
+      seedForecastAdjustment({ month: new Date("2027-04-01"), days: 12.25 }),
+      seedForecastAdjustment({ month: new Date("2027-05-01"), days: -0.5 }),
+      seedForecastAdjustment({ month: new Date("2027-06-01"), dailyRate: 0 }),
+      seedForecastScenario({ dailyRate: 0 }),
+    ])
+
+    expect(creations).toMatchObject([
+      rejectedBy("ForecastAdjustment_days_check"),
+      rejectedBy("ForecastAdjustment_days_check"),
+      rejectedBy("ForecastAdjustment_dailyRate_check"),
+      rejectedBy("ForecastScenario_dailyRate_check"),
+    ])
+  })
+
+  it("bounds days per week and leave days", async () => {
+    const creations = await Promise.allSettled([
+      seedForecastScenario({ daysPerWeek: 0 }),
+      seedForecastScenario({ daysPerWeek: 5.5 }),
+      seedForecastScenario({ daysPerWeek: 2.25 }),
+      seedForecastScenario({ workingDays: 0, leaveDays: 0 }),
+      seedForecastScenario({ leaveDays: -1 }),
+      seedForecastScenario({ leaveDays: 219 }),
+    ])
+
+    expect(creations).toMatchObject([
+      rejectedBy("ForecastScenario_daysPerWeek_check"),
+      rejectedBy("ForecastScenario_daysPerWeek_check"),
+      rejectedBy("ForecastScenario_daysPerWeek_check"),
+      rejectedBy("ForecastScenario_workingDays_check"),
+      rejectedBy("ForecastScenario_leaveDays_check"),
+      rejectedBy("ForecastScenario_leaveDays_check"),
+    ])
   })
 })

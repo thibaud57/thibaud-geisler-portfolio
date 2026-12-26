@@ -43,6 +43,7 @@ import {
   findInvoicesForAdmin,
   findPurchasesForAdmin,
   findPurchasingDataForAdmin,
+  findReportsToInvoiceForAdmin,
   findUrssafDeclarationsForAdmin,
   findVatDeclarationsForAdmin,
   readDeclarationSources,
@@ -119,7 +120,10 @@ describe("findInvoicesForAdmin", () => {
   it("applies the rate in force at payment", async () => {
     const seed = await seedInvoicedMission()
     await seedAccountingRate({ contributionRateBp: 1290, withAcre: true })
-    await seedAccountingRate({ validFrom: isoDayToDate("2028-01-01") })
+    await seedAccountingRate({
+      validFrom: isoDayToDate("2028-01-01"),
+      microCeilingCents: 8_360_000,
+    })
     await seed({
       month: isoDayToDate("2027-12-01"),
       number: "F202712-2",
@@ -202,7 +206,10 @@ describe("findInvoicesForAdmin", () => {
 
 describe("findAccountingRatesForAdmin", () => {
   it("reads the publisher rates in start order", async () => {
-    const later = await seedAccountingRate({ validFrom: isoDayToDate("2028-01-01") })
+    const later = await seedAccountingRate({
+      validFrom: isoDayToDate("2028-01-01"),
+      microCeilingCents: 8_360_000,
+    })
     const first = await seedAccountingRate({ contributionRateBp: 1290, withAcre: true })
     const version = await storedRecordVersion(
       prisma.accountingRate.findUniqueOrThrow({ where: { id: first } }),
@@ -218,8 +225,9 @@ describe("findAccountingRatesForAdmin", () => {
         contributionRateBp: 1290,
         withAcre: true,
         taxProvisionRateBp: 1000,
+        microCeilingCents: null,
       },
-      { id: later, validFrom: isoDayToDate("2028-01-01") },
+      { id: later, validFrom: isoDayToDate("2028-01-01"), microCeilingCents: 8_360_000 },
     ])
   })
 
@@ -261,6 +269,17 @@ describe("findBillingDataForAdmin", () => {
         client: { name: "Acme" },
       },
     ])
+  })
+
+  it("returns the reports to invoice unchanged", async () => {
+    const { opportunityId, phaseId, reportId } = await seedMarchReport()
+    await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-04-01") })
+    const now = new Date("2027-04-02T10:00:00Z")
+
+    const { reportsToInvoice } = await findBillingDataForAdmin(now)
+
+    expect(reportsToInvoice.map(({ id }) => id)).toEqual([reportId])
+    expect(reportsToInvoice).toEqual(await findReportsToInvoiceForAdmin(now))
   })
 })
 

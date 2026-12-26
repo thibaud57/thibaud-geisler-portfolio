@@ -1,6 +1,6 @@
 import { LinkedInvoices } from "@/components/features/admin/comptabilite/LinkedInvoices"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
-import { TreasuryCardLine } from "@/components/features/admin/finances/tresorerie/TreasuryCardLine"
+import { CardLine } from "@/components/features/admin/display/CardLine"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { formatEuroCents } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
@@ -17,18 +17,18 @@ export function ReceivablesCard({ receivables }: { receivables: TreasuryData["re
         <CardDescription>Facturé, pas encore encaissé.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
-        <TreasuryCardLine label="En attente d'encaissement" hint={countOf(count, "facture")}>
+        <CardLine label="En attente d'encaissement" hint={countOf(count, "facture")}>
           {formatEuroCents(totalCents)}
-        </TreasuryCardLine>
-        <TreasuryCardLine label="Factures">
+        </CardLine>
+        <CardLine label="Factures">
           <LinkedInvoices invoices={invoices} max={1} />
-        </TreasuryCardLine>
-        <TreasuryCardLine label="Retard le plus ancien">
+        </CardLine>
+        <CardLine label="Retard le plus ancien">
           {oldestLateDays > 0 ? countOf(oldestLateDays, "jour") : "Aucun"}
-        </TreasuryCardLine>
-        <TreasuryCardLine label="Dernier encaissement" hint={lastPaid?.number}>
+        </CardLine>
+        <CardLine label="Dernier encaissement" hint={lastPaid?.number}>
           {lastPaid ? formatDateOnly(lastPaid.paidOn) : <EmptyValue />}
-        </TreasuryCardLine>
+        </CardLine>
       </CardContent>
     </Card>
   )

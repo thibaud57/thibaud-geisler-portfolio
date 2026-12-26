@@ -18,6 +18,7 @@ import {
   WITH_ACRE_LABELS,
 } from "@/lib/comptabilite/accounting-rates"
 import { dateOnlyToLocal, formatDateOnly } from "@/lib/date-time"
+import { hundredths } from "@/lib/schemas/fields"
 import {
   createAccountingRateAction,
   updateAccountingRateAction,
@@ -125,6 +126,15 @@ function AccountingRateForm({ rate, onDone }: Props & { onDone: () => void }) {
         max={100}
         defaultValue={rate ? rate.taxProvisionRateBp / 100 : undefined}
         errors={state.errors.taxProvisionRateBp}
+      />
+
+      <NumberField
+        id={`${formId}-microCeiling`}
+        name="microCeilingCents"
+        label={LABELS.microCeiling}
+        min={1}
+        defaultValue={hundredths(rate?.microCeilingCents ?? null)}
+        errors={state.errors.microCeilingCents}
       />
     </FormDialogForm>
   )

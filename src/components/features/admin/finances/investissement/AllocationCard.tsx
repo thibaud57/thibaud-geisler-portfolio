@@ -175,7 +175,7 @@ function AllocationTable({ rows, targetSum }: Props) {
                 <StackedCell
                   primary={PLACEMENT_CATEGORY_LABELS[row.category]}
                   secondary={row.name}
-                  wrapOnPhone
+                  wrap="phone"
                 />
               </div>
             </TableCell>

@@ -1,6 +1,6 @@
 import { CircleCheck, TriangleAlert } from "lucide-react"
 
-import { TreasuryCardLabel } from "@/components/features/admin/finances/tresorerie/TreasuryCardLine"
+import { CardLineLabel } from "@/components/features/admin/display/CardLine"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import type { ThresholdView } from "@/lib/finances/treasury-views"
 import { cn } from "@/lib/utils"
@@ -27,7 +27,7 @@ export function ThresholdsCard({ lines }: { lines: readonly ThresholdView[] }) {
               >
                 <Icon aria-hidden className="size-4" />
               </span>
-              <TreasuryCardLabel label={label} hint={measure} />
+              <CardLineLabel label={label} hint={measure} />
             </div>
           )
         })}

@@ -31,6 +31,7 @@ import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import {
   findActiveClientsForAdmin,
   findClientMissionsForAdmin,
+  findForecastPhasesForAdmin,
   findHomeMissionsForAdmin,
   findMissionRecordLocation,
   findMissionForAdmin,
@@ -579,5 +580,49 @@ describe("findSignedPhasePeriodsForAdmin", () => {
       { startDate: isoDayToDate("2027-01-04"), endDate: isoDayToDate("2027-06-30") },
       { startDate: isoDayToDate("2027-02-01"), endDate: isoDayToDate("2027-06-30") },
     ])
+  })
+})
+
+describe("findForecastPhasesForAdmin", () => {
+  it("lists the phases of every accepted freelance mission with their client", async () => {
+    const acme = await seedCompanyId()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const signed = await seedContractDocument(globex, { signedAt: isoDayToDate("2026-12-15") })
+    const withClient = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+    const throughIntermediary = await seedAcceptedOpportunity({ intermediaryId: initech })
+    const withoutCompany = await seedAcceptedOpportunity()
+    const lost = await seedOpportunity({ clientId: acme, contract: "FREELANCE" })
+    const employment = await seedAcceptedOpportunity({ clientId: acme, contract: "CDI" })
+    const phase = (opportunityId: OpportunityId, start: string, documentId?: string) =>
+      seedMissionPhase(opportunityId, globex, {
+        documentId,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+        dailyRate: 650,
+        soldDays: 40.5,
+      })
+    await phase(withClient, "2027-01-04", signed)
+    await phase(throughIntermediary, "2027-02-01")
+    await phase(withoutCompany, "2027-03-01")
+    await phase(lost, "2027-04-01")
+    await phase(employment, "2027-05-03")
+
+    const phases = await findForecastPhasesForAdmin()
+
+    expect(phases.map(({ client, ...read }) => ({ ...read, client: client?.name }))).toEqual(
+      [
+        { missionId: withClient, start: "2027-01-04", client: "Acme" },
+        { missionId: throughIntermediary, start: "2027-02-01", client: "Initech" },
+        { missionId: withoutCompany, start: "2027-03-01", client: "Globex" },
+      ].map(({ missionId, start, client }) => ({
+        missionId,
+        client,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+        dailyRate: 650,
+        soldDays: 40.5,
+      })),
+    )
   })
 })

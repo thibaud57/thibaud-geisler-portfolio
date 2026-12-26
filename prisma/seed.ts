@@ -1013,6 +1013,7 @@ const ACCOUNTING_RATES: readonly WithId<Prisma.AccountingRateUncheckedCreateInpu
     contributionRateBp: 2500,
     withAcre: false,
     taxProvisionRateBp: 1000,
+    microCeilingCents: 8_360_000,
   },
 ]
 
@@ -1648,6 +1649,27 @@ const BANK_ACCOUNTS: readonly WithId<Prisma.BankAccountUncheckedCreateInput>[] =
   },
 ]
 
+// Sans ajustement : seul un mois encore ouvert au jour du semis en porterait un.
+const FORECAST_SCENARIOS: readonly WithId<Prisma.ForecastScenarioUncheckedCreateInput>[] = [
+  {
+    id: id(3101),
+    name: "Même mission, plein temps",
+    daysPerWeek: 5,
+    dailyRate: 420,
+    workingDays: 218,
+    leaveDays: 25,
+  },
+  {
+    id: id(3102),
+    name: "Trois jours par semaine",
+    daysPerWeek: 3,
+    dailyRate: 600,
+    workingDays: 218,
+    leaveDays: 25,
+    notes: "Deux jours par semaine sur mes produits",
+  },
+]
+
 async function seedAdmin(): Promise<void> {
   const now = new Date()
   await prisma.user.create({
@@ -1806,6 +1828,7 @@ async function seedFinances(): Promise<void> {
   for (const loan of LOANS) await prisma.loan.create({ data: loan })
   for (const placement of PLACEMENTS) await prisma.placement.create({ data: placement })
   await prisma.bankAccount.createMany({ data: [...BANK_ACCOUNTS] })
+  await prisma.forecastScenario.createMany({ data: [...FORECAST_SCENARIOS] })
 }
 
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien

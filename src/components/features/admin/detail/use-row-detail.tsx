@@ -45,7 +45,7 @@ function removeDetailFromUrl(): void {
 }
 
 // Radix garde pointer-events: none sur le body pendant la fermeture d'un dialog : ce qui s'ouvre après lui attend le tour suivant.
-function afterDialogClose(next: () => void): void {
+export function afterDialogClose(next: () => void): void {
   window.setTimeout(next, 0)
 }
 

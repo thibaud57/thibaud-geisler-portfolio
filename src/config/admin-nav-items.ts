@@ -31,6 +31,7 @@ import {
   ADMIN_DECLARATIONS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
   ADMIN_DECLARATIONS_VAT_PATH,
+  ADMIN_FORECAST_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_LOANS_PATH,
@@ -223,7 +224,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
     label: "Finances",
     items: [
       { label: "Trésorerie", icon: TreasuryIcon, href: ADMIN_TREASURY_PATH },
-      { label: "Prévisionnel", icon: ChartLine },
+      { label: "Prévisionnel", icon: ChartLine, href: ADMIN_FORECAST_PATH },
       {
         label: "Budget",
         icon: Coins,

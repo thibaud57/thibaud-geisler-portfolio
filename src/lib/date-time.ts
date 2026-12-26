@@ -79,6 +79,9 @@ export function formatShortDateAndTime(date: Date): string {
 
 export const DAY_MS = 86_400_000
 
+// Du lundi au vendredi, fériés compris. `day` est à minuit UTC.
+export const isWeekday = (day: Date): boolean => day.getUTCDay() !== 0 && day.getUTCDay() !== 6
+
 // Une date sans heure (@db.Date) arrive à minuit UTC : son jour se lit avec les getters UTC, jamais dans le fuseau du runtime.
 export function dateOnlyToLocal(dateOnly: Date): Date {
   return new Date(dateOnly.getUTCFullYear(), dateOnly.getUTCMonth(), dateOnly.getUTCDate())
@@ -143,10 +146,12 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
-// « de septembre 2026 », « d'octobre 2026 » : avril, août et octobre s'élident.
+// Avril, août et octobre s'élident.
+const afterOf = (month: string): string => (/^[ao]/.test(month) ? `d'${month}` : `de ${month}`)
+
+// « de septembre 2026 », « d'octobre 2026 ».
 export function ofMonthYear(date: Date): string {
-  const month = formatMonthYear(date)
-  return /^[ao]/.test(month) ? `d'${month}` : `de ${month}`
+  return afterOf(formatMonthYear(date))
 }
 
 // « avr. 2022 » : une colonne `@db.Date` (minuit UTC) se lit en UTC pour garder son mois.
@@ -164,6 +169,18 @@ const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: TIME_Z
 
 export function formatMonth(date: Date): string {
   return MONTH.format(date)
+}
+
+// « de septembre », « d'octobre ».
+export function ofMonth(date: Date): string {
+  return afterOf(formatMonth(date))
+}
+
+const SHORT_MONTH = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" })
+
+// « janv. » d'une colonne `@db.Date`.
+export function formatShortMonth(dateColumn: Date): string {
+  return SHORT_MONTH.format(dateColumn)
 }
 
 export function addUtcMonths(date: Date, months: number): Date {

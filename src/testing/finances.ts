@@ -1,15 +1,23 @@
+import type { DatedRate, RateWithCeiling } from "@/lib/comptabilite/accounting-rates"
+import { invoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
+import { invoiceDueOn } from "@/lib/comptabilite/invoices"
 import { isoDayToDate } from "@/lib/date-time"
+import { forecastYear, type ForecastInput, type ForecastPhase } from "@/lib/finances/forecast"
 import type { LoanLine, LoanPhaseLine } from "@/lib/finances/loans"
 import type { PlacementLine } from "@/lib/finances/placements"
+import type { ScenarioLine } from "@/lib/finances/scenarios"
 import {
   bankAccountIdSchema,
   expenseIdSchema,
   loanBalanceIdSchema,
   loanIdSchema,
   loanPhaseIdSchema,
+  opportunityIdSchema,
   placementIdSchema,
   placementStatementIdSchema,
 } from "@/lib/ids"
+import { adminInvoice, CLIENT, month } from "@/testing/comptabilite"
+import type { AdminInvoice } from "@/server/queries/comptabilite"
 import type {
   AdminBankAccount,
   AdminExpense,
@@ -179,3 +187,79 @@ export function adminLoan({
     })),
   }
 }
+
+// Les taux du spec du prévisionnel.
+export function rateWithCeiling(overrides: Partial<RateWithCeiling> = {}): RateWithCeiling {
+  return {
+    validFrom: isoDayToDate("2026-01-01"),
+    contributionRateBp: 2500,
+    withAcre: false,
+    taxProvisionRateBp: 200,
+    microCeilingCents: 8360000,
+    ...overrides,
+  }
+}
+
+// Le scénario de départ, celui que sème `seedForecastScenario`.
+export function scenarioLine(overrides: Partial<ScenarioLine> = {}): ScenarioLine {
+  return { daysPerWeek: 3, dailyRate: 600, workingDays: 218, leaveDays: 25, ...overrides }
+}
+
+// La phase de départ : 129 jours du lundi au vendredi.
+export function forecastPhase(overrides: Partial<ForecastPhase> = {}): ForecastPhase {
+  return {
+    missionId: opportunityIdSchema.parse("ongoing"),
+    client: CLIENT,
+    startDate: isoDayToDate("2027-01-01"),
+    endDate: isoDayToDate("2027-06-30"),
+    dailyRate: 600,
+    soldDays: 100,
+    ...overrides,
+  }
+}
+
+// Une facture dont les montants et l'échéance suivent ses lignes ; `rate: null` la prive de taux.
+export function forecastInvoice({
+  rate = rateWithCeiling(),
+  ...overrides
+}: Parameters<typeof adminInvoice>[0] & { rate?: DatedRate | null }): AdminInvoice {
+  const invoice = adminInvoice(overrides)
+  return {
+    ...invoice,
+    dueOn: invoiceDueOn(invoice.issuedOn),
+    amounts: invoiceAmounts(invoice, rate),
+  }
+}
+
+// La situation de départ : janvier payé en février, février en attente.
+export function forecastInput(overrides: Partial<ForecastInput> = {}): ForecastInput {
+  return {
+    invoices: [
+      forecastInvoice({
+        id: "january",
+        number: "F202702-1",
+        month: month("2027-01"),
+        quantity: 17,
+        issuedOn: isoDayToDate("2027-02-01"),
+        paidOn: isoDayToDate("2027-02-20"),
+      }),
+      forecastInvoice({
+        id: "february",
+        number: "F202703-2",
+        month: month("2027-02"),
+        quantity: 15,
+        issuedOn: isoDayToDate("2027-03-02"),
+      }),
+    ],
+    reports: [],
+    phases: [forecastPhase()],
+    adjustments: [],
+    rates: [rateWithCeiling()],
+    ...overrides,
+  }
+}
+
+export const TODAY = isoDayToDate("2027-03-15")
+
+export const year2027 = (overrides: Partial<ForecastInput> = {}) =>
+  forecastYear(forecastInput(overrides), 2027, TODAY)

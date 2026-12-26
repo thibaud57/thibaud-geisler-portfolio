@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 
+import { WIDE_CARDS_GRID } from "@/components/features/admin/display/cards-grid"
 import { AllocationCard } from "@/components/features/admin/finances/investissement/AllocationCard"
 import {
   placementSkeletonWidths,
@@ -44,7 +45,6 @@ const PAGES: Record<PlacementView, { title: string; subtitle: string }> = {
 }
 
 // Les deux cartes de la vue Placements et leur squelette.
-const CARDS_GRID = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,--spacing(105)),1fr))] gap-4"
 
 interface SectionProps {
   view: PlacementView
@@ -80,7 +80,7 @@ async function PlacementsSection({ view, today, data }: SectionProps) {
         </Alert>
       )}
       <PlacementIndicators indicators={placementIndicators(placements, today)} year={year} />
-      <div className={CARDS_GRID}>
+      <div className={WIDE_CARDS_GRID}>
         <AllocationCard rows={allocation(placements)} targetSum={targetSum} />
         {yearEnd}
       </div>
@@ -110,7 +110,7 @@ export function PlacementsViewPage({ view }: { view: PlacementView }) {
           {view === "placements" ? (
             <>
               <PlacementIndicatorsSkeleton year={today.getUTCFullYear()} />
-              <div className={CARDS_GRID}>
+              <div className={WIDE_CARDS_GRID}>
                 {/* La répartition donne la hauteur, la courbe s'étire avec elle. */}
                 <Skeleton className="h-127 rounded-xl" />
                 <Skeleton className="min-h-82 rounded-xl" />

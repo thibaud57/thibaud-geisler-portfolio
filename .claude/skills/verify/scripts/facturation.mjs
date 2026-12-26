@@ -162,11 +162,12 @@ await play(
       await screens.pickDay(rateForm.locator('button[id$="-validFrom"]'), today)
       await rateForm.getByRole("spinbutton", { name: "Taux de cotisations", exact: true }).fill("25.8")
       await rateForm.getByRole("spinbutton", { name: "Taux de provision", exact: true }).fill("10")
+      await rateForm.getByRole("spinbutton", { name: "Plafond micro", exact: true }).fill("83600")
       state.rateTried = true
       await screens.save(rateForm)
       await screens.toasts().filter({ hasText: "Taux créé" }).first().waitFor()
       const line = await rowText(content(page).getByRole("row").filter({ hasText: frDate(today) }).filter({ visible: true }).first())
-      report.check(line.includes("25,8 %") && line.includes("10 %"), "la fiche de la société liste le taux saisi", line)
+      report.check(["25,8 %", "10 %", "83 600 €"].every((text) => line.includes(text)), "la fiche de la société liste le taux saisi et son plafond", line)
 
       await openBilling("/en-attente")
       await screens.search(number)

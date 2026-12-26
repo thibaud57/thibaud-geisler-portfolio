@@ -45,6 +45,7 @@ export const ADMIN_TREASURY_PATH = "/admin/tresorerie"
 export const ADMIN_BUDGET_PATH = "/admin/budget"
 export const ADMIN_LOANS_PATH = "/admin/dettes"
 export const ADMIN_PLACEMENTS_PATH = "/admin/investissement"
+export const ADMIN_FORECAST_PATH = "/admin/previsionnel"
 
 export const ADMIN_BILLING_VIEW_PATHS: Record<InvoiceView, Route> = {
   "clients-actifs": `${ADMIN_BILLING_PATH}/clients-actifs`,

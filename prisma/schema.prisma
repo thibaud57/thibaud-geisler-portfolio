@@ -744,6 +744,7 @@ model AccountingRate {
   contributionRateBp Int
   withAcre           Boolean
   taxProvisionRateBp Int
+  microCeilingCents  Int?
 
   publisherId String
   publisher   Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
@@ -1709,6 +1710,38 @@ model BankAccount {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@index([companyId])
+  @@schema("finances")
+}
+
+// Jours et TJM saisis pour un mois : ils remplacent la part projetée de ce mois.
+model ForecastAdjustment {
+  id        String   @id @default(uuid(7))
+  // Premier jour du mois.
+  month     DateTime @unique @db.Date
+  days      Float
+  // Euros entiers, comme `MissionPhase.dailyRate`.
+  dailyRate Int
+  notes     String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("finances")
+}
+
+// Année type lue pour l'année suivante : ses montants se calculent, jamais stockés.
+model ForecastScenario {
+  id          String  @id @default(uuid(7))
+  name        String
+  daysPerWeek Float
+  dailyRate   Int
+  workingDays Int     @default(218)
+  leaveDays   Int     @default(25)
+  notes       String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
   @@schema("finances")
 }
 

@@ -8,7 +8,12 @@ import type {
   UrssafDeclaration,
   VatDeclaration,
 } from "@/generated/prisma/client"
-import { rateAt, rateDateOf, type DatedRate } from "@/lib/comptabilite/accounting-rates"
+import {
+  rateAt,
+  rateDateOf,
+  type DatedRate,
+  type RateWithCeiling,
+} from "@/lib/comptabilite/accounting-rates"
 import {
   declarationStatus,
   hasDrift,
@@ -137,7 +142,7 @@ export interface AdminReportToInvoice {
 export interface BillingData {
   readonly invoices: AdminInvoice[]
   readonly missingRanks: number[]
-  readonly reportsToInvoice: AdminReportToInvoice[]
+  readonly reportsToInvoice: readonly AdminReportToInvoice[]
   readonly ongoingOpportunityIds: ReadonlySet<OpportunityId>
   readonly today: Date
   readonly vatLiable: boolean
@@ -152,7 +157,7 @@ export interface InvoiceFormContext {
 
 const DEFAULT_VAT_RATE_BP = 2000
 
-export interface AdminAccountingRate extends DatedRate {
+export interface AdminAccountingRate extends RateWithCeiling {
   readonly id: AccountingRateId
   readonly version: string
 }
@@ -307,6 +312,19 @@ const toReportToInvoice = (row: ReportRow): AdminReportToInvoice => {
   }
 }
 
+// Parmi les CRA sans facture, ceux qui restent à facturer.
+const reportsToInvoiceOf = (
+  rows: readonly ReportRow[],
+  today: Date,
+): readonly AdminReportToInvoice[] =>
+  rows.filter((report) => isReportToInvoice(report, false, today)).map(toReportToInvoice)
+
+export async function findReportsToInvoiceForAdmin(
+  now: Date,
+): Promise<readonly AdminReportToInvoice[]> {
+  return reportsToInvoiceOf(await readUninvoicedReports(), zonedToday(now))
+}
+
 async function readOngoingOpportunityIds(today: Date): Promise<ReadonlySet<OpportunityId>> {
   const missions = await prisma.opportunity.findMany({
     where: MISSION_OPPORTUNITY_WHERE,
@@ -353,9 +371,7 @@ export async function findBillingDataForAdmin(now: Date): Promise<BillingData> {
   return {
     invoices,
     missingRanks,
-    reportsToInvoice: reports
-      .filter((report) => isReportToInvoice(report, false, today))
-      .map(toReportToInvoice),
+    reportsToInvoice: reportsToInvoiceOf(reports, today),
     ongoingOpportunityIds,
     today,
     vatLiable,

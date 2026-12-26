@@ -34,6 +34,7 @@ const rateValuesView = (rate: DatedRate) => ({
 export const accountingRateView = (rate: AdminAccountingRate) => ({
   id: rate.id,
   ...rateValuesView(rate),
+  microCeiling: fromNullableHundredths(rate.microCeilingCents),
 })
 
 function deductionsView(deductions: InvoiceDeductions) {

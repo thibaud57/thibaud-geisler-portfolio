@@ -6,7 +6,7 @@ interface LabelProps {
   hint?: string | null
 }
 
-export function TreasuryCardLabel({ label, hint }: LabelProps) {
+export function CardLineLabel({ label, hint }: LabelProps) {
   return (
     <span className="flex min-w-0 flex-col">
       {label}
@@ -15,10 +15,10 @@ export function TreasuryCardLabel({ label, hint }: LabelProps) {
   )
 }
 
-export function TreasuryCardLine({ children, ...label }: LabelProps & { children: ReactNode }) {
+export function CardLine({ children, ...label }: LabelProps & { children: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <TreasuryCardLabel {...label} />
+      <CardLineLabel {...label} />
       <span className="shrink-0 tabular-nums">{children}</span>
     </div>
   )

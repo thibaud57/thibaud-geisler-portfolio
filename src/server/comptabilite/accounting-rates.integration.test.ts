@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
 import { accountingRateIdSchema } from "@/lib/ids"
-import type { AccountingRateInput } from "@/lib/schemas/accounting-rate"
+import { accountingRateInputSchema, type AccountingRateInput } from "@/lib/schemas/accounting-rate"
+import { checkViolation } from "@/testing/matchers"
 import {
   prisma,
   resetDatabase,
@@ -15,6 +16,7 @@ import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
 import {
   createAccountingRate,
   deleteAccountingRate,
+  readPublisherRates,
   updateAccountingRate,
 } from "./accounting-rates"
 
@@ -26,6 +28,7 @@ function rateInput(overrides: Partial<AccountingRateInput> = {}): AccountingRate
     contributionRateBp: 2580,
     withAcre: false,
     taxProvisionRateBp: 1000,
+    microCeilingCents: null,
     ...overrides,
   }
 }
@@ -98,6 +101,62 @@ describe("updateAccountingRate", () => {
     const result = await updateAccountingRate(MISSING_ID, { contributionRateBp: 1300 })
 
     expect(result).toEqual({ ok: false, error: { code: "not_found" } })
+  })
+})
+
+describe("micro ceiling", () => {
+  const typedRate = (microCeilingCents: string) =>
+    accountingRateInputSchema.parse({
+      validFrom: "2027-01-01",
+      contributionRateBp: "25,8",
+      withAcre: "false",
+      taxProvisionRateBp: "10",
+      microCeilingCents,
+    })
+
+  it("stores and reads back a micro ceiling with a rate", async () => {
+    await seedPublisher()
+
+    await createAccountingRate(typedRate("83600"))
+
+    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents: 8_360_000 }])
+  })
+
+  it("accepts a rate without a ceiling", async () => {
+    await seedPublisher()
+
+    await createAccountingRate(typedRate(""))
+
+    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents: null }])
+  })
+
+  it("clears a ceiling", async () => {
+    const id = await seedAccountingRate({ microCeilingCents: 8_360_000 })
+
+    await updateAccountingRate(id, typedRate(""))
+
+    expect((await storedRate(id)).microCeilingCents).toBeNull()
+  })
+
+  it("rejects a ceiling that is not positive", async () => {
+    await seedPublisher()
+
+    const creation = createAccountingRate(rateInput({ microCeilingCents: 0 }))
+
+    await expect(creation).rejects.toMatchObject(
+      checkViolation("AccountingRate_microCeilingCents_check"),
+    )
+  })
+
+  it("accepts a rate inserted without the column", async () => {
+    const publisherId = await seedPublisher()
+
+    await prisma.$executeRaw`
+      INSERT INTO freelance."AccountingRate" (id, "validFrom", "contributionRateBp", "withAcre", "taxProvisionRateBp", "publisherId", "updatedAt")
+      VALUES ('rate-sql', '2027-01-01', 2580, false, 1000, ${publisherId}, now())
+    `
+
+    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents: null }])
   })
 })
 

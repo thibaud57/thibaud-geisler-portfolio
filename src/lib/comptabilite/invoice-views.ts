@@ -1,6 +1,6 @@
 import { yearSections } from "@/lib/admin/year-sections"
 import { assertNever } from "@/lib/assert-never"
-import { receivedCents } from "@/lib/comptabilite/invoice-amounts"
+import { computedDeductions, receivedCents } from "@/lib/comptabilite/invoice-amounts"
 import type { InvoiceRowStatus } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
 import type { ActivityReportId, InvoiceId, OpportunityId } from "@/lib/ids"
@@ -190,9 +190,7 @@ export interface InvoiceRowTotals {
 export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTotals {
   const invoices = invoicesOf(rows)
   // Sans taux, une facture n'entre dans aucun des montants qui en dépendent.
-  const deductions = invoices.flatMap(({ amounts }) =>
-    amounts.deductions.kind === "computed" ? [amounts.deductions] : [],
-  )
+  const deductions = computedDeductions(invoices)
   const vatable = invoices.some(({ amounts }) => amounts.ttcCents !== null)
 
   return {

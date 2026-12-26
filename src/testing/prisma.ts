@@ -19,6 +19,7 @@ import {
   contractDocumentIdSchema,
   engagementNoteIdSchema,
   expenseIdSchema,
+  forecastScenarioIdSchema,
   invoiceIdSchema,
   loanIdSchema,
   missionPhaseIdSchema,
@@ -47,6 +48,7 @@ import {
   type ContractDocumentId,
   type EngagementNoteId,
   type ExpenseId,
+  type ForecastScenarioId,
   type InvoiceId,
   type LoanId,
   type MissionPhaseId,
@@ -63,7 +65,7 @@ import {
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
-import { loanLine, loanPhaseLine, placementLine } from "@/testing/finances"
+import { loanLine, loanPhaseLine, placementLine, scenarioLine } from "@/testing/finances"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -404,6 +406,23 @@ export async function seedBankAccount(
     },
   })
   return bankAccountIdSchema.parse(row.id)
+}
+
+export async function seedForecastScenario(
+  data: Partial<Prisma.ForecastScenarioUncheckedCreateInput> = {},
+): Promise<ForecastScenarioId> {
+  const row = await prisma.forecastScenario.create({
+    data: { name: "Trois jours par semaine", ...scenarioLine(), ...data },
+  })
+  return forecastScenarioIdSchema.parse(row.id)
+}
+
+export async function seedForecastAdjustment(
+  data: Partial<Prisma.ForecastAdjustmentUncheckedCreateInput> = {},
+): Promise<void> {
+  await prisma.forecastAdjustment.create({
+    data: { month: new Date("2027-04-01"), days: 12, dailyRate: 650, ...data },
+  })
 }
 
 // Une entreprise n'est semée que si `loan` ne dit rien de la contrepartie.
