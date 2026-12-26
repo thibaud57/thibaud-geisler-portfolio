@@ -71,7 +71,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | @better-auth/api-key | `1.7.29` | § Contraintes croisées |
 | MCP TypeScript SDK (`@modelcontextprotocol/server`) | `2.4.0` | Avec `@modelcontextprotocol/client` `2.4.0`, à monter ensemble. Ligne v1 écartée : régression du mode sans état ([typescript-sdk #1994](https://github.com/modelcontextprotocol/typescript-sdk/issues/1994)) |
 | eventsource-parser | `4.1.3` | ESM seul, Node >= 22.12 |
-| agent-os (contrat OpenAPI) | `1.8.0` | `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.8.0 (son `info.version` reste `0.1.0` : la release ne se lit qu'ici). Rafraîchir par `just agent-os-contract` |
+| agent-os (contrat OpenAPI) | `1.9.0` | `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.9.0 (son `info.version` reste `0.1.0` : la release ne se lit qu'ici). Rafraîchir par `just agent-os-contract` |
 | sharp | `0.35.6` | Aligné sur Next.js (§ Contraintes croisées) |
 | @react-pdf/renderer | `4.9.2` | Peer `react` jusqu'à `^19.0.0`. Dans les `serverExternalPackages` par défaut de Next : rien à redéclarer |
 | @cantoo/pdf-lib | `2.11.1` | Sans peer `react`, bundlé par Next (absent des `serverExternalPackages`) |
