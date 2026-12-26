@@ -24,14 +24,14 @@ Dans `agent-os` : la route qui liste les specs d'un dépôt avec leur statut. Da
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : liste et page d'un projet, dépôt, fiches rattachées
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : cartes, leur statut et leur référence
-- `03-ecran-kanban-design.md` (statut: approved) : board, fiche et formulaire d'une carte
-- `04-runs-de-carte-design.md` (statut: approved) : état du run d'une carte
-- `06-webhook-pull-request-design.md` (statut: approved) : merge d'une pull request
-- `07-audits-depots-design.md` (statut: approved) : dernier audit, constats ouverts
-- `09-createur-specs-lancement-design.md` (statut: approved) : formulaire « Nouvelle session »
-- `10-createur-specs-session-design.md` (statut: approved) : page d'une session, lien vers une spec
+- `01-projets-fiche-journal-design.md` : liste et page d'un projet, dépôt, fiches rattachées
+- `02-cartes-donnees-mcp-design.md` : cartes, leur statut et leur référence
+- `03-ecran-kanban-design.md` : board, fiche et formulaire d'une carte
+- `04-runs-de-carte-design.md` : état du run d'une carte
+- `06-webhook-pull-request-design.md` : merge d'une pull request
+- `07-audits-depots-design.md` : dernier audit, constats ouverts
+- `09-createur-specs-lancement-design.md` : formulaire « Nouvelle session »
+- `10-createur-specs-session-design.md` : page d'une session, lien vers une spec
 
 ## Références de design
 

@@ -24,13 +24,13 @@ Couvre la page d'une session (échange, réponses, retouche, arrêt, relance), s
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : projets, en-tête d'une page de fiche
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, un sub-project par carte
-- `03-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, adresse d'un fichier du dépôt
-- `04-runs-de-carte-design.md` (statut: approved) : refus traduits, abandon, run qu'une carte peut lancer
-- `05-fil-run-dev-design.md` (statut: approved) : chaîne de runs, tâches, sous-agents, images, réponses
-- `06-webhook-pull-request-design.md` (statut: approved) : enregistrement et état d'une pull request
-- `09-createur-specs-lancement-design.md` (statut: approved) : sessions, liste, carte d'origine
+- `01-projets-fiche-journal-design.md` : projets, en-tête d'une page de fiche
+- `02-cartes-donnees-mcp-design.md` : création d'une carte, un sub-project par carte
+- `03-ecran-kanban-design.md` : fiche d'une carte, adresse d'un fichier du dépôt
+- `04-runs-de-carte-design.md` : refus traduits, abandon, run qu'une carte peut lancer
+- `05-fil-run-dev-design.md` : chaîne de runs, tâches, sous-agents, images, réponses
+- `06-webhook-pull-request-design.md` : enregistrement et état d'une pull request
+- `09-createur-specs-lancement-design.md` : sessions, liste, carte d'origine
 
 ## Références de design
 

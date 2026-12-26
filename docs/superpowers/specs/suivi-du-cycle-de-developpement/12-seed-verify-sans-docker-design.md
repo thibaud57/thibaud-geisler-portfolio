@@ -24,14 +24,14 @@ Couvre une base et un port propres à chaque worktree quand l'app tourne dans le
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : projets de Dev
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : cartes
-- `04-runs-de-carte-design.md` (statut: approved) : runs d'une carte
-- `05-fil-run-dev-design.md` (statut: approved) : captures montrées dans le fil
-- `06-webhook-pull-request-design.md` (statut: approved) : pull requests
-- `07-audits-depots-design.md` (statut: approved) : audits et constats
-- `09-createur-specs-lancement-design.md` (statut: approved) : sessions de specs
-- `10-createur-specs-session-design.md` (statut: approved) : tours d'une session
+- `01-projets-fiche-journal-design.md` : projets de Dev
+- `02-cartes-donnees-mcp-design.md` : cartes
+- `04-runs-de-carte-design.md` : runs d'une carte
+- `05-fil-run-dev-design.md` : captures montrées dans le fil
+- `06-webhook-pull-request-design.md` : pull requests
+- `07-audits-depots-design.md` : audits et constats
+- `09-createur-specs-lancement-design.md` : sessions de specs
+- `10-createur-specs-session-design.md` : tours d'une session
 
 Hors de cette feature : epics d'un chantier (`WorkstreamEpic`), livrés par le réalignement des missions.
 

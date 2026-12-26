@@ -24,8 +24,8 @@ Couvre les deux vues de l'entrée « Kanban » du groupe Dev (board et journal),
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : projets, routes `/admin/dev/…`, adresses GitHub
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : modèle, écritures, lectures et ordre des cartes, référence d'un sub-project
+- `01-projets-fiche-journal-design.md` : projets, routes `/admin/dev/…`, adresses GitHub
+- `02-cartes-donnees-mcp-design.md` : modèle, écritures, lectures et ordre des cartes, référence d'un sub-project
 
 ## Références de design
 

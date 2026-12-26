@@ -367,6 +367,8 @@ Projets de développement du propriétaire, de la feature à la PR, écrans du g
 
 La base Notion des projets personnels est reprise dans l'app, puis gelée.
 
+Specs : [`suivi-du-cycle-de-developpement`](superpowers/specs/suivi-du-cycle-de-developpement/).
+
 Prérequis : les agents internes (Feature 4), dont le fil d'un job et les composants de chat. Ce qui manque à `agent-os` se livre avec la feature : les dépôts de sa GitHub App, les specs d'un dépôt avec leur statut, l'audit d'un site et, pendant un run de dev, sa liste de tâches et ses sous-agents.
 
 ### Feature 10 : Analytics

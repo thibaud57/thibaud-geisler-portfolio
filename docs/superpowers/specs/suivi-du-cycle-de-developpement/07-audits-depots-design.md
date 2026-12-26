@@ -24,11 +24,11 @@ Couvre le lancement d'un audit, la liste des audits, la page d'un audit, la list
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : projets et leur dépôt
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : création d'une carte, suppression d'un projet
-- `03-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire, libellé de l'origine d'une carte
-- `04-runs-de-carte-design.md` (statut: approved) : lecture groupée des runs, refus traduits, raisons d'échec
-- `05-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, liste de tâches, panneau des runs actifs
+- `01-projets-fiche-journal-design.md` : projets et leur dépôt
+- `02-cartes-donnees-mcp-design.md` : création d'une carte, suppression d'un projet
+- `03-ecran-kanban-design.md` : projets proposés à un formulaire, libellé de l'origine d'une carte
+- `04-runs-de-carte-design.md` : lecture groupée des runs, refus traduits, raisons d'échec
+- `05-fil-run-dev-design.md` : fil d'un run de dev, liste de tâches, panneau des runs actifs
 
 `DataTable` à `sections` et `FactCard` à `icon` viennent de `domaine-freelance-comptabilite/02`. S'il n'est pas livré, ce sub-project les livre au même contrat, écrit dans son plan.
 

@@ -27,7 +27,7 @@ Couvre le gel de la base Notion « Projets Perso », la création en production 
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : modèle, page d'un projet et outils `dev_*`, déployés en production. Ce sub-project se joue donc en dernier, après la release de la feature, comme la reprise des missions ; les autres ne l'attendent pas (décision du propriétaire du 2026-12-22)
+- `01-projets-fiche-journal-design.md` : modèle, page d'un projet et outils `dev_*`, déployés en production. Ce sub-project se joue donc en dernier, après la release de la feature, comme la reprise des missions ; les autres ne l'attendent pas (décision du propriétaire du 2026-12-22)
 
 Hors de ce dépôt :
 - GitHub App d'`agent-os` installée par le propriétaire sur chaque dépôt qu'il veut suivre, un dépôt archivé compris ;

@@ -29,9 +29,9 @@ Exclut : l'audit du dépôt (`audits-depots`), une page derrière une connexion,
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : formulaire et page d'un projet, outils `dev_*`
-- `03-ecran-kanban-design.md` (statut: approved) : projets proposés à un formulaire
-- `07-audits-depots-design.md` (statut: approved) : audits, constats, écrans, carte d'un constat
+- `01-projets-fiche-journal-design.md` : formulaire et page d'un projet, outils `dev_*`
+- `03-ecran-kanban-design.md` : projets proposés à un formulaire
+- `07-audits-depots-design.md` : audits, constats, écrans, carte d'un constat
 
 ## Références de design
 

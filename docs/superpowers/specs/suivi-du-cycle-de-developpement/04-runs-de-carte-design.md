@@ -24,8 +24,8 @@ Couvre le lancement d'un run depuis la fiche d'une carte, son enregistrement, la
 
 ## Dependencies
 
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : carte, référence d'un sub-project, écritures sous verrou
-- `03-ecran-kanban-design.md` (statut: approved) : board, journal, fiche et formulaire d'une carte
+- `02-cartes-donnees-mcp-design.md` : carte, référence d'un sub-project, écritures sous verrou
+- `03-ecran-kanban-design.md` : board, journal, fiche et formulaire d'une carte
 
 Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent.
 

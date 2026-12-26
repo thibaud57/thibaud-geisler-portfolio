@@ -24,12 +24,12 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : projets et leur dépôt, leur suppression
-- `02-cartes-donnees-mcp-design.md` (statut: approved) : carte, référence d'un sub-project
-- `03-ecran-kanban-design.md` (statut: approved) : fiche d'une carte, projets proposés à un formulaire
-- `04-runs-de-carte-design.md` (statut: approved) : bouton de lancement d'une carte
-- `05-fil-run-dev-design.md` (statut: approved) : fil d'un run de dev, panneau des runs actifs
-- `07-audits-depots-design.md` (statut: approved) : lecture groupée des runs, listes groupées par projet, indicateurs
+- `01-projets-fiche-journal-design.md` : projets et leur dépôt, leur suppression
+- `02-cartes-donnees-mcp-design.md` : carte, référence d'un sub-project
+- `03-ecran-kanban-design.md` : fiche d'une carte, projets proposés à un formulaire
+- `04-runs-de-carte-design.md` : bouton de lancement d'une carte
+- `05-fil-run-dev-design.md` : fil d'un run de dev, panneau des runs actifs
+- `07-audits-depots-design.md` : lecture groupée des runs, listes groupées par projet, indicateurs
 
 ## Références de design
 

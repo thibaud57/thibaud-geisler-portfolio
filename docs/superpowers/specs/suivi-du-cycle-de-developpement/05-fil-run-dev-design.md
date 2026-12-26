@@ -24,8 +24,8 @@ Couvre dans `ai-kit` le rattachement d'un appel d'outil à son sous-agent, dans 
 
 ## Dependencies
 
-- `03-ecran-kanban-design.md` (statut: approved) : board et fiche d'une carte
-- `04-runs-de-carte-design.md` (statut: approved) : run d'une carte, sa lecture groupée, arrêt, relance
+- `03-ecran-kanban-design.md` : board et fiche d'une carte
+- `04-runs-de-carte-design.md` : run d'une carte, sa lecture groupée, arrêt, relance
 
 ## Références de design
 

@@ -24,7 +24,7 @@ Couvre le modèle d'une carte (projet, titre, type, priorité, statut, sub-proje
 
 ## Dependencies
 
-- `01-projets-fiche-journal-design.md` (statut: approved) : `DevProject`, schéma `dev_tracking`, domaine MCP `dev`, suppression d'un projet
+- `01-projets-fiche-journal-design.md` : `DevProject`, schéma `dev_tracking`, domaine MCP `dev`, suppression d'un projet
 
 ## Files touched
 
