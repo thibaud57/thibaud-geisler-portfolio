@@ -21,7 +21,7 @@ Créer le singleton PrismaClient partagé (`src/lib/prisma.ts`) avec driver adap
 
 ## Dependencies
 
-- `01-schema-prisma-project-design.md` (statut: draft), les queries dépendent des 5 modèles Prisma `Project`, `ClientMeta`, `Company`, `Tag`, `ProjectTag` (table de jointure explicite avec `displayOrder` par-projet) et des 10 enums (`ProjectType`, `ProjectStatus`, `ProjectFormat`, `ContractStatus`, `WorkMode`, `TagKind`, `CompanySize`, `CompanySector`, `CompanyLocation`). Le client Prisma généré (`src/generated/prisma/client`) est l'import source.
+- `01-schema-prisma-project-design.md`, les queries dépendent des 5 modèles Prisma `Project`, `ClientMeta`, `Company`, `Tag`, `ProjectTag` (table de jointure explicite avec `displayOrder` par-projet) et des 10 enums (`ProjectType`, `ProjectStatus`, `ProjectFormat`, `ContractStatus`, `WorkMode`, `TagKind`, `CompanySize`, `CompanySector`, `CompanyLocation`). Le client Prisma généré (`src/generated/prisma/client`) est l'import source.
 
 ## Files touched
 

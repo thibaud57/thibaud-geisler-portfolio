@@ -9,7 +9,17 @@ set shell := ["bash", "-cu"]
 # Recettes [script] : un seul bash pour tout le corps
 set script-interpreter := ["bash", "-eu"]
 
-PORT := env("PORT", "3000")
+# `CHECKOUT_ISOLATION=true` (worker d'agent-os) : base, port et adresses de l'app propres au worktree, rendus par
+# scripts/run-database.ts, que node lance seul : `just install` les calcule aussi, sur un worktree sans dépendances
+CHECKOUT_ISOLATION := env("CHECKOUT_ISOLATION", "")
+RUN_DATABASE := "node scripts/run-database.ts"
+# Une variable absente s'exporte vide : t3-env et better-auth la tiennent pour absente
+export PORT := if CHECKOUT_ISOLATION == "true" { shell(RUN_DATABASE + " port") } else { env("PORT", "3000") }
+# Privée : `just --evaluate` afficherait son mot de passe
+[private]
+export DATABASE_URL := if CHECKOUT_ISOLATION == "true" { shell(RUN_DATABASE + " url") } else { env("DATABASE_URL", "") }
+export NEXT_PUBLIC_SITE_URL := if CHECKOUT_ISOLATION == "true" { "http://localhost:" + PORT } else { env("NEXT_PUBLIC_SITE_URL", "") }
+export BETTER_AUTH_URL := if CHECKOUT_ISOLATION == "true" { "http://localhost:" + PORT } else { env("BETTER_AUTH_URL", "") }
 DEV_DIR := env("TMPDIR", "/tmp") / "just-dev" / file_name(justfile_directory()) + "-" + sha256(justfile_directory())
 ZIZMOR_VERSION := "1.32.0"
 # Moitié des cœurs, au moins 2 : au-delà, les workers se disputent la base de test
@@ -198,7 +208,7 @@ vitest *ARGS:
 verify parcours *ARGS:
     node .claude/skills/verify/scripts/{{ parcours }}.mjs "${@:2}"
 
-# Tous les scénarios de /verify à la suite (écrit dans la base de dev sous un préfixe de passage, puis nettoie)
+# Tous les scénarios de /verify à la suite (écrit dans la base du checkout sous un préfixe de passage, puis nettoie)
 [group('quality')]
 [positional-arguments]
 verify-all *ARGS:
@@ -218,22 +228,36 @@ docker-down:
 
 # ── DB ────────────────────────────────────────────────────────────────────────
 
-# Démarre Postgres + applique les migrations (DB prête, idempotent)
+# Démarre Postgres (worktree isolé : crée sa base si elle manque) + applique les migrations, idempotent
 [group('db')]
 db:
-    docker compose up -d --wait postgres
+    {{ if CHECKOUT_ISOLATION == "true" { RUN_DATABASE + " create" } else { "docker compose up -d --wait postgres" } }}
     pnpm prisma migrate deploy
+
+# Worktree isolé seulement : recrée sa base, applique les migrations puis la remplit
+[group('db')]
+db-fresh: && db db-seed
+    {{ RUN_DATABASE }} recreate
+
+# Worktree isolé seulement : retire sa base et les bases de test qui en dérivent
+[group('db')]
+db-drop:
+    {{ RUN_DATABASE }} drop
+
+# Exécute le SQL reçu sur l'entrée standard, lignes `a|b` comme `psql -A -t`
+[group('db')]
+db-sql:
+    @node scripts/db-sql.ts
 
 # Crée et applique une migration Prisma
 [group('db')]
 db-migrate LABEL:
     pnpm prisma migrate dev --name "{{ LABEL }}"
 
-# Remplit une base neuve de données de dev fictives (refuse une base qui porte déjà des projets)
+# Remplit une base neuve de données de dev fictives (refuse une base qui porte déjà des projets ou des entreprises)
 [group('db')]
 db-seed:
-    # react-server : même raison que dev-login (server-only)
-    pnpm exec tsx --conditions=react-server prisma/seed.ts
+    pnpm exec tsx prisma/seed.ts
 
 # Réinitialise la DB de dev (drop + recreate + migrate, sans données : just db-seed ou just db-restore ensuite)
 [confirm('Cela va DROP la DB de dev. Continuer ?')]
@@ -281,5 +305,6 @@ check:
     @test -d .next/types || echo "⚠️ Types Next absents, lancer just typecheck (son hook pretypecheck les génère)"
     @[ -n "${DATABASE_URL:-}" ] || echo "⚠️ DATABASE_URL manquant dans .env"
     @[ -n "${NEXT_PUBLIC_SITE_URL:-}" ] || echo "⚠️ NEXT_PUBLIC_SITE_URL manquant dans .env"
-    @docker info > /dev/null 2>&1 || echo "⚠️ Docker non disponible"
-    @docker compose ps postgres --format json 2>/dev/null | grep -q '"Health":"healthy"' || echo "⚠️ PostgreSQL non accessible, lancer just db"
+    @[ "{{ CHECKOUT_ISOLATION }}" = true ] || docker info > /dev/null 2>&1 || echo "⚠️ Docker non disponible"
+    @[ "{{ CHECKOUT_ISOLATION }}" = true ] || docker compose ps postgres --format json 2>/dev/null | grep -q '"Health":"healthy"' || echo "⚠️ PostgreSQL non accessible, lancer just db"
+    @[ "{{ CHECKOUT_ISOLATION }}" != true ] || echo 'select 1' | node scripts/db-sql.ts > /dev/null 2>&1 || echo "⚠️ Base du worktree non accessible, lancer just db"

@@ -4,7 +4,8 @@ import type { ReactNode } from "react"
 import { CircleX } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker"
+
+import { IconMarker } from "./PageMarker"
 
 export function ThreadErrorMarker({
   children,
@@ -14,13 +15,9 @@ export function ThreadErrorMarker({
   action?: ReactNode
 }) {
   return (
-    <Marker>
-      <MarkerIcon className="text-destructive">
-        <CircleX />
-      </MarkerIcon>
-      <MarkerContent>{children}</MarkerContent>
-      {action}
-    </Marker>
+    <IconMarker icon={CircleX} tone="destructive" action={action}>
+      {children}
+    </IconMarker>
   )
 }
 

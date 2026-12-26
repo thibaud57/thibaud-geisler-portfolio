@@ -24,8 +24,8 @@ Dans le dépôt des skills freelance : réécrit sur les outils `crm_*` de l'app
 
 ## Dependencies
 
-- `01-ouvertures-outils-crm-design.md` (statut: draft) : entité `sourcing-candidate`, points par pilier, écriture de l'entité légale, fraîcheur des signaux et statut affiché d'un lead rendus par les outils
-- `02-bascule-toolkit-socle-design.md` (statut: draft) : procédures et proposition d'écriture, `crm-doc` sans Notion, ajout de lead et d'action promus, branche `notion`
+- `01-ouvertures-outils-crm-design.md` : entité `sourcing-candidate`, points par pilier, écriture de l'entité légale, fraîcheur des signaux et statut affiché d'un lead rendus par les outils
+- `02-bascule-toolkit-socle-design.md` : procédures et proposition d'écriture, `crm-doc` sans Notion, ajout de lead et d'action promus, branche `notion`
 
 ## Files touched
 

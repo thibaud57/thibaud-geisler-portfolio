@@ -1,28 +1,30 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
-import { ListTodo, Plus } from "lucide-react"
+import { ListTodo } from "lucide-react"
 
 import { CardHeading } from "@/components/features/admin/detail/CardHeading"
+import {
+  CardViews,
+  cardViewsBody,
+  CardViewsToolbar,
+  type CardView,
+} from "@/components/features/admin/detail/card-views"
 import { CardTable } from "@/components/features/admin/detail/TableCard"
-import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
+import { useEditableRowDetail } from "@/components/features/admin/detail/use-editable-row-detail"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { WorkstreamFormDialog } from "@/components/features/admin/missions/workstreams/WorkstreamFormDialog"
 import { WorkstreamsBoard } from "@/components/features/admin/missions/workstreams/WorkstreamsBoard"
 import { buildWorkstreamDetail } from "@/components/features/admin/missions/workstreams/workstream-detail"
 import { workstreamColumns } from "@/components/features/admin/missions/workstreams/workstream-columns"
-import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
-import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
+import { filteredEmptyContent } from "@/components/features/admin/table/EmptyState"
 import { enumFacet } from "@/components/features/admin/table/table-cells"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
-import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
-import { Button } from "@/components/ui/button"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { WorkstreamPriority, WorkstreamType } from "@/generated/prisma/browser"
 import type { Facet } from "@/lib/admin/facets"
 import { DEFAULT_PAGE_SIZE } from "@/lib/admin/pagination"
-import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
+import { matchesQuery } from "@/lib/admin/search"
 import type { OpportunityId } from "@/lib/ids"
-import { requireOption } from "@/lib/is-one-of"
 import { WORKSTREAM_BOARD_ORDER } from "@/lib/missions/workstream-view"
 import {
   WORKSTREAM_FIELD_LABELS as LABELS,
@@ -31,11 +33,6 @@ import {
   WORKSTREAM_TYPE_LABELS,
 } from "@/lib/missions/workstreams"
 import type { WorkstreamDetail } from "@/server/queries/workstreams"
-
-const VIEWS = ["table", "board"] as const
-type View = (typeof VIEWS)[number]
-
-const VIEW_LABELS: Record<View, string> = { table: "Table", board: "Board" }
 
 const FACETS: readonly Facet<WorkstreamDetail>[] = [
   enumFacet(
@@ -61,9 +58,8 @@ const FACETS: readonly Facet<WorkstreamDetail>[] = [
   ),
 ]
 
-function matchesTitle(row: WorkstreamDetail, search: string): boolean {
-  return matchesSearch(normalizeForSearch(search.trim()), row.title)
-}
+const matchesTitle = (row: WorkstreamDetail, search: string): boolean =>
+  matchesQuery(search, row.title)
 
 interface Props {
   clientName: string
@@ -74,18 +70,7 @@ interface Props {
 }
 
 export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }: Props) {
-  const [view, setView] = useState<View>("table")
-  const [filterOpen, setFilterOpen] = useState(false)
-  // undefined : formulaire fermé ; target null : création. Le détail ne se rouvre qu'après un
-  // « Modifier » venu de lui (`fromDetail`), pas depuis le crayon de la table.
-  const [form, setForm] = useState<
-    { target: WorkstreamDetail | null; fromDetail: boolean } | undefined
-  >(undefined)
-
-  const openForm = useCallback((target: WorkstreamDetail | null, fromDetail = false) => {
-    setForm({ target, fromDetail })
-  }, [])
-
+  const [view, setView] = useState<CardView>("table")
   const {
     search,
     setSearch,
@@ -106,21 +91,29 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
   })
 
   const build = useCallback(
-    (workstream: WorkstreamDetail, open: (row: WorkstreamDetail) => void) =>
+    (
+      workstream: WorkstreamDetail,
+      { onEdit, open }: { onEdit: () => void; open: (row: WorkstreamDetail) => void },
+    ) =>
       buildWorkstreamDetail(workstream, {
         clientName,
         via,
-        onEdit: () => {
-          openForm(workstream, true)
-        },
+        onEdit,
         onOpen: (id) => {
           const linked = workstreams.find((row) => row.id === id)
           if (linked) open(linked)
         },
       }),
-    [clientName, via, workstreams, openForm],
+    [clientName, via, workstreams],
   )
-  const { open: openDetail, dialog } = useRowDetail({
+  const {
+    open: openDetail,
+    dialog,
+    form,
+    openForm,
+    closeForm,
+    reopenAfterSave,
+  } = useEditableRowDetail({
     rows: workstreams,
     build,
     entity: "workstream",
@@ -140,40 +133,25 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
       title="Chantiers"
       description="Le travail réel de la mission, découpé en chantiers."
       action={
-        <Button
-          type="button"
+        <CreateButton
+          label="Nouveau chantier"
           variant="outline"
           size="sm"
           onClick={() => {
             openForm(null)
           }}
-        >
-          <Plus aria-hidden data-icon="inline-start" />
-          <CompactLabel>Nouveau chantier</CompactLabel>
-        </Button>
+        />
       }
     >
-      <ListToolbar
+      <CardViewsToolbar
         search={{ value: search, onChange: setSearch, placeholder: "Rechercher un chantier" }}
-        filters={
-          <FacetFilter
-            groups={facetGroups}
-            selected={facetSelections}
-            onToggle={toggleFacet}
-            onReset={resetFacets}
-            open={filterOpen}
-            onOpenChange={setFilterOpen}
-          />
-        }
-        end={
-          <TabsList aria-label="Vue des chantiers">
-            {VIEWS.map((value) => (
-              <TabsTrigger key={value} value={value}>
-                {VIEW_LABELS[value]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        }
+        filters={{
+          groups: facetGroups,
+          selected: facetSelections,
+          onToggle: toggleFacet,
+          onReset: resetFacets,
+        }}
+        label="Vue des chantiers"
       />
     </CardHeading>
   )
@@ -185,32 +163,14 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
           title: "Aucun chantier",
           description: "Aucun chantier pour cette mission. Créez-en un via le bouton ci-dessus.",
         }
-      : {
-          icon: ListTodo,
-          title: "Aucun résultat ne correspond à ces filtres",
-          description: "Essayez une autre recherche ou modifiez les filtres actifs.",
-        }
+      : filteredEmptyContent(ListTodo)
 
   return (
-    // Les triggers de l'en-tête pointent vers leurs panneaux : tous sont des descendants du même Tabs.
-    <Tabs
-      value={view}
-      onValueChange={(next) => {
-        setView(requireOption(VIEWS, next))
-      }}
-      className="gap-0"
-    >
+    <CardViews view={view} onViewChange={setView}>
       <CardTable
         header={header}
         paginated={view === "table"}
-        renderBody={(table) => (
-          <>
-            <TabsContent value="table">{table}</TabsContent>
-            <TabsContent value="board" className="px-4">
-              <WorkstreamsBoard rows={filteredRows} onOpen={openDetail} />
-            </TabsContent>
-          </>
-        )}
+        renderBody={cardViewsBody(<WorkstreamsBoard rows={filteredRows} onOpen={openDetail} />)}
         noun="chantier"
         columns={columns}
         rows={filteredRows}
@@ -226,7 +186,7 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
         empty={empty}
       />
       {dialog}
-      {form !== undefined ? (
+      {form ? (
         <WorkstreamFormDialog
           key={form.target?.id ?? "new"}
           clientName={clientName}
@@ -235,18 +195,13 @@ export function WorkstreamsCard({ clientName, via, opportunityId, workstreams }:
           others={workstreams.filter((row) => row.id !== form.target?.id)}
           open
           onOpenChange={(isOpen) => {
-            if (!isOpen) setForm(undefined)
+            if (!isOpen) closeForm()
           }}
-          // Après la fermeture du formulaire : un dialog ne s'ouvre pas pendant que Radix libère le body.
           onSaved={(id) => {
-            const saved = workstreams.find((row) => row.id === id)
-            if (!saved || !form.fromDetail) return
-            window.setTimeout(() => {
-              openDetail(saved)
-            }, 0)
+            reopenAfterSave(workstreams.find((row) => row.id === id))
           }}
         />
       ) : null}
-    </Tabs>
+    </CardViews>
   )
 }

@@ -7,6 +7,7 @@ import { PERIOD_ID_PATTERN } from "@/lib/comptabilite/period-ids"
 import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { assistantConversationIdSchema } from "@/lib/ids"
 import { MISSION_ENTITIES } from "@/lib/missions/record-links"
+import { attachmentNameSchema } from "@/lib/schemas/agent-job"
 
 // Entités des domaines MCP que l'admin sait publier en fiche ouverte : une liste fermée, l'entité entre dans la ligne de contexte de l'agent.
 export const ASSISTANT_ENTITIES = [
@@ -67,8 +68,8 @@ export const assistantMessageSchema = z
     // La fiche que la page présente (la mission d'une page « Suivi mission »), nommée avec la vue détail ouverte en dernier.
     pageRecord: z.object({ id: z.uuid(), entity: z.enum(ASSISTANT_ENTITIES) }).nullable(),
     attachments: z
-      // 255 : plafond d'un nom de fichier sur les systèmes courants ; le nom est stocké et peut faire le titre
-      .array(z.object({ id: z.uuid(), name: z.string().min(1).max(255) }))
+      // Le nom est stocké et peut faire le titre
+      .array(z.object({ id: z.uuid(), name: attachmentNameSchema }))
       .max(ATTACHMENT_LIMITS.maxCount)
       // agent-os attend des pièces distinctes, sa copie du contrat ne le dit pas (`uniqueItems` absent)
       .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),

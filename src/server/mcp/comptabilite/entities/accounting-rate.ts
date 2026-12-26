@@ -6,6 +6,7 @@ import { accountingRateIdSchema } from "@/lib/ids"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import {
   createAccountingRate,
+  hasPublisherRate,
   updateAccountingRate,
   type AccountingRateError,
 } from "@/server/comptabilite/accounting-rates"
@@ -99,6 +100,10 @@ export const accountingRateEntity = defineEntity({
   async fetch(id) {
     const rate = (await findAccountingRatesForAdmin()).find((known) => known.id === id)
     return rate ? accountingRateView(rate) : null
+  },
+  // Un taux n'a pas de nom
+  async labelOf(id) {
+    return (await hasPublisherRate(accountingRateIdSchema.parse(id))) ? { label: null } : null
   },
   querySchema,
   async query({ order, limit, offset }) {

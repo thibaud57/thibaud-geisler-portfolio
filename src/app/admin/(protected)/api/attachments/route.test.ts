@@ -59,27 +59,31 @@ describe("POST /admin/api/attachments", () => {
   })
 
   it.each([
-    ["attachment_too_large", 413, `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`],
-    ["attachment_type_refused", 415, "Format non pris en charge"],
-  ] as const)("renders a %s refusal with its reason", async (reason, status, message) => {
-    vi.mocked(uploadAttachment).mockResolvedValueOnce(rejected(reason, status))
+    {
+      failure: "an attachment_too_large refusal",
+      answer: rejected("attachment_too_large", 413),
+      status: 413,
+      message: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo`,
+    },
+    {
+      failure: "an attachment_type_refused refusal",
+      answer: rejected("attachment_type_refused", 415),
+      status: 415,
+      message: "Format non pris en charge",
+    },
+    {
+      failure: "an unreachable agent-os as a bad gateway",
+      answer: unreachable(),
+      status: 502,
+      message: "agent-os ne répond pas, réessayez plus tard",
+    },
+  ])("renders $failure with its reason", async ({ answer, status, message }) => {
+    vi.mocked(uploadAttachment).mockResolvedValueOnce(answer)
 
     const response = await POST(upload())
 
     expect(response.status).toBe(status)
     expect(await response.json()).toEqual({ ok: false, reason: message })
-  })
-
-  it("renders an unreachable agent-os as a bad gateway", async () => {
-    vi.mocked(uploadAttachment).mockResolvedValueOnce(unreachable())
-
-    const response = await POST(upload())
-
-    expect(response.status).toBe(502)
-    expect(await response.json()).toEqual({
-      ok: false,
-      reason: "agent-os ne répond pas, réessayez plus tard",
-    })
   })
 
   it("refuses a declared size above the cap with its reason, without calling agent-os", async () => {
@@ -88,7 +92,7 @@ describe("POST /admin/api/attachments", () => {
     expect(response.status).toBe(413)
     expect(await response.json()).toEqual({
       ok: false,
-      reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`,
+      reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo`,
     })
     expect(uploadAttachment).not.toHaveBeenCalled()
   })

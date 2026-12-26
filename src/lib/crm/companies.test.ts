@@ -218,6 +218,6 @@ describe("companyDeletionDenial", () => {
     const denial = companyDeletionDenial(company)
 
     expect(denial).toBe(OWNER_COMPANY_DENIAL)
-    expect(denial).toBe("Ta propre entreprise ne se supprime pas.")
+    expect(denial).toBe("Votre propre entreprise ne se supprime pas.")
   })
 })

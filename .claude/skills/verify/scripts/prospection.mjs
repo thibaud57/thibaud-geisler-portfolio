@@ -2,7 +2,9 @@
 // faite par glisser, réponse reçue, puis suppression de l'action et de l'entreprise par les écrans.
 // Tout porte le préfixe du passage, retiré par l'app puis par SQL en dernier recours.
 
-import { crmLeft, frDate, one, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, personId, companyId } from "./_common.mjs"
+import {
+  checkedSignOut, companyId, consoleStep, crmLeft, frDate, one, openAdmin, personId, play, purgeCrmLeftovers, runPrefix,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -114,9 +116,7 @@ await play(
       const company = await screens.detailText(`/admin/entreprises?detail=${ids.company}`)
       report.check(company.includes(`Premier contact ${today}`), "fiche entreprise : premier contact daté du jour", today)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/actions-prospection", names.action)
       await screens.deleteRow("/admin/entreprises", names.slug)
@@ -134,7 +134,6 @@ await play(
     const people = [ids.person].filter(Boolean)
     const purged = purgeCrmLeftovers(prefix, { people })
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

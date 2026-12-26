@@ -7,6 +7,7 @@ import {
   ChartPie,
   Coins,
   Columns3,
+  FilePenLine,
   Folder,
   FolderKanban,
   Handshake,
@@ -31,17 +32,25 @@ import {
   ADMIN_DECLARATIONS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
   ADMIN_DECLARATIONS_VAT_PATH,
+  ADMIN_DEV_AUDITS_PATH,
+  ADMIN_DEV_BOARD_PATH,
+  ADMIN_DEV_CARDS_PATH,
+  ADMIN_DEV_FINDINGS_PATH,
+  ADMIN_DEV_PROJECTS_PATH,
+  ADMIN_DEV_SPECS_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
+  devProjectPagePath,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
 import { BillingIcon, LinkedinIcon, PurchaseIcon } from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
+import type { ActiveDevProject } from "@/server/queries/dev-projects"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
 // large pour accepter aussi bien les icônes Lucide que ce composant SVG maison.
@@ -57,6 +66,8 @@ export interface AdminNavItem {
   icon: NavIcon
   href?: Route
   subItems?: readonly AdminNavSubItem[]
+  // Sous-entrées lues en base : la barre les pose à la place de `subItems`.
+  devProjects?: true
 }
 
 // Le groupe « Suivi mission » n'a pas d'items statiques avant ses `footerItems` : une entrée par client actif, lue en base, puis les entrées fixes.
@@ -220,8 +231,26 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: "Dev",
     items: [
-      { label: "Kanban", icon: Columns3 },
-      { label: "Audits", icon: ShieldCheck },
+      { label: "Projets", icon: FolderKanban, href: ADMIN_DEV_PROJECTS_PATH, devProjects: true },
+      { label: "Specs & docs", icon: FilePenLine, href: ADMIN_DEV_SPECS_PATH },
+      {
+        label: "Kanban",
+        icon: Columns3,
+        href: ADMIN_DEV_CARDS_PATH,
+        subItems: [
+          { label: "Board", href: ADMIN_DEV_BOARD_PATH },
+          { label: "Journal", href: ADMIN_DEV_CARDS_PATH },
+        ],
+      },
+      {
+        label: "Audits",
+        icon: ShieldCheck,
+        href: ADMIN_DEV_AUDITS_PATH,
+        subItems: [
+          { label: "Constats", href: ADMIN_DEV_FINDINGS_PATH },
+          { label: "Audits", href: ADMIN_DEV_AUDITS_PATH },
+        ],
+      },
     ],
   },
 ]
@@ -236,6 +265,15 @@ export function missionNavItems(clients: readonly MissionCompany[]): MissionNavI
       { label: "CRA", href: missionReportsPath(id) },
     ],
   }))
+}
+
+export function devProjectNavItems(
+  projects: readonly ActiveDevProject[],
+): readonly AdminNavSubItem[] {
+  return [
+    { label: "Tous", href: ADMIN_DEV_PROJECTS_PATH },
+    ...projects.map(({ id, name }) => ({ label: name, href: devProjectPagePath(id) })),
+  ]
 }
 
 // La première sous-entrée est la vue d'arrivée : la racine reste la vue complète, seule cible des liens ?detail=.

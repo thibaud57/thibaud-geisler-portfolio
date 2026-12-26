@@ -1,5 +1,6 @@
+import { HTTP_SCHEME } from "@/lib/url"
+
 const PROFILE_PATH = /^\/in\/([^/]+)/
-const SCHEME = /^https?:\/\//i
 
 export const LINKEDIN_PROFILE_ERROR = "Lien de profil LinkedIn attendu (linkedin.com/in/…)"
 
@@ -8,7 +9,7 @@ export function normalizeLinkedinProfileUrl(value: string): string | null {
   const raw = value.trim()
   let url: URL
   try {
-    url = new URL(SCHEME.test(raw) ? raw : `https://${raw}`)
+    url = new URL(HTTP_SCHEME.test(raw) ? raw : `https://${raw}`)
   } catch {
     return null
   }

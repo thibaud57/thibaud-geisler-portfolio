@@ -32,6 +32,8 @@ export interface TableCardColumn<T> {
   width?: number
   cell: (row: T) => ReactNode
   rowActions?: true
+  // Sur les cellules seules, comme dans `DataTable` : une colonne reprise d'une liste garde son rendu.
+  className?: string
 }
 
 // Colonne des boutons de ligne : en-tête masqué, un clic dedans n'ouvre pas la ligne.
@@ -199,6 +201,7 @@ export function CardTable<T>({
                     className={cn(
                       column.align === "end" && "text-right",
                       edgeClass(index, columns.length),
+                      column.className,
                     )}
                   >
                     {column.cell(row) ?? <EmptyValue />}

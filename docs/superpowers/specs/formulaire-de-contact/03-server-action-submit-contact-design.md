@@ -23,8 +23,8 @@ Création de la Server Action `submitContact(prevState, formData)` dans `src/ser
 
 ## Dependencies
 
-- `01-config-smtp-mailer-design.md` (statut: `draft`), fournit `transporter`, `MAIL_FROM`, `MAIL_TO` importés depuis `@/lib/mailer`.
-- `02-zod-schema-contact-design.md` (statut: `draft`), fournit `contactSchema` et `ContactInput` importés depuis `@/lib/schemas/contact`.
+- `01-config-smtp-mailer-design.md`, fournit `transporter`, `MAIL_FROM`, `MAIL_TO` importés depuis `@/lib/mailer`.
+- `02-zod-schema-contact-design.md`, fournit `contactSchema` et `ContactInput` importés depuis `@/lib/schemas/contact`.
 
 ## Files touched
 

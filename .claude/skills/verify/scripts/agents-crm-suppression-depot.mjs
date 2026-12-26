@@ -7,7 +7,8 @@
 import sharp from "sharp"
 
 import {
-  apiKeyScreens, BASE, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, depositTool, one, openAdmin, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql,
+  BASE, apiKeyScreens, callTool, checkedSignOut, cleanupStage, connectMcp, consoleStep, deleteArgs, depositTool, one,
+  openAdmin, play, refusalDetail, refusalOf, runPrefix, sql,
 } from "./_common.mjs"
 
 // PNG uni de `size` px de côté : deux couleurs donnent deux contenus, donc deux noms de fichier (`logo-<hash>.png`)
@@ -237,9 +238,7 @@ await play(
       const gone = await readAdminAsset(state.secondLogo)
       report.check(gone.status === 404, "le fichier du logo est retiré du bucket", `${gone.status}`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -254,9 +253,6 @@ await play(
     await stage("suppression de la clé par l'écran", () => deleteKey(names.key))
     await stage("nettoyage des données de test", () => purge(report))
     await stage("suppression du dossier temporaire", removeDir)
-    await stage("déconnexion de la session admin", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion de la session admin", () => checkedSignOut(report, session))
   },
 )

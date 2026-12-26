@@ -23,7 +23,7 @@ Exclut tout écran métier : les listes et formulaires arrivent aux sub-projects
 
 ## Dependencies
 
-- `05-protection-routes-admin-design.md` (statut: draft) : fournit le layout protégé qu'on habille ici, ainsi que `getCurrentUser()` pour alimenter le header.
+- `05-protection-routes-admin-design.md` : fournit le layout protégé qu'on habille ici, ainsi que `getCurrentUser()` pour alimenter le header.
 
 ## Files touched
 

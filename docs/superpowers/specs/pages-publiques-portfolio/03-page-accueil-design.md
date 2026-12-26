@@ -23,7 +23,7 @@ Remplacer le placeholder actuel de `src/app/[locale]/(public)/page.tsx` par une 
 
 ## Dependencies
 
-- `01-page-services-design.md` (statut: draft), le teaser Services réutilise le composant `ServiceCard` et la constante `SERVICE_SLUGS` créés dans ce sub-project, ainsi que les clés i18n `ServicesPage.offers.<slug>.*`.
+- `01-page-services-design.md`, le teaser Services réutilise le composant `ServiceCard` et la constante `SERVICE_SLUGS` créés dans ce sub-project, ainsi que les clés i18n `ServicesPage.offers.<slug>.*`.
 
 Éléments déjà livrés hors feature (pas besoin d'y toucher) : composant `ProjectCard` de Feature 2 (`src/components/features/projects/ProjectCard.tsx`), query `findManyPublished({ locale })` (`src/server/queries/projects.ts`), helpers `setupLocalePage`, `setupLocaleMetadata`, `buildLanguageAlternates`, `localeToOgLocale`.
 

@@ -7,7 +7,10 @@ import type {
   AnswerIn,
   AttachmentOut,
   DecisionIn,
+  FeatureOut,
   MessageIn,
+  RepoOut,
+  RepoSpecOut,
   RunCreate,
   StopOut,
   TranscriptionOut,
@@ -15,19 +18,26 @@ import type {
 import {
   zAttachmentOut,
   zConversationRunOut,
+  zFindingOut,
   zHealthDownOut,
   zHealthOut,
+  zReadFeaturesReposOwnerNameFeaturesGetResponse,
+  zReadRepoSpecsReposOwnerNameSpecsGetResponse,
+  zReadReposReposGetResponse,
+  zReadRunFindingsRunsRunIdFindingsGetResponse,
   zRunOut,
   zRunPage,
   zStopOut,
   zTranscriptionOut,
 } from "@/generated/agent-os/zod.gen"
 import { contentDispositionOf } from "@/lib/content-disposition"
+import type { DevCardId } from "@/lib/ids"
 import { TRANSCRIPTION_CONTENT_TYPE } from "@/lib/assistant/transcription"
 import { logger } from "@/lib/logger"
+import { parseJsonOrUndefined } from "@/lib/json"
 import { fail, ok } from "@/server/result"
 
-import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
+import { readErrorResponse, unexpected, type AgentOsResult } from "./errors"
 
 export const AGENT_OS_TIMEOUT_MS = 10_000
 // Le corps est relayé au rythme où le navigateur l'envoie : 32 Mio sur une connexion lente dépassent de loin 10 s
@@ -91,9 +101,10 @@ const zAgentOsConversationRun = zConversationRunOut.extend({ run: zAgentOsRun })
 export type AgentOsRun = z.infer<typeof zAgentOsRun>
 export type AgentOsRunPage = z.infer<typeof zAgentOsRunPage>
 export type AgentOsConversationRun = z.infer<typeof zAgentOsConversationRun>
+export type AgentOsFinding = z.infer<typeof zFindingOut>
 
 /** `null` : coupure pendant la lecture du corps, le service n'a pas fini de répondre. */
-export const readBody = async (
+const readBody = async (
   path: string,
   response: Response,
 ): Promise<{ readonly json: unknown } | null> => {
@@ -126,9 +137,11 @@ const call = async <T>(
   path: string,
   accepted: Accepted<T>,
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<AgentOsResult<T>> => {
   const response = await agentOsFetch(path, {
     method,
+    signal,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   })
   return readResponse(path, response, accepted)
@@ -149,6 +162,12 @@ const REPLAYABLE_RUN: Accepted<{ run: AgentOsRun; created: boolean }> = {
   200: zAgentOsRun.transform((run) => ({ run, created: false })),
   201: zAgentOsRun.transform((run) => ({ run, created: true })),
 }
+const FINDINGS: Accepted<AgentOsFinding[]> = { 200: zReadRunFindingsRunsRunIdFindingsGetResponse }
+const REPOS: Accepted<RepoOut[]> = { 200: zReadReposReposGetResponse }
+const FEATURES: Accepted<FeatureOut[]> = { 200: zReadFeaturesReposOwnerNameFeaturesGetResponse }
+const REPO_SPECS: Accepted<RepoSpecOut[]> = {
+  200: zReadRepoSpecsReposOwnerNameSpecsGetResponse,
+}
 const ATTACHMENT: Accepted<AttachmentOut> = { 201: zAttachmentOut }
 const TRANSCRIPTION: Accepted<TranscriptionOut> = { 200: zTranscriptionOut }
 const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
@@ -156,36 +175,59 @@ const HEALTH: Accepted<{ up: boolean; stopped: readonly string[] }> = {
   503: zHealthDownOut.transform(({ stopped }) => ({ up: false, stopped })),
 }
 
-export const createRun = (request: RunCreate["request"], idempotencyKey: string) =>
-  call("POST", "/runs", REPLAYABLE_RUN, { request, idempotency_key: idempotencyKey })
+export const createRun = (
+  request: RunCreate["request"],
+  idempotencyKey: string,
+  cardId?: DevCardId,
+) =>
+  call("POST", "/runs", REPLAYABLE_RUN, {
+    request,
+    idempotency_key: idempotencyKey,
+    card_id: cardId,
+  })
 
-export const getRun = (runId: string) => call("GET", runPath(runId), RUN)
+export const getRun = (runId: string, signal?: AbortSignal) =>
+  call("GET", runPath(runId), RUN, undefined, signal)
 
-export function listRuns(page: {
-  limit?: number
-  before?: string
-}): Promise<AgentOsResult<AgentOsRunPage>> {
+export function listRuns(
+  page: { limit?: number; before?: string },
+  signal?: AbortSignal,
+): Promise<AgentOsResult<AgentOsRunPage>> {
   const query = new URLSearchParams()
   if (page.limit !== undefined) query.set("limit", String(page.limit))
   if (page.before !== undefined) query.set("before", page.before)
   const suffix = query.size === 0 ? "" : `?${query.toString()}`
-  return call("GET", `/runs${suffix}`, RUN_PAGE)
+  return call("GET", `/runs${suffix}`, RUN_PAGE, undefined, signal)
 }
+
+export const listFindings = (runId: string, signal?: AbortSignal) =>
+  call("GET", runPath(runId, "findings"), FINDINGS, undefined, signal)
 
 export const stopRun = (runId: string) => call("POST", runPath(runId, "stop"), STOP)
 
-export const answerRun = (runId: string, answers: AnswerIn["answers"]) =>
-  call("POST", runPath(runId, "answer"), RUN, { answers })
+export const answerRun = (
+  runId: string,
+  answers: AnswerIn["answers"],
+  attachments: string[] = [],
+) => call("POST", runPath(runId, "answer"), RUN, { answers, attachments })
 
 export const decideRun = (runId: string, approvalId: string, decision: DecisionIn["decision"]) =>
   call("POST", runPath(runId, "decision"), RUN, { approval_id: approvalId, decision })
 
 export const retryRun = (runId: string) => call("POST", runPath(runId, "retry"), RUN)
 
-export const sendRunMessage = (runId: string, message: string, idempotencyKey: string) =>
+export const abandonRun = (runId: string) => call("POST", runPath(runId, "abandon"), RUN)
+
+export const sendRunMessage = (
+  runId: string,
+  message: string,
+  idempotencyKey: string,
+  attachments: string[] = [],
+) =>
   call("POST", runPath(runId, "messages"), RUN_OR_CREATED, {
     message,
     idempotency_key: idempotencyKey,
+    attachments,
   })
 
 export const startConversation = (input: MessageIn) =>
@@ -200,6 +242,70 @@ export const sendConversationMessage = (conversationId: string, input: MessageIn
   )
 
 export const getHealth = () => call("GET", "/health", HEALTH)
+
+export const listRepos = () => call("GET", "/repos", REPOS)
+
+const repoPath = (repo: string) => `/repos/${repo.split("/").map(encodeURIComponent).join("/")}`
+
+/** Les features de la BRAINSTORM du dépôt `owner/name`, MVP puis Post-MVP. */
+export const listFeatures = (repo: string) => call("GET", `${repoPath(repo)}/features`, FEATURES)
+
+/** Les specs de sub-project du dépôt `owner/name`, sur `develop`, triées par feature puis numéro. */
+export const listRepoSpecs = (repo: string) => call("GET", `${repoPath(repo)}/specs`, REPO_SPECS)
+
+type StreamedResponse = Response & { readonly body: ReadableStream<Uint8Array> }
+
+const hasBody = (response: Response): response is StreamedResponse => response.body !== null
+
+/**
+ * `GET` lu en flux, un statut non 200 rendu avant tout flux. Le `signal` de l'appelant couvre tout le flux et remplace
+ * le délai d'`agentOsFetch`, trop court pour des événements : seule l'attente des en-têtes reste bornée, sinon un
+ * service muet après la connexion bloquerait jusqu'au départ du navigateur.
+ */
+export async function openAgentOsStream(
+  path: string,
+  options: {
+    readonly headers?: HeadersInit
+    readonly signal: AbortSignal
+    readonly headerTimeoutMs: number
+  },
+): Promise<AgentOsResult<StreamedResponse>> {
+  const headerTimeout = new AbortController()
+  const timer = setTimeout(() => {
+    headerTimeout.abort()
+  }, options.headerTimeoutMs)
+  const response = await agentOsFetch(path, {
+    method: "GET",
+    headers: options.headers,
+    signal: AbortSignal.any([options.signal, headerTimeout.signal]),
+  })
+    .catch((err: unknown) => {
+      // L'appelant est parti : `fetch` rejette avec sa raison à lui, qui n'est pas une panne à relancer
+      if (options.signal.aborted) return null
+      throw err
+    })
+    .finally(() => {
+      clearTimeout(timer)
+    })
+  if (response === null) return fail({ code: "unreachable" })
+  if (response.status !== 200) {
+    const body = await readBody(path, response)
+    return fail(
+      body === null ? { code: "unreachable" } : readErrorResponse(response.status, body.json),
+    )
+  }
+  return hasBody(response) ? ok(response) : fail(unexpected(response.status))
+}
+
+export const openRunAttachment = (
+  runId: string,
+  attachmentId: string,
+  signal: AbortSignal,
+): Promise<AgentOsResult<Response>> =>
+  openAgentOsStream(runPath(runId, `attachments/${encodeURIComponent(attachmentId)}`), {
+    signal,
+    headerTimeoutMs: AGENT_OS_TIMEOUT_MS,
+  })
 
 // Corps brut relayé en flux, sans passer en mémoire ; agent-os le borne et le type lui-même.
 async function relayBody<T>(

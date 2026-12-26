@@ -211,9 +211,11 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Page de l'admin | `AdminPageShell` | partagé | Titre d'écran, sous-titre et actions d'en-tête |
 | Écran de liste de l'admin | `AdminListPage` | partagé | En-tête, bouton de création et squelette de chargement |
 | Formulaire en page | `FormPage` dans `AdminFormPage` | partagé | Fiche à texte long ou à cards rattachées ; une fiche courte s'édite en modale |
+| Page de fiche à deux colonnes | `FormColumns` | partagé | Contenu au centre, cards de contexte à droite, en saisie comme en lecture seule |
 | Card d'un formulaire | `FormCard` | partagé | Toute card d'un formulaire en page |
 | En-tête de card | `CardHeading` | partagé | Titre, description, action et barre d'outils d'une card |
-| En-tête d'une page de client | `CompanyPageHeader` | partagé | Logo, nom en seul `h1`, actions à droite |
+| En-tête d'une page de fiche | `RecordPageHeader` (`CompanyPageHeader`) | partagé | Vignette, nom en seul `h1`, badges, actions à droite |
+| Gestes d'une page de fiche | `HeaderActions` | partagé | Actions de son en-tête, réduites à leur glyphe au téléphone |
 | Bloc titré | `TitledBlock` | partagé | Titre au registre Label, compte discret et bouton d'ajout au bord droit |
 
 ### Navigation
@@ -242,8 +244,9 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Appel à l'action du hero | `ShimmerButton` | Magic UI | Un seul par page |
 | Téléchargement du CV | `DownloadCvButton` | partagé | |
 | Connexion par un tiers | `GoogleSignInButton` | partagé | `outline`, convention des boutons de connexion tiers |
-| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
+| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`, `ExternalRowLink`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
 | Création depuis une liste | `CreateLinkButton` | partagé | `default` dans l'en-tête d'une liste à fiche en page, `outline` `sm` dans une card |
+| Création en modale | `CreateButton` (`HeaderCreateButton`) | partagé | Fiche courte ; dans l'en-tête, le bouton attend ses données sans bloquer la page |
 | Libellé d'un bouton d'en-tête | `CompactLabel` | partagé | Bouton réduit à son glyphe au téléphone |
 | Lancement d'un job | `JobButton`, `JobMenuButton` | partagé | Glyphe d'état pendant le run, jamais de badge à côté ; menu quand le job demande un choix |
 
@@ -264,6 +267,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Zone géographique | `ZoneSelect` | partagé | |
 | Recherche dans une longue liste | `SingleSelectCombobox`, `MultiSelectCombobox` | partagé | Au-delà d'une dizaine d'options ; badges retirables en sélection multiple |
 | Choix d'une personne, d'une entreprise | `PersonCombobox`, `CompanyCombobox` | partagé | |
+| Choix d'un projet de Dev | `DevProjectCombobox` | partagé | Modale d'une carte, d'un audit ou d'une session ; retrouvé par son nom ou son dépôt |
+| Refus qui porte sur tout le formulaire | `FormError` | partagé | En dernier dans le corps d'une modale, amené à la vue ; une erreur de champ reste sous son champ |
 | Choix multiple court | `CheckboxGroupField` | partagé | Six valeurs au plus ; `MultiSelectCombobox` au-delà ou si la liste doit croître |
 | Case à cocher | `Checkbox` | shadcn/ui | Filtres d'une liste, cases d'un groupe |
 | Choix entre deux catégories | `RadioGroup` | shadcn/ui | Choix soumis par un formulaire |
@@ -274,7 +279,9 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Texte markdown | `MarkdownEditorField` | partagé | Tout texte markdown de l'admin |
 | Texte long bilingue | `LocalizedTabsCard` | partagé | Un onglet par langue, puce d'état sur une langue vide ou en erreur |
 | Fichier d'une fiche | `AssetField` | partagé | Logo, couverture : aperçu, puis choisir ou retirer |
-| Zone de dépôt | `FileDropZone` | partagé | Glisser-déposer ou sélecteur natif |
+| Zone de dépôt | `FileDropZone` | partagé | Glisser-déposer ou sélecteur natif ; `multiple` quand l'appelant tient la liste des fichiers, sinon un seul, que le suivant remplace |
+| Ligne retirable d'une saisie | `RemovableAttachment` (`PromptAttachmentItem`) | partagé | Pièce ou adresse jointe, tant que la saisie n'est pas partie |
+| Ligne d'une pièce ou d'une adresse | `AttachmentRow` (`PromptAttachmentItem`) | partagé | Source déjà envoyée, à relire sans la retirer |
 
 ### Cards et grilles
 
@@ -284,19 +291,22 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Grille de mise en avant | `BentoGrid`, `BentoCard` | Magic UI | Surfaces marketing |
 | Données figées | `Table` | shadcn/ui | Sans tri ni pagination |
 | Liste de l'admin | `DataTable` | partagé | Toute liste : tri, colonne d'identité figée, groupes, pied de totaux, pagination, clic vers la fiche |
-| Ligne de groupe d'une liste | `GroupRow` | partagé | Libellé et total d'un groupe d'affichage |
+| Ligne de groupe d'une liste | `GroupRow` | partagé | Seulement quand le groupe porte un total ou un ordre utile (année comptable, client, phase, constats à traiter d'un projet) ; sinon une colonne |
 | Pied de pagination | `PaginationFooter` | partagé | Sous toute liste paginée |
 | Barre d'outils d'une liste | `ListToolbar`, `OptionsPopover` | partagé | Recherche et « Filtres » ; « Colonnes » sur une liste en page seulement |
-| Filtres à facettes hors `DataTable` | `FacetFilter` | partagé | Liste rendue sans `DataTable` : le même bouton « Filtres » dans sa barre d'outils |
-| Sélecteur de période | `PeriodSelect` | partagé | Choix unique avec valeur par défaut |
+| Filtres à facettes hors `DataTable` | `FacetToolbar` (`FacetFilter`) | partagé | Liste rendue sans `DataTable` : le même bouton « Filtres » dans sa barre d'outils |
+| Sélecteur de période | `PeriodSelect` (`BoardPeriodSelect`) | partagé | Choix unique avec valeur par défaut |
 | Tableau court d'une fiche | `TableCard`, `CardTable` | partagé | Sans tri, ajout `outline` `sm` dans l'en-tête |
+| Card à deux vues | `CardViews`, `CardViewsToolbar` | partagé | Un même contenu en table et en board : recherche, filtres et bascule dans l'en-tête, la période passant sous la barre au téléphone |
 | Ligne d'élément éditable en place | `ItemRow` | partagé | Tâche, note, point ouvert : édition sur la ligne, sans menu ni modale |
 | Liste repliable | `Collapsible` | shadcn/ui | Groupe de lignes à replier |
 | Notes datées | `DatedNotesBlock` | partagé | Fil d'un élément suivi dans le temps |
 | Fiches rattachées | `RelatedLinksCard`, `RelatedLinksList` | partagé | Card d'une page de fiche, mêmes lignes sans card en vue détail |
 | Fiches rattachées avec création | `RelatedCreateCard`, `PendingRelatedCard` | partagé | Card vide et ajout désactivé tant que la fiche n'existe pas |
 | Fait court d'une page | `FactCard` dans `FactGrid` | partagé | Valeur neutre, glyphe coloré par son token devant le libellé |
+| Indicateurs d'une liste | `IndicatorCards` | partagé | Rangée de `FactCard` au-dessus de la liste, les mêmes cards pendant la lecture |
 | Tableau kanban | `StatusBoard` (`Kanban`, ReUI) | partagé | Une colonne par statut en ordre fixe, contenu de carte fourni par l'écran |
+| Contenu d'une carte de board | `BoardCardContent` (`PriorityGlyph`) | partagé | Titre et priorité, faits, pied : le même pour les chantiers et les cartes de Dev |
 | Agenda mensuel | `AdminMonthCalendar` (`EventCalendar`, ReUI) | partagé | Vue mois en lecture, pastille teintée par l'état |
 | Séparateur | `Separator` | shadcn/ui | Entre les blocs d'une vue détail, les axes d'un panneau |
 
@@ -308,7 +318,14 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Métadonnée | `Badge` `outline`, prop `meta` | shadcn/ui | `default` pour un état unique mis en avant |
 | Liste de badges | `BadgeList` | partagé | Trois puis « +N » en affichage ; vue détail et édition les montrent tous |
 | Valeur d'énumération | `EnumBadge` | partagé | Un état colore son seul glyphe par son token, une catégorie reste neutre |
+| État d'un run | `RunStatusBadge` | partagé | En fiche, en liste et sur une carte ; `ThreadBadge` quand il ouvre le fil |
 | Puce d'état | `StatusDot` | partagé | État porté sans libellé |
+| Type d'un audit | `GlyphTile`, option de `Select` | partagé | Dépôt `FolderGit2`, site `Globe`, neutres |
+| Type d'une session de specs | `GlyphTile`, `EnumBadge`, option de `Select` | partagé | Document `FilePenLine`, découpage `ListTodo`, spec rapide `Plus`, neutres |
+| Gravité d'un constat | `EnumBadge` | partagé | Barres de signal décroissantes (`Signal`, `SignalHigh`, `SignalMedium`, `SignalLow`) : `--destructive` aux deux niveaux hauts, puis `--warning` et `--info` |
+| État d'un constat | `EnumBadge` | partagé | Ouvert `CircleDot` atténué, carte créée `Columns3` `--info`, corrigé `CircleCheck` `--success`, accepté `CircleSlash` atténué |
+| État d'une feature | `EnumBadge` | partagé | À cadrer `CircleDashed` atténué, cadrée `ClipboardList` `--primary`, en cours `CircleDashed` `--info`, livrée `CircleCheck` `--success` |
+| État d'un sub-project | Glyphe de ligne de `RelatedLinksList` | partagé | À faire `CircleDashed` atténué, en cours `CircleDashed` `--info`, livré `CircleCheck` `--success`, libellé neutre en fin de ligne |
 
 ### Feedback et chargement
 
@@ -319,6 +336,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Bloc en chargement | `Skeleton` | shadcn/ui | Aux dimensions du contenu attendu |
 | Chargement d'une page | `StackedSkeleton` | partagé | Fallback de `<Suspense>` |
 | Chargement d'une liste | `DataTableSkeleton` | partagé | |
+| Chargement d'un board | `BoardSkeleton` (`DevCardsBoardSkeleton`) | partagé | |
+| Chargement d'un fait | `FactValueSkeleton` | partagé | Valeur d'une `FactCard` lue après la page |
 | État vide d'une liste | `EmptyState` | partagé | Base vide ou filtre sans résultat, avec « Réinitialiser les filtres » |
 | Bloc vide ou réservé | `EmptyNote` | partagé | Une phrase atténuée dans un cadre pointillé |
 
@@ -328,6 +347,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Panneau latéral | `Sheet` | shadcn/ui | Menu mobile, navigation de l'admin au téléphone |
 | Confirmation destructive | `ConfirmDialog` | partagé | Avant toute action irréversible, hors suppression d'un élément : Annuler puis action destructive |
+| Arrêt ou abandon d'un run | `StopRunDialog`, `AbandonRunDialog` | partagé | Avant tout geste sur un run : ce qui se perd, en une phrase |
 | Suppression | `ConfirmDeleteDialog` | partagé | Titre qui nomme l'élément, bouton « Supprimer » |
 | Retrait en place | `RemovalConfirmation` | partagé | Confirmation dans un popover, sur une ligne d'élément |
 | Modale de lecture | `Dialog` | shadcn/ui | |
@@ -345,7 +365,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
-| Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle |
+| Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle, des phases qui se comptent seules ayant chacune leur anneau |
 | Graphique | `Chart` | shadcn/ui (Recharts) | Dans une card titrée ; queue regroupée en « Autres » au-delà de cinq séries |
 
 ### Contenu et texte
@@ -359,7 +379,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Bande défilante | `Marquee` | Magic UI | |
 | Rendu markdown | `MarkdownContent` | partagé | `prose` sur le site public, variante `admin` dans une fiche |
 | Texte tronqué | `TruncateTooltip` | partagé | Toute cellule ou libellé tronqué de l'admin, relu au survol s'il déborde |
-| Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran |
+| Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran ; une lecture en échec n'en est pas une : la colonne qui la porte (Features) dit seule « Indisponible » en texte atténué, les valeurs qui en dépendent (En cours, faits de la page) restant vides |
 | Adresse web, email, téléphone | `ExternalUrl` (`externalUrlLine`, `emailLine`, `phoneLine`) | partagé | Texte simple quand la valeur ne forme pas une adresse valide |
 | Image selon le thème | `ThemedImage` | partagé | Visuel à variante claire et sombre |
 | Image du stockage | `AssetImage` | partagé | Route publique ou gardée selon la clé |
@@ -368,12 +388,13 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
-| Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`) | partagé | Tout nom d'une autre fiche se lie ; texte simple sans fiche à ouvrir |
+| Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`, `InlineRecordButton`) | partagé | Tout nom d'une autre fiche se lie, en bouton quand il ouvre sans adresse ; texte simple sans fiche à ouvrir |
 | Première colonne d'une liste | `TitleCell` | partagé | Titre, sous-titre et visuel : ni logo, ni slug, ni entreprise en colonne propre |
 | Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus |
 | État d'un run en liste | `RunGlyph` | partagé | Devant le nom tant que le run est actif ou en échec ; aucune colonne Run |
 | Client d'une mission en liste | `ClientCell` | partagé | Logo, nom du client, intermédiaire dessous |
 | Logo d'entreprise | `CompanyLogoTile` | partagé | 16px devant une référence, 28px en première colonne, 48px en en-tête |
+| Vignette d'une fiche sans image | `GlyphTile` | partagé | Glyphe aux tailles du logo d'entreprise |
 | Image d'une vue détail | `AssetTileLink` | partagé | À gauche du titre, liée à son fichier |
 
 ### Conversation
@@ -383,12 +404,23 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Usage | Composant | Source | Quand le prendre |
 |-------|-----------|--------|------------------|
 | Fil de conversation | `Message`, `Bubble`, `MessageScroller` | shadcn/ui | Propriétaire en bulle `muted` à droite, agent sans bulle |
-| Ligne hors tour | `Marker` | shadcn/ui | Origine, séparateur, état qui retient ou clôt un run |
-| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Présente dès qu'un message peut partir : joindre et dicter à gauche, envoyer à droite |
-| Pièce jointe | `Attachment` | shadcn/ui | États `uploading`, `done`, `error` |
+| Ligne hors tour | `Marker` (`IconMarker`, `PageMarker`) | shadcn/ui, partagé | Origine, séparateur, état qui retient ou clôt un run ; glyphe au ton de l'état |
+| Message du propriétaire | `OwnerTurn` | partagé | Sa bulle et ses pièces dessous, sans bulle quand il n'envoie que des pièces |
+| Saisie de message | `ChatPrompt` (`InputGroup`) | partagé | Présente dès qu'un message peut partir, envoi retenu pendant le travail et champ borné qui défile : joindre et dicter à gauche, envoyer à droite |
+| Image montrée par une session | `RunImage` | partagé | Vignette et légende, l'image ouverte dans un nouvel onglet |
+| Pièce jointe | `Attachment` | shadcn/ui | `xs` sous une bulle, `sm` dans la saisie aux états `uploading`, `done`, `error` |
 | Questions de l'agent | `Questionnaire` | shadcn/ui | Posées une à une |
-| Étapes d'une session | `Trace` | shadcn/ui | Lignes regroupées sous un repliable ; l'état colore le seul glyphe |
-| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; tranchée, son glyphe d'issue remplace les boutons |
+| Étapes d'une session | `Trace` (`TraceEntry`) | shadcn/ui, partagé | Lignes regroupées sous un repliable ; l'état colore le seul glyphe |
+| Groupe d'étapes d'un fil | `StepGroup` | partagé | Les étapes finies se replient sous leur compte dès la deuxième, un échec ouvre le groupe |
+| Avancement d'un fil | `RunProgressStrip` | partagé | Épinglé sous l'en-tête tant que la session tient une liste, dépliable sur elle |
+| Tâches d'une session | `RunProgressList` | partagé | Sous le bandeau d'un fil comme dans une fiche, un glyphe par état |
+| Avancement d'une page | `RunProgressCard` | partagé | Card de contexte d'un run : compte et état en description, tâches dessous |
+| Avancement en liste ou sur une carte | `RunProgressRing` | partagé | À côté de l'état du run, rien sans liste de tâches |
+| Résultat d'un run | `RunResultCard` | partagé | Card de contexte : une ligne par chose produite, celles à venir atténuées |
+| Fenêtre du fil d'un run | `RunThreadFrame` | partagé | Fil d'un job comme d'un run de dev : en-tête, état, arrêt |
+| Corps du fil d'un run | `RunThreadBody` | partagé | Défilement, travail en cours et erreurs, en fenêtre comme en page |
+| Badge qui ouvre un fil | `ThreadBadge` | partagé | Ligne « Run » d'une vue détail |
+| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; texte entier, qui défile au-delà de 240px ; acceptée ou refusée, son glyphe d'issue remplace les boutons ; remplacée, elle se replie en une ligne |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
 
 ### Effets visuels
@@ -474,6 +506,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Grille d'un formulaire | deux colonnes dès `sm`, pleine largeur pour un champ seul ou un texte long | Chaque contrôle occupe la largeur de sa colonne |
 | Ordre d'un formulaire | nom ou titre, rattachements, qualification, chiffres, dates, textes longs | Formulaires semblables sur la même grille |
 | Modale | 640px de large, plafond `85svh` | Formulaire ou lecture sur deux colonnes |
+| Fil tenu dans une page | card de `100dvh` moins 230px, 520px au moins | Le fil y défile, la saisie au pied |
 | Cellule de table | 16px aux bords de la card, 8px ailleurs | Table bord à bord dans sa card |
 | Largeur d'une colonne de liste | multiple de 8, mesuré sur l'en-tête et le contenu réel | Minimum : le surplus se répartit, le débordement défile |
 | Grid principal | CSS Grid ou Flexbox | Sans librairie de grid |
@@ -525,12 +558,27 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 
 Écarts à la maquette ou au design system tranchés par le propriétaire. Ils priment sur eux pour tous les écrans. Un écart réaligné dans la source sort de cette liste : sa règle vit dans sa section.
 
-- **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne, étapes d'un sous-agent sous la sienne, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
+- **Étapes d'outils d'un fil** : lignes regroupées sous une ligne repliable qui les compte, fiche ou fichier nommé sur chaque ligne au glyphe de son type, titre du groupe sur deux lignes au besoin, étapes d'un sous-agent sous la sienne et son échec signalé, là où la maquette (`traceLine` de `jobThreadPanel` et d'`assistantPanel`) pose une ligne par appel, sans groupe. Décidé le 2026-12-23
 - **État d'une ligne de fil** : glyphe coloré par son token (`--destructive`, `--warning`, `--info`, `--success`), libellé neutre, là où la maquette (`traceLine`) et la fiche `Trace` passent toute la ligne en `--destructive`. Décidé le 2026-12-23
-- **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
+- **Liste de tâches d'un fil** : bandeau épinglé sous l'en-tête de la fenêtre, dépliable, pour tout fil en fenêtre, là où la maquette (`devThreadPanel`) pose une card « Avancement » dans le fil. Décidé le 2026-12-23
 - **Messages du propriétaire dans un fil** : `Bubble` `muted` à droite pour tout ce qu'il écrit, pièces dessous, dans tous les fils, là où la maquette (`jobThreadPanel`, `devThreadPanel`) n'en montre aucun. Décidé le 2026-12-23
 - **Saisie d'un fil** : présente dès qu'un message peut partir, avec le trombone et le micro, l'envoi retenu pendant que le run travaille, là où la maquette retire la saisie (`jobThreadPanel`, `devThreadPanel`) et réserve le trombone à l'assistant et à la session de specs. Décidé le 2026-12-23
 - **Proposition d'écriture** : détail dans le fil, carte réduite à son titre et à ses lignes de suppression, proposition remplacée repliée en une ligne, là où la maquette (`chatProposal`) garde le détail dans la carte et l'atténue à 50 %. Décidé le 2026-12-23
+- **Card « Fiches rattachées » vide** : la phrase seule de `RelatedLinksCard`, comme sur toutes les fiches, là où la maquette (`isDevProject`) pose un `EmptyNote` en cadre pointillé. Décidé le 2026-12-23
+- **Toast d'enregistrement d'une fiche** : le titre seul (« Projet mis à jour »), là où la maquette (`isDevProject`) y ajoute le nom de la fiche. Décidé le 2026-12-23
+- **Mise à jour d'une carte de Dev** : date et heure dans la colonne du journal, là où la maquette (`isKanban`) montre la date seule. Décidé le 2026-12-23
+- **Anneau d'une carte de Dev** : à droite du numéro, au pied à gauche, le badge d'état restant seul à droite, gardé après un échec ou un arrêt tant que le run n'est ni relancé ni abandonné, là où la maquette (`isKanban`) le pose devant le badge et seulement pendant le run. Décidé le 2026-12-23
+- **Pull request d'une carte de Dev** : absente du board, où le badge du run reste seul à droite du pied ; elle se lit dans la fiche, au journal et dans le fil du run, là où la maquette (`isKanban`) écrit son numéro devant le badge. Décidé le 2026-12-23
+- **Facette « Projet » des cartes de Dev** : les seuls projets qui ont des cartes, au journal comme au board, là où la maquette (`isKanban`) les liste tous. Décidé le 2026-12-23
+- **Envoi d'une saisie incomplète** : « Lancer la session » reste actif (désactivé seulement pendant le dépôt d'une pièce ou l'envoi de la session), le clic montre sous chaque champ ce qui manque, là où la maquette grise le bouton d'une spec rapide sans titre ni consigne. Décidé le 2026-12-25
+- **Adresse dans un toast** : « vous », comme partout dans l'admin, là où la maquette écrit « Telegram te prévient… ». Décidé le 2026-12-25
+- **Adresse tapée non ajoutée** : le lancement s'arrête et le champ demande de l'ajouter ou de le vider, là où la maquette (`isSpecs`) l'ignore. Décidé le 2026-12-25
+- **Saisie retenue d'une session** : le champ reste ouvert et dit près de l'envoi ce qu'il attend (« La session travaille. », « Répondez par le questionnaire. », « Autorisez ou refusez l'outil ci-dessus. »), là où la maquette (`sessionPrompt`) grise le champ d'une session au travail et ne dit rien sous un questionnaire ni un accord. Décidé le 2026-12-25
+- **Saisie fermée d'une session** : la raison seule, en texte centré à la place du champ, là où la maquette (`sessionPrompt`) la porte dans un champ grisé. Décidé le 2026-12-25
+- **Carte à spec pas encore mergée** : « Lancer » retiré en « Backlog » seulement, une carte plus loin ayant déjà sa spec sur `develop`, là où la maquette (`unmergedOf`) le retire dans toutes les colonnes. Décidé le 2026-12-25
+- **Résultat d'une session** : une ligne par carte au titre de la carte, son numéro et sa colonne à côté, là où la maquette (`specSessionView`) la nomme par le fichier de sa spec. Décidé le 2026-12-25
+- **Découpage en attente de merge** : tant que la pull request de specs d'une feature « À cadrer » est ouverte, sa fiche dit « Découpage en attente de merge. » sans « Découper », là où la maquette (`featureDetail`) propose « Découper » tant qu'aucune spec n'est sur `develop`. Décidé le 2026-12-25
+- **Listes Audits et Specs & docs** : à plat avec une colonne « Projet », le plus récent en tête, là où la maquette (`isAudits`, `isSpecs`) les groupe par projet. Décidé le 2026-12-26
 
 ## Documentation Officielle
 - [shadcn/ui](https://ui.shadcn.com)

@@ -1,10 +1,12 @@
 // Joue les scénarios de `verify-all` à la suite, puis rend une ligne de synthèse par scénario.
-// Séquentiel : les scénarios admin écrivent dans la même base de dev.
+// Séquentiel : les scénarios admin écrivent dans la même base.
 
 import { spawnSync } from "node:child_process"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
+
+import { NOT_PLAYED_EXIT_CODE } from "./_common.mjs"
 
 // Seul endroit à compléter pour ajouter un scénario à `verify-all`
 const SCENARIOS = [
@@ -31,6 +33,9 @@ const SCENARIOS = [
   "achats",
   "declarations",
   "historique-experiences",
+  "projets-dev",
+  "kanban-dev",
+  "pull-request-dev",
   "signaux",
   "contacts",
   "opposition",
@@ -48,16 +53,18 @@ if (values.help) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
+const VERDICTS = { 0: "PASS", [NOT_PLAYED_EXIT_CODE]: "NON JOUÉ" }
 
 const results = SCENARIOS.map((name) => {
   console.log(`\n######## ${name}`)
   const started = Date.now()
   const { status } = spawnSync(process.execPath, [join(here, `${name}.mjs`)], { stdio: "inherit" })
-  return { name, ok: status === 0, seconds: Math.round((Date.now() - started) / 1000) }
+  return { name, verdict: VERDICTS[status] ?? "FAIL", seconds: Math.round((Date.now() - started) / 1000) }
 })
+const count = (verdict) => results.filter((result) => result.verdict === verdict).length
 
 console.log("\n######## synthèse")
-for (const { name, ok, seconds } of results) console.log(`${ok ? "PASS" : "FAIL"}  ${name} en ${seconds} s`)
-const failed = results.filter((result) => !result.ok).length
-console.log(`== verify-all : ${failed ? "FAIL" : "PASS"} (${failed} échec(s))`)
+for (const { name, verdict, seconds } of results) console.log(`${verdict}  ${name} en ${seconds} s`)
+const failed = count("FAIL")
+console.log(`== verify-all : ${failed ? "FAIL" : "PASS"} (${failed} échec(s), ${count("NON JOUÉ")} non joué(s))`)
 process.exit(failed ? 1 : 0)

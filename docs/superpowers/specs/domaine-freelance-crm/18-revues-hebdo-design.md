@@ -21,11 +21,11 @@ Crée le modèle `WeeklyReview` (une revue par semaine, sept compteurs figés, s
 
 ## Dependencies
 
-- `07-leads-donnees-design.md` (statut: draft) : `NONE_VALUE`, `optionalTextField` (`src/lib/schemas/person.ts`)
-- `08-ecran-leads-design.md` (statut: draft) : `SelectField`
-- `09-actions-prospection-donnees-design.md` (statut: draft) : actions de prospection, canaux, statuts et date de réponse, sources de cinq compteurs
-- `12-calendrier-actions-design.md` (statut: draft) : EventCalendar ReUI installé, textes français du calendrier, `@date-fns/tz`
-- `16-entretiens-donnees-design.md` (statut: draft) : entretiens tenus (compteur Entretiens) et statut affiché du lead (compteur Leads actifs)
+- `07-leads-donnees-design.md` : `NONE_VALUE`, `optionalTextField` (`src/lib/schemas/person.ts`)
+- `08-ecran-leads-design.md` : `SelectField`
+- `09-actions-prospection-donnees-design.md` : actions de prospection, canaux, statuts et date de réponse, sources de cinq compteurs
+- `12-calendrier-actions-design.md` : EventCalendar ReUI installé, textes français du calendrier, `@date-fns/tz`
+- `16-entretiens-donnees-design.md` : entretiens tenus (compteur Entretiens) et statut affiché du lead (compteur Leads actifs)
 
 ## Références de design
 

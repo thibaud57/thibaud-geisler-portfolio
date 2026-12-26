@@ -1,9 +1,8 @@
 "use client"
 
 import { useActionState, useId, useState } from "react"
-import { Plus } from "lucide-react"
 
-import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
@@ -13,7 +12,6 @@ import { RecordVersionField } from "@/components/features/admin/form/RecordVersi
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
-import { Button } from "@/components/ui/button"
 import type { ActionChannel, ActionStatus } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
@@ -68,14 +66,11 @@ export function ProspectingActionFormDialog({
           action ? (
             <EditRowButton label={`Modifier ${action.title}`} />
           ) : (
-            <Button
-              type="button"
+            <CreateButton
+              label="Nouvelle action"
               variant={cardTrigger ? "outline" : "default"}
               size={cardTrigger ? "sm" : "default"}
-            >
-              <Plus aria-hidden data-icon="inline-start" />
-              <CompactLabel>Nouvelle action</CompactLabel>
-            </Button>
+            />
           )
         ) : undefined
       }

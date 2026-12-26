@@ -24,19 +24,19 @@ Aligne le CRM sur les règles de prospection en trois volets : actions et revue 
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: implemented) : `RelationStatus` et propriétés dérivées d'`AdminCompany`
-- `03-formulaire-entreprise-enrichi-design.md` (statut: implemented) : `CompanyRelationCard` et ses statuts saisissables
-- `04-liste-entreprises-enrichie-design.md` (statut: implemented) : colonne, facette et badge du statut ; précédent de « travaillée » déduite
-- `07-leads-donnees-design.md` (statut: implemented) : modèle Lead, statut affiché, opposition
-- `08-ecran-leads-design.md` (statut: implemented) : vues des leads et entreprise prospect, inchangées
-- `09-actions-prospection-donnees-design.md` (statut: implemented) : modèle `ProspectingAction`, `applyStatusRules`, schéma Zod et domaine des actions
-- `10-ecran-actions-prospection-design.md` (statut: implemented) : formulaire, vue détail, suppression d'une action et échéance de conservation
-- `11-pipeline-actions-kanban-design.md` (statut: implemented) : colonnes du pipeline et `changeProspectingActionStatus`
-- `12-calendrier-actions-design.md` (statut: implemented) : couleur d'une action par statut
-- `14-opportunites-donnees-design.md` (statut: implemented) : mission acceptée, `startMonth` et `durationMonths`
-- `16-entretiens-donnees-design.md` (statut: implemented) : entretiens, RDV planifié déduit d'un entretien
-- `18-revues-hebdo-design.md` (statut: implemented) : modèle WeeklyReview, compteurs et taux
-- `21-reponse-action-design.md` (statut: implemented) : texte de la réponse, qui suit la date de réponse
+- `02-entreprise-enrichie-donnees-design.md` : `RelationStatus` et propriétés dérivées d'`AdminCompany`
+- `03-formulaire-entreprise-enrichi-design.md` : `CompanyRelationCard` et ses statuts saisissables
+- `04-liste-entreprises-enrichie-design.md` : colonne, facette et badge du statut ; précédent de « travaillée » déduite
+- `07-leads-donnees-design.md` : modèle Lead, statut affiché, opposition
+- `08-ecran-leads-design.md` : vues des leads et entreprise prospect, inchangées
+- `09-actions-prospection-donnees-design.md` : modèle `ProspectingAction`, `applyStatusRules`, schéma Zod et domaine des actions
+- `10-ecran-actions-prospection-design.md` : formulaire, vue détail, suppression d'une action et échéance de conservation
+- `11-pipeline-actions-kanban-design.md` : colonnes du pipeline et `changeProspectingActionStatus`
+- `12-calendrier-actions-design.md` : couleur d'une action par statut
+- `14-opportunites-donnees-design.md` : mission acceptée, `startMonth` et `durationMonths`
+- `16-entretiens-donnees-design.md` : entretiens, RDV planifié déduit d'un entretien
+- `18-revues-hebdo-design.md` : modèle WeeklyReview, compteurs et taux
+- `21-reponse-action-design.md` : texte de la réponse, qui suit la date de réponse
 
 ## Références de design
 

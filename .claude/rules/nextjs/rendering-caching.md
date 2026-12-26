@@ -29,6 +29,7 @@ paths:
 - Préférer `io()` (Next 16.3.0) à `connection()` dans les composants : il suspend comme un `await` ordinaire et laisse le code aval se mettre en cache. `connection()` + plusieurs `<Suspense>` + `cacheComponents` déclenche une HierarchyRequestError au reveal sur les pages denses ([vercel/next.js#86577](https://github.com/vercel/next.js/issues/86577)), il reste réservé aux route handlers sans arbre React (`sitemap.ts`, `llms.txt`)
 - APIs retirées en Next 15/16 : `experimental.ppr` et `experimental.dynamicIO` (→ `cacheComponents`), `export const experimental_ppr`, `unstable_noStore()` (→ `connection()` ou `io()`). `unstable_cache` fonctionne encore sous Cache Components : `'use cache'` le remplace, la migration est optionnelle
 - **`'use cache'` repart à froid à chaque déploiement et à chaque redémarrage** : le Build ID entre dans sa clé et le store par défaut est un LRU en mémoire propre au process. Vaut pour `cacheLife('max')` aussi
+- **`revalidatePath` périme aussi les entrées `'use cache'` lues par les pages de son chemin** (tags implicites). L'admin le joue à chaque écriture : une lecture lente d'un autre service affichée dans ses pages se garde donc hors de `'use cache'`
 - Avec `cacheComponents`, la durée du Router Cache client vient du `stale` de `cacheLife` (30 s minimum), pas de `experimental.staleTimes`
 - `'use cache: private'` (expérimental) autorise `cookies()`/`headers()` dans le scope, résultat caché dans le seul navigateur. N'autorise PAS `connection()`
 

@@ -72,8 +72,10 @@ function MessageScrollerItem({
     <MessageScrollerPrimitive.Item
       data-slot="message-scroller-item"
       scrollAnchor={scrollAnchor}
+      // Retouche du registry : `content-visibility` rogne au bord du rembourrage, qui garde entiers les anneaux de
+      // focus et les cibles ; la marge négative le reprend, sans écarter les éléments
       className={cn(
-        "min-w-0 shrink-0 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]",
+        "-m-1 min-w-0 shrink-0 p-1 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]",
         className,
       )}
       {...props}

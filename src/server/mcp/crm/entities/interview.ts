@@ -257,6 +257,10 @@ export const interviewEntity = defineEntity({
       correspondents: correspondents.map(personRef),
     }
   },
+  async labelOf(id) {
+    const facts = await findInterviewDeletionFacts(id)
+    return facts && { label: facts.title }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findInterviewsPage({

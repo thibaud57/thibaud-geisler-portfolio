@@ -24,8 +24,8 @@ Ajoute un type à l'outil de relevé d'une entreprise (Présence, Temps, Autre),
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: implemented) : modèles `CompanyTool` et `ActivityReportDocument`, outils attendus d'un CRA
-- `05-onglet-cra-design.md` (statut: implemented) : liste et modale des CRA, export PDF (ADR-028)
+- `01-phases-cra-donnees-design.md` : modèles `CompanyTool` et `ActivityReportDocument`, outils attendus d'un CRA
+- `05-onglet-cra-design.md` : liste et modale des CRA, export PDF (ADR-028)
 
 ## Références de design
 

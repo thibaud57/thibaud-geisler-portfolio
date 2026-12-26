@@ -18,6 +18,12 @@ export const weeklyReviewIdSchema = nonEmptyId().brand<"WeeklyReviewId">()
 export const assistantConversationIdSchema = nonEmptyId().brand<"AssistantConversationId">()
 export const tagIdSchema = nonEmptyId().brand<"TagId">()
 export const projectIdSchema = nonEmptyId().brand<"ProjectId">()
+export const devProjectIdField = (message?: string) => nonEmptyId(message).brand<"DevProjectId">()
+export const devProjectIdSchema = devProjectIdField()
+export const devCardIdSchema = nonEmptyId().brand<"DevCardId">()
+export const devAuditIdSchema = nonEmptyId().brand<"DevAuditId">()
+export const devSpecSessionIdSchema = nonEmptyId().brand<"DevSpecSessionId">()
+export const devFindingIdSchema = nonEmptyId().brand<"DevFindingId">()
 export const contractDocumentIdSchema = nonEmptyId().brand<"ContractDocumentId">()
 export const missionPhaseIdField = (message?: string) =>
   nonEmptyId(message).brand<"MissionPhaseId">()
@@ -49,6 +55,11 @@ export type WeeklyReviewId = z.infer<typeof weeklyReviewIdSchema>
 export type AssistantConversationId = z.infer<typeof assistantConversationIdSchema>
 export type TagId = z.infer<typeof tagIdSchema>
 export type ProjectId = z.infer<typeof projectIdSchema>
+export type DevProjectId = z.infer<typeof devProjectIdSchema>
+export type DevCardId = z.infer<typeof devCardIdSchema>
+export type DevAuditId = z.infer<typeof devAuditIdSchema>
+export type DevSpecSessionId = z.infer<typeof devSpecSessionIdSchema>
+export type DevFindingId = z.infer<typeof devFindingIdSchema>
 export type ContractDocumentId = z.infer<typeof contractDocumentIdSchema>
 export type MissionPhaseId = z.infer<typeof missionPhaseIdSchema>
 export type ActivityReportId = z.infer<typeof activityReportIdSchema>

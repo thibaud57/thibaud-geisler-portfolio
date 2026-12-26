@@ -21,22 +21,22 @@ Reprend une fois dans la base de dev les bases du CRM Notion (entreprises, leads
 
 ## Dependencies
 
-- `01-rgpd-prospection-design.md` (statut: draft) : registre et politique à jour avant toute écriture de données personnelles ; journal privé des demandes RGPD, source des oppositions
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : champs CRM de l'entreprise, `companySchema`
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : liste des entreprises qui sert au contrôle
-- `05-entite-legale-depuis-fiche-design.md` (statut: draft) : entité légale, laissée vide par la reprise faute de raison sociale dans Notion
-- `06-logo-depuis-site-web-design.md` (statut: draft) : `retrieveCompanyLogo`, appelée en lot sur les entreprises reprises
-- `07-leads-donnees-design.md` (statut: draft) : modèles Person et Lead, `personFields`, `leadSchema`, `normalizeLinkedinProfileUrl`, `PERSON_FIELD_LABELS`, `optOutPerson`, `erasePersonExchanges`
-- `08-ecran-leads-design.md` (statut: draft) : gabarits de Détails par origine, liste des leads qui sert au contrôle
-- `09-actions-prospection-donnees-design.md` (statut: draft) : modèle des actions, `prospectingActionSchema`, `applyStatusRules` et date de réponse
-- `10-ecran-actions-prospection-design.md` (statut: draft) : échéance de conservation affichée dans Leads > Tous
-- `13-contacts-design.md` (statut: draft) : modèle Contact, `contactSchema`, rôle rattaché par `personId` et son gabarit de Détails
-- `14-opportunites-donnees-design.md` (statut: draft) : modèle Opportunity, `opportunitySchema`
-- `15-ecran-opportunites-design.md` (statut: draft) : `DEAL` devenu statut affiché
-- `16-entretiens-donnees-design.md` (statut: draft) : modèle Interview, `interviewSchema`, `RDV_PLANIFIE` devenu statut affiché, gabarits réduits à l'échange
-- `17-ecran-entretiens-design.md` (statut: draft) : écran des entretiens qui sert au contrôle
-- `18-revues-hebdo-design.md` (statut: draft) : modèle WeeklyReview, compteurs figés, vendredi de clôture
-- `19-signaux-design.md` (statut: draft) : modèle Signal, `occurredOn` au jour, au 1er du mois quand la source ne donne que le mois
+- `01-rgpd-prospection-design.md` : registre et politique à jour avant toute écriture de données personnelles ; journal privé des demandes RGPD, source des oppositions
+- `02-entreprise-enrichie-donnees-design.md` : champs CRM de l'entreprise, `companySchema`
+- `04-liste-entreprises-enrichie-design.md` : liste des entreprises qui sert au contrôle
+- `05-entite-legale-depuis-fiche-design.md` : entité légale, laissée vide par la reprise faute de raison sociale dans Notion
+- `06-logo-depuis-site-web-design.md` : `retrieveCompanyLogo`, appelée en lot sur les entreprises reprises
+- `07-leads-donnees-design.md` : modèles Person et Lead, `personFields`, `leadSchema`, `normalizeLinkedinProfileUrl`, `PERSON_FIELD_LABELS`, `optOutPerson`, `erasePersonExchanges`
+- `08-ecran-leads-design.md` : gabarits de Détails par origine, liste des leads qui sert au contrôle
+- `09-actions-prospection-donnees-design.md` : modèle des actions, `prospectingActionSchema`, `applyStatusRules` et date de réponse
+- `10-ecran-actions-prospection-design.md` : échéance de conservation affichée dans Leads > Tous
+- `13-contacts-design.md` : modèle Contact, `contactSchema`, rôle rattaché par `personId` et son gabarit de Détails
+- `14-opportunites-donnees-design.md` : modèle Opportunity, `opportunitySchema`
+- `15-ecran-opportunites-design.md` : `DEAL` devenu statut affiché
+- `16-entretiens-donnees-design.md` : modèle Interview, `interviewSchema`, `RDV_PLANIFIE` devenu statut affiché, gabarits réduits à l'échange
+- `17-ecran-entretiens-design.md` : écran des entretiens qui sert au contrôle
+- `18-revues-hebdo-design.md` : modèle WeeklyReview, compteurs figés, vendredi de clôture
+- `19-signaux-design.md` : modèle Signal, `occurredOn` au jour, au 1er du mois quand la source ne donne que le mois
 
 ## Files touched
 

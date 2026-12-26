@@ -7,8 +7,8 @@
 import { randomUUID } from "node:crypto"
 
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, flat, isoDay, nextInvoiceNumber, one, openAdmin, play, purgeCrmLeftovers, runPrefix,
-  sampleErrors, sql, unusedAccountingMonth,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, flat, isoDay, nextInvoiceNumber, one, openAdmin, play,
+  purgeCrmLeftovers, runPrefix, sql, unusedAccountingMonth,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -187,9 +187,7 @@ await play(
       const gone = await assetStatus("/admin/api/assets")
       report.check(!declared() && gone === 404, "le mois redevient à déclarer, son justificatif part avec sa fiche", `${gone}`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -213,7 +211,6 @@ await play(
       const { removed, left } = purgeCrmLeftovers(prefix)
       report.check(left === 0, "aucune ligne du passage ne reste en base", `${removed} retirée(s) en fin de passage`)
     })
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

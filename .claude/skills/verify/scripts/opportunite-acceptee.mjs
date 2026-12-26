@@ -3,7 +3,8 @@
 // Acceptées, le lead affiche « Deal » et sort de En cours, le client entre dans Travaillées. Tout porte le préfixe du passage.
 
 import {
-  crmLeft, one, play, runPrefix, searchRows, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, personId, opportunityId,
+  checkedSignOut, consoleStep, crmLeft, one, openAdmin, opportunityId, personId, play, purgeCrmLeftovers, runPrefix,
+  searchRows,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -82,9 +83,7 @@ await play(
       )
       report.check(counts.companyWorked === 1, "le client final entre dans la vue Travaillées des entreprises", `${counts.companyWorked} ligne(s)`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/opportunites", names.opportunity)
       await screens.deleteRow("/admin/entreprises", names.slug)
@@ -102,7 +101,6 @@ await play(
     const scope = { people: [ids.person].filter(Boolean) }
     const purged = purgeCrmLeftovers(prefix, scope)
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

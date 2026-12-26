@@ -23,7 +23,7 @@ export function ReadOnlyField({ id, label, labelledBy, value, loading = false, h
         disabled={loading}
         aria-busy={loading}
         aria-labelledby={labelledBy}
-        aria-describedby={describedBy(id, help)}
+        aria-describedby={help ? describedBy(id, help) : undefined}
         value={value}
         className="truncate bg-muted text-muted-foreground dark:bg-muted"
       />

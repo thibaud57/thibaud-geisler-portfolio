@@ -71,7 +71,7 @@ Comment construire l'image Docker sans base joignable au build, et que devient l
 
 **Option B actée : toute lecture de la base du site public est différée à la requête.**
 
-Chaque Server Component qui lit Prisma s'ouvre par `await io()` sous `<Suspense>`, ce qui l'exclut du prerender ; la query interne reste `'use cache'` et se met en cache à la première requête qui la déclenche. `next.config.ts` gagne `partialPrefetching: true` et un `htmlLimitedBots` étendu aux crawlers HTML-only (`TelegramBot`, `Bluesky`, `Mastodon`) pour compenser la perte des métadonnées figées au prerender. Le seed et ses données de démonstration sont supprimés.
+Chaque Server Component qui lit Prisma s'ouvre par `await io()` sous `<Suspense>`, ce qui l'exclut du prerender ; la query interne reste `'use cache'` et se met en cache à la première requête qui la déclenche. `next.config.ts` gagne `partialPrefetching: true` et un `htmlLimitedBots` étendu aux crawlers HTML-only (`TelegramBot`, `Bluesky`, `Mastodon`) pour compenser la perte des métadonnées figées au prerender. Le seed de démonstration est supprimé. Depuis le 2026-12-11, un seed de données de dev fictives existe pour une base neuve (`just db-seed`), sans rôle au build ni en production.
 
 Trois phrases de la doc Next.js 16.3.6 portent ce motif :
 - `io()` : « awaiting this promise stops prerendering so the code that follows is excluded from the prerender output »

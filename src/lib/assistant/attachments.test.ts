@@ -20,18 +20,14 @@ describe("checkAttachment", () => {
     [
       { name: "fiche-acme.pdf", size: MAX_FILE_BYTES + 1 },
       0,
-      { ok: false, reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio` },
+      { ok: false, reason: `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo` },
     ],
     [
       { name: "notes-acme.docx", size: 1024 },
       0,
       { ok: false, reason: "Format non pris en charge" },
     ],
-    [
-      { name: "capture-acme.png", size: 1024 },
-      5,
-      { ok: false, reason: "5 pièces au plus par message" },
-    ],
+    [{ name: "capture-acme.png", size: 1024 }, 5, { ok: false, reason: "5 pièces au plus" }],
   ])("checks %o with %i files already attached", (file, alreadyAttached, expected) => {
     const result = checkAttachment(file, alreadyAttached)
 
@@ -77,7 +73,7 @@ describe("checkAttachments", () => {
     expect(checks.map(({ check }) => check)).toEqual([
       { ok: false, reason: "Format non pris en charge" },
       { ok: true },
-      { ok: false, reason: "5 pièces au plus par message" },
+      { ok: false, reason: "5 pièces au plus" },
     ])
   })
 })

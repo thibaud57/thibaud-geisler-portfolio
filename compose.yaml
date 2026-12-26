@@ -36,6 +36,7 @@ services:
       IP_HASH_SALT: ${IP_HASH_SALT}
       AGENT_OS_URL: ${AGENT_OS_URL}
       AGENT_OS_SERVICE_TOKEN: ${AGENT_OS_SERVICE_TOKEN}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET}
     # dokploy-network permet d'atteindre l'api d'agent-os par son nom de service.
     networks:
       - default

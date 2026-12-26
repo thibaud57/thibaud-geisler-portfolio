@@ -1,0 +1,666 @@
+[
+  {
+    "name": "dev_search",
+    "title": "Search development projects and cards",
+    "description": "Find a development project or a card of its Kanban, case and accents ignored: a project by an approximate name or repository, a card by its title or number. Call this first: dev_fetch, dev_update and dev_delete need the id it returns. Returns { results: [{ entity, id, label, hint }] }, where hint is \"repository · status\" for a dev-project (found by name or repository). A dev-project is the private development project of the owner: its public case study is another record, found with portfolio_search. Pass entities [\"dev-project\"] to look for a project alone, so that cards do not crowd it out. For a dev-card (a card of the Kanban, found by title or number, \"C-22\" or \"22\"), hint is \"C-<number> · project · status\".",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name or part of the name, case and accents ignored (e.g. \"societe acm\")."
+        },
+        "entities": {
+          "description": "Record types to search. All by default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "dev-project",
+              "dev-card"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum hits, 1 to 50. Defaults to 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "dev_fetch",
+    "title": "Fetch a development tracking record",
+    "description": "Fetch one record of the development tracking by id. For a dev-project: name, description, status, repository, site address (siteUrl), its journal (details, markdown) and its public portfolio projects (id, title, publication status). For a dev-card: its number (card), title, type, priority, status, origin, sub-project, Sentry issue, notes, project, run (the last run the owner launched on it and did not abandon, as last read by the admin: runId, type, status, failureReason, quotaResetsAt, or null) and pullRequest (the last GitHub pull request that carries its work: number, url, state OPEN, MERGED or CLOSED, or null). Call dev_search first to get the id. Returns an error naming the id if nothing matches.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project",
+            "dev-card"
+          ],
+          "description": "Type of development tracking record to fetch."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "dev_query",
+    "title": "List development tracking records",
+    "description": "List the records of one entity, filtered and paginated. Returns { rows, total }: summary rows (for a dev-project id, name, description, status, repository, siteUrl, journal (written or to_write) and publicProjects (filter status); for a dev-card id, card, title, type, priority, status, subproject, sentryIssue and project (filters projectId, status, type and open)) and the total count before pagination. Page with offset. Projects are listed in the order of the admin, by status (ACTIF, CONCEPTION, EN_PAUSE, ARCHIVE) then name: sort is ignored, order desc reverses the list. Cards are listed by priority (HAUTE, MOYENNE, BASSE) then latest change: sort is ignored, order desc reverses the list.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project",
+            "dev-card"
+          ],
+          "description": "Type of development tracking record to list."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "For entity \"dev-project\".",
+              "type": "object",
+              "properties": {
+                "status": {
+                  "description": "Only this status.",
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "dev-card",
+              "description": "For entity \"dev-card\".",
+              "type": "object",
+              "properties": {
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the development project of the card. Get it from dev_search (entity dev-project)."
+                },
+                "status": {
+                  "description": "Only this column of the board.",
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "PRET",
+                    "EN_COURS",
+                    "EN_REVUE",
+                    "FAIT"
+                  ]
+                },
+                "type": {
+                  "description": "Only this type.",
+                  "type": "string",
+                  "enum": [
+                    "FEATURE",
+                    "BUG",
+                    "AUDIT",
+                    "DETTE",
+                    "DOCS"
+                  ]
+                },
+                "open": {
+                  "description": "true: every card that is not FAIT.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
+        },
+        "sort": {
+          "description": "Sort key. Defaults to name.",
+          "type": "string",
+          "enum": [
+            "name",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "order": {
+          "description": "Sort direction. Defaults to asc, the order of the admin.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Page size, 1 to 100. Defaults to 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of rows to skip. Defaults to 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "dev_create",
+    "title": "Create a development tracking record",
+    "description": "Create a record of the development tracking. Call dev_search first to check it does not exist yet. A dev-project is the private development project of the owner, not the public case study of the portfolio (portfolio_search finds that one). Only name and description are required: it starts in CONCEPTION with the journal template. A dev-card is one thing to do on a development project. Before creating one, call dev_search for the project, then dev_query with its projectId and open, to avoid a duplicate. It starts in BACKLOG unless status is sent. Returns the id of the new record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project",
+            "dev-card"
+          ],
+          "description": "Type of development tracking record to create."
+        },
+        "data": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "Fields of the project to create. Required: name and description.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Name of the project, at most 60 characters."
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "What the project is, on one line of at most 160 characters."
+                },
+                "status": {
+                  "default": "CONCEPTION",
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ],
+                  "description": "CONCEPTION (being designed), ACTIF, EN_PAUSE or ARCHIVE."
+                },
+                "repo": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "siteUrl": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Public address of the live site of the project (e.g. \"https://veille.example.com\"): https with a domain name (no IP address, localhost or internal name) without a trailing dot, no port, credentials, query or fragment, a path made of letters, digits and / - _ . ~ only, at most 200 characters. null removes it."
+                },
+                "publicProjectIds": {
+                  "default": [],
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Ids of the public portfolio projects that showcase this one (get them from portfolio_search, entity project, which needs a key with the portfolio domain: without it, ask the owner). Only PERSONAL projects, each attached to one development project at most. On update, sending it replaces the whole list and leaving it out keeps the current links."
+                },
+                "details": {
+                  "description": "Whole journal in markdown (the Details). Omit it or send null to get the standard section template (Technique, Ressenti, Pitch).",
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "description"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "dev-card",
+              "description": "Fields of the card to create. Required: projectId, title, type and priority.",
+              "type": "object",
+              "properties": {
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the development project of the card. Get it from dev_search (entity dev-project)."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "What has to be done, on one line of at most 200 characters."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "FEATURE",
+                    "BUG",
+                    "AUDIT",
+                    "DETTE",
+                    "DOCS"
+                  ],
+                  "description": "FEATURE, BUG, AUDIT, DETTE (technical debt) or DOCS."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "BASSE"
+                  ],
+                  "description": "HAUTE (high), MOYENNE (medium) or BASSE (low)."
+                },
+                "status": {
+                  "default": "BACKLOG",
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "PRET",
+                    "EN_COURS",
+                    "EN_REVUE",
+                    "FAIT"
+                  ],
+                  "description": "Column of the board: BACKLOG, PRET (ready), EN_COURS, EN_REVUE or FAIT (done)."
+                },
+                "subproject": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(?<featureSlug>[a-z0-9]+(?:-[a-z0-9]+)*)\\/(?<number>[0-9]{2})-(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sub-project of docs/superpowers/ this card moves forward, as \"<feature>/<NN>-<slug>\" (e.g. \"alertes/01-schema\"), carried by one card of the project only. null clears it."
+                },
+                "sentryIssue": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 60,
+                      "pattern": "^[A-Z0-9][A-Z0-9_-]*-[A-Z0-9]+$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short id of the Sentry issue this card fixes (e.g. \"ACME-WEB-16\"). null clears it."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Free notes in markdown. null clears it."
+                }
+              },
+              "required": [
+                "projectId",
+                "title",
+                "type",
+                "priority"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
+        }
+      },
+      "required": [
+        "entity",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "dev_update",
+    "title": "Update a development tracking record",
+    "description": "Update a record of the development tracking by id: fields (absent stays unchanged, null clears an optional field), a section of the journal by title, or both, without version, so the last write wins. Call dev_fetch first to read the current values. For a dev-project, detailsSection fills one section of its journal (Technique, Ressenti or Pitch), and publicProjectIds replaces the whole list of public projects. A dev-card has no Details: send fields, status included to move it on the board. Returns the id of the record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project",
+            "dev-card"
+          ],
+          "description": "Type of development tracking record to update."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "dev-project",
+              "description": "Fields to change. A field left out stays unchanged, null clears an optional field. publicProjectIds replaces the whole list.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60,
+                  "description": "Name of the project, at most 60 characters."
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160,
+                  "description": "What the project is, on one line of at most 160 characters."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "CONCEPTION",
+                    "ACTIF",
+                    "EN_PAUSE",
+                    "ARCHIVE"
+                  ],
+                  "description": "CONCEPTION (being designed), ACTIF, EN_PAUSE or ARCHIVE."
+                },
+                "repo": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "GitHub repository as \"owner/name\" (e.g. \"acme/agent-veille\"). It must belong to the GitHub App of agent-os and to no other project. null removes it."
+                },
+                "siteUrl": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Public address of the live site of the project (e.g. \"https://veille.example.com\"): https with a domain name (no IP address, localhost or internal name) without a trailing dot, no port, credentials, query or fragment, a path made of letters, digits and / - _ . ~ only, at most 200 characters. null removes it."
+                },
+                "publicProjectIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Ids of the public portfolio projects that showcase this one (get them from portfolio_search, entity project, which needs a key with the portfolio domain: without it, ask the owner). Only PERSONAL projects, each attached to one development project at most. On update, sending it replaces the whole list and leaving it out keeps the current links."
+                },
+                "details": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Whole Details text in markdown, sections introduced by \"# \" headings. To change one section only, use detailsSection instead. null clears it."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "dev-card",
+              "description": "Fields to change. A field left out stays unchanged, null clears an optional field.",
+              "type": "object",
+              "properties": {
+                "projectId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the development project of the card. Get it from dev_search (entity dev-project)."
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200,
+                  "description": "What has to be done, on one line of at most 200 characters."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "FEATURE",
+                    "BUG",
+                    "AUDIT",
+                    "DETTE",
+                    "DOCS"
+                  ],
+                  "description": "FEATURE, BUG, AUDIT, DETTE (technical debt) or DOCS."
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": [
+                    "HAUTE",
+                    "MOYENNE",
+                    "BASSE"
+                  ],
+                  "description": "HAUTE (high), MOYENNE (medium) or BASSE (low)."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "BACKLOG",
+                    "PRET",
+                    "EN_COURS",
+                    "EN_REVUE",
+                    "FAIT"
+                  ],
+                  "description": "Column of the board: BACKLOG, PRET (ready), EN_COURS, EN_REVUE or FAIT (done)."
+                },
+                "subproject": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^(?<featureSlug>[a-z0-9]+(?:-[a-z0-9]+)*)\\/(?<number>[0-9]{2})-(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Sub-project of docs/superpowers/ this card moves forward, as \"<feature>/<NN>-<slug>\" (e.g. \"alertes/01-schema\"), carried by one card of the project only. null clears it."
+                },
+                "sentryIssue": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "maxLength": 60,
+                      "pattern": "^[A-Z0-9][A-Z0-9_-]*-[A-Z0-9]+$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short id of the Sentry issue this card fixes (e.g. \"ACME-WEB-16\"). null clears it."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Free notes in markdown. null clears it."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
+        },
+        "detailsSection": {
+          "description": "Replace the body of one section of the journal (the Details) of a dev-project. Do not combine with fields.details.",
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Title of the existing section to fill, without the \"#\" (e.g. \"Chiffres clés\"). Case, accents and the leading emoji are ignored."
+            },
+            "content": {
+              "type": "string",
+              "description": "New body of the section in markdown, without its heading line. Replaces the previous body."
+            }
+          },
+          "required": [
+            "heading",
+            "content"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "dev_delete",
+    "title": "Delete a development tracking record",
+    "description": "Delete a development tracking record for good. Call dev_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A dev-project is named by its name, refused while it has cards, audits or spec sessions, and refused once its journal is written: only the owner deletes it then, from the admin. Its public portfolio projects stay. A dev-card is named by its exact title, and deleted only while BACKLOG or PRET, without any run or pull request: otherwise only the owner deletes it, from the admin. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "dev-project",
+            "dev-card"
+          ],
+          "description": "Type of development tracking record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from dev_search first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  }
+]

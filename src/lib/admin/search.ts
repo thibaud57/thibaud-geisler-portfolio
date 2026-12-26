@@ -12,6 +12,10 @@ export function matchesSearch(
   return texts.some((text) => text != null && normalizeForSearch(text).includes(needle))
 }
 
+/** Une recherche telle que saisie, dans la barre d'une liste. */
+export const matchesQuery = (query: string, text: string): boolean =>
+  matchesSearch(normalizeForSearch(query.trim()), text)
+
 // cmdk ne matche par défaut que value + keywords en minuscules : passer par normalizeForSearch
 // garde la recherche accent-insensitive sur les deux.
 export function filterCommandOption(value: string, search: string, keywords?: string[]): number {

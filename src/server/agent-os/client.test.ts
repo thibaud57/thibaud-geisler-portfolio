@@ -1,22 +1,31 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { closedPortUrl, FAKE_TOKEN, installFakeAgentOs } from "@/testing/agent-os"
+import { devCardIdSchema } from "@/lib/ids"
+import { closedPortUrl, FAKE_TOKEN, fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
 import {
   ATTACHMENT_CONTENT as CONTENT,
   ATTACHMENT_ID,
   AUDIO_CONTENT as AUDIO,
+  refusalReply,
+  repoSpecOut,
   RUN_ID,
   runOut,
 } from "@/testing/agent-os-fixtures"
 
 import {
+  abandonRun,
   agentOsFetch,
   answerRun,
   createRun,
   decideRun,
   getHealth,
   getRun,
+  listFeatures,
+  listFindings,
+  listRepos,
+  listRepoSpecs,
   listRuns,
+  openRunAttachment,
   retryRun,
   sendConversationMessage,
   sendRunMessage,
@@ -31,6 +40,8 @@ vi.mock("@/env", () => ({ env: config }))
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }))
 
 const CONVERSATION_ID = "5c1d9a40-7e2b-4a8f-b3d6-2f9e8c4a1d77"
+
+const CARD_ID = devCardIdSchema.parse("card-22")
 
 const fake = installFakeAgentOs(config)
 
@@ -55,6 +66,18 @@ describe("createRun", () => {
     const result = await createRun({ type: "enrich_company", company_id: "c-1" }, "key-2")
 
     expect(result).toMatchObject({ ok: true, value: { created: true } })
+  })
+
+  it("joins the card to the run it creates", async () => {
+    fake.reply("POST", "/runs", { status: 201, body: runOut({ status: "queued" }) })
+
+    await createRun({ type: "enrich_company", company_id: "c-1" }, "key-4", CARD_ID)
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      request: { type: "enrich_company", company_id: "c-1" },
+      idempotency_key: "key-4",
+      card_id: CARD_ID,
+    })
   })
 
   it("reads a validation refusal as an invalid request", async () => {
@@ -130,10 +153,7 @@ describe("getRun", () => {
   })
 
   it("reports unreachable once the service stops answering after a refusal", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_ID}`, refusalReply(404, "run_not_found"))
     fake.reply("GET", `/runs/${RUN_ID}`, { drop: true })
 
     const refused = await getRun(RUN_ID)
@@ -196,25 +216,48 @@ describe("request timeout", () => {
   })
 })
 
+describe("caller's signal", () => {
+  it.each([
+    { path: `/runs/${RUN_ID}`, read: (signal: AbortSignal) => getRun(RUN_ID, signal) },
+    { path: "/runs", read: (signal: AbortSignal) => listRuns({}, signal) },
+    {
+      path: `/runs/${RUN_ID}/findings`,
+      read: (signal: AbortSignal) => listFindings(RUN_ID, signal),
+    },
+  ])("aborts a run read on the caller's signal ($path)", async ({ path, read }) => {
+    fake.reply("GET", path, { hang: true })
+
+    const result = await read(AbortSignal.timeout(50))
+
+    expect(result).toEqual({ ok: false, error: { code: "unreachable" } })
+  })
+})
+
+describe("abandonRun", () => {
+  it("posts the abandon without a body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/abandon`, { status: 200, body: runOut() })
+
+    const result = await abandonRun(RUN_ID)
+
+    expect(result.ok).toBe(true)
+    expect(fake.requests.at(-1)).toMatchObject({ method: "POST", body: undefined })
+  })
+})
+
 describe("failures that are not the network", () => {
   afterEach(() => {
     vi.restoreAllMocks()
   })
 
-  it("lets an error other than a network failure propagate", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new RangeError("programmer error"))
+  it.each([
+    ["an error other than a network failure", new RangeError("programmer error")],
+    ["a TypeError that is not an undici network failure", new TypeError("bad")],
+  ])("lets %s propagate", async (_label, failure) => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(failure)
 
     const result = getRun(RUN_ID)
 
-    await expect(result).rejects.toThrow("programmer error")
-  })
-
-  it("lets a TypeError that is not an undici network failure propagate", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("bad"))
-
-    const result = getRun(RUN_ID)
-
-    await expect(result).rejects.toThrow("bad")
+    await expect(result).rejects.toThrow(failure.message)
   })
 })
 
@@ -229,11 +272,34 @@ describe("listRuns", () => {
   })
 
   it("sends no query string without a page cursor", async () => {
-    fake.reply("GET", "/runs", { status: 200, body: { items: [], next_before: null } })
+    fakeRunRoutes(fake).replyPage()
 
     await listRuns({})
 
     expect(fake.requests.at(-1)?.path).toBe("/runs")
+  })
+})
+
+describe("listFindings", () => {
+  it("returns the findings of an audit run", async () => {
+    const findings = [
+      {
+        id: "0193a8f0-0000-7000-8000-0000000000f1",
+        severity: "high",
+        category: "quality",
+        title: "Flux lu sans délai d'expiration",
+        path: "src/feed.ts",
+        line: 42,
+        detail: "Un flux qui ne répond pas bloque la collecte.",
+        page: null,
+        created_at: "2026-11-29T10:00:00Z",
+      },
+    ]
+    fake.reply("GET", `/runs/${RUN_ID}/findings`, { status: 200, body: findings })
+
+    const result = await listFindings(RUN_ID)
+
+    expect(result).toEqual({ ok: true, value: findings })
   })
 })
 
@@ -267,6 +333,18 @@ describe("answerRun", () => {
     expect(result).toEqual({ ok: true, value: runOut() })
     expect(fake.requests.at(-1)?.body).toEqual({
       answers: { "Quelle société ?": { kind: "choice", labels: ["Acme"] } },
+      attachments: [],
+    })
+  })
+
+  it("sends the attachments in the body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/answer`, { status: 200, body: runOut() })
+
+    await answerRun(RUN_ID, { "Quelle société ?": { kind: "text", text: "Acme" } }, [ATTACHMENT_ID])
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      answers: { "Quelle société ?": { kind: "text", text: "Acme" } },
+      attachments: [ATTACHMENT_ID],
     })
   })
 })
@@ -303,7 +381,23 @@ describe("sendRunMessage", () => {
     const result = await sendRunMessage(RUN_ID, "Merci", "key-4")
 
     expect(result).toEqual({ ok: true, value: runOut() })
-    expect(fake.requests.at(-1)?.body).toEqual({ message: "Merci", idempotency_key: "key-4" })
+    expect(fake.requests.at(-1)?.body).toEqual({
+      message: "Merci",
+      idempotency_key: "key-4",
+      attachments: [],
+    })
+  })
+
+  it("sends the attachments in the body", async () => {
+    fake.reply("POST", `/runs/${RUN_ID}/messages`, { status: 201, body: runOut() })
+
+    await sendRunMessage(RUN_ID, "Merci", "key-4", [ATTACHMENT_ID])
+
+    expect(fake.requests.at(-1)?.body).toEqual({
+      message: "Merci",
+      idempotency_key: "key-4",
+      attachments: [ATTACHMENT_ID],
+    })
   })
 })
 
@@ -367,10 +461,7 @@ describe("uploadAttachment", () => {
   })
 
   it("reads a too large refusal as its reason", async () => {
-    fake.reply("POST", "/attachments", {
-      status: 413,
-      body: { code: "attachment_too_large", request_id: null },
-    })
+    fake.reply("POST", "/attachments", refusalReply(413, "attachment_too_large"))
 
     const result = await uploadAttachment(bodyOf(CONTENT), {
       name: "fiche-acme.pdf",
@@ -380,6 +471,40 @@ describe("uploadAttachment", () => {
     expect(result).toEqual({
       ok: false,
       error: { code: "rejected", status: 413, reason: "attachment_too_large", requestId: null },
+    })
+  })
+})
+
+describe("openRunAttachment", () => {
+  const path = `/runs/${RUN_ID}/attachments/${ATTACHMENT_ID}`
+
+  it("returns the response of the attachment with its bytes unread", async () => {
+    fake.reply("GET", path, { contentType: "image/png", content: "png-bytes", end: "close" })
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, new AbortController().signal)
+    const text = result.ok ? await result.value.text() : null
+
+    expect(text).toBe("png-bytes")
+    expect(fake.requests.at(-1)).toMatchObject({ path, authorization: `Bearer ${FAKE_TOKEN}` })
+  })
+
+  it("gives up without throwing when the browser leaves before the headers", async () => {
+    const browser = new AbortController()
+    browser.abort(new Error("ResponseAborted"))
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, browser.signal)
+
+    expect(result).toEqual({ ok: false, error: { code: "unreachable" } })
+  })
+
+  it("reads an unknown attachment as its reason", async () => {
+    fake.reply("GET", path, refusalReply(404, "attachment_not_found"))
+
+    const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, new AbortController().signal)
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 404, reason: "attachment_not_found", requestId: null },
     })
   })
 })
@@ -419,19 +544,86 @@ describe("transcribeAudio", () => {
 })
 
 describe("getHealth", () => {
-  it("reports the service up", async () => {
-    fake.reply("GET", "/health", { status: 200, body: { status: "ok" } })
+  it.each([
+    {
+      health: "up",
+      status: 200,
+      body: { status: "ok" },
+      value: { up: true, stopped: [] },
+    },
+    {
+      health: "down on a 503 instead of an error",
+      status: 503,
+      body: { status: "down", stopped: ["telegram"] },
+      value: { up: false, stopped: ["telegram"] },
+    },
+  ])("reports the service $health", async ({ status, body, value }) => {
+    fake.reply("GET", "/health", { status, body })
 
     const result = await getHealth()
 
-    expect(result).toEqual({ ok: true, value: { up: true, stopped: [] } })
+    expect(result).toEqual({ ok: true, value })
+  })
+})
+
+describe("listFeatures", () => {
+  const path = "/repos/acme/agent-veille/features"
+
+  it("returns the features of the repository", async () => {
+    const features = [{ section: "post_mvp", number: 1, title: "Alertes", slug: "alertes" }]
+    fake.reply("GET", path, { status: 200, body: features })
+
+    const result = await listFeatures("acme/agent-veille")
+
+    expect(result).toEqual({ ok: true, value: features })
   })
 
-  it("reports a service down on a 503 instead of an error", async () => {
-    fake.reply("GET", "/health", { status: 503, body: { status: "down", stopped: ["telegram"] } })
+  it("reads a repository without brainstorm as its reason", async () => {
+    fake.reply("GET", path, refusalReply(404, "brainstorm_not_found"))
 
-    const result = await getHealth()
+    const result = await listFeatures("acme/agent-veille")
 
-    expect(result).toEqual({ ok: true, value: { up: false, stopped: ["telegram"] } })
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 404, reason: "brainstorm_not_found", requestId: null },
+    })
+  })
+})
+
+describe("listRepoSpecs", () => {
+  const path = "/repos/acme/agent-veille/specs"
+
+  it("returns the specs of the repository, readable or not", async () => {
+    const specs = [
+      repoSpecOut("alertes/01-schema", { status: "implemented" }),
+      repoSpecOut("alertes/02-envoi", { title: null, status: null }),
+    ]
+    fake.reply("GET", path, { status: 200, body: specs })
+
+    const result = await listRepoSpecs("acme/agent-veille")
+
+    expect(result).toEqual({ ok: true, value: specs })
+  })
+
+  it("reads a repository agent-os does not pilot as its reason", async () => {
+    fake.reply("GET", path, refusalReply(409, "repo_not_piloted"))
+
+    const result = await listRepoSpecs("acme/agent-veille")
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: "rejected", status: 409, reason: "repo_not_piloted", requestId: null },
+    })
+  })
+})
+
+describe("listRepos", () => {
+  it("returns the repositories of the GitHub App", async () => {
+    const repos = [{ full_name: "acme/agent-veille", archived: true }]
+    fake.reply("GET", "/repos", { status: 200, body: repos })
+
+    const result = await listRepos()
+
+    expect(result).toEqual({ ok: true, value: repos })
   })
 })

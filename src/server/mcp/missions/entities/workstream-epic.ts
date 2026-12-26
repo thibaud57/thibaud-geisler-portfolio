@@ -80,6 +80,10 @@ export const workstreamEpicEntity = defineEntity({
   },
   search: () => Promise.resolve([]),
   fetch: (id) => findWorkstreamItemForAdmin("workstream-epic", id),
+  async labelOf(id) {
+    const epic = await findWorkstreamItemForAdmin("workstream-epic", id)
+    return epic && { label: epic.name }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const epics = await findWorkstreamItemsForAdmin("workstream-epic", filters.workstreamId)

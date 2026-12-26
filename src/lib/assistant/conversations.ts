@@ -1,7 +1,7 @@
 import type { RunOut } from "@/generated/agent-os"
 import type { RunEvent } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { DAY_MS } from "@/lib/date-time"
+import { DAY_MS, dateOrNull } from "@/lib/date-time"
 
 export const CONVERSATION_RETENTION_DAYS = 30
 
@@ -17,13 +17,15 @@ export function isConversationExpired(lastMessageAt: Date, now: Date): boolean {
   return lastMessageAt.getTime() <= conversationExpiryCutoff(now).getTime()
 }
 
-/** Le texte d'une réponse arrive en blocs : tout autre événement ouvre un nouveau paragraphe. */
+/** Le texte d'une réponse arrive en blocs : un nouveau message ou tout autre événement ouvre un paragraphe. */
 export function assembleReply(events: readonly RunEvent[]): string {
   const { closed, open } = events.reduce<{ closed: readonly string[]; open: string }>(
-    (acc, event) =>
-      event.type === "text"
-        ? { ...acc, open: acc.open + event.text }
-        : { closed: [...acc.closed, acc.open], open: "" },
+    (acc, event) => {
+      if (event.type !== "text") return { closed: [...acc.closed, acc.open], open: "" }
+      return event.startsMessage
+        ? { closed: [...acc.closed, acc.open], open: event.text }
+        : { ...acc, open: acc.open + event.text }
+    },
     { closed: [], open: "" },
   )
 
@@ -68,7 +70,7 @@ export function turnSettlementOf(
       return {
         outcome: "FAILED",
         failureReason: run.failure_reason,
-        quotaResetsAt: run.quota_resets_at === null ? null : new Date(run.quota_resets_at),
+        quotaResetsAt: dateOrNull(run.quota_resets_at),
       }
     default:
       return assertNever(run.status)

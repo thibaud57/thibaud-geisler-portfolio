@@ -21,10 +21,10 @@ Créer la page Server Component `src/app/[locale]/(public)/projets/[slug]/page.t
 
 ## Dependencies
 
-- `01-schema-prisma-project-design.md` (statut: draft), utilise les champs `Project.caseStudyMarkdown`, `Project.coverFilename`, `Project.tags` (array de `ProjectTag` avec `displayOrder` par-projet, chaque row expose `tag.kind` incluant `EXPERTISE`), `Project.clientMeta`
-- `02-client-prisma-queries-design.md` (statut: draft), utilise `findPublishedBySlug` qui retourne `LocalizedProjectWithRelations` (type alias qui inclut automatiquement les scalaires + `tags: ProjectTag[]` triés `displayOrder asc` + clientMeta.company)
-- `03-seed-projets-design.md` (statut: draft), au moins 1-2 projets PUBLISHED avec `caseStudyMarkdown` rempli (depuis `prisma/seed-data/case-studies/<slug>.md`) sont nécessaires pour valider visuellement
-- `04-route-api-assets-design.md` (statut: implemented, évolué catch-all), la cover image et les images inline du markdown sont servies via `/api/assets/[...path]` (sous-dossiers `projets/{client,personal}/<slug>/<filename>`)
+- `01-schema-prisma-project-design.md`, utilise les champs `Project.caseStudyMarkdown`, `Project.coverFilename`, `Project.tags` (array de `ProjectTag` avec `displayOrder` par-projet, chaque row expose `tag.kind` incluant `EXPERTISE`), `Project.clientMeta`
+- `02-client-prisma-queries-design.md`, utilise `findPublishedBySlug` qui retourne `LocalizedProjectWithRelations` (type alias qui inclut automatiquement les scalaires + `tags: ProjectTag[]` triés `displayOrder asc` + clientMeta.company)
+- `03-seed-projets-design.md`, au moins 1-2 projets PUBLISHED avec `caseStudyMarkdown` rempli (depuis `prisma/seed-data/case-studies/<slug>.md`) sont nécessaires pour valider visuellement
+- `04-route-api-assets-design.md` (évolué catch-all), la cover image et les images inline du markdown sont servies via `/api/assets/[...path]` (sous-dossiers `projets/{client,personal}/<slug>/<filename>`)
 
 ## Files touched
 

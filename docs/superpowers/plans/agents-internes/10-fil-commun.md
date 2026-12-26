@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Livrés avant ce plan : la release d'agent-os qui porte `message`, `tool.target`, `tool.label`, `tool.agent_id`, les pièces de `answer` et de `message`, `todo`, `agent` et `entity` pour tout run, `attachments` sur la réponse et sur la suite ; la règle de proposition du toolkit freelance (question réduite aux suppressions) ; le sub-project 05 de la Feature 9, sur `develop` (`RunThreadFrame`, `DevRunThread`, `AnswerPrompt`, `TraceEntry`, `RunProgressList`, `thread-segments`, `thread-activity`). Les noms de ses fichiers et les numéros de ligne cités sont à revérifier avant la Task 1
+- Livrés avant ce plan : la version d'agent-os qui porte `message`, `tool.target`, `tool.label`, `tool.agent_id`, les pièces de `answer` et de `message`, `todo`, `agent` et `entity` pour tout run, `attachments` sur la réponse et sur la suite ; la règle de proposition du toolkit freelance (question réduite aux suppressions) ; le sub-project 05 de la Feature 9, sur `feat/suivi-du-cycle-de-developpement`, base de ce plan (`RunThreadFrame`, `DevRunThread`, `AnswerPrompt`, `TraceEntry`, `RunProgressList`, `thread-segments`, `thread-activity`). Les noms de ses fichiers sont vérifiés sur `edf5d82e`
 - Chaque tâche laisse `just typecheck` vert : un type élargi dans une tâche reçoit dans la même tâche le minimum qui fait compiler ses lecteurs
 - Six arbitrages priment sur la maquette (`docs/DESIGN.md` § Maquette et design system externes > Arbitrages, 2026-12-23) ; lire `jobThreadPanel`, `devThreadPanel` et `assistantPanel` dans `.design-sync/maquette/` avant tout composant (`.claude/rules/design/claude-design.md`). Hors de ces six points et de la narration gardée en entier (`docs/BRAINSTORM.md` Feature 4, Fil commun), le rendu du sub-project 05 de la Feature 9 ne change pas
 - Toute valeur visuelle vient d'un token ou d'une échelle de `docs/DESIGN.md` ; `cn()` ; aucun `cursor-*` ajouté ; libellés en français en dur, apostrophe droite
@@ -54,7 +54,7 @@
 
 - [ ] **Step 1: Régénérer le contrat**
 
-Run: `just agent-os-contract <dossier d'agent-os sur sa release>`
+Run: `just agent-os-contract <dossier d'agent-os qui porte cette version>`
 Expected: `openapi.json` porte `MessageEventOut`, `EntityTargetOut`, `PathTargetOut`, `AttachmentRefOut`
 
 - [ ] **Step 2: Write the failing tests**
@@ -342,7 +342,7 @@ git commit -m "feat(agents): étapes regroupées et dépliables, état porté pa
 - Modify: `src/app/admin/(protected)/api/runs/[id]/attachments/[attachmentId]/route.ts` et son test
 
 **Interfaces:**
-- Consumes: Task 2 (`OwnerItem`, segment `owner`), `runImagePath` (`src/lib/dev/run-thread.ts`)
+- Consumes: Task 2 (`OwnerItem`, segment `owner`), `runAttachmentPath` (`src/lib/agent-jobs/run-attachment-path.ts`)
 - Produces :
   - `OwnerTurn({ text, attachments, runId }: { text: string; attachments: OwnerAttachment[]; runId: string | null })`
   - route de lecture : les types de `ATTACHMENT_EXTENSIONS`, image matricielle en ligne, autre type en `Content-Disposition: attachment` (`servingHeadersOf`) ; tout le reste, `image/svg+xml` et `text/html` compris, garde son refus 415
@@ -377,14 +377,14 @@ git commit -m "feat(agents): bulle du propriétaire et ses pièces dans le fil"
 **Files:**
 - Create: `src/components/features/admin/agents/RunProgressStrip.tsx`
 - Modify: `src/components/features/admin/agents/RunThreadFrame.tsx`, `JobThread.tsx`, `DevRunThread.tsx`, `ThreadContentItem.tsx`, `ThreadItems.tsx`
-- Modify: `src/lib/dev/run-thread.ts` et son test (ne gardent que `runImagePath`), `src/lib/dev/run-progress.ts`, `src/lib/agent-jobs/thread-segments.test.ts`
+- Modify: `src/lib/dev/run-thread.ts` et son test (supprimés, `runAttachmentPath` vivant dans `src/lib/agent-jobs/run-attachment-path.ts`), `src/lib/dev/run-progress.ts`, `src/lib/agent-jobs/thread-segments.test.ts`
 
 **Interfaces:**
 - Consumes: Task 3 (`Thread.tasks`), `RunProgressList`, `progressSummaryOf`
 - Produces :
   - `runTimesOf(entries: ThreadEntry[]): RunTimes` (`src/lib/dev/run-progress.ts`, heures du dernier run de la chaîne)
   - `RunProgressStrip({ tasks, times }: { tasks: RunTask[]; times: RunTimes })`
-  - `RunThreadFrame` : prop `progress?: ReactNode`, rendue sous l'en-tête, hors de la zone qui défile
+  - `RunThreadFrame` : props `tasks`, `times` et `working`, dont il rend `RunProgressStrip` sous l'en-tête, hors de la zone qui défile
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -397,7 +397,7 @@ git commit -m "feat(agents): bulle du propriétaire et ses pièces dans le fil"
 
 - `RunProgressStrip` : `TraceCollapsible` sous l'en-tête : tâche en cours (tronquée), « x sur y », durée ; déplié sur `RunProgressList`, hauteur bornée à la moitié de la fenêtre, défilement interne ; rien sans tâche
 - `DevRunThread` lit la chaîne par `reduceThread` avec ses `statusTexts` ; `reduceDevThread`, `TasksCard` et `standaloneKinds` de `tasks` disparaissent ; le masquage de la suite, propre au run de dev, passe au composant ; le silence d'un run remis en file n'est pas repris ; ses marqueurs d'origine et de liens restent
-- `JobThread` passe son bandeau à `RunThreadFrame`
+- `JobThread` et `DevRunThread` passent leur liste et ses heures à `RunThreadFrame`
 
 - [ ] **Step 4: Run to verify they pass, puis vérifier par le rendu**
 

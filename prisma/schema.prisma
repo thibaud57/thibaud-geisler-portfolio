@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth"]
+  schemas  = ["public", "freelance", "auth", "dev_tracking"]
 }
 
 enum ProjectType {
@@ -404,6 +404,7 @@ model Project {
   displayOrder        Int             @default(1)
   tags                ProjectTag[]
   clientMeta          ClientMeta?
+  devProjectLink      DevProjectPublicProject?
   createdAt           DateTime        @default(now()) @db.Timestamptz
   updatedAt           DateTime        @updatedAt @db.Timestamptz
 
@@ -1570,4 +1571,348 @@ model Apikey {
   @@index([key])
   @@map("apikey")
   @@schema("auth")
+}
+
+enum DevProjectStatus {
+  CONCEPTION
+  ACTIF
+  EN_PAUSE
+  ARCHIVE
+
+  @@schema("dev_tracking")
+}
+
+// Projet de développement du propriétaire, distinct du `Project` publié par la vitrine.
+model DevProject {
+  id             String                    @id @default(uuid(7))
+  name           String
+  description    String
+  status         DevProjectStatus          @default(CONCEPTION)
+  repo           String?                   @unique
+  siteUrl        String?
+  details        String?
+  publicProjects DevProjectPublicProject[]
+  cards          DevCard[]
+  pullRequests   DevPullRequest[]
+  audits         DevAudit[]
+  specSessions   DevSpecSession[]
+  createdAt      DateTime                  @default(now()) @db.Timestamptz
+  updatedAt      DateTime                  @updatedAt @db.Timestamptz
+
+  @@index([status])
+  @@schema("dev_tracking")
+}
+
+// Une table à part et non une colonne de `Project` : écrire le lien changerait `Project.updatedAt`, donc la date du sitemap et la version de son formulaire.
+model DevProjectPublicProject {
+  projectId    String     @id
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  devProjectId String
+  devProject   DevProject @relation(fields: [devProjectId], references: [id], onDelete: Cascade)
+
+  @@index([devProjectId])
+  @@schema("dev_tracking")
+}
+
+enum DevCardType {
+  FEATURE
+  BUG
+  AUDIT
+  DETTE
+  DOCS
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardPriority {
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardStatus {
+  BACKLOG
+  PRET
+  EN_COURS
+  EN_REVUE
+  FAIT
+
+  @@schema("dev_tracking")
+}
+
+enum DevCardOrigin {
+  ADMIN
+  CLAUDE_CODE
+  AUDIT
+
+  @@schema("dev_tracking")
+}
+
+// Carte du Kanban de Dev. `number` sort d'une séquence : un numéro supprimé ne resert pas.
+model DevCard {
+  id            String           @id @default(uuid(7))
+  number        Int              @unique @default(autoincrement())
+  projectId     String
+  project       DevProject       @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  title         String
+  type          DevCardType
+  priority      DevCardPriority
+  status        DevCardStatus    @default(BACKLOG)
+  // `<feature>/<NN>-<slug>`, le nom des fichiers de `docs/superpowers/` du dépôt.
+  subproject    String?
+  sentryIssue   String?
+  origin        DevCardOrigin
+  notes         String?
+  runs          DevCardRun[]
+  // La dernière pull request qui porte son travail.
+  pullRequestId String?
+  pullRequest   DevPullRequest?  @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  finding       DevFinding?
+  specSessions  DevSpecSession[] @relation("SpecSessionOriginCard")
+  // La dernière session qui a écrit sa spec.
+  specSessionId String?
+  specSession   DevSpecSession?  @relation("CardSpecSession", fields: [specSessionId], references: [id], onDelete: SetNull)
+  createdAt     DateTime         @default(now()) @db.Timestamptz
+  updatedAt     DateTime         @updatedAt @db.Timestamptz
+
+  @@unique([projectId, subproject])
+  @@index([status])
+  @@index([pullRequestId])
+  @@index([specSessionId])
+  @@schema("dev_tracking")
+}
+
+enum DevPullRequestState {
+  OPEN
+  MERGED
+  CLOSED
+
+  @@schema("dev_tracking")
+}
+
+model DevPullRequest {
+  id           String              @id @default(uuid(7))
+  projectId    String
+  project      DevProject          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // En minuscules. Un projet peut changer de dépôt, dont les numéros repartent de 1.
+  repo         String
+  number       Int
+  url          String
+  branch       String
+  state        DevPullRequestState
+  // Date GitHub du dernier événement retenu : un événement plus ancien ne change plus rien.
+  eventAt      DateTime            @db.Timestamptz
+  cards        DevCard[]
+  specSessions DevSpecSession[]
+  createdAt    DateTime            @default(now()) @db.Timestamptz
+  updatedAt    DateTime            @updatedAt @db.Timestamptz
+
+  @@unique([projectId, repo, number])
+  @@schema("dev_tracking")
+}
+
+enum DevRunType {
+  IMPLEMENTATION
+  CORRECTION
+  FINALIZE
+
+  @@schema("dev_tracking")
+}
+
+enum DevRunStatus {
+  QUEUED
+  RUNNING
+  WAITING
+  DONE
+  FAILED
+  INTERRUPTED
+
+  @@schema("dev_tracking")
+}
+
+// Run d'agent-os lancé sur une carte, qui en reste la source : ici une copie, gardée après sa purge.
+model DevCardRun {
+  id            String       @id @default(uuid(7))
+  runId         String       @unique
+  cardId        String
+  card          DevCard      @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  type          DevRunType
+  // Branche de travail, par laquelle une pull request retrouve la carte.
+  branch        String
+  status        DevRunStatus
+  failureReason String?
+  quotaResetsAt DateTime?    @db.Timestamptz
+  abandonedAt   DateTime?    @db.Timestamptz
+  // Création chez agent-os, seul ordre des runs d'une carte.
+  runCreatedAt  DateTime     @db.Timestamptz
+  // Mise à jour chez agent-os, qui ordonne deux lectures d'un même run.
+  runUpdatedAt  DateTime     @db.Timestamptz
+  createdAt     DateTime     @default(now()) @db.Timestamptz
+  updatedAt     DateTime     @updatedAt @db.Timestamptz
+
+  @@index([cardId, runCreatedAt])
+  @@schema("dev_tracking")
+}
+
+// Audit du dépôt ou du site en ligne lancé chez agent-os : la copie de son run, dont les constats survivent à sa purge.
+model DevAudit {
+  id             String       @id @default(uuid(7))
+  projectId      String
+  project        DevProject   @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  runId          String       @unique
+  // Adresse visitée par un audit de site, nulle pour un audit du dépôt : celle du projet peut changer après.
+  site           String?
+  status         DevRunStatus
+  failureReason  String?
+  // Nul tant que les constats du run n'ont pas été enregistrés : l'audit reste à relire.
+  findingsReadAt DateTime?    @db.Timestamptz
+  // Création chez agent-os, seul ordre des audits d'un projet.
+  runCreatedAt   DateTime     @db.Timestamptz
+  startedAt      DateTime?    @db.Timestamptz
+  finishedAt     DateTime?    @db.Timestamptz
+  findings       DevFinding[]
+  createdAt      DateTime     @default(now()) @db.Timestamptz
+  updatedAt      DateTime     @updatedAt @db.Timestamptz
+
+  @@index([projectId, runCreatedAt])
+  @@schema("dev_tracking")
+}
+
+enum DevFindingSeverity {
+  CRITIQUE
+  HAUTE
+  MOYENNE
+  BASSE
+
+  @@schema("dev_tracking")
+}
+
+enum DevFindingCategory {
+  SECURITY
+  DEPENDENCY
+  QUALITY
+  TESTS
+  DOCS
+  FEATURE
+  SEO
+  PERFORMANCE
+  ACCESSIBILITY
+
+  @@schema("dev_tracking")
+}
+
+enum DevFindingState {
+  OUVERT
+  CORRIGE
+  ACCEPTE
+
+  @@schema("dev_tracking")
+}
+
+model DevFinding {
+  id        String             @id @default(uuid(7))
+  auditId   String
+  audit     DevAudit           @relation(fields: [auditId], references: [id], onDelete: Cascade)
+  // Rang dans la liste rendue par agent-os.
+  position  Int
+  severity  DevFindingSeverity
+  category  DevFindingCategory
+  title     String
+  detail    String
+  path      String?
+  line      Int?
+  // Chemin sur le site de la page visée, pour un audit de site.
+  page      String?
+  state     DevFindingState    @default(OUVERT)
+  cardId    String?            @unique
+  card      DevCard?           @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  createdAt DateTime           @default(now()) @db.Timestamptz
+  updatedAt DateTime           @updatedAt @db.Timestamptz
+
+  @@unique([auditId, position])
+  @@schema("dev_tracking")
+}
+
+enum DevSpecSessionType {
+  DOCUMENT
+  DECOUPAGE
+  SPEC_RAPIDE
+
+  @@schema("dev_tracking")
+}
+
+enum DevDocument {
+  BRAINSTORM
+  ARCHITECTURE
+  DESIGN
+  PRODUCTION
+  VERSIONS
+
+  @@schema("dev_tracking")
+}
+
+// Session de rédaction lancée chez agent-os : un document, le découpage d'une feature ou une spec rapide.
+model DevSpecSession {
+  id            String             @id @default(uuid(7))
+  projectId     String
+  project       DevProject         @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  type          DevSpecSessionType
+  feature       String
+  newFeature    Boolean
+  // Le seul type `DOCUMENT` en a un, le seul type `SPEC_RAPIDE` a un slug : contraintes CHECK de la migration.
+  document      DevDocument?
+  // D'une spec rapide seule, nul pour une session lancée hors de l'admin.
+  title         String?
+  slug          String?
+  instructions  String?
+  // Les noms seuls : ni le contenu des sources ni leur lien vers agent-os ne sont gardés.
+  sourceNames   String[]
+  // Carte d'où part une spec rapide, gardée dans l'app seule.
+  cardId        String?
+  card          DevCard?           @relation("SpecSessionOriginCard", fields: [cardId], references: [id], onDelete: SetNull)
+  specCards     DevCard[]          @relation("CardSpecSession")
+  pullRequestId String?
+  pullRequest   DevPullRequest?    @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
+  turns         DevSpecTurn[]
+  // Le run du dernier tour non abandonné.
+  runId         String             @unique
+  status        DevRunStatus
+  failureReason String?
+  abandonedAt   DateTime?          @db.Timestamptz
+  // Création chez agent-os, seul ordre des sessions.
+  runCreatedAt  DateTime           @db.Timestamptz
+  // Mise à jour chez agent-os, qui ordonne deux lectures d'un même run.
+  runUpdatedAt  DateTime           @db.Timestamptz
+  createdAt     DateTime           @default(now()) @db.Timestamptz
+  updatedAt     DateTime           @updatedAt @db.Timestamptz
+
+  @@index([projectId, runCreatedAt])
+  @@index([cardId])
+  @@index([pullRequestId])
+  @@schema("dev_tracking")
+}
+
+// Un run d'agent-os d'une session, sans texte : agent-os rend chaque message par son événement `message`.
+model DevSpecTurn {
+  id           String         @id @default(uuid(7))
+  sessionId    String
+  session      DevSpecSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  runId        String         @unique
+  abandonedAt  DateTime?      @db.Timestamptz
+  // Création chez agent-os, seul ordre des tours d'une session.
+  runCreatedAt DateTime       @db.Timestamptz
+  createdAt    DateTime       @default(now()) @db.Timestamptz
+
+  @@index([sessionId, runCreatedAt])
+  @@schema("dev_tracking")
+}
+
+// Run d'un audit supprimé, qu'agent-os garde encore : sans cette trace, la lecture suivante le recréerait.
+model DevIgnoredRun {
+  runId     String   @id
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@schema("dev_tracking")
 }

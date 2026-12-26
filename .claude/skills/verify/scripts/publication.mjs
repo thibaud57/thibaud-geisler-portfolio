@@ -3,7 +3,7 @@
 // que le tag est utilisé, dépublication, puis suppression. Seules les entités du passage sont créées
 // et supprimées, mais l'app renumérote les listes de projets et de tags à chaque écriture.
 
-import { BASE, closeAdmin, content, openAdmin, play, runPrefix, sampleErrors, sql } from "./_common.mjs"
+import { BASE, checkedSignOut, content, openAdmin, play, runPrefix, sampleErrors, sql } from "./_common.mjs"
 
 // Texte propre à la page 404 du site (message `NotFound.description`)
 const NOT_FOUND = "n'existe pas ou a été déplacée"
@@ -253,7 +253,6 @@ await play(
       sql(`delete from public."Tag" where slug like '${prefix}-%'`)
       report.note(`nettoyage par SQL sous ${prefix} : projets ${left.projects}, entreprises ${left.companies}, tags ${left.tags}`)
     }
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

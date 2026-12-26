@@ -24,7 +24,7 @@ Couvre le socle des cinq outils génériques du domaine CRM (`crm_search`, `crm_
 
 ## Dependencies
 
-- `01-prototype-serveur-mcp-design.md` (statut: implemented) : route `/api/mcp/[domain]`, `buildServer`, `crm_fetch` du prototype que ce sub-project remplace par sa version générique, commande ponctuelle de création d'une clé utilisée par la recette
+- `01-prototype-serveur-mcp-design.md` : route `/api/mcp/[domain]`, `buildServer`, `crm_fetch` du prototype que ce sub-project remplace par sa version générique, commande ponctuelle de création d'une clé utilisée par la recette
 
 ## Files touched
 

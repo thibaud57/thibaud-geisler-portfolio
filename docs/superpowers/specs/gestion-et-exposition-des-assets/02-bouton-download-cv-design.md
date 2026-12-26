@@ -21,7 +21,7 @@ Exposer le CV au public via un bouton CTA réutilisable (Server Component `Downl
 
 ## Dependencies
 
-- `01-support-pdf-route-assets-design.md` (statut: `draft`), requiert que `CONTENT_TYPE_MAP` inclue `pdf: 'application/pdf'` et que la convention `documents/<slug>/<filename>` soit documentée dans la rule. Sans cette dépendance implémentée, le bouton génère un `GET /api/assets/documents/cv/…` qui répond 400 (extension PDF non whitelistée).
+- `01-support-pdf-route-assets-design.md`, requiert que `CONTENT_TYPE_MAP` inclue `pdf: 'application/pdf'` et que la convention `documents/<slug>/<filename>` soit documentée dans la rule. Sans cette dépendance implémentée, le bouton génère un `GET /api/assets/documents/cv/…` qui répond 400 (extension PDF non whitelistée).
 
 ## Files touched
 

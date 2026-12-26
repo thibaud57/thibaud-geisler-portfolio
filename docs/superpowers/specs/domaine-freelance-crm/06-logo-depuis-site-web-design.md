@@ -21,7 +21,7 @@ Ajoute à la card Logo du formulaire entreprise un bouton « Récupérer depuis 
 
 ## Dependencies
 
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : formulaire entreprise dans lequel la card Logo est extraite et enrichie
+- `03-formulaire-entreprise-enrichi-design.md` : formulaire entreprise dans lequel la card Logo est extraite et enrichie
 
 ## Références de design
 

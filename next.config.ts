@@ -4,6 +4,7 @@ import { withSentryConfig } from "@sentry/nextjs/config"
 
 import packageJson from "./package.json"
 import { MAX_REQUEST_BODY_BYTES } from "./src/lib/file-limits"
+import { SENTRY_ORG } from "./src/lib/sentry-issue"
 
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts")
 
@@ -108,7 +109,7 @@ const nextConfig: NextConfig = {
 }
 
 export default withSentryConfig(withNextIntl(nextConfig), {
-  org: "tg-ws",
+  org: SENTRY_ORG,
   project: "thibaud-geisler-portfolio",
   authToken: process.env["SENTRY_AUTH_TOKEN"],
   // Sans nom, aucune release : ni `SENTRY_RELEASE` ni SHA git dans le build Docker

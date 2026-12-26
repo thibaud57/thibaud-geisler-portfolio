@@ -16,7 +16,7 @@ import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { ActionRowActions } from "@/components/features/admin/prospecting-actions/ActionRowActions"
 import { channelBadge } from "@/components/features/admin/prospecting-actions/action-detail"
 import { useProspectingActionDetail } from "@/components/features/admin/prospecting-actions/use-prospecting-action-detail"
-import { BOARD_PERIOD_LABELS, type BoardPeriod } from "@/lib/crm/action-board"
+import { BOARD_PERIOD_LABELS, type BoardPeriod } from "@/lib/admin/board-period"
 import {
   ACTION_VIEW_LOCKED_FACETS,
   type ActionFacetKey,

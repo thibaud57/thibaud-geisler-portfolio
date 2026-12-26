@@ -18,16 +18,26 @@ if (typeof window !== "undefined" && typeof window.matchMedia === "undefined") {
   })
 }
 
+class NoopObserver {
+  observe = () => undefined
+  unobserve = () => undefined
+  disconnect = () => undefined
+}
+
 // jsdom n'implémente pas IntersectionObserver, requis par le `whileInView` de Motion (MotionItem).
 // Voir https://github.com/jsdom/jsdom/issues/2032.
 if (typeof window !== "undefined" && typeof window.IntersectionObserver === "undefined") {
   Object.defineProperty(window, "IntersectionObserver", {
     writable: true,
-    value: class {
-      observe = () => undefined
-      unobserve = () => undefined
-      disconnect = () => undefined
-    },
+    value: NoopObserver,
+  })
+}
+
+// jsdom n'implémente pas ResizeObserver, requis par la liste cmdk d'un combobox à son ouverture.
+if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
+  Object.defineProperty(window, "ResizeObserver", {
+    writable: true,
+    value: NoopObserver,
   })
 }
 
