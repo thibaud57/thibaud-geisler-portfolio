@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.22.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.21.0...v2.22.0) (2026-12-26)
+
+
+### Features
+
+* **missions:** pièces contractuelles ouvertes aux agents, CRA envoyé final ([#425](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/425)) ([e62088c](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/e62088c8f1c4fed1a4e4300b3c76cd22bd917067))
+
 ## [2.21.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.20.1...v2.21.0) (2026-12-26)
 
 
