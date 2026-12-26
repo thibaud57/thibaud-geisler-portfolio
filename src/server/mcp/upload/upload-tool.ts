@@ -32,6 +32,12 @@ const extensionsOf = ({ slots, files }: DomainUploads): readonly UploadExtension
   ...new Set([...Object.values(slots).flat(), ...Object.values(files)]),
 ]
 
+// Le nom d'un fichier ajouté est un texte libre, qui peut nommer une personne.
+const loggedTarget = (target: UploadTarget) =>
+  target.kind === "record"
+    ? { kind: target.kind, entity: target.entity, id: target.id, slot: target.slot }
+    : target
+
 // Construit une fois par domaine par l'appelant : le serveur MCP, lui, est neuf à chaque requête.
 export const uploadInputSchemaOf = (prefix: McpDomain, uploads: DomainUploads) => {
   const contentTypes = mimeTypesOf(extensionsOf(uploads))
@@ -46,7 +52,9 @@ export const uploadInputSchemaOf = (prefix: McpDomain, uploads: DomainUploads) =
           .string()
           .min(1)
           .optional()
-          .describe(`Id of the record. Get it from ${prefix}_search first. Leave out with file.`),
+          .describe(
+            `Id of the record. Get it from ${prefix}_search or ${prefix}_query first. Leave out with file.`,
+          ),
         slot: z
           .string()
           .min(1)
@@ -179,7 +187,7 @@ export function registerUploadTool(
 
           const { target, ticket } = outcome
           // Le jeton ne sort que dans l'adresse rendue : ni log, ni message d'erreur.
-          log.info({ event: "mcp:upload_ticket_issued", target })
+          log.info({ event: "mcp:upload_ticket_issued", target: loggedTarget(target) })
           const uploadUrl = new URL(`/api/mcp/uploads/${ticket.token}`, env.NEXT_PUBLIC_SITE_URL)
             .href
           return toolJson({

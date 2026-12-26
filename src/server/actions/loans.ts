@@ -187,7 +187,7 @@ export async function deleteLoanAction(id: string): Promise<DeleteState> {
     rawId: id,
     idSchema: loanIdSchema,
     successLogFields: (loanId) => ({ id: loanId }),
-    run: deleteLoan,
+    run: (loanId) => deleteLoan(loanId),
     ...deleteResult(revalidateAdminPages),
   })
 }

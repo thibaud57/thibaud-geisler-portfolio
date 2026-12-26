@@ -150,17 +150,31 @@ export function updatePlacement(
   )
 }
 
+type PlacementDeletion<E extends { code: string }> = Promise<
+  DomainResult<readonly string[], NotFound | E>
+>
+
 // La cascade emporte les relevés, pas les objets de leurs rapports : ils sont retirés ici, après le commit.
+// Avec la version lue par l'appelant, la suppression est refusée quand le placement ou un relevé a changé depuis :
+// un agent ne supprime pas une fiche qui vient de recevoir un rapport. Même règle pour `deleteStatement`.
+export function deletePlacement(id: PlacementId): PlacementDeletion<never>
+export function deletePlacement(
+  id: PlacementId,
+  expectedVersion: string,
+): PlacementDeletion<StaleError>
 export async function deletePlacement(
   id: PlacementId,
-): Promise<DomainResult<readonly string[], NotFound>> {
-  const deleted = await prisma.$transaction(async (tx) => {
+  expectedVersion?: string,
+): PlacementDeletion<StaleError> {
+  const deleted = await prisma.$transaction(async (tx): PlacementDeletion<StaleError> => {
     await lockRow(tx, "Placement", id)
     const placement = await tx.placement.findUnique({
       where: { id },
-      select: { statements: { select: { fileKey: true } } },
+      select: { updatedAt: true, statements: { select: { fileKey: true } } },
     })
-    if (!placement) return fail<NotFound>({ code: "not_found" })
+    const version = checkRowVersion(placement, expectedVersion)
+    if (!version.ok) return version
+    if (!placement) return fail({ code: "not_found" })
 
     await tx.placement.delete({ where: { id } })
     return ok(placement.statements.flatMap(({ fileKey }) => fileKey ?? []))
@@ -243,21 +257,37 @@ export async function saveStatement(
   return saved
 }
 
+type StatementDeletion<E extends { code: string }> = Promise<
+  DomainResult<true, StatementDeleteError | E>
+>
+
+export function deleteStatement(
+  placementId: PlacementId,
+  statementId: PlacementStatementId,
+): StatementDeletion<never>
+export function deleteStatement(
+  placementId: PlacementId,
+  statementId: PlacementStatementId,
+  expectedVersion: string,
+): StatementDeletion<StaleError>
 export async function deleteStatement(
   placementId: PlacementId,
   statementId: PlacementStatementId,
-): Promise<DomainResult<true, StatementDeleteError>> {
-  const deleted = await writeOnPlacement<{ fileKey: string | null }, StatementDeleteError>(
-    placementId,
-    async (tx, placement) => {
-      const statement = placement.statements.find(({ id }) => id === statementId)
-      if (!statement) return fail({ code: "not_found" })
-      if (placement.statements.length === 1) return fail({ code: "last_statement" })
+  expectedVersion?: string,
+): StatementDeletion<StaleError> {
+  const deleted = await writeOnPlacement<
+    { fileKey: string | null },
+    StatementDeleteError | StaleError
+  >(placementId, async (tx, placement) => {
+    const version = checkRowVersion(placement, expectedVersion)
+    if (!version.ok) return version
+    const statement = placement.statements.find(({ id }) => id === statementId)
+    if (!statement) return fail({ code: "not_found" })
+    if (placement.statements.length === 1) return fail({ code: "last_statement" })
 
-      await tx.placementStatement.delete({ where: { id: statementId } })
-      return ok({ fileKey: statement.fileKey })
-    },
-  )
+    await tx.placementStatement.delete({ where: { id: statementId } })
+    return ok({ fileKey: statement.fileKey })
+  })
   if (!deleted.ok) return deleted
 
   const { fileKey } = deleted.value

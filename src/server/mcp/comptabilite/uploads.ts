@@ -18,10 +18,10 @@ import { notFoundMessage } from "@/server/mcp/results"
 import { resolvedOrThrow } from "@/server/mcp/upload/attach"
 import { fileOf, rejection, stored } from "@/server/mcp/upload/stored-file"
 import {
-  IMAGE_UPLOAD_EXTENSIONS,
+  DOCUMENT_UPLOAD_EXTENSIONS,
+  wrongSlot,
   type DomainUploads,
   type StoredUpload,
-  type UploadExtension,
   type UploadStoreError,
   type UploadTarget,
 } from "@/server/mcp/upload/targets"
@@ -37,11 +37,6 @@ import * as vat from "./entities/vat-declaration"
 // Deux noms d'emplacement : le socle indexe les types acceptés par `slot`, pas par entité.
 const INVOICE_SLOT = "pdf"
 const RECEIPT_SLOT = "receipt"
-
-const RECEIPT_EXTENSIONS = [
-  ...IMAGE_UPLOAD_EXTENSIONS,
-  "pdf",
-] as const satisfies readonly UploadExtension[]
 
 const DOCS = `Targets: { entity: "invoice", id, slot: "${INVOICE_SLOT}" } attaches the PDF of an existing invoice (PDF only; comptabilite_search and comptabilite_query give its id). { entity: "purchase", id, slot: "${RECEIPT_SLOT}" } attaches the supplier's invoice of an existing purchase (PDF or image). { entity: "urssaf-declaration" or "vat-declaration", id, slot: "${RECEIPT_SLOT}" } attaches the receipt of a declaration (PDF or image), id being the key of its period (urssaf:YYYY-MM or vat:<KIND>:YYYY-MM-DD); the period needs a record, which comptabilite_update creates. A record holds one file: the upload replaces the one it had. No target takes name, and there is no fixed file: leave name and file out. The answer of the upload gives the key of the stored file, and its cascade the key of the file it replaced.`
 
@@ -90,8 +85,6 @@ type Resolution =
   | { kind: "invoice"; id: InvoiceId }
   | { kind: "purchase"; id: PurchaseId }
   | { kind: "receipt"; entity: DeclarationEntity; periodId: string }
-
-const wrongSlot = (noun: string, slot: string): string => `${noun} takes the slot "${slot}".`
 
 function resolveReceipt(entity: DeclarationEntity, slot: string, id: string): Resolution {
   if (slot !== RECEIPT_SLOT) return { message: wrongSlot("A declaration", RECEIPT_SLOT) }
@@ -213,7 +206,7 @@ function attached(change: StoredFileChange | null): DomainResult<StoredUpload, U
 export const comptabiliteUploads: DomainUploads = {
   docs: DOCS,
   entities: ["invoice", "purchase", "urssaf-declaration", "vat-declaration"],
-  slots: { [INVOICE_SLOT]: INVOICE_FILE_EXTENSIONS, [RECEIPT_SLOT]: RECEIPT_EXTENSIONS },
+  slots: { [INVOICE_SLOT]: INVOICE_FILE_EXTENSIONS, [RECEIPT_SLOT]: DOCUMENT_UPLOAD_EXTENSIONS },
   files: {},
   async check(target) {
     const resolution = resolveTarget(target)

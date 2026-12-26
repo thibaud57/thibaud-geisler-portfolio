@@ -12,7 +12,7 @@ import {
   SMALL_GIFT_LIMIT_EUROS,
 } from "@/lib/comptabilite/purchases"
 import { dateColumnIsoDay } from "@/lib/date-time"
-import { purchaseIdSchema, type PurchaseId } from "@/lib/ids"
+import { expenseIdSchema, purchaseIdSchema, type PurchaseId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import type { PurchaseUpdateInput } from "@/lib/schemas/purchase"
 import {
@@ -83,6 +83,11 @@ const fieldShape = {
     .describe("Part of the use that is professional, in percent from 1 to 100. Under 10, no VAT."),
   issuedOn: day("Issue day of the invoice, YYYY-MM-DD."),
   paidOn: day("Day it was paid, YYYY-MM-DD, not in the future. null: not paid.").nullable(),
+  expenseId: expenseIdSchema
+    .nullable()
+    .describe(
+      "Id of the budget line this purchase belongs to, from finances_search (entity expense). Only an expense of usage PRO fits. null: none.",
+    ),
   notes: notes(),
 } as const
 
@@ -94,6 +99,7 @@ const createDataSchema = z
     vat: fieldShape.vat.prefault(null),
     professionalShare: fieldShape.professionalShare.default(100),
     paidOn: fieldShape.paidOn.prefault(null),
+    expenseId: fieldShape.expenseId.default(null),
     notes: fieldShape.notes.default(null),
   })
   .describe(
@@ -104,7 +110,7 @@ const updateFieldsSchema = z
   .strictObject(fieldShape)
   .partial()
   .describe(
-    "Fields to change. A field left out stays unchanged, null clears invoiceNumber, vat, paidOn and notes.",
+    "Fields to change. A field left out stays unchanged, null clears invoiceNumber, vat, paidOn, expenseId and notes.",
   )
 
 const querySchema = z.strictObject({
@@ -169,11 +175,10 @@ function purchaseErrorMessage(error: AgentWriteError): string {
       return "paidOn cannot be a future day (paid_in_future). Leave it null until the payment is made."
     case "paid_kept":
       return UNPAY_PURCHASE_REFUSAL
-    // Aucun outil ne pose la ligne du budget : ces deux refus ne sortent pas d'ici.
     case "expense_not_found":
-      return "The budget line of this purchase no longer exists (expense_not_found). Call comptabilite_fetch to read the purchase, then call the tool again."
+      return "No expense has this expenseId (expense_not_found). Find it with finances_search (entity expense) or ask the owner for its id, then call the tool again."
     case "expense_not_professional":
-      return "The budget line of this purchase is not a professional one (expense_not_professional): ask the owner to change it in the app."
+      return "The expense of this expenseId is not of usage PRO (expense_not_professional), and only a professional budget line takes a purchase. Send the id of a PRO expense, or leave expenseId out."
     case "stale":
       return STALE_PURCHASE
     // La création et la modification n'envoient aucun fichier (`_upload` s'en charge) : ces codes ne sortent pas d'ici.
@@ -215,7 +220,7 @@ export const purchaseEntity = defineEntity({
   docs: {
     search: "a purchase by its label, its supplier or its invoice number",
     fetch:
-      "For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), notes and fileName.",
+      "For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), expenseId (its budget line, or null), notes and fileName.",
     queryRow:
       "for a purchase (filters status, category, year of the issue day) its id and the same fields as comptabilite_fetch, without notes and fileName",
     querySort:
@@ -258,8 +263,7 @@ export const purchaseEntity = defineEntity({
   create: ({ data }, ctx) => {
     const { ht, vat, ...input } = data
     return writeRecord({
-      run: () =>
-        createPurchase({ ...input, htCents: ht, vatCents: vat, expenseId: null }, null, new Date()),
+      run: () => createPurchase({ ...input, htCents: ht, vatCents: vat }, null, new Date()),
       ctx,
       texts: WRITES.create,
       logContext: {},

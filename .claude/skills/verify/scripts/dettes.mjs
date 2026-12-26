@@ -4,7 +4,7 @@
 // et l'établissement se suppriment.
 
 import {
-  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, flat, frDate, isoDay, one, openAdmin, play, runPrefix, shortMonth, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -25,7 +25,6 @@ const suspension = { from: inMonths(0), to: inMonths(6, 0), resumes: inMonths(6)
 // 3 000 € à 250 € par mois : douze échéances depuis le mois du relevé, six de plus après la suspension
 const endBefore = inMonths(10)
 const endAfter = inMonths(16)
-const shortMonth = (date) => date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" })
 const longMonth = (date) => date.toLocaleDateString("fr-FR", { month: "long", year: "numeric" })
 
 const session = await openAdmin({ timeout: 60_000 })

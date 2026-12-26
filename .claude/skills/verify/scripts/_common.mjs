@@ -226,6 +226,7 @@ export const isoDay = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 
 export const frDate = (date) => date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })
+export const shortMonth = (date) => date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" })
 export const DAY_MS = 86_400_000
 
 // La semaine de revue se clôt le vendredi : celui d'aujourd'hui, ou le suivant
@@ -713,7 +714,7 @@ export const cleanupStage = (report) => async (label, step) => {
 export function apiKeyScreens(page) {
   const keyRow = (name) => page.locator("table:visible tbody tr").filter({ hasText: name })
 
-  // Le CRM est coché d'office dans la modale : `extraDomain` s'y ajoute, `only` le retire
+  // Le CRM est coché d'office dans la modale : `extraDomain` (un libellé ou plusieurs) s'y ajoute, `only` le retire
   async function createKey(name, extraDomain, { only = false } = {}) {
     await page.goto(`${BASE}/admin/cles-api`, { waitUntil: "load" })
     await page.waitForTimeout(1500)
@@ -722,7 +723,7 @@ export function apiKeyScreens(page) {
     await dialog.locator('input[name="name"]').fill(name)
     if (extraDomain) {
       await dialog.locator('button[id$="-domains"]').click()
-      await page.locator("[cmdk-item]").filter({ hasText: extraDomain }).click()
+      for (const domain of [extraDomain].flat()) await page.locator("[cmdk-item]").filter({ hasText: domain }).click()
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
     }

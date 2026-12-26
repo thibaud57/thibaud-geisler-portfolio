@@ -46,7 +46,7 @@
   {
     "name": "comptabilite_fetch",
     "title": "Fetch a bookkeeping record",
-    "description": "Fetch one bookkeeping record by id. For an invoice: number, mission, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate and base, amounts (excluding tax, VAT, including tax, and after contributions and tax provision, or { kind: \"rate_missing\" } when no contribution rate is recorded for its date), applied rate, contractor, client, phase, notes and file name. For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), notes and fileName. For an accounting rate: the day it applies from, the contribution rate, whether it is the ACRE rate, the tax provision rate and the micro-enterprise ceiling. For a URSSAF declaration, whose id is the key of its period (urssaf:YYYY-MM): label, month, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day, revenue received excluding tax and contributions, both in whole euros as the official form takes them (contributions { kind: \"rate_missing\" } when no rate is recorded, or when none was as the period was declared, the amount staying frozen: never guess one), applied rate, invoices paid in the month (id, number), record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments give now when it differs from the declared amount). For a VAT declaration, whose id is the key of its period (vat:<KIND>:YYYY-MM-DD): label, kind, periodStart, periodEnd, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day (null until typed), base excluding tax, collected, selfAssessed (VAT due on the purchases invoiced without VAT by a foreign supplier) and its base selfAssessedBase, purchaseVat (deductible VAT of the purchases), of which equipmentVat (durable equipment) and lateVat (purchases of earlier periods), otherDeductible, deductible (purchaseVat plus otherDeductible), deposit (instalment only), depositsImputed (instalments taken off a CA12), payable (collected plus selfAssessed, minus deductible and depositsImputed, negative: a VAT credit), invoices, purchases, record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments and purchases give now when it differs from the declared amounts). On a declared period, selfAssessedBase is 0 when the purchases no longer give the declared selfAssessed; equipmentVat and lateVat are 0 when they no longer give the declared selfAssessed or purchaseVat. Amounts are to the cent: the official forms take whole euros, so round each one once when reporting it. Get the id from comptabilite_search or comptabilite_query. Returns an error naming the id if nothing matches. Amounts are in euros, rates in percent, days YYYY-MM-DD, months YYYY-MM.",
+    "description": "Fetch one bookkeeping record by id. For an invoice: number, mission, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate and base, amounts (excluding tax, VAT, including tax, and after contributions and tax provision, or { kind: \"rate_missing\" } when no contribution rate is recorded for its date), applied rate, contractor, client, phase, notes and file name. For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), expenseId (its budget line, or null), notes and fileName. For an accounting rate: the day it applies from, the contribution rate, whether it is the ACRE rate, the tax provision rate and the micro-enterprise ceiling. For a URSSAF declaration, whose id is the key of its period (urssaf:YYYY-MM): label, month, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day, revenue received excluding tax and contributions, both in whole euros as the official form takes them (contributions { kind: \"rate_missing\" } when no rate is recorded, or when none was as the period was declared, the amount staying frozen: never guess one), applied rate, invoices paid in the month (id, number), record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments give now when it differs from the declared amount). For a VAT declaration, whose id is the key of its period (vat:<KIND>:YYYY-MM-DD): label, kind, periodStart, periodEnd, status (A_DECLARER, DECLAREE or PRELEVEE), overdue, due day (null until typed), base excluding tax, collected, selfAssessed (VAT due on the purchases invoiced without VAT by a foreign supplier) and its base selfAssessedBase, purchaseVat (deductible VAT of the purchases), of which equipmentVat (durable equipment) and lateVat (purchases of earlier periods), otherDeductible, deductible (purchaseVat plus otherDeductible), deposit (instalment only), depositsImputed (instalments taken off a CA12), payable (collected plus selfAssessed, minus deductible and depositsImputed, negative: a VAT credit), invoices, purchases, record (declaredOn, debitedOn, notes, fileName, or null when the period has none) and drift (null, or what the payments and purchases give now when it differs from the declared amounts). On a declared period, selfAssessedBase is 0 when the purchases no longer give the declared selfAssessed; equipmentVat and lateVat are 0 when they no longer give the declared selfAssessed or purchaseVat. Amounts are to the cent: the official forms take whole euros, so round each one once when reporting it. Get the id from comptabilite_search or comptabilite_query. Returns an error naming the id if nothing matches. Amounts are in euros, rates in percent, days YYYY-MM-DD, months YYYY-MM.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -65,7 +65,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from comptabilite_search first."
+          "description": "Id of the record. Get it from comptabilite_search or comptabilite_query first."
         }
       },
       "required": [
@@ -512,6 +512,19 @@
                     }
                   ]
                 },
+                "expenseId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the budget line this purchase belongs to, from finances_search (entity expense). Only an expense of usage PRO fits. null: none."
+                },
                 "notes": {
                   "default": null,
                   "anyOf": [
@@ -634,7 +647,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from comptabilite_search first."
+          "description": "Id of the record. Get it from comptabilite_search or comptabilite_query first."
         },
         "fields": {
           "type": "object",
@@ -732,7 +745,7 @@
             },
             {
               "title": "purchase",
-              "description": "Fields to change. A field left out stays unchanged, null clears invoiceNumber, vat, paidOn and notes.",
+              "description": "Fields to change. A field left out stays unchanged, null clears invoiceNumber, vat, paidOn, expenseId and notes.",
               "type": "object",
               "properties": {
                 "label": {
@@ -826,6 +839,18 @@
                       "type": "null"
                     }
                   ]
+                },
+                "expenseId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the budget line this purchase belongs to, from finances_search (entity expense). Only an expense of usage PRO fits. null: none."
                 },
                 "notes": {
                   "anyOf": [
@@ -1047,7 +1072,7 @@
   {
     "name": "comptabilite_delete",
     "title": "Delete a bookkeeping record",
-    "description": "Delete a bookkeeping record for good. Call comptabilite_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). An invoice is named by its number, and is deleted with its PDF. A purchase is named by its label, and is deleted with its invoice file. A purchase attached to a VAT declaration (attached true, whatever its status) is only deleted by the owner. A URSSAF declaration is named by the label of its period, copied as search or query returns it (\"février 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts): a period deduced from the payments stays, back to A_DECLARER with amounts computed again, and an old month without payment, listed only for its record, disappears. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. A VAT declaration is named by the label of its period, copied as search or query returns it, case included (\"Février 2027\", \"T2 2027\", \"Exercice 2026\", \"Acompte juillet 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts, other deductible VAT) and releases its purchases: a period of the current regime stays, back to A_DECLARER with amounts computed again, a period outside it disappears, and an instalment disappears from its CA12 and cannot be recreated by any tool. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "description": "Delete a bookkeeping record for good. Call comptabilite_search or comptabilite_query first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). An invoice is named by its number, and is deleted with its PDF. A purchase is named by its label, and is deleted with its invoice file. A purchase attached to a VAT declaration (attached true, whatever its status) is only deleted by the owner. A URSSAF declaration is named by the label of its period, copied as search or query returns it (\"février 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts): a period deduced from the payments stays, back to A_DECLARER with amounts computed again, and an old month without payment, listed only for its record, disappears. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. A VAT declaration is named by the label of its period, copied as search or query returns it, case included (\"Février 2027\", \"T2 2027\", \"Exercice 2026\", \"Acompte juillet 2027\"). Deleting clears its record (dates, notes, receipt, frozen amounts, other deductible VAT) and releases its purchases: a period of the current regime stays, back to A_DECLARER with amounts computed again, a period outside it disappears, and an instalment disappears from its CA12 and cannot be recreated by any tool. A debited (PRELEVEE) record is only cleared by the owner, and a period without a record has nothing to delete. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -1065,12 +1090,12 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from comptabilite_search first."
+          "description": "Id of the record. Get it from comptabilite_search or comptabilite_query first."
         },
         "label": {
           "type": "string",
           "minLength": 1,
-          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+          "description": "Exact name of the record, as returned by search or query (case and accents count). The deletion is refused when it differs from the stored name."
         }
       },
       "required": [
@@ -1103,7 +1128,7 @@
           ]
         },
         "id": {
-          "description": "Id of the record. Get it from comptabilite_search first. Leave out with file.",
+          "description": "Id of the record. Get it from comptabilite_search or comptabilite_query first. Leave out with file.",
           "type": "string",
           "minLength": 1
         },

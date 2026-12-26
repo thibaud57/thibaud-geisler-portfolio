@@ -80,7 +80,7 @@ export function domainToolsOf<E extends string>(
     .string()
     .trim()
     .min(1)
-    .describe(`Id of the record. Get it from ${prefix}_search first.`)
+    .describe(`Id of the record. Get it from ${prefix}_search or ${prefix}_query first.`)
 
   // Claude Code ne garde que la 1re branche d'un oneOf racine (constaté le 2026-11-10) : anyOf imbriqué, non validé ici, reparsé en strict par l'entité (ADR-025).
   const perEntityPart = (

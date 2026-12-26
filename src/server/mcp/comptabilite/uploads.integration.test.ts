@@ -1,6 +1,4 @@
-import { NextRequest } from "next/server"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { z } from "zod"
 
 const { childLog } = vi.hoisted(() => {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), child: vi.fn() }
@@ -19,14 +17,13 @@ vi.mock("@/lib/r2", () => ({
 
 import { revalidatePath } from "next/cache"
 
-import { PUT } from "@/app/api/mcp/uploads/[ticket]/route"
 import { ADMIN_ROOT } from "@/lib/admin/routes"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { NO_PURCHASE_FILE } from "@/testing/comptabilite"
 import { pdfBytes } from "@/testing/files"
-import { jsonOf, setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
+import { setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
 import {
   FEBRUARY,
   FEBRUARY_RETURN,
@@ -44,7 +41,8 @@ import {
   storedPurchase,
 } from "@/testing/prisma"
 import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
-import { deletedKeys, imageOf, mockedAdminR2Send, uploadedKeys, type Bytes } from "@/testing/upload"
+import { putTo, ticketUrlOf, uploadArgs } from "@/testing/mcp-upload"
+import { deletedKeys, imageOf, mockedAdminR2Send, uploadedKeys } from "@/testing/upload"
 
 const { call } = setupMcpSession("comptabilite")
 
@@ -65,33 +63,9 @@ afterEach(() => {
 const MISSING_ID = "0193c0de-0000-7000-8000-000000000001"
 const OLD_KEY = "freelance/comptabilite/factures/ancienne-facture-fictive.pdf"
 
-const uploadArgs = (entity: string, id: string, slot: string, contentType = "application/pdf") => ({
-  entity,
-  id,
-  slot,
-  contentType,
-  size: 1024 * 1024,
-})
-
 const invoiceArgs = (id: string) => uploadArgs("invoice", id, "pdf")
 
-const ticketUrl = async (args: Record<string, unknown>) =>
-  z.object({ uploadUrl: z.string() }).parse(jsonOf(await call("comptabilite_upload", args)))
-    .uploadUrl
-
-// La vraie route, comme `curl --upload-file` sur l'adresse rendue par l'outil.
-async function putTo(uploadUrl: string, bytes: Bytes) {
-  const request = new NextRequest(uploadUrl, {
-    method: "PUT",
-    headers: { "Content-Length": String(bytes.length) },
-    body: bytes,
-  })
-  const response = await PUT(request, {
-    params: Promise.resolve({ ticket: uploadUrl.split("/").at(-1) ?? "" }),
-  })
-  const body: unknown = await response.json()
-  return { status: response.status, body }
-}
+const ticketUrl = ticketUrlOf("comptabilite", call)
 
 const seedInvoiceOnly = async (
   data: Parameters<Awaited<ReturnType<typeof seedInvoicedMission>>>[0] = {},

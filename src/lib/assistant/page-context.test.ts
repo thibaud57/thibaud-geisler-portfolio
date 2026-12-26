@@ -1,4 +1,10 @@
-import { ADMIN_SOURCING_PATH } from "@/lib/admin/routes"
+import {
+  ADMIN_BUDGET_PATH,
+  ADMIN_LOANS_PATH,
+  ADMIN_PLACEMENTS_PATH,
+  ADMIN_SOURCING_PATH,
+  ADMIN_TREASURY_PATH,
+} from "@/lib/admin/routes"
 
 import { messageForAgent, pageContextLine } from "./page-context"
 
@@ -110,6 +116,22 @@ describe("pageContextLine", () => {
     const line = pageContextLine(page)
 
     expect(line).toBe(expected)
+  })
+
+  it("names the open expense, loan, placement and bank account", () => {
+    const id = "0192f2c0-0000-7000-8000-0000000000a1"
+    const paths = [ADMIN_BUDGET_PATH, ADMIN_LOANS_PATH, ADMIN_PLACEMENTS_PATH, ADMIN_TREASURY_PATH]
+
+    const lines = paths.map((pathname) =>
+      pageContextLine({ pathname, detailId: id, pageRecord: null }),
+    )
+
+    expect(lines).toEqual([
+      `Page ouverte dans l'admin : Budget (/admin/budget), fiche expense ${id}`,
+      `Page ouverte dans l'admin : Dettes (/admin/dettes), fiche loan ${id}`,
+      `Page ouverte dans l'admin : Investissement (/admin/investissement), fiche placement ${id}`,
+      `Page ouverte dans l'admin : Trésorerie (/admin/tresorerie), fiche bank-account ${id}`,
+    ])
   })
 })
 

@@ -4,7 +4,9 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarRange,
+  ChartLine,
   CircleX,
+  Coins,
   Columns3,
   FilePen,
   FileText,
@@ -35,7 +37,14 @@ import type { RecordEntity } from "@/lib/admin/record-types"
 import { isDeletion } from "@/lib/agent-jobs/step-summary"
 import type { ToolStep } from "@/lib/agent-jobs/thread"
 import { isBrowserTool, isGmailTool } from "@/lib/agent-jobs/tool-labels"
-import { BillingIcon, type IconComponent, PurchaseIcon } from "@/lib/icons"
+import {
+  BillingIcon,
+  type IconComponent,
+  LoanIcon,
+  PlacementIcon,
+  PurchaseIcon,
+  TreasuryIcon,
+} from "@/lib/icons"
 import { OPEN_POINT_ICON } from "@/lib/missions/workstreams"
 import { assertNever } from "@/lib/assert-never"
 import { type AppToolVerb, appVerbOf, type McpDomain, parseAppTool } from "@/lib/mcp-domains"
@@ -47,6 +56,7 @@ const DOMAIN_TOOL_ICONS: Record<McpDomain, IconComponent> = {
   missions: Briefcase,
   dev: Columns3,
   comptabilite: BillingIcon,
+  finances: TreasuryIcon,
 }
 
 // Glyphe que l'app donne déjà à la notion (menu, écrans) ; `null` : elle n'en a pas, celui du domaine reste
@@ -78,6 +88,15 @@ const RECORD_ICONS: ReadonlyMap<string, IconComponent | null> = new Map(
     "accounting-rate": Percent,
     "urssaf-declaration": Landmark,
     "vat-declaration": Landmark,
+    expense: Coins,
+    loan: LoanIcon,
+    "loan-phase": null,
+    "loan-balance": CalendarCheck,
+    "loan-document": FileText,
+    placement: PlacementIcon,
+    "placement-statement": CalendarCheck,
+    "bank-account": TreasuryIcon,
+    "forecast-scenario": ChartLine,
     "dev-card": Columns3,
     "dev-project": FolderKanban,
   } as const satisfies Record<RecordEntity, IconComponent | null>),

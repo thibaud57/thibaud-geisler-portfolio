@@ -2,21 +2,28 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { recordTypeOf } from "@/lib/admin/record-types"
 import { recordKeyOf, type RecordRef } from "@/lib/schemas/record-labels"
+import { statement } from "@/testing/finances"
 import {
   prisma,
   resetDatabase,
   seedAccountingRate,
   seedAction,
+  seedBankAccount,
   seedClientMission,
   seedClientPhase,
   seedCompany,
   seedEngagementNote,
+  seedExpense,
+  seedForecastScenario,
   seedInterview,
   seedLeadAt,
+  seedLoan,
+  seedLoanDocument,
   seedOptedOutLead,
+  seedPlacement,
   seedWorkstream,
 } from "@/testing/prisma"
-import { ACCOUNTING_TEST_TABLES } from "@/testing/test-tables"
+import { ACCOUNTING_TEST_TABLES, FINANCE_TEST_TABLES } from "@/testing/test-tables"
 
 import { findRecordLabels, NAMED_ENTITIES } from "./record-labels"
 
@@ -138,6 +145,54 @@ describe("findRecordLabels", () => {
     const found = await findRecordLabels(refs)
 
     expect([...found.values()]).toEqual(refs.map(() => null))
+  })
+
+  describe("of the finances", () => {
+    beforeEach(() => resetDatabase(FINANCE_TEST_TABLES))
+
+    it("labels each finances record", async () => {
+      const refs = [
+        { entity: "expense", id: await seedExpense() },
+        { entity: "loan", id: await seedLoan() },
+        { entity: "placement", id: await seedPlacement() },
+        { entity: "bank-account", id: await seedBankAccount() },
+        { entity: "forecast-scenario", id: await seedForecastScenario() },
+      ]
+
+      const found = await findRecordLabels(refs)
+
+      expect([...found.values()]).toEqual([
+        { label: "Hébergement web" },
+        { label: "Prêt auto" },
+        { label: "ETF Monde" },
+        { label: "Compte courant" },
+        { label: "Trois jours par semaine" },
+      ])
+    })
+
+    it("prefixes a child with its parent", async () => {
+      const loanId = await seedLoan()
+      await seedLoanDocument(loanId)
+      await seedPlacement({ statements: [statement("2026-12-31", 1850000)] })
+      const refs = [
+        { entity: "loan-phase", id: (await prisma.loanPhase.findFirstOrThrow()).id },
+        { entity: "loan-balance", id: (await prisma.loanBalance.findFirstOrThrow()).id },
+        { entity: "loan-document", id: (await prisma.loanDocument.findFirstOrThrow()).id },
+        {
+          entity: "placement-statement",
+          id: (await prisma.placementStatement.findFirstOrThrow()).id,
+        },
+      ]
+
+      const found = await findRecordLabels(refs)
+
+      expect([...found.values()]).toEqual([
+        { label: "Prêt auto · Amortissement du 2025-03-10" },
+        { label: "Prêt auto · 2027-03-10" },
+        { label: "Prêt auto · offre.pdf" },
+        { label: "ETF Monde · 2026-12-31" },
+      ])
+    })
   })
 
   it("names the type of every registered entity", () => {

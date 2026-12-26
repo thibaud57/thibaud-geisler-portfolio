@@ -59,7 +59,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from portfolio_search first."
+          "description": "Id of the record. Get it from portfolio_search or portfolio_query first."
         }
       },
       "required": [
@@ -604,7 +604,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from portfolio_search first."
+          "description": "Id of the record. Get it from portfolio_search or portfolio_query first."
         },
         "fields": {
           "type": "object",
@@ -946,7 +946,7 @@
   {
     "name": "portfolio_delete",
     "title": "Delete a portfolio record",
-    "description": "Delete a portfolio record for good. Call portfolio_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A tag is named by its French name, and refused when a project carries it (the answer lists those projects): detach it from each by portfolio_update first. A project is named by its French title, and a PUBLISHED one is refused: archive it first by portfolio_update (status ARCHIVED). The files of its cover and case studies that no other record references are deleted too, and listed in cascade. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "description": "Delete a portfolio record for good. Call portfolio_search or portfolio_query first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). A tag is named by its French name, and refused when a project carries it (the answer lists those projects): detach it from each by portfolio_update first. A project is named by its French title, and a PUBLISHED one is refused: archive it first by portfolio_update (status ARCHIVED). The files of its cover and case studies that no other record references are deleted too, and listed in cascade. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -962,12 +962,12 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Id of the record. Get it from portfolio_search first."
+          "description": "Id of the record. Get it from portfolio_search or portfolio_query first."
         },
         "label": {
           "type": "string",
           "minLength": 1,
-          "description": "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name."
+          "description": "Exact name of the record, as returned by search or query (case and accents count). The deletion is refused when it differs from the stored name."
         }
       },
       "required": [
@@ -997,7 +997,7 @@
           ]
         },
         "id": {
-          "description": "Id of the record. Get it from portfolio_search first. Leave out with file.",
+          "description": "Id of the record. Get it from portfolio_search or portfolio_query first. Leave out with file.",
           "type": "string",
           "minLength": 1
         },

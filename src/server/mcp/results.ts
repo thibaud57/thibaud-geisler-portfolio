@@ -29,7 +29,7 @@ export function toolError(message: string): CallToolResult {
 }
 
 export const notFoundMessage = (prefix: McpDomain, noun: string): string =>
-  `No ${noun} has this id. Call ${prefix}_search to find the right id, then call the tool again.`
+  `No ${noun} has this id. Call ${prefix}_search or ${prefix}_query to find the right id, then call the tool again.`
 
 export interface WriteTexts {
   events: { success: string; failure: string }
@@ -127,32 +127,39 @@ export function writeRecord<V, E extends { code: string }>({
   )
 }
 
-interface DeleteRecordOptions<V, E extends { code: string }> {
+// `refusal` : refus propre aux agents, que l'admin n'a pas.
+interface DeletableRecord {
+  readonly label: string
+  readonly refusal: string | null
+}
+
+interface DeleteRecordOptions<R extends DeletableRecord, V, E extends { code: string }> {
   prefix: McpDomain
   entity: string
   id: string
   label: string
-  // `refusal` : refus propre aux agents, que l'admin n'a pas.
-  current: () => Promise<{ label: string; refusal: string | null } | null>
-  run: () => Promise<DomainResult<V, E>>
+  current: () => Promise<R | null>
+  // La fiche lue revient à `run` et `cascade` : ce qu'elle porte ne se relit pas.
+  run: (record: R) => Promise<DomainResult<V, E>>
   ctx: WriteContext
   texts: WriteTexts
   invalidate: () => void
-  cascade?: (value: V) => readonly CascadeItem[]
+  cascade?: (value: V, record: R) => readonly CascadeItem[]
 }
 
-type DeleteOutcome<V, E extends { code: string }> =
-  { refused: string } | { result: DomainResult<V, E> }
+type DeleteOutcome<R, V, E extends { code: string }> =
+  { refused: string } | { record: R; result: DomainResult<V, E> }
 
 // `not_found` se rend ici : `errorMessage` ne reçoit que les autres codes et n'est exigé que s'il en reste.
-export function deleteRecord<V, E extends NotFound>(
-  options: DeleteRecordOptions<V, E>,
+// Sa surcharge vient d'abord : essayée après l'autre, elle perd le type de son paramètre dès que `run` lit la fiche.
+export function deleteRecord<R extends DeletableRecord, V, E extends { code: string }>(
+  options: DeleteRecordOptions<R, V, E> & { errorMessage: (error: Refusable<E>) => string },
 ): Promise<CallToolResult>
-export function deleteRecord<V, E extends { code: string }>(
-  options: DeleteRecordOptions<V, E> & { errorMessage: (error: Refusable<E>) => string },
+export function deleteRecord<R extends DeletableRecord, V, E extends NotFound>(
+  options: DeleteRecordOptions<R, V, E>,
 ): Promise<CallToolResult>
 // Le libellé se compare à la fiche avant tout appel de `run` : l'agent a lu ce qu'il supprime.
-export function deleteRecord<V, E extends { code: string }>({
+export function deleteRecord<R extends DeletableRecord, V, E extends { code: string }>({
   prefix,
   entity,
   id,
@@ -165,20 +172,20 @@ export function deleteRecord<V, E extends { code: string }>({
   errorMessage = (error: Refusable<E>): string => assertNever(error as never),
   invalidate,
   cascade = () => [],
-}: DeleteRecordOptions<V, E> & {
+}: DeleteRecordOptions<R, V, E> & {
   errorMessage?: (error: Refusable<E>) => string
 }): Promise<CallToolResult> {
-  const attempt = async (): Promise<DeleteOutcome<V, E>> => {
+  const attempt = async (): Promise<DeleteOutcome<R, V, E>> => {
     const record = await current()
     if (record === null) return { refused: notFoundMessage(prefix, entity) }
     // Le libellé de l'appel est rogné par le schéma : celui de la fiche l'est aussi, casse et accents restent exacts.
     if (record.label.trim() !== label) {
       return {
-        refused: `The ${entity} ${id} is named "${record.label}", not "${label}". Check the id with ${prefix}_search, then call ${prefix}_delete again with its exact name.`,
+        refused: `The ${entity} ${id} is named "${record.label}", not "${label}". Check the id with ${prefix}_search or ${prefix}_query, then call ${prefix}_delete again with its exact name.`,
       }
     }
     if (record.refusal !== null) return { refused: record.refusal }
-    return { result: await run() }
+    return { record, result: await run(record) }
   }
 
   return guardTool(
@@ -195,7 +202,10 @@ export function deleteRecord<V, E extends { code: string }>({
 
       invalidate()
       ctx.log.info({ event: events.success, id })
-      return toolJson({ deleted: { entity, id, label }, cascade: cascade(outcome.result.value) })
+      return toolJson({
+        deleted: { entity, id, label },
+        cascade: cascade(outcome.result.value, outcome.record),
+      })
     },
   )
 }

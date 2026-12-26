@@ -97,6 +97,47 @@ const adminExpenseSelect = {
   purchases: { select: { id: true, label: true }, orderBy: [{ issuedOn: "desc" }, { id: "desc" }] },
 } as const satisfies Prisma.ExpenseSelect
 
+// Les enfants se lisent avec leur parent ou un à un : les mêmes colonnes des deux côtés.
+export const loanPhaseSelect = {
+  id: true,
+  nature: true,
+  startsOn: true,
+  endsOn: true,
+  rateBp: true,
+  paymentCents: true,
+  insuranceCents: true,
+} as const satisfies Prisma.LoanPhaseSelect
+
+export const loanBalanceSelect = {
+  id: true,
+  on: true,
+  balanceCents: true,
+} as const satisfies Prisma.LoanBalanceSelect
+
+export const loanDocumentSelect = {
+  id: true,
+  fileKey: true,
+  fileName: true,
+  size: true,
+} as const satisfies Prisma.LoanDocumentSelect
+
+export const statementSelect = {
+  id: true,
+  on: true,
+  valueCents: true,
+  paidInCents: true,
+  fileKey: true,
+  fileName: true,
+  size: true,
+} as const satisfies Prisma.PlacementStatementSelect
+
+export const withStoredFile = <T extends Parameters<typeof toStoredFile>[0]>({
+  fileKey,
+  fileName,
+  size,
+  ...row
+}: T) => ({ ...row, file: toStoredFile({ fileKey, fileName, size }) })
+
 const adminLoanSelect = {
   id: true,
   name: true,
@@ -109,23 +150,9 @@ const adminLoanSelect = {
   notes: true,
   updatedAt: true,
   company: { select: companyRefSelect },
-  phases: {
-    select: {
-      id: true,
-      nature: true,
-      startsOn: true,
-      endsOn: true,
-      rateBp: true,
-      paymentCents: true,
-      insuranceCents: true,
-    },
-    orderBy: { startsOn: "asc" },
-  },
-  balances: { select: { id: true, on: true, balanceCents: true }, orderBy: { on: "desc" } },
-  documents: {
-    select: { id: true, fileKey: true, fileName: true, size: true },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  },
+  phases: { select: loanPhaseSelect, orderBy: { startsOn: "asc" } },
+  balances: { select: loanBalanceSelect, orderBy: { on: "desc" } },
+  documents: { select: loanDocumentSelect, orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
 } as const satisfies Prisma.LoanSelect
 
 const adminPlacementSelect = {
@@ -140,18 +167,7 @@ const adminPlacementSelect = {
   notes: true,
   updatedAt: true,
   company: { select: companyRefSelect },
-  statements: {
-    select: {
-      id: true,
-      on: true,
-      valueCents: true,
-      paidInCents: true,
-      fileKey: true,
-      fileName: true,
-      size: true,
-    },
-    orderBy: { on: "desc" },
-  },
+  statements: { select: statementSelect, orderBy: { on: "desc" } },
 } as const satisfies Prisma.PlacementSelect
 
 const adminBankAccountSelect = {
@@ -174,9 +190,39 @@ export async function findAdminBankAccounts(): Promise<readonly AdminBankAccount
   }))
 }
 
+export async function findAdminExpenses(): Promise<readonly AdminExpense[]> {
+  const rows = await prisma.expense.findMany({ select: adminExpenseSelect })
+  return rows.toSorted(compareNames).map(({ id, updatedAt, purchases, ...expense }) => ({
+    ...expense,
+    id: expenseIdSchema.parse(id),
+    version: recordVersion([updatedAt]),
+    purchases: purchases.map((purchase) => ({
+      id: purchaseIdSchema.parse(purchase.id),
+      label: purchase.label,
+    })),
+  }))
+}
+
+export async function findExpenseLabel(id: ExpenseId) {
+  const row = await prisma.expense.findUnique({ where: { id }, select: { name: true } })
+  return row && { label: row.name }
+}
+
+export async function findBankAccountLabel(id: BankAccountId) {
+  const row = await prisma.bankAccount.findUnique({ where: { id }, select: { name: true } })
+  return row && { label: row.name }
+}
+
+export async function findLoanLabel(id: LoanId) {
+  const row = await prisma.loan.findUnique({ where: { id }, select: { name: true } })
+  return row && { label: row.name }
+}
+
 // Partagée par l'écran Dettes et le Budget.
-async function findAdminLoans(): Promise<readonly AdminLoan[]> {
-  const rows = await prisma.loan.findMany({ select: adminLoanSelect })
+export async function findAdminLoans(
+  where: Prisma.LoanWhereInput = {},
+): Promise<readonly AdminLoan[]> {
+  const rows = await prisma.loan.findMany({ where, select: adminLoanSelect })
   return rows
     .toSorted(compareNames)
     .map(({ id, updatedAt, phases, balances, documents, ...loan }) => ({
@@ -195,6 +241,10 @@ async function findAdminLoans(): Promise<readonly AdminLoan[]> {
     }))
 }
 
+export async function findAdminLoan(id: LoanId): Promise<AdminLoan | null> {
+  return (await findAdminLoans({ id }))[0] ?? null
+}
+
 export interface LoansData {
   readonly loans: readonly AdminLoan[]
   // Toutes, sans filtre par type : n'importe laquelle peut prêter ou emprunter.
@@ -206,19 +256,29 @@ export async function findLoansForAdmin(): Promise<LoansData> {
   return { loans, companies }
 }
 
+export async function findPlacementLabel(id: PlacementId) {
+  const row = await prisma.placement.findUnique({ where: { id }, select: { name: true } })
+  return row && { label: row.name }
+}
+
 // Partagée par l'écran Investissement et le Budget.
-async function findAdminPlacements(): Promise<readonly AdminPlacement[]> {
-  const rows = await prisma.placement.findMany({ select: adminPlacementSelect })
+export async function findAdminPlacements(
+  where: Prisma.PlacementWhereInput = {},
+): Promise<readonly AdminPlacement[]> {
+  const rows = await prisma.placement.findMany({ where, select: adminPlacementSelect })
   return rows.toSorted(compareNames).map(({ id, updatedAt, statements, ...placement }) => ({
     ...placement,
     id: placementIdSchema.parse(id),
     version: recordVersion([updatedAt]),
-    statements: statements.map(({ fileKey, fileName, size, ...statement }) => ({
-      ...statement,
+    statements: statements.map((statement) => ({
+      ...withStoredFile(statement),
       id: placementStatementIdSchema.parse(statement.id),
-      file: toStoredFile({ fileKey, fileName, size }),
     })),
   }))
+}
+
+export async function findAdminPlacement(id: PlacementId): Promise<AdminPlacement | null> {
+  return (await findAdminPlacements({ id }))[0] ?? null
 }
 
 export interface PlacementsData {
@@ -240,24 +300,12 @@ export interface BudgetSources {
 
 // Partagée par le Budget et la Trésorerie : minimum vital et épargne, sans les achats.
 export async function readBudgetSources(): Promise<BudgetSources> {
-  const [rows, loans, placements] = await Promise.all([
-    prisma.expense.findMany({ select: adminExpenseSelect }),
+  const [expenses, loans, placements] = await Promise.all([
+    findAdminExpenses(),
     findAdminLoans(),
     findAdminPlacements(),
   ])
-  return {
-    expenses: rows.toSorted(compareNames).map(({ id, updatedAt, purchases, ...expense }) => ({
-      ...expense,
-      id: expenseIdSchema.parse(id),
-      version: recordVersion([updatedAt]),
-      purchases: purchases.map((purchase) => ({
-        id: purchaseIdSchema.parse(purchase.id),
-        label: purchase.label,
-      })),
-    })),
-    loans,
-    placements,
-  }
+  return { expenses, loans, placements }
 }
 
 export interface BudgetData extends BudgetSources {

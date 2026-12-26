@@ -435,6 +435,7 @@ describe("purchase", () => {
       issuedOn: "2027-02-12",
       paidOn: "2027-02-12",
       vatPeriod: null,
+      expenseId: null,
     }
     expect(jsonOf(fetched)).toEqual({ ...summary, notes: null, fileName: null })
     expect(jsonOf(listed)).toEqual({ rows: [summary], total: 1 })
@@ -455,14 +456,63 @@ describe("purchase", () => {
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
-  it("keeps the name of the budget line out of a fetched purchase", async () => {
+  it("returns the budget line id without its name", async () => {
     const expenseId = await seedExpense({ name: "Abonnement Initech Énergie" })
     const id = await seedPurchase({ expenseId })
 
     const fetched = await fetchPurchaseCall(id)
 
-    expect(jsonOf(fetched)).toMatchObject({ id })
+    expect(jsonOf(fetched)).toMatchObject({ id, expenseId })
     expect(textOf(fetched)).not.toContain("Abonnement Initech Énergie")
+  })
+
+  it("links a purchase to a professional budget line", async () => {
+    const expenseId = await seedExpense()
+    const id = await seedPurchase()
+
+    const result = await updatePurchaseCall(id, { expenseId })
+
+    expect(jsonOf(result)).toEqual({ id })
+    expect(await storedPurchase(id)).toMatchObject({ expenseId })
+  })
+
+  it("creates a purchase on a professional budget line", async () => {
+    const expenseId = await seedExpense()
+
+    await createPurchaseCall({ expenseId })
+
+    expect(await prisma.purchase.findMany()).toMatchObject([{ expenseId }])
+  })
+
+  it("refuses a personal budget line", async () => {
+    const expenseId = await seedExpense({ usage: "PERSO" })
+    const id = await seedPurchase()
+
+    const result = await updatePurchaseCall(id, { expenseId })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("expense_not_professional")
+    expect(textOf(result)).toContain("usage PRO")
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
+  })
+
+  it("refuses an unknown budget line", async () => {
+    const result = await createPurchaseCall({
+      expenseId: "0193c0de-0000-7000-8000-000000000001",
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("expense_not_found")
+    expect(textOf(result)).toContain("finances_search")
+    expect(await prisma.purchase.count()).toBe(0)
+  })
+
+  it("clears the budget line", async () => {
+    const id = await seedPurchase({ expenseId: await seedExpense() })
+
+    await updatePurchaseCall(id, { expenseId: null })
+
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
   })
 
   it.each([

@@ -26,6 +26,7 @@ import {
   expenseIdSchema,
   forecastScenarioIdSchema,
   invoiceIdSchema,
+  loanDocumentIdSchema,
   loanIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
@@ -55,6 +56,7 @@ import {
   type ExpenseId,
   type ForecastScenarioId,
   type InvoiceId,
+  type LoanDocumentId,
   type LoanId,
   type MissionPhaseId,
   type OpportunityId,
@@ -69,6 +71,7 @@ import {
   type DevProjectId,
   type ProjectId,
 } from "@/lib/ids"
+import { loanDocumentKey } from "@/lib/asset-keys"
 import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
@@ -467,12 +470,28 @@ export async function seedLoan({
   return loanIdSchema.parse(row.id)
 }
 
+export async function seedLoanDocument(
+  loanId: LoanId,
+  data: Partial<Prisma.LoanDocumentUncheckedCreateInput> = {},
+): Promise<LoanDocumentId> {
+  const row = await prisma.loanDocument.create({
+    data: {
+      fileKey: loanDocumentKey(crypto.randomUUID(), "pdf"),
+      fileName: "offre.pdf",
+      size: 1024,
+      ...data,
+      loanId,
+    },
+  })
+  return loanDocumentIdSchema.parse(row.id)
+}
+
 export async function seedPlacement({
   placement = {},
   statements = placementLine().statements,
 }: {
   placement?: Partial<Prisma.PlacementUncheckedCreateInput>
-  statements?: readonly { on: Date; valueCents: number; paidInCents?: number | null }[]
+  statements?: readonly Prisma.PlacementStatementCreateWithoutPlacementInput[]
 } = {}): Promise<PlacementId> {
   const companyId = placement.companyId ?? (await seedInstitution("globex-bourse", "Globex Bourse"))
   const { category, status, targetShare, monthlyPaymentCents, paymentDay } = placementLine()

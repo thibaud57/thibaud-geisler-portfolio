@@ -171,7 +171,7 @@ export async function deletePlacementAction(id: string): Promise<DeleteState> {
     rawId: id,
     idSchema: placementIdSchema,
     successLogFields: (placementId) => ({ id: placementId }),
-    run: deletePlacement,
+    run: (placementId) => deletePlacement(placementId),
     ...deleteResult(revalidateAdminPages),
   })
 }

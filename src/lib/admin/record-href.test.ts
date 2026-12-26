@@ -19,4 +19,15 @@ describe("recordHref", () => {
 
     expect(href).toBe(expected)
   })
+
+  it("links a finances record", () => {
+    const records = ["loan", "loan-balance"]
+
+    const hrefs = records.map((entity) => recordHref(entity, ID))
+
+    expect(hrefs).toEqual([
+      `/admin/dettes?detail=${ID}`,
+      `/admin/finances/fiche/loan-balance/${ID}`,
+    ])
+  })
 })

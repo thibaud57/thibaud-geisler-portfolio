@@ -47,7 +47,7 @@ const findForecastAdjustments = () =>
     select: { month: true, days: true, dailyRate: true, notes: true },
   })
 
-async function findForecastScenarios(): Promise<readonly AdminForecastScenario[]> {
+export async function findForecastScenarios(): Promise<readonly AdminForecastScenario[]> {
   const rows = await prisma.forecastScenario.findMany({
     select: {
       id: true,
@@ -66,6 +66,11 @@ async function findForecastScenarios(): Promise<readonly AdminForecastScenario[]
     id: forecastScenarioIdSchema.parse(id),
     version: recordVersion([updatedAt]),
   }))
+}
+
+export async function findForecastScenarioLabel(id: ForecastScenarioId) {
+  const row = await prisma.forecastScenario.findUnique({ where: { id }, select: { name: true } })
+  return row && { label: row.name }
 }
 
 function toForecastYear(input: ForecastInput, year: number, today: Date): ForecastYear {

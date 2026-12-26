@@ -123,7 +123,7 @@ export async function PUT(
     case "target_gone":
       return refuse(
         "target_gone",
-        `The target of this upload no longer exists: check it with ${ticket.domain}_search.`,
+        `The target of this upload no longer exists: check it with ${ticket.domain}_search or ${ticket.domain}_query.`,
         404,
       )
     case "file_rejected":

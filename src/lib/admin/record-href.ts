@@ -10,6 +10,7 @@ import {
   engagementPagePath,
 } from "@/lib/admin/routes"
 import { accountingRecordHref, isAccountingEntity } from "@/lib/comptabilite/record-links"
+import { financeRecordHref, isFinanceEntity } from "@/lib/finances/record-links"
 import { devProjectIdSchema, engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
 import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 
@@ -17,6 +18,7 @@ import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 export function recordHref(entity: string, id: string): Route | null {
   if (isMissionEntity(entity)) return missionRecordPath(entity, id)
   if (isAccountingEntity(entity)) return accountingRecordHref(entity, id)
+  if (isFinanceEntity(entity)) return financeRecordHref(entity, id)
   switch (entity) {
     case "company":
       return detailHref(ADMIN_COMPANIES_PATH, id)

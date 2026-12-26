@@ -29,7 +29,7 @@ export const forecastAdjustmentFormSchema = forecastAdjustmentSchema.extend({
 
 const DAYS_PER_WEEK_MESSAGE = "Les jours par semaine vont de 0,5 à 5, par demi-journée"
 
-const DAYS_IN_YEAR = 366
+export const DAYS_IN_YEAR = 366
 
 function yearDaysField(minimum: number, message: string) {
   return optionalInt(minimum, DAYS_IN_YEAR, message).pipe(z.number({ error: message }))

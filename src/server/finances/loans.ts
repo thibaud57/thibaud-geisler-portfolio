@@ -169,15 +169,25 @@ export function updateLoan(
   )
 }
 
+type LoanDeletion<E extends { code: string }> = Promise<
+  DomainResult<readonly string[], NotFound | E>
+>
+
 // La cascade emporte les lignes des documents, pas leurs objets : ils sont retirés ici, après le commit.
-export async function deleteLoan(id: LoanId): Promise<DomainResult<readonly string[], NotFound>> {
-  const deleted = await prisma.$transaction(async (tx) => {
+// Avec la version lue par l'appelant, la suppression est refusée quand le prêt a changé depuis :
+// un agent ne supprime pas un prêt qui vient de recevoir un document.
+export function deleteLoan(id: LoanId): LoanDeletion<never>
+export function deleteLoan(id: LoanId, expectedVersion: string): LoanDeletion<StaleError>
+export async function deleteLoan(id: LoanId, expectedVersion?: string): LoanDeletion<StaleError> {
+  const deleted = await prisma.$transaction(async (tx): LoanDeletion<StaleError> => {
     await lockRow(tx, "Loan", id)
     const loan = await tx.loan.findUnique({
       where: { id },
-      select: { documents: { select: { fileKey: true } } },
+      select: { updatedAt: true, documents: { select: { fileKey: true } } },
     })
-    if (!loan) return fail<NotFound>({ code: "not_found" })
+    const version = checkRowVersion(loan, expectedVersion)
+    if (!version.ok) return version
+    if (!loan) return fail({ code: "not_found" })
 
     await tx.loan.delete({ where: { id } })
     return ok(loan.documents.map((document) => document.fileKey))

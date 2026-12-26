@@ -40,7 +40,7 @@ export const eurosField = z
 export const requiredEurosField = eurosField.pipe(z.number())
 
 // En centimes, 0 permis.
-const zeroOrMoreEurosField = (message: string) =>
+export const zeroOrMoreEurosField = (message: string) =>
   z.number().min(0, message).transform(String).pipe(optionalEuroCentsField(message, 0))
 
 export const deductibleEurosField = zeroOrMoreEurosField(DEDUCTIBLE_MESSAGE)
