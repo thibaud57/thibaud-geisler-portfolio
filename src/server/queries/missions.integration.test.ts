@@ -514,6 +514,26 @@ describe("findMissionRecordLocation", () => {
     ])
   })
 
+  it("locates a contract document by its phase, else by a mission of its company", async () => {
+    const acme = await seedCompanyId()
+    const globex = await seedGlobex()
+    const attached = await seedContractDocument(globex)
+    const loose = await seedContractDocument(globex)
+    const opportunityId = await seedAcceptedOpportunity({ clientId: acme })
+    await seedMissionPhase(opportunityId, globex, { documentId: attached })
+    const hooli = await seedCompanyId({ slug: "hooli", name: "Hooli" })
+    const withoutMission = await seedContractDocument(hooli)
+
+    const locations = await Promise.all([
+      findMissionRecordLocation("contract-document", attached),
+      findMissionRecordLocation("contract-document", loose),
+      findMissionRecordLocation("contract-document", withoutMission),
+    ])
+
+    const onMission = { companyId: acme, opportunityId, tab: "mission", detailId: null }
+    expect(locations).toEqual([onMission, onMission, null])
+  })
+
   it("locates a mission without client through its intermediary", async () => {
     const globex = await seedGlobex()
     const opportunityId = await seedAcceptedOpportunity({ intermediaryId: globex })

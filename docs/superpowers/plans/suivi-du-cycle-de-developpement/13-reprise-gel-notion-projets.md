@@ -6,7 +6,7 @@
 
 **Architecture:** relevés dans un dossier de travail hors de tout dépôt, croisement passage par passage avec le projet public et les docs du dépôt, lecture par le propriétaire, puis `dev_create` en production, une Proposition par projet, relue par empreinte. Aucun code.
 
-**Tech Stack:** MCP `dev` et `portfolio` de production, export Markdown de Notion, `gh`, Node pour les contrôles d'empreinte.
+**Tech Stack:** MCP `dev`, `portfolio` et Notion de production, `gh`, Node pour les contrôles d'empreinte.
 
 **Spec:** `docs/superpowers/specs/suivi-du-cycle-de-developpement/13-reprise-gel-notion-projets-design.md`. Modèle : `docs/superpowers/plans/domaine-freelance-missions/12-historique-journal-engagements.md`, Task 12.
 
@@ -33,12 +33,12 @@
 ### Task 1 : contrôles et gel
 
 - [ ] **Step 1 : contrôler les prérequis** : `dev_query` répond en production (vide), `portfolio_query` aussi ; la liste Dépôt du formulaire « Nouveau projet » montre les dépôts attendus par le propriétaire. Sinon s'arrêter et le signaler.
-- [ ] **Step 2 : gel (propriétaire)** : `AskUserQuestion` : verrouiller la base, puis l'exporter (Markdown et CSV, pages comprises) dans le dossier de travail.
+- [ ] **Step 2 : gel (propriétaire)** : `AskUserQuestion` : verrouiller la base. Fiches lues par `notion-fetch`, texte extrait de la réponse par un script dans le dossier de travail.
 - [ ] **Step 3 : table de correspondance** : `00-synthese.md` : une ligne par dépôt de l'App avec sa fiche (ou ses fiches), ses projets publics (slug), son état (archivé ou non) ; à part, les fiches sans dépôt dans l'App, non reprises. Accord du propriétaire sur la table avant la suite.
 
 ### Task 2 : relevés et croisement
 
-Un agent en lecture seule par projet, trois au plus à la fois ; chacun reçoit sa fiche exportée, le slug de ses projets publics et son dépôt.
+Un agent en lecture seule par projet, trois au plus à la fois ; chacun reçoit sa fiche extraite, le slug de ses projets publics et son dépôt.
 
 - [ ] **Step 1 : croiser** : `croisement-NN.md` : chaque passage de la fiche, son verdict « présent » (fichier et section, ou champ du projet public), « partiel » (ce qui manque) ou « absent ». Sources : `portfolio_fetch`, `docs/` du dépôt sur sa branche d'intégration, champs du projet.
 - [ ] **Step 2 : composer** : `journal-NN.md` : les passages absents et la part manquante des partiels, à la place que donne le tableau de la spec ; `fiche-NN.md` : nom, description proposée (160 caractères), statut proposé, dépôt, projets publics, évolutions à reporter, écarts entre sources.
@@ -76,4 +76,4 @@ Un agent en lecture seule par projet, trois au plus à la fois ; chacun reçoit 
 ### Task 7 : clôture
 
 - [ ] **Step 1 : contrôle final** : base Notion verrouillée, projets de production conformes à la table, toolkit intégré.
-- [ ] **Step 2 : relevés** : supprimés après accord du propriétaire, export compris.
+- [ ] **Step 2 : relevés** : supprimés après accord du propriétaire.

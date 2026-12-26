@@ -26,7 +26,6 @@ import {
   triageSourcingCandidate,
   type CandidateCreateError,
   type CandidateTriageError,
-  type TriagedStatus,
 } from "@/server/crm/sourcing-candidates"
 import { dateColumnDay, withDays } from "@/server/mcp/day-fields"
 import { defineEntity, joinHint } from "@/server/mcp/entity-definition"
@@ -107,8 +106,9 @@ const createDataSchema = z
 const updateFieldsSchema = z
   .strictObject({
     status: z
-      .enum(["GARDE", "ECARTE"])
-      .describe("Triage of the candidate: GARDE to keep it, ECARTE to discard it."),
+      // Garder revient à l'admin : son clic lance l'ajout du lead avec le contact, que le tri efface ensuite.
+      .enum(["ECARTE"])
+      .describe("ECARTE discards the candidate."),
   })
   .describe("Fields to change: only status, once. The triage clears the contact.")
 
@@ -168,12 +168,6 @@ const present = <T extends { signalType: SignalType; occurredOn: Date }>(row: T,
   freshness: candidateFreshness(row, now),
 })
 
-// Le schéma exige `fields` : sans lui, la validation a été contournée.
-function triagedStatusOf(fields: { status: TriagedStatus } | undefined): TriagedStatus {
-  if (fields === undefined) throw new Error("A triage needs fields.status")
-  return fields.status
-}
-
 function candidateWriteErrorMessage(error: CandidateCreateError | CandidateTriageError): string {
   switch (error.code) {
     case "already_seen":
@@ -206,7 +200,7 @@ export const sourcingCandidateEntity = defineEntity({
       "A sourcing candidate sorts by createdAt desc by default, the latest spotted first; sort name orders by company name.",
     create:
       "For a sourcing candidate, companyName, title, family, signalType (a company signal type), occurredOn, relevance, matchReason and sourceUrl are required; a source already recorded is refused with the status of its candidate, a signal already outdated for its type (freshness PERIME) is refused, and the status always starts at A_TRIER.",
-    update: `For a sourcing candidate, only status changes, to GARDE or ECARTE, once: the triage clears its contact. A candidate is kept ${CANDIDATE_RETENTION_MONTHS} months after it was spotted.`,
+    update: `For a sourcing candidate, only status changes, to ECARTE, once: it discards the candidate and clears its contact. The owner keeps a candidate in the admin, which also adds its lead. A candidate is kept ${CANDIDATE_RETENTION_MONTHS} months after it was spotted.`,
   },
   async search(query) {
     const needle = normalizeForSearch(query)
@@ -257,7 +251,7 @@ export const sourcingCandidateEntity = defineEntity({
   updateSchema,
   update: (input, ctx) =>
     writeRecord({
-      run: () => triageSourcingCandidate(input.id, triagedStatusOf(input.fields), new Date()),
+      run: () => triageSourcingCandidate(input.id, "ECARTE", new Date()),
       ctx,
       texts: WRITES.update,
       logContext: { id: input.id },

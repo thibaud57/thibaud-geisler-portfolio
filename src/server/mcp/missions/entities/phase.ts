@@ -56,7 +56,7 @@ const fieldShape = {
   documentId: contractDocumentIdSchema
     .nullable()
     .describe(
-      "Id of an existing contract document of the contractor (its id is in the document of a phase read with missions_fetch). null for no document. A new document is created in the admin.",
+      "Id of a contract document of the contractor. List them with missions_query (entity contract-document) or create one with missions_create first. null for no document.",
     ),
 } as const
 
@@ -113,7 +113,7 @@ function phaseErrorMessage(error: MissionPhaseWriteError): string {
     case "contractor_not_found":
       return "No company has this contractorId. Call crm_search with the entity company to find the right id, then call the tool again."
     case "document_not_found":
-      return "No contract document has this documentId. Read the id in the document of a phase with missions_fetch, or send null for no document, then call the tool again."
+      return "No contract document has this documentId. List the documents of the mission with missions_query (entity contract-document), or send null for no document, then call the tool again."
     case "document_other_contractor":
       return "This contract document belongs to another company than the contractor of the phase. Pick a document of the contractor, or send null, then call the tool again."
     case "phase_overlap":
@@ -148,7 +148,7 @@ export const phaseEntity = defineEntity({
       "for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document",
     querySort: "The phases of a mission are listed by start date.",
     create:
-      "For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload.",
+      "For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and documentId attaches a contract document of the contractor.",
     delete:
       "A phase is named by its label, and refused while it has reports (move each one to another phase with missions_update (phaseId) or delete it first) or invoices (deleted with comptabilite_delete or in the admin).",
     update:

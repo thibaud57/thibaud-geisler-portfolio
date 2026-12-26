@@ -66,7 +66,7 @@ export const missionEntity = defineEntity({
     search:
       'A mission is labeled by its title, hint "client · via intermediary" (found by the name of its client, its intermediary or its title).',
     fetch:
-      "For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days and sending day. The id of a mission is the id of its accepted opportunity.",
+      "For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days, sending day, invoice and toInvoice. The id of a mission is the id of its accepted opportunity.",
     queryRow:
       "for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing)",
     querySort: "A mission is listed by the name of its client.",

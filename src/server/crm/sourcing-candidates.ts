@@ -34,7 +34,7 @@ export interface SourcingCandidateData {
   readonly sourceUrl: string
 }
 
-export type TriagedStatus = Exclude<CandidateStatus, "A_TRIER">
+type TriagedStatus = Exclude<CandidateStatus, "A_TRIER">
 
 export type CandidateCreateError =
   | { code: "already_seen"; id: SourcingCandidateId; status: CandidateStatus }

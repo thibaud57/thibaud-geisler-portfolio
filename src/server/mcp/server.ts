@@ -40,7 +40,7 @@ const DOMAINS: Record<
     registerTools: domainToolsOf(portfolioDomain),
   },
   missions: {
-    instructions: `Freelance missions of this app (an accepted opportunity and its follow-up), entities: ${MISSIONS_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a mission, its phases, its activity reports or its workstreams.${deleteInstructions("missions", missionsDomain)}${uploadInstructions("missions")}`,
+    instructions: `Freelance missions of this app (an accepted opportunity and its follow-up), entities: ${MISSIONS_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a mission, its phases, its contract documents, its activity reports or its workstreams.${deleteInstructions("missions", missionsDomain)}${uploadInstructions("missions")}`,
     registerTools: domainToolsOf(missionsDomain),
   },
   dev: {

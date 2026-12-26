@@ -25,9 +25,11 @@ import { fail } from "@/server/result"
 
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 
+import { activityReportRefusal } from "./delete-refusals"
+
 const EXTENSIONS = [...IMAGE_UPLOAD_EXTENSIONS, "pdf"] as const satisfies readonly UploadExtension[]
 
-const DOCS = `Targets: { entity: "contract-document", id, slot: "file" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: "activity-report", id, slot: "document", name } deposits the report tool "name", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.`
+const DOCS = `Targets: { entity: "contract-document", id, slot: "file" } deposits the file of a contract document, or replaces it: create a new document first with missions_create (entity contract-document), and find an existing one with missions_query. { entity: "activity-report", id, slot: "document", name } deposits the report tool "name", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. A sent report is final and refused. The answer of the upload gives the key of the stored file and the one it replaced.`
 
 type Resolution =
   | { message: string }
@@ -74,10 +76,13 @@ function resolveTarget(target: UploadTarget): Resolution {
 type ReportRead = NonNullable<Awaited<ReturnType<typeof findMissionReportForAdmin>>>
 
 // Le nom désigne un outil attendu du CRA, un seul : deux homonymes (client et cocontractant) se refusent avec la liste.
-function expectedToolNamed(
+function depositableTool(
   report: ReportRead,
   name: string,
 ): { tool: ReportRead["expectedTools"][number] } | { message: string } {
+  const refusal = activityReportRefusal(report)
+  if (refusal !== null) return { message: refusal }
+
   const matches = report.expectedTools.filter((tool) => tool.name === name)
   const [tool] = matches
   if (tool !== undefined && matches.length === 1) return { tool }
@@ -96,12 +101,12 @@ async function checkRecord(resolution: Exclude<Resolution, { message: string }>)
   switch (resolution.kind) {
     case "document":
       return (await findContractDocumentForAdmin(resolution.id)) === null
-        ? "No contract document has this id. Read the id in the document of a phase with missions_fetch (entity phase), then call missions_upload again."
+        ? "No contract document has this id. List the documents of the mission with missions_query (entity contract-document), then call missions_upload again."
         : null
     case "report-document": {
       const report = await findMissionReportForAdmin(resolution.id, new Date())
       if (report === null) return notFoundMessage("missions", "report")
-      const named = expectedToolNamed(report, resolution.name)
+      const named = depositableTool(report, resolution.name)
       return "message" in named ? named.message : null
     }
     default:
@@ -137,8 +142,8 @@ export const missionsUploads: DomainUploads = {
         const report = await findMissionReportForAdmin(resolution.id, new Date())
         if (report === null) return fail({ code: "target_gone" })
 
-        const named = expectedToolNamed(report, resolution.name)
-        if ("message" in named) return fail({ code: "target_gone" })
+        const named = depositableTool(report, resolution.name)
+        if ("message" in named) return fail({ code: "file_rejected", reason: named.message })
 
         const { tool } = named
         const deposited = await depositActivityReportDocument(

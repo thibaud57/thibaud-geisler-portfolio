@@ -10,6 +10,7 @@ import { isOneOf } from "@/lib/is-one-of"
 export const MISSION_ENTITIES = [
   "mission",
   "phase",
+  "contract-document",
   "activity-report",
   "workstream",
   "workstream-epic",
