@@ -60,6 +60,7 @@ Exclut :
 - **À créer** : `src/server/mcp/missions/invalidate.ts` (`revalidateMissionPages`, appelée par toute écriture du domaine)
 - **À créer** : `src/server/mcp/missions/entities/mission.ts`
 - **À créer** : `src/server/mcp/missions/entities/phase.ts`
+- **À créer** : `src/server/mcp/missions/entities/contract-document.ts`
 - **À créer** : `src/server/mcp/missions/entities/activity-report.ts`
 - **À créer** : `src/server/mcp/missions/entities/workstream.ts`
 - **À créer** : `src/server/mcp/missions/entities/workstream-task.ts`
@@ -127,12 +128,17 @@ Gardes que `crm_delete` attend du domaine missions :
   - **`phase`** : `fetch` (`findMissionPhaseForAdmin`), `query` (`filters.missionId` requis, phases de `findMissionForAdmin`), `create` et `update` des champs du `01`. Le fichier de sa pièce se dépose par `missions_upload`.
     - `create` : `data` = `missionId`, `label`, `contractorId`, `startDate`, `endDate`, `dailyRate`, `soldDays`, `documentId` facultatif (pièce existante) ;
     - `update` : `fields` = ces champs sauf `missionId`, tous facultatifs, `documentId: null` détache la pièce.
+  - **`contract-document`** : la pièce se crée d'abord, puis se rattache à sa phase par `documentId` et reçoit son fichier par `missions_upload`.
+    - `fetch` et `query` (`filters.missionId` requis) : pièces des entreprises de la mission, rattachées ou non à une phase ;
+    - `create` : `data` = `companyId`, `kind`, `reference` et `signedAt` facultatifs ;
+    - `update` : `fields` = `kind`, `reference`, `signedAt`, sans version ; l'entreprise d'une pièce ne change pas ;
+    - aucune suppression : elle reste à l'admin.
   - **`activity-report`** :
     - `fetch` (`findMissionReportForAdmin`) : champs, destinataires, outils attendus et relevés manquants (`reportToolRows` du `05`) ;
     - `query` : `filters.missionId` requis, CRA de `findMissionForAdmin` ;
     - `create` : `data` = `missionId`, `month`, `phaseId`, `workedDays`, `recipientIds` facultatif (repris du CRA précédent à défaut) ;
     - `update` : `fields` prend l'une de deux formes, jamais un mélange :
-      - champs du CRA : `workedDays`, `sentAt` (`null` l'efface), `content` (`null` l'efface), `phaseId`, `recipientIds` (liste complète, remplace les destinataires), au moins un ;
+      - champs du CRA : `workedDays`, `sentAt`, `content` (`null` l'efface), `phaseId`, `recipientIds` (liste complète, remplace les destinataires), au moins un ;
       - `{ reportSection: { heading, content } }` seul. Le titre visé est une section `#` du gabarit du `05` ou une sous-section `## Semaine <n> …` : `replaceReportSection` (`src/lib/missions/report-sections.ts`, pur) remplace son corps seul ; pour une semaine, il retrouve la semaine de ce numéro dans les `monthWorkWeeks` du mois du CRA (`week_not_in_month` sinon) et délègue à `insertWeekSection` du `05`, qui remplace la section existante ou l'insère à sa place chronologique sous « Prestations réalisées », sous le titre `weekHeading` ; un titre `#` absent est refusé (`section_not_found`). Un contenu vide part du gabarit du `05` (`ACTIVITY_REPORT_TEMPLATE`) avant le remplacement. `resolveDetailsSection` du CRM ne découpe que les titres `#`, d'où cette fonction propre au CRA. L'écriture passe par `replaceActivityReportSection(id, section)`, ajoutée à `src/server/missions/activity-reports.ts` : lecture, remplacement et écriture sous `lockRow` sans version, comme `replaceWorkstreamDetailsSection` du `02`.
   - **`workstream`** :
     - `search` sur le titre ;
@@ -158,10 +164,10 @@ Gardes que `crm_delete` attend du domaine missions :
     - les refus propres aux agents vivent dans `current` de l'entité (`src/server/mcp/missions/delete-refusals.ts`, comme `src/server/mcp/crm/delete-refusals.ts`) ; l'admin garde la suppression d'un CRA envoyé et d'un chantier non vide (décision du propriétaire du 2026-12-11 pour la Feature 3 : les règles des agents s'ajoutent, l'admin garde son pouvoir).
   - **Dépôt** (`missions_upload`, `DomainUploads` du socle : ticket à usage unique, route `PUT /api/mcp/uploads/<ticket>`, `src/server/mcp/missions/uploads.ts`). Types acceptés et taille : ceux du socle (`image/png`, `image/jpeg`, `image/webp`, `application/pdf`, plafond unique de fichier `MAX_FILE_BYTES` de `src/lib/file-limits.ts`, SVG refusé). Cibles, `entity` étant ici une valeur propre au dépôt :
     - `{ entity: "workstream-deliverable", id, slot: "file" }` : le fichier prend l'emplacement du livrable (lien et référence effacés, comme `attachDeliverableFile`), l'ancien fichier part de R2 après le commit ;
-    - `{ entity: "contract-document", id, slot: "file" }` : fichier d'une pièce contractuelle existante, dont l'id se lit dans le `document` de la phase par `missions_fetch` ; son ancien fichier part de R2 après le commit ;
+    - `{ entity: "contract-document", id, slot: "file" }` : fichier d'une pièce contractuelle, créée d'abord par `missions_create` ou trouvée par `missions_query` ; son ancien fichier part de R2 après le commit ;
     - `{ entity: "activity-report", id, slot: "document", name }` : document d'un CRA, `name` étant le nom d'un outil attendu du CRA (outils attendus de `missions_fetch`), qui remplace le document de cet outil (`depositActivityReportDocument`) ;
     - `check` valide la cible à l'émission du ticket (fiche, outil attendu, nom unique parmi ceux du client et du cocontractant) et `store` la relit au PUT (`target_gone`) ; l'objet est écrit dans le bucket admin sous `MISSION_FOLDER` par les fonctions de domaine existantes (`attachDeliverableFile`, `depositActivityReportDocument`) et par `attachContractDocumentFile`, auxquelles la cible passe les octets reçus sous forme de `File` ; un rattachement en échec retire l'objet (`attachOrDiscard`). Le nom affiché du fichier est construit par la cible (le ticket ne porte pas le nom du fichier local), sa clé reste celle des constructeurs de `src/lib/asset-keys.ts`.
-  - **Aucune autre suppression ni aucun autre dépôt** : une pièce contractuelle, un document de CRA ou le seul fichier d'un livrable ne se suppriment pas par un agent, et une pièce neuve ne se crée pas par un agent (son type, sa référence et sa date de signature n'ont pas d'outil).
+  - **Aucune autre suppression ni aucun autre dépôt** : une pièce contractuelle, un document de CRA ou le seul fichier d'un livrable ne se suppriment pas par un agent.
 - **Gardes que `crm_delete` attend du domaine missions** (Feature 3, 09) :
   - **entreprise** : `company_in_use` (garde de structure, admin compris) nomme aussi ses pièces contractuelles et les phases dont elle est cocontractante, lues avant la transaction par `findCompanyDeletionFacts` comme ses opportunités et ses projets. Le message de `crm_delete` donne l'outil qui détache : `missions_update` (`contractorId`) ou `missions_delete` pour une phase, l'admin pour une pièce (aucun outil de suppression). `DeleteCompanyDialog` nomme les mêmes causes, et le message de repli « donnée de mission » de `crm_delete` disparaît ;
   - **contact** : refus d'agent s'il est destinataire d'un CRA, envoyé ou non (`contactRefusal`, `findContactDeletionFacts`), le message dit de le retirer de `recipientIds` par `missions_update` pour un CRA non envoyé, un CRA envoyé gardant sa liste ;
@@ -325,6 +331,7 @@ Gardes que `crm_delete` attend du domaine missions :
 - **Tâche cochée deux fois** : même état, aucune erreur (spec 02).
 - **Écran et agent sur la même fiche** : l'écran garde sa version et refuse une écriture périmée (`stale`) ; un agent écrit sans version et passe.
 - **Libellé d'un point ouvert ou d'une note** : c'est son texte entier, comparé tel quel après `trim` ; l'agent le relit par `missions_fetch` du chantier avant de proposer la suppression.
+- **CRA envoyé** : il est final. Un agent ne le modifie plus, ne le supprime pas et n'y dépose aucun document, l'admin garde la main.
 - **CRA envoyé entre la Proposition et l'appel** : le refus d'agent relit `sentAt` au moment de l'appel, la Proposition acceptée ne le lève pas.
 - **Pièce partagée par deux phases** : un dépôt remplace son fichier pour les deux, la pièce étant unique.
 - **Outil de CRA homonyme chez le client et le cocontractant** : `name` désigne deux outils, l'émission du ticket est refusée avec la liste des outils attendus.
@@ -347,5 +354,4 @@ Gardes que `crm_delete` attend du domaine missions :
 ## Open questions
 
 - [ ] Le socle de dépôt accepte `png`, `jpeg`, `webp` et `pdf`, le livrable accepte dans l'écran aussi `docx`, `xlsx`, `pptx`, `csv`, `txt` et `md`, au même plafond unique `MAX_FILE_BYTES` de `src/lib/file-limits.ts`. Un agent ne dépose donc que des images et des PDF : étendre les types du socle ou garder cette limite ?
-- [ ] Une pièce contractuelle neuve (type, référence, date de signature) n'a ni entité ni outil de création : le dépôt ne vise qu'une pièce existante. Faut-il un outil pour la créer ?
 - [ ] Un lead ou un contact supprimé qui est destinataire d'un CRA envoyé reste en base sans rôle (le CRA se garde 10 ans). Confirmer ce choix face à la purge des leads échus et à une demande d'effacement (Traitement 7).

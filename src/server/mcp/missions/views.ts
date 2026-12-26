@@ -4,8 +4,31 @@ import { toMonthValue } from "@/lib/crm/opportunities"
 import { reportRowsOf } from "@/lib/missions/activity-report-content"
 import { taskProgress } from "@/lib/missions/workstreams"
 import { noteView, withDays } from "@/server/mcp/day-fields"
-import type { ClientMissionPhase, ClientMissionReport } from "@/server/queries/missions"
+import type {
+  ClientMissionDocument,
+  ClientMissionPhase,
+  ClientMissionReport,
+} from "@/server/queries/missions"
 import type { WorkstreamDetail } from "@/server/queries/workstreams"
+
+const documentFields = (
+  document: Pick<ClientMissionDocument, "id" | "kind" | "reference" | "signedAt" | "fileName">,
+) =>
+  withDays(
+    {
+      id: document.id,
+      kind: document.kind,
+      reference: document.reference,
+      signedAt: document.signedAt,
+      fileName: document.fileName,
+    },
+    ["signedAt"],
+  )
+
+export const contractDocumentView = (document: ClientMissionDocument) => ({
+  ...documentFields(document),
+  company: { id: document.companyId, name: document.companyName },
+})
 
 // Ce que les outils rendent d'une phase : jours en AAAA-MM-JJ, jamais la clé de fichier ni la version de l'écran.
 export function phaseView(phase: ClientMissionPhase) {
@@ -26,18 +49,7 @@ export function phaseView(phase: ClientMissionPhase) {
       ["startDate", "endDate"],
     ),
     contractor: { id: phase.contractor.id, name: phase.contractor.name },
-    document:
-      document &&
-      withDays(
-        {
-          id: document.id,
-          kind: document.kind,
-          reference: document.reference,
-          signedAt: document.signedAt,
-          fileName: document.fileName,
-        },
-        ["signedAt"],
-      ),
+    document: document && documentFields(document),
   }
 }
 
@@ -52,6 +64,8 @@ export const reportSummaryView = (report: ClientMissionReport) => ({
     ["sentAt"],
   ),
   month: toMonthValue(report.month),
+  invoice: report.invoice,
+  toInvoice: report.toInvoice,
 })
 
 export function reportView(report: ClientMissionReport) {

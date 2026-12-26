@@ -614,6 +614,11 @@ export async function findMissionReportForAdmin(
   return mission && report ? { ...report, opportunityId: mission.id } : null
 }
 
+export async function isActivityReportSent(id: ActivityReportId): Promise<boolean> {
+  const report = await prisma.activityReport.findUnique({ where: { id }, select: { sentAt: true } })
+  return report !== null && report.sentAt !== null
+}
+
 const homeMissionSelect = {
   id: true,
   title: true,
@@ -738,18 +743,14 @@ export async function findMissionClientForAdmin(
   return company && { ...company, id: companyIdSchema.parse(company.id) }
 }
 
-// Une pièce par id : le libellé et la clé du fichier que le dépôt d'un agent remplace.
-export async function findContractDocumentForAdmin(id: ContractDocumentId): Promise<{
-  id: ContractDocumentId
-  kind: ContractDocumentKind
-  reference: string | null
-  fileKey: string | null
-} | null> {
+export async function findContractDocumentForAdmin(
+  id: ContractDocumentId,
+): Promise<ClientMissionDocument | null> {
   const row = await prisma.contractDocument.findUnique({
     where: { id },
-    select: { id: true, kind: true, reference: true, fileKey: true },
+    select: contractDocumentSelect,
   })
-  return row && { ...row, id: contractDocumentIdSchema.parse(row.id) }
+  return row && toMissionDocument(row)
 }
 
 // Chaque entité remonte à son opportunité par son propre `select` : les éléments passent par leur chantier.
@@ -783,6 +784,39 @@ const onWorkstream = (
   detailId: child?.workstream.id ?? null,
 })
 
+// Une pièce appartient à une entreprise : la mission de sa phase la plus récente, à défaut la dernière mission de l'entreprise.
+async function readDocumentOpportunity(id: string): Promise<OpportunityParties | null> {
+  const document = await prisma.contractDocument.findUnique({
+    where: { id },
+    select: {
+      companyId: true,
+      phases: {
+        orderBy: { startDate: "desc" },
+        take: 1,
+        select: { opportunity: parentOpportunity },
+      },
+    },
+  })
+  if (!document) return null
+
+  const { companyId, phases } = document
+  return (
+    phases[0]?.opportunity ??
+    prisma.opportunity.findFirst({
+      where: {
+        ...MISSION_OPPORTUNITY_WHERE,
+        OR: [
+          { clientId: companyId },
+          { intermediaryId: companyId },
+          { phases: { some: { contractorId: companyId } } },
+        ],
+      },
+      orderBy: { startMonth: { sort: "desc", nulls: "last" } },
+      select: opportunityPartiesSelect,
+    })
+  )
+}
+
 async function readRecordParents(entity: MissionEntity, id: string): Promise<RecordParents> {
   switch (entity) {
     case "mission":
@@ -801,6 +835,8 @@ async function readRecordParents(entity: MissionEntity, id: string): Promise<Rec
       })
       return { opportunity: phase?.opportunity ?? null, tab: "mission", detailId: null }
     }
+    case "contract-document":
+      return { opportunity: await readDocumentOpportunity(id), tab: "mission", detailId: null }
     case "activity-report": {
       const report = await prisma.activityReport.findUnique({
         where: { id },
@@ -840,7 +876,7 @@ async function readRecordParents(entity: MissionEntity, id: string): Promise<Rec
   }
 }
 
-// `null` : fiche absente, ou opportunité sans page de suivi (pas une mission, ou sans client ni intermédiaire). Une phase n'a pas d'adresse : on ouvre sa mission.
+// `null` : fiche absente, ou opportunité sans page de suivi (pas une mission, ou sans client ni intermédiaire). Une phase et une pièce n'ont pas d'adresse : on ouvre leur mission.
 export async function findMissionRecordLocation(
   entity: MissionEntity,
   id: string,

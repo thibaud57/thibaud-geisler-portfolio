@@ -210,7 +210,126 @@ describe("phases", () => {
   })
 })
 
+describe("contract documents", () => {
+  it("records an amendment and attaches it to the phase it opens", async () => {
+    const { missionId, globexId } = await seedMission()
+
+    const created = await call("missions_create", {
+      entity: "contract-document",
+      data: {
+        companyId: globexId,
+        kind: "AVENANT",
+        reference: "AV-0002",
+        signedAt: "2027-03-15",
+      },
+    })
+    const { id: documentId } = jsonOf(created) as { id: string }
+    const phase = await call("missions_create", {
+      entity: "phase",
+      data: {
+        missionId,
+        label: "Avenant 2",
+        contractorId: globexId,
+        startDate: "2027-04-01",
+        endDate: "2027-06-30",
+        dailyRate: 650,
+        soldDays: 60,
+        documentId,
+      },
+    })
+    const fetched = await call("missions_fetch", { entity: "contract-document", id: documentId })
+
+    expect([created.isError, phase.isError]).toEqual([undefined, undefined])
+    expect(jsonOf(fetched)).toEqual({
+      id: documentId,
+      company: { id: globexId, name: "Globex" },
+      kind: "AVENANT",
+      reference: "AV-0002",
+      signedAt: "2027-03-15",
+      fileName: null,
+    })
+    expect(
+      (await prisma.missionPhase.findFirstOrThrow({ where: { label: "Avenant 2" } })).documentId,
+    ).toBe(documentId)
+    expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")
+  })
+
+  it("lists the documents of a mission, attached to a phase or not", async () => {
+    const { acme, globexId, missionId, phaseId } = await seedMission()
+    const attached = await seedContractDocument(globexId, { reference: "BC-0001" })
+    await prisma.missionPhase.update({ where: { id: phaseId }, data: { documentId: attached } })
+    const loose = await seedContractDocument(acme, { kind: "ACCORD_CONFIDENTIALITE" })
+    await seedContractDocument(await seedCompanyId({ slug: "hooli", name: "Hooli" }))
+
+    const result = await call("missions_query", {
+      entity: "contract-document",
+      filters: { missionId },
+    })
+
+    expect(jsonOf(result)).toMatchObject({
+      total: 2,
+      rows: [
+        { id: loose, company: { name: "Acme" } },
+        { id: attached, company: { name: "Globex" }, reference: "BC-0001" },
+      ],
+    })
+  })
+
+  it("patches the signing day of a document and keeps its other fields", async () => {
+    const { globexId } = await seedMission()
+    const id = await seedContractDocument(globexId, { kind: "AVENANT", reference: "AV-0002" })
+
+    const result = await call("missions_update", {
+      entity: "contract-document",
+      id,
+      fields: { signedAt: "2027-03-15" },
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(await prisma.contractDocument.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      kind: "AVENANT",
+      reference: "AV-0002",
+      signedAt: isoDayToDate("2027-03-15"),
+    })
+  })
+
+  it("names the tool that finds the company of a document", async () => {
+    const result = await call("missions_create", {
+      entity: "contract-document",
+      data: { companyId: "0198a000-0000-7000-8000-000000000000", kind: "AVENANT" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("crm_search")
+    expect(await prisma.contractDocument.count()).toBe(0)
+  })
+})
+
 describe("activity reports", () => {
+  it("tells the invoiced report from the one still to invoice", async () => {
+    const { missionId, globexId, phaseId } = await seedMission()
+    const sentAt = isoDayToDate("2027-03-02")
+    await seedActivityReport(missionId, phaseId, { sentAt })
+    await seedActivityReport(missionId, phaseId, { month: isoDayToDate("2027-02-01"), sentAt })
+    const invoiceId = await seedInvoice({
+      opportunityId: missionId,
+      phaseId,
+      contractorId: globexId,
+    })
+
+    const result = await call("missions_query", {
+      entity: "activity-report",
+      filters: { missionId },
+    })
+
+    expect(jsonOf(result)).toMatchObject({
+      rows: [
+        { month: "2027-01", invoice: { id: invoiceId, number: "F202701-1" }, toInvoice: false },
+        { month: "2027-02", invoice: null, toInvoice: true },
+      ],
+    })
+  })
+
   it("patches a report with its recipients in one call", async () => {
     const { acme, missionId, phaseId } = await seedMission()
     const reportId = await seedActivityReport(missionId, phaseId)
@@ -271,6 +390,36 @@ describe("activity reports", () => {
     expect(stored.sentAt).not.toBeNull()
   })
 
+  it.each([
+    ["its worked days", { workedDays: 18 }],
+    ["its content", { content: "Réécrit" }],
+    ["its sending day", { sentAt: "2027-04-01" }],
+    ["one of its sections", { reportSection: { heading: "Avancement", content: "- Réécrit" } }],
+  ])("refuses to change a sent report by %s", async (_label, fields) => {
+    const { missionId, phaseId } = await seedMission()
+    const reportId = await seedActivityReport(missionId, phaseId, {
+      month: isoDayToDate("2027-03-01"),
+      content: MARCH_CONTENT,
+      sentAt: isoDayToDate("2027-04-02"),
+    })
+
+    const result = await call("missions_update", {
+      entity: "activity-report",
+      id: reportId,
+      fields,
+    })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("sent")
+    expect(
+      await prisma.activityReport.findUniqueOrThrow({ where: { id: reportId } }),
+    ).toMatchObject({
+      workedDays: 19.5,
+      content: MARCH_CONTENT,
+      sentAt: isoDayToDate("2027-04-02"),
+    })
+  })
+
   it("shows a recipient who opted out by its id alone", async () => {
     const { missionId, phaseId } = await seedMission()
     const person = await seedPerson(
@@ -307,7 +456,7 @@ describe("activity reports", () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("recipients")
+    expect(textOf(result)).toContain("sent")
     const stored = await prisma.activityReport.findUniqueOrThrow({
       where: { id: reportId },
       select: { recipients: { select: { id: true } } },
