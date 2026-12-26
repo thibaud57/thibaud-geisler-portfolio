@@ -125,11 +125,24 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 - **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ;
   chatbot public (Feature 11), sur les composants de chat du système.
-- **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn, Dev) : leur vue détail
+- **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
 
 ## Journal
+
+- **Écrans de Dev et fils des agents livrés (envoyé le 2026-12-26)** : système et maquette, à la demande du
+  propriétaire, sur la Feature 9 en production (2.21.0) et ses 21 arbitrages, passés dans les sections de
+  `docs/DESIGN.md`.
+  - **Système** : `tone` sur `TraceIcon` (la couleur d'un état va au seul glyphe), étapes groupées et proposition
+    réduite à son titre dans les fiches et aperçus de `Trace` et `Item`, libellés de runs de `RunGlyph`.
+  - **Maquette** : fils (étapes groupées, bandeau de tâches, messages du propriétaire, saisie retenue), listes Audits
+    et Specs & docs à plat, Kanban, session de specs, page d'un projet ; détail dans son `github.md`.
+  - **Contrôle** : `_ds_src/` recompilé à l'identique avant la modification ; 39 vues ouvertes à 1440 et 390 px sans
+    erreur ni débordement, sept écrans hors périmètre inchangés ; fichiers relus en ligne identiques à la copie locale.
+  - **Piège** : les messages d'un fil sont en `content-visibility: auto`, une capture prise trop tôt les montre vides ;
+    forcer `visible` et attendre la fin du chargement des icônes.
+  - **Compilation** : les chaînes accentuées de `_ds_src/_ds_bundle.js` sont échappées, donc sans `--charset=utf8`.
 
 - **Facturation livrée, Déclarations alignées (envoyé le 2026-12-23)** : système et maquette, à la demande du
   propriétaire, avec le code de `domaine-freelance-comptabilite/02` et le spec 04 corrigé.
