@@ -2,7 +2,9 @@
 // et dans la vue détail, filtre « Récent » de la liste Entreprises, puis suppression de l'entreprise, qui emporte le signal.
 // Tout porte le préfixe du passage.
 
-import { one, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, companyId } from "./_common.mjs"
+import {
+  checkedSignOut, companyId, consoleStep, one, openAdmin, play, purgeCrmLeftovers, runPrefix,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -71,9 +73,7 @@ await play(
       const count = await rowsWithRecentFilter()
       report.check(count === 1, "avec un signal récent, l'entreprise ressort au filtre « Récent »", `${count} ligne(s)`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/entreprises", names.slug)
       const left = one(`select count(*) from freelance."Signal" where "companyId" = '${ids.company}'`)
@@ -84,7 +84,6 @@ await play(
     // Le SQL passe en premier : un serveur tombé pendant le passage ne doit rien laisser dans la base réelle
     const purged = purgeCrmLeftovers(prefix)
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

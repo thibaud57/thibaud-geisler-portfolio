@@ -5,8 +5,8 @@
 // Le rôle Contact est posé par SQL : la promotion par son formulaire est le parcours `contacts`.
 
 import {
-  BASE, apiKeyScreens, callTool, connectMcp, one, play, refusalDetail, refusalOf, runPrefix, sql, openAdmin, closeAdmin, purgeCrmLeftovers,
-  sampleErrors, personId,
+  BASE, apiKeyScreens, callTool, checkedSignOut, connectMcp, consoleStep, one, openAdmin, personId, play,
+  purgeCrmLeftovers, refusalDetail, refusalOf, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -93,9 +93,7 @@ await play(
         JSON.stringify(Object.keys(fetched)),
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Avant la déconnexion et quoi qu'il arrive au client MCP : une clé restante donne accès au CRM de dev
@@ -112,8 +110,7 @@ await play(
         "aucune ligne du passage ne reste en base, clé comprise",
         `${purged.removed} retirée(s) en fin de passage, clé restante : ${keys}`,
       )
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+      await checkedSignOut(report, session)
     }
   },
 )

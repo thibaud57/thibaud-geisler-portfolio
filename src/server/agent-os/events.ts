@@ -4,32 +4,33 @@ import { EventSourceParserStream, type EventSourceMessage } from "eventsource-pa
 import { z } from "zod"
 
 import {
+  zAgentEventOut,
   zAnswerEventOut,
   zApprovalEventOut,
   zDecisionEventOut,
   zEntityEventOut,
   zFindingEventOut,
+  zImageEventOut,
+  zMessageEventOut,
   zQuestionEventOut,
   zStatusEventOut,
   zTextEventOut,
+  zTodoEventOut,
   zToolEventOut,
 } from "@/generated/agent-os/zod.gen"
 import { logger } from "@/lib/logger"
-import { fail, ok } from "@/server/result"
+import { parseJsonOrUndefined } from "@/lib/json"
+import { ok } from "@/server/result"
 
 import {
   AGENT_OS_TIMEOUT_MS,
-  agentOsFetch,
   isNetworkFailure,
-  readBody,
+  openAgentOsStream,
   zOpenFailureReason,
 } from "./client"
-import { parseJsonOrUndefined, readErrorResponse, unexpected, type AgentOsResult } from "./errors"
+import type { AgentOsResult } from "./errors"
 
-/**
- * Les genres d'événement du contrat. `image` (pièces jointes) en est absent : le portfolio ne le lit pas,
- * il est sauté comme tout genre inconnu.
- */
+/** Les genres d'événement du contrat : tout autre est sauté. */
 export const agentOsEventSchema = z.discriminatedUnion("kind", [
   zStatusEventOut.extend({ failure_reason: zOpenFailureReason }),
   zTextEventOut,
@@ -40,6 +41,10 @@ export const agentOsEventSchema = z.discriminatedUnion("kind", [
   zFindingEventOut,
   zToolEventOut,
   zEntityEventOut,
+  zImageEventOut,
+  zTodoEventOut,
+  zAgentEventOut,
+  zMessageEventOut,
 ])
 
 export type AgentOsEvent = z.infer<typeof agentOsEventSchema>
@@ -138,28 +143,12 @@ export async function openRunEvents(
   const headers = new Headers({ Accept: "text/event-stream" })
   if (options.lastEventId !== undefined) headers.set("Last-Event-ID", options.lastEventId)
 
-  const path = `/runs/${encodeURIComponent(runId)}/events`
-  // Le signal du client remplace le délai de 10 s d'`agentOsFetch` (un flux vit bien plus longtemps) : seule l'attente
-  // des en-têtes reste bornée, sinon un service qui accepte la connexion sans répondre bloquerait jusqu'au départ du navigateur
-  const headerTimeout = new AbortController()
-  const timer = setTimeout(() => {
-    headerTimeout.abort()
-  }, AGENT_OS_TIMEOUT_MS)
-  const response = await agentOsFetch(path, {
-    method: "GET",
+  const opened = await openAgentOsStream(`/runs/${encodeURIComponent(runId)}/events`, {
     headers,
-    signal: AbortSignal.any([options.signal, headerTimeout.signal]),
-  }).finally(() => {
-    clearTimeout(timer)
+    signal: options.signal,
+    headerTimeoutMs: AGENT_OS_TIMEOUT_MS,
   })
-  if (response === null) return fail({ code: "unreachable" })
-  if (response.status !== 200) {
-    const body = await readBody(path, response)
-    return fail(
-      body === null ? { code: "unreachable" } : readErrorResponse(response.status, body.json),
-    )
-  }
-  if (response.body === null) return fail(unexpected(response.status))
+  if (!opened.ok) return opened
 
-  return ok(readEvents(response.body, options.signal))
+  return ok(readEvents(opened.value.body, options.signal))
 }

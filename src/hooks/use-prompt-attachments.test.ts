@@ -1,11 +1,12 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { pdfFile } from "@/testing/files"
+
 import { usePromptAttachments } from "./use-prompt-attachments"
 
-const pdf = (name: string) => new File(["%PDF-1.4"], name, { type: "application/pdf" })
 const pdfs = (count: number, prefix: string) =>
-  Array.from({ length: count }, (_, index) => pdf(`${prefix}-${index}.pdf`))
+  Array.from({ length: count }, (_, index) => pdfFile(`${prefix}-${index}.pdf`))
 
 const pendingUploads = () => {
   // Dépôts jamais terminés : le test lit l'état des pièces pendant l'envoi
@@ -38,7 +39,7 @@ describe("usePromptAttachments", () => {
     ])
     expect(result.current.items.at(-1)).toMatchObject({
       name: "devis-acme-2.pdf",
-      reason: "5 pièces au plus par message",
+      reason: "5 pièces au plus",
     })
     expect(fetchMock).toHaveBeenCalledTimes(5)
   })
@@ -48,7 +49,7 @@ describe("usePromptAttachments", () => {
     const { result } = renderHook(() => usePromptAttachments())
 
     act(() => {
-      result.current.onAttach([pdf("fiche-acme.pdf"), new File(["MZ"], "outil-acme.exe")])
+      result.current.onAttach([pdfFile("fiche-acme.pdf"), new File(["MZ"], "outil-acme.exe")])
     })
 
     expect(result.current.items).toEqual([
@@ -69,7 +70,7 @@ describe("usePromptAttachments", () => {
     const { result } = renderHook(() => usePromptAttachments())
 
     act(() => {
-      result.current.onAttach([pdf("fiche-acme.pdf")])
+      result.current.onAttach([pdfFile("fiche-acme.pdf")])
     })
 
     await waitFor(() => {

@@ -1,13 +1,13 @@
 import "server-only"
 
 import type { ProjectType } from "@/generated/prisma/client"
-import { normalizeForSearch } from "@/lib/admin/search"
 import { assertNever } from "@/lib/assert-never"
 import { buildAssetKey, projectAssetFolder } from "@/lib/asset-keys"
 import { buildAssetUrl, FIXED_ASSETS, type FixedAssetName } from "@/lib/assets"
 import { projectIdSchema, type ProjectId } from "@/lib/ids"
 import { extensionIn, mimeOf } from "@/lib/file-types"
 import { keysOf } from "@/lib/keys-of"
+import { slugOf } from "@/lib/slug"
 import { putAsset } from "@/server/assets/buckets"
 import { contentHash } from "@/server/assets/content-hash"
 import { fileCascade } from "@/server/mcp/entity-definition"
@@ -63,12 +63,6 @@ type PortfolioTarget =
 
 type Resolution = { message: string } | { target: PortfolioTarget }
 
-const normalizedName = (name: string): string =>
-  normalizeForSearch(name)
-    .replace(/[^a-z0-9]+/g, "-")
-    .slice(0, NAME_MAX_LENGTH)
-    .replace(/^-+|-+$/g, "")
-
 // Un id vide ne désigne aucun projet : même réponse qu'un projet absent.
 function projectTarget(rawId: string, build: (id: ProjectId) => PortfolioTarget): Resolution {
   const id = projectIdSchema.safeParse(rawId)
@@ -85,7 +79,7 @@ function resolveRecord(target: Extract<UploadTarget, { kind: "record" }>): Resol
         ? projectTarget(target.id, (id) => ({ kind: "cover", id }))
         : { message: "A cover takes no name: leave name out." }
     case "image": {
-      const name = normalizedName(target.name ?? "")
+      const name = slugOf(target.name ?? "", NAME_MAX_LENGTH)
       return name === ""
         ? {
             message:

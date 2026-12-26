@@ -19,6 +19,8 @@ interface Options<T extends { id: string }> {
   inUrl?: boolean
   // L'entité que la fiche ouverte publie pour l'assistant, quand le chemin de la page ne la nomme pas seul.
   entity?: AssistantEntity
+  // `false` : la ligne n'est pas une fiche de la base, son identifiant ne part pas à l'assistant qui le refuserait.
+  publish?: boolean
 }
 
 // Fiches empilées par `open` : la fermeture les dépile d'un coup.
@@ -63,6 +65,7 @@ export function useRowDetail<T extends { id: string }>({
   onClose,
   inUrl = true,
   entity,
+  publish = true,
 }: Options<T>) {
   const searchParams = useSearchParams()
   const [localId, setLocalId] = useState<string | null>(null)
@@ -96,10 +99,10 @@ export function useRowDetail<T extends { id: string }>({
   const publishedIdRef = useRef<string | null>(null)
   const openId = selected?.id ?? null
   useEffect(() => {
-    if (openId === null) return
+    if (!publish || openId === null) return
     publishedIdRef.current = openId
     pageRecord.publish(openId, entity)
-  }, [openId, entity, pageRecord])
+  }, [publish, openId, entity, pageRecord])
 
   // Fiche publiée dont la ligne disparaît (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus
   useEffect(() => {

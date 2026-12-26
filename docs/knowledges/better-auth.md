@@ -59,7 +59,7 @@ export const auth = betterAuth({
 ```prisma
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth", "finances"]
+  schemas  = ["public", "freelance", "auth", "finances", "dev_tracking"]
 }
 
 model User {

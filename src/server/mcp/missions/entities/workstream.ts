@@ -222,6 +222,10 @@ export const workstreamEntity = defineEntity({
     const workstream = await findWorkstreamForAdmin(workstreamIdSchema.parse(id))
     return workstream && workstreamView(workstream)
   },
+  async labelOf(id) {
+    const workstream = await findWorkstreamForAdmin(workstreamIdSchema.parse(id))
+    return workstream && { label: workstream.title }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const { missionId, status, period } = filters

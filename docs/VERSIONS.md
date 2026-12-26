@@ -7,7 +7,7 @@ scope: ["docs", "config"]
 technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CSS", "shadcn/ui", "cn", "@shadcn/react", "dnd-kit", "@date-fns/tz", "motion", "next-intl", "@icons-pack/react-simple-icons", "country-flag-icons", "Zod", "nodemailer", "Pino", "@next/env", "@t3-oss/env-nextjs", "server-only", "react-calendly", "c15t", "react-markdown", "remark-gfm", "remend", "marked", "Sentry", "@aws-sdk/client-s3", "Better Auth", "@better-auth/api-key", "MCP TypeScript SDK", "@hey-api/openapi-ts", "eventsource-parser", "agent-os", "sharp", "@react-pdf/renderer", "@cantoo/pdf-lib", "decode-ico", "Tiptap", "tippy.js", "recharts", "Vitest", "@vitejs/plugin-react", "PostgreSQL", "Prisma", "GitHub Actions"]
 ---
 
-> **Source** : `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images, actions et outils du `Dockerfile`, des compose, des workflows et du `Justfile`, relevé le **2026-12-25** (contrat d'agent-os excepté, non revérifié). Montée : runtime sur une LTS uniquement, jamais Prisma et Next.js dans la même PR. Plateforme d'hébergement : [PRODUCTION.md](PRODUCTION.md) § Mises à jour > Plateforme d'hébergement.
+> **Source** : `pnpm-lock.yaml` (ce qui est résolu, pas les plages de `package.json`), images, actions et outils du `Dockerfile`, des compose, des workflows et du `Justfile`, relevé le **2026-12-25**. Montée : runtime sur une LTS uniquement, jamais Prisma et Next.js dans la même PR. Plateforme d'hébergement : [PRODUCTION.md](PRODUCTION.md) § Mises à jour > Plateforme d'hébergement.
 
 # Vue d'ensemble
 
@@ -71,7 +71,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 | @better-auth/api-key | `1.7.29` | § Contraintes croisées |
 | MCP TypeScript SDK (`@modelcontextprotocol/server`) | `2.4.0` | Avec `@modelcontextprotocol/client` `2.4.0`, à monter ensemble. Ligne v1 écartée : régression du mode sans état ([typescript-sdk #1994](https://github.com/modelcontextprotocol/typescript-sdk/issues/1994)) |
 | eventsource-parser | `4.1.3` | ESM seul, Node >= 22.12 |
-| agent-os (contrat OpenAPI) | `1.5.0` | `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.5.0 (son `info.version` reste `0.1.0` : la release ne se lit qu'ici). Rafraîchir par `just agent-os-contract` |
+| agent-os (contrat OpenAPI) | `1.9.0` | `src/server/agent-os/openapi.json`, identique à l'OpenAPI de la release v1.9.0 (son `info.version` reste `0.1.0` : la release ne se lit qu'ici). Rafraîchir par `just agent-os-contract` |
 | sharp | `0.35.6` | Aligné sur Next.js (§ Contraintes croisées) |
 | @react-pdf/renderer | `4.9.2` | Peer `react` jusqu'à `^19.0.0`. Dans les `serverExternalPackages` par défaut de Next : rien à redéclarer |
 | @cantoo/pdf-lib | `2.11.1` | Sans peer `react`, bundlé par Next (absent des `serverExternalPackages`) |
@@ -241,7 +241,7 @@ technologies: ["Node.js", "pnpm", "TypeScript", "Next.js", "React", "Tailwind CS
 - ESM-only, provider `prisma-client` avec `output` obligatoire, driver adapter `@prisma/adapter-pg`, `prisma.config.ts` (pas de `url` dans `schema.prisma`).
 - `.env` n'est plus chargé (§ Contraintes croisées).
 - `migrate dev` ne lance plus `generate` ni le seed (`just db-seed`).
-- `@prisma/adapter-pg` reprend les défauts de `pg`, sans timeout de connexion : posé dans `src/lib/prisma.ts`.
+- `@prisma/adapter-pg` reprend les défauts de `pg`, sans timeout de connexion : posé dans `src/lib/prisma-client.ts`.
 - Build séparé du déploiement (prisma#29025) : hash mismatch possible si `prisma generate` est rejoué sur une autre base Node (contournement `transpilePackages: ['@prisma/client', '@prisma/adapter-pg', 'pg']`). À revoir si `.dockerignore` change ou si le build est de nouveau séparé du déploiement.
 
 **Pour monter** : revalider le build d'image à chaque montée de Prisma ou de Next. Une erreur sur le module WASM `query_compiler_fast_bg.postgresql.mjs` imposait `next build --webpack` : non reproduite, aucune issue upstream, le flag reste le repli. Dernier relevé d'une image construite et migrée : Next 16.4.0, le 2026-10-09.

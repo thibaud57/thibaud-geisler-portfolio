@@ -10,6 +10,29 @@ export const EPIC_GONE_TOAST = "Cet epic a été supprimé"
 
 export const ENGAGEMENT_GONE_TOAST = "Cette expérience n'existe plus"
 
+export const DEV_PROJECT_GONE_TOAST = "Ce projet n'existe plus"
+
+export const DEV_CARD_GONE_TOAST = "Cette carte n'existe plus"
+
+export const DEV_FINDING_GONE_TOAST = "Ce constat n'existe plus"
+
+export const DEV_AUDIT_LAUNCHED_TOAST = "Audit lancé"
+
+export const DEV_SPEC_SESSION_GONE_TOAST = "Cette session n'existe plus"
+
+export const DEV_SPEC_SESSION_LAUNCHED_TOAST = "Session lancée"
+export const DEV_SPEC_SESSION_LAUNCHED_DESCRIPTION =
+  "Telegram vous prévient si elle attend une réponse et quand elle se termine."
+
+export const DEV_AUDIT_UNDELETABLE_TOAST =
+  "Un audit en cours ne se supprime pas : arrêtez-le d'abord."
+
+export const DEV_CARD_ENGAGED_TOAST =
+  "Cette carte a un run en cours ou à solder : terminez-le ou abandonnez-le d'abord."
+
+export const DEV_CARD_OPEN_PULL_REQUEST_TOAST =
+  "La pull request de cette carte est ouverte : son projet et sa référence ne changent pas."
+
 export const STALE_RECORD_TOAST = "La fiche a changé depuis son ouverture : rechargez la page"
 
 type FailureCode<TState extends { ok: boolean; message: string | null }> = Extract<

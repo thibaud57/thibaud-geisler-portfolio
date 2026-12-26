@@ -91,12 +91,12 @@ export function hashIp(ip: string, salt: string): string {
 // cette fonction concrète (plutôt que `ReturnType<typeof logger.child>`, qui instancie le générique
 // sur son défaut au lieu du type réellement produit par cet appel précis) garde `ActionContext.log`
 // et la valeur construite ci-dessous strictement identiques.
-function createChildLogger(action: string, ip: string) {
+export function createRequestLogger(action: string, ip: string) {
   return logger.child({ action, requestId: randomUUID(), ip_hash: hashIp(ip, env.IP_HASH_SALT) })
 }
 
 export interface ActionContext {
-  log: ReturnType<typeof createChildLogger>
+  log: ReturnType<typeof createRequestLogger>
   ip: string
 }
 
@@ -111,7 +111,7 @@ export async function createActionLogger<T>(
   return Sentry.withServerActionInstrumentation(action, async () => {
     const headersList = await headers()
     const ip = extractClientIp(headersList.get("x-forwarded-for"))
-    const log = createChildLogger(action, ip)
+    const log = createRequestLogger(action, ip)
     return handler({ log, ip })
   })
 }

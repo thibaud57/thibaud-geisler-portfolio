@@ -38,7 +38,6 @@ import {
 } from "@/lib/schemas/agent-job"
 import { createActionLogger, type ActionContext } from "@/lib/server-utils"
 import { answerRun, decideRun, sendRunMessage, stopRun } from "@/server/agent-os/client"
-import type { AgentOsError } from "@/server/agent-os/errors"
 import {
   followUpRefusalOf,
   launchJob,
@@ -55,6 +54,7 @@ import {
 import { revalidateCandidateLists, triageSourcingCandidate } from "@/server/crm/sourcing-candidates"
 import { ok } from "@/server/result"
 
+import { failure, refusal } from "./_support/job-results"
 import {
   classifyJobError,
   INVALID_REQUEST_MESSAGE,
@@ -101,12 +101,6 @@ const FOLLOW_UP_REVALIDATED_PATHS: Readonly<Record<JobRunTarget["kind"], readonl
   candidate: [ADMIN_SOURCING_PATH],
   mission: [ADMIN_MISSIONS_PATH],
   page: [],
-}
-
-const refusal = (message: string): JobActionResult<never> => ({ ok: false, message })
-const failure = (error: AgentOsError): JobActionResult<never> => {
-  const { message, conflict } = classifyJobError(error)
-  return conflict ? { ok: false, message, conflict: true } : { ok: false, message }
 }
 
 // Le message d'un texte que le schéma refuse (« Sans guillemet double ») ; une entrée qui n'a pas la forme attendue reste « Demande invalide ».
@@ -354,15 +348,23 @@ export async function dropCandidates(
 export async function answerJobRun(
   rawRunId: string,
   rawAnswers: AnswerIn["answers"],
+  rawAttachments?: string[],
 ): Promise<JobActionResult<null>> {
   await getCurrentUser()
 
   return createActionLogger("answerJobRun", async ({ log }) => {
-    const input = answerSchema.safeParse({ runId: rawRunId, answers: rawAnswers })
+    const input = answerSchema.safeParse({
+      runId: rawRunId,
+      answers: rawAnswers,
+      attachments: rawAttachments,
+    })
     if (!input.success) return refusal(INVALID_REQUEST_MESSAGE)
 
-    const { runId, answers } = input.data
-    const [answered, job] = await Promise.all([answerRun(runId, answers), jobOf(runId)])
+    const { runId, answers, attachments } = input.data
+    const [answered, job] = await Promise.all([
+      answerRun(runId, answers, attachments),
+      jobOf(runId),
+    ])
     if (!answered.ok) return failure(answered.error)
 
     log.info({ event: "agent_job:answered", job, runId })
@@ -417,18 +419,23 @@ export async function followUpJobRun(
   rawRunId: string,
   rawMessage: string,
   rawIdempotencyKey: string,
+  rawAttachments?: string[],
 ): Promise<JobActionResult<{ runId: string }>> {
   await getCurrentUser()
 
   return createActionLogger("followUpJobRun", async ({ log }) => {
-    const input = followUpSchema.safeParse({ runId: rawRunId, idempotencyKey: rawIdempotencyKey })
+    const input = followUpSchema.safeParse({
+      runId: rawRunId,
+      idempotencyKey: rawIdempotencyKey,
+      attachments: rawAttachments,
+    })
     if (!input.success) return refusal(INVALID_REQUEST_MESSAGE)
 
     const message = followUpMessageSchema.safeParse(rawMessage)
     if (!message.success)
       return refusal(message.error.issues[0]?.message ?? INVALID_REQUEST_MESSAGE)
 
-    const { runId, idempotencyKey } = input.data
+    const { runId, idempotencyKey, attachments } = input.data
     const origin = await jobRunOf(runId)
     if (origin === null) return refusal(NO_JOB_RECORD_MESSAGE)
 
@@ -438,7 +445,7 @@ export async function followUpJobRun(
       return launchRefusal(refused)
     }
 
-    const sent = await sendRunMessage(runId, message.data, idempotencyKey)
+    const sent = await sendRunMessage(runId, message.data, idempotencyKey, attachments)
     if (!sent.ok) return failure(sent.error)
 
     const followUp = sent.value

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { installFakeAgentOs } from "@/testing/agent-os"
 import {
   QUOTA_RESETS_AT,
+  refusalReply,
   RUN_ID,
   runOut,
   statusEvent,
@@ -65,10 +66,7 @@ describe("settleRunTurn", () => {
 
   it("expires the turn without a reply when agent-os no longer knows the run", async () => {
     await seedConversation({ turns: [{ runId: RUN_ID }] })
-    fake.reply("GET", `/runs/${RUN_ID}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_ID}`, refusalReply(404, "run_not_found"))
 
     const result = await settleRunTurn(RUN_ID)
 

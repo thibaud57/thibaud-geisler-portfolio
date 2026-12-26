@@ -18,7 +18,7 @@ import { SOURCING_COLUMN_WIDTHS } from "@/components/features/admin/sourcing/sou
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { Checkbox } from "@/components/ui/checkbox"
-import { SOURCING_VIEW_ORIGIN } from "@/lib/agent-jobs/jobs"
+import { jobGlyphRunOf, SOURCING_VIEW_ORIGIN } from "@/lib/agent-jobs/jobs"
 import type { SourcingRow } from "@/lib/agent-jobs/sourcing-view"
 import { CANDIDATE_FIELD_LABELS, CANDIDATE_RELEVANCE_RANK } from "@/lib/crm/sourcing-candidates"
 import { formatShortInstantDate } from "@/lib/date-time"
@@ -74,7 +74,7 @@ export function SourcingTable({ rows }: Props) {
           <TitleCell
             title={candidate.companyName}
             subtitle={candidate.title}
-            status={<RunGlyph run={run} />}
+            status={<RunGlyph run={jobGlyphRunOf(run)} />}
           />
         ),
       },

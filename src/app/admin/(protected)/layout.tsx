@@ -11,15 +11,17 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { getCurrentUser } from "@/lib/get-current-user"
+import { findActiveDevProjects } from "@/server/queries/dev-projects"
 import { findActiveClientsForAdmin } from "@/server/queries/missions"
 
 async function Shell({ children }: { children: ReactNode }) {
   // `io()` d'abord : Cache Components refuse `new Date()` tant que le rendu n'a pas quitté le prerender.
   await io()
-  const [user, cookieStore, missionClients] = await Promise.all([
+  const [user, cookieStore, missionClients, devProjects] = await Promise.all([
     getCurrentUser(),
     cookies(),
     findActiveClientsForAdmin(new Date()),
+    findActiveDevProjects(),
   ])
   const account = { name: user.name, email: user.email, image: user.image ?? null }
   // Nom en dur : importée ici, la constante SIDEBAR_COOKIE_NAME du module "use client" arriverait en référence client et non en string
@@ -31,7 +33,7 @@ async function Shell({ children }: { children: ReactNode }) {
         defaultOpen={defaultOpen}
         style={{ "--sidebar-width": "13rem" } as CSSProperties}
       >
-        <AdminSidebar missionClients={missionClients} />
+        <AdminSidebar missionClients={missionClients} devProjects={devProjects} />
         <PageRecordProvider>
           <ActiveRunsProvider>
             <AgentPanelProvider>

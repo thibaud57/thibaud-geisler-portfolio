@@ -7,16 +7,26 @@ import { FocusableTooltip } from "@/components/features/admin/display/FocusableT
 import { Button } from "@/components/ui/button"
 import { Item, ItemContent, ItemDescription, ItemHeader, ItemTitle } from "@/components/ui/item"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+} from "@/components/ui/trace"
 import type { ApprovalOutcome, ProposalOutcome } from "@/lib/agent-jobs/thread"
 import type { IconComponent } from "@/lib/icons"
 
+import { TRACE_TARGET, TraceEntry } from "./TraceEntry"
+
 type Outcome = ProposalOutcome | ApprovalOutcome
 
-// Le token colore le glyphe seul (docs/DESIGN.md § Composants, Conversation)
-const OUTCOME_GLYPHS: Record<Outcome, { icon: IconComponent; tone: string }> = {
+// Le token colore le glyphe seul (docs/DESIGN.md § Composants, Conversation) ; une carte remplacée se replie, sans glyphe d'issue
+const OUTCOME_GLYPHS: Record<
+  Exclude<Outcome, "Remplacée">,
+  { icon: IconComponent; tone: string }
+> = {
   Acceptée: { icon: CircleCheck, tone: "text-success" },
   Refusée: { icon: CircleX, tone: "text-destructive" },
-  Remplacée: { icon: Repeat, tone: "text-muted-foreground" },
   Autorisé: { icon: CircleCheck, tone: "text-success" },
   Refusé: { icon: CircleX, tone: "text-destructive" },
 }
@@ -55,6 +65,7 @@ export function ThreadProposal({ icon: Icon, title, lines, outcome, verbs, reply
   const [busy, startTransition] = useTransition()
 
   const trailing = (() => {
+    if (outcome === "Remplacée") return null
     if (outcome !== null) {
       const glyph = OUTCOME_GLYPHS[outcome]
       return (
@@ -89,12 +100,8 @@ export function ThreadProposal({ icon: Icon, title, lines, outcome, verbs, reply
     )
   })()
 
-  return (
-    <Item
-      variant="outline"
-      size="sm"
-      className={outcome === "Remplacée" ? "opacity-50" : undefined}
-    >
+  const card = (
+    <Item variant="outline" size="sm">
       <ItemHeader>
         <span className="inline-flex min-w-0 items-center gap-2">
           <Icon className="size-4 shrink-0" />
@@ -116,5 +123,18 @@ export function ThreadProposal({ icon: Icon, title, lines, outcome, verbs, reply
         </ItemContent>
       ) : null}
     </Item>
+  )
+  if (outcome !== "Remplacée") return card
+
+  return (
+    <Trace>
+      <TraceCollapsible>
+        <TraceCollapsibleTrigger className={TRACE_TARGET}>
+          <TraceEntry icon={Repeat} title="Proposition remplacée" durationMs={null} />
+        </TraceCollapsibleTrigger>
+        {/* La carte garde son texte plein, pas le ton discret du contenu replié */}
+        <TraceCollapsibleContent className="text-foreground">{card}</TraceCollapsibleContent>
+      </TraceCollapsible>
+    </Trace>
   )
 }

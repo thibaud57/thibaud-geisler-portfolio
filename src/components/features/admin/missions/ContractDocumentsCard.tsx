@@ -7,7 +7,7 @@ import { RelatedLinksList } from "@/components/features/admin/detail/RelatedLink
 import { ContractDocumentFormDialog } from "@/components/features/admin/missions/ContractDocumentFormDialog"
 import { DeleteContractDocumentDialog } from "@/components/features/admin/missions/DeleteContractDocumentDialog"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
-import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
+import { ExternalRowLink } from "@/components/features/admin/table/ExternalRowLink"
 import { Card, CardContent } from "@/components/ui/card"
 import type { RelatedLink } from "@/lib/admin/related-links"
 import { buildGuardedAssetUrl } from "@/lib/assets"
@@ -44,16 +44,11 @@ function documentRow(
     actions: (
       <>
         {document.fileKey ? (
-          <RowActionButton asChild>
-            <a
-              href={buildGuardedAssetUrl(document.fileKey)}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`Ouvrir ${document.fileName ?? document.fileKey}`}
-            >
-              <ExternalLink aria-hidden className="size-4" />
-            </a>
-          </RowActionButton>
+          <ExternalRowLink
+            href={buildGuardedAssetUrl(document.fileKey)}
+            label={`Ouvrir ${document.fileName ?? document.fileKey}`}
+            icon={ExternalLink}
+          />
         ) : null}
         <ContractDocumentFormDialog document={document} companies={companies} />
         <DeleteContractDocumentDialog document={document} />

@@ -1,7 +1,7 @@
 // Parcours de l'admin sur téléphone (390 px), en lecture seule : la sidebar est masquée et s'ouvre en tiroir par le
 // déclencheur du header, une entrée du tiroir mène à son écran et le referme, sans débordement horizontal.
 
-import { BASE, closeAdmin, openAdmin, overflows, play, sampleErrors } from "./_common.mjs"
+import { BASE, checkedSignOut, consoleStep, openAdmin, overflows, play } from "./_common.mjs"
 
 const session = await openAdmin()
 const { page, errors } = session
@@ -35,12 +35,9 @@ await play(
       await drawer.waitFor({ state: "hidden" })
       report.check(!(await overflows(page)), "écran Assets atteint par le tiroir, refermé, sans débordement horizontal")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

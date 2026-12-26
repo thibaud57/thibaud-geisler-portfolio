@@ -3,7 +3,7 @@
 // se modifie et se supprime avant elle. La base de dev porte d'autres dépenses : l'indicateur se compare, il ne se prédit pas.
 
 import {
-  cleanupStage, closeAdmin, flat, frDate, one, openAdmin, play, runPrefix, sampleErrors, sql,
+  checkedSignOut, cleanupStage, consoleStep, flat, frDate, one, openAdmin, play, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -114,9 +114,7 @@ await play(
       await screens.deleteRow("/admin/entreprises", supplier.name)
       report.check(count(ofCompany) === 0, "son entreprise se supprime alors")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     await cleanupStage(report)("lignes du passage", () => {
@@ -124,7 +122,6 @@ await play(
       sql(`delete ${ofExpense}; delete ${ofCompany}`)
       report.check(count(ofExpense) + count(ofCompany) === 0, "aucune ligne du passage ne reste en base")
     })
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

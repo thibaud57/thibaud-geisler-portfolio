@@ -4,7 +4,8 @@
 // Tout porte le préfixe du passage.
 
 import {
-  BASE, dayFromNow, factTexts, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  BASE, checkedSignOut, consoleStep, dayFromNow, factTexts, isoDay, one, openAdmin, play, purgeCrmLeftovers, runPrefix,
+  sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -232,9 +233,7 @@ await play(
       await page.waitForURL((url) => url.href.endsWith(reportsUrl))
       report.check(page.url().endsWith(reportsUrl), "l'agenda porte le CRA du mois à envoyer, qui ouvre l'onglet CRA de la mission", page.url().replace(BASE, ""))
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Phases d'abord : une phase qui pointe une pièce en refuse la suppression
@@ -257,7 +256,6 @@ await play(
     const purged = purgeCrmLeftovers(prefix)
     const left = purged.left + documentsOf().length + Number(one(`select count(*) from freelance."MissionPhase" where "opportunityId" = '${ids.opportunity}'`))
     report.check(left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

@@ -19,9 +19,9 @@ export const ATTACHMENT_EXTENSIONS: readonly Extension[] = keysOf(FILE_TYPES).fi
   (extension) => FILE_TYPES[extension].agentKind !== null,
 )
 
-export const ATTACHMENT_TOO_LARGE_REASON = `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mio`
+export const ATTACHMENT_TOO_LARGE_REASON = `Fichier de plus de ${MAX_FILE_MEBIBYTES} Mo`
 export const ATTACHMENT_TYPE_REFUSED_REASON = "Format non pris en charge"
-const ATTACHMENT_COUNT_REASON = `${ATTACHMENT_LIMITS.maxCount} pièces au plus par message`
+const ATTACHMENT_COUNT_REASON = `${ATTACHMENT_LIMITS.maxCount} pièces au plus`
 
 export const ATTACHMENT_UNAVAILABLE_MESSAGE =
   "Une pièce jointe n'est plus disponible : joignez-la de nouveau"

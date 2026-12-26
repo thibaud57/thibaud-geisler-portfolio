@@ -22,4 +22,7 @@ interface RelatedLinkBase {
 
 // Une fonction ne traverse pas la frontière serveur/client : seul un appelant client peut définir `onClick`.
 export type RelatedLink = RelatedLinkBase &
-  ({ href: RelatedHref; onClick?: () => void } | { href?: never; onClick?: () => void })
+  (
+    | { href?: RelatedHref; onClick?: () => void; externalUrl?: never }
+    | { externalUrl: string; href?: never; onClick?: never }
+  )

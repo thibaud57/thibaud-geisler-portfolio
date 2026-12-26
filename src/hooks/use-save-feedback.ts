@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from "react"
+import { useEffect, useEffectEvent, useRef } from "react"
 import { toast } from "sonner"
 import { GENERIC_ERROR_TOAST, STALE_RECORD_TOAST } from "@/lib/admin/toasts"
 import type { FormOutcome } from "@/lib/form-state"
@@ -18,9 +18,12 @@ export function useSaveFeedback<M extends string>(
   state: SaveFeedbackState<M>,
   { saved, onSaved, messages, gone }: SaveFeedbackOptions<M>,
 ) {
+  // Une page cachée par `Activity` (navigation, cacheComponents) relance ses effets quand elle revient : un état ne s'annonce qu'une fois.
+  const notifiedRef = useRef<typeof state | null>(null)
   // Effect Event : seul un nouvel état rejoue le toast, ni la revalidation qui livre un nouvel objet fiche ni un `onSaved` d'identité changeante (le formulaire d'une modale reste monté pendant sa fermeture).
   const notify = useEffectEvent(() => {
-    if (state.ok === null) return
+    if (state.ok === null || notifiedRef.current === state) return
+    notifiedRef.current = state
     if (state.ok) {
       if (saved) toast.success(saved)
       onSaved()

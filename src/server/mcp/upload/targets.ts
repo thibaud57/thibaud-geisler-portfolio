@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import {
   type Extension,
+  extensionOfMime,
   ICON_SOURCE_EXTENSIONS,
   labelOf,
   mimeOf,
@@ -35,8 +36,8 @@ export const IMAGE_UPLOAD_EXTENSIONS = [
 export const uploadTypeCodec = (accepted: z.ZodType<UploadContentType, UploadContentType>) =>
   z.codec(accepted, z.enum(UPLOAD_EXTENSIONS), {
     decode: (mime, payload) => {
-      const extension = UPLOAD_EXTENSIONS.find((candidate) => mimeOf(candidate) === mime)
-      if (extension === undefined) {
+      const extension = extensionOfMime(UPLOAD_EXTENSIONS, mime)
+      if (extension === null) {
         payload.issues.push({ code: "custom", input: mime, message: `No extension for ${mime}.` })
         return z.NEVER
       }

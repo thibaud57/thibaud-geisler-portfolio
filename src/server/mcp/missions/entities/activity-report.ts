@@ -206,6 +206,10 @@ export const activityReportEntity = defineEntity({
     const report = await findMissionReportForAdmin(activityReportIdSchema.parse(id), new Date())
     return report && { ...reportView(report), missionId: report.opportunityId }
   },
+  async labelOf(id) {
+    const report = await findMissionReportForAdmin(activityReportIdSchema.parse(id), new Date())
+    return report && { label: toMonthValue(report.month) }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const mission = await findMissionForAdmin(filters.missionId, new Date())

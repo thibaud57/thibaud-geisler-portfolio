@@ -7,6 +7,7 @@ import type { CrmJob } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
 import type { AssistantConversationId } from "@/lib/ids"
 
+import { DevRunThread, type OpenDevRun } from "./DevRunThread"
 import { JobThread } from "./JobThread"
 
 // Chargée au premier clic. Sa propre frontière `Suspense` (sans rendu serveur) évite que l'attente du module
@@ -29,6 +30,14 @@ interface JobThreadContextValue {
   close: () => void
 }
 
+interface DevRunThreadContextValue {
+  open: (run: OpenDevRun) => void
+  /** Remonte le fil ouvert sur ce run, sans effet s'il n'est pas affiché : une relance garde son identifiant. */
+  reopen: (runId: string) => void
+  /** Ferme le fil de ce run, sans effet s'il n'est pas affiché. */
+  close: (runId: string) => void
+}
+
 /** `started` : née dans la fenêtre, à son premier envoi ; `resumed` : rouverte depuis la liste des conversations. */
 type ConversationOrigin = "started" | "resumed"
 
@@ -46,21 +55,29 @@ interface AssistantContextValue {
   attach: (id: AssistantConversationId) => void
 }
 
-// Une seule fenêtre : elle montre le fil d'un job ou l'assistant, jamais les deux
 type Panel =
   | { readonly kind: "closed" }
   | { readonly kind: "job"; readonly thread: OpenJobThread }
+  // `opening` change la clé du fil : un flux qui a reçu `end` ne se rouvre pas, seul un remontage le relit
+  | { readonly kind: "dev"; readonly run: OpenDevRun; readonly opening: number }
   | { readonly kind: "assistant" }
 
 const CLOSED: Panel = { kind: "closed" }
 const ASSISTANT: Panel = { kind: "assistant" }
 
 const JobThreadContext = createContext<JobThreadContextValue | null>(null)
+const DevRunThreadContext = createContext<DevRunThreadContextValue | null>(null)
 const AssistantContext = createContext<AssistantContextValue | null>(null)
 
 export function useJobThread(): JobThreadContextValue {
   const context = useContext(JobThreadContext)
   if (!context) throw new Error("useJobThread must be used within an AgentPanelProvider.")
+  return context
+}
+
+export function useDevRunThread(): DevRunThreadContextValue {
+  const context = useContext(DevRunThreadContext)
+  if (!context) throw new Error("useDevRunThread must be used within an AgentPanelProvider.")
   return context
 }
 
@@ -70,13 +87,28 @@ export function useAssistant(): AssistantContextValue {
   return context
 }
 
-function AgentPanel({ panel, onClose }: { panel: Panel; onClose: () => void }) {
+interface AgentPanelProps {
+  panel: Panel
+  onRestart: (runId: string) => void
+  onClose: () => void
+}
+
+function AgentPanel({ panel, onRestart, onClose }: AgentPanelProps) {
   switch (panel.kind) {
     case "closed":
       return null
     case "job":
       // Un nouvel open remplace le fil ouvert : la clé le remonte sur son run
       return <JobThread key={panel.thread.runId} {...panel.thread} onClose={onClose} />
+    case "dev":
+      return (
+        <DevRunThread
+          key={`${panel.run.runId}:${panel.opening}`}
+          run={panel.run}
+          onRestart={onRestart}
+          onClose={onClose}
+        />
+      )
     case "assistant":
       return <AssistantPanel onClose={onClose} />
     default:
@@ -101,12 +133,37 @@ export function AgentPanelProvider({ children }: { children: ReactNode }) {
     [],
   )
 
+  const devRunThread = useMemo<DevRunThreadContextValue>(
+    () => ({
+      open: (run) => {
+        setPanel((current) => ({
+          kind: "dev",
+          run,
+          opening: current.kind === "dev" ? current.opening + 1 : 0,
+        }))
+      },
+      reopen: (runId) => {
+        setPanel((current) =>
+          current.kind === "dev" && current.run.runId === runId
+            ? { ...current, opening: current.opening + 1 }
+            : current,
+        )
+      },
+      close: (runId) => {
+        setPanel((current) =>
+          current.kind === "dev" && current.run.runId === runId ? CLOSED : current,
+        )
+      },
+    }),
+    [],
+  )
+
   const isOpen = panel.kind === "assistant"
   const assistant = useMemo<AssistantContextValue>(
     () => ({
       isOpen,
       conversation,
-      // Maquette `toggleAssistant` : depuis le fil d'un job, rend la fenêtre à l'assistant
+      // Depuis le fil d'un run, la bascule rend la fenêtre à l'assistant au lieu de la fermer
       toggle: () => {
         setPanel((current) => (current.kind === "assistant" ? CLOSED : ASSISTANT))
       },
@@ -126,10 +183,12 @@ export function AgentPanelProvider({ children }: { children: ReactNode }) {
 
   return (
     <JobThreadContext value={jobThread}>
-      <AssistantContext value={assistant}>
-        {children}
-        <AgentPanel panel={panel} onClose={jobThread.close} />
-      </AssistantContext>
+      <DevRunThreadContext value={devRunThread}>
+        <AssistantContext value={assistant}>
+          {children}
+          <AgentPanel panel={panel} onRestart={devRunThread.reopen} onClose={jobThread.close} />
+        </AssistantContext>
+      </DevRunThreadContext>
     </JobThreadContext>
   )
 }

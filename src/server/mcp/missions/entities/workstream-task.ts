@@ -107,6 +107,10 @@ export const workstreamTaskEntity = defineEntity({
     const task = await findWorkstreamItemForAdmin("workstream-task", id)
     return task && taskView(task)
   },
+  async labelOf(id) {
+    const task = await findWorkstreamItemForAdmin("workstream-task", id)
+    return task && { label: task.label }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const tasks = await findWorkstreamItemsForAdmin("workstream-task", filters.workstreamId)

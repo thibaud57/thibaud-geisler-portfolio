@@ -17,6 +17,12 @@ export const MAX_WORKED_DAYS = 31
 // Les jours se comptent par demi-journée.
 export const isHalfDay = (days: number) => Number.isInteger(days * 2)
 
+// Ni retour à la ligne ni autre caractère de contrôle.
+export const isSingleLine = (text: string) => !/\p{Cc}/u.test(text)
+
+// Un texte collé sur plusieurs lignes se ramène à une, avant d'être mesuré.
+export const toSingleLine = (text: string) => text.replace(/[\s\p{Cc}]+/gu, " ").trim()
+
 export const optionalTextField = z.string().trim().transform(emptyToNull)
 
 // Un rattachement facultatif : la sentinelle du sélecteur et le champ vide valent « aucun ».
@@ -27,10 +33,13 @@ export const optionalId = <TSchema extends z.ZodType<string, string>>(idSchema: 
     .transform((value) => nullifyNoneValue(value, NONE_VALUE))
     .pipe(idSchema.nullable())
 
-// Le formulaire envoie un retour à la ligne en CRLF, que `maxlength` compte pour un : ramené à LF avant de mesurer.
-export const notesField = z
-  .string()
-  .transform((value) => value.replaceAll("\r\n", "\n"))
+// Le formulaire envoie un retour à la ligne en CRLF.
+const lfTextSchema = z.string().transform((value) => value.replaceAll("\r\n", "\n"))
+
+export const optionalMultilineTextField = lfTextSchema.pipe(optionalTextField)
+
+// `maxlength` compte un retour à la ligne pour un : ramené à LF avant de mesurer.
+export const notesField = lfTextSchema
   .pipe(
     z
       .string()

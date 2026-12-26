@@ -681,7 +681,7 @@
             }
           },
           "409": {
-            "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas une question (not_a_question), ou question qui n'est plus en attente (not_waiting)",
+            "description": "Run qui n'attend pas de réponse ou dont l'attente n'est pas une question (not_a_question), question qui n'est plus en attente (not_waiting) ou pièce jointe indisponible (attachment_unavailable)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -797,7 +797,7 @@
       "post": {
         "tags": ["runs"],
         "summary": "Send",
-        "description": "Envoie un message du propriétaire à un run terminé.\n\nSur un run `done` dont la session peut reprendre (job, ticket, clôture, correction, session du créateur), le message crée une retouche : un nouveau run lié (`parent_run_id`) qui reprend la session, sur la même branche pour un run de dev, jusqu'à l'étape de fin de son type ; la même clé d'idempotence rend la même retouche. Sur un run de dev `failed` ou `interrupted`, il relance le même run avec ce message à la place du prompt de relance. L'audit, l'assistant et un job échoué ou interrompu ne reprennent jamais par message (409 `not_retouchable`).",
+        "description": "Envoie un message du propriétaire à un run terminé.\n\nSur un run `done` dont la session peut reprendre (job, ticket, clôture, correction, session du créateur), le message crée une retouche : un nouveau run lié (`parent_run_id`) qui reprend la session, sur la même branche pour un run de dev, jusqu'à l'étape de fin de son type ; la même clé d'idempotence avec le même message et les mêmes pièces rend la même retouche. Sur un run de dev `failed` ou `interrupted`, il relance le même run avec ce message à la place du prompt de relance. L'audit, l'assistant et un job échoué ou interrompu ne reprennent jamais par message (409 `not_retouchable`).",
         "operationId": "send_runs__run_id__messages_post",
         "security": [{ "HTTPBearer": [] }],
         "parameters": [
@@ -847,7 +847,7 @@
             }
           },
           "409": {
-            "description": "Run qui ne reçoit pas de message (`not_retouchable`), PR de la branche mergée ou fermée (`pull_request_closed`), dépôt non piloté (`repo_not_piloted`), branche occupée (`branch_busy`), carte occupée (`card_busy`) ou clé d'idempotence déjà prise par une autre demande (`idempotency_conflict`)",
+            "description": "Run qui ne reçoit pas de message (`not_retouchable`), PR de la branche mergée ou fermée (`pull_request_closed`), dépôt non piloté (`repo_not_piloted`), branche occupée (`branch_busy`), carte occupée (`card_busy`), clé d'idempotence déjà prise par une autre demande (`idempotency_conflict`) ou pièce jointe indisponible (`attachment_unavailable`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -1020,6 +1020,41 @@
         }
       }
     },
+    "/repos": {
+      "get": {
+        "tags": ["repos"],
+        "summary": "Read Repos",
+        "description": "Dépôts de la GitHub App, archivés compris, hors dépôts de configuration.",
+        "operationId": "read_repos_repos_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": { "$ref": "#/components/schemas/RepoOut" },
+                  "type": "array",
+                  "title": "Response Read Repos Repos Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          }
+        },
+        "security": [{ "HTTPBearer": [] }]
+      }
+    },
     "/repos/{owner}/{name}/features": {
       "get": {
         "tags": ["repos"],
@@ -1072,6 +1107,73 @@
           },
           "404": {
             "description": "Pas de `docs/BRAINSTORM.md` sur `develop` (`brainstorm_not_found`)",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "503": {
+            "description": "GitHub injoignable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/repos/{owner}/{name}/specs": {
+      "get": {
+        "tags": ["repos"],
+        "summary": "Read Repo Specs",
+        "description": "Specs de sub-project de `docs/superpowers/specs/` sur `develop`, lues à chaque appel, triées par feature puis numéro. Liste vide sans dossier.",
+        "operationId": "read_repo_specs_repos__owner___name__specs_get",
+        "security": [{ "HTTPBearer": [] }],
+        "parameters": [
+          {
+            "name": "owner",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9-]*$",
+              "title": "Owner"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^[A-Za-z0-9._-]+$", "title": "Name" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": { "$ref": "#/components/schemas/RepoSpecOut" },
+                  "title": "Response Read Repo Specs Repos  Owner   Name  Specs Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token de service absent ou faux",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
+            }
+          },
+          "409": {
+            "description": "Dépôt non piloté (`repo_not_piloted`)",
             "content": {
               "application/json": { "schema": { "$ref": "#/components/schemas/ErrorOut" } }
             }
@@ -1229,6 +1331,19 @@
         "required": ["company"],
         "title": "AddLeadJob"
       },
+      "AgentEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "agent", "title": "Kind" },
+          "agent_id": { "type": "string", "title": "Agent Id" },
+          "label": { "type": "string", "title": "Label" },
+          "phase": { "$ref": "#/components/schemas/ToolPhase" },
+          "is_error": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Is Error" },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "agent_id", "label", "phase", "is_error", "at"],
+        "title": "AgentEventOut"
+      },
       "AnswerEventOut": {
         "properties": {
           "kind": { "type": "string", "const": "answer", "title": "Kind" },
@@ -1236,6 +1351,12 @@
             "additionalProperties": { "$ref": "#/components/schemas/AnswerItemOut" },
             "type": "object",
             "title": "Answers"
+          },
+          "attachments": {
+            "items": { "$ref": "#/components/schemas/AttachmentRefOut" },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
           },
           "at": { "type": "string", "format": "date-time", "title": "At" }
         },
@@ -1250,6 +1371,13 @@
             "additionalProperties": { "$ref": "#/components/schemas/AnswerItemIn" },
             "type": "object",
             "title": "Answers"
+          },
+          "attachments": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Attachments",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -1354,10 +1482,23 @@
         "required": ["id", "kind", "size_bytes"],
         "title": "AttachmentOut"
       },
+      "AttachmentRefOut": {
+        "properties": {
+          "id": { "type": "string", "format": "uuid", "title": "Id" },
+          "name": { "type": "string", "title": "Name" },
+          "media_type": { "type": "string", "title": "Media Type" },
+          "size_bytes": { "type": "integer", "title": "Size Bytes" }
+        },
+        "type": "object",
+        "required": ["id", "name", "media_type", "size_bytes"],
+        "title": "AttachmentRefOut",
+        "description": "La référence d'une pièce citée, jamais son contenu."
+      },
       "AuditRun-Input": {
         "properties": {
           "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
           "repo": { "type": "string", "title": "Repo" },
+          "site": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Site" },
           "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
           "thinking": {
             "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
@@ -1372,6 +1513,7 @@
         "properties": {
           "type": { "type": "string", "const": "audit", "title": "Type", "default": "audit" },
           "repo": { "type": "string", "title": "Repo" },
+          "site": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Site" },
           "model": { "anyOf": [{ "$ref": "#/components/schemas/Model" }, { "type": "null" }] },
           "thinking": {
             "anyOf": [{ "$ref": "#/components/schemas/ThinkingLevel" }, { "type": "null" }]
@@ -1675,7 +1817,18 @@
         "type": "object",
         "required": ["entity", "id", "action"],
         "title": "EntityOut",
-        "description": "Entité écrite dans l'app par un job : type et identifiant, aucun libellé."
+        "description": "Entité écrite dans l'app par un run : type et identifiant, aucun libellé."
+      },
+      "EntityTargetOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "entity", "title": "Kind" },
+          "entity": { "type": "string", "title": "Entity" },
+          "id": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Id" }
+        },
+        "type": "object",
+        "required": ["kind", "entity", "id"],
+        "title": "EntityTargetOut",
+        "description": "`id` nul : l'appel ne nomme pas de fiche, ou sa création n'a pas encore abouti."
       },
       "ErrorCode": {
         "type": "string",
@@ -1812,7 +1965,17 @@
       },
       "FindingCategory": {
         "type": "string",
-        "enum": ["security", "dependency", "quality", "tests", "docs", "feature"],
+        "enum": [
+          "security",
+          "dependency",
+          "quality",
+          "tests",
+          "docs",
+          "feature",
+          "seo",
+          "performance",
+          "accessibility"
+        ],
         "title": "FindingCategory"
       },
       "FindingEventOut": {
@@ -1823,11 +1986,12 @@
           "title": { "type": "string", "title": "Title" },
           "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
           "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "page": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Page" },
           "kind": { "type": "string", "const": "finding", "title": "Kind" },
           "at": { "type": "string", "format": "date-time", "title": "At" }
         },
         "type": "object",
-        "required": ["id", "severity", "category", "title", "path", "line", "kind", "at"],
+        "required": ["id", "severity", "category", "title", "path", "line", "page", "kind", "at"],
         "title": "FindingEventOut"
       },
       "FindingOut": {
@@ -1838,11 +2002,22 @@
           "title": { "type": "string", "title": "Title" },
           "path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Path" },
           "line": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Line" },
+          "page": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Page" },
           "detail": { "type": "string", "title": "Detail" },
           "created_at": { "type": "string", "format": "date-time", "title": "Created At" }
         },
         "type": "object",
-        "required": ["id", "severity", "category", "title", "path", "line", "detail", "created_at"],
+        "required": [
+          "id",
+          "severity",
+          "category",
+          "title",
+          "path",
+          "line",
+          "page",
+          "detail",
+          "created_at"
+        ],
         "title": "FindingOut"
       },
       "FindingSeverity": {
@@ -1853,7 +2028,14 @@
       "FollowUpIn": {
         "properties": {
           "message": { "$ref": "#/components/schemas/FollowUpMessageIn" },
-          "idempotency_key": { "$ref": "#/components/schemas/IdempotencyKeyIn" }
+          "idempotency_key": { "$ref": "#/components/schemas/IdempotencyKeyIn" },
+          "attachments": {
+            "items": { "type": "string", "format": "uuid" },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Attachments",
+            "default": []
+          }
         },
         "additionalProperties": false,
         "type": "object",
@@ -2021,6 +2203,23 @@
           }
         }
       },
+      "MessageEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "message", "title": "Kind" },
+          "text": { "type": "string", "title": "Text" },
+          "attachments": {
+            "items": { "$ref": "#/components/schemas/AttachmentRefOut" },
+            "type": "array",
+            "title": "Attachments",
+            "default": []
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "text", "at"],
+        "title": "MessageEventOut",
+        "description": "Texte du propriétaire qui ouvre une suite ou une relance."
+      },
       "MessageIn": {
         "properties": {
           "attachments": {
@@ -2163,6 +2362,16 @@
         "description": "Alias de famille résolu par le CLI ; `[1m]`, `opusplan` et `best` restent dehors."
       },
       "NoNulText": { "type": "string", "pattern": "^[^\\x00]*$" },
+      "PathTargetOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "path", "title": "Kind" },
+          "path": { "type": "string", "title": "Path" }
+        },
+        "type": "object",
+        "required": ["kind", "path"],
+        "title": "PathTargetOut",
+        "description": "Chemin relatif au dossier de travail du run."
+      },
       "PrefillLegalEntityJob-Input": {
         "properties": {
           "type": {
@@ -2413,6 +2622,40 @@
         "title": "QuotaRefusedOut",
         "description": "Sans `window` ni `resets_at`, la garde est en mode conservateur."
       },
+      "RepoOut": {
+        "properties": {
+          "full_name": { "type": "string", "title": "Full Name" },
+          "archived": { "type": "boolean", "title": "Archived" }
+        },
+        "type": "object",
+        "required": ["full_name", "archived"],
+        "title": "RepoOut"
+      },
+      "RepoSpecOut": {
+        "properties": {
+          "feature_slug": { "type": "string", "title": "Feature Slug" },
+          "subproject": { "type": "string", "title": "Subproject" },
+          "slug": { "type": "string", "title": "Slug" },
+          "title": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Title" },
+          "status": {
+            "anyOf": [{ "$ref": "#/components/schemas/SpecStatus" }, { "type": "null" }]
+          },
+          "spec_path": { "type": "string", "title": "Spec Path" },
+          "plan_path": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Plan Path" }
+        },
+        "type": "object",
+        "required": [
+          "feature_slug",
+          "subproject",
+          "slug",
+          "title",
+          "status",
+          "spec_path",
+          "plan_path"
+        ],
+        "title": "RepoSpecOut",
+        "description": "`status` et `title` nuls quand le spec ne les dit pas ou ne se lit pas."
+      },
       "RunCreate": {
         "properties": {
           "request": { "$ref": "#/components/schemas/LaunchableRunRequestBody" },
@@ -2438,20 +2681,26 @@
           { "$ref": "#/components/schemas/FindingEventOut" },
           { "$ref": "#/components/schemas/ToolEventOut" },
           { "$ref": "#/components/schemas/EntityEventOut" },
-          { "$ref": "#/components/schemas/ImageEventOut" }
+          { "$ref": "#/components/schemas/ImageEventOut" },
+          { "$ref": "#/components/schemas/TodoEventOut" },
+          { "$ref": "#/components/schemas/AgentEventOut" },
+          { "$ref": "#/components/schemas/MessageEventOut" }
         ],
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
+            "agent": "#/components/schemas/AgentEventOut",
             "answer": "#/components/schemas/AnswerEventOut",
             "approval": "#/components/schemas/ApprovalEventOut",
             "decision": "#/components/schemas/DecisionEventOut",
             "entity": "#/components/schemas/EntityEventOut",
             "finding": "#/components/schemas/FindingEventOut",
             "image": "#/components/schemas/ImageEventOut",
+            "message": "#/components/schemas/MessageEventOut",
             "question": "#/components/schemas/QuestionEventOut",
             "status": "#/components/schemas/StatusEventOut",
             "text": "#/components/schemas/TextEventOut",
+            "todo": "#/components/schemas/TodoEventOut",
             "tool": "#/components/schemas/ToolEventOut"
           }
         }
@@ -2507,7 +2756,14 @@
             "title": "Produced Specs"
           },
           "created_at": { "type": "string", "format": "date-time", "title": "Created At" },
-          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" }
+          "updated_at": { "type": "string", "format": "date-time", "title": "Updated At" },
+          "todo": {
+            "anyOf": [
+              { "items": { "$ref": "#/components/schemas/TodoTaskOut" }, "type": "array" },
+              { "type": "null" }
+            ],
+            "title": "Todo"
+          }
         },
         "type": "object",
         "required": [
@@ -2655,6 +2911,11 @@
         "type": "object",
         "title": "SourceLeadsJob"
       },
+      "SpecStatus": {
+        "type": "string",
+        "enum": ["draft", "approved", "implemented", "archived"],
+        "title": "SpecStatus"
+      },
       "SpecsRun-Input": {
         "properties": {
           "type": { "type": "string", "const": "specs", "title": "Type", "default": "specs" },
@@ -2756,7 +3017,8 @@
         "properties": {
           "kind": { "type": "string", "const": "text", "title": "Kind" },
           "text": { "type": "string", "title": "Text" },
-          "at": { "type": "string", "format": "date-time", "title": "At" }
+          "at": { "type": "string", "format": "date-time", "title": "At" },
+          "starts_message": { "type": "boolean", "title": "Starts Message", "default": false }
         },
         "type": "object",
         "required": ["kind", "text", "at"],
@@ -2768,21 +3030,86 @@
         "title": "ThinkingLevel",
         "description": "Niveaux d'effort d'ai-kit ; `minimal` est écarté, ai-kit le ramène à `low`."
       },
+      "TodoEventOut": {
+        "properties": {
+          "kind": { "type": "string", "const": "todo", "title": "Kind" },
+          "tasks": {
+            "items": { "$ref": "#/components/schemas/TodoTaskOut" },
+            "type": "array",
+            "title": "Tasks"
+          },
+          "at": { "type": "string", "format": "date-time", "title": "At" }
+        },
+        "type": "object",
+        "required": ["kind", "tasks", "at"],
+        "title": "TodoEventOut",
+        "description": "La liste entière : elle remplace la précédente. Vide : session neuve, liste effacée."
+      },
+      "TodoStatus": {
+        "type": "string",
+        "enum": ["pending", "in_progress", "completed"],
+        "title": "TodoStatus"
+      },
+      "TodoTaskOut": {
+        "properties": {
+          "label": { "type": "string", "title": "Label" },
+          "status": { "$ref": "#/components/schemas/TodoStatus" },
+          "started_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": ["label", "status", "started_at", "finished_at"],
+        "title": "TodoTaskOut"
+      },
       "ToolEventOut": {
         "properties": {
           "tool_call_id": { "type": "string", "title": "Tool Call Id" },
           "name": { "type": "string", "title": "Name" },
           "phase": { "$ref": "#/components/schemas/ToolPhase" },
           "is_error": { "anyOf": [{ "type": "boolean" }, { "type": "null" }], "title": "Is Error" },
+          "target": {
+            "anyOf": [{ "$ref": "#/components/schemas/ToolTargetOut" }, { "type": "null" }]
+          },
+          "label": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Label" },
+          "agent_id": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Agent Id" },
           "kind": { "type": "string", "const": "tool", "title": "Kind" },
           "at": { "type": "string", "format": "date-time", "title": "At" }
         },
         "type": "object",
-        "required": ["tool_call_id", "name", "phase", "is_error", "kind", "at"],
+        "required": [
+          "tool_call_id",
+          "name",
+          "phase",
+          "is_error",
+          "target",
+          "label",
+          "agent_id",
+          "kind",
+          "at"
+        ],
         "title": "ToolEventOut",
-        "description": "Ni arguments ni résultat : ils portent des données de leads."
+        "description": "Ni arguments ni résultat (données de leads), hors cible et libellé de l'appel."
       },
       "ToolPhase": { "type": "string", "enum": ["started", "finished"], "title": "ToolPhase" },
+      "ToolTargetOut": {
+        "oneOf": [
+          { "$ref": "#/components/schemas/EntityTargetOut" },
+          { "$ref": "#/components/schemas/PathTargetOut" }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "entity": "#/components/schemas/EntityTargetOut",
+            "path": "#/components/schemas/PathTargetOut"
+          }
+        }
+      },
       "TranscriptionOut": {
         "properties": { "text": { "type": "string", "title": "Text" } },
         "type": "object",

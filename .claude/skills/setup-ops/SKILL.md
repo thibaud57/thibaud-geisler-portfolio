@@ -16,6 +16,8 @@ Liste complète : `just --list`.
 - **`just install`** : dépendances seules, après un pull qui change `package.json` ou le lockfile
 - **`just setup`** : dépendances puis base prête, idempotent ; au premier clone, à la place de `install`. Les données de dev fictives se posent ensuite par `db-seed` (côté infra)
 
+Sous `CHECKOUT_ISOLATION=true` (worker d'agent-os, sans Docker), `setup` crée la base propre au worktree et `check` la sonde à la place des contrôles Docker.
+
 ## Workflow
 
 1. Lancer `just check` (action par défaut), sauf si l'utilisateur demande explicitement `install` ou `setup`

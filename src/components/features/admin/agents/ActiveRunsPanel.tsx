@@ -1,23 +1,42 @@
 "use client"
 
 import { RotateCcw } from "lucide-react"
+import { useRouter } from "next/navigation"
 
+import { useDevRunThread } from "@/components/features/admin/agents/AgentPanelProvider"
+import type { OpenDevRun } from "@/components/features/admin/agents/DevRunThread"
 import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { useOpenJobThread } from "@/components/features/admin/agents/use-job-row-actions"
 import { useLaunchJob } from "@/components/features/admin/agents/use-launch-job"
+import { auditThreadOf } from "@/components/features/admin/dev/audits/audit-thread"
+import { useRelaunchAudit } from "@/components/features/admin/dev/audits/use-relaunch-audit"
+import { devCardThreadOf } from "@/components/features/admin/dev/cards/dev-card-thread"
+import { useRetryDevCardRun } from "@/components/features/admin/dev/cards/use-retry-dev-card-run"
+import { useRetrySpecSession } from "@/components/features/admin/dev/specs/use-retry-spec-session"
 import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { Button } from "@/components/ui/button"
+import { devSpecSessionPath } from "@/lib/admin/routes"
 import {
   panelRuns,
   relaunchOf,
+  type ActiveAuditRun,
+  type ActiveCardRun,
+  type ActiveDevRun,
   type ActiveJobRun,
+  type ActiveRun,
   type Relaunch,
 } from "@/lib/agent-jobs/active-runs"
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { JOB_LABELS } from "@/lib/agent-jobs/jobs"
+import { JOB_LABELS, joinParts } from "@/lib/agent-jobs/jobs"
 import { assertNever } from "@/lib/assert-never"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
+import { AUDIT_RUN_LABEL, auditNameOf } from "@/lib/dev/audits"
+import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
+import { devCardRef } from "@/lib/dev/dev-cards"
+import { SPEC_SESSION_TYPE_LABELS } from "@/lib/dev/spec-sessions"
+import { LABEL_CLASS } from "@/lib/typography"
+import { cn } from "@/lib/utils"
 import {
   launchCompanyJob,
   launchLeadJob,
@@ -46,15 +65,36 @@ function launcherOf(relaunch: Relaunch): Launch {
 
 const targetLabelOf = (run: ActiveJobRun): string | null => run.targetLabel
 
+function rowTextsOf(run: ActiveRun): { label: string; detail: string | null } {
+  if (run.kind === "job") return { label: JOB_LABELS[run.job], detail: run.targetLabel }
+  if (run.type === "AUDIT") {
+    const { kind, projectName } = run.audit
+    return { label: AUDIT_RUN_LABEL, detail: auditNameOf(kind, projectName) }
+  }
+  if (run.type === "SPEC_SESSION") {
+    const { type, title, projectName } = run.session
+    return { label: SPEC_SESSION_TYPE_LABELS[type], detail: joinParts(title, projectName) }
+  }
+  return {
+    label: DEV_RUN_TYPE_LABELS[run.type],
+    detail: joinParts(devCardRef(run.card.number), run.card.projectName),
+  }
+}
+
+const devThreadOf = (run: ActiveCardRun | ActiveAuditRun): OpenDevRun =>
+  run.type === "AUDIT" ? auditThreadOf(run) : devCardThreadOf(run)
+
 function RunRow({
   run,
   onOpen,
   onRelaunch,
 }: {
-  run: ActiveJobRun
-  onOpen: (run: ActiveJobRun) => void
-  onRelaunch?: (run: ActiveJobRun) => void
+  run: ActiveRun
+  onOpen: (run: ActiveRun) => void
+  onRelaunch?: (run: ActiveRun) => void
 }) {
+  const { label, detail } = rowTextsOf(run)
+
   return (
     <li className="flex items-center gap-1">
       <button
@@ -64,13 +104,11 @@ function RunRow({
         }}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg p-2 text-left hover:bg-muted"
       >
-        <RunGlyph run={run} size="md" decorative />
+        <RunGlyph run={{ label, status: run.status }} size="md" decorative />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-sm font-medium">{JOB_LABELS[run.job]}</span>
-          {run.targetLabel ? (
-            <TruncateTooltip className="text-xs text-muted-foreground">
-              {run.targetLabel}
-            </TruncateTooltip>
+          <span className="text-sm font-medium">{label}</span>
+          {detail ? (
+            <TruncateTooltip className="text-xs text-muted-foreground">{detail}</TruncateTooltip>
           ) : null}
         </span>
         <span className="shrink-0 text-xs text-muted-foreground">
@@ -99,20 +137,38 @@ export function ActiveRunsPanel({
   launchKeys,
   onClose,
 }: {
-  runs: readonly ActiveJobRun[]
+  runs: readonly ActiveRun[]
   launchKeys: IdempotencyKeys
   onClose: () => void
 }) {
+  const router = useRouter()
   const openJobThread = useOpenJobThread(targetLabelOf)
+  const { open: openDevRunThread } = useDevRunThread()
   const launchJob = useLaunchJob(launchKeys)
+  const retryDevRun = useRetryDevCardRun()
+  const relaunchAudit = useRelaunchAudit(launchKeys)
+  const retrySession = useRetrySpecSession()
   const { active, failed } = panelRuns(runs)
 
-  const openThread = (run: ActiveJobRun) => {
+  const openRun = (run: ActiveRun) => {
     onClose()
-    openJobThread(run, run)
+    if (run.kind === "job") openJobThread(run, run)
+    else if (run.type === "SPEC_SESSION") router.push(devSpecSessionPath(run.session.id))
+    else openDevRunThread(devThreadOf(run))
   }
 
-  const relaunch = (run: ActiveJobRun) => {
+  const relaunchDevRun = (run: ActiveDevRun) => {
+    if (run.type === "AUDIT") return relaunchAudit(run)
+    if (run.type === "SPEC_SESSION") return retrySession(run.session)
+    return retryDevRun(run.card)
+  }
+
+  const relaunch = (run: ActiveRun) => {
+    if (run.kind === "dev") {
+      onClose()
+      void relaunchDevRun(run)
+      return
+    }
     const target = relaunchOf(run)
     if (target === null) return
     onClose()
@@ -130,8 +186,8 @@ export function ActiveRunsPanel({
 
   return (
     <div className="flex flex-col gap-2">
-      <RunSection title="En cours" runs={active} onOpen={openThread} />
-      <RunSection title="Échecs" runs={failed} onOpen={openThread} onRelaunch={relaunch} />
+      <RunSection title="En cours" runs={active} onOpen={openRun} />
+      <RunSection title="Échecs" runs={failed} onOpen={openRun} onRelaunch={relaunch} />
     </div>
   )
 }
@@ -143,14 +199,14 @@ function RunSection({
   onRelaunch,
 }: {
   title: string
-  runs: readonly ActiveJobRun[]
-  onOpen: (run: ActiveJobRun) => void
-  onRelaunch?: (run: ActiveJobRun) => void
+  runs: readonly ActiveRun[]
+  onOpen: (run: ActiveRun) => void
+  onRelaunch?: (run: ActiveRun) => void
 }) {
   if (runs.length === 0) return null
   return (
     <section className="flex flex-col gap-0.5">
-      <h3 className="px-2 pt-1 text-xs font-medium text-muted-foreground">
+      <h3 className={cn(LABEL_CLASS, "px-2 pt-1 text-xs")}>
         {title} · {runs.length}
       </h3>
       <ul className="flex flex-col">

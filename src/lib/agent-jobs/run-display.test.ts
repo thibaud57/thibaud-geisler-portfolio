@@ -1,7 +1,8 @@
 import type { RunStatus } from "@/generated/agent-os"
+import { zFailureReason } from "@/generated/agent-os/zod.gen"
 import { formatShortDateTime } from "@/lib/date-time"
 
-import { failureText, RUN_STATUS_LABELS } from "./run-display"
+import { failureText, RUN_STATUS_LABELS, standaloneFailureText } from "./run-display"
 
 describe("RUN_STATUS_LABELS", () => {
   it.each<[RunStatus, string]>([
@@ -19,18 +20,23 @@ describe("RUN_STATUS_LABELS", () => {
 })
 
 describe("failureText", () => {
-  it("gives the reset time of an exhausted quota", () => {
-    const text = failureText("quota_exhausted", new Date("2026-11-27T13:30:00Z"))
+  const resetsAt = new Date("2026-11-27T13:30:00Z")
 
-    expect(text).toBe(
-      `quota atteint, reprise possible le ${formatShortDateTime(new Date("2026-11-27T13:30:00Z"))}`,
-    )
-  })
+  it.each([
+    {
+      said: "gives the reset time of an exhausted quota",
+      reset: resetsAt,
+      expected: `quota atteint, reprise possible le ${formatShortDateTime(resetsAt)}`,
+    },
+    {
+      said: "states an exhausted quota without a reset time",
+      reset: null,
+      expected: "quota atteint",
+    },
+  ])("$said", ({ reset, expected }) => {
+    const text = failureText("quota_exhausted", reset)
 
-  it("states an exhausted quota without a reset time", () => {
-    const text = failureText("quota_exhausted", null)
-
-    expect(text).toBe("quota atteint")
+    expect(text).toBe(expected)
   })
 
   it.each([
@@ -44,6 +50,14 @@ describe("failureText", () => {
     expect(text).toBe(expected)
   })
 
+  it("names every failure reason of the contract", () => {
+    const unnamed = zFailureReason.options.filter(
+      (reason) => failureText(reason, null) === "erreur de la session",
+    )
+
+    expect(unnamed).toEqual([])
+  })
+
   it.each([
     ["an unknown reason", "new_reason"],
     ["no reason", null],
@@ -51,5 +65,16 @@ describe("failureText", () => {
     const text = failureText(reason, null)
 
     expect(text).toBe("erreur de la session")
+  })
+})
+
+describe("standaloneFailureText", () => {
+  it.each([
+    ["scanner_failed", "Scanner d'audit en échec"],
+    [null, "Erreur de la session"],
+  ])("opens the reason %s with a capital when it stands alone", (reason, expected) => {
+    const text = standaloneFailureText(reason, null)
+
+    expect(text).toBe(expected)
   })
 })

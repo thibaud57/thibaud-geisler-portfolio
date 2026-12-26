@@ -92,6 +92,11 @@ export const workstreamNoteEntity = defineEntity({
     const note = await findWorkstreamItemForAdmin("workstream-note", id)
     return note && noteView(note)
   },
+  // Son seul libellé est son texte : la fiche reste sans nom
+  async labelOf(id) {
+    const note = await findWorkstreamItemForAdmin("workstream-note", id)
+    return note && { label: null }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const notes = await findWorkstreamItemsForAdmin("workstream-note", filters.workstreamId)

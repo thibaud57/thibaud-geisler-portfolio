@@ -7,7 +7,8 @@ import { toast } from "sonner"
 import { AssetPreview } from "@/components/features/admin/assets/AssetPreview"
 import { DeleteAssetDialog } from "@/components/features/admin/assets/DeleteAssetDialog"
 import { BadgeList } from "@/components/features/admin/display/BadgeList"
-import { EmptyState } from "@/components/features/admin/table/EmptyState"
+import { EmptyState, filteredEmptyContent } from "@/components/features/admin/table/EmptyState"
+import { ExternalRowLink } from "@/components/features/admin/table/ExternalRowLink"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
 import { ListToolbar } from "@/components/features/admin/table/ListToolbar"
 import { PaginationFooter } from "@/components/features/admin/table/PaginationFooter"
@@ -139,12 +140,7 @@ export function AssetsBrowser({ assets, initialSearch = "" }: Props) {
       />
 
       {filteredAssets.length === 0 ? (
-        <EmptyState
-          icon={Images}
-          title="Aucun résultat ne correspond à ces filtres"
-          description="Essayez une autre recherche ou modifiez les filtres actifs."
-          onReset={resetSearchAndFacets}
-        />
+        <EmptyState {...filteredEmptyContent(Images)} onReset={resetSearchAndFacets} />
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
@@ -190,11 +186,11 @@ function AssetTile({ asset, onCopyPath }: { asset: AssetTileData; onCopyPath: ()
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-muted-foreground">{formatSize(asset.size)}</span>
           <span className="inline-flex gap-0">
-            <RowActionButton asChild aria-label={`Ouvrir ${name}`}>
-              <a href={buildAssetUrl(key)} target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="size-4" />
-              </a>
-            </RowActionButton>
+            <ExternalRowLink
+              href={buildAssetUrl(key)}
+              label={`Ouvrir ${name}`}
+              icon={ExternalLink}
+            />
             <RowActionButton aria-label={`Copier le chemin de ${name}`} onClick={onCopyPath}>
               <Copy className="size-4" />
             </RowActionButton>

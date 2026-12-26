@@ -3,10 +3,8 @@
 import { useId, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 
-import {
-  CompanyHeading,
-  HeaderSubtitle,
-} from "@/components/features/admin/display/CompanyPageHeader"
+import { CompanyHeading } from "@/components/features/admin/display/CompanyPageHeader"
+import { HeaderSubtitle } from "@/components/features/admin/display/RecordPageHeader"
 import { EngagementNotesCard } from "@/components/features/admin/engagements/EngagementNotesCard"
 import { DetailsCard } from "@/components/features/admin/form/DetailsCard"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"

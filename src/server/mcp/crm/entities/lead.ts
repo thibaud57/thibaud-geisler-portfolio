@@ -211,6 +211,10 @@ export const leadEntity = defineEntity({
       })),
     }
   },
+  async labelOf(id) {
+    const head = await findLeadPerson(personIdSchema.parse(id))
+    return head && { label: personRef(head).name }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const retentionOverIds = filters?.retentionOver

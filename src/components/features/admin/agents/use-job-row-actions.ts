@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
-import { OctagonX } from "lucide-react"
+import { Ban, OctagonX, RotateCcw } from "lucide-react"
 
 import type { FooterAction } from "@/components/features/admin/display/ActionFooter"
 import type { CrmJob } from "@/generated/prisma/client"
@@ -105,18 +105,34 @@ export function useJobRowActions<Row extends { id: string }>({
   return { launchJob, detailRun, stopTarget, handleStopClose }
 }
 
+export const stopRunAction = (onClick: () => void) =>
+  ({
+    key: "stop",
+    label: "Arrêter le run",
+    icon: OctagonX,
+    variant: "destructive",
+    onClick,
+  }) satisfies FooterAction
+
+/** L'abandon d'un run de dev en échec ou arrêté. */
+export const abandonRunAction = (onClick: () => void) =>
+  ({
+    key: "abandon",
+    label: "Abandonner",
+    icon: Ban,
+    variant: "destructive",
+    onClick,
+  }) satisfies FooterAction
+
+export const retryRunAction = (onClick: () => void) =>
+  ({ key: "retry", label: "Relancer", icon: RotateCcw, onClick }) satisfies FooterAction
+
 /** Action du pied de la vue détail : un run actif ne se relance pas, la fiche propose de l'arrêter, sinon de lancer. */
 export function runDetailAction(
   { lastRun, onStop }: { lastRun: LastRun | null; onStop: () => void },
   launch: Pick<FooterAction, "key" | "label" | "icon" | "onClick">,
 ): FooterAction {
   return lastRun !== null && isActiveRunStatus(lastRun.status)
-    ? {
-        key: "stop",
-        label: "Arrêter le run",
-        icon: OctagonX,
-        variant: "destructive",
-        onClick: onStop,
-      }
+    ? stopRunAction(onStop)
     : { ...launch, variant: "outline" }
 }

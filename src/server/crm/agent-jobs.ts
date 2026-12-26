@@ -2,14 +2,14 @@ import "server-only"
 
 import type { RunCreate, RunStatus } from "@/generated/agent-os/types.gen"
 import type { CrmJob, Prisma } from "@/generated/prisma/client"
-import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
 import type { CompanyId, OpportunityId, PersonId, SourcingCandidateId } from "@/lib/ids"
 import type { CompanyJob } from "@/lib/schemas/agent-job"
 import { prisma } from "@/lib/prisma"
-import { AGENT_OS_TIMEOUT_MS, createRun, getRun } from "@/server/agent-os/client"
+import { createRun, getRun } from "@/server/agent-os/client"
+import { withLaunchLock } from "@/server/agent-os/launch-lock"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
-import { getRunIfKept } from "@/server/agent-os/read-run"
+import { getRunIfKept, isRunStillActive } from "@/server/agent-os/read-run"
 import { findMissionJobFacts } from "@/server/missions/mission-jobs"
 import { fail, ok, type DomainResult } from "@/server/result"
 
@@ -17,7 +17,6 @@ import { findCompanyJobFacts } from "./companies"
 import {
   latestRunIdOf,
   latestRunOfTarget,
-  lockLaunches,
   recordJobRun,
   type JobRunRef,
   type JobRunTarget,
@@ -198,9 +197,9 @@ const previousRunOf = async (
 async function activeRunOf(previous: JobRunRef | null): Promise<AgentOsResult<JobRunRef | null>> {
   if (previous === null) return ok(null)
 
-  const state = await getRunIfKept(previous.runId)
-  if (!state.ok) return state
-  return ok(state.value !== null && isActiveRunStatus(state.value.status) ? previous : null)
+  const active = await isRunStillActive(previous.runId)
+  if (!active.ok) return active
+  return ok(active.value ? previous : null)
 }
 
 export interface FollowUpOrigin {
@@ -260,11 +259,6 @@ async function createAndRecord(
   return ok({ runId: run.id, targetKind: target.kind })
 }
 
-// La transaction tient le verrou pendant la lecture du dernier run puis la création du run, deux appels qui
-// peuvent chacun durer `AGENT_OS_TIMEOUT_MS`. Un lancement concurrent attend la fin du premier avant de
-// commencer les siens : le délai couvre les deux séquences, sinon il expirerait en attendant le verrou.
-const LAUNCH_TRANSACTION_TIMEOUT_MS = 4 * AGENT_OS_TIMEOUT_MS + 5_000
-
 /** Lance un job : un seul run actif par fiche, par mission ou par job de page, même sous deux lancements simultanés. */
 export function launchJob(
   launch: JobLaunch,
@@ -274,21 +268,16 @@ export function launchJob(
   const { lockScope } = plan
   if (lockScope === null) return createAndRecord(plan, idempotencyKey, prisma)
 
-  return prisma.$transaction(
-    async (tx): Promise<DomainResult<LaunchedJob, LaunchError>> => {
-      await lockLaunches(tx, lockScope)
+  return withLaunchLock(lockScope, async (tx): Promise<DomainResult<LaunchedJob, LaunchError>> => {
+    const refusal = await refusalOf(launch, tx)
+    if (refusal !== null) return fail(refusal)
 
-      const refusal = await refusalOf(launch, tx)
-      if (refusal !== null) return fail(refusal)
+    const active = await activeRunOf(await previousRunOf(plan, tx))
+    if (!active.ok) return fail({ code: "agent_os", error: active.error })
+    if (active.value !== null) return fail({ code: "run_active", job: active.value.job })
 
-      const active = await activeRunOf(await previousRunOf(plan, tx))
-      if (!active.ok) return fail({ code: "agent_os", error: active.error })
-      if (active.value !== null) return fail({ code: "run_active", job: active.value.job })
-
-      return createAndRecord(plan, idempotencyKey, tx)
-    },
-    { timeout: LAUNCH_TRANSACTION_TIMEOUT_MS },
-  )
+    return createAndRecord(plan, idempotencyKey, tx)
+  })
 }
 
 const olderRunIds = async (parentId: string | null): Promise<AgentOsResult<readonly string[]>> => {

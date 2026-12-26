@@ -186,6 +186,10 @@ export const weeklyReviewEntity = defineEntity({
     const review = await findWeeklyReviewById(id)
     return review && withDays(review, REVIEW_DAYS)
   },
+  async labelOf(id) {
+    const review = await findWeeklyReviewById(id)
+    return review && { label: weekLabel(review.closingFriday) }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const { rows, total } = await findWeeklyReviewsPage({

@@ -2,7 +2,7 @@
 // taux du 1er janvier suivant ; le dernier mois ajustable sans ajustement en place est ajusté puis rendu à la projection, et
 // une autre année se lit sans ajustement ni scénario. Les montants attendus se calculent depuis les valeurs saisies.
 
-import { cleanupStage, closeAdmin, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sampleErrors, sql } from "./_common.mjs"
+import { checkedSignOut, cleanupStage, consoleStep, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql } from "./_common.mjs"
 
 const prefix = runPrefix()
 const scenario = `${prefix} scénario`
@@ -262,9 +262,7 @@ await play(
       await title(year).waitFor()
       report.check((await scenariosTitle().count()) === 1, "le retour à l'année du jour rend les scénarios")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -276,7 +274,6 @@ await play(
       sql(`delete ${ofPassAdjustment}`)
       report.check(count(ofPassAdjustment) === 0, "aucun ajustement du passage ne reste en base")
     })
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

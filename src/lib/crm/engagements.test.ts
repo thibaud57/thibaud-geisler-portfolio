@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 
-import { ENGAGEMENT_DETAILS_TEMPLATE } from "@/lib/crm/details-templates"
 import {
   compareEngagements,
   engagementPeriod,
@@ -9,7 +8,6 @@ import {
   engagementSubject,
   formatEngagementPeriod,
   isEngagementOngoing,
-  journalState,
   type EngagementPeriod,
 } from "@/lib/crm/engagements"
 
@@ -27,15 +25,32 @@ const freelance = {
 const cdi = { ...freelance, contract: "CDI" } as const
 
 describe("engagementPeriod", () => {
-  it("spans a freelance mission from its first phase start to its last phase end", () => {
-    const phases = [
-      { startDate: day("2027-04-01"), endDate: day("2027-06-30") },
-      { startDate: day("2027-01-04"), endDate: day("2027-03-31") },
-    ]
+  it.each([
+    {
+      said: "spans a freelance mission from its first phase start to its last phase end",
+      engagement: {
+        ...freelance,
+        phases: [
+          { startDate: day("2027-04-01"), endDate: day("2027-06-30") },
+          { startDate: day("2027-01-04"), endDate: day("2027-03-31") },
+        ],
+      },
+      expected: { start: day("2027-01-04"), end: day("2027-06-30") },
+    },
+    {
+      said: "spans a CDI from startMonth to the last day of endMonth",
+      engagement: { ...cdi, startMonth: day("2020-02-01"), endMonth: day("2024-02-01") },
+      expected: { start: day("2020-02-01"), end: day("2024-02-29") },
+    },
+    {
+      said: "ignores endMonth on a freelance contract",
+      engagement: { ...freelance, startMonth: day("2027-01-01"), endMonth: day("2027-02-01") },
+      expected: { start: day("2027-01-01"), end: null },
+    },
+  ])("$said", ({ engagement, expected }) => {
+    const period = engagementPeriod(engagement)
 
-    const period = engagementPeriod({ ...freelance, phases })
-
-    expect(period).toEqual({ start: day("2027-01-04"), end: day("2027-06-30") })
+    expect(period).toEqual(expected)
   })
 
   it("follows startMonth and durationMonths for a freelance mission without phase", () => {
@@ -48,26 +63,6 @@ describe("engagementPeriod", () => {
 
     expect(bounded).toEqual({ start: day("2027-01-01"), end: day("2027-03-31") })
     expect(unbounded).toEqual({ start: day("2027-01-01"), end: null })
-  })
-
-  it("spans a CDI from startMonth to the last day of endMonth", () => {
-    const period = engagementPeriod({
-      ...cdi,
-      startMonth: day("2020-02-01"),
-      endMonth: day("2024-02-01"),
-    })
-
-    expect(period).toEqual({ start: day("2020-02-01"), end: day("2024-02-29") })
-  })
-
-  it("ignores endMonth on a freelance contract", () => {
-    const period = engagementPeriod({
-      ...freelance,
-      startMonth: day("2027-01-01"),
-      endMonth: day("2027-02-01"),
-    })
-
-    expect(period).toEqual({ start: day("2027-01-01"), end: null })
   })
 })
 
@@ -103,38 +98,20 @@ describe("compareEngagements", () => {
   })
 })
 
-describe("journalState", () => {
-  const withRessenti = (text: string) =>
-    ENGAGEMENT_DETAILS_TEMPLATE.replace("# 💬 Ressenti\n", `# 💬 Ressenti\n\n${text}\n`)
-
-  it.each([
-    ["null", null],
-    ["empty", ""],
-    ["template only", ENGAGEMENT_DETAILS_TEMPLATE],
-    ["emptied sections", "# 👥 Rôle et équipe\n\n  \n\n# 💬 Ressenti\n\n"],
-    ["blank text before the first heading", "  \n\n# 💬 Ressenti\n"],
-  ])("marks a journal to write when %s", (_label, details) => {
-    const state = journalState(details)
-
-    expect(state).toBe("to_write")
-  })
-
-  it.each([
-    ["a section has text", withRessenti("Équipe soudée.")],
-    ["text precedes the first heading", `Intro libre\n\n${ENGAGEMENT_DETAILS_TEMPLATE}`],
-    ["the bilan has no heading", "Un bilan sans titre."],
-  ])("marks a journal written as soon as %s", (_label, details) => {
-    const state = journalState(details)
-
-    expect(state).toBe("written")
-  })
-})
-
 describe("formatEngagementPeriod", () => {
-  it("writes a bounded period as short months", () => {
-    const period = { start: day("2022-04-01"), end: day("2025-10-31") }
-
-    expect(formatEngagementPeriod(period, false)).toBe("avr. 2022 → oct. 2025")
+  it.each([
+    {
+      said: "writes a bounded period as short months",
+      period: { start: day("2022-04-01"), end: day("2025-10-31") },
+      expected: "avr. 2022 → oct. 2025",
+    },
+    {
+      said: "says the period is unknown without a start",
+      period: { start: null, end: null },
+      expected: "Non renseignée",
+    },
+  ])("$said", ({ period, expected }) => {
+    expect(formatEngagementPeriod(period, false)).toBe(expected)
   })
 
   it("marks an open period as ongoing only while it runs", () => {
@@ -142,10 +119,6 @@ describe("formatEngagementPeriod", () => {
 
     expect(formatEngagementPeriod(period, true)).toBe("avr. 2022 → en cours")
     expect(formatEngagementPeriod(period, false)).toBe("avr. 2022")
-  })
-
-  it("says the period is unknown without a start", () => {
-    expect(formatEngagementPeriod({ start: null, end: null }, false)).toBe("Non renseignée")
   })
 })
 
@@ -192,13 +165,10 @@ describe("engagementRoleLines", () => {
       { role: "Développeur", exitRole: " développeur " },
       { primary: "Développeur", secondary: null },
     ],
+    ["has no line when neither role is known", { role: null, exitRole: null }, null],
   ])("%s", (_label, { role, exitRole }, expected) => {
     const lines = engagementRoleLines({ role, journalFields: { exitRole } })
 
     expect(lines).toEqual(expected)
-  })
-
-  it("has no line when neither role is known", () => {
-    expect(engagementRoleLines({ role: null, journalFields: { exitRole: null } })).toBeNull()
   })
 })

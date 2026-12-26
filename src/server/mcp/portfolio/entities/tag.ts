@@ -216,6 +216,10 @@ export const tagEntity = defineEntity({
       projects: projects.map(({ project }) => project),
     }
   },
+  async labelOf(id) {
+    const tag = await findTagName(id)
+    return tag && { label: tag.nameFr }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const tags = await findTagsForTool({ kind: filters?.kind })

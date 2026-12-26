@@ -4,21 +4,16 @@ import { startTransition, useState } from "react"
 import { Send } from "lucide-react"
 import { toast } from "sonner"
 
+import { BoardPeriodSelect } from "@/components/features/admin/board/BoardPeriodSelect"
 import { StatusBoard } from "@/components/features/admin/board/StatusBoard"
+import { useBoardPeriod } from "@/components/features/admin/board/use-board-period"
 import { EmptyState } from "@/components/features/admin/table/EmptyState"
-import { PeriodSelect } from "@/components/features/admin/table/PeriodSelect"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
 import { channelBadge } from "@/components/features/admin/prospecting-actions/action-detail"
 import { useProspectingActionDetail } from "@/components/features/admin/prospecting-actions/use-prospecting-action-detail"
 import type { ActionStatus } from "@/generated/prisma/client"
-import {
-  BOARD_PERIOD_LABELS,
-  BOARD_PERIOD_VALUES,
-  BOARD_STATUSES,
-  actionsInPeriod,
-  boardColumns,
-  type BoardPeriod,
-} from "@/lib/crm/action-board"
+import type { BoardPeriod } from "@/lib/admin/board-period"
+import { BOARD_STATUSES, actionsInPeriod, boardColumns } from "@/lib/crm/action-board"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { personDisplayName } from "@/lib/crm/persons"
 import {
@@ -66,11 +61,9 @@ interface Props {
 }
 
 export function ActionsBoard({ actions, personOptions }: Props) {
-  // Instant figé au montage : le filtre Période reste stable pendant la consultation.
-  const [now] = useState(() => Date.now())
-  const [period, setPeriod] = useState<BoardPeriod>("7")
+  const { now, period, setPeriod } = useBoardPeriod("7")
   const columnsFor = (rows: readonly AdminProspectingAction[], shown: BoardPeriod): BoardValue =>
-    boardColumns(actionsInPeriod(rows, shown, now))
+    boardColumns(actionsInPeriod(rows, shown, now.getTime()))
   const [syncedActions, setSyncedActions] = useState<readonly AdminProspectingAction[] | null>(
     actions,
   )
@@ -112,12 +105,7 @@ export function ActionsBoard({ actions, personOptions }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
-      <PeriodSelect
-        value={period}
-        onChange={handlePeriodChange}
-        values={BOARD_PERIOD_VALUES}
-        labels={BOARD_PERIOD_LABELS}
-      />
+      <BoardPeriodSelect value={period} onChange={handlePeriodChange} />
 
       <StatusBoard
         columns={BOARD_STATUSES.map((status) => ({

@@ -80,6 +80,7 @@ Base "portfolio"                  Dokploy Database existante, nom conservé
 ├── schema auth         user, session, account, verification, apikey
 ├── schema freelance    Company, Lead, Contact, Facture, PostLinkedIn…
 ├── schema finances     dépenses, prêts, placements, comptes, prévisionnel
+├── schema dev_tracking DevProject… (suivi de développement)
 ├── schema dev          Run, Finding, Repo            propriété d'agent-os
 └── schema rag_public   documents, chunks, embeddings  propriété de portfolio-chatbot
 
@@ -91,9 +92,11 @@ Base "documents-prives"           nouvelle, credentials distincts
 
 **Le nom `portfolio` n'est pas renommé.** Il n'apparaît que dans les chaînes de connexion, renommer imposerait une interruption de service pour un gain purement cosmétique.
 
-**Un seul propriétaire par schema.** Les services qui calculent et retournent ne persistent rien dans un schema qu'ils ne possèdent pas. Le portfolio est propriétaire de `public`, `auth`, `freelance` et `finances` ; `agent-os` de `dev` ; `portfolio-chatbot` de `rag_public` ; `rag-documents` de sa base entière.
+**Un seul propriétaire par schema.** Les services qui calculent et retournent ne persistent rien dans un schema qu'ils ne possèdent pas. Le portfolio est propriétaire de `public`, `auth`, `freelance`, `finances` et `dev_tracking` ; `agent-os` de `dev` ; `portfolio-chatbot` de `rag_public` ; `rag-documents` de sa base entière.
 
 **`finances` à part de `freelance`.** Il porte l'argent personnel et la trésorerie d'ensemble ; factures, déclarations et achats pro, qui relèvent de l'entreprise, restent dans `freelance`. Les deux ont le même propriétaire, les jointures entre eux sont permises. Le document d'un prêt et le rapport d'un placement sont des fichiers de l'app, rattachés à leur fiche et stockés avec les autres fichiers privés : la base `documents-prives` ne reçoit que les documents personnels sans fiche dans l'app.
+
+**Le suivi de développement a deux schemas.** Les fiches que l'espace admin écrit (projets, cartes, etc.) vivent dans `dev_tracking`, migré par Prisma ; les runs et leurs résultats dans `dev`, migré par Alembic, que Prisma ne déclare pas. Le portfolio lit les runs par l'API d'`agent-os` ([ADR-019](019-communication-inter-services.md)), jamais par une jointure. Il garde dans `dev_tracking` une copie datée des runs qu'il suit et de leurs résultats, pour les montrer quand `agent-os` est arrêté ou les a purgés : `agent-os` reste leur source, la copie ne se modifie que d'après une de ses réponses, ou se solde quand il ne connaît plus le run.
 
 ---
 
@@ -122,6 +125,6 @@ Base "documents-prives"           nouvelle, credentials distincts
 
 **pgvector** est requis sur les deux bases : `rag_public` pour le chatbot, la base isolée pour les documents personnels.
 
-**Réversibilité.** Extraire un schema vers sa propre base reste possible tant que le code ne dépend pas de jointures inter-schemas. Éviter donc les jointures entre `freelance` et `dev`, dont les propriétaires diffèrent.
+**Réversibilité.** Extraire un schema vers sa propre base reste possible tant que le code ne dépend pas de jointures inter-schemas. Éviter donc les jointures entre `dev` et les schemas du portfolio, dont les propriétaires diffèrent.
 
 **Rôles PostgreSQL.** Un schema sans rôle dédié n'est qu'un préfixe de table : l'étanchéité vient du rôle, pas du nommage. La cible est un rôle par processus, restreint aux schemas dont il est propriétaire (cf. ci-dessus), avec deux ajouts : le chatbot lit aussi `public` ; un rôle `portfolio_migrate`, propriétaire des objets, est réservé aux migrations. Ces rôles se créent avec le premier service externe. À l'intérieur du monolithe, entre une page publique et une action admin, la séparation reste la discipline de code : c'est le même processus qui lit la même configuration d'environnement. C'est le prix du découpage acté en [ADR-015](015-decoupage-services.md) : il vaut d'être écrit plutôt que découvert.

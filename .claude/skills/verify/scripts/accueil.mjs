@@ -1,7 +1,9 @@
 // Parcours de l'accueil : une action à faire datée d'hier figure dans les actions du jour, en retard de 1 j,
 // sa vue détail s'ouvre sans quitter l'accueil et se ferme au retour du navigateur.
 
-import { crmLeft, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, personId, sql } from "./_common.mjs"
+import {
+  checkedSignOut, consoleStep, crmLeft, openAdmin, personId, play, purgeCrmLeftovers, runPrefix, sql,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -64,9 +66,7 @@ await play(
         `${closed.pathname}${closed.search}`,
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/actions-prospection", names.action)
       const left = crmLeft(prefix, { people: [ids.person].filter(Boolean) })
@@ -78,7 +78,6 @@ await play(
     const people = [ids.person].filter(Boolean)
     const purged = purgeCrmLeftovers(prefix, { people })
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

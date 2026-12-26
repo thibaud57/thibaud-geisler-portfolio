@@ -1,5 +1,6 @@
 import type { RunOut } from "@/generated/agent-os"
 import type { RunEvent } from "@/lib/agent-os/run-events"
+import { text as textEntry, tool as toolEntry } from "@/testing/thread-entries"
 
 import {
   assembleReply,
@@ -12,16 +13,10 @@ import {
 
 const AT = "2026-11-27T10:00:00Z"
 
-const text = (value: string): RunEvent => ({ type: "text", text: value, at: AT })
+const text = (value: string, startsMessage = false): RunEvent =>
+  textEntry("run-1", value, startsMessage).event
 
-const tool = (phase: "started" | "finished"): RunEvent => ({
-  type: "tool",
-  callId: "call-1",
-  name: "crm_create",
-  phase,
-  isError: null,
-  at: AT,
-})
+const tool = (phase: "started" | "finished"): RunEvent => toolEntry("run-1", "call-1", phase).event
 
 const status = (value: RunOut["status"]): RunEvent => ({
   type: "status",
@@ -42,6 +37,11 @@ describe("assembleReply", () => {
       "joins split text blocks as they come and separates text around a tool call",
       [text("Je cherche Ac"), text("me."), tool("started"), tool("finished"), text("Lead créé.")],
       "Je cherche Acme.\n\nLead créé.",
+    ],
+    [
+      "separates two messages that follow each other with a blank line",
+      [text("Je lis la ", true), text("fiche."), text("Lead créé.", true)],
+      "Je lis la fiche.\n\nLead créé.",
     ],
     [
       "returns an empty string when no text came",
@@ -134,29 +134,32 @@ describe("turnSettlementOf", () => {
   )
 
   it.each([
-    ["done", "DONE"],
-    ["interrupted", "INTERRUPTED"],
-  ] as const)("settles a %s run as %s", (runStatus, outcome) => {
-    const result = turnSettlementOf({
-      status: runStatus,
-      failure_reason: null,
-      quota_resets_at: null,
-    })
+    {
+      said: "settles a done run as DONE",
+      run: { status: "done", failure_reason: null, quota_resets_at: null },
+      settled: { outcome: "DONE", failureReason: null, quotaResetsAt: null },
+    },
+    {
+      said: "settles an interrupted run as INTERRUPTED",
+      run: { status: "interrupted", failure_reason: null, quota_resets_at: null },
+      settled: { outcome: "INTERRUPTED", failureReason: null, quotaResetsAt: null },
+    },
+    {
+      said: "keeps the failure reason and the quota reset date of a failed run",
+      run: {
+        status: "failed",
+        failure_reason: "quota_exhausted",
+        quota_resets_at: "2026-11-27T13:00:00Z",
+      },
+      settled: {
+        outcome: "FAILED",
+        failureReason: "quota_exhausted",
+        quotaResetsAt: new Date("2026-11-27T13:00:00Z"),
+      },
+    },
+  ] as const)("$said", ({ run, settled }) => {
+    const result = turnSettlementOf(run)
 
-    expect(result).toEqual({ outcome, failureReason: null, quotaResetsAt: null })
-  })
-
-  it("keeps the failure reason and the quota reset date of a failed run", () => {
-    const result = turnSettlementOf({
-      status: "failed",
-      failure_reason: "quota_exhausted",
-      quota_resets_at: "2026-11-27T13:00:00Z",
-    })
-
-    expect(result).toEqual({
-      outcome: "FAILED",
-      failureReason: "quota_exhausted",
-      quotaResetsAt: new Date("2026-11-27T13:00:00Z"),
-    })
+    expect(result).toEqual(settled)
   })
 })

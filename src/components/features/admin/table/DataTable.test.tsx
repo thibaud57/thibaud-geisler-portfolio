@@ -73,6 +73,15 @@ const footerCellTexts = () =>
 const search = () => screen.getByRole("searchbox", { name: "Rechercher une ligne" })
 
 describe("DataTable", () => {
+  it("orders the groups by compare when no column is repeated by them", () => {
+    const { column: _column, ...sections } = SECTIONS
+    render(<DataTable {...BASE_PROPS} rows={buildLines()} sections={sections} />)
+
+    const texts = bodyRowTexts()
+
+    expect(texts[0]).toContain("Acme")
+  })
+
   it("keeps sections visible while searching and filtering", async () => {
     const user = userEvent.setup()
     render(

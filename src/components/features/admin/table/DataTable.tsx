@@ -21,7 +21,11 @@ import {
   clickableRowProps,
   ROW_ACTIONS_ATTRIBUTE,
 } from "@/components/features/admin/table/clickable-row"
-import { EmptyState, type EmptyStateContent } from "@/components/features/admin/table/EmptyState"
+import {
+  EmptyState,
+  filteredEmptyContent,
+  type EmptyStateContent,
+} from "@/components/features/admin/table/EmptyState"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { FacetFilter } from "@/components/features/admin/table/FacetFilter"
 import { GroupRow } from "@/components/features/admin/table/GroupRow"
@@ -614,13 +618,7 @@ export function DataTable<T, K extends string = string, FacetKey extends string 
     )
   }
 
-  // Texte commun à toutes les listes admin : un écart de formulation d'un écran à l'autre se lirait
-  // comme une différence de comportement. Seule l'icône reste celle de l'écran.
-  const effectiveEmptyFiltered: EmptyStateContent = {
-    icon: empty.icon,
-    title: "Aucun résultat ne correspond à ces filtres",
-    description: "Essayez une autre recherche ou modifiez les filtres actifs.",
-  }
+  const effectiveEmptyFiltered = filteredEmptyContent(empty.icon)
 
   if (rows.length === 0) {
     return <EmptyState {...empty} />

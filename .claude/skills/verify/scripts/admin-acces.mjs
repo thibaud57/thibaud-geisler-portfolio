@@ -2,7 +2,7 @@
 // aucun écran et affiche « Accès non autorisé », une session réelle ouvre l'écran demandé, puis « Déconnexion » ferme la session et l'accès.
 // La connexion par Google demande un vrai compte : elle ne se joue pas, `just dev-login` pose la session de départ.
 
-import { BASE, one, play, openAdmin, closeAdmin, sampleErrors } from "./_common.mjs"
+import { BASE, checkedSignOut, consoleStep, one, openAdmin, play } from "./_common.mjs"
 
 const SCREEN = "/admin/entreprises"
 // Libellé propre à l'écran, absent du rendu d'une réponse refusée
@@ -57,13 +57,10 @@ await play(
       await page.goto(`${BASE}${SCREEN}`, { waitUntil: "load" })
       report.check(page.url().endsWith("/admin/login"), "après la déconnexion, l'écran redirige vers la connexion", page.url().replace(BASE, ""))
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Sans effet quand la déconnexion a déjà fermé la session, elle la ferme si une étape s'est interrompue avant
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

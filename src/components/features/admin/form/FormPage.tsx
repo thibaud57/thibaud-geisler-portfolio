@@ -16,6 +16,8 @@ interface Props<T extends string> {
   main: ReactNode
   aside: ReactNode
   actions?: ReactNode
+  // Pour les champs reliés au formulaire par `form`.
+  formId?: string
 }
 
 export function FormPage<T extends string>({
@@ -26,9 +28,10 @@ export function FormPage<T extends string>({
   main,
   aside,
   actions,
+  formId,
 }: Props<T>) {
   return (
-    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+    <form id={formId} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <FormBar cancelHref={cancelHref} pending={pending} actions={actions}>
         <h1 className={cn("min-w-0 truncate", ADMIN_SCREEN_TITLE_CLASS)}>{title}</h1>
       </FormBar>

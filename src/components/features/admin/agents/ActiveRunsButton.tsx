@@ -48,7 +48,10 @@ export function ActiveRunsButton() {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-90 max-w-[calc(100vw-2rem)] p-1.5">
+      <PopoverContent
+        align="end"
+        className="max-h-[min(520px,calc(100svh-(--spacing(20))))] w-90 max-w-[calc(100vw-2rem)] overflow-y-auto p-1.5"
+      >
         <ActiveRunsPanel
           runs={runs}
           launchKeys={launchKeys}

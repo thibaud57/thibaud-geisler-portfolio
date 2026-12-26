@@ -2,7 +2,10 @@
 // avec le lead comme correspondant (le lead passe en RDV planifié), puis suppression de l'entretien et de l'opportunité.
 // Tout porte le préfixe du passage.
 
-import { crmLeft, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, dayFromNow, personId, opportunityId } from "./_common.mjs"
+import {
+  checkedSignOut, consoleStep, crmLeft, dayFromNow, openAdmin, opportunityId, personId, play, purgeCrmLeftovers,
+  runPrefix,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -45,9 +48,7 @@ await play(
         "entretien lié à l'opportunité, lead interlocuteur affiché en RDV planifié",
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/entretiens", names.opportunity)
       await screens.deleteRow("/admin/opportunites", names.opportunity)
@@ -60,7 +61,6 @@ await play(
     const people = [ids.person].filter(Boolean)
     const purged = purgeCrmLeftovers(prefix, { people })
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

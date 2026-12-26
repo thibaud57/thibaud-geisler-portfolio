@@ -225,6 +225,10 @@ export const sourcingCandidateEntity = defineEntity({
     const candidate = await findSourcingCandidateById(id, now)
     return candidate && present(candidate, now)
   },
+  async labelOf(id) {
+    const candidate = await findSourcingCandidateById(id, new Date())
+    return candidate && { label: candidate.companyName }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const now = new Date()

@@ -125,6 +125,10 @@ export const missionEntity = defineEntity({
       reports: mission.activityReports.map(reportSummaryView),
     })
   },
+  async labelOf(id) {
+    const mission = await findMissionForAdmin(opportunityIdSchema.parse(id), new Date())
+    return mission && { label: mission.title }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const rows = (await findMissionRowsForAdmin(new Date())).filter(

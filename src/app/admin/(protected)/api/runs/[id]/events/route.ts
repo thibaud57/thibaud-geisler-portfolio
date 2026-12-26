@@ -10,7 +10,7 @@ import {
 import { getCurrentUser } from "@/lib/get-current-user"
 import { logger } from "@/lib/logger"
 import { getRun, isNetworkFailure } from "@/server/agent-os/client"
-import { agentOsErrorLogFields } from "@/server/agent-os/errors"
+import { relayFailureResponse } from "@/server/agent-os/errors"
 import { openRunEvents, type RunStreamEvent } from "@/server/agent-os/events"
 
 const log = logger.child({ route: "/admin/api/runs/[id]/events" })
@@ -133,17 +133,7 @@ export async function GET(
   const upstream = new AbortController()
   const signal = AbortSignal.any([request.signal, upstream.signal])
   const opened = await openRunEvents(parsedId.data, { lastEventId, signal })
-  if (!opened.ok) {
-    // Le navigateur est parti pendant l'ouverture : l'échec vient de son abandon, pas d'agent-os, donc ni erreur ni Sentry
-    if (request.signal.aborted) return new Response(null, { status: 499 })
-
-    const { error } = opened
-    if (error.code === "rejected" && error.status === 404)
-      return new Response(null, { status: 404 })
-
-    log.error({ event: "agent_os:relay_unavailable", ...agentOsErrorLogFields(error) })
-    return new Response(null, { status: 502 })
-  }
+  if (!opened.ok) return relayFailureResponse(opened.error, request.signal, log)
 
   return new Response(relayStream(parsedId.data, opened.value, signal, upstream), {
     headers: {

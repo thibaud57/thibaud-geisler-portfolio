@@ -45,7 +45,7 @@ export function AdminNavLink({
         <SidebarMenuSub>
           {subItems.map((sub) =>
             sub.href ? (
-              <SidebarMenuSubItem key={sub.label}>
+              <SidebarMenuSubItem key={sub.href}>
                 <AdminNavSubLink href={sub.href} label={sub.label} />
               </SidebarMenuSubItem>
             ) : (

@@ -11,7 +11,7 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
 
   return (
     <Badge variant="secondary">
-      <Icon className={TONE_TEXT_CLASS[RUN_STATUS_TONES[status]]} />
+      <Icon data-icon="inline-start" className={TONE_TEXT_CLASS[RUN_STATUS_TONES[status]]} />
       {RUN_STATUS_LABELS[status]}
     </Badge>
   )

@@ -28,6 +28,9 @@ export function CompactLabel({ children, className }: { children: ReactNode; cla
   )
 }
 
+// Hauteur de l'écran moins l'en-tête admin (h-14) : un board la remplit, ses colonnes défilent chacune, jamais la page.
+export const ADMIN_FULL_HEIGHT_CLASS = "h-[calc(100svh-3.5rem)]"
+
 export const ADMIN_HEADER_ACTIONS_CLASS = "inline-flex flex-wrap items-center justify-end gap-2"
 
 // font-sans et font-semibold sont nécessaires : @layer base pose font-display et font-bold sur h1,

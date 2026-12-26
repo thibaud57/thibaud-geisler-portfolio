@@ -7,17 +7,17 @@ vi.mock("./use-run-events", () => ({ useRunEvents: () => ({ entries: [], failed:
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 import { RUN_1, RUN_2 } from "@/testing/agent-os-fixtures"
 
-import { useJobChain } from "./use-job-chain"
+import { useRunChain } from "./use-job-chain"
 
 const chainOf = (runIds: readonly string[]) => ({
   ok: true as const,
   value: { runIds, status: "waiting" as const, quotaResetsAt: null },
 })
 
-describe("useJobChain", () => {
+describe("useRunChain", () => {
   it("reloads from the latest run of the chain, so a follow-up is kept", async () => {
     vi.mocked(readJobRunChain).mockResolvedValueOnce(chainOf([RUN_1]))
-    const { result } = renderHook(() => useJobChain(RUN_1))
+    const { result } = renderHook(() => useRunChain(RUN_1))
     await waitFor(() => {
       expect(result.current.latestRunId).toBe(RUN_1)
     })

@@ -24,7 +24,7 @@ function subscribeReducedMotion(callback: () => void) {
 
 // useSyncExternalStore plutôt qu'un effet + setState : c'est le pattern natif pour lire un store
 // externe mutable (ici matchMedia), pas un contournement de react-hooks/set-state-in-effect.
-function useReducedMotion() {
+export function useReducedMotion() {
   return useSyncExternalStore(
     subscribeReducedMotion,
     () => window.matchMedia(REDUCED_MOTION_QUERY).matches,

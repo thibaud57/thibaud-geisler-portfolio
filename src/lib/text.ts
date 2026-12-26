@@ -21,3 +21,6 @@ export interface Named {
 export function compareNames(a: Named, b: Named): number {
   return a.name.localeCompare(b.name, "fr") || a.id.localeCompare(b.id)
 }
+
+// La longueur telle qu'agent-os la compte : un emoji vaut un, pas deux comme pour `length`.
+export const codePointLength = (text: string) => Array.from(text).length

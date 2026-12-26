@@ -14,7 +14,7 @@ export function AdminNavSubLink({ href, label }: { href: Route; label: string })
   return (
     <SidebarMenuSubButton asChild isActive={pathname === href}>
       <Link href={href} onClick={closeMobileSidebar}>
-        {label}
+        <span>{label}</span>
       </Link>
     </SidebarMenuSubButton>
   )

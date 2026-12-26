@@ -49,9 +49,9 @@ export const docsOf = (
 ): string[] => [...new Set(entities.flatMap(({ docs }) => pick(docs) ?? []))]
 
 // Une correspondance exacte (nom ou slug) doit passer avant la limite : coupée, l'agent croirait la fiche absente et la créerait en double.
-function matchRank(needle: string, { label, hint }: SearchHit): number {
+function matchRank(needle: string, { label, hint, exact = [] }: SearchHit): number {
   const keys = [normalizeForSearch(label), normalizeForSearch(hint)]
-  if (keys.some((key) => key === needle)) return 0
+  if ([...keys, ...exact.map(normalizeForSearch)].includes(needle)) return 0
   return keys.some((key) => key.startsWith(needle)) ? 1 : 2
 }
 
@@ -60,7 +60,7 @@ function rankHits(query: string, hits: readonly SearchHit[]): SearchHit[] {
   return hits
     .map((hit) => ({ hit, rank: matchRank(needle, hit) }))
     .sort((a, b) => a.rank - b.rank || a.hit.label.localeCompare(b.hit.label))
-    .map(({ hit }) => hit)
+    .map(({ hit: { exact: _exact, ...hit } }) => hit)
 }
 
 const { sort, order, limit, offset } = pageQueryShape

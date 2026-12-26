@@ -25,6 +25,8 @@ interface Props {
   onChange: (value: string | null) => void
   errors?: readonly string[]
   name?: string
+  // Formulaire visé quand le champ se rend hors de sa balise.
+  form?: string
   noneLabel?: string
   // Dans une modale : le verrou de défilement du Dialog parent bloquerait sinon la molette sur la liste.
   modal?: boolean
@@ -44,6 +46,7 @@ export function SingleSelectCombobox({
   onChange,
   errors,
   name,
+  form,
   noneLabel,
   modal,
   selectedFallback,
@@ -122,7 +125,12 @@ export function SingleSelectCombobox({
         </CommandGroup>
       </ComboboxPopover>
       {name ? (
-        <input type="hidden" name={name} value={value ?? (noneLabel ? NONE_VALUE : "")} />
+        <input
+          type="hidden"
+          form={form}
+          name={name}
+          value={value ?? (noneLabel ? NONE_VALUE : "")}
+        />
       ) : null}
     </FormField>
   )

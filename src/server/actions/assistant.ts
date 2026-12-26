@@ -36,10 +36,10 @@ import {
   type AssistantActionResult,
   type AssistantConversationView,
   type AssistantRefusal,
-  type AssistantRefusalReason,
 } from "./assistant.types"
+import type { RefusalReason } from "./refusal.types"
 
-const refusal = (reason: AssistantRefusalReason, message: string): AssistantRefusal => ({
+const refusal = (reason: RefusalReason, message: string): AssistantRefusal => ({
   ok: false,
   reason,
   message,

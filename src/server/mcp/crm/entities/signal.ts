@@ -227,6 +227,10 @@ export const signalEntity = defineEntity({
     const signal = await findSignalById(id)
     return signal && withTarget(new Date())(signal)
   },
+  async labelOf(id) {
+    const signal = await findSignalById(id)
+    return signal && { label: SIGNAL_TYPE_LABELS[signal.type] }
+  },
   querySchema,
   async query({ filters, sort, order, limit, offset }) {
     const now = new Date()

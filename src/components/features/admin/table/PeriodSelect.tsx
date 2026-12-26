@@ -19,7 +19,8 @@ export function PeriodSelect<T extends string>({ value, onChange, values, labels
         onChange(requireOption(values, next))
       }}
     >
-      <SelectTrigger className="w-50" aria-label="Période">
+      {/* Au téléphone, la largeur de son libellé : au Kanban de Dev, la recherche qui partage sa ligne garde la place. */}
+      <SelectTrigger className="sm:w-50" aria-label="Période">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

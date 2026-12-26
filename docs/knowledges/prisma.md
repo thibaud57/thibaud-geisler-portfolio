@@ -152,7 +152,7 @@ if (process.env.NODE_ENV !== 'production') {
 - Pattern singleton via `globalThis` pour éviter les multiples instances en dev (hot reload Next.js)
 - Importer depuis le chemin `output` du generator (`@/generated/prisma/client`)
 - `@prisma/adapter-pg` et `pg` sont des dépendances runtime obligatoires
-- Le driver adapter reprend les défauts de `pg`, qui diffèrent de Prisma 6 : aucun timeout de connexion (`0`, contre 5 s en v6) et un idle timeout de 10 s. Sans `connectionTimeoutMillis`, une base injoignable fait attendre la requête indéfiniment (posé à 5 s dans `src/lib/prisma.ts` le 9 octobre 2026)
+- Le driver adapter reprend les défauts de `pg`, qui diffèrent de Prisma 6 : aucun timeout de connexion (`0`, contre 5 s en v6) et un idle timeout de 10 s. Sans `connectionTimeoutMillis`, une base injoignable fait attendre la requête indéfiniment (posé à 5 s dans `src/lib/prisma-client.ts` le 9 octobre 2026)
 - Lire `DATABASE_URL` via `env.DATABASE_URL` depuis `@/env` (validation Zod runtime via `@t3-oss/env-nextjs`), Next.js charge `.env*` automatiquement au boot, pas besoin de `dotenv/config` dans le module
 - `import 'server-only'` empêche tout import accidentel depuis un Client Component
 - En prod (Next.js build), une seule instance est créée par worker
@@ -214,7 +214,7 @@ type ProjectWithTags = Prisma.ProjectGetPayload<{
 
 ### Description
 
-`prisma/seed.ts` remplit une base neuve de données fictives. Un dump ne sert qu'à sauvegarder une base locale. Il exclut le schéma `auth`, dont les sessions et comptes OAuth n'ont de sens que sur l'instance qui les a émis.
+`just db-seed` remplit une base neuve de données fictives, écrites par domaine dans `prisma/seed/` (`prisma/seed.ts` n'en est que le point d'entrée). Un dump ne sert qu'à sauvegarder une base locale. Il exclut le schéma `auth`, dont les sessions et comptes OAuth n'ont de sens que sur l'instance qui les a émis.
 
 ### Exemple
 
@@ -311,7 +311,7 @@ pnpm exec prisma studio                # GUI web pour explorer la base
 
 - Utiliser le driver adapter `@prisma/adapter-pg` (obligatoire en v7)
 - Charger `.env` via `@next/env` (`loadEnvConfig`) dans `prisma.config.ts` et les scripts standalone (`scripts/dev-login.ts`)
-- Lire `DATABASE_URL` via `env.DATABASE_URL` depuis `@/env` (`@t3-oss/env-nextjs` + Zod) dans le code Next.js runtime (`src/lib/prisma.ts`)
+- Lire `DATABASE_URL` via `env.DATABASE_URL` depuis `@/env` (`@t3-oss/env-nextjs` + Zod) dans le code Next.js runtime (`src/lib/prisma-client.ts`)
 - Pattern singleton `globalThis` pour éviter les instances multiples en dev
 - Séparer `src/server/queries/` (lecture) et `src/server/actions/` (mutations).
 - `import 'server-only'` dans les modules qui accèdent à Prisma

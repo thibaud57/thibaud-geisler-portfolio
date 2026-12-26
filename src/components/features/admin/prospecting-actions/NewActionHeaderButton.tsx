@@ -1,9 +1,5 @@
-import { Suspense } from "react"
-import { Plus } from "lucide-react"
-
-import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
+import { HeaderCreateButton } from "@/components/features/admin/form/CreateButton"
 import { ProspectingActionFormDialog } from "@/components/features/admin/prospecting-actions/ProspectingActionFormDialog"
-import { Button } from "@/components/ui/button"
 import type { PersonOption } from "@/server/queries/persons"
 
 interface Props {
@@ -17,16 +13,8 @@ async function NewActionButton({ personOptions }: Props) {
 
 export function NewActionHeaderButton({ personOptions }: Props) {
   return (
-    // Lecture sans cache : sous <Suspense>.
-    <Suspense
-      fallback={
-        <Button disabled>
-          <Plus aria-hidden data-icon="inline-start" />
-          <CompactLabel>Nouvelle action</CompactLabel>
-        </Button>
-      }
-    >
+    <HeaderCreateButton label="Nouvelle action">
       <NewActionButton personOptions={personOptions} />
-    </Suspense>
+    </HeaderCreateButton>
   )
 }

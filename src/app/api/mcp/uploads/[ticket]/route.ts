@@ -8,6 +8,7 @@ import { rateLimiter } from "@/lib/rate-limiter"
 import { contentLengthSchema } from "@/lib/schemas/content-length"
 import { extractClientIp } from "@/lib/server-utils"
 import { checkDeposit } from "@/server/file-proof"
+import { readCappedBody } from "@/server/http/capped-body"
 import { ALLOWED_ORIGIN_HOSTNAMES } from "@/server/mcp/allowed-origins"
 import { createMcpLogger, createMcpRequestContext } from "@/server/mcp/logger"
 import { uploadsOf } from "@/server/mcp/upload/registry"
@@ -21,29 +22,6 @@ type TicketRefusalReason =
 
 const reply = (error: string, status: number, headers?: HeadersInit): Response =>
   Response.json({ error }, { status, headers })
-
-type BodyRead = { kind: "read"; bytes: Uint8Array } | { kind: "too_long" } | { kind: "short" }
-
-// Le corps est borné à `length` octets avant d'être tamponné : un corps plus long que son en-tête n'est jamais lu en entier.
-async function readBody(
-  body: ReadableStream<Uint8Array> | null,
-  length: number,
-): Promise<BodyRead> {
-  const bytes = new Uint8Array(length)
-  if (body === null) return length === 0 ? { kind: "read", bytes } : { kind: "short" }
-
-  const reader = body.getReader()
-  let received = 0
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
-    if (received + chunk.value.length > length) {
-      await reader.cancel()
-      return { kind: "too_long" }
-    }
-    bytes.set(chunk.value, received)
-    received += chunk.value.length
-  }
-  return received === length ? { kind: "read", bytes } : { kind: "short" }
-}
 
 export async function PUT(
   request: NextRequest,
@@ -107,16 +85,12 @@ export async function PUT(
     )
   }
 
-  const body = await readBody(request.body, announced.data)
-  switch (body.kind) {
-    case "too_long":
-      return refuse("too_large", "The body is longer than its Content-Length.", 413)
-    case "short":
-      return refuse("length_mismatch", "The body is shorter than its Content-Length.", 400)
-    case "read":
-      break
-    default:
-      return assertNever(body)
+  const body = await readCappedBody(request.body, announced.data)
+  if (body.kind === "too_long") {
+    return refuse("too_large", "The body is longer than its Content-Length.", 413)
+  }
+  if (body.bytes.byteLength < announced.data) {
+    return refuse("length_mismatch", "The body is shorter than its Content-Length.", 400)
   }
 
   const deposit = await checkDeposit(

@@ -4,7 +4,7 @@
 // du bucket R2 de dev) et l'établissement se suppriment.
 
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, factTexts, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sampleErrors, sql,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, factTexts, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -221,9 +221,7 @@ await play(
       await screens.deleteRow("/admin/entreprises", institution.name)
       report.check(count(ofCompany) === 0, "son établissement se supprime alors")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -247,7 +245,6 @@ await play(
       sql(`delete ${ofPlacement}; delete ${ofCompany}`)
       report.check(count(ofPlacement) + count(ofCompany) === 0, "aucune ligne du passage ne reste en base")
     })
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )
