@@ -420,6 +420,20 @@ Capacités produit à étudier selon le besoin réel :
 
 Prérequis : les publications LinkedIn (Feature 8) pour LinkedIn ; la comptabilité (Feature 6) pour Indy et Google Drive ; les missions (Feature 5) pour Google Calendar.
 
+### Feature 14 : Pages SEO par offre et page locale
+
+Être trouvé sur les recherches d'un client : son besoin (« développeur IA freelance ») et son lieu. `/services` présente toutes les offres sur une seule page, qui ne peut répondre à chacune.
+
+* **Une page par offre** : le problème du client, ce qui est livré, les projets qui le prouvent, un appel à prendre contact
+* **Une page locale** : Metz et le Grand Est, avec ce que la proximité change pour une entreprise de la région
+* Français et anglais, liées depuis `/services`, dans le `sitemap.xml` et le `llms.txt`
+
+La formation n'a pas sa page : elle reste dans `/services` tant que l'offre n'est pas stabilisée (cf. Décision Page Formations).
+
+À étudier : les recherches réelles de chaque offre avant d'écrire, un contenu assez différent d'une page à l'autre pour ne pas se concurrencer.
+
+Prérequis : l'analytics (Feature 10) pour juger leur effet.
+
 > La supervision technique (erreurs, traces LLM) n'est pas une feature produit : voir [ARCHITECTURE.md](ARCHITECTURE.md) § Observabilité. L'analytics, elle, est la Feature 10 ci-dessus.
 
 ---
