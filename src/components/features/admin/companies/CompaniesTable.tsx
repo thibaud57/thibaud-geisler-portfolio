@@ -39,7 +39,12 @@ import { COMPANY_RELATION_DISPLAY_STATUSES } from "@/lib/crm/company-relation-st
 import type { CompanyView } from "@/lib/crm/company-views"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
 import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
-import { ENRICH_COMPANY_JOB, type LastRun } from "@/lib/agent-jobs/jobs"
+import {
+  ENRICH_COMPANY_JOB,
+  JOB_STOP_TEXTS,
+  jobGlyphRunOf,
+  type LastRun,
+} from "@/lib/agent-jobs/jobs"
 import { formatShortInstantDate } from "@/lib/date-time"
 import { COMPANY_TYPES } from "@/lib/schemas/company"
 import { signalFacet } from "@/lib/crm/signals"
@@ -82,7 +87,7 @@ function buildColumns(
           subtitle={company.slug}
           mono
           leading={<CompanyLogoTile logoFilename={company.logoFilename} />}
-          status={<RunGlyph run={lastRuns[company.id] ?? null} />}
+          status={<RunGlyph run={jobGlyphRunOf(lastRuns[company.id] ?? null)} />}
         />
       ),
     },
@@ -306,6 +311,7 @@ export function CompaniesTable({ companies, lastRuns, view }: Props) {
       {dialog}
       {formDialog}
       <StopRunDialog
+        {...JOB_STOP_TEXTS}
         target={stopTarget}
         onClose={(reason) => {
           handleStopClose(reason, (company) => {

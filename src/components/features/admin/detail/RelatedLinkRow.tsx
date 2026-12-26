@@ -3,7 +3,10 @@
 import Link from "next/link"
 
 import type { LinkMarker, RelatedLink } from "@/lib/admin/related-links"
+import { InlineRecordButton } from "@/components/features/admin/display/record-links"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
+import { RECORD_LINK_CLASS, STANDALONE_LINK_CLASS } from "@/lib/typography"
+import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -12,6 +15,7 @@ interface Props {
 
 export function RelatedLinkRow({ link }: Props) {
   const { href, onClick } = link
+  const externalHref = safeExternalUrl(link.externalUrl)
 
   return (
     <li className="relative flex min-w-0 items-center gap-2 py-1.5 pl-8 text-sm">
@@ -28,14 +32,21 @@ export function RelatedLinkRow({ link }: Props) {
                   }
                 : undefined
             }
-            className="underline-offset-4 hover:underline"
+            className={RECORD_LINK_CLASS}
           >
             {link.label}
           </Link>
         ) : onClick ? (
-          <button type="button" onClick={onClick} className="underline-offset-4 hover:underline">
+          <InlineRecordButton onClick={onClick}>{link.label}</InlineRecordButton>
+        ) : externalHref ? (
+          <a
+            href={externalHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={STANDALONE_LINK_CLASS}
+          >
             {link.label}
-          </button>
+          </a>
         ) : (
           link.label
         )}

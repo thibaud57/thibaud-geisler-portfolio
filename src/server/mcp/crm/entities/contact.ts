@@ -151,6 +151,11 @@ export const contactEntity = defineEntity({
       roles: rolesOf({ lead: hasLeadRole, contact: true }),
     }
   },
+  // Sans masque à poser : une opposition supprime le rôle contact
+  async labelOf(id) {
+    const facts = await findContactDeletionFacts(personIdSchema.parse(id))
+    return facts && { label: facts.label }
+  },
   querySchema,
   query: ({ filters, sort, order, limit, offset }) =>
     findContactsPage({

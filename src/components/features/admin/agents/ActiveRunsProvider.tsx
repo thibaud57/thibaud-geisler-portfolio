@@ -12,13 +12,13 @@ import {
 } from "react"
 import { useRouter } from "next/navigation"
 
-import type { ActiveJobRun } from "@/lib/agent-jobs/active-runs"
+import { signatureOf, type ActiveRun } from "@/lib/agent-jobs/active-runs"
 import { ACTIVE_RUNS_PATH, activeRunsResponseSchema } from "@/lib/schemas/active-runs"
 
 const POLL_MS = 15_000
 
 type RunsRead =
-  | { readonly kind: "runs"; readonly runs: readonly ActiveJobRun[] }
+  | { readonly kind: "runs"; readonly runs: readonly ActiveRun[] }
   // agent-os injoignable (503) ou réseau coupé : la lecture suivante retente.
   | { readonly kind: "unavailable" }
   // Session perdue (401, ou redirection du proxy vers la connexion) : plus rien à lire avant un rechargement.
@@ -35,7 +35,7 @@ async function readActiveRuns(signal: AbortSignal): Promise<RunsRead> {
 }
 
 interface ActiveRunsContextValue {
-  readonly runs: readonly ActiveJobRun[]
+  readonly runs: readonly ActiveRun[]
   // `force` : l'appelant sait qu'un run a bougé (fil, arrêt), les listes relisent même si agent-os ne répond pas.
   refresh: (options?: { force?: boolean }) => void
 }
@@ -48,15 +48,9 @@ export function useActiveRuns(): ActiveRunsContextValue {
   return context
 }
 
-const signatureOf = (runs: readonly ActiveJobRun[]): string =>
-  runs
-    .map((run) => `${run.runId}:${run.status}`)
-    .sort()
-    .join("|")
-
 export function ActiveRunsProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
-  const [runs, setRuns] = useState<readonly ActiveJobRun[]>([])
+  const [runs, setRuns] = useState<readonly ActiveRun[]>([])
   const signature = useRef<string | null>(null)
   const request = useRef(0)
   // Une lecture plus récente remplace la précédente sans perdre sa demande de rafraîchissement.
@@ -83,7 +77,7 @@ export function ActiveRunsProvider({ children }: { children: ReactNode }) {
         }
         const next = signatureOf(read.runs)
         const changed = signature.current !== null && signature.current !== next
-        // Un run a changé d'état : les listes relisent leurs glyphes.
+        // Un run a changé d'état ou avancé : les écrans relisent leurs glyphes et leur avancement.
         if (forced || changed) router.refresh()
         if (signature.current === next) return
         signature.current = next

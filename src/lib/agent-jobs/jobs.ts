@@ -47,6 +47,15 @@ export const JOB_LABELS: Readonly<Record<CrmJob, string>> = {
   MISSION_CRA: "CRA de la semaine",
 }
 
+export const jobGlyphRunOf = (run: Pick<LastRun, "job" | "status"> | null) =>
+  run === null ? null : { label: JOB_LABELS[run.job], status: run.status }
+
+export const JOB_STOP_TEXTS = {
+  description:
+    "Le job s'interrompt tout de suite. Les écritures déjà acceptées restent, son bouton en lance un nouveau.",
+  requestedToast: "Le job s'arrête à la fin de l'étape en cours.",
+} as const
+
 export const JOB_LAUNCHED_TOASTS: Readonly<Record<CrmJob, string>> = {
   ADD_LEAD: "Ajout de lead lancé",
   SOURCE_LEADS: "Sourcing lancé",
@@ -97,7 +106,8 @@ export const joinParts = (...parts: readonly (string | null)[]): string =>
 /** Libellé suivi de sa cible (« Enrichissement · Acme »), le libellé seul quand la cible est absente ou vide. */
 export const withTarget = (label: string, target: string | null): string => joinParts(label, target)
 
-const LAUNCHED_DESCRIPTION = "Telegram te prévient s'il attend une réponse et quand il se termine."
+const LAUNCHED_DESCRIPTION =
+  "Telegram vous prévient s'il attend une réponse et quand il se termine."
 
 export const launchedToastDescription = (target: string | null): string =>
   joinParts(target, LAUNCHED_DESCRIPTION)

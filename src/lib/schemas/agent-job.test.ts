@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   addLeadSchema,
+  answerSchema,
   CANDIDATE_IDS_MAX,
   candidateIdsSchema,
   FOLLOW_UP_CONTROL_MESSAGE,
@@ -9,6 +10,7 @@ import {
   FOLLOW_UP_MAX_LENGTH,
   FOLLOW_UP_TOO_LONG_MESSAGE,
   followUpMessageSchema,
+  followUpSchema,
 } from "./agent-job"
 
 const firstIssueOf = (message: string) => followUpMessageSchema.safeParse(message).error?.issues[0]
@@ -55,20 +57,23 @@ describe("candidateIdsSchema", () => {
     expect(result).toEqual([b, a])
   })
 
-  it("accepts a selection of one page of the view", () => {
-    const ids = Array.from({ length: CANDIDATE_IDS_MAX }, (_, index) => uuidOf(index))
+  it.each([
+    {
+      said: "accepts a selection of one page of the view",
+      length: CANDIDATE_IDS_MAX,
+      accepted: true,
+    },
+    {
+      said: "refuses a selection longer than a page of the view",
+      length: CANDIDATE_IDS_MAX + 1,
+      accepted: false,
+    },
+  ])("$said", ({ length, accepted }) => {
+    const ids = Array.from({ length }, (_, index) => uuidOf(index))
 
     const result = candidateIdsSchema.safeParse(ids)
 
-    expect(result.success).toBe(true)
-  })
-
-  it("refuses a selection longer than a page of the view", () => {
-    const ids = Array.from({ length: CANDIDATE_IDS_MAX + 1 }, (_, index) => uuidOf(index))
-
-    const result = candidateIdsSchema.safeParse(ids)
-
-    expect(result.success).toBe(false)
+    expect(result.success).toBe(accepted)
   })
 })
 
@@ -102,5 +107,58 @@ describe("addLeadSchema", () => {
     const result = addLeadSchema.safeParse({ name: 'Jane "Doe"', company: "Acme" })
 
     expect(result.success).toBe(false)
+  })
+})
+
+const attachmentIds = (count: number): string[] =>
+  Array.from({ length: count }, (_, index) => uuidOf(index + 1))
+
+const textAnswer = () => ({ Q: { kind: "text", text: "Garde Acme" } })
+
+const attachedPayloads = [
+  ["an answer", answerSchema, { runId: uuidOf(0), answers: textAnswer() }],
+  ["a follow-up", followUpSchema, { runId: uuidOf(0), idempotencyKey: "key-1" }],
+] as const
+
+describe.each(attachedPayloads)("the attachments of %s", (_label, schema, payload) => {
+  it.each([
+    ["no attachment at all", undefined, []],
+    ["five distinct attachments", attachmentIds(5), attachmentIds(5)],
+  ])("accepts %s", (_case, attachments, expected) => {
+    const result = schema.safeParse({ ...payload, attachments })
+
+    expect(result.data?.attachments).toEqual(expected)
+  })
+
+  it.each([
+    ["too many attachments", attachmentIds(6)],
+    ["a duplicate attachment", [uuidOf(1), uuidOf(1)]],
+  ])("refuses %s", (_case, attachments) => {
+    const result = schema.safeParse({ ...payload, attachments })
+
+    expect(result.success).toBe(false)
+  })
+})
+
+describe("answerSchema", () => {
+  it.each([
+    {
+      said: "refuses attachments beside choice answers only",
+      answers: { Q: { kind: "choice", labels: ["Accepter"] } },
+      accepted: false,
+    },
+    {
+      said: "accepts attachments when one of the answers is typed",
+      answers: { ...textAnswer(), R: { kind: "choice", labels: ["Accepter"] } },
+      accepted: true,
+    },
+  ])("$said", ({ answers, accepted }) => {
+    const result = answerSchema.safeParse({
+      runId: uuidOf(0),
+      answers,
+      attachments: attachmentIds(1),
+    })
+
+    expect(result.success).toBe(accepted)
   })
 })

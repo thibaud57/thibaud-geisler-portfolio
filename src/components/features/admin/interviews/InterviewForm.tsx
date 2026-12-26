@@ -1,6 +1,6 @@
 "use client"
 
-import { useId, useMemo, useState } from "react"
+import { useId, useMemo, useRef, useState } from "react"
 import { Trash2, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -254,43 +254,35 @@ interface Props {
 export function InterviewForm({ interview, ...rest }: Props) {
   const { defaultOpportunityId, defaultLeadId } = rest
   const router = useRouter()
-  // Reflet de l'opportunité choisie, pour la redirection : le corps du formulaire porte le choix lui-même et se remonte avec la version. Seule une création depuis une opportunité s'en sert, et elle ne se remonte pas. L'état de succès ne porte pas la saisie.
-  const [chosenOpportunityId, setChosenOpportunityId] = useState<string | null>(
-    interview?.opportunityId ?? defaultOpportunityId ?? null,
-  )
-  const returnPath =
-    defaultOpportunityId && chosenOpportunityId !== null
-      ? (`${ADMIN_OPPORTUNITIES_PATH}/${chosenOpportunityId}` as const)
-      : originPath(defaultOpportunityId, defaultLeadId)
+  const save = interview ? updateInterview.bind(null, interview.id) : createInterview
+  // L'opportunité envoyée, page de retour d'une création depuis une opportunité : l'état de succès ne porte pas la saisie.
+  const sentOpportunityIdRef = useRef<string | undefined>(undefined)
 
   return (
     <RecordFormShell
-      action={interview ? updateInterview.bind(null, interview.id) : createInterview}
+      action={(state, formData) => {
+        const sent = formData.get("opportunityId")
+        sentOpportunityIdRef.current = typeof sent === "string" ? sent : undefined
+        return save(state, formData)
+      }}
       initialState={initialInterviewFormState}
       record={interview}
       feedback={{
         saved: interview ? "Entretien mis à jour" : "Entretien créé",
         onSaved: () => {
-          router.push(returnPath)
+          router.push(
+            originPath(defaultOpportunityId && sentOpportunityIdRef.current, defaultLeadId),
+          )
         },
         gone: { code: "interview_not_found", toast: "Cet entretien a été supprimé" },
       }}
     >
-      {(form) => (
-        <InterviewFormBody
-          interview={interview}
-          onOpportunityChange={setChosenOpportunityId}
-          {...form}
-          {...rest}
-        />
-      )}
+      {(form) => <InterviewFormBody interview={interview} {...form} {...rest} />}
     </RecordFormShell>
   )
 }
 
-interface BodyProps extends Props, RecordFormRender<InterviewFormState> {
-  onOpportunityChange: (opportunityId: string | null) => void
-}
+type BodyProps = Props & RecordFormRender<InterviewFormState>
 
 function InterviewFormBody({
   interview,
@@ -303,7 +295,6 @@ function InterviewFormBody({
   state,
   formAction,
   pending,
-  onOpportunityChange,
 }: BodyProps) {
   const formId = useId()
   const handleSubmit = useFormActionSubmit(formAction)
@@ -362,11 +353,6 @@ function InterviewFormBody({
     ]),
   ]
 
-  function handleOpportunityChange(next: string | null) {
-    setOpportunityId(next)
-    onOpportunityChange(next)
-  }
-
   function handleTypeChange(nextType: InterviewType) {
     if (!interview) {
       const nextDetails = detailsAfterTemplateChange(
@@ -399,7 +385,7 @@ function InterviewFormBody({
               label={LABELS.opportunityId}
               options={opportunities.map(toOpportunityOption)}
               value={opportunityId}
-              onChange={handleOpportunityChange}
+              onChange={setOpportunityId}
               errors={state.errors.opportunityId}
               placeholder="Choisir une opportunité"
               searchPlaceholder="Chercher une opportunité"

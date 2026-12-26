@@ -132,6 +132,10 @@ export const workstreamOpenPointEntity = defineEntity({
     const point = await findWorkstreamItemForAdmin("workstream-open-point", id)
     return point && openPointView(point)
   },
+  async labelOf(id) {
+    const point = await findWorkstreamItemForAdmin("workstream-open-point", id)
+    return point && { label: point.text }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const points = await findWorkstreamItemsForAdmin("workstream-open-point", filters.workstreamId)

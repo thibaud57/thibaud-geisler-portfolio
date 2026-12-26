@@ -2,6 +2,7 @@ import { z } from "zod"
 
 import { zAnswerIn, zDecision, zIdempotencyKeyIn } from "@/generated/agent-os/zod.gen"
 import { PAGE_SIZE_OPTIONS } from "@/lib/admin/pagination"
+import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
 import { runIdSchema } from "@/lib/agent-os/run-events"
 import { isFridayIso } from "@/lib/crm/weekly-reviews"
 import {
@@ -12,6 +13,8 @@ import {
 } from "@/lib/ids"
 import { MISSION_DAILY_JOBS } from "@/lib/agent-jobs/jobs"
 import { isMondayIso } from "@/lib/missions/cra-weeks"
+import { isSingleLine } from "@/lib/schemas/fields"
+import { codePointLength } from "@/lib/text"
 
 export const FOLLOW_UP_MAX_LENGTH = 1500
 
@@ -74,9 +77,9 @@ const jobTextSchema = z
   .string()
   .trim()
   .min(1, "Indiquez l'entreprise")
-  .refine((text) => !/\p{Cc}/u.test(text), { error: "Sur une seule ligne" })
+  .refine(isSingleLine, { error: "Sur une seule ligne" })
   .refine((text) => !text.includes('"'), { error: "Sans guillemet double" })
-  .refine((text) => Array.from(text).length <= JOB_TEXT_MAX_LENGTH, {
+  .refine((text) => codePointLength(text) <= JOB_TEXT_MAX_LENGTH, {
     error: `${String(JOB_TEXT_MAX_LENGTH)} caractères au plus`,
   })
 
@@ -102,14 +105,41 @@ export const candidateIdsSchema = z
   .transform((ids) => [...new Set(ids)])
   .pipe(z.array(sourcingCandidateIdSchema))
 
-export const answerSchema = z.object({ runId: runIdSchema, answers: zAnswerIn.shape.answers })
+export const attachmentIdsSchema = z
+  .array(z.uuid())
+  .max(ATTACHMENT_LIMITS.maxCount)
+  // agent-os attend des pièces distinctes, sa copie du contrat ne le dit pas (`uniqueItems` absent)
+  .refine((ids) => new Set(ids).size === ids.length)
+  .default([])
+
+// 255 : plafond d'un nom de fichier sur les systèmes courants.
+export const attachmentNameSchema = z.string().min(1).max(255)
+
+export const answerSchema = z
+  .object({
+    runId: runIdSchema,
+    answers: zAnswerIn.shape.answers,
+    attachments: attachmentIdsSchema,
+  })
+  // agent-os refuse (422) des pièces qu'aucune réponse tapée n'accompagne
+  .superRefine(({ answers, attachments }, ctx) => {
+    if (attachments.length > 0 && !Object.values(answers).some(({ kind }) => kind === "text")) {
+      ctx.addIssue({ code: "custom", path: ["attachments"] })
+    }
+  })
 export const decideSchema = z.object({
   runId: runIdSchema,
   approvalId: z.string().min(1),
   decision: zDecision,
 })
 export const runSchema = z.object({ runId: runIdSchema })
-export const followUpSchema = z.object({ runId: runIdSchema, idempotencyKey: zIdempotencyKeyIn })
+export const followUpSchema = z.object({
+  runId: runIdSchema,
+  idempotencyKey: zIdempotencyKeyIn,
+  attachments: attachmentIdsSchema,
+})
+/** L'enveloppe d'une suite, sans le run : l'action le lit de ce qu'elle suit. */
+export const followUpEnvelopeSchema = followUpSchema.omit({ runId: true })
 
 // Règle `is_valid_instructions` d'agent-os : 1 à 1500 caractères (points de code), aucun caractère de contrôle
 // hors saut de ligne. Le parse se fait ici pour ne pas appeler le service avec un message qu'il refuserait,
@@ -118,7 +148,7 @@ export const followUpMessageSchema = z
   .string()
   .trim()
   .min(1, FOLLOW_UP_EMPTY_MESSAGE)
-  .refine((message) => Array.from(message).length <= FOLLOW_UP_MAX_LENGTH, {
+  .refine((message) => codePointLength(message) <= FOLLOW_UP_MAX_LENGTH, {
     error: FOLLOW_UP_TOO_LONG_MESSAGE,
   })
   .refine((message) => !/\p{Cc}/u.test(message.replaceAll("\n", "")), {

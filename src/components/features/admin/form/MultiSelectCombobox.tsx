@@ -17,6 +17,8 @@ export interface ComboboxOption<T extends string = string> {
 interface Props<T extends string> {
   id: string
   name: string
+  // Formulaire visé quand le champ se rend hors de sa balise.
+  form?: string
   options: readonly ComboboxOption<T>[]
   icons?: Partial<Record<T, IconComponent | null>>
   selected: readonly T[]
@@ -31,6 +33,7 @@ interface Props<T extends string> {
 export function MultiSelectCombobox<T extends string>({
   id,
   name,
+  form,
   options,
   icons,
   selected,
@@ -126,7 +129,7 @@ export function MultiSelectCombobox<T extends string>({
       ) : null}
 
       {selected.map((value) => (
-        <input key={value} type="hidden" name={name} value={value} />
+        <input key={value} type="hidden" form={form} name={name} value={value} />
       ))}
     </div>
   )

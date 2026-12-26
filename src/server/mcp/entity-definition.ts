@@ -2,6 +2,7 @@ import "server-only"
 import type { CallToolResult } from "@modelcontextprotocol/server"
 import { z } from "zod"
 
+import { readableIdSchema, type RecordLabel } from "@/lib/schemas/record-labels"
 import type { McpLogger } from "@/server/mcp/logger"
 
 import { toolError, toolJson } from "./results"
@@ -11,6 +12,8 @@ export interface SearchHit<E extends string = string> {
   id: string
   label: string
   hint: string
+  // Autres écritures qui désignent la fiche (numéro), comparées en entier pour le classement, absentes de la réponse
+  exact?: readonly string[]
   // Personne opposée à la prospection : l'agent sait qu'il ne doit pas la recréer
   optedOut?: true
 }
@@ -63,6 +66,8 @@ interface EntityDefinition<
   docs: ToolDocs
   search(query: string): Promise<readonly SearchHit<E>[]>
   fetch(id: string): Promise<object | null>
+  // Le nom que la suppression (à défaut la recherche) donne à la fiche, `null` si elle est introuvable
+  labelOf(id: string): Promise<RecordLabel | null>
   querySchema: TQuery
   query(params: z.output<TQuery>): Promise<{ rows: readonly object[]; total: number }>
   createSchema: TCreate
@@ -82,6 +87,7 @@ export interface RegisteredEntity<E extends string> {
   updateSchema: z.ZodObject
   search(query: string): Promise<readonly SearchHit<E>[]>
   fetch(id: string): Promise<object | null>
+  labelOf(id: string): Promise<RecordLabel | null>
   query(args: unknown): Promise<CallToolResult>
   create(args: unknown, ctx: WriteContext): Promise<CallToolResult>
   update(args: unknown, ctx: WriteContext): Promise<CallToolResult>
@@ -109,6 +115,11 @@ export function defineEntity<
   const { deleteSchema } = definition
   return {
     ...definition,
+    // L'identifiant vient d'un agent : illisible, il ne doit pas faire échouer la lecture du lot
+    labelOf: (id) => {
+      const readable = readableIdSchema.safeParse(id)
+      return readable.success ? definition.labelOf(readable.data) : Promise.resolve(null)
+    },
     query: parsedWith(definition.querySchema, async (params) =>
       toolJson(await definition.query(params)),
     ),

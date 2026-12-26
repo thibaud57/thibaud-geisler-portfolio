@@ -1,8 +1,8 @@
-// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base de dev.
+// Primitives des scénarios `verify-all` : rapport, navigateur, session admin, base du checkout, faux agent-os.
 // Aucun import de l'app : elle se pilote par ses écrans, ses routes et l'état de sa base.
 
 import { spawnSync } from "node:child_process"
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
@@ -32,6 +32,16 @@ export class Report {
   note(label) {
     console.log(`NOTE  ${label}`)
   }
+}
+
+// Ni PASS ni FAIL, lu par `run_all.mjs`
+export const NOT_PLAYED_EXIT_CODE = 2
+
+// En tête d'un scénario dont une écriture sort du worktree, avant sa session et sa première écriture
+export function refuseInIsolation(name, reason) {
+  if (process.env.CHECKOUT_ISOLATION !== "true") return
+  console.log(`NON JOUÉ  ${name} : ${reason}`)
+  process.exit(NOT_PLAYED_EXIT_CODE)
 }
 
 // Préfixe des entités d'un passage, retirées en fin de scénario
@@ -122,7 +132,7 @@ export async function openAdmin({ timeout } = {}) {
 }
 
 // Ferme la session admin puis le navigateur, même quand la déconnexion échoue. Rend le message de l'échec, sinon null
-export async function closeAdmin({ browser, context }) {
+async function closeAdmin({ browser, context }) {
   try {
     await signOut(context)
     return null
@@ -133,8 +143,33 @@ export async function closeAdmin({ browser, context }) {
   }
 }
 
+// Dernière étape du nettoyage
+export async function checkedSignOut(report, session) {
+  const failure = await closeAdmin(session)
+  report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+}
+
 // Les deux premières erreurs de console, pour le détail d'un contrôle
 export const sampleErrors = (errors) => errors.slice(0, 2).join(" | ")
+
+// Dernière étape d'un parcours : rien en console de tout le passage
+export const consoleStep = (errors) => [
+  "console",
+  async (report) => {
+    report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
+  },
+]
+
+// Attend qu'une condition, asynchrone ou non, rende une valeur vraie et la rend ; `null` passé le délai
+export async function until(condition, timeout = 20_000) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    const value = await condition()
+    if (value) return value
+    await new Promise((done) => setTimeout(done, 250))
+  }
+  return null
+}
 
 // Le contenu de la page, hors écran de chargement (`role=status`) : le navigateur garde les pages déjà visitées dans le DOM
 export const content = (target) => target.locator("main:not([role=status])")
@@ -151,26 +186,9 @@ export const overflows = (page) => page.evaluate(() => document.documentElement.
 // Un jour décalé de `days` par rapport à maintenant (négatif : dans le passé)
 export const dayFromNow = (days) => new Date(Date.now() + days * DAY_MS)
 
-// `pg` dans un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql. Valeurs en texte
-// brut, rendues comme `psql -A -t` (colonnes séparées par « | », une ligne par rangée).
-const SQL_RUNNER = `
-const { Client } = require("pg")
-const statement = require("fs").readFileSync(0, "utf8")
-const client = new Client({ connectionString: process.env.DATABASE_URL, types: { getTypeParser: () => (value) => value } })
-client.connect()
-  // rowMode array : deux colonnes de même nom (?column?) se fondraient dans un objet
-  .then(() => client.query({ text: statement, rowMode: "array" }))
-  .then((results) => {
-    const rows = [results].flat().flatMap((result) => result.rows ?? [])
-    process.stdout.write(rows.map((row) => row.map((value) => value ?? "").join("|")).join("\\n"))
-  })
-  .catch((error) => { process.stderr.write(error.message); process.exitCode = 1 })
-  .finally(() => client.end())
-`
-
-// SQL sur la base de dev (DATABASE_URL, exportée par just), envoyé sur stdin
+// SQL sur la base du checkout. Un process enfant : l'API reste synchrone pour les scénarios, sans Docker ni psql
 export function sql(statement) {
-  const result = spawnSync(process.execPath, ["-e", SQL_RUNNER], { cwd: ROOT, input: statement, encoding: "utf8" })
+  const result = spawnSync(process.execPath, ["scripts/db-sql.ts"], { cwd: ROOT, input: statement, encoding: "utf8" })
   if (result.status !== 0) throw new Error(`sql : ${result.stderr.trim()}`)
   return result.stdout.trim()
 }
@@ -182,6 +200,27 @@ export const one = (statement) => sql(statement).split("\n")[0]
 export const personId = (email) => one(`select id from freelance."Person" where email = '${email}'`)
 export const companyId = (slug) => one(`select id from freelance."Company" where slug = '${slug}'`)
 export const opportunityId = (title) => one(`select id from freelance."Opportunity" where title = '${title}'`)
+
+// Semé en SQL : par l'écran, son dépôt se contrôlerait auprès d'agent-os
+export const seedDevProject = ({ id, name, repo }) =>
+  sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
+    values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
+
+export const seedDevCard = ({ id, projectId, title, status, type = "FEATURE", priority = "MOYENNE", subproject, notes }) => {
+  const optional = (value) => (value === undefined ? "null" : `'${value}'`)
+  sql(`insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, subproject, notes, "updatedAt")
+    values ('${id}', '${projectId}', '${title}', '${type}', '${priority}', '${status}', 'ADMIN', ${optional(subproject)}, ${optional(notes)}, now());`)
+}
+
+// Les sessions, les cartes et les audits d'abord : le projet en restreint la suppression. Rend ce qui reste, « 0 0 » attendu
+export function purgeDevProject(id) {
+  sql(`delete from dev_tracking."DevSpecSession" where "projectId" = '${id}';
+    delete from dev_tracking."DevCard" where "projectId" = '${id}';
+    delete from dev_tracking."DevAudit" where "projectId" = '${id}';
+    delete from dev_tracking."DevProject" where id = '${id}';`)
+  return one(`select (select count(*) from dev_tracking."DevCard" where "projectId" = '${id}')
+    || ' ' || (select count(*) from dev_tracking."DevProject" where id = '${id}')`)
+}
 
 export const isoDay = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
@@ -294,9 +333,15 @@ export function purgeCrmLeftovers(prefix, scope = {}) {
 // Gestes de l'espace admin partagés par les scénarios : la page est celle du scénario, rien n'est jugé ici
 export function adminScreens(page) {
   const dialog = () => page.locator('[role="dialog"][data-state="open"]').last()
+  // Le contenu de la page affichée, celles que le navigateur garde en cache écartées
+  const main = () => content(page).filter({ visible: true })
+  // Modale ouverte repérée par son titre : la liste d'un combobox est elle aussi une couche ouverte, `dialog()` la viserait
+  const titledDialog = (title) =>
+    page.locator('[role="dialog"][data-state="open"]').filter({ has: page.getByRole("heading", { name: title }) })
   const rows = () => page.locator("table:visible tbody tr")
   const toasts = () => page.locator("[data-sonner-toast]")
   const column = (status) => page.locator(`[data-slot=kanban-column][data-value="${status}"]`)
+  const boardCard = (title, status) => column(status).locator("[data-slot=kanban-item]", { hasText: title })
   const goto = (path) => page.goto(`${BASE}${path}`, { waitUntil: "load", timeout: 120_000 })
 
   // Une liste admin charge en différé : lignes présentes, puis hydratation avant le premier clic
@@ -376,14 +421,7 @@ export function adminScreens(page) {
     await clickInCalendar(day)
   }
 
-  async function eventually(condition, timeout = 15_000) {
-    const deadline = Date.now() + timeout
-    while (Date.now() < deadline) {
-      if (condition()) return true
-      await page.waitForTimeout(500)
-    }
-    return false
-  }
+  const eventually = async (condition, timeout = 15_000) => Boolean(await until(condition, timeout))
 
   async function openPipeline() {
     await goto("/admin/actions-prospection/pipeline")
@@ -506,7 +544,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, rows, toasts, column, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, main, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }
@@ -593,6 +631,55 @@ export function depositTool(call, tool, dirLabel) {
 // Clé du fichier rangé par un dépôt, vide quand curl a échoué
 export const storedKey = ({ first }) => (first.exit === 0 ? JSON.parse(first.body).key : "")
 
+export const shown = (locator, timeout = 20_000) => locator.first().waitFor({ timeout }).then(() => true, () => false)
+
+// Faux agent-os (`_agent-os.mjs`) : son adresse se passe au scénario par la même variable qu'à l'app
+const FAKE_AGENT_OS = process.env.AGENT_OS_URL
+
+export async function scriptFake(body) {
+  const response = await fetch(`${FAKE_AGENT_OS}/_fake`, { method: "PUT", body: JSON.stringify(body) })
+  if (!response.ok) throw new Error(`faux agent-os : ${response.status} ${await response.text()}`)
+}
+export const producedSpec = (feature_slug, subproject, slug, title, depends_on = []) => ({
+  feature_slug, subproject, slug, title, goal: `But de ${title}.`, depends_on,
+  spec_path: `docs/superpowers/specs/${feature_slug}/${subproject}-${slug}-design.md`,
+  plan_path: `docs/superpowers/plans/${feature_slug}/${subproject}-${slug}.md`,
+})
+export const sendRunEvents = (runId, ...events) => scriptFake({ events: { [runId]: events } })
+export const moveRun = (runId, status, changes = {}) => scriptFake({ runs: { [runId]: { status, ...changes } } })
+
+export async function fakeApi(path, body) {
+  const response = await fetch(`${FAKE_AGENT_OS}${path}`, {
+    method: body ? "POST" : "GET",
+    headers: { Authorization: "Bearer verify", "Content-Type": "application/json" },
+    body: body && JSON.stringify(body),
+  })
+  return response.json()
+}
+
+export const runsOf = async (repo) => (await fakeApi("/runs?limit=100")).items.filter((run) => run.request.repo === repo)
+
+// Avant tout lancement, sous la session admin : un vrai agent-os recevrait des runs
+export async function requireFakeAgentOs(context) {
+  const hint = "lancer le faux, l'app contre lui, puis passer son adresse par AGENT_OS_URL (SKILL.md § Faux agent-os)"
+  // Seul le faux répond à `/_fake`
+  const isFake = FAKE_AGENT_OS && (await scriptFake({}).then(() => true, () => false))
+  if (!isFake) throw new Error(`pas de faux agent-os à « ${FAKE_AGENT_OS ?? ""} » : ${hint}`)
+  // Un run né chez le faux n'est relayé que par une app lancée contre lui : sans quoi un clic lancerait un vrai run
+  const { run: probe } = await fakeApi("/conversations", { message: "Sonde de la recette", idempotency_key: randomUUID() })
+  await moveRun(probe.id, "done")
+  const relayed = await context.request.get(`${BASE}/admin/api/runs/${probe.id}/events`)
+  if (!relayed.ok()) throw new Error(`l'app ne tourne pas contre ${FAKE_AGENT_OS} (relais : ${relayed.status()}) : ${hint}`)
+}
+
+// Un run resté actif chez le faux bloquerait sa carte et s'afficherait dans la barre du haut
+export async function interruptRuns(runIds) {
+  for (const runId of runIds) {
+    const { status } = await fakeApi(`/runs/${runId}`)
+    if (["queued", "running", "waiting"].includes(status)) await moveRun(runId, "interrupted")
+  }
+}
+
 // Chaque étape de nettoyage passe même si la précédente a levé : une panne du serveur ne doit rien laisser derrière le passage
 export const cleanupStage = (report) => async (label, step) => {
   try {
@@ -606,8 +693,8 @@ export const cleanupStage = (report) => async (label, step) => {
 export function apiKeyScreens(page) {
   const keyRow = (name) => page.locator("table:visible tbody tr").filter({ hasText: name })
 
-  // Crée une clé par la modale : le CRM est coché d'office, `extraDomain` s'y ajoute. Rend la valeur lue
-  async function createKey(name, extraDomain) {
+  // Le CRM est coché d'office dans la modale : `extraDomain` s'y ajoute, `only` le retire
+  async function createKey(name, extraDomain, { only = false } = {}) {
     await page.goto(`${BASE}/admin/cles-api`, { waitUntil: "load" })
     await page.waitForTimeout(1500)
     await page.getByRole("button", { name: "Nouvelle clé" }).click()
@@ -619,6 +706,7 @@ export function apiKeyScreens(page) {
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
     }
+    if (only) await dialog.getByRole("button", { name: "Retirer CRM" }).click()
     await dialog.getByRole("button", { name: "Créer la clé" }).click()
     const field = dialog.locator("input[readonly]")
     await field.waitFor()

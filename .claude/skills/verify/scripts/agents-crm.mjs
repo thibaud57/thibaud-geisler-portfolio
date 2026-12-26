@@ -5,8 +5,8 @@
 // La valeur de la clé reste en mémoire du script.
 
 import {
-  apiKeyScreens, callTool, companyId, connectMcp, initializeStatus, isoDay, play, refusalDetail as detail, refusalOf, runPrefix,
-  searchRows, sql, openAdmin, closeAdmin, sampleErrors,
+  apiKeyScreens, callTool, checkedSignOut, companyId, connectMcp, consoleStep, initializeStatus, isoDay, openAdmin,
+  play, refusalDetail as detail, refusalOf, runPrefix, searchRows, sql,
 } from "./_common.mjs"
 
 const session = await openAdmin()
@@ -205,9 +205,7 @@ await play(
       const status = await initializeStatus("crm", state.key)
       report.check(status === 401, "la clé supprimée est refusée sur /api/mcp/crm", String(status))
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Avant la déconnexion : une panne du serveur ne doit pas empêcher de retirer les données.
@@ -238,8 +236,7 @@ await play(
       `)
       report.check(left === "0 0 0 0 0", "nettoyage : aucune personne, entreprise, entité légale, clé ni candidat restant", left)
     } finally {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+      await checkedSignOut(report, session)
     }
   },
 )

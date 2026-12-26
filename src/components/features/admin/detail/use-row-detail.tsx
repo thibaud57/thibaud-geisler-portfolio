@@ -19,6 +19,8 @@ interface Options<T extends { id: string }> {
   inUrl?: boolean
   // L'entité que la fiche ouverte publie pour l'assistant, quand le chemin de la page ne la nomme pas seul.
   entity?: AssistantEntity
+  // `false` : la ligne n'est pas une fiche de la base, son identifiant ne part pas à l'assistant qui le refuserait.
+  publish?: boolean
 }
 
 // Fiches empilées par `open` : la fermeture les dépile d'un coup.
@@ -44,6 +46,11 @@ function removeDetailFromUrl(): void {
   window.history.replaceState({ detailDepth: 0 }, "", urlWithDetail(null))
 }
 
+// Radix garde pointer-events: none sur le body pendant la fermeture d'un dialog : ce qui s'ouvre après lui attend le tour suivant.
+function afterDialogClose(next: () => void): void {
+  window.setTimeout(next, 0)
+}
+
 // Le retour est asynchrone : la modale reste ouverte jusqu'au popstate, un second rejet ne doit pas relancer `go`.
 let unwinding = false
 
@@ -58,6 +65,7 @@ export function useRowDetail<T extends { id: string }>({
   onClose,
   inUrl = true,
   entity,
+  publish = true,
 }: Options<T>) {
   const searchParams = useSearchParams()
   const [localId, setLocalId] = useState<string | null>(null)
@@ -91,10 +99,10 @@ export function useRowDetail<T extends { id: string }>({
   const publishedIdRef = useRef<string | null>(null)
   const openId = selected?.id ?? null
   useEffect(() => {
-    if (openId === null) return
+    if (!publish || openId === null) return
     publishedIdRef.current = openId
     pageRecord.publish(openId, entity)
-  }, [openId, entity, pageRecord])
+  }, [publish, openId, entity, pageRecord])
 
   // Fiche publiée dont la ligne disparaît (supprimée depuis sa vue détail, revalidée) : la page ne la consulte plus
   useEffect(() => {
@@ -135,15 +143,24 @@ export function useRowDetail<T extends { id: string }>({
   )
 
   // Sans remonter l'historique : ce retour asynchrone croiserait la navigation qui suit.
-  // Radix garde pointer-events: none sur le body pendant la fermeture : la suite s'ouvre au tour suivant.
   const closeThen = useCallback(
     (next: () => void) => {
       if (inUrl) removeDetailFromUrl()
       else setLocalId(null)
       onClose?.()
-      window.setTimeout(next, 0)
+      afterDialogClose(next)
     },
     [inUrl, onClose],
+  )
+
+  // Rouvre une fiche derrière le formulaire qui se ferme.
+  const openAfterClose = useCallback(
+    (row: T) => {
+      afterDialogClose(() => {
+        open(row)
+      })
+    },
+    [open],
   )
 
   const detail = useMemo(
@@ -155,5 +172,5 @@ export function useRowDetail<T extends { id: string }>({
     <DetailDialog detail={detail} onOpenChange={handleOpenChange} closeThen={closeThen} />
   )
 
-  return { open, dialog, closeThen }
+  return { open, openAfterClose, dialog, closeThen }
 }

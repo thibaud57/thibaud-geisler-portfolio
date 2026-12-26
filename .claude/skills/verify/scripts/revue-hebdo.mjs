@@ -4,7 +4,8 @@
 // Une revue existante n'est jamais touchée : la revue du passage se désigne par ses notes, qui portent le préfixe.
 
 import {
-  crmLeft, freeFriday, isoDay, one, play, runPrefix, weekLabel, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, dayFromNow, personId,
+  checkedSignOut, consoleStep, crmLeft, dayFromNow, freeFriday, isoDay, one, openAdmin, personId, play,
+  purgeCrmLeftovers, runPrefix, weekLabel,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -73,9 +74,7 @@ await play(
         `${label}, vendredi ${friday.toLocaleDateString("fr-FR")}`,
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/entretiens", names.opportunity)
       await screens.deleteRow("/admin/opportunites", names.opportunity)
@@ -96,7 +95,6 @@ await play(
     const scope = { people: [ids.person].filter(Boolean), reviews: [ids.review].filter(Boolean) }
     const purged = purgeCrmLeftovers(prefix, scope)
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

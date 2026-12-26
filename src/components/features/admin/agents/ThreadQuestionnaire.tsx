@@ -19,13 +19,16 @@ import {
 } from "@/components/ui/questionnaire"
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item"
 import type { AnswerIn } from "@/generated/agent-os/types.gen"
+import { choicesOf } from "@/lib/agent-jobs/thread"
 import type { RunQuestion } from "@/lib/agent-os/run-events"
 
 type Answers = AnswerIn["answers"]
 
 interface Props {
   questions: readonly RunQuestion[]
-  /** Faux : la question n'attend plus de réponse, elle reste lisible sans ses choix. */
+  /** Choix que porte le fil, par texte de question. */
+  answers?: Readonly<Record<string, string>> | null
+  /** Faux : la question n'attend plus de réponse, elle reste lisible avec les choix donnés. */
   pending: boolean
   onAnswer: (answers: Answers) => Promise<boolean>
 }
@@ -37,20 +40,24 @@ const answerOf = (question: RunQuestion, values: readonly string[]): Answers[str
     : { kind: "text", text: values.join(", ") }
 
 /** La clé d'une réponse est le texte de la question. */
-export function ThreadQuestionnaire({ questions, pending, onAnswer }: Props) {
-  const [answered, setAnswered] = useState<ReadonlyMap<string, string> | null>(null)
+export function ThreadQuestionnaire({ questions, answers = null, pending, onAnswer }: Props) {
+  // Tient lieu des choix du fil entre le clic et l'arrivée de son événement
+  const [answered, setAnswered] = useState<{
+    readonly choices: Readonly<Record<string, string>> | null
+  } | null>(null)
   const [busy, startTransition] = useTransition()
 
   if (!pending || answered !== null) {
+    const choices = answers ?? answered?.choices
     return (
       <>
         {questions.map((question) => (
           <Item key={question.question} variant="outline" size="sm">
             <ItemContent>
               <ItemTitle>{question.question}</ItemTitle>
-              {answered?.has(question.question) ? (
-                <ItemDescription>{answered.get(question.question)}</ItemDescription>
-              ) : null}
+              {choices?.[question.question] === undefined ? null : (
+                <ItemDescription>{choices[question.question]}</ItemDescription>
+              )}
             </ItemContent>
           </Item>
         ))}
@@ -71,14 +78,11 @@ export function ThreadQuestionnaire({ questions, pending, onAnswer }: Props) {
     )
 
     startTransition(async () => {
-      const answers = Object.fromEntries(
+      const sent = Object.fromEntries(
         given.map(([question, values]) => [question.question, answerOf(question, values)]),
       )
-      if (await onAnswer(answers)) {
-        setAnswered(
-          new Map(given.map(([question, values]) => [question.question, values.join(", ")])),
-        )
-      }
+      // Un texte libre n'est pas un choix : le fil le montre en bulle
+      if (await onAnswer(sent)) setAnswered({ choices: choicesOf(questions, sent) })
     })
   }
 

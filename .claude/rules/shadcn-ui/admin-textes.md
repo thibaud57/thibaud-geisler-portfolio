@@ -11,7 +11,7 @@ paths:
 
 ## À faire
 - **Valeurs métier** : celles de la base (catégories, statuts, formats), jamais des valeurs d'exemple ; l'ordre d'affichage commence à 1
-- **Un même mot pour une même donnée** : colonne, vue détail et formulaire lisent la même constante `*_FIELD_LABELS`, sans abréviation en colonne (« Nature » pour client ou perso) ; le titre d'une vue nomme l'entité en entier (« Entreprises de recrutement », « Entreprises prospects »)
+- **Un même mot pour une même donnée** : colonne, vue détail et formulaire lisent la même constante `*_FIELD_LABELS`, sans abréviation en colonne (« Nature » pour client ou perso), « PR » excepté ; le titre d'une vue nomme l'entité en entier (« Entreprises de recrutement », « Entreprises prospects »)
 - **Libellés bilingues** : en toutes lettres, « Nom (français) », jamais « Nom (FR) »
 - **Adresse** : l'admin vouvoie
 - **Libellés du CRM** : « Localité » (zones), « Actions » (compte d'un lead), « Jours par semaine », « Entreprise » pour l'entreprise d'une personne (jamais « Société »), « Conservation » pour l'échéance de conservation d'un lead

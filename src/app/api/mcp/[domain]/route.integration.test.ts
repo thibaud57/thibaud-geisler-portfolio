@@ -127,14 +127,6 @@ describe("POST /api/mcp/[domain]", () => {
     expect(res.status).toBe(401)
   })
 
-  it("rejects a key without the missions domain with 403", async () => {
-    const { key } = await createKey({ permissions: { crm: ["read", "write"] } })
-
-    const res = await postMcp({ domain: "missions", headers: { Authorization: `Bearer ${key}` } })
-
-    expect(res.status).toBe(403)
-  })
-
   it("accepts a key of the missions domain", async () => {
     const { key } = await createKey({ permissions: { missions: ["read", "write"] } })
 
@@ -255,6 +247,8 @@ describe("POST /api/mcp/[domain]", () => {
     ["portfolio", { crm: ["read", "write"] }],
     ["crm", { portfolio: ["read", "write"] }],
     ["comptabilite", { crm: ["read", "write"] }],
+    ["dev", { crm: ["read", "write"] }],
+    ["missions", { crm: ["read", "write"] }],
   ])(
     "answers 403 on /api/mcp/%s to a key limited to another domain",
     async (domain, permissions) => {

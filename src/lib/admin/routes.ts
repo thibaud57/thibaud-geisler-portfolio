@@ -6,6 +6,9 @@ import type { PeriodKey } from "@/lib/comptabilite/period-ids"
 import type {
   ActivityReportId,
   CompanyId,
+  DevAuditId,
+  DevProjectId,
+  DevSpecSessionId,
   EngagementNoteId,
   InvoiceId,
   OpportunityId,
@@ -29,6 +32,13 @@ export const ADMIN_API_KEYS_PATH = "/admin/cles-api"
 export const ADMIN_CONVERSATIONS_PATH = "/admin/conversations"
 export const ADMIN_MISSIONS_PATH = "/admin/missions"
 export const ADMIN_HISTORY_PATH = "/admin/historique"
+export const ADMIN_DEV_PROJECTS_PATH = "/admin/dev/projets"
+export const ADMIN_DEV_PROJECT_NEW_PATH = "/admin/dev/projets/nouveau"
+export const ADMIN_DEV_CARDS_PATH = "/admin/dev/kanban"
+export const ADMIN_DEV_BOARD_PATH = "/admin/dev/kanban/board"
+export const ADMIN_DEV_AUDITS_PATH = "/admin/dev/audits"
+export const ADMIN_DEV_FINDINGS_PATH = `${ADMIN_DEV_AUDITS_PATH}/constats`
+export const ADMIN_DEV_SPECS_PATH = "/admin/dev/specs"
 export const ADMIN_BILLING_PATH = "/admin/facturation"
 export const ADMIN_ACCOUNTING_RATES_PATH = `${ADMIN_BILLING_PATH}/taux`
 export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
@@ -74,6 +84,28 @@ export const engagementPagePath = (id: OpportunityId): Route =>
 export const engagementNotePath = (id: EngagementNoteId): Route =>
   `${ADMIN_HISTORY_PATH}/note/${id}` as Route
 
+export const devProjectPagePath = (id: DevProjectId): Route =>
+  `${ADMIN_DEV_PROJECTS_PATH}/${id}` as Route
+
+export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_PATH}/${id}` as Route
+
+export const devSpecSessionPath = (id: DevSpecSessionId): Route =>
+  `${ADMIN_DEV_SPECS_PATH}/${id}` as Route
+
+export const PROJECT_FILTER_PARAM = "projet"
+
+const projectListPath = (path: string, projectId: DevProjectId): Route =>
+  `${path}?${PROJECT_FILTER_PARAM}=${projectId}` as Route
+
+export const devSpecSessionsPath = (projectId: DevProjectId): Route =>
+  projectListPath(ADMIN_DEV_SPECS_PATH, projectId)
+
+export const devAuditsPath = (projectId: DevProjectId): Route =>
+  projectListPath(ADMIN_DEV_AUDITS_PATH, projectId)
+
 // Route Handler, pas une page : un `string` suffit à `<a href>`, que `typedRoutes` ne type pas.
 export const activityReportPdfPath = (id: ActivityReportId): string =>
   `/admin/api/activity-reports/${id}/pdf`
+
+export const devProjectFeaturesPath = (id: DevProjectId): string =>
+  `/admin/api/dev/projects/${id}/features`

@@ -16,6 +16,11 @@ import {
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
+  devAuditIdSchema,
+  devCardIdSchema,
+  devFindingIdSchema,
+  devProjectIdSchema,
+  devSpecSessionIdSchema,
   engagementNoteIdSchema,
   invoiceIdSchema,
   missionPhaseIdSchema,
@@ -51,12 +56,17 @@ import {
   type WorkstreamEpicId,
   type WorkstreamId,
   type WorkstreamTaskId,
+  type DevProjectId,
+  type ProjectId,
 } from "@/lib/ids"
+import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
+
+import { pullRequestFact } from "./pull-requests"
 
 // `tables` : celles que le fichier écrit, la liste complète coûte un TRUNCATE de 26 tables par test.
 export async function resetDatabase(tables: NonEmptyTables = ALL_TEST_TABLES): Promise<void> {
@@ -462,6 +472,154 @@ export async function seedWorkstreamTask(
   return workstreamTaskIdSchema.parse(row.id)
 }
 
+export async function seedDevProject(data: Partial<Prisma.DevProjectUncheckedCreateInput> = {}) {
+  const row = await prisma.devProject.create({
+    data: {
+      name: "Agent de veille",
+      description: "Veille automatisée pour Acme",
+      details: DEV_PROJECT_DETAILS_TEMPLATE,
+      ...data,
+    },
+  })
+  return devProjectIdSchema.parse(row.id)
+}
+
+export async function seedDevCard(
+  data: { projectId: string } & Partial<Prisma.DevCardUncheckedCreateInput>,
+) {
+  const row = await prisma.devCard.create({
+    data: {
+      title: "Notifier les alertes",
+      type: "FEATURE",
+      priority: "MOYENNE",
+      origin: "ADMIN",
+      ...data,
+    },
+  })
+  return devCardIdSchema.parse(row.id)
+}
+
+export function seedDevCardRun(
+  data: { cardId: string } & Partial<Prisma.DevCardRunUncheckedCreateInput>,
+) {
+  return prisma.devCardRun.create({
+    data: {
+      runId: crypto.randomUUID(),
+      type: "IMPLEMENTATION",
+      branch: "feat/alertes",
+      status: "RUNNING",
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+}
+
+/** Un audit dont le run court encore : ses constats ne sont pas lus. */
+export async function seedDevAudit(
+  data: { projectId: string } & Partial<Prisma.DevAuditUncheckedCreateInput>,
+) {
+  const row = await prisma.devAudit.create({
+    data: {
+      runId: crypto.randomUUID(),
+      status: "RUNNING",
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+  return devAuditIdSchema.parse(row.id)
+}
+
+/** Un audit soldé : il ne passe `DONE` qu'une fois ses constats lus. */
+export const seedDoneDevAudit = (data: Parameters<typeof seedDevAudit>[0]) =>
+  seedDevAudit({ status: "DONE", findingsReadAt: new Date("2027-01-04T09:12:00Z"), ...data })
+
+/** Un découpage dont le run court encore, avec le premier tour que toute session a. */
+export async function seedDevSpecSession(
+  data: { projectId: string } & Partial<Prisma.DevSpecSessionUncheckedCreateInput>,
+) {
+  const {
+    runId = crypto.randomUUID(),
+    runCreatedAt = new Date("2027-01-04T09:00:00Z"),
+    abandonedAt,
+  } = data
+  const row = await prisma.devSpecSession.create({
+    data: {
+      type: "DECOUPAGE",
+      feature: "Alertes",
+      newFeature: false,
+      status: "RUNNING",
+      runUpdatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+      runId,
+      runCreatedAt,
+      turns: { create: { runId, runCreatedAt, abandonedAt } },
+    },
+  })
+  return devSpecSessionIdSchema.parse(row.id)
+}
+
+export function seedDevSpecTurn(
+  data: { sessionId: string } & Partial<Prisma.DevSpecTurnUncheckedCreateInput>,
+) {
+  return prisma.devSpecTurn.create({
+    data: {
+      runId: crypto.randomUUID(),
+      runCreatedAt: new Date("2027-01-04T09:00:00Z"),
+      ...data,
+    },
+  })
+}
+
+export async function seedDevFinding(
+  data: { auditId: string } & Partial<Prisma.DevFindingUncheckedCreateInput>,
+) {
+  const row = await prisma.devFinding.create({
+    data: {
+      position: 0,
+      severity: "HAUTE",
+      category: "QUALITY",
+      title: "Flux lu sans délai d'expiration",
+      detail: "Un flux qui ne répond pas bloque la collecte.",
+      path: "src/feed.ts",
+      line: 42,
+      ...data,
+    },
+  })
+  return devFindingIdSchema.parse(row.id)
+}
+
+export function seedDevPullRequest(
+  data: { projectId: string } & Partial<Prisma.DevPullRequestUncheckedCreateInput>,
+) {
+  return prisma.devPullRequest.create({ data: { ...pullRequestFact(), ...data } })
+}
+
+export const storedDevCard = (id: string) => prisma.devCard.findUniqueOrThrow({ where: { id } })
+
+export const januaryMorning = (day: number) => new Date(Date.UTC(2027, 0, day, 9))
+
+/** Le statut d'une carte et sa pull request, « 148 OPEN ». */
+export async function storedCardPullRequest(id: string) {
+  const { status, pullRequest } = await prisma.devCard.findUniqueOrThrow({
+    where: { id },
+    select: { status: true, pullRequest: { select: { number: true, state: true } } },
+  })
+  return { status, pullRequest: pullRequest && `${pullRequest.number} ${pullRequest.state}` }
+}
+
+export async function seedPublicProjects(
+  type: "CLIENT" | "PERSONAL" = "PERSONAL",
+): Promise<[ProjectId, ProjectId]> {
+  const company = await seedCompany()
+  const seedOne = async (slug: string) =>
+    projectIdSchema.parse((await seedProject(company.id, { slug, type })).id)
+  return [await seedOne("one"), await seedOne("two")]
+}
+
+export const linkPublicProject = (devProjectId: DevProjectId, projectId: ProjectId) =>
+  prisma.devProjectPublicProject.create({ data: { devProjectId, projectId } })
+
 export function seedEngagementJournal(
   opportunityId: OpportunityId,
   data: Partial<Prisma.EngagementJournalUncheckedCreateInput> = {},
@@ -857,6 +1015,7 @@ export function stubNextTransactionCall(
   model:
     | "person"
     | "contact"
+    | "devProject"
     | "interview"
     | "prospectingAction"
     | "project"
@@ -890,7 +1049,14 @@ export function stubNextTransactionCall(
 
 // Rejoue au point d'écriture une violation d'unicité ou de clé étrangère que les gardes rendent inatteignable sans course.
 export function rejectNextTransactionWrite(
-  model: "person" | "contact" | "interview" | "prospectingAction" | "signal" | "weeklyReview",
+  model:
+    | "person"
+    | "contact"
+    | "interview"
+    | "prospectingAction"
+    | "signal"
+    | "weeklyReview"
+    | "devProject",
   error: unknown,
   method: "create" | "update" = "create",
 ): void {

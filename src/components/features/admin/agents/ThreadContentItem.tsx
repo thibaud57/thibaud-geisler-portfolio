@@ -1,38 +1,28 @@
 "use client"
 
-import { useState } from "react"
-import type { Route } from "next"
-import Link from "next/link"
+import { memo, useState } from "react"
 import { FilePen, FileX, ShieldCheck } from "lucide-react"
 
-import { Trace, TraceDescription, TraceIcon, TraceLine, TraceTitle } from "@/components/ui/trace"
+import { Trace } from "@/components/ui/trace"
 import type { AnswerIn, Decision, EntityAction } from "@/generated/agent-os/types.gen"
-import { detailHref } from "@/lib/admin/detail-links"
-import {
-  ADMIN_COMPANIES_PATH,
-  ADMIN_LEADS_PATH,
-  engagementNotePath,
-  engagementPagePath,
-} from "@/lib/admin/routes"
-import { formatStepDuration } from "@/lib/agent-jobs/format-duration"
+import { recordHref } from "@/lib/admin/record-href"
 import {
   CHOICE_OUTCOMES,
   type ApprovalOutcome,
   type MessageItem,
   type ProposalOutcome,
-  type Step,
   type ThreadItem,
 } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
-import { accountingRecordHref, isAccountingEntity } from "@/lib/comptabilite/record-links"
 import type { IconComponent } from "@/lib/icons"
-import { engagementNoteIdSchema, opportunityIdSchema } from "@/lib/ids"
-import { isMissionEntity, missionRecordPath } from "@/lib/missions/record-links"
 
+import { RunImage } from "./RunImage"
+import { StepGroup } from "./StepGroup"
 import { StreamingMarkdown } from "./StreamingMarkdown"
 import { ThreadProposal, type ThreadProposalVerbs } from "./ThreadProposal"
 import { ThreadQuestionnaire } from "./ThreadQuestionnaire"
-import { toolIcon } from "./tool-icons"
+import { TraceEntry } from "./TraceEntry"
+import { useSmoothedText } from "./use-smoothed-text"
 
 export interface ToastText {
   title: string
@@ -46,11 +36,16 @@ export interface ThreadToasts {
   denied: ToastText
 }
 
-export const JOB_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "Le job reprend." },
-  approved: { title: "Outil autorisé", description: "Le job reprend." },
-  denied: { title: "Outil refusé", description: "Le job continue sans lui." },
-}
+/** `agent` : l'agent du fil, en tête de phrase. */
+export const threadToastsOf = (agent: string): ThreadToasts => ({
+  answered: { title: "Réponse envoyée", description: `${agent} reprend.` },
+  approved: { title: "Outil autorisé", description: `${agent} reprend.` },
+  denied: { title: "Outil refusé", description: `${agent} continue sans lui.` },
+})
+
+export const JOB_TOASTS = threadToastsOf("Le job")
+export const DEV_RUN_TOASTS = threadToastsOf("Le run")
+export const SESSION_TOASTS = threadToastsOf("La session")
 
 /** Réponses du propriétaire : chacune rend `true` quand l'action a réussi (le toast est déjà posé), `false` sinon. */
 export interface ThreadActions {
@@ -88,75 +83,27 @@ const APPROVAL_REPLIES = {
   { decision: Decision; outcome: ApprovalOutcome; toast: keyof ThreadToasts }
 >
 
-function StepsTrace({ steps }: { steps: readonly Step[] }) {
-  return (
-    <Trace>
-      {steps.map((step) => {
-        const Icon = toolIcon(step.toolName)
-        return (
-          <TraceLine key={step.callId} status={step.state === "done" ? undefined : step.state}>
-            <TraceIcon>
-              <Icon />
-            </TraceIcon>
-            <TraceTitle>{step.label}</TraceTitle>
-            {step.state === "done" && step.durationMs !== null ? (
-              <TraceDescription>{formatStepDuration(step.durationMs)}</TraceDescription>
-            ) : null}
-          </TraceLine>
-        )
-      })}
-    </Trace>
-  )
-}
-
-const entityHref = (entity: string, id: string): Route | null => {
-  if (isMissionEntity(entity)) return missionRecordPath(entity, id)
-  if (isAccountingEntity(entity)) return accountingRecordHref(entity, id)
-  switch (entity) {
-    case "company":
-      return detailHref(ADMIN_COMPANIES_PATH, id)
-    case "lead":
-      return detailHref(ADMIN_LEADS_PATH, id)
-    // L'identifiant d'un journal est celui de son opportunité.
-    case "engagement-journal": {
-      const opportunityId = opportunityIdSchema.safeParse(id)
-      return opportunityId.success ? engagementPagePath(opportunityId.data) : null
-    }
-    // Une note n'a pas de page : la route redirige vers la fiche de son engagement.
-    case "engagement-note": {
-      const noteId = engagementNoteIdSchema.safeParse(id)
-      return noteId.success ? engagementNotePath(noteId.data) : null
-    }
-    default:
-      return null
-  }
-}
+// Un composant par texte, chacun avec sa révélation. Mémoïsé : chaque événement du fil rend tous les textes déjà écrits
+const SmoothedText = memo(function SmoothedText({ markdown }: { markdown: string }) {
+  return <StreamingMarkdown markdown={useSmoothedText(markdown)} />
+})
 
 const entityLineView = (action: EntityAction, entity: string, id: string) => {
   switch (action) {
     case "created":
     case "updated":
-      return { Icon: FilePen, title: "Fiche écrite", href: entityHref(entity, id) }
+      return { icon: FilePen, title: "Fiche écrite", href: recordHref(entity, id) }
     case "deleted":
       // Une fiche supprimée n'a plus de page à ouvrir.
-      return { Icon: FileX, title: "Fiche supprimée", href: null }
+      return { icon: FileX, title: "Fiche supprimée", href: null }
     default:
       return assertNever(action)
   }
 }
 
+// Run d'avant la release : sans étape à qui la rattacher, l'écriture garde sa ligne
 function EntityLine({ entity, id, action }: { entity: string; id: string; action: EntityAction }) {
-  const { Icon, title, href } = entityLineView(action, entity, id)
-  const line = (
-    <TraceLine>
-      <TraceIcon>
-        <Icon />
-      </TraceIcon>
-      <TraceTitle>{title}</TraceTitle>
-    </TraceLine>
-  )
-
-  return <Trace>{href === null ? line : <Link href={href}>{line}</Link>}</Trace>
+  return <TraceEntry {...entityLineView(action, entity, id)} durationMs={null} />
 }
 
 // L'issue rejouée par le flux fait foi : le clic ne tient la place que jusqu'à l'arrivée de l'événement de réponse
@@ -245,11 +192,15 @@ interface Props {
 export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts }: Props) {
   switch (item.kind) {
     case "steps":
-      return <StepsTrace steps={item.steps} />
+      return <StepGroup steps={item.steps} />
     case "text":
-      return <StreamingMarkdown markdown={item.markdown} />
+      return <SmoothedText markdown={item.markdown} />
     case "entity":
-      return <EntityLine entity={item.entity} id={item.id} action={item.action} />
+      return (
+        <Trace>
+          <EntityLine entity={item.entity} id={item.id} action={item.action} />
+        </Trace>
+      )
     case "proposal":
       return <ProposalCard item={item} icon={proposalIcon} pending={pending} actions={actions} />
     case "approval":
@@ -258,10 +209,13 @@ export function ThreadContentItem({ item, proposalIcon, pending, actions, toasts
       return (
         <ThreadQuestionnaire
           questions={item.questions}
+          answers={item.answers}
           pending={pending}
           onAnswer={(answers) => actions.answer(answers, toasts.answered)}
         />
       )
+    case "image":
+      return <RunImage runId={item.runId} attachmentId={item.attachmentId} caption={item.caption} />
     default:
       return assertNever(item)
   }

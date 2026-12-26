@@ -159,6 +159,10 @@ export const phaseEntity = defineEntity({
     const phase = await findMissionPhaseForAdmin(missionPhaseIdSchema.parse(id), new Date())
     return phase && { ...phaseView(phase), missionId: phase.opportunityId }
   },
+  async labelOf(id) {
+    const phase = await findMissionPhaseForAdmin(missionPhaseIdSchema.parse(id), new Date())
+    return phase && { label: phase.label }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const mission = await findMissionForAdmin(filters.missionId, new Date())

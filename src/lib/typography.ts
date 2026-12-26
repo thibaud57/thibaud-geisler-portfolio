@@ -10,6 +10,9 @@ export const LINK_CLASS =
 // est, la couleur suffit et le trait n'arrive qu'au survol.
 export const STANDALONE_LINK_CLASS = "text-primary no-underline underline-offset-4 hover:underline"
 
+// Lien ou bouton qui ouvre une fiche de l'admin : la couleur du texte, le trait au survol.
+export const RECORD_LINK_CLASS = "underline-offset-4 hover:underline"
+
 // Le badge par défaut alourdirait un bouton sm.
 export const COUNTER_BADGE_CLASS = "h-4 min-w-4 px-[5px] text-[10px] leading-none"
 

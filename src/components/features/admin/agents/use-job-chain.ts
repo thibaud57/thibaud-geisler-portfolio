@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
 import type { RunStatus } from "@/generated/agent-os"
-import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
+import { reduceThread, type Thread, type ThreadStatusTexts } from "@/lib/agent-jobs/thread"
+import { dateOrNull } from "@/lib/date-time"
+import { runTimesOf, type RunTimes } from "@/lib/agent-jobs/run-progress"
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 
+import { useActiveRuns } from "./ActiveRunsProvider"
 import { useRunEvents } from "./use-run-events"
 
 type Chain =
@@ -20,12 +23,12 @@ type Chain =
 
 const NO_RUN_IDS: readonly string[] = []
 
-const resetsAtOf = (iso: string | null): Date | null => (iso === null ? null : new Date(iso))
-
-interface JobChain {
+export interface RunChain {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   thread: Thread
+  /** Heures du dernier run, en regard de l'avancement. */
+  times: RunTimes
   streamFailed: boolean
   /** Statut du run : celui du fil dès son premier événement, celui lu avec la chaîne avant. */
   status: RunStatus | null
@@ -38,10 +41,15 @@ interface JobChain {
   reload: () => void
   /** Le fil suit le run d'une suite qui vient d'être demandée. */
   follow: (runId: string) => void
+  /** Le même run est reparti par un message : son flux clos se rouvre, la chaîne se relit. */
+  reopen: (runId: string) => void
 }
 
-/** Chaîne des runs d'un job (lue, puis rouverte à chaque conflit) et son fil rejoué puis suivi en direct. */
-export function useJobChain(runId: string): JobChain {
+/**
+ * Chaîne des runs qui mène à un run, relue à chaque conflit, avec son fil.
+ * `statusTexts`, propres à la surface, doit garder son identité d'un rendu à l'autre.
+ */
+export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): RunChain {
   const [chain, setChain] = useState<Chain>({ phase: "loading" })
   // Un conflit relit la chaîne : le nouveau tableau de runs rouvre le flux du run en cours
   const [reloads, setReloads] = useState(0)
@@ -59,7 +67,7 @@ export function useJobChain(runId: string): JobChain {
               phase: "ready",
               runIds: result.value.runIds,
               status: result.value.status,
-              quotaResetsAt: resetsAtOf(result.value.quotaResetsAt),
+              quotaResetsAt: dateOrNull(result.value.quotaResetsAt),
             }
           : { phase: "unreadable", message: result.message },
       )
@@ -71,8 +79,11 @@ export function useJobChain(runId: string): JobChain {
 
   const runIds = chain.phase === "ready" ? chain.runIds : NO_RUN_IDS
   const quotaResetsAt = chain.phase === "ready" ? chain.quotaResetsAt : null
-  const { entries, failed } = useRunEvents(runIds)
-  const thread = useMemo(() => reduceThread(entries, { quotaResetsAt }), [entries, quotaResetsAt])
+  const { entries, failed, forget } = useRunEvents(runIds)
+  const thread = useMemo(
+    () => reduceThread(entries, { quotaResetsAt, statusTexts }),
+    [entries, quotaResetsAt, statusTexts],
+  )
 
   const latestRunId = runIds.at(-1) ?? runId
   const lastEntryRunId = entries.at(-1)?.runId
@@ -90,7 +101,7 @@ export function useJobChain(runId: string): JobChain {
     if (!failedRun) return
     let ignore = false
     void readJobRunChain(latestRunId).then((result) => {
-      const resetsAt = result.ok ? resetsAtOf(result.value.quotaResetsAt) : null
+      const resetsAt = result.ok ? dateOrNull(result.value.quotaResetsAt) : null
       if (ignore || resetsAt === null) return
       setChain((current) =>
         current.phase === "ready" ? { ...current, quotaResetsAt: resetsAt } : current,
@@ -111,9 +122,19 @@ export function useJobChain(runId: string): JobChain {
     )
   }, [])
 
+  const reopen = useCallback(
+    (restartedId: string) => {
+      // La chaîne relue rouvre le flux : l'ouvrir ici aussi le rejouerait deux fois
+      forget(restartedId)
+      reload()
+    },
+    [forget, reload],
+  )
+
   return {
     unreadable: chain.phase === "unreadable" ? chain.message : null,
     thread,
+    times: runTimesOf(entries),
     streamFailed: failed,
     // Avant le premier événement du flux, l'état lu avec la chaîne tient lieu de badge
     status: thread.status ?? (chain.phase === "ready" ? chain.status : null),
@@ -123,5 +144,23 @@ export function useJobChain(runId: string): JobChain {
       chain.phase === "ready" && thread.status === chain.status && lastEntryRunId === latestRunId,
     reload,
     follow,
+    reopen,
   }
+}
+
+/** Actualise liste et fiche à chaque nouvel état, rejeu terminé : il repasse sinon par des états déjà reflétés. */
+export function useRefreshOnRunStatus(status: RunStatus | null, replayed: boolean): void {
+  const { refresh } = useActiveRuns()
+  const refreshedStatus = useRef<RunStatus | null>(null)
+
+  useEffect(() => {
+    if (status === null) return
+    if (refreshedStatus.current === null) {
+      if (replayed) refreshedStatus.current = status
+      return
+    }
+    if (status === refreshedStatus.current) return
+    refreshedStatus.current = status
+    refresh({ force: true })
+  }, [status, replayed, refresh])
 }

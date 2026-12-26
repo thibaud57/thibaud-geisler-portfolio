@@ -5,7 +5,7 @@ import { FileText, Plus } from "lucide-react"
 
 import { InvoiceFormDialog } from "@/components/features/admin/comptabilite/facturation/InvoiceFormDialog"
 import { TableCard } from "@/components/features/admin/detail/TableCard"
-import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
+import { useEditableRowDetail } from "@/components/features/admin/detail/use-editable-row-detail"
 import { buildActivityReportDetail } from "@/components/features/admin/missions/cra/activity-report-detail"
 import { activityReportColumns } from "@/components/features/admin/missions/cra/activity-report-columns"
 import { ActivityReportFormDialog } from "@/components/features/admin/missions/cra/ActivityReportFormDialog"
@@ -47,12 +47,6 @@ export function ActivityReportsCard({
   periodItems,
   invoiceFormContext,
 }: Props) {
-  // undefined : formulaire fermé ; target null : création. Le détail ne se rouvre qu'après un
-  // « Modifier » venu de lui (`fromDetail`), pas depuis le crayon de la table.
-  const [form, setForm] = useState<
-    { target: ClientMissionReport | null; fromDetail: boolean } | undefined
-  >(undefined)
-
   const [invoicing, setInvoicing] = useState<ActivityReportId | null>(null)
 
   // Du plus récent au plus ancien : le premier est celui dont la création reprend les destinataires.
@@ -61,17 +55,22 @@ export function ActivityReportsCard({
     [mission.activityReports],
   )
   const build = useCallback(
-    (report: ClientMissionReport) =>
+    (report: ClientMissionReport, { onEdit }: { onEdit: () => void }) =>
       buildActivityReportDetail(report, {
         clientName,
         phaseLabel: mission.phases.find((phase) => phase.id === report.phaseId)?.label ?? "",
-        onEdit: () => {
-          setForm({ target: report, fromDetail: true })
-        },
+        onEdit,
       }),
     [clientName, mission.phases],
   )
-  const { open: openDetail, dialog } = useRowDetail({
+  const {
+    open: openDetail,
+    dialog,
+    form,
+    openForm,
+    closeForm,
+    reopenAfterSave,
+  } = useEditableRowDetail({
     rows: reports,
     build,
     entity: "activity-report",
@@ -79,17 +78,15 @@ export function ActivityReportsCard({
   const columns = useMemo(
     () =>
       activityReportColumns({
-        onEdit: (report) => {
-          setForm({ target: report, fromDetail: false })
-        },
+        onEdit: openForm,
         onInvoice: (report) => {
           setInvoicing(report.id)
         },
       }),
-    [],
+    [openForm],
   )
   const openCreation = () => {
-    setForm({ target: null, fromDetail: false })
+    openForm(null)
   }
 
   return (
@@ -130,7 +127,7 @@ export function ActivityReportsCard({
           }}
         />
       ) : null}
-      {form !== undefined ? (
+      {form ? (
         <ActivityReportFormDialog
           key={form.target?.id ?? "new"}
           opportunityId={mission.id}
@@ -141,16 +138,11 @@ export function ActivityReportsCard({
           previousRecipientIds={reports[0]?.recipients.map((recipient) => recipient.id) ?? []}
           periodItems={periodItems}
           open
-          // Après la fermeture du formulaire : un dialog ne s'ouvre pas pendant que Radix libère le body.
           onSaved={(id) => {
-            const saved = reports.find((report) => report.id === id)
-            if (!saved || !form.fromDetail) return
-            window.setTimeout(() => {
-              openDetail(saved)
-            }, 0)
+            reopenAfterSave(reports.find((report) => report.id === id))
           }}
           onOpenChange={(isOpen) => {
-            if (!isOpen) setForm(undefined)
+            if (!isOpen) closeForm()
           }}
         />
       ) : null}

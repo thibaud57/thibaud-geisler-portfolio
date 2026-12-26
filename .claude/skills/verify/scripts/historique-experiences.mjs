@@ -6,8 +6,8 @@
 // porte le préfixe du passage.
 
 import {
-  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, deleteArgs, flat, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf,
-  runPrefix, sampleErrors, sql, BASE,
+  BASE, apiKeyScreens, callTool, checkedSignOut, cleanupStage, connectMcp, deleteArgs, flat, one, openAdmin, play,
+  purgeCrmLeftovers, refusalDetail, refusalOf, runPrefix, sampleErrors, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -281,7 +281,6 @@ await play(
     if (state.key) await stage("suppression de la clé", () => deleteKey(names.key))
     // Le SQL passe avant la déconnexion : un serveur tombé pendant le passage ne doit rien laisser dans la base réelle
     await stage("nettoyage", async () => purge(report))
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

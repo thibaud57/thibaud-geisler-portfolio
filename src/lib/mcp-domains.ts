@@ -1,7 +1,7 @@
 import { isOneOf } from "@/lib/is-one-of"
 
 // Sans server-only : le formulaire de création de clé l'importe côté client
-export const MCP_DOMAINS = ["crm", "portfolio", "missions", "comptabilite"] as const
+export const MCP_DOMAINS = ["crm", "portfolio", "missions", "dev", "comptabilite"] as const
 
 export type McpDomain = (typeof MCP_DOMAINS)[number]
 
@@ -9,6 +9,7 @@ export const MCP_DOMAIN_LABELS: Record<McpDomain, string> = {
   crm: "CRM",
   portfolio: "Portfolio",
   missions: "Missions",
+  dev: "Dev",
   comptabilite: "Comptabilité",
 }
 
@@ -45,4 +46,11 @@ export function parseAppTool(name: string): { domain: McpDomain; verb: string } 
   const [, domain, verb] = APP_TOOL_PATTERN.exec(name) ?? []
 
   return domain !== undefined && verb !== undefined && isMcpDomain(domain) ? { domain, verb } : null
+}
+
+/** Verbe commun d'un outil de l'app, `null` pour un verbe propre à son outil ou un outil hors de l'app. */
+export function appVerbOf(name: string): AppToolVerb | null {
+  const verb = parseAppTool(name)?.verb
+
+  return verb !== undefined && isAppToolVerb(verb) ? verb : null
 }

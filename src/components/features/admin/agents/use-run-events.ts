@@ -29,16 +29,37 @@ const without = (entries: readonly ThreadEntry[], runId: string): readonly Threa
     ? entries.filter((entry) => entry.runId !== runId)
     : entries
 
+// Les blocs d'un même message font une seule entrée : un run de plusieurs heures en envoie des milliers,
+// que le réducteur du fil relirait à chacun.
+const appended = (
+  entries: readonly ThreadEntry[],
+  { runId, event }: ThreadEntry,
+): readonly ThreadEntry[] => {
+  const last = entries.at(-1)
+  if (
+    event.type !== "text" ||
+    event.startsMessage ||
+    last?.runId !== runId ||
+    last.event.type !== "text"
+  ) {
+    return [...entries, { runId, event }]
+  }
+  const merged = { ...last.event, text: `${last.event.text}${event.text}` }
+  return [...entries.slice(0, -1), { runId, event: merged }]
+}
+
 /**
  * Un `EventSource` par run, du plus ancien au plus récent : le suivant s'ouvre quand le précédent
  * envoie `end`. La reprise après une coupure est celle d'`EventSource` (`Last-Event-ID`).
  * `runIds` doit garder son identité d'un rendu à l'autre : un nouveau tableau rouvre la chaîne,
  * sans rejouer les runs dont l'`end` est déjà reçu. `retry` la rouvre de même, pour les mêmes runs.
+ * `forget` oublie un run fini qui est reparti : la prochaine ouverture le rejoue depuis son début.
  */
 export function useRunEvents(runIds: readonly string[]): {
   entries: readonly ThreadEntry[]
   failed: boolean
   retry: () => void
+  forget: (runId: string) => void
 } {
   const [entries, setEntries] = useState<readonly ThreadEntry[]>([])
   const [attempt, setAttempt] = useState(0)
@@ -72,7 +93,7 @@ export function useRunEvents(runIds: readonly string[]): {
         if (!parsed.success) return
 
         const { data: event } = parsed
-        setEntries((previous) => [...previous, { runId, event }])
+        setEntries((previous) => appended(previous, { runId, event }))
         if (event.type === "end") {
           stream.close()
           endedRuns.current.add(runId)
@@ -113,5 +134,15 @@ export function useRunEvents(runIds: readonly string[]): {
     setAttempt((count) => count + 1)
   }, [])
 
-  return { entries, failed: failure?.chain === runIds && failure.attempt === attempt, retry }
+  const forget = useCallback((runId: string) => {
+    endedRuns.current.delete(runId)
+    setEntries((previous) => without(previous, runId))
+  }, [])
+
+  return {
+    entries,
+    failed: failure?.chain === runIds && failure.attempt === attempt,
+    retry,
+    forget,
+  }
 }

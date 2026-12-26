@@ -2,9 +2,11 @@ import type { ReactNode } from "react"
 
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 import type { StackedLines } from "@/lib/admin/stacked-lines"
 import { weeklyRhythmLines } from "@/lib/crm/opportunities"
 import type { IconComponent } from "@/lib/icons"
+import { keysOf } from "@/lib/keys-of"
 import { LABEL_CLASS } from "@/lib/typography"
 import { cn } from "@/lib/utils"
 import type { WorkMode } from "@/generated/prisma/client"
@@ -35,6 +37,30 @@ export function FactCard({ label, icon: Icon, children }: FactCardProps) {
         {children}
       </CardContent>
     </Card>
+  )
+}
+
+// La hauteur d'une valeur sur deux lignes : la card ne bouge pas à son arrivée.
+export function FactValueSkeleton() {
+  return <Skeleton className="h-9 w-24" />
+}
+
+interface IndicatorCardsProps<K extends string> {
+  cards: Record<K, Omit<FactCardProps, "children">>
+  // La valeur d'une carte, ou son squelette pendant la lecture.
+  value: (key: K) => ReactNode
+}
+
+/** Les indicateurs d'un écran de liste : une carte par clé, dans l'ordre de `cards`. */
+export function IndicatorCards<K extends string>({ cards, value }: IndicatorCardsProps<K>) {
+  return (
+    <FactGrid>
+      {keysOf(cards).map((key) => (
+        <FactCard key={key} {...cards[key]}>
+          {value(key)}
+        </FactCard>
+      ))}
+    </FactGrid>
   )
 }
 

@@ -240,6 +240,10 @@ export const purchaseEntity = defineEntity({
     const purchase = await findPurchase(id)
     return purchase && purchaseView(purchase)
   },
+  async labelOf(id) {
+    const purchase = await findPurchaseState(purchaseIdSchema.parse(id))
+    return purchase && { label: purchase.label }
+  },
   querySchema,
   async query({ filters = {}, order, limit, offset }) {
     const purchases = (await listPurchases()).filter(matchesFilters(filters))

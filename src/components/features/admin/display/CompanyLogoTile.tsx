@@ -1,14 +1,14 @@
 "use client"
 
 import { AssetImage } from "@/components/features/admin/assets/AssetImage"
+import { TILE_SIZE_CLASSES } from "@/components/features/admin/display/tile-sizes"
 import { useImageFallback } from "@/components/features/public/projects/use-image-fallback"
 import { cn } from "@/lib/utils"
 
 const SIZES = {
-  sm: { box: "size-4 rounded-sm", imgSizes: "16px" },
-  md: { box: "size-7 rounded-md", imgSizes: "28px" },
-  // Hauteur du titre et du sous-titre réunis dans l'en-tête d'une vue détail.
-  lg: { box: "size-12 rounded-lg", imgSizes: "48px" },
+  sm: { box: TILE_SIZE_CLASSES.sm, imgSizes: "16px" },
+  md: { box: TILE_SIZE_CLASSES.md, imgSizes: "28px" },
+  lg: { box: TILE_SIZE_CLASSES.lg, imgSizes: "48px" },
 } as const
 
 interface Props {

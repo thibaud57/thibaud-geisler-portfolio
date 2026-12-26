@@ -2,10 +2,9 @@ import { execSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { parseEnv } from "node:util"
 
-import { Client } from "pg"
 import type { TestProject } from "vitest/node"
 
-import { assertTestDatabase, deriveTestDatabases } from "@/testing/test-database"
+import { deriveTestDatabases, dropTestDatabases, onServer } from "@/testing/test-database"
 
 declare module "vitest" {
   export interface ProvidedContext {
@@ -34,23 +33,10 @@ export default async function setup(project: TestProject): Promise<void> {
     process.cwd(),
     project.vitest.config.maxWorkers,
   )
-  const admin = new Client({ connectionString: databases.adminUrl })
-  await admin.connect()
 
-  // `starts_with` plutôt que LIKE (`_` y est un joker) ; balaye aussi les workers en trop d'un run précédent
-  const dropAll = async () => {
-    const { rows } = await admin.query<{ datname: string }>(
-      "SELECT datname FROM pg_database WHERE starts_with(datname, $1)",
-      [databases.prefix],
-    )
-    for (const { datname } of rows) {
-      assertTestDatabase(datname)
-      await admin.query(`DROP DATABASE IF EXISTS ${admin.escapeIdentifier(datname)} WITH (FORCE)`)
-    }
-  }
-
-  try {
-    await dropAll()
+  await onServer(databases.adminUrl, async (admin) => {
+    // Balaye aussi les workers en trop d'un run précédent
+    await dropTestDatabases(admin, databases.prefix)
     await admin.query(`CREATE DATABASE ${admin.escapeIdentifier(databases.template.name)}`)
     // Sous-processus terminé avant la copie : `CREATE DATABASE ... TEMPLATE` refuse une base connectée.
     execSync("pnpm prisma migrate deploy", {
@@ -62,9 +48,7 @@ export default async function setup(project: TestProject): Promise<void> {
         `CREATE DATABASE ${admin.escapeIdentifier(worker.name)} TEMPLATE ${admin.escapeIdentifier(databases.template.name)}`,
       )
     }
-  } finally {
-    await admin.end()
-  }
+  })
 
   project.provide(
     "testDatabaseUrls",

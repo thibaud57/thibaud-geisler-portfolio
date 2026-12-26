@@ -27,6 +27,7 @@ const handlers = {
   crm: createDomainHandler("crm"),
   portfolio: createDomainHandler("portfolio"),
   missions: createDomainHandler("missions"),
+  dev: createDomainHandler("dev"),
   comptabilite: createDomainHandler("comptabilite"),
 } satisfies Record<McpDomain, McpHttpHandler>
 

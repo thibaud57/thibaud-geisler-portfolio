@@ -15,6 +15,8 @@ import { NONE_VALUE } from "@/lib/schemas/none-value"
 interface OptionBase<T extends string> {
   id?: string
   name?: string
+  // Formulaire visé quand le champ se rend hors de sa balise.
+  form?: string
   "aria-label"?: string
   "aria-invalid"?: boolean
   "aria-describedby"?: string
@@ -58,7 +60,13 @@ export function OptionSelect<T extends string>(props: OptionSelectProps<T>) {
   }
 
   return (
-    <Select name={name} value={radixValue} defaultValue={radixDefault} onValueChange={handleChange}>
+    <Select
+      name={name}
+      form={props.form}
+      value={radixValue}
+      defaultValue={radixDefault}
+      onValueChange={handleChange}
+    >
       <SelectTrigger
         id={props.id}
         className="w-full"

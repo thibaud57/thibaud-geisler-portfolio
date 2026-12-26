@@ -103,6 +103,11 @@ export const engagementNoteEntity = defineEntity({
     const note = await findEngagementNoteForAdmin(engagementNoteIdSchema.parse(id))
     return note && noteView(note)
   },
+  // Son seul libellé est son texte : la fiche reste sans nom
+  async labelOf(id) {
+    const note = await findEngagementNoteForAdmin(engagementNoteIdSchema.parse(id))
+    return note && { label: null }
+  },
   querySchema,
   async query({ filters, order, limit, offset }) {
     const notes = await findEngagementNotesForAdmin(filters.opportunityId)
