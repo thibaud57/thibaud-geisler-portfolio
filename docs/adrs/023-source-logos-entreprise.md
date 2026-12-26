@@ -10,7 +10,7 @@ technologies: ["Cloudflare R2", "Next.js", "Logo.dev", "Wayback Machine", "sharp
 
 # 🎯 Contexte
 
-Le logo d'une entreprise s'affiche depuis `Company.logoFilename`, une clé du bucket `portfolio-admin` sous `freelance/crm/entreprises/<slug>/` ([ADR-011](011-stockage-assets.md), amendement du 2026-09-22), sur les listes de l'espace admin comme sur les pages publiques des projets clients publiés. Depuis le sub-project `espace-admin/10`, ce fichier se dépose à la main.
+Le logo d'une entreprise s'affiche depuis `Company.logoFilename`, une clé du bucket `portfolio-admin` sous `freelance/crm/entreprises/<slug>/` ([ADR-011](011-stockage-assets.md)), sur les listes de l'espace admin comme sur les pages publiques des projets clients publiés. Depuis le sub-project `espace-admin/10`, ce fichier se dépose à la main.
 
 Le CRM tenu dans Notion affiche ses logos par une formule qui appelle Logo.dev à chaque affichage (`img.logo.dev/<domaine>?token=pk_…`). La Feature 2 « Domaine freelance » de `BRAINSTORM.md` prévoyait de reprendre ce service, appelé une fois puis stocké sous un nom prévisible.
 
@@ -75,7 +75,7 @@ D'où tirer le logo qui alimente `logoFilename`, sans abonnement, avec le droit 
 
 ## Option D : le site de l'entreprise, sa capture Wayback en repli, stocké dans R2
 
-**Description :** Un bouton « Récupérer le logo » lit la page à l'adresse `websiteUrl`, retient l'icône que le site déclare (`apple-touch-icon`, `<link rel="icon">` de la plus grande taille), la télécharge et la stocke dans R2. Quand le site n'est plus d'actualité (domaine repris par un tiers, par exemple), l'admin remplace l'adresse du champ par celle d'une capture Wayback (`web.archive.org/web/<horodatage>/<url>`), que le bouton lit brute grâce au suffixe `id_` (`web.archive.org/web/<horodatage>id_/<url>`). À défaut, le dépôt manuel reste.
+**Description :** Un bouton « Récupérer le logo » lit la page à l'adresse `websiteUrl`, retient l'icône que le site déclare (`apple-touch-icon`, `<link rel="icon">` de la plus grande taille), la télécharge et la stocke dans R2. Quand le site n'est plus d'actualité (domaine repris par un tiers, par exemple), l'admin remplace l'adresse du champ par celle d'une capture Wayback (`web.archive.org/web/<horodatage>/<url>`), que le bouton lit telle quelle. À défaut, le dépôt manuel reste.
 
 **Avantages :**
 - Ni clé, ni quota, ni abonnement : l'actif vient de l'entreprise elle-même

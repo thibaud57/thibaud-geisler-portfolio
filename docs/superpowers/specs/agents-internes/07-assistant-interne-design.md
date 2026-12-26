@@ -24,9 +24,9 @@ Ajoute l'assistant à l'admin : bouton d'en-tête, fenêtre flottante partagée 
 
 ## Dependencies
 
-- `04-client-agent-os-design.md` (statut: draft) : `startConversation`, `sendConversationMessage`, `stopRun`, `openRunEvents`, relais `/admin/api/runs/[id]/events`, faux `agent-os`
-- `05-jobs-fil-de-run-design.md` (statut: draft) : `FloatingPanel`, fournisseur de la fenêtre, `reduceThread`, `useRunEvents`, rendu du fil, `ChatPrompt`, `useDictation`, `StreamingMarkdown`, `ThreadProposal`, `answerJobRun`, `decideJobRun`, primitives de chat
-- `06-jobs-ecrans-design.md` (statut: draft) : vue Sourcing et `ADMIN_SOURCING_PATH`, nommée dans la ligne de contexte de la page
+- `04-client-agent-os-design.md` : `startConversation`, `sendConversationMessage`, `stopRun`, `openRunEvents`, relais `/admin/api/runs/[id]/events`, faux `agent-os`
+- `05-jobs-fil-de-run-design.md` : `FloatingPanel`, fournisseur de la fenêtre, `reduceThread`, `useRunEvents`, rendu du fil, `ChatPrompt`, `useDictation`, `StreamingMarkdown`, `ThreadProposal`, `answerJobRun`, `decideJobRun`, primitives de chat
+- `06-jobs-ecrans-design.md` : vue Sourcing et `ADMIN_SOURCING_PATH`, nommée dans la ligne de contexte de la page
 
 Hors de ce dépôt :
 - **Issues des questions et des accords** : les événements `answer` et `decision` d'`agent-os`, traduits par la dernière tâche du `05` ; le `07` reprend `reduceThread` dans l'état où le `05` le laisse, sans les attendre

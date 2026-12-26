@@ -23,10 +23,10 @@ Crée l'écran Actions prospection : cinq vues au menu, liste avec recherche, co
 
 ## Dependencies
 
-- `09-actions-prospection-donnees-design.md` (statut: draft) : modèle, règles de statut, actions (`changeProspectingActionStatus` compris), `erasePersonExchanges` étendue, `lastReplyAt`
-- `08-ecran-leads-design.md` (statut: draft) : écran des leads étendu ici (table, vue détail, page du lead)
-- `07-leads-donnees-design.md` (statut: draft) : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : `toAdminCompany`, `COMPANY_COLUMN_WIDTHS`, `CompaniesTable`, dérivé `worked`, étendus ici de `firstContactAt`
+- `09-actions-prospection-donnees-design.md` : modèle, règles de statut, actions (`changeProspectingActionStatus` compris), `erasePersonExchanges` étendue, `lastReplyAt`
+- `08-ecran-leads-design.md` : écran des leads étendu ici (table, vue détail, page du lead)
+- `07-leads-donnees-design.md` : `findPersonOptions()`, `PersonOption`, `personDisplayName` (`@/lib/persons`)
+- `04-liste-entreprises-enrichie-design.md` : `toAdminCompany`, `COMPANY_COLUMN_WIDTHS`, `CompaniesTable`, dérivé `worked`, étendus ici de `firstContactAt`
 
 ## Références de design
 

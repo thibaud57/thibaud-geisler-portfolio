@@ -21,8 +21,8 @@ date: "2026-09-26"
 
 ## Dependencies
 
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : champs, libellés et `AdminCompany` avec ses clients finaux
-- `03-formulaire-entreprise-enrichi-design.md` (statut: draft) : `AdminCompany` complété de ses champs de relation, notes et Détails, titres des blocs
+- `02-entreprise-enrichie-donnees-design.md` : champs, libellés et `AdminCompany` avec ses clients finaux
+- `03-formulaire-entreprise-enrichi-design.md` : `AdminCompany` complété de ses champs de relation, notes et Détails, titres des blocs
 
 ## Références de design
 

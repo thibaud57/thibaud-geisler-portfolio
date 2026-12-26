@@ -26,8 +26,8 @@ S'implémente après trois livraisons : la version d'agent-os qui porte ses sub-
 
 ## Dependencies
 
-- `05-jobs-fil-de-run-design.md` (statut: implemented) : `reduceThread`, `JobThread`, relais SSE, `answerJobRun`, `followUpJobRun`
-- `07-assistant-interne-design.md` (statut: implemented) : `AssistantThread`, `ChatPrompt`, envoi des pièces (`POST /admin/api/attachments`, `use-prompt-attachments`)
+- `05-jobs-fil-de-run-design.md` : `reduceThread`, `JobThread`, relais SSE, `answerJobRun`, `followUpJobRun`
+- `07-assistant-interne-design.md` : `AssistantThread`, `ChatPrompt`, envoi des pièces (`POST /admin/api/attachments`, `use-prompt-attachments`)
 
 ## Références de design
 

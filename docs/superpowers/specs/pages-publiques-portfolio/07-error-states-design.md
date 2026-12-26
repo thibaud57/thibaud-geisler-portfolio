@@ -27,8 +27,8 @@ Refactor des 3 fichiers spéciaux App Router actuellement en placeholder textuel
 
 ## Dependencies
 
-- `05-footer-global-design.md` (statut: implemented), les pages d'erreur du locale héritent automatiquement du `Footer` mounté dans `[locale]/layout.tsx`. Doit être livré pour cohérence visuelle bottom de page.
-- `06-navbar-globale-design.md` (statut: implemented), idem pour la `Navbar` sticky héritée du même layout (logo, nav, theme toggle, language switcher).
+- `05-footer-global-design.md`, les pages d'erreur du locale héritent automatiquement du `Footer` mounté dans `[locale]/layout.tsx`. Doit être livré pour cohérence visuelle bottom de page.
+- `06-navbar-globale-design.md`, idem pour la `Navbar` sticky héritée du même layout (logo, nav, theme toggle, language switcher).
 
 ## Files touched
 

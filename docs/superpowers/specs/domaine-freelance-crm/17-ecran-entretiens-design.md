@@ -21,13 +21,13 @@ Crée l'écran Entretiens (vues À venir et Journal, liste, page de création et
 
 ## Dependencies
 
-- `04-liste-entreprises-enrichie-design.md` (statut: draft) : `EnumBadge`, employé ici pour les glyphes des badges d'énumération et des selects
-- `07-leads-donnees-design.md` (statut: draft) : `findPersonOptions()` (personnes non opposées), `personFields`, `JOB_ROLES` et `JOB_ROLE_LABELS`, pour la création inline d'un correspondant inconnu
-- `08-ecran-leads-design.md` (statut: draft) : `LeadsTable`, colonnes, vue détail et page des leads, motif de page en cards (`LeadForm`), `RelatedLinksList` et `RelatedLinksCard`, `findCompanyOptions()` (posée pour la combobox Entreprise de `LeadForm`, réutilisée ici pour l'entreprise d'un nouveau correspondant), `SelectField`
-- `10-ecran-actions-prospection-design.md` (statut: draft) : champ date et heure du formulaire des actions, sorti ici pour servir aux deux
-- `13-contacts-design.md` (statut: draft) : `ContactType`, `CONTACT_TYPES`, `CONTACT_TYPE_LABELS`, `CONTACT_TYPE_ICONS`, route `/admin/contacts`, pour le type de contact d'un correspondant inconnu et les correspondants cliquables
-- `15-ecran-opportunites-design.md` (statut: draft) : `OpportunitiesTable`, vue détail, page et suppression d'une opportunité, étendues ici
-- `16-entretiens-donnees-design.md` (statut: draft) : modèle, actions, lecture `AdminInterview`, `status`, `outcome`, correspondants `Person[]`, titre et entretien précédent déduits, gabarits selon le type, `INTERVIEW_TYPE_ICONS`, `INTERVIEW_STATUS_ICONS`, `INTERVIEW_OUTCOME_ICONS`, `INTERVIEW_DECISION_ICONS`
+- `04-liste-entreprises-enrichie-design.md` : `EnumBadge`, employé ici pour les glyphes des badges d'énumération et des selects
+- `07-leads-donnees-design.md` : `findPersonOptions()` (personnes non opposées), `personFields`, `JOB_ROLES` et `JOB_ROLE_LABELS`, pour la création inline d'un correspondant inconnu
+- `08-ecran-leads-design.md` : `LeadsTable`, colonnes, vue détail et page des leads, motif de page en cards (`LeadForm`), `RelatedLinksList` et `RelatedLinksCard`, `findCompanyOptions()` (posée pour la combobox Entreprise de `LeadForm`, réutilisée ici pour l'entreprise d'un nouveau correspondant), `SelectField`
+- `10-ecran-actions-prospection-design.md` : champ date et heure du formulaire des actions, sorti ici pour servir aux deux
+- `13-contacts-design.md` : `ContactType`, `CONTACT_TYPES`, `CONTACT_TYPE_LABELS`, `CONTACT_TYPE_ICONS`, route `/admin/contacts`, pour le type de contact d'un correspondant inconnu et les correspondants cliquables
+- `15-ecran-opportunites-design.md` : `OpportunitiesTable`, vue détail, page et suppression d'une opportunité, étendues ici
+- `16-entretiens-donnees-design.md` : modèle, actions, lecture `AdminInterview`, `status`, `outcome`, correspondants `Person[]`, titre et entretien précédent déduits, gabarits selon le type, `INTERVIEW_TYPE_ICONS`, `INTERVIEW_STATUS_ICONS`, `INTERVIEW_OUTCOME_ICONS`, `INTERVIEW_DECISION_ICONS`
 
 ## Références de design
 

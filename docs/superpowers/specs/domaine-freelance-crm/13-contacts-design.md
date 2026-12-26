@@ -21,10 +21,10 @@ Ajoute le modèle `Contact` comme rôle d'une personne (clé `personId`, types, 
 
 ## Dependencies
 
-- `07-leads-donnees-design.md` (statut: implemented) : modèles `Person` et `Lead`, `personFields`, `linkedin.ts`, `job-roles.ts`, `persons.ts` (`PERSON_FIELD_LABELS`, `personDisplayName`, `OPTED_OUT_CLEARED`), `PersonLockedError`, `optOutPerson`, `erasePersonExchanges`
-- `08-ecran-leads-design.md` (statut: implemented) : motif de page en cards (`LeadForm`), `PERSON_SECTION_TITLES`, `OptOutPersonDialog`, `ErasePersonExchangesDialog`, `DetailDialog` à `onEdit` facultatif, `findCompanyOptions`, `details-templates.ts`
-- `09-actions-prospection-donnees-design.md` (statut: implemented) : modèle `ProspectingAction` (`personId`, `occurredAt`, `respondedAt`, `status`)
-- `10-ecran-actions-prospection-design.md` (statut: implemented) : `src/lib/person-retention.ts` (`retentionEndOf`, `isRetentionOver`), échéance des leads, absente des contacts
+- `07-leads-donnees-design.md` : modèles `Person` et `Lead`, `personFields`, `linkedin.ts`, `job-roles.ts`, `persons.ts` (`PERSON_FIELD_LABELS`, `personDisplayName`, `OPTED_OUT_CLEARED`), `PersonLockedError`, `optOutPerson`, `erasePersonExchanges`
+- `08-ecran-leads-design.md` : motif de page en cards (`LeadForm`), `PERSON_SECTION_TITLES`, `OptOutPersonDialog`, `ErasePersonExchangesDialog`, `DetailDialog` à `onEdit` facultatif, `findCompanyOptions`, `details-templates.ts`
+- `09-actions-prospection-donnees-design.md` : modèle `ProspectingAction` (`personId`, `occurredAt`, `respondedAt`, `status`)
+- `10-ecran-actions-prospection-design.md` : `src/lib/person-retention.ts` (`retentionEndOf`, `isRetentionOver`), échéance des leads, absente des contacts
 
 ## Références de design
 

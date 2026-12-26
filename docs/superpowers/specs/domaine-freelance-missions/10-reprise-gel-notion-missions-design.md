@@ -38,11 +38,11 @@ Exclut :
 
 ## Dependencies
 
-- `01-phases-cra-donnees-design.md` (statut: draft) : modèles et schémas des phases, pièces, CRA, outils du client ; clés et dépôt des fichiers (`contractDocumentKey`, `activityReportDocumentKey`, `putMissionFile`).
-- `02-chantiers-donnees-design.md` (statut: draft) : modèles et schémas des chantiers et de leurs éléments ; `deliverableFileKey`.
-- `05-onglet-cra-design.md` (statut: draft) : gabarit du contenu d'un CRA et titres de semaine (`weekHeading`).
-- `08-bascule-commandes-missions-design.md` (statut: draft) : commandes de mission sur l'app, branche et dossier `notion` du toolkit que ce sub-project retire.
-- `09-jobs-missions-design.md` (statut: draft) : menu des semaines à écrire du CRA (`craWeeksToWrite`), que les contrôles de la reprise relisent.
+- `01-phases-cra-donnees-design.md` : modèles et schémas des phases, pièces, CRA, outils du client ; clés et dépôt des fichiers (`contractDocumentKey`, `activityReportDocumentKey`, `putMissionFile`).
+- `02-chantiers-donnees-design.md` : modèles et schémas des chantiers et de leurs éléments ; `deliverableFileKey`.
+- `05-onglet-cra-design.md` : gabarit du contenu d'un CRA et titres de semaine (`weekHeading`).
+- `08-bascule-commandes-missions-design.md` : commandes de mission sur l'app, branche et dossier `notion` du toolkit que ce sub-project retire.
+- `09-jobs-missions-design.md` : menu des semaines à écrire du CRA (`craWeeksToWrite`), que les contrôles de la reprise relisent.
 
 Hors de ce dépôt :
 - la reprise finale du CRM (`agents-internes/09`) est jouée avant. Elle vide puis recharge opportunités et personnes, donc leurs identifiants, auxquels les missions se rattachent ;

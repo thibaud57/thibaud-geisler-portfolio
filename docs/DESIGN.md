@@ -409,7 +409,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Fenêtre du fil d'un run | `RunThreadFrame` | partagé | Fil d'un job comme d'un run de dev : en-tête, état, arrêt |
 | Corps du fil d'un run | `RunThreadBody` | partagé | Défilement, travail en cours et erreurs, en fenêtre comme en page |
 | Badge qui ouvre un fil | `ThreadBadge` | partagé | Ligne « Run » d'une vue détail |
-| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; acceptée ou refusée, son glyphe d'issue remplace les boutons ; remplacée, elle se replie en une ligne |
+| Proposition à trancher | `Item` | shadcn/ui | Refuser puis Accepter ; texte entier, qui défile au-delà de 240px ; acceptée ou refusée, son glyphe d'issue remplace les boutons ; remplacée, elle se replie en une ligne |
 | Réponse en streaming | `StreamingMarkdown` | partagé | Même rendu que `MarkdownContent`, hors images |
 
 ### Effets visuels

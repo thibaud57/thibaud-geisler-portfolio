@@ -27,7 +27,7 @@ Promotion de la liste des nav items vers une constante TS `src/config/nav-items.
 
 ## Dependencies
 
-- `05-footer-global-design.md` (statut: implemented), ce sub-project refacto `Footer.tsx` pour consommer le nouveau `BrandLogo`. L'ordre topologique (05 puis 06) garantit que la duplication light/dark à refactorer existe au moment de la promotion.
+- `05-footer-global-design.md`, ce sub-project refacto `Footer.tsx` pour consommer le nouveau `BrandLogo`. L'ordre topologique (05 puis 06) garantit que la duplication light/dark à refactorer existe au moment de la promotion.
 
 Éléments déjà livrés hors feature, réutilisés sans modification : `LanguageSwitcher.tsx` (sub-project `support-multilingue/06-selecteur-langue`, statut: implemented), `ThemeToggle.tsx` (bootstrap layout, opérationnel), `Sheet` shadcn (`src/components/ui/sheet.tsx`), `Link` localisé `@/i18n/navigation`, `usePathname` localisé `@/i18n/navigation`, `next/image`, `cn()` `@/lib/utils`. Helper `buildAssetUrl` `src/lib/assets.ts` réutilisé par `BrandLogo`.
 

@@ -21,8 +21,8 @@ Crée le modèle `Person` (l'identité, les coordonnées, l'entreprise et l'oppo
 
 ## Dependencies
 
-- `01-rgpd-prospection-design.md` (statut: draft) : durées de conservation, point de départ des 3 ans, données gardées après une opposition
-- `02-entreprise-enrichie-donnees-design.md` (statut: draft) : enum `Zone` du schema `freelance` et `src/lib/zones.ts`, partagés avec les personnes
+- `01-rgpd-prospection-design.md` : durées de conservation, point de départ des 3 ans, données gardées après une opposition
+- `02-entreprise-enrichie-donnees-design.md` : enum `Zone` du schema `freelance` et `src/lib/zones.ts`, partagés avec les personnes
 
 ## Files touched
 
