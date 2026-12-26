@@ -7,7 +7,7 @@ import { placementColumns } from "@/components/features/admin/finances/investiss
 import { usePlacementDetail } from "@/components/features/admin/finances/investissement/use-placement-detail"
 import { DataTable } from "@/components/features/admin/table/DataTable"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
-import type { Sections } from "@/components/features/admin/table/sections"
+import { labelledSections } from "@/components/features/admin/table/labelled-sections"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
 import { formatExactEuros, formatSignedEuros, formatWholeEuros } from "@/lib/currency"
 import {
@@ -24,20 +24,11 @@ import {
   PLACEMENT_STATUS_LABELS,
 } from "@/lib/finances/placements"
 import { PlacementIcon } from "@/lib/icons"
-import { requireOption } from "@/lib/is-one-of"
 import { keysOf } from "@/lib/keys-of"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminPlacement } from "@/server/queries/finances"
 
-const GROUPS = keysOf(PLACEMENT_GROUP_LABELS)
-const groupRank = (key: string) => GROUPS.indexOf(requireOption(GROUPS, key))
-
-const SECTIONS: Sections<AdminPlacement> = {
-  key: placementGroup,
-  label: (key) => PLACEMENT_GROUP_LABELS[requireOption(GROUPS, key)],
-  compare: (a, b) => groupRank(a) - groupRank(b),
-  meta: placementGroupMeta,
-}
+const SECTIONS = labelledSections(PLACEMENT_GROUP_LABELS, placementGroup, placementGroupMeta)
 
 const FACETS = [
   enumFacet(

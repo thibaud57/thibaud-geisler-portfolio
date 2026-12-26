@@ -16,11 +16,13 @@ import {
   shownVatAmounts,
   urssafDefaultDueOn,
   urssafMonths,
+  vatPeriodAt,
   vatPeriodLabel,
   vatPeriods,
   type Contributions,
   type DeclarationStatus,
   type VatPeriodKey,
+  type VatRegimeTimeline,
 } from "@/lib/comptabilite/declarations"
 import { htCents, invoiceAmounts, type InvoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
 import {
@@ -34,7 +36,7 @@ import {
   type InvoiceStatus,
 } from "@/lib/comptabilite/invoices"
 import { vatPeriodKey, type PeriodKey } from "@/lib/comptabilite/period-ids"
-import { assignVatPurchases } from "@/lib/comptabilite/purchase-periods"
+import { assignVatPurchases, type VatPurchase } from "@/lib/comptabilite/purchase-periods"
 import {
   awaitedVatCents,
   isPurchaseCounted,
@@ -72,6 +74,7 @@ import {
   MISSION_OPPORTUNITY_WHERE,
   missionClientOf,
 } from "@/lib/missions/missions"
+import { monthBounds } from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { compareNames } from "@/lib/text"
@@ -80,11 +83,13 @@ import {
   readPaidInvoices,
   readVatPurchases,
   readVatRegime,
+  toPaidInvoices,
   toVatPurchase,
   urssafPeriodAmounts,
   vatPeriodAmounts,
   vatPurchaseSelect,
   type InvoiceRef,
+  type PaidInvoice,
   type PurchaseRef,
 } from "@/server/comptabilite/declaration-amounts"
 import { companyRefSelect, type CompanyRef } from "@/server/queries/company-ref"
@@ -222,21 +227,27 @@ const toAdminInvoice = (
   }
 }
 
+const readInvoiceRows = () =>
+  prisma.invoice.findMany({
+    select: invoiceSelect,
+    orderBy: [{ issuedOn: "desc" }, { id: "desc" }],
+  })
+
+// Tri stable : à rang illisible (0, après les rangs ≥ 1), l'ordre par émission est gardé.
+const toAdminInvoices = (
+  rows: readonly InvoiceRow[],
+  rates: readonly DatedRate[],
+  today: Date,
+): AdminInvoice[] =>
+  rows
+    .map((row) => toAdminInvoice(row, rates, today))
+    .toSorted((a, b) => (b.rank ?? 0) - (a.rank ?? 0))
+
 export async function findInvoicesForAdmin(
   now: Date,
 ): Promise<{ invoices: AdminInvoice[]; missingRanks: number[] }> {
-  const [rows, rates] = await Promise.all([
-    prisma.invoice.findMany({
-      select: invoiceSelect,
-      orderBy: [{ issuedOn: "desc" }, { id: "desc" }],
-    }),
-    readPublisherRates(),
-  ])
-  const today = zonedToday(now)
-  // Tri stable : à rang illisible (0, après les rangs ≥ 1), l'ordre par émission est gardé.
-  const invoices = rows
-    .map((row) => toAdminInvoice(row, rates, today))
-    .toSorted((a, b) => (b.rank ?? 0) - (a.rank ?? 0))
+  const [rows, rates] = await Promise.all([readInvoiceRows(), readPublisherRates()])
+  const invoices = toAdminInvoices(rows, rates, zonedToday(now))
   return {
     invoices,
     missingRanks: missingInvoiceRanks(invoices.flatMap((invoice) => invoice.rank ?? [])),
@@ -429,19 +440,23 @@ const toDeclarationRecord = <Id extends UrssafDeclarationId | VatDeclarationId>(
 const declaredContributions = (euros: number | null): Contributions =>
   euros === null ? { kind: "rate_missing" } : { kind: "computed", euros }
 
-export async function findUrssafDeclarationsForAdmin(now: Date): Promise<AdminUrssafPeriod[]> {
-  const [rows, invoices, rates] = await Promise.all([
-    prisma.urssafDeclaration.findMany(),
-    readPaidInvoices(),
-    readPublisherRates(),
-  ])
+interface UrssafSources {
+  readonly records: readonly UrssafDeclaration[]
+  readonly invoices: readonly PaidInvoice[]
+  readonly rates: readonly DatedRate[]
+}
+
+export function urssafPeriodsFrom(
+  { records, invoices, rates }: UrssafSources,
+  today: Date,
+): AdminUrssafPeriod[] {
   const months = urssafMonths(
     invoices.map(({ paidOn }) => paidOn),
-    rows.map(({ month }) => month),
-    zonedToday(now),
+    records.map(({ month }) => month),
+    today,
   )
   return months.map((month) => {
-    const row = rows.find((stored) => stored.month.getTime() === month.getTime()) ?? null
+    const row = records.find((stored) => stored.month.getTime() === month.getTime()) ?? null
     const current = urssafPeriodAmounts(month, invoices, rates)
     const frozen = { revenueEuros: row?.declaredRevenueEuros ?? null }
     return {
@@ -463,28 +478,52 @@ export async function findUrssafDeclarationsForAdmin(now: Date): Promise<AdminUr
   })
 }
 
+export type UrssafMonth = Pick<AdminUrssafPeriod, "month" | "revenueEuros" | "contributions">
+
+// Le mois en cours, que `urssafPeriodsFrom` ne liste pas tant qu'il n'est pas terminé.
+export function currentUrssafMonth(
+  { invoices, rates }: Pick<UrssafSources, "invoices" | "rates">,
+  today: Date,
+): UrssafMonth {
+  const { startDate: month } = monthBounds(today)
+  const { revenueEuros, contributions } = urssafPeriodAmounts(month, invoices, rates)
+  return { month, revenueEuros, contributions }
+}
+
+export async function findUrssafDeclarationsForAdmin(now: Date): Promise<AdminUrssafPeriod[]> {
+  const [records, invoices, rates] = await Promise.all([
+    prisma.urssafDeclaration.findMany(),
+    readPaidInvoices(),
+    readPublisherRates(),
+  ])
+  return urssafPeriodsFrom({ records, invoices, rates }, zonedToday(now))
+}
+
 export interface VatDeclarationsData {
   readonly periods: readonly AdminVatPeriod[]
   readonly regimeIncomplete: boolean
   readonly vatLiable: boolean
 }
 
-export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclarationsData> {
-  const [rows, invoices, purchases, regime] = await Promise.all([
-    prisma.vatDeclaration.findMany(),
-    readPaidInvoices(),
-    readVatPurchases(),
-    readVatRegime(),
-  ])
-  const today = zonedToday(now)
-  const { periods, derived, regimeIncomplete } = vatPeriods(regime, rows, today)
-  const assigned = assignVatPurchases(purchases, periods, rows, regime.vatLiableSince)
+interface VatSources {
+  readonly records: readonly VatDeclaration[]
+  readonly invoices: readonly PaidInvoice[]
+  readonly purchases: readonly VatPurchase[]
+  readonly regime: VatRegimeTimeline
+}
+
+export function vatPeriodsFrom(
+  { records, invoices, purchases, regime }: VatSources,
+  today: Date,
+): VatDeclarationsData {
+  const { periods, derived, regimeIncomplete } = vatPeriods(regime, records, today)
+  const assigned = assignVatPurchases(purchases, periods, records, regime.vatLiableSince)
   return {
     periods: periods.map(({ kind, periodStart, periodEnd }) => {
       const period = { kind, periodStart, periodEnd }
-      const row = rows.find((stored) => isSameVatPeriod(stored, period)) ?? null
+      const row = records.find((stored) => isSameVatPeriod(stored, period)) ?? null
       const counted = assigned.get(vatPeriodKey(period)) ?? []
-      const current = vatPeriodAmounts(period, invoices, row, rows, counted)
+      const current = vatPeriodAmounts(period, invoices, row, records, counted)
       const frozen = {
         baseCents: row?.declaredBaseCents ?? null,
         collectedCents: row?.declaredCollectedCents ?? null,
@@ -508,6 +547,77 @@ export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclara
     }),
     regimeIncomplete,
     vatLiable: isVatLiable(regime, today),
+  }
+}
+
+export interface CurrentVat extends VatPeriodKey {
+  readonly payableCents: number
+}
+
+// Les achats se rattachent ici avec la période en cours en plus : les listes des périodes terminées ne bougent pas.
+export function currentVatPeriod(
+  { records, invoices, purchases, regime }: VatSources,
+  periods: readonly AdminVatPeriod[],
+  today: Date,
+): CurrentVat | null {
+  const period = vatPeriodAt(regime, today)
+  if (period === null) return null
+  const assigned = assignVatPurchases(
+    purchases,
+    [...periods, period],
+    records,
+    regime.vatLiableSince,
+  )
+  // Sans fiche : une période en cours déjà enregistrée est dans `periods`, qui prime sur celle-ci.
+  const { payableCents } = vatPeriodAmounts(
+    period,
+    invoices,
+    null,
+    records,
+    assigned.get(vatPeriodKey(period)) ?? [],
+  )
+  return { ...period, payableCents }
+}
+
+export async function findVatDeclarationsForAdmin(now: Date): Promise<VatDeclarationsData> {
+  const [records, invoices, purchases, regime] = await Promise.all([
+    prisma.vatDeclaration.findMany(),
+    readPaidInvoices(),
+    readVatPurchases(),
+    readVatRegime(),
+  ])
+  return vatPeriodsFrom({ records, invoices, purchases, regime }, zonedToday(now))
+}
+
+export interface DeclarationSources {
+  readonly invoices: readonly AdminInvoice[]
+  readonly paidInvoices: readonly PaidInvoice[]
+  readonly rates: readonly DatedRate[]
+  readonly regime: VatRegimeTimeline
+  readonly purchases: readonly VatPurchase[]
+  readonly urssafRecords: readonly UrssafDeclaration[]
+  readonly vatRecords: readonly VatDeclaration[]
+}
+
+// Pour qui lit les factures et les deux déclarations d'un coup ; les écrans Déclarations, eux, ne lisent que la leur.
+export async function readDeclarationSources(now: Date): Promise<DeclarationSources> {
+  const [rows, rates, regime, purchases, urssafRecords, vatRecords] = await Promise.all([
+    readInvoiceRows(),
+    readPublisherRates(),
+    readVatRegime(),
+    readVatPurchases(),
+    prisma.urssafDeclaration.findMany(),
+    prisma.vatDeclaration.findMany(),
+  ])
+  const invoices = toAdminInvoices(rows, rates, zonedToday(now))
+  return {
+    invoices,
+    paidInvoices: toPaidInvoices(invoices),
+    rates,
+    regime,
+    purchases,
+    urssafRecords,
+    vatRecords,
   }
 }
 

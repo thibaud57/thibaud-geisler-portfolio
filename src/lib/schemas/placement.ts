@@ -1,7 +1,6 @@
 import { z } from "zod"
 
 import { PlacementCategory, PlacementStatus } from "@/generated/prisma/browser"
-import { zonedToday } from "@/lib/date-time"
 import { lacksPaymentDay, targetShareIssue, type TargetShareIssue } from "@/lib/finances/placements"
 import {
   companyIdField,
@@ -16,7 +15,7 @@ import {
   notesField,
   optionalInt,
   optionalSignedEuroCentsField,
-  requiredDateField,
+  pastDayField,
 } from "@/lib/schemas/fields"
 
 const PAID_IN_MESSAGE = "Saisissez un montant en euros, négatif pour un retrait"
@@ -70,9 +69,7 @@ export type PlacementInput = z.infer<typeof placementSchema>
 export const statementSchema = z.object({
   placementId: placementIdField("Choisissez un placement"),
   valueCents: amountField,
-  on: requiredDateField.refine((on) => on <= zonedToday(new Date()), {
-    error: STATEMENT_IN_FUTURE_MESSAGE,
-  }),
+  on: pastDayField(STATEMENT_IN_FUTURE_MESSAGE),
   paidInCents: optionalSignedEuroCentsField(PAID_IN_MESSAGE),
 })
 

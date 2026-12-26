@@ -7,6 +7,7 @@ import type { BudgetView } from "@/lib/finances/budget-views"
 import type { PlacementView } from "@/lib/finances/placement-views"
 import type {
   ActivityReportId,
+  BankAccountId,
   CompanyId,
   EngagementNoteId,
   ExpenseId,
@@ -40,6 +41,7 @@ export const ADMIN_DECLARATIONS_PATH = "/admin/declarations"
 export const ADMIN_DECLARATIONS_URSSAF_PATH = `${ADMIN_DECLARATIONS_PATH}/urssaf`
 export const ADMIN_DECLARATIONS_VAT_PATH = `${ADMIN_DECLARATIONS_PATH}/tva`
 export const ADMIN_PURCHASES_PATH = "/admin/achats"
+export const ADMIN_TREASURY_PATH = "/admin/tresorerie"
 export const ADMIN_BUDGET_PATH = "/admin/budget"
 export const ADMIN_LOANS_PATH = "/admin/dettes"
 export const ADMIN_PLACEMENTS_PATH = "/admin/investissement"
@@ -68,6 +70,7 @@ export const ADMIN_PLACEMENT_VIEW_PATHS: Record<PlacementView, Route> = {
 export const invoiceDetailHref = (id: InvoiceId) => detailHref(ADMIN_BILLING_PATH, id)
 export const purchaseDetailHref = (id: PurchaseId) => detailHref(ADMIN_PURCHASES_PATH, id)
 export const vatPeriodDetailHref = (id: PeriodKey) => detailHref(ADMIN_DECLARATIONS_VAT_PATH, id)
+export const bankAccountDetailHref = (id: BankAccountId) => detailHref(ADMIN_TREASURY_PATH, id)
 export const expenseDetailHref = (id: ExpenseId) => detailHref(ADMIN_BUDGET_PATH, id)
 export const loanDetailHref = (id: LoanId) => detailHref(ADMIN_LOANS_PATH, id)
 export const placementDetailHref = (id: PlacementId) => detailHref(ADMIN_PLACEMENTS_PATH, id)

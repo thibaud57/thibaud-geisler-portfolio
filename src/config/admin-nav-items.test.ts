@@ -65,6 +65,13 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(budget?.subItems?.at(-1)?.href).toBe("/admin/budget/versements")
   })
 
+  it("links Trésorerie first in Finances", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const [first] = group && "items" in group ? group.items : []
+
+    expect(first).toMatchObject({ label: "Trésorerie", href: "/admin/tresorerie" })
+  })
+
   it("lists Dettes between Budget and Investissement", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
     const items = group && "items" in group ? group.items : []

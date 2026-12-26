@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-import { isoDayToDate } from "@/lib/date-time"
+import { isoDayToDate, zonedToday } from "@/lib/date-time"
 import { emptyToNull, NONE_VALUE, nullifyNoneValue } from "@/lib/schemas/none-value"
 
 export const NOTES_MAX_LENGTH = 200
@@ -41,6 +41,10 @@ export const notesField = z
 
 // `z.coerce.date` reporterait un 31 février au 3 mars.
 export const requiredDateField = z.iso.date({ error: "Date invalide" }).transform(isoDayToDate)
+
+// L'horloge se lit à chaque validation, pas au chargement du module.
+export const pastDayField = (futureMessage: string) =>
+  requiredDateField.refine((on) => on <= zonedToday(new Date()), { error: futureMessage })
 
 export const optionalDateField = z.preprocess(
   (value) => (value === "" ? null : value),
@@ -131,9 +135,11 @@ export function optionalEuroCentsField(message: string, minimumCents = 1) {
   )
 }
 
-// Un retrait se saisit avec le signe moins. Vide : non saisi.
+// Un retrait se saisit avec le signe moins, celui du clavier ou le « − » que l'app affiche. Vide : non saisi.
 export function optionalSignedEuroCentsField(message: string) {
-  return optionalTextField.pipe(
+  const typed = z.string().transform((value) => value.replace("\u2212", "-"))
+
+  return typed.pipe(optionalTextField).pipe(
     decimalField(/^-?\d+([.,]\d{1,2})?$/, message)
       .transform((euros) => Math.round(euros * 100))
       .refine((cents) => Math.abs(cents) <= POSTGRES_INT_MAX, { error: message })
@@ -158,11 +164,21 @@ export const MONTH_DAY_MESSAGE = "Saisissez un jour entre 1 et 31"
 export const monthDayField = optionalInt(1, 31, MONTH_DAY_MESSAGE)
 
 const typedAmountSchema = optionalEuroCentsField("Montant invalide", 0)
+const typedSignedAmountSchema = optionalSignedEuroCentsField("Montant invalide")
 
 // Pendant la saisie, la lecture du serveur : un montant illisible n'en est pas un.
 export const typedEuroCents = (value: string): number | null =>
   typedAmountSchema.safeParse(value).data ?? null
 
+export const typedSignedEuroCents = (value: string): number | null =>
+  typedSignedAmountSchema.safeParse(value).data ?? null
+
 // Le serveur lit un pourcentage et des euros, la base garde des points de base et des centimes.
 export const hundredths = (value: number | null): string =>
   value === null ? "" : String(value / 100)
+
+// Un champ signé se saisit en texte : il se relit à la française, les centimes seulement s'il y en a.
+export function editableEuros(cents: number | null): string {
+  if (cents === null) return ""
+  return cents % 100 === 0 ? String(cents / 100) : (cents / 100).toFixed(2).replace(".", ",")
+}

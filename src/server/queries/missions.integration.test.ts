@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { activityReportIdSchema, missionPhaseIdSchema } from "@/lib/ids"
+import { activityReportIdSchema, missionPhaseIdSchema, type OpportunityId } from "@/lib/ids"
 import { missingTools } from "@/lib/missions/activity-reports"
 import {
   idOf,
@@ -38,6 +38,7 @@ import {
   findMissionReportForAdmin,
   findMissionRowsForAdmin,
   findRecipientCandidatesForAdmin,
+  findSignedPhasePeriodsForAdmin,
 } from "./missions"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -549,5 +550,34 @@ describe("findMissionRecordLocation", () => {
     const location = await findMissionRecordLocation("mission", opportunityId)
 
     expect(location).toBeNull()
+  })
+})
+
+describe("findSignedPhasePeriodsForAdmin", () => {
+  it("lists signed phases of every mission", async () => {
+    const acme = await seedCompanyId()
+    const signed = await seedContractDocument(acme, { signedAt: isoDayToDate("2026-12-15") })
+    const unsigned = await seedContractDocument(acme)
+    const first = await seedAcceptedOpportunity({ clientId: acme })
+    const second = await seedAcceptedOpportunity({ clientId: acme })
+    const lost = await seedOpportunity({ clientId: acme, contract: "FREELANCE" })
+    const phase = (opportunityId: OpportunityId, documentId: string | null, start: string) =>
+      seedMissionPhase(opportunityId, acme, {
+        documentId,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+      })
+    await phase(first, signed, "2027-01-04")
+    await phase(second, signed, "2027-02-01")
+    await phase(first, unsigned, "2027-03-01")
+    await phase(second, null, "2027-04-01")
+    await phase(lost, signed, "2027-05-03")
+
+    const periods = await findSignedPhasePeriodsForAdmin()
+
+    expect(periods).toEqual([
+      { startDate: isoDayToDate("2027-01-04"), endDate: isoDayToDate("2027-06-30") },
+      { startDate: isoDayToDate("2027-02-01"), endDate: isoDayToDate("2027-06-30") },
+    ])
   })
 })

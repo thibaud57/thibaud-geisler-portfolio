@@ -47,6 +47,7 @@ const TABLE_SCHEMAS = {
   LoanDocument: "finances",
   Placement: "finances",
   PlacementStatement: "finances",
+  BankAccount: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -80,5 +81,17 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "Purchase",
 ]
 
-// Company en plus : une dépense, un prêt ou un placement peut s'y rattacher.
-export const FINANCE_TEST_TABLES: NonEmptyTables = ["Company", "Expense", "Loan", "Placement"]
+// Company en plus : une dépense, un prêt, un placement ou un compte s'y rattache.
+export const FINANCE_TEST_TABLES: NonEmptyTables = [
+  "Company",
+  "Expense",
+  "Loan",
+  "Placement",
+  "BankAccount",
+]
+
+// La trésorerie lit les finances et la comptabilité.
+export const TREASURY_TEST_TABLES: NonEmptyTables = [
+  ...ACCOUNTING_TEST_TABLES,
+  ...FINANCE_TEST_TABLES,
+]

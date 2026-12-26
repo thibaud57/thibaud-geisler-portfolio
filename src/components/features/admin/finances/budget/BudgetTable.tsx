@@ -1,9 +1,8 @@
 "use client"
 
 import { useCallback, useMemo, useState } from "react"
-import { Coins, ExternalLink } from "lucide-react"
+import { Coins } from "lucide-react"
 import type { Route } from "next"
-import Link from "next/link"
 import { useRouter } from "next/navigation"
 
 import { useRowDetail } from "@/components/features/admin/detail/use-row-detail"
@@ -14,8 +13,8 @@ import { buildExpenseDetail } from "@/components/features/admin/finances/budget/
 import { ExpenseFormDialog } from "@/components/features/admin/finances/budget/ExpenseFormDialog"
 import { DataTable } from "@/components/features/admin/table/DataTable"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
-import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import type { Sections } from "@/components/features/admin/table/sections"
+import { labelledSections } from "@/components/features/admin/table/labelled-sections"
+import { OpenRowLink } from "@/components/features/admin/table/OpenRowLink"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
 import { loanDetailHref, placementDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
@@ -40,8 +39,6 @@ import {
   EXPENSE_USAGE_LABELS,
   EXPENSE_USAGES,
 } from "@/lib/finances/expenses"
-import { requireOption } from "@/lib/is-one-of"
-import { keysOf } from "@/lib/keys-of"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminExpense } from "@/server/queries/finances"
 
@@ -77,16 +74,6 @@ function rowLink(row: Exclude<BudgetRow, ExpenseRow>): { label: string; href: Ro
     default:
       return assertNever(row)
   }
-}
-
-function OpenRowLink({ label, href }: { label: string; href: Route }) {
-  return (
-    <RowActionButton aria-label={label} asChild>
-      <Link href={href} prefetch={false}>
-        <ExternalLink aria-hidden className="size-4" />
-      </Link>
-    </RowActionButton>
-  )
 }
 
 function buildFacets(
@@ -126,18 +113,6 @@ function buildFacets(
     ),
   ]
   return facets.filter(({ key }) => hasBudgetColumn(view, key))
-}
-
-const GROUPS = keysOf(BUDGET_GROUP_LABELS)
-const groupRank = (key: string) => GROUPS.indexOf(requireOption(GROUPS, key))
-
-function buildSections(today: Date): Sections<BudgetRow> {
-  return {
-    key: rowGroup,
-    label: (key) => BUDGET_GROUP_LABELS[requireOption(GROUPS, key)],
-    compare: (a, b) => groupRank(a) - groupRank(b),
-    meta: (rows) => groupMeta(rows, today),
-  }
 }
 
 interface Props {
@@ -184,7 +159,10 @@ export function BudgetTable({ rows, companies, view, today }: Props) {
   )
   const facets = useMemo(() => buildFacets(view, rows), [view, rows])
   const sections = useMemo(
-    () => (showsGroups(view) ? buildSections(today) : undefined),
+    () =>
+      showsGroups(view)
+        ? labelledSections(BUDGET_GROUP_LABELS, rowGroup, (grouped) => groupMeta(grouped, today))
+        : undefined,
     [view, today],
   )
   const footer = useCallback(

@@ -45,6 +45,9 @@ import {
   findPurchasingDataForAdmin,
   findUrssafDeclarationsForAdmin,
   findVatDeclarationsForAdmin,
+  readDeclarationSources,
+  urssafPeriodsFrom,
+  vatPeriodsFrom,
 } from "./comptabilite"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -574,6 +577,32 @@ describe("findVatDeclarationsForAdmin", () => {
 })
 
 const MID_MARCH = new Date("2027-03-15T10:00:00Z")
+
+describe("readDeclarationSources", () => {
+  // Les factures arrivent par rang décroissant, les périodes les listent par date de paiement.
+  it("derives from one reading the periods each declaration reads on its own", async () => {
+    await seedMonthlyVatPublisher()
+    await seedAccountingRate()
+    const seed = await seedInvoicedMission()
+    await seed({ paidOn: isoDayToDate("2027-02-15") })
+    await seed({ ...invoiceOfRank(2), paidOn: isoDayToDate("2027-02-28") })
+    await seed({ ...invoiceOfRank(3) })
+    await seedPurchase()
+    await seedUrssafDeclaration({ declaredOn: isoDayToDate("2027-03-10") })
+    await seedVatDeclaration({ ...JANUARY, declaredOn: isoDayToDate("2027-02-15") })
+    const today = isoDayToDate("2027-03-15")
+
+    const sources = await readDeclarationSources(MID_MARCH)
+
+    const { paidInvoices: invoices, rates, regime, purchases } = sources
+    expect(urssafPeriodsFrom({ records: sources.urssafRecords, invoices, rates }, today)).toEqual(
+      await findUrssafDeclarationsForAdmin(MID_MARCH),
+    )
+    expect(
+      vatPeriodsFrom({ records: sources.vatRecords, invoices, purchases, regime }, today),
+    ).toEqual(await findVatDeclarationsForAdmin(MID_MARCH))
+  })
+})
 
 // 11 700 € HT à 20 % payés en janvier, 12 000 € en février.
 async function seedTwoTaxedMonths() {

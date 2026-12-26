@@ -242,7 +242,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Appel à l'action du hero | `ShimmerButton` | Magic UI | Un seul par page |
 | Téléchargement du CV | `DownloadCvButton` | partagé | |
 | Connexion par un tiers | `GoogleSignInButton` | partagé | `outline`, convention des boutons de connexion tiers |
-| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
+| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`, `OpenRowLink`) | partagé | Crayon puis corbeille, ou le seul lien vers l'écran qui porte une ligne en lecture seule, glyphe seul nommé par `aria-label` |
 | Création depuis une liste | `CreateLinkButton` | partagé | `default` dans l'en-tête d'une liste à fiche en page, `outline` `sm` dans une card |
 | Libellé d'un bouton d'en-tête | `CompactLabel` | partagé | Bouton réduit à son glyphe au téléphone |
 | Lancement d'un job | `JobButton`, `JobMenuButton` | partagé | Glyphe d'état pendant le run, jamais de badge à côté ; menu quand le job demande un choix |

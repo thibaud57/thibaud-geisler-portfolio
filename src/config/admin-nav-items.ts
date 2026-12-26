@@ -20,7 +20,6 @@ import {
   Tags,
   User,
   UserPlus,
-  Wallet,
 } from "lucide-react"
 
 import {
@@ -40,11 +39,19 @@ import {
   ADMIN_PLACEMENTS_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
+  ADMIN_TREASURY_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { BillingIcon, LinkedinIcon, LoanIcon, PlacementIcon, PurchaseIcon } from "@/lib/icons"
+import {
+  BillingIcon,
+  LinkedinIcon,
+  LoanIcon,
+  PlacementIcon,
+  PurchaseIcon,
+  TreasuryIcon,
+} from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 
 // LinkedinIcon (src/lib/icons.tsx) n'est pas un LucideIcon (Simple Icons a retiré ce logo) : type
@@ -215,7 +222,7 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: "Finances",
     items: [
-      { label: "Trésorerie", icon: Wallet },
+      { label: "Trésorerie", icon: TreasuryIcon, href: ADMIN_TREASURY_PATH },
       { label: "Prévisionnel", icon: ChartLine },
       {
         label: "Budget",

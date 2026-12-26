@@ -1621,6 +1621,33 @@ const PLACEMENTS: readonly WithId<Prisma.PlacementUncheckedCreateInput>[] = [
   },
 ]
 
+const BANK_ACCOUNTS: readonly WithId<Prisma.BankAccountUncheckedCreateInput>[] = [
+  {
+    id: id(3001),
+    name: "Compte pro",
+    companyId: id(210),
+    kind: "PRO",
+    balanceCents: 1420000,
+    balanceOn: TODAY,
+  },
+  {
+    id: id(3002),
+    name: "Compte courant",
+    companyId: id(211),
+    kind: "PERSO",
+    balanceCents: 385000,
+    balanceOn: dayFromToday(-3),
+  },
+  {
+    id: id(3003),
+    name: "Livret impôts",
+    companyId: id(210),
+    kind: "PROVISION",
+    balanceCents: 500000,
+    balanceOn: monthStart(0),
+  },
+]
+
 async function seedAdmin(): Promise<void> {
   const now = new Date()
   await prisma.user.create({
@@ -1778,6 +1805,7 @@ async function seedFinances(): Promise<void> {
   // Phases, restants dus et relevés s'écrivent avec leur prêt ou leur placement, hors de portée de createMany.
   for (const loan of LOANS) await prisma.loan.create({ data: loan })
   for (const placement of PLACEMENTS) await prisma.placement.create({ data: placement })
+  await prisma.bankAccount.createMany({ data: [...BANK_ACCOUNTS] })
 }
 
 // Une base qui porte déjà des projets sans ceux du seed est une vraie base de dev : on n'y mêle rien

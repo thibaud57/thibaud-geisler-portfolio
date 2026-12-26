@@ -13,6 +13,7 @@ import {
   accountingRateIdSchema,
   activityReportDocumentIdSchema,
   activityReportIdSchema,
+  bankAccountIdSchema,
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
@@ -40,6 +41,7 @@ import {
   workstreamTaskIdSchema,
   type ActivityReportDocumentId,
   type ActivityReportId,
+  type BankAccountId,
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
@@ -377,7 +379,7 @@ export async function seedExpense(
   return expenseIdSchema.parse(row.id)
 }
 
-// Rejouable : deux prêts ou deux placements semés dans un même test partagent l'établissement.
+// Rejouable : deux prêts, placements ou comptes semés dans un même test partagent l'établissement.
 export async function seedInstitution(slug: string, name: string) {
   const institution = await prisma.company.upsert({
     where: { slug },
@@ -385,6 +387,23 @@ export async function seedInstitution(slug: string, name: string) {
     update: {},
   })
   return institution.id
+}
+
+export async function seedBankAccount(
+  data: Partial<Prisma.BankAccountUncheckedCreateInput> = {},
+): Promise<BankAccountId> {
+  const companyId = data.companyId ?? (await seedInstitution("globex-banque", "Globex Banque"))
+  const row = await prisma.bankAccount.create({
+    data: {
+      name: "Compte courant",
+      kind: "PERSO",
+      balanceCents: 560000,
+      balanceOn: new Date("2027-03-10"),
+      ...data,
+      companyId,
+    },
+  })
+  return bankAccountIdSchema.parse(row.id)
 }
 
 // Une entreprise n'est semée que si `loan` ne dit rien de la contrepartie.

@@ -124,6 +124,10 @@ describe("companyLinksRefusal", () => {
         { id: "pl1", name: "ETF Monde" },
         { id: "pl2", name: "Livret" },
       ],
+      bankAccounts: [
+        { id: "b1", name: "Compte pro" },
+        { id: "b2", name: "Compte joint" },
+      ],
     })
 
     expect(refusal).toContain('1 mission phase ("BDC T1" (ph1))')
@@ -139,7 +143,10 @@ describe("companyLinksRefusal", () => {
     expect(refusal).toContain(
       "2 placements: no tool changes a placement, so the owner changes the institution of the placements or deletes them in the admin",
     )
-    expect(refusal).not.toMatch(/Hébergement web|Sauvegarde|Prêt|ETF Monde|Livret/)
+    expect(refusal).toContain(
+      "2 bank accounts: no tool changes a bank account, so the owner changes the bank of the accounts or deletes them in the admin",
+    )
+    expect(refusal).not.toMatch(/Hébergement web|Sauvegarde|Prêt|ETF Monde|Livret|Compte/)
     expect(refusal).toContain("Once every link is removed, call crm_delete again.")
   })
 
@@ -154,6 +161,7 @@ describe("companyLinksRefusal", () => {
       expenses: [],
       loans: [],
       placements: [],
+      bankAccounts: [],
     })
 
     expect(refusal).toContain("1 invoice (F202701-1 (i1))")
@@ -171,6 +179,7 @@ describe("companyLinksRefusal", () => {
       expenses: [],
       loans: [],
       placements: [],
+      bankAccounts: [],
     })
 
     expect(refusal).toBeNull()

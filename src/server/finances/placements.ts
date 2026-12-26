@@ -22,7 +22,7 @@ import {
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { isCompanyGone } from "./company-link"
+import { refusingGoneCompany } from "./company-link"
 import { discardFinanceFiles, putFinanceFile } from "./storage"
 
 const PLACEMENT_ORPHAN_EVENT = "placement:orphan_file"
@@ -126,37 +126,28 @@ export async function createPlacement(
   const refusal = inputRefusal(input)
   if (refusal) return fail(refusal)
 
-  try {
+  return refusingGoneCompany(async () => {
     const created = await prisma.placement.create({ data: input, select: { id: true } })
     return ok({ id: placementIdSchema.parse(created.id) })
-  } catch (err) {
-    if (isCompanyGone(err)) return fail({ code: "company_not_found" })
-    throw err
-  }
+  })
 }
 
-export async function updatePlacement(
+export function updatePlacement(
   id: PlacementId,
   input: PlacementInput,
   expectedVersion?: string,
 ): Promise<DomainResult<{ id: PlacementId }, PlacementFormError>> {
-  try {
-    return await writeOnPlacement<{ id: PlacementId }, PlacementFormError>(
-      id,
-      async (tx, placement) => {
-        const version = checkRowVersion(placement, expectedVersion)
-        if (!version.ok) return version
-        const refusal = inputRefusal(input)
-        if (refusal) return fail(refusal)
+  return refusingGoneCompany(() =>
+    writeOnPlacement<{ id: PlacementId }, PlacementFormError>(id, async (tx, placement) => {
+      const version = checkRowVersion(placement, expectedVersion)
+      if (!version.ok) return version
+      const refusal = inputRefusal(input)
+      if (refusal) return fail(refusal)
 
-        await tx.placement.update({ where: { id }, data: input })
-        return ok({ id })
-      },
-    )
-  } catch (err) {
-    if (isCompanyGone(err)) return fail({ code: "company_not_found" })
-    throw err
-  }
+      await tx.placement.update({ where: { id }, data: input })
+      return ok({ id })
+    }),
+  )
 }
 
 // La cascade emporte les relevés, pas les objets de leurs rapports : ils sont retirés ici, après le commit.

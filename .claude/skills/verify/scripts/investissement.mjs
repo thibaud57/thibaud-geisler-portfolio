@@ -54,7 +54,7 @@ const rowText = async (row) => flat((await row.textContent()) ?? "")
 const form = (title) => page.getByRole("dialog", { name: title, exact: true })
 const detail = () => form(placement)
 const toast = (text) => screens.toasts().filter({ hasText: text }).first().waitFor()
-const paidField = (scope) => scope.getByRole("spinbutton", { name: "Versé depuis le dernier relevé", exact: true })
+const paidField = (scope) => scope.getByRole("textbox", { name: "Versé depuis le dernier relevé", exact: true })
 const valueField = (scope) => scope.getByRole("spinbutton", { name: "Valeur", exact: true })
 const statusOf = async (path) => (await context.request.get(`${BASE}${path}`)).status()
 const guardedPath = () => `/admin/api/assets/${state.fileKey}`

@@ -33,7 +33,7 @@ export const placementGroup = (placement: AdminPlacement): PlacementGroup =>
 const latestValueCents = (placements: readonly AdminPlacement[]) =>
   sum(placements.flatMap((placement) => latestStatement(placement)?.valueCents ?? []))
 
-const openPlacements = (placements: readonly AdminPlacement[]) =>
+export const openPlacements = (placements: readonly AdminPlacement[]) =>
   placements.filter((placement) => placement.status !== "CLOTURE")
 
 export const TARGET_SUM_RULE =

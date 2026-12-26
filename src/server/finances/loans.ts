@@ -23,7 +23,7 @@ import type { MissionFileError } from "@/server/missions/storage"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { isCompanyGone } from "./company-link"
+import { refusingGoneCompany } from "./company-link"
 import { discardFinanceFiles, putFinanceFile } from "./storage"
 
 const LOAN_ORPHAN_EVENT = "loan:orphan_file"
@@ -110,7 +110,7 @@ export async function createLoan(
     return fail({ code: "balance_out_of_range" })
   }
 
-  try {
+  return refusingGoneCompany(async () => {
     const created = await prisma.loan.create({
       data: {
         ...loanData(input),
@@ -128,13 +128,10 @@ export async function createLoan(
       select: { id: true },
     })
     return ok({ id: loanIdSchema.parse(created.id) })
-  } catch (err) {
-    if (isCompanyGone(err)) return fail({ code: "company_not_found" })
-    throw err
-  }
+  })
 }
 
-export async function updateLoan(
+export function updateLoan(
   id: LoanId,
   input: LoanFormInput,
   expectedVersion?: string,
@@ -142,8 +139,8 @@ export async function updateLoan(
 ): Promise<DomainResult<{ id: LoanId }, LoanFormError>> {
   const { balanceCents, balanceOn, paymentCents, insuranceCents, rateBp, startedOn } = input
 
-  try {
-    return await writeOnLoan<{ id: LoanId }, LoanFormError>(id, async (tx, loan) => {
+  return refusingGoneCompany(() =>
+    writeOnLoan<{ id: LoanId }, LoanFormError>(id, async (tx, loan) => {
       const version = checkRowVersion(loan, expectedVersion)
       if (!version.ok) return version
       // Avant le restant dû du formulaire : un début repoussé le met lui aussi hors bornes.
@@ -168,11 +165,8 @@ export async function updateLoan(
         update: { balanceCents },
       })
       return ok({ id })
-    })
-  } catch (err) {
-    if (isCompanyGone(err)) return fail({ code: "company_not_found" })
-    throw err
-  }
+    }),
+  )
 }
 
 // La cascade emporte les lignes des documents, pas leurs objets : ils sont retirés ici, après le commit.

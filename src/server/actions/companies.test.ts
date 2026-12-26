@@ -582,6 +582,7 @@ describe("deleteCompany", () => {
         expenses: [{ id: "e1", name: "Hébergement web" }],
         loans: [{ id: "l1", name: "Prêt auto" }],
         placements: [{ id: "pl1", name: "ETF Monde" }],
+        bankAccounts: [{ id: "b1", name: "Compte courant" }],
       }),
     )
 
@@ -599,6 +600,7 @@ describe("deleteCompany", () => {
       expenses: [{ id: "e1", name: "Hébergement web" }],
       loans: [{ id: "l1", name: "Prêt auto" }],
       placements: [{ id: "pl1", name: "ETF Monde" }],
+      bankAccounts: [{ id: "b1", name: "Compte courant" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })

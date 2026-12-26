@@ -52,6 +52,7 @@ import {
   seedClosedWeek,
   companyIdOf,
   seedAcceptedOpportunity,
+  seedBankAccount,
   seedAcmeCdi,
   seedCompany,
   seedContractDocument,
@@ -4005,6 +4006,21 @@ describe("crm_delete", () => {
         "the owner changes the institution of the placement or deletes it in the admin",
       )
       expect(textOf(result)).not.toContain("ETF Monde")
+      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
+    })
+
+    it("counts the accounts without naming them for an agent", async () => {
+      const acme = await seedCompany()
+      await seedBankAccount({ companyId: acme.id })
+
+      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain("1 bank account")
+      expect(textOf(result)).toContain(
+        "the owner changes the bank of the account or deletes it in the admin",
+      )
+      expect(textOf(result)).not.toContain("Compte courant")
       expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
     })
 

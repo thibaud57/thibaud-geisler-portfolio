@@ -2,6 +2,7 @@ import { isoDayToDate } from "@/lib/date-time"
 import type { LoanLine, LoanPhaseLine } from "@/lib/finances/loans"
 import type { PlacementLine } from "@/lib/finances/placements"
 import {
+  bankAccountIdSchema,
   expenseIdSchema,
   loanBalanceIdSchema,
   loanIdSchema,
@@ -9,7 +10,12 @@ import {
   placementIdSchema,
   placementStatementIdSchema,
 } from "@/lib/ids"
-import type { AdminExpense, AdminLoan, AdminPlacement } from "@/server/queries/finances"
+import type {
+  AdminBankAccount,
+  AdminExpense,
+  AdminLoan,
+  AdminPlacement,
+} from "@/server/queries/finances"
 
 export function adminExpense({
   id = "hosting",
@@ -121,6 +127,23 @@ export function adminPlacement({
       id: placementStatementIdSchema.parse(`${id}-statement-${index}`),
       file: null,
     })),
+  }
+}
+
+export function adminBankAccount({
+  id = "current",
+  ...overrides
+}: Partial<Omit<AdminBankAccount, "id">> & { id?: string } = {}): AdminBankAccount {
+  return {
+    id: bankAccountIdSchema.parse(id),
+    version: "v1",
+    name: "Compte courant",
+    company: { id: "globex-banque", name: "Globex Banque", logoFilename: null },
+    kind: "PERSO",
+    balanceCents: 560000,
+    balanceOn: new Date("2027-03-10"),
+    notes: null,
+    ...overrides,
   }
 }
 

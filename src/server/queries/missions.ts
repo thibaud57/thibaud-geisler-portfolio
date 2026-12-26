@@ -51,7 +51,13 @@ import {
 } from "@/lib/missions/missions"
 import { viaLabel } from "@/lib/missions/mission-view"
 import type { MissionEntity, MissionRecordLocation } from "@/lib/missions/record-links"
-import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
+import {
+  consumedDays,
+  phaseAmount,
+  phaseStatus,
+  type PhasePeriod,
+  type PhaseStatus,
+} from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
@@ -856,4 +862,13 @@ export async function findMissionRecordLocation(
         tab,
         detailId,
       }
+}
+
+// Ce qui assure les mois à venir : les phases dont la pièce est signée, toutes missions confondues.
+export async function findSignedPhasePeriodsForAdmin(): Promise<readonly PhasePeriod[]> {
+  return prisma.missionPhase.findMany({
+    where: { document: { signedAt: { not: null } }, opportunity: MISSION_OPPORTUNITY_WHERE },
+    select: { startDate: true, endDate: true },
+    orderBy: { startDate: "asc" },
+  })
 }

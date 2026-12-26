@@ -32,6 +32,12 @@ export interface InvoiceAmounts {
   readonly deductions: InvoiceDeductions
 }
 
+// Ce que le client règle : TTC vide (franchise) compté au HT.
+export const receivedCents = ({
+  htCents,
+  ttcCents,
+}: Pick<InvoiceAmounts, "htCents" | "ttcCents">): number => ttcCents ?? htCents
+
 export function hourlyRateCents(dailyRate: number): number {
   return Math.round((dailyRate * 100) / 7)
 }

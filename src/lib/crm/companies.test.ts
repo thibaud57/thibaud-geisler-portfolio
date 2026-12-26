@@ -174,6 +174,18 @@ describe("companyInUseReason", () => {
     )
   })
 
+  it("names the accounts in the admin refusal", () => {
+    const reason = companyInUseReason({
+      opportunities: [],
+      projects: [],
+      bankAccounts: [{ name: "Compte pro" }, { name: "Livret impôts" }],
+    })
+
+    expect(reason).toBe(
+      "Cette entreprise est rattachée à 2 comptes et ne peut pas être supprimée. Comptes : Compte pro, Livret impôts.",
+    )
+  })
+
   it("falls back to a generic sentence when no cause could be read", () => {
     const reason = companyInUseReason({ opportunities: [], projects: [] })
 

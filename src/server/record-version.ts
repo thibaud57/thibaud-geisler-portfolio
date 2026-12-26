@@ -9,6 +9,7 @@ import { fail, ok, type DomainResult } from "./result"
 const LOCKABLE_TABLES = {
   AccountingRate: Prisma.raw('"freelance"."AccountingRate"'),
   ActivityReport: Prisma.raw('"freelance"."ActivityReport"'),
+  BankAccount: Prisma.raw('"finances"."BankAccount"'),
   Company: Prisma.raw('"freelance"."Company"'),
   ContractDocument: Prisma.raw('"freelance"."ContractDocument"'),
   Expense: Prisma.raw('"finances"."Expense"'),

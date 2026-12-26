@@ -446,6 +446,7 @@ type CompanyCauses = Pick<
   | "expenses"
   | "loans"
   | "placements"
+  | "bankAccounts"
 >
 
 export type CompanyDeleteError =
@@ -472,6 +473,7 @@ const causesOf = ({
   expenses,
   loans,
   placements,
+  bankAccounts,
 }: CompanyDeletionFacts): CompanyCauses => ({
   opportunities,
   projects,
@@ -481,6 +483,7 @@ const causesOf = ({
   expenses,
   loans,
   placements,
+  bankAccounts,
 })
 
 const companyInUse = (facts: CompanyDeletionFacts) =>

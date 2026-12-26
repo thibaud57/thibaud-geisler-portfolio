@@ -53,9 +53,13 @@ export function formatEuroCents(cents: number | null): string | null {
   return cents === null ? null : EURO_CENTS.format(cents / 100)
 }
 
+// Un découvert s'écrit avec le signe moins typographique, au centime.
+export const formatBalanceCents = (cents: number): string =>
+  typographicMinus(formatEuroCents(cents))
+
 // À l'euro quand le montant est rond, au centime sinon : 18,50 € ne s'arrondit pas.
 export const formatExactEuros = (cents: number): string =>
-  typographicMinus(cents % 100 === 0 ? formatWholeEuros(cents) : formatEuroCents(cents))
+  cents % 100 === 0 ? typographicMinus(formatWholeEuros(cents)) : formatBalanceCents(cents)
 
 const BASIS_POINTS = new Intl.NumberFormat("fr-FR", {
   style: "percent",

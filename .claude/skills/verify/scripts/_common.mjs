@@ -333,10 +333,15 @@ export function adminScreens(page) {
     if (term && (await rows().count()) > 0) await search(term)
   }
 
-  // L'indicateur « Par mois » du Budget, en centimes, attendu avant d'être lu
-  async function monthlyCents() {
+  // Les cartes de fait, attendues sur un montant : ni leur squelette ni celui de la table n'en portent
+  async function amountFacts() {
     await page.locator('main [data-slot="card"][data-size="sm"]').filter({ hasText: "€" }).first().waitFor()
-    const card = (await factTexts(page)).find((text) => text.startsWith("Par mois"))
+    return factTexts(page)
+  }
+
+  // L'indicateur « Par mois » du Budget, en centimes
+  async function monthlyCents() {
+    const card = (await amountFacts()).find((text) => text.startsWith("Par mois"))
     return Number(card.replace(/\D/g, ""))
   }
 
@@ -521,7 +526,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, rows, toasts, column, goto, openList, openForm, openTable, monthlyCents, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, rows, toasts, column, goto, openList, openForm, openTable, amountFacts, monthlyCents, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }

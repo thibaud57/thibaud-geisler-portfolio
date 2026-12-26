@@ -4,6 +4,7 @@ import { checkViolation, constraintViolation } from "@/testing/matchers"
 import {
   prisma,
   resetDatabase,
+  seedBankAccount,
   seedCompanyId,
   seedExpense,
   seedLoan,
@@ -302,6 +303,19 @@ describe("placement constraints", () => {
 
     await expect(deletion).rejects.toMatchObject(
       constraintViolation("P2003", "Placement_companyId_fkey"),
+    )
+  })
+})
+
+describe("bank account constraints", () => {
+  it("keeps a company a bank account points to", async () => {
+    const companyId = await seedCompanyId()
+    await seedBankAccount({ companyId })
+
+    const deletion = prisma.company.delete({ where: { id: companyId } })
+
+    await expect(deletion).rejects.toMatchObject(
+      constraintViolation("P2003", "BankAccount_companyId_fkey"),
     )
   })
 })

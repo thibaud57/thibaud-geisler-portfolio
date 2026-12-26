@@ -1,5 +1,6 @@
 import { yearSections } from "@/lib/admin/year-sections"
 import { assertNever } from "@/lib/assert-never"
+import { receivedCents } from "@/lib/comptabilite/invoice-amounts"
 import type { InvoiceRowStatus } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
 import type { ActivityReportId, InvoiceId, OpportunityId } from "@/lib/ids"
@@ -197,10 +198,7 @@ export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTo
   return {
     htCents: sumOrNull(invoices.map(({ amounts }) => amounts.htCents)),
     vatCents: vatable ? sumOrNull(invoices.map(({ amounts }) => amounts.vatCents)) : null,
-    // TTC vide (franchise) compté au HT : c'est la somme réellement reçue.
-    ttcCents: vatable
-      ? sum(invoices.map(({ amounts }) => amounts.ttcCents ?? amounts.htCents))
-      : null,
+    ttcCents: vatable ? sum(invoices.map(({ amounts }) => receivedCents(amounts))) : null,
     contributionsCents: sumOrNull(deductions.map((item) => item.contributionsCents)),
     netAfterContributionsCents: sumOrNull(
       deductions.map((item) => item.netAfterContributionsCents),

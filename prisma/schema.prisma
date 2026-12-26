@@ -461,6 +461,7 @@ model Company {
   expenses             Expense[]
   loans                Loan[]
   placements           Placement[]
+  bankAccounts         BankAccount[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -1681,6 +1682,33 @@ model PlacementStatement {
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@unique([placementId, on])
+  @@schema("finances")
+}
+
+enum BankAccountKind {
+  PRO
+  PERSO
+  PROVISION
+
+  @@schema("finances")
+}
+
+// Nommé ainsi : `Account` est pris par Better Auth. Le solde est le dernier relevé, sans historique.
+model BankAccount {
+  id           String          @id @default(uuid(7))
+  name         String
+  companyId    String
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind         BankAccountKind
+  // Négatif pour un découvert.
+  balanceCents Int
+  balanceOn    DateTime        @db.Date
+  notes        String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
   @@schema("finances")
 }
 

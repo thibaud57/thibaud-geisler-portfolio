@@ -1,9 +1,17 @@
 import "server-only"
 
-import type { Expense, Loan, LoanDocument, Placement, Prisma } from "@/generated/prisma/client"
+import type {
+  BankAccount,
+  Expense,
+  Loan,
+  LoanDocument,
+  Placement,
+  Prisma,
+} from "@/generated/prisma/client"
 import type { LoanBalanceLine, LoanPhaseLine } from "@/lib/finances/loans"
 import type { StatementLine } from "@/lib/finances/placements"
 import {
+  bankAccountIdSchema,
   expenseIdSchema,
   loanBalanceIdSchema,
   loanDocumentIdSchema,
@@ -12,6 +20,7 @@ import {
   placementIdSchema,
   placementStatementIdSchema,
   purchaseIdSchema,
+  type BankAccountId,
   type ExpenseId,
   type LoanBalanceId,
   type LoanDocumentId,
@@ -63,6 +72,14 @@ export interface AdminPlacement extends Readonly<
     readonly id: PlacementStatementId
     readonly file: StoredFile | null
   })[]
+}
+
+export interface AdminBankAccount extends Readonly<
+  Omit<BankAccount, "id" | "companyId" | "createdAt" | "updatedAt">
+> {
+  readonly id: BankAccountId
+  readonly version: string
+  readonly company: CompanyRef
 }
 
 const adminExpenseSelect = {
@@ -137,6 +154,26 @@ const adminPlacementSelect = {
   },
 } as const satisfies Prisma.PlacementSelect
 
+const adminBankAccountSelect = {
+  id: true,
+  name: true,
+  kind: true,
+  balanceCents: true,
+  balanceOn: true,
+  notes: true,
+  updatedAt: true,
+  company: { select: companyRefSelect },
+} as const satisfies Prisma.BankAccountSelect
+
+export async function findAdminBankAccounts(): Promise<readonly AdminBankAccount[]> {
+  const rows = await prisma.bankAccount.findMany({ select: adminBankAccountSelect })
+  return rows.toSorted(compareNames).map(({ id, updatedAt, ...account }) => ({
+    ...account,
+    id: bankAccountIdSchema.parse(id),
+    version: recordVersion([updatedAt]),
+  }))
+}
+
 // Partagée par l'écran Dettes et le Budget.
 async function findAdminLoans(): Promise<readonly AdminLoan[]> {
   const rows = await prisma.loan.findMany({ select: adminLoanSelect })
@@ -195,37 +232,44 @@ export async function findPlacementsForAdmin(): Promise<PlacementsData> {
   return { placements, companies }
 }
 
-export interface BudgetData {
+export interface BudgetSources {
   readonly expenses: readonly AdminExpense[]
   readonly loans: readonly AdminLoan[]
   readonly placements: readonly AdminPlacement[]
+}
+
+// Partagée par le Budget et la Trésorerie : minimum vital et épargne, sans les achats.
+export async function readBudgetSources(): Promise<BudgetSources> {
+  const [rows, loans, placements] = await Promise.all([
+    prisma.expense.findMany({ select: adminExpenseSelect }),
+    findAdminLoans(),
+    findAdminPlacements(),
+  ])
+  return {
+    expenses: rows.toSorted(compareNames).map(({ id, updatedAt, purchases, ...expense }) => ({
+      ...expense,
+      id: expenseIdSchema.parse(id),
+      version: recordVersion([updatedAt]),
+      purchases: purchases.map((purchase) => ({
+        id: purchaseIdSchema.parse(purchase.id),
+        label: purchase.label,
+      })),
+    })),
+    loans,
+    placements,
+  }
+}
+
+export interface BudgetData extends BudgetSources {
   readonly companies: readonly CompanyOption[]
   readonly purchases: readonly AdminPurchase[]
 }
 
 export async function findBudgetForAdmin(now: Date): Promise<BudgetData> {
-  const [rows, loans, placements, companies, purchases] = await Promise.all([
-    prisma.expense.findMany({ select: adminExpenseSelect }),
-    findAdminLoans(),
-    findAdminPlacements(),
+  const [sources, companies, purchases] = await Promise.all([
+    readBudgetSources(),
     findCompanyOptions(),
     findPurchasesForAdmin(now),
   ])
-  return {
-    expenses: rows
-      .toSorted(compareNames)
-      .map(({ id, updatedAt, purchases: linked, ...expense }) => ({
-        ...expense,
-        id: expenseIdSchema.parse(id),
-        version: recordVersion([updatedAt]),
-        purchases: linked.map((purchase) => ({
-          id: purchaseIdSchema.parse(purchase.id),
-          label: purchase.label,
-        })),
-      })),
-    loans,
-    placements,
-    companies,
-    purchases,
-  }
+  return { ...sources, companies, purchases }
 }

@@ -103,6 +103,17 @@ export function formatDateOnly(dateOnly: Date | null): string | null {
   return dateOnly ? DATE_ONLY.format(dateOnly) : null
 }
 
+const DAY_MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
+// « 15 mai 2027 » d'une colonne `@db.Date`. `Intl` écrit « 1 mai » au lieu de « 1er mai ».
+export const formatDayMonthYear = (dateColumn: Date): string =>
+  DAY_MONTH_YEAR.format(dateColumn).replace(/^1 /, "1er ")
+
 // Relu à Paris : une colonne date (minuit UTC) y tombe le même jour, donc dans le même mois.
 const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
   month: "long",

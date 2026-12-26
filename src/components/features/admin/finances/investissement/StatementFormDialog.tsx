@@ -20,7 +20,7 @@ import {
   proposedPaidIn,
   STATEMENT_FIELD_LABELS as LABELS,
 } from "@/lib/finances/placements"
-import { hundredths } from "@/lib/schemas/fields"
+import { editableEuros, hundredths } from "@/lib/schemas/fields"
 import { countOf } from "@/lib/text"
 import { saveStatementAction } from "@/server/actions/placements"
 import { initialStatementFormState } from "@/server/actions/placements.types"
@@ -142,10 +142,11 @@ function StatementForm({ placements, placement, statement, today, onSaved, onDon
             id={`${formId}-paidInCents`}
             name="paidInCents"
             label={LABELS.paidIn}
-            decimal
-            step={0.01}
+            signed
             placeholder="3600"
-            value={typedPaidIn ?? hundredths(statement ? storedPaidIn : (proposal?.cents ?? null))}
+            value={
+              typedPaidIn ?? editableEuros(statement ? storedPaidIn : (proposal?.cents ?? null))
+            }
             onChange={(event) => {
               setTypedPaidIn(event.target.value)
             }}

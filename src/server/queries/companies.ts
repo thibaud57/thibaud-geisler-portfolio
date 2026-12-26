@@ -392,10 +392,11 @@ export interface CompanyDeletionFacts {
   }[]
   readonly phases: readonly { readonly id: string; readonly label: string }[]
   readonly invoices: readonly { readonly id: string; readonly number: string }[]
-  // Le nom d'une dépense, d'un prêt ou d'un placement ne s'affiche que dans l'admin : un agent n'en reçoit que le compte.
+  // Le nom d'une dépense, d'un prêt, d'un placement ou d'un compte bancaire ne s'affiche que dans l'admin : un agent n'en reçoit que le nombre.
   readonly expenses: readonly { readonly id: string; readonly name: string }[]
   readonly loans: readonly { readonly id: string; readonly name: string }[]
   readonly placements: readonly { readonly id: string; readonly name: string }[]
+  readonly bankAccounts: readonly { readonly id: string; readonly name: string }[]
 }
 
 // Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
@@ -426,6 +427,7 @@ export async function findCompanyDeletionFacts(
       expenses: { select: { id: true, name: true } },
       loans: { select: { id: true, name: true } },
       placements: { select: { id: true, name: true } },
+      bankAccounts: { select: { id: true, name: true } },
     },
   })
   if (!company) return null
@@ -449,6 +451,7 @@ export async function findCompanyDeletionFacts(
     expenses: company.expenses.toSorted(compareNames),
     loans: company.loans.toSorted(compareNames),
     placements: company.placements.toSorted(compareNames),
+    bankAccounts: company.bankAccounts.toSorted(compareNames),
   }
 }
 
