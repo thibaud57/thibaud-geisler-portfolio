@@ -103,9 +103,15 @@ export function ThreadProposal({ icon: Icon, title, lines, outcome, verbs, reply
         {trailing}
       </ItemHeader>
       {lines.length > 0 ? (
-        <ItemContent>
+        // La réponse se décide sur ce texte : il défile, jamais tronqué
+        <ItemContent className="max-h-60 min-w-0 scroll-fade-b scrollbar-thin overflow-y-auto wrap-break-word">
           {lines.map((line, index) => (
-            <ItemDescription key={`${index}:${line}`}>{line}</ItemDescription>
+            <ItemDescription
+              key={`${index}:${line}`}
+              className="line-clamp-none whitespace-pre-wrap"
+            >
+              {line}
+            </ItemDescription>
           ))}
         </ItemContent>
       ) : null}
