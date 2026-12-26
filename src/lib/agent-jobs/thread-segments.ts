@@ -22,10 +22,7 @@ export type ThreadSegment =
 const countOf = (segments: readonly ThreadSegment[], kind: ThreadSegment["kind"]): number =>
   segments.filter((segment) => segment.kind === kind).length
 
-/**
- * Les tours de l'agent se regroupent entre deux marqueurs ou tours du propriétaire : un seul message pour ses étapes,
- * son texte et ses cartes.
- */
+/** Les éléments de l'agent entre deux marqueurs ou tours du propriétaire forment un seul message. */
 export const segmentsOf = (items: readonly ThreadItem[]): readonly ThreadSegment[] =>
   items.reduce<readonly ThreadSegment[]>((segments, item, index) => {
     if (isMarkerItem(item)) {
@@ -46,8 +43,8 @@ export const segmentsOf = (items: readonly ThreadItem[]): readonly ThreadSegment
   }, [])
 
 /**
- * Clé d'une pièce d'un message. Une demande se distingue par ce qu'elle demande, le reste par son genre et son rang
- * dans ce genre : une image ou des étapes apparues avant un texte ne le remontent pas.
+ * Clé par contenu pour une demande, sinon par rang dans son genre : une image ou des étapes apparues avant un texte
+ * ne le remontent pas.
  */
 export const contentKeyOf = (
   entries: readonly { item: MessageItem }[],

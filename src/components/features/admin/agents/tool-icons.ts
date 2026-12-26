@@ -131,7 +131,6 @@ const familyIcon = (name: string): IconComponent | undefined => {
   return isGmailTool(name) ? Mail : undefined
 }
 
-/** Glyphes de la maquette (`traceLine`) et de l'arbitrage sur les étapes d'outils. */
 export const toolIcon = (name: string): IconComponent =>
   TOOL_ICONS.get(name) ?? familyIcon(name) ?? appToolIcon(name) ?? Wrench
 
@@ -143,7 +142,6 @@ const recordIcon = ({ toolName, target }: ToolStep): IconComponent | null => {
   return verb === "search" || verb === "query" ? null : (RECORD_ICONS.get(target.entity) ?? null)
 }
 
-/** Glyphe de la ligne d'un appel : son échec, sa suppression aboutie, sa fiche, sinon son outil. */
 export const toolStepIcon = (step: ToolStep): IconComponent => {
   if (step.state === "error") return CircleX
   if (step.state === "done" && isDeletion(step)) return FileX

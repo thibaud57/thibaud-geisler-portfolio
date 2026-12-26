@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { RunStatus } from "@/generated/agent-os"
 import { reduceThread, type Thread, type ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { dateOrNull } from "@/lib/date-time"
-import { runTimesOf, type RunTimes } from "@/lib/dev/run-progress"
+import { runTimesOf, type RunTimes } from "@/lib/agent-jobs/run-progress"
 import { readJobRunChain } from "@/server/actions/agent-jobs"
 
 import { useActiveRuns } from "./ActiveRunsProvider"
@@ -46,7 +46,7 @@ export interface RunChain {
 }
 
 /**
- * Chaîne des runs qui mène à un run (lue, puis rouverte à chaque conflit) et son fil rejoué puis suivi en direct.
+ * Chaîne des runs qui mène à un run, relue à chaque conflit, avec son fil.
  * `statusTexts`, propres à la surface, doit garder son identité d'un rendu à l'autre.
  */
 export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): RunChain {
@@ -148,12 +148,7 @@ export function useRunChain(runId: string, statusTexts?: ThreadStatusTexts): Run
   }
 }
 
-export const useJobChain = (runId: string) => useRunChain(runId)
-
-/**
- * La liste et la fiche suivent le run : une actualisation par nouvel état, une fois le rejeu arrivé à l'état
- * lu avec la chaîne (il repasse sinon par chaque ancien état du run, que la liste reflète déjà).
- */
+/** Actualise liste et fiche à chaque nouvel état, rejeu terminé : il repasse sinon par des états déjà reflétés. */
 export function useRefreshOnRunStatus(status: RunStatus | null, replayed: boolean): void {
   const { refresh } = useActiveRuns()
   const refreshedStatus = useRef<RunStatus | null>(null)

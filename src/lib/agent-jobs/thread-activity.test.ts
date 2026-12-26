@@ -22,22 +22,29 @@ const runningStep = toolStep({ callId: "c1", state: "running" })
 const stepThread = threadOf({ items: [{ kind: "steps", steps: [runningStep] }] })
 
 describe("threadActivityOf", () => {
-  it("shows the working marker during a silence of a running run", () => {
-    const activity = threadActivityOf(threadOf(), SILENT_SINCE, NOW)
+  it.each([
+    {
+      said: "shows the working marker during a silence of a running run",
+      thread: threadOf(),
+      lastTextAt: SILENT_SINCE,
+      expected: "working",
+    },
+    {
+      said: "reports writing while a message arrives",
+      thread: threadOf(),
+      lastTextAt: JUST_NOW,
+      expected: "writing",
+    },
+    {
+      said: "hides the marker while a tool step runs",
+      thread: stepThread,
+      lastTextAt: null,
+      expected: null,
+    },
+  ])("$said", ({ thread, lastTextAt, expected }) => {
+    const activity = threadActivityOf(thread, lastTextAt, NOW)
 
-    expect(activity).toBe("working")
-  })
-
-  it("reports writing while a message arrives", () => {
-    const activity = threadActivityOf(threadOf(), JUST_NOW, NOW)
-
-    expect(activity).toBe("writing")
-  })
-
-  it("hides the marker while a tool step runs", () => {
-    const activity = threadActivityOf(stepThread, null, NOW)
-
-    expect(activity).toBeNull()
+    expect(activity).toBe(expected)
   })
 
   it("keeps the marker while only a hidden tool runs", () => {

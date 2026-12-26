@@ -4,6 +4,7 @@ import { RunGlyph } from "@/components/features/admin/agents/RunGlyph"
 import { DeleteDevCardDialog } from "@/components/features/admin/dev/cards/DeleteDevCardDialog"
 import { DEV_CARD_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/cards/dev-card-table-widths"
 import { runStatusFacet } from "@/components/features/admin/dev/run-status-facet"
+import { projectColumn } from "@/components/features/admin/dev/project-grouping"
 import { enumBadge } from "@/components/features/admin/display/badges"
 import { ExternalUrl } from "@/components/features/admin/display/ExternalUrl"
 import type { Column } from "@/components/features/admin/table/DataTable"
@@ -11,6 +12,7 @@ import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import type { EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import {
   actionsColumn,
+  DATE_COLUMN,
   dateTimeCell,
   enumFacet,
   truncatedCell,
@@ -46,7 +48,6 @@ const devCardSearchText = (card: DevCardRow): string => `${card.title} ${devCard
 export const matchesDevCard = (card: DevCardRow, search: string): boolean =>
   matchesQuery(search, devCardSearchText(card))
 
-// Le statut du run d'une carte, au vocabulaire des badges et des glyphes.
 export const devCardRunStatus = ({ run }: DevCardRow) => run && runStatusOf(run.status)
 
 const runGlyph = ({ run }: DevCardRow) => (
@@ -69,13 +70,7 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
         <TitleCell title={card.title} subtitle={devCardRef(card.number)} status={runGlyph(card)} />
       ),
     },
-    project: {
-      key: "project",
-      header: LABELS.projectId,
-      width: WIDTHS.project,
-      sortValue: (card) => card.project.name,
-      cell: (card) => truncatedCell(card.project.name),
-    },
+    project: projectColumn<DevCardRow>(WIDTHS.project),
     type: {
       key: "type",
       header: LABELS.type,
@@ -110,7 +105,7 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
       key: "updatedAt",
       header: LABELS.updatedAt,
       width: WIDTHS.updatedAt,
-      className: "tabular-nums",
+      ...DATE_COLUMN,
       sortValue: (card) => card.updatedAt.getTime(),
       cell: (card) => dateTimeCell(card.updatedAt),
     },

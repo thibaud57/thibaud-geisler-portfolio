@@ -22,26 +22,32 @@ describe("revealedLength", () => {
     expect(lengths).toEqual([1100, 2100])
   })
 
-  it("never reveals slower than one character every five milliseconds", () => {
-    const length = revealedLength(
-      { shown: 0, total: 20 },
-      10 * SMOOTH_MAX_CHAR_INTERVAL_MS,
-      LIVE_GAP_MS,
-    )
+  it.each([
+    {
+      said: "never reveals slower than one character every five milliseconds",
+      total: 20,
+      elapsed: 10 * SMOOTH_MAX_CHAR_INTERVAL_MS,
+      gap: LIVE_GAP_MS,
+      expected: 10,
+    },
+    {
+      said: "shows everything after a hidden tab",
+      total: 50_000,
+      elapsed: 60_000,
+      gap: LIVE_GAP_MS,
+      expected: 50_000,
+    },
+    {
+      said: "shows a replayed burst whole",
+      total: 5000,
+      elapsed: 0,
+      gap: SMOOTH_BURST_MS - 1,
+      expected: 5000,
+    },
+  ])("$said", ({ total, elapsed, gap, expected }) => {
+    const length = revealedLength({ shown: 0, total }, elapsed, gap)
 
-    expect(length).toBe(10)
-  })
-
-  it("shows everything after a hidden tab", () => {
-    const length = revealedLength({ shown: 0, total: 50_000 }, 60_000, LIVE_GAP_MS)
-
-    expect(length).toBe(50_000)
-  })
-
-  it("shows a replayed burst whole", () => {
-    const length = revealedLength({ shown: 0, total: 5000 }, 0, SMOOTH_BURST_MS - 1)
-
-    expect(length).toBe(5000)
+    expect(length).toBe(expected)
   })
 })
 

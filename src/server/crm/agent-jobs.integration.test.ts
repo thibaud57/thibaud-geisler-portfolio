@@ -68,29 +68,23 @@ beforeEach(async () => {
 })
 
 describe("launchJob on a company", () => {
-  it("refuses a launch while the latest run of the company is active", async () => {
+  it.each([
+    {
+      refused: "a launch while the latest run of the company is active",
+      job: "ENRICH_COMPANY",
+      status: "waiting",
+    },
+    {
+      refused: "the legal entity while another job runs on the same company",
+      job: "PREFILL_LEGAL_ENTITY",
+      status: "running",
+    },
+  ] as const)("refuses $refused", async ({ job, status }) => {
     const target = await seedCompanyTarget()
     await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
-    vi.mocked(getRun).mockResolvedValueOnce(ok(agentOsRun({ id: "run-1", status: "waiting" })))
+    vi.mocked(getRun).mockResolvedValueOnce(ok(agentOsRun({ id: "run-1", status })))
 
-    const launched = await launchJob(
-      { job: "ENRICH_COMPANY", companyId: target.companyId },
-      "key-1",
-    )
-
-    expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ENRICH_COMPANY" } })
-    expect(createRun).not.toHaveBeenCalled()
-  })
-
-  it("refuses the legal entity while another job runs on the same company", async () => {
-    const target = await seedCompanyTarget()
-    await recordJobRun({ runId: "run-1", job: "ENRICH_COMPANY", target })
-    vi.mocked(getRun).mockResolvedValueOnce(running("run-1"))
-
-    const launched = await launchJob(
-      { job: "PREFILL_LEGAL_ENTITY", companyId: target.companyId },
-      "key-1",
-    )
+    const launched = await launchJob({ job, companyId: target.companyId }, "key-1")
 
     expect(launched).toEqual({ ok: false, error: { code: "run_active", job: "ENRICH_COMPANY" } })
     expect(createRun).not.toHaveBeenCalled()
@@ -254,21 +248,19 @@ describe("launchJob on a lead", () => {
     expect(await latestRunIdOf("QUALIFY_LEAD", target)).toBe(RUN_1)
   })
 
-  it("refuses a lead who opted out, without calling agent-os", async () => {
-    const lead = await seedOptedOutLead()
+  it.each([
+    { person: "a lead who opted out", seed: () => seedOptedOutLead(), code: "opted_out" },
+    {
+      person: "a person who is not a lead",
+      seed: () => seedPerson({}, { lead: false, contact: true }),
+      code: "lead_gone",
+    },
+  ])("refuses $person, without calling agent-os", async ({ seed, code }) => {
+    const person = await seed()
 
-    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: idOf(lead) }, "key-1")
+    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: idOf(person) }, "key-1")
 
-    expect(launched).toEqual({ ok: false, error: { code: "opted_out" } })
-    expect(createRun).not.toHaveBeenCalled()
-  })
-
-  it("refuses a person who is not a lead", async () => {
-    const contact = await seedPerson({}, { lead: false, contact: true })
-
-    const launched = await launchJob({ job: "QUALIFY_LEAD", personId: idOf(contact) }, "key-1")
-
-    expect(launched).toEqual({ ok: false, error: { code: "lead_gone" } })
+    expect(launched).toEqual({ ok: false, error: { code } })
     expect(createRun).not.toHaveBeenCalled()
   })
 

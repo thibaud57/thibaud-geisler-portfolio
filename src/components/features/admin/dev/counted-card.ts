@@ -1,3 +1,5 @@
+import { LoaderCircle } from "lucide-react"
+
 import type { IconComponent } from "@/lib/icons"
 import { tintedIcon } from "@/lib/tinted-icon"
 import type { Tone } from "@/lib/tone"
@@ -9,3 +11,11 @@ export function countedCard(label: string, icon: IconComponent, tone: Tone) {
   const lit = { label, icon: tintedIcon(icon, tone) }
   return { idle, of: (count: number) => (count > 0 ? lit : idle) }
 }
+
+// La carte « En cours » des indicateurs de dev : les audits et les sessions de specs.
+export const RUNNING = countedCard("En cours", LoaderCircle, "info")
+
+export const runningLinesOf = (running: number) => ({
+  primary: String(running),
+  secondary: "file d'agent-os",
+})

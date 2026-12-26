@@ -12,7 +12,7 @@ import type { AgentOsRun } from "@/server/agent-os/client"
 import type { AgentOsError, AgentOsResult } from "@/server/agent-os/errors"
 import { fail, ok } from "@/server/result"
 
-import type { FakeEvent } from "./agent-os"
+import type { FakeEvent, JsonResponse } from "./agent-os"
 
 export const RUN_ID = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b10"
 export const RUN_1 = "0b8e2f6e-5d1c-4f43-9a3e-6d1f7a2c9b11"
@@ -104,7 +104,6 @@ export const producedSpecOut = (
   ...overrides,
 })
 
-/** Une feature de la BRAINSTORM d'un dépôt. */
 export const featureOut = (
   title: string,
   slug: string,
@@ -131,6 +130,11 @@ export const QUOTA_RESETS_AT = new Date("2026-11-30T14:00:00Z")
 export const rejected = (reason: ErrorCode, status: number) =>
   fail<AgentOsError>({ code: "rejected", status, reason, requestId: null })
 export const runNotFound = () => rejected("run_not_found", 404)
+/** La réponse HTTP d'un refus, telle que le faux agent-os la sert. */
+export const refusalReply = (status: number, code: ErrorCode): JsonResponse => ({
+  status,
+  body: { code, request_id: null },
+})
 export const quota = () =>
   fail<AgentOsError>({ code: "quota", window: "five_hour", resetsAt: QUOTA_RESETS_AT })
 export const unreachable = () => fail<AgentOsError>({ code: "unreachable" })

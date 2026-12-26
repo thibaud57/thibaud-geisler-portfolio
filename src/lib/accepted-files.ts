@@ -20,7 +20,6 @@ export function acceptedFormatsLabel(extensions: readonly Extension[]): string {
   return new Intl.ListFormat("fr", { type: "disjunction" }).format(labels)
 }
 
-// `maxCount` : une zone qui prend plusieurs fichiers dit aussi combien.
 export function acceptedFilesHint(
   extensions: readonly Extension[],
   maxBytes: number,

@@ -32,9 +32,8 @@ export async function readBrainstormFeatures(
 }
 
 /** `null` : la lecture du dépôt a échoué. */
-export type RepoFeaturesRead = readonly RepoFeature[] | null
+type RepoFeaturesRead = readonly RepoFeature[] | null
 
-/** La BRAINSTORM et les specs d'un dépôt, croisées. */
 async function loadRepoFeatures(repo: string): Promise<RepoFeaturesRead> {
   const [brainstorm, specs] = await Promise.all([readBrainstormFeatures(repo), listRepoSpecs(repo)])
   if (!specs.ok) {

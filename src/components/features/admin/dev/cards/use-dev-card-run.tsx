@@ -29,7 +29,7 @@ import type { DevCardRow } from "@/server/queries/dev-cards"
 import type { DevProjectOption } from "@/server/queries/dev-projects"
 
 const ABANDON_DESCRIPTION =
-  "Le worktree de la branche est retiré avec ses commits non poussés, ceux d'une autre carte de la feature compris. La carte n'a plus de run."
+  "Les commits non poussés de la branche sont perdus, ceux d'une autre carte de la feature compris."
 
 interface Confirmation {
   action: Extract<CardRunAction, "stop" | "abandon">
@@ -57,7 +57,6 @@ async function abandon({ card }: Confirmation) {
   return result
 }
 
-/** Les actions de run de la vue détail d'une carte avec leurs confirmations et le formulaire de sa spec. */
 export function useDevCardRun(projectOptions: readonly DevProjectOption[]): DevCardRunControls {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [specCard, setSpecCard] = useState<DevCardRow | null>(null)
@@ -126,18 +125,14 @@ export function useDevCardRun(projectOptions: readonly DevProjectOption[]): DevC
           description={ABANDON_DESCRIPTION}
           abandon={async (target) => {
             const result = await abandon(target)
-            if (result.ok) {
-              // Une clôture ne change pas la version de la carte : sa clé rejouerait le run abandonné.
-              launchKeys.forget(launchScopeOf(target.card))
-              // Le fil resté ouvert proposerait encore de relancer un run que la carte n'a plus.
-              closeThread(target.runId)
-            }
+            // Le fil resté ouvert proposerait encore de relancer un run que la carte n'a plus.
+            if (result.ok) closeThread(target.runId)
             return result
           }}
           onClose={close}
         />
         <NewSpecSessionDialog
-          projectOptions={projectOptions.filter(({ hasRepo }) => hasRepo)}
+          projectOptions={projectOptions}
           preset={
             specCard && {
               kind: "quick_spec",

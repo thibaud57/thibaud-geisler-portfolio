@@ -1,7 +1,7 @@
 import { CircleCheck, CircleDot, CircleX, Loader, OctagonX } from "lucide-react"
 
 import { Trace } from "@/components/ui/trace"
-import { nestTasks, type RunTask } from "@/lib/dev/run-progress"
+import { nestTasks, type RunTask } from "@/lib/agent-jobs/run-progress"
 import type { IconComponent } from "@/lib/icons"
 
 import { TraceEntry, type TraceStatus, type TraceTone } from "./TraceEntry"
@@ -17,7 +17,6 @@ export const TASK_DISPLAYS = {
   { icon: IconComponent; tone?: TraceTone; status: TraceStatus; stateLabel: string }
 >
 
-/** Liste de tâches de la session d'un run, les tâches rangées sous leur phase. */
 export function RunProgressList({ tasks }: { tasks: readonly RunTask[] }) {
   return (
     <Trace>

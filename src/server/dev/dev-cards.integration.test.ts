@@ -9,6 +9,7 @@ import {
   seedDevProject,
   seedDevPullRequest,
   seedDevSpecSession,
+  storedDevCard,
   storedRecordVersion,
 } from "@/testing/prisma"
 
@@ -50,8 +51,6 @@ async function created(overrides: Partial<DevCardInput> = {}) {
   return result.value
 }
 
-const storedCard = (id: string) => prisma.devCard.findUniqueOrThrow({ where: { id } })
-
 describe("createDevCard", () => {
   it("creates a card in the backlog with its own number", async () => {
     const first = await created()
@@ -59,7 +58,7 @@ describe("createDevCard", () => {
     const second = await created()
 
     expect(second.number).toBe(first.number + 1)
-    expect(await storedCard(second.id)).toMatchObject({ status: "BACKLOG", origin: "ADMIN" })
+    expect(await storedDevCard(second.id)).toMatchObject({ status: "BACKLOG", origin: "ADMIN" })
   })
 
   it("never reuses the number of a deleted card", async () => {
@@ -139,7 +138,7 @@ describe("updateDevCard", () => {
       ok: false,
       error: { code: "subproject_taken", number: taken.number },
     })
-    expect((await storedCard(moved.id)).projectId).toBe(projectId)
+    expect((await storedDevCard(moved.id)).projectId).toBe(projectId)
   })
 
   it("keeps its own sub-project when another field changes with it", async () => {
@@ -155,7 +154,7 @@ describe("updateDevCard", () => {
 
   it("refuses a stale version", async () => {
     const id = await seedDevCard({ projectId })
-    const version = await storedRecordVersion(storedCard(id))
+    const version = await storedRecordVersion(storedDevCard(id))
     await updateDevCard(id, { title: "Notifier les alertes par e-mail" })
 
     const result = await updateDevCard(id, { priority: "BASSE" }, version)
@@ -175,23 +174,28 @@ describe("a card whose pull request is open", () => {
     })
   }
 
-  it("refuses to change the project of a card whose pull request is open", async () => {
-    const id = await seedLinked("OPEN")
+  it.each([
+    {
+      changed: "project",
+      patch: () => ({ projectId: otherProjectId }),
+      kept: () => ({ projectId }),
+    },
+    {
+      changed: "reference",
+      patch: () => ({ subproject: "alertes/02-envoi" }),
+      kept: () => ({ subproject: "alertes/01-schema" }),
+    },
+  ])(
+    "refuses to change the $changed of a card whose pull request is open",
+    async ({ patch, kept }) => {
+      const id = await seedLinked("OPEN")
 
-    const result = await updateDevCard(id, { projectId: otherProjectId })
+      const result = await updateDevCard(id, patch())
 
-    expect(result).toEqual({ ok: false, error: { code: "open_pull_request" } })
-    expect((await storedCard(id)).projectId).toBe(projectId)
-  })
-
-  it("refuses to change the reference of a card whose pull request is open", async () => {
-    const id = await seedLinked("OPEN")
-
-    const result = await updateDevCard(id, { subproject: "alertes/02-envoi" })
-
-    expect(result).toEqual({ ok: false, error: { code: "open_pull_request" } })
-    expect((await storedCard(id)).subproject).toBe("alertes/01-schema")
-  })
+      expect(result).toEqual({ ok: false, error: { code: "open_pull_request" } })
+      expect(await storedDevCard(id)).toMatchObject(kept())
+    },
+  )
 
   it.each(["MERGED", "CLOSED"] as const)(
     "changes the reference once its pull request is %s",
@@ -212,7 +216,7 @@ describe("a card whose pull request is open", () => {
 
     await updateDevCard(id, patch())
 
-    expect((await storedCard(id)).pullRequestId).toBeNull()
+    expect((await storedDevCard(id)).pullRequestId).toBeNull()
   })
 
   it("keeps its pull request with another field", async () => {
@@ -220,7 +224,7 @@ describe("a card whose pull request is open", () => {
 
     await updateDevCard(id, { priority: "BASSE", subproject: "alertes/01-schema" })
 
-    expect((await storedCard(id)).pullRequestId).not.toBeNull()
+    expect((await storedDevCard(id)).pullRequestId).not.toBeNull()
   })
 
   it("accepts another field", async () => {
@@ -248,7 +252,7 @@ describe("a card whose spec a session wrote", () => {
 
     await updateDevCard(id, patch())
 
-    expect((await storedCard(id)).specSessionId).toBeNull()
+    expect((await storedDevCard(id)).specSessionId).toBeNull()
   })
 
   it("keeps the session on a new Sentry issue or an unchanged placement", async () => {
@@ -260,7 +264,7 @@ describe("a card whose spec a session wrote", () => {
       sentryIssue: "ALERTES-12",
     })
 
-    expect((await storedCard(id)).specSessionId).toBe(specSessionId)
+    expect((await storedDevCard(id)).specSessionId).toBe(specSessionId)
   })
 })
 
@@ -270,7 +274,7 @@ describe("setDevCardStatus", () => {
 
     await setDevCardStatus(id, "PRET")
 
-    expect(await storedCard(id)).toMatchObject({
+    expect(await storedDevCard(id)).toMatchObject({
       status: "PRET",
       priority: "MOYENNE",
       subproject: "alertes/01-schema",
@@ -286,23 +290,27 @@ describe("setDevCardStatus", () => {
 })
 
 describe("deleteUnstartedDevCard", () => {
-  it("keeps a card started since it was read", async () => {
-    const id = await seedDevCard({ projectId, status: "EN_COURS" })
+  it.each([
+    {
+      since: "started",
+      seed: () => seedDevCard({ projectId, status: "EN_COURS" }),
+      error: { code: "started", status: "EN_COURS" },
+    },
+    {
+      since: "received a pull request",
+      seed: async () => {
+        const { id: pullRequestId } = await seedDevPullRequest({ projectId, state: "CLOSED" })
+        return seedDevCard({ projectId, pullRequestId, status: "PRET" })
+      },
+      error: { code: "has_pull_request" },
+    },
+  ])("keeps a card that $since since it was read", async ({ seed, error }) => {
+    const id = await seed()
 
     const result = await deleteUnstartedDevCard(id)
 
-    expect(result).toEqual({ ok: false, error: { code: "started", status: "EN_COURS" } })
-    expect(await storedCard(id)).toBeDefined()
-  })
-
-  it("keeps a card that received a pull request since it was read", async () => {
-    const { id: pullRequestId } = await seedDevPullRequest({ projectId, state: "CLOSED" })
-    const id = await seedDevCard({ projectId, pullRequestId, status: "PRET" })
-
-    const result = await deleteUnstartedDevCard(id)
-
-    expect(result).toEqual({ ok: false, error: { code: "has_pull_request" } })
-    expect(await storedCard(id)).toBeDefined()
+    expect(result).toEqual({ ok: false, error })
+    expect(await storedDevCard(id)).toBeDefined()
   })
 
   it("deletes a card that is ready", async () => {

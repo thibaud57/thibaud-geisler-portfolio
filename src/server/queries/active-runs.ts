@@ -10,7 +10,7 @@ import {
 } from "@/lib/agent-jobs/active-runs"
 import { auditKindOf } from "@/lib/dev/audits"
 import { runStatusOf } from "@/lib/dev/card-runs"
-import { progressOf } from "@/lib/dev/run-progress"
+import { progressOf } from "@/lib/agent-jobs/run-progress"
 import { sessionTitleOf } from "@/lib/dev/spec-sessions"
 import {
   devAuditIdSchema,

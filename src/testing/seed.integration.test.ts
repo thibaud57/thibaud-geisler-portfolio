@@ -9,6 +9,8 @@ import { checkInvoiceNumber } from "@/lib/comptabilite/invoices"
 import { DAY_MS, dateColumnIsoDay, zonedIsoDay, zonedToday } from "@/lib/date-time"
 import { isActiveRun } from "@/lib/dev/card-runs"
 import { monthBounds, periodsOverlap } from "@/lib/missions/phases"
+import { UNSETTLED_DEV_AUDIT } from "@/server/dev/audits"
+import { UNSETTLED_DEV_RUN } from "@/server/dev/run-state"
 import {
   findInvoicesForAdmin,
   findUrssafDeclarationsForAdmin,
@@ -82,6 +84,16 @@ describe("seedDevData on an empty database", () => {
     expect(runs.filter(isActiveRun)).toEqual([])
     expect(await prisma.crmJobRun.count({ where: { finalStatus: null } })).toBe(0)
     expect(await prisma.assistantTurn.count({ where: { outcome: null } })).toBe(0)
+  })
+
+  it("leaves no run of dev to read again, agent-os knowing none of them", async () => {
+    const toRead = [
+      await prisma.devCardRun.count({ where: UNSETTLED_DEV_RUN }),
+      await prisma.devSpecSession.count({ where: UNSETTLED_DEV_RUN }),
+      await prisma.devAudit.count({ where: UNSETTLED_DEV_AUDIT }),
+    ]
+
+    expect(toRead).toEqual([0, 0, 0])
   })
 
   it("adds nothing the second time", async () => {

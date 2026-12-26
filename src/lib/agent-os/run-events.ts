@@ -27,8 +27,6 @@ const runQuestionSchema = z.object({
 const attachmentRefSchema = z.object({
   id: z.string(),
   name: z.string(),
-  mediaType: z.string(),
-  sizeBytes: z.number(),
 })
 
 /** Pièce citée par un message ou une réponse : sa référence, jamais son contenu. */
@@ -141,17 +139,7 @@ export const toListedTask = ({ started_at, finished_at, ...task }: TodoTaskOut) 
   finishedAt: finished_at,
 })
 
-const toAttachmentRef = ({
-  id,
-  name,
-  media_type,
-  size_bytes,
-}: AttachmentRefOut): AttachmentRef => ({
-  id,
-  name,
-  mediaType: media_type,
-  sizeBytes: size_bytes,
-})
+const toAttachmentRef = ({ id, name }: AttachmentRefOut): AttachmentRef => ({ id, name })
 
 /** `null` pour un `finding` : le portfolio ne les relaie pas. */
 export function toRunEvent(event: AgentOsEvent): RunEvent | null {

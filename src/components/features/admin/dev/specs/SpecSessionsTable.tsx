@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import { useMemo } from "react"
 
 import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
-import { projectFacet, projectSections } from "@/components/features/admin/dev/project-grouping"
+import { projectColumn, projectFacet } from "@/components/features/admin/dev/project-grouping"
 import { runStatusFacet } from "@/components/features/admin/dev/run-status-facet"
 import { SPEC_SESSION_COLUMN_WIDTHS as WIDTHS } from "@/components/features/admin/dev/specs/spec-session-table-widths"
 import { enumBadge } from "@/components/features/admin/display/badges"
@@ -13,6 +13,7 @@ import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { DataTable, type Column } from "@/components/features/admin/table/DataTable"
 import type { EmptyStateContent } from "@/components/features/admin/table/EmptyState"
 import {
+  DATE_COLUMN,
   dateTimeCell,
   enumFacet,
   stackedLinesCell,
@@ -23,7 +24,6 @@ import { joinParts } from "@/lib/agent-jobs/jobs"
 import { runStatusOf } from "@/lib/dev/card-runs"
 import { pullRequestName } from "@/lib/dev/pull-requests"
 import {
-  sessionGroupMeta,
   SPEC_SESSION_FIELD_LABELS as LABELS,
   SPEC_SESSION_ICONS,
   SPEC_SESSION_TYPE_LABELS,
@@ -67,6 +67,7 @@ const COLUMNS: Column<SpecSessionRow>[] = [
       />
     ),
   },
+  projectColumn<SpecSessionRow>(WIDTHS.project),
   {
     key: "type",
     header: LABELS.type,
@@ -79,6 +80,7 @@ const COLUMNS: Column<SpecSessionRow>[] = [
     width: WIDTHS.updatedAt,
     sortValue: (session) => session.updatedAt.getTime(),
     cell: (session) => dateTimeCell(session.updatedAt),
+    ...DATE_COLUMN,
   },
   {
     key: "status",
@@ -109,16 +111,14 @@ export function SpecSessionsTable({ sessions, defaultFacetSelections }: Props) {
   const router = useRouter()
 
   const facets = useMemo(() => [TYPE_FACET, STATUS_FACET, projectFacet(sessions)], [sessions])
-  const sections = useMemo(() => projectSections(sessions, sessionGroupMeta), [sessions])
 
   return (
     <DataTable
       rows={sessions}
       columns={COLUMNS}
       getRowId={(session) => session.id}
-      sections={sections}
       facets={facets}
-      {...(defaultFacetSelections && { defaultFacetSelections })}
+      defaultFacetSelections={defaultFacetSelections}
       searchPlaceholder="Rechercher une session"
       noun="session"
       onRowClick={(session) => {

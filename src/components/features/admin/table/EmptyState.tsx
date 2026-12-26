@@ -18,8 +18,7 @@ export interface EmptyStateContent {
   description: ReactNode
 }
 
-// Texte commun à toutes les listes admin : un écart de formulation d'un écran à l'autre se lirait comme une
-// différence de comportement. Seule l'icône reste celle de l'écran.
+// Texte commun aux listes admin, seule l'icône varie : une autre formulation se lirait comme un autre comportement.
 export const filteredEmptyContent = (icon: LucideIcon): EmptyStateContent => ({
   icon,
   title: "Aucun résultat ne correspond à ces filtres",

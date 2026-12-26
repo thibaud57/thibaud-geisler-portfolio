@@ -11,7 +11,6 @@ interface Props {
   onOpen: () => void
 }
 
-/** Badge d'état qui ouvre le fil de son run. */
 export function ThreadBadge({ thread, status, onOpen }: Props) {
   return (
     <button

@@ -149,7 +149,6 @@ export const msToNextStep = (elapsedMs: number): number => {
   return step - (elapsedMs % step)
 }
 
-/** La durée d'un run telle qu'elle s'affiche, « 1 h 42 ». */
 export const formatRunDuration = (elapsedMs: number): string =>
   formatStepDuration(elapsedMs - (elapsedMs % stepOf(elapsedMs)))
 

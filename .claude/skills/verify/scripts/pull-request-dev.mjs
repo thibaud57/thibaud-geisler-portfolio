@@ -3,7 +3,8 @@
 // Projet et cartes semés en SQL, tout porte le préfixe du passage.
 
 import {
-  cleanupStage, closeAdmin, one, openAdmin, play, purgeDevProject, runPrefix, sampleErrors, seedDevCard, seedDevProject,
+  checkedSignOut, cleanupStage, consoleStep, one, openAdmin, play, purgeDevProject, runPrefix, seedDevCard,
+  seedDevProject,
 } from "./_common.mjs"
 import { sendPullRequestEvent } from "./_github-event.mjs"
 
@@ -79,9 +80,7 @@ await play(
       const links = await screens.rows().getByRole("link", { name: "#148", exact: true }).count()
       report.check(links === 2, "le journal porte le lien « #148 » des deux cartes", `${links} lien(s)`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -89,9 +88,6 @@ await play(
       const left = purgeDevProject(projectId)
       report.check(left === "0 0" && pullRequests() === "0", "nettoyage : ni carte, ni projet, ni pull request restant", left)
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

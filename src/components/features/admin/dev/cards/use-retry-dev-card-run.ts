@@ -5,7 +5,6 @@ import { devCardRef } from "@/lib/dev/dev-cards"
 import { retryDevCardRun } from "@/server/actions/dev-card-runs"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
-/** « Relancer » le run d'une carte, depuis sa fiche comme depuis le panneau des runs. */
 export function useRetryDevCardRun() {
   const retryRun = useRetryRun()
 

@@ -43,16 +43,19 @@ describe("deriveTestDatabases", () => {
     expect(second.template.name).not.toBe(first.template.name)
   })
 
-  it("rejects a URL that names no database", () => {
-    expect(() =>
-      deriveTestDatabases("postgresql://jane:secret@db.example:5432", "/work/a", 1),
-    ).toThrow("DATABASE_URL ne nomme aucune base")
-  })
-
-  it("rejects a name PostgreSQL would truncate", () => {
-    const longDevUrl = `postgresql://jane:secret@db.example:5432/${"a".repeat(45)}`
-
-    expect(() => deriveTestDatabases(longDevUrl, "/work/a", 1)).toThrow("trop longue")
+  it.each([
+    {
+      rejected: "a URL that names no database",
+      url: "postgresql://jane:secret@db.example:5432",
+      message: "DATABASE_URL ne nomme aucune base",
+    },
+    {
+      rejected: "a name PostgreSQL would truncate",
+      url: `postgresql://jane:secret@db.example:5432/${"a".repeat(45)}`,
+      message: "trop longue",
+    },
+  ])("rejects $rejected", ({ url, message }) => {
+    expect(() => deriveTestDatabases(url, "/work/a", 1)).toThrow(message)
   })
 })
 
@@ -146,14 +149,21 @@ describe("checkoutRunDatabase", () => {
     expect(() => checkoutRunDatabase(env, "/work/checkout-a")).toThrow("hors CHECKOUT_ISOLATION")
   })
 
-  it("refuses a database that is not derived", () => {
-    const env = { ...isolated, DATABASE_URL: DEV_URL }
-
-    expect(() => checkoutRunDatabase(env, "/work/checkout-a")).toThrow("ne vise pas la base")
-  })
-
-  it("refuses the run database of another checkout", () => {
-    expect(() => checkoutRunDatabase(isolated, "/work/checkout-b")).toThrow("autre checkout")
+  it.each([
+    {
+      refused: "a database that is not derived",
+      env: { ...isolated, DATABASE_URL: DEV_URL },
+      checkout: "/work/checkout-a",
+      message: "ne vise pas la base",
+    },
+    {
+      refused: "the run database of another checkout",
+      env: isolated,
+      checkout: "/work/checkout-b",
+      message: "autre checkout",
+    },
+  ])("refuses $refused", ({ env, checkout, message }) => {
+    expect(() => checkoutRunDatabase(env, checkout)).toThrow(message)
   })
 })
 

@@ -3,7 +3,7 @@
 // suppression du chantier emporte ses epics et ses tâches. Tout porte le préfixe du passage.
 
 import {
-  dayFromNow, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  checkedSignOut, consoleStep, dayFromNow, isoDay, one, openAdmin, play, purgeCrmLeftovers, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -253,9 +253,7 @@ await play(
       const orphans = one(`select (select count(*) from freelance."WorkstreamEpic" where "workstreamId" = '${state.id}') + (select count(*) from freelance."WorkstreamTask" where "workstreamId" = '${state.id}')`)
       report.check(workstreamCount() === 0 && orphans === "0", "le chantier part de la base avec ses epics et ses tâches", `${workstreamCount()} chantier(s), ${orphans} élément(s)`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Chantiers et phases d'abord : l'opportunité en restreint la suppression
@@ -266,7 +264,6 @@ await play(
     const purged = purgeCrmLeftovers(prefix)
     const left = purged.left + workstreamCount() + Number(one(`select count(*) from freelance."MissionPhase" where "opportunityId" = '${ids.opportunity}'`))
     report.check(left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

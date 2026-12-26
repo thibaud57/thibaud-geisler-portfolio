@@ -1,7 +1,7 @@
 import type { EntityAction } from "@/generated/agent-os"
 import type { RunEvent, StepTarget } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { closeRunning, type RunTask } from "@/lib/dev/run-progress"
+import { closeRunning, type RunTask } from "@/lib/agent-jobs/run-progress"
 import { isOneOf } from "@/lib/is-one-of"
 import { parseAppTool } from "@/lib/mcp-domains"
 import type { CitedRecord, RecordRef } from "@/lib/schemas/record-labels"
@@ -25,7 +25,6 @@ export interface ToolStep {
   readonly written: EntityAction | null
 }
 
-/** Sous-agent, avec les appels qu'il a faits. */
 export interface AgentStep {
   readonly kind: "agent"
   readonly id: string
@@ -64,10 +63,7 @@ const mapBlocks = (items: Items, map: (steps: readonly Step[]) => readonly Step[
     return steps === item.steps ? [item] : [{ ...item, steps }]
   })
 
-/**
- * Remplace la dernière étape pour laquelle `replace` rend une valeur, `null` sans elle. Depuis la fin : l'étape
- * visée est le plus souvent parmi les dernières, et seul son bloc est recopié.
- */
+/** `null` si `replace` ne rend rien. Cherche depuis la fin, où se trouve le plus souvent l'étape visée. */
 const replaceLastStep = (items: Items, replace: (step: Step) => Step | null): Items | null => {
   for (let index = items.length - 1; index >= 0; index--) {
     const item = items[index]
@@ -118,7 +114,6 @@ const citedRecordOf = (step: ToolStep): CitedRecord | null => {
   return { ...ref, writtenBy: step.callId }
 }
 
-/** Fiches citées par les étapes d'un fil, celles des sous-agents comprises. */
 export const recordRefsOf = (items: Items): readonly CitedRecord[] =>
   toolStepsOf(items).flatMap((step) => citedRecordOf(step) ?? [])
 
@@ -215,7 +210,7 @@ const isWriteTool = (name: string): boolean => {
   return verb !== undefined && !isOneOf(READ_VERBS, verb)
 }
 
-/** La fiche se dit sur l'étape qui l'a écrite ; sans elle (run d'avant la release), sur sa ligne. */
+/** La fiche se dit sur l'étape qui l'a écrite ; sans elle (run ancien), sur sa ligne. */
 export function withEntityEvent(items: Items, { entity, id, action }: EntityEvent): Items {
   // agent-os écrit la fin de l'outil avant son écriture : l'étape est déjà finie, avec l'identifiant
   return (

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import type { DevProjectId } from "@/lib/ids"
 import {
+  januaryMorning,
   resetDatabase,
   seedDevAudit,
   seedDoneDevAudit,
@@ -19,15 +20,18 @@ beforeEach(async () => {
   projectId = await seedDevProject({ repo: "acme/agent-veille" })
 })
 
-const at = (day: number) => new Date(Date.UTC(2027, 0, day, 9))
-
-const doneAudit = (day: number) => seedDoneDevAudit({ projectId, runCreatedAt: at(day) })
+const doneAudit = (day: number) =>
+  seedDoneDevAudit({ projectId, runCreatedAt: januaryMorning(day) })
 
 // Un audit remplacé, le dernier terminé, puis un échec qui ne le remplace pas.
 async function seedTwoAudits() {
   const older = await doneAudit(4)
   const latest = await doneAudit(5)
-  const failed = await seedDevAudit({ projectId, status: "FAILED", runCreatedAt: at(6) })
+  const failed = await seedDevAudit({
+    projectId,
+    status: "FAILED",
+    runCreatedAt: januaryMorning(6),
+  })
 
   const open = await seedDevCard({ projectId })
   const done = await seedDevCard({ projectId, status: "FAIT" })
@@ -63,7 +67,7 @@ describe("findDevAuditLists", () => {
     await seedDevAudit({
       projectId: await seedDevProject({ name: "Site vitrine", repo: "acme/site-vitrine" }),
       status: "QUEUED",
-      runCreatedAt: at(7),
+      runCreatedAt: januaryMorning(7),
     })
     await seedDevProject({ name: "Sans dépôt", repo: null })
 
@@ -72,7 +76,7 @@ describe("findDevAuditLists", () => {
     expect(indicators).toEqual({
       open: 3,
       critical: 1,
-      last: { at: at(7), kind: "DEPOT", projectName: "Site vitrine" },
+      last: { at: januaryMorning(7), kind: "DEPOT", projectName: "Site vitrine" },
       running: 1,
       projects: 2,
     })
@@ -84,25 +88,29 @@ describe("findDevAuditLists", () => {
     expect(indicators).toEqual({ open: 0, critical: 0, last: null, running: 0, projects: 1 })
   })
 
-  it("gives each audit its findings, its open ones and its highest severity", async () => {
+  it("gives each audit its findings and its highest severity", async () => {
     const { older, latest, failed } = await seedTwoAudits()
 
     const { audits } = await findDevAuditLists()
 
     expect(audits).toMatchObject([
-      { id: failed, findingCount: 0, openCount: 0, topSeverity: null },
+      { id: failed, findingCount: 0, topSeverity: null },
       {
         id: latest,
         findingCount: 4,
-        openCount: 2,
         topSeverity: { severity: "CRITIQUE", count: 2 },
       },
-      { id: older, findingCount: 2, openCount: 1, topSeverity: { severity: "CRITIQUE", count: 1 } },
+      { id: older, findingCount: 2, topSeverity: { severity: "CRITIQUE", count: 1 } },
     ])
   })
 
   it("gives a running audit the task list read for its run", async () => {
-    await seedDevAudit({ projectId, status: "RUNNING", runId: "run-veille", runCreatedAt: at(7) })
+    await seedDevAudit({
+      projectId,
+      status: "RUNNING",
+      runId: "run-veille",
+      runCreatedAt: januaryMorning(7),
+    })
     const tasks = [{ label: "Lire le dépôt", state: "running", durationMs: null }] as const
 
     const { audits } = await findDevAuditLists(new Map([["run-veille", tasks]]))

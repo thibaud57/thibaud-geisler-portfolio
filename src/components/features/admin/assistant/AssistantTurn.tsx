@@ -3,7 +3,7 @@ import { Sparkles } from "lucide-react"
 
 import { OwnerTurn } from "@/components/features/admin/agents/OwnerTurn"
 import { PageMarker } from "@/components/features/admin/agents/PageMarker"
-import type { ThreadToasts } from "@/components/features/admin/agents/ThreadContentItem"
+import { threadToastsOf } from "@/components/features/admin/agents/ThreadContentItem"
 import { ThreadItems } from "@/components/features/admin/agents/ThreadItems"
 import { SeparatorMarker, StatusMarker } from "@/components/features/admin/agents/ThreadMarker"
 import { Marker, MarkerContent } from "@/components/ui/marker"
@@ -13,11 +13,7 @@ import type { Thread, ThreadItem } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 import type { StoredTurn } from "@/server/queries/conversations"
 
-export const ASSISTANT_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "L'assistant reprend." },
-  approved: { title: "Outil autorisé", description: "L'assistant reprend." },
-  denied: { title: "Outil refusé", description: "L'assistant continue sans lui." },
-}
+export const ASSISTANT_TOASTS = threadToastsOf("L'assistant")
 
 export function TurnPageMarker({ title }: { title: string }) {
   return <PageMarker>Page : {title}</PageMarker>
@@ -66,7 +62,6 @@ interface Props {
   onConflict: () => void
 }
 
-/** Un tour d'une conversation : le message du propriétaire, puis la réponse, en direct ou enregistrée. */
 export function AssistantTurn({ turn, previousPage, first, live, replyRank, onConflict }: Props) {
   const outcome = live === null ? outcomeMarker(turn) : null
   // Gardé d'un rendu à l'autre : `ThreadItems` ne se rend que si ses éléments changent

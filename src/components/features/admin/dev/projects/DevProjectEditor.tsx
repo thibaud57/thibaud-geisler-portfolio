@@ -4,7 +4,7 @@ import { useId, useState, type ReactNode } from "react"
 import { useRouter } from "next/navigation"
 
 import { DevProjectFields } from "@/components/features/admin/dev/projects/DevProjectFields"
-import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
+import { enumBadge } from "@/components/features/admin/display/badges"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import { HeaderSubtitle, RecordHeading } from "@/components/features/admin/display/RecordPageHeader"
 import { DetailsCard } from "@/components/features/admin/form/DetailsCard"
@@ -87,12 +87,7 @@ function EditorBody({
         <RecordHeading
           leading={<GlyphTile icon={devProjectGlyph(project.repo)} size="lg" />}
           title={project.name}
-          badges={
-            <EnumBadge
-              label={DEV_PROJECT_STATUS_LABELS[project.status]}
-              icon={DEV_PROJECT_STATUS_ICONS[project.status]}
-            />
-          }
+          badges={enumBadge(project.status, DEV_PROJECT_STATUS_LABELS, DEV_PROJECT_STATUS_ICONS)}
           subtitle={<HeaderSubtitle>{project.description}</HeaderSubtitle>}
         />
       </FormBar>

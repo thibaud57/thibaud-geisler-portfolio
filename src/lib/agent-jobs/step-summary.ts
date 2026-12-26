@@ -60,7 +60,6 @@ const toolNature = (name: string): StepNature => {
 export const natureOf = (step: Step): StepNature =>
   step.kind === "agent" ? "agent" : toolNature(step.toolName)
 
-/** L'appel supprime une fiche, d'après son verbe ou l'écriture qu'il a annoncée. */
 export const isDeletion = (step: ToolStep): boolean =>
   step.written === "deleted" || natureOf(step) === "record-deleted"
 
@@ -91,7 +90,7 @@ const setAsideParts = (steps: readonly Step[], isAlone: boolean): readonly strin
     )
 }
 
-/** Titre d'un groupe replié, sur des étapes finies et visibles seules, l'appelant écartant les autres ; une étape seule garde sa ligne. */
+/** Titre d'un groupe replié ; l'appelant écarte les étapes en cours ou masquées, une étape seule garde sa ligne. */
 export const summaryOf = (steps: readonly Step[]): string | null => {
   if (steps.length < 2) return null
 

@@ -19,18 +19,11 @@ describe("branchTargetOf", () => {
     ["develop", { kind: "none" }],
     ["docs/", { kind: "none" }],
     ["docs/alertes/essai", { kind: "none" }],
+    ["docs/specs-alertes", { kind: "documents" }],
+    ["docs/architecture-alertes", { kind: "documents" }],
   ] as const)("reads the branch %s", (branch, target) => {
     expect(branchTargetOf(branch)).toEqual(target)
   })
-
-  it.each(["docs/specs-alertes", "docs/architecture-alertes"])(
-    "records %s without card",
-    (branch) => {
-      const result = branchTargetOf(branch)
-
-      expect(result).toEqual({ kind: "documents" })
-    },
-  )
 })
 
 describe("isAwaitingMerge", () => {

@@ -24,8 +24,6 @@
 // écrit à la main peut citer une pièce jamais déposée, servie alors par une image ou un PDF d'exemple selon son type.
 // Un déplacement pose aussi tout autre champ du run : la pull request et les specs produites d'une session à sa fin.
 //   curl -X PUT http://localhost:<port>/_fake -d '{"runs":{"<id>":{"status":"done","pr_url":"https://github.com/acme/agent-veille/pull/191","produced_specs":[{"feature_slug":"alertes","subproject":"01","slug":"schema","title":"Schéma des alertes","goal":"Garder chaque alerte.","depends_on":[],"spec_path":"docs/superpowers/specs/alertes/01-schema-design.md","plan_path":"docs/superpowers/plans/alertes/01-schema.md"}]}}}'
-// Un message refusé se provoque par la panne de sa route :
-//   curl -X PUT http://localhost:<port>/_fake -d '{"POST /runs/{id}/messages":{"status":409,"code":"not_retouchable"}}'
 // Une retouche s'abandonne une fois échouée ou arrêtée, depuis l'app ou, comme de Telegram, par son `abandoned_at` :
 //   curl -X PUT http://localhost:<port>/_fake -d '{"runs":{"<id>":{"status":"failed","abandoned_at":"2027-01-05T09:00:00Z"}}}'
 // Les sessions de specs (`document`, `specs`, `quick_spec`) sont des runs comme les autres, une seule active par cible.
@@ -87,7 +85,6 @@ function busy(request, cardId) {
 
 const frameOf = ({ id, data }) => `event: ${data.kind}\nid: ${id}\ndata: ${JSON.stringify(data)}\n\n`
 
-// Ce que l'état d'un run garde de ses événements
 function reflect(run, { kind, at, ...event }) {
   if (kind === "todo") run.todo = event.tasks
   if (kind === "question") run.question = { questions: event.questions, asked_at: at }
@@ -289,7 +286,6 @@ function upload({ headers, body }) {
   return new Reply(201, { id, kind, size_bytes: body.length })
 }
 
-// Un tour d'une conversation de l'assistant : son run, en file comme les autres
 function openTurn(conversation_id, { message, attachments = [], idempotency_key }) {
   const request = { type: "assistant", conversation_id, message, attachments }
   const created = createRun({ body: { request, idempotency_key } })
@@ -311,13 +307,11 @@ const streamEvents = (run, { headers }) => (response) => {
   response.on("close", () => streams.delete(response))
 }
 
-// Réponse ou décision : le run doit attendre, et attendre celle-là
 function resume(run, event) {
   emit(run, event)
   return move(run, { status: "running" })
 }
 
-// PNG fabriqué en mémoire : une maquette d'écran en aplats, quelques Ko
 function pngOf(width, height, colorAt) {
   const chunk = (type, data) => {
     const body = Buffer.concat([Buffer.from(type), data])
@@ -372,7 +366,6 @@ function attachmentOf(run, { attachmentId }) {
   return cited.media_type.startsWith("image/") ? sendBytes("image/png", SCREENSHOT) : sendBytes("application/pdf", PDF)
 }
 
-// Les routes d'un run existant
 const onRun = (handler) => (input) =>
   runs.has(input.id) ? handler(runs.get(input.id), input) : refusal(404, "run_not_found")
 

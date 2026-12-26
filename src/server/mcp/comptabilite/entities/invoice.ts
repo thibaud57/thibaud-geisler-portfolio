@@ -259,7 +259,7 @@ export const invoiceEntity = defineEntity({
     return invoice && invoiceView(invoice)
   },
   async labelOf(id) {
-    const invoice = await findInvoiceNumber(id)
+    const invoice = await findInvoiceNumber(invoiceIdSchema.parse(id))
     return invoice && { label: invoice.number }
   },
   querySchema,

@@ -8,18 +8,18 @@ import {
   type ProducedSpec,
 } from "@/lib/dev/produced-specs"
 import { featureSlugOf } from "@/lib/dev/spec-sessions"
-import { devProjectIdSchema } from "@/lib/ids"
+import type { DevCardId, DevProjectId, DevSpecSessionId } from "@/lib/ids"
 import { logger } from "@/lib/logger"
 import type { AgentOsRun } from "@/server/agent-os/client"
 
 import { createDevCardIn } from "./dev-cards"
-import { pullRequestFactOf, readySpecCardsIn, recordPullRequestIn } from "./pull-requests"
+import { openPullRequestIn, pullRequestFactOf, readySpecCardsIn } from "./pull-requests"
 
-export interface SettledSession {
-  readonly id: string
-  readonly projectId: string
+interface SettledSession {
+  readonly id: DevSpecSessionId
+  readonly projectId: DevProjectId
   /** Carte d'où part une spec rapide. */
-  readonly cardId: string | null
+  readonly cardId: DevCardId | null
   readonly type: DevSpecSessionType
 }
 
@@ -42,15 +42,12 @@ async function linkPullRequestIn(
   const fact = branch === null ? null : pullRequestFactOf(run, branch)
   if (fact === null) return
 
-  // Le dépôt du run, même quitté depuis : la session garde ses liens. La branche `documents` ne rattache aucune
-  // carte, rien n'est écrit chez le projet qui suivrait ce dépôt.
-  const project = { id: projectId, repo: fact.repo }
-  const { pullRequestId } = await recordPullRequestIn(tx, project, fact, "run")
-  if (pullRequestId === null) return
+  // Le dépôt du run, même quitté depuis : la session garde ses liens.
+  const pullRequestId = await openPullRequestIn(tx, projectId, fact)
   await tx.devSpecSession.update({ where: { id }, data: { pullRequestId } })
 }
 
-function producedSpecsOf(sessionId: string, run: AgentOsRun): ProducedSpec[] {
+function producedSpecsOf(sessionId: DevSpecSessionId, run: AgentOsRun): ProducedSpec[] {
   const specs = (run.produced_specs ?? []).flatMap((raw) => {
     const spec = producedSpecOf(raw)
     // Sans son slug ni son titre : un texte d'agent ne se journalise pas.
@@ -71,7 +68,7 @@ async function placeSpecCardsIn(
   const specs = producedSpecsOf(session.id, run)
   if (specs.length === 0) return
 
-  const projectId = devProjectIdSchema.parse(session.projectId)
+  const { projectId } = session
   const written = { projectId, subproject: { in: specs.map(({ subproject }) => subproject) } }
   const holders = await tx.devCard.findMany({ where: written, select: { subproject: true } })
   const taken = new Set(holders.flatMap(({ subproject }) => subproject ?? []))

@@ -77,7 +77,7 @@ type AuditRead = NonNullable<ReturnType<typeof auditReadOf>>
 // `skipDuplicates` : une lecture et un lancement simultanés voient le même run, aucun des deux n'échoue.
 const insertAudits = (
   db: Prisma.TransactionClient,
-  audits: readonly (AuditRead & { readonly projectId: string })[],
+  audits: readonly (AuditRead & { readonly projectId: DevProjectId })[],
 ) =>
   db.devAudit.createMany({
     data: audits.map(({ projectId, runId, site, runCreatedAt, copy }) => ({
@@ -111,7 +111,7 @@ const FINDING_SEVERITIES: Readonly<Record<FindingSeverity, DevFindingSeverity>> 
 }
 
 const findingRowOf = (
-  auditId: string,
+  auditId: DevAuditId,
   { severity, category, title, detail, path, line, page }: AgentOsFinding,
   position: number,
 ) => ({
@@ -128,7 +128,7 @@ const findingRowOf = (
 
 // Les constats se lisent hors transaction, puis s'écrivent d'un bloc avec l'état qui solde l'audit.
 async function recordAuditRun(
-  id: string,
+  id: DevAuditId,
   { runId, done, copy }: AuditRead,
   signal: AbortSignal,
 ): Promise<AgentOsError | null> {
@@ -167,7 +167,7 @@ export async function recordAuditRuns(
     where: { runId: { in: reads.map(({ runId }) => runId) }, ...UNSETTLED_DEV_AUDIT },
     select: { id: true, runId: true },
   })
-  const pendingIds = new Map(pending.map(({ id, runId }) => [runId, id]))
+  const pendingIds = new Map(pending.map(({ id, runId }) => [runId, devAuditIdSchema.parse(id)]))
   const errors = await Promise.all(
     reads.flatMap((read) => {
       const id = pendingIds.get(read.runId)
@@ -386,7 +386,9 @@ export async function deleteFinding(
   return count === 0 ? fail({ code: "not_found" }) : ok({ id })
 }
 
-type AuditRemoval = DomainResult<{ id: DevAuditId }, NotFound | { code: "run_active" }>
+export type AuditRemovalError = NotFound | { code: "run_active" }
+
+type AuditRemoval = DomainResult<{ id: DevAuditId }, AuditRemovalError>
 
 // Ses constats partent en cascade, leurs cartes restent. Son run, gardé par agent-os, est écarté.
 export function deleteAudit(id: DevAuditId): Promise<AuditRemoval> {

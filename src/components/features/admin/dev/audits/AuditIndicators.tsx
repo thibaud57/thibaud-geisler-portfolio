@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react"
 import { CalendarDays, CircleCheck, FolderKanban, TriangleAlert } from "lucide-react"
 
-import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/running-indicator"
+import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/counted-card"
 import {
   IndicatorCards,
   StackedValue,

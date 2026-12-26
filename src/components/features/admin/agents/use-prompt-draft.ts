@@ -8,16 +8,12 @@ import type { RefusalReason } from "@/server/actions/refusal.types"
 
 export type SentPiece = Extract<PromptAttachment, { state: "done" }>
 
-/** Issue d'un envoi, telle que la rend une action serveur. */
 export type Delivery =
   { readonly ok: true } | { readonly ok: false; readonly reason?: RefusalReason }
 
 type Deliver = (text: string, pieces: readonly SentPiece[]) => Promise<Delivery>
 
-/**
- * Brouillon d'une saisie (texte et pièces), tenu par la fenêtre : il survit à une saisie retirée.
- * Rend les props de `ChatPrompt`, `deliver` envoyant le message à qui la fenêtre l'adresse.
- */
+/** Brouillon (texte et pièces) tenu par la fenêtre : il survit à une saisie retirée. */
 export function usePromptDraft() {
   const [value, setValue] = useState("")
   const attachments = usePromptAttachments()

@@ -1,7 +1,7 @@
 import type { DeleteState, FormActionState } from "@/lib/form-state"
 import type { RecordStaleMessage } from "@/lib/record-version"
 import type { DevProjectInput } from "@/lib/schemas/dev-project"
-import type { DevProjectWriteError } from "@/server/dev/dev-projects"
+import type { DevProjectDeleteError, DevProjectWriteError } from "@/server/dev/dev-projects"
 
 export type DevProjectFormMessage =
   | "dev_project_not_found"
@@ -9,6 +9,6 @@ export type DevProjectFormMessage =
   | RecordStaleMessage
   | "unknown_error"
 
-export type DevProjectDeleteState = DeleteState<"has_cards" | "has_audits" | "has_sessions">
+export type DevProjectDeleteState = DeleteState<Exclude<DevProjectDeleteError["code"], "not_found">>
 
 export type DevProjectFormState = FormActionState<DevProjectInput, DevProjectFormMessage>

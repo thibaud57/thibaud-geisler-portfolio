@@ -10,7 +10,6 @@ const company = (id: string): RecordRef => ({ entity: "company", id })
 const requestedRefs = (url: string): string[] =>
   new URL(url, "http://test.invalid").searchParams.getAll("ref")
 
-// Chaque référence demandée revient nommée par sa clé
 function stubRecordLabels() {
   const fetchMock = vi.fn((url: string) =>
     Promise.resolve(

@@ -18,7 +18,7 @@ import { devSpecSessionPath } from "@/lib/admin/routes"
 import { standaloneFailureText } from "@/lib/agent-jobs/run-display"
 import { formatShortDateTime } from "@/lib/date-time"
 import { runStatusOf } from "@/lib/dev/card-runs"
-import { progressOf } from "@/lib/dev/run-progress"
+import { progressOf } from "@/lib/agent-jobs/run-progress"
 import {
   DEV_CARD_FIELD_LABELS as LABELS,
   DEV_CARD_ORIGIN_LABELS,
@@ -78,7 +78,6 @@ function linkRows({
   ]
 }
 
-// Un badge d'état et ce qui le précise, sur une ligne.
 function statusLine(badge: ReactNode, detail: ReactNode) {
   return (
     <span className="inline-flex flex-wrap items-center gap-2">

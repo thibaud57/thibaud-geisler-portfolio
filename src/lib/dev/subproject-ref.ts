@@ -2,7 +2,7 @@
 export const SUBPROJECT_REF_PATTERN =
   /^(?<featureSlug>[a-z0-9]+(?:-[a-z0-9]+)*)\/(?<number>[0-9]{2})-(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$/
 
-export interface SubprojectRef {
+interface SubprojectRef {
   readonly featureSlug: string
   readonly number: string
   readonly slug: string

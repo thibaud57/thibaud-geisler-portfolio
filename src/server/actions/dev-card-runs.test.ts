@@ -151,21 +151,28 @@ describe("refusals of a card run", () => {
   })
 
   it.each([
-    ["no_repo", "Ce projet n'a pas de dépôt."],
-    ["spec_not_merged", "Spec pas encore mergée."],
-  ] as const)("says why a card blocked by %s cannot launch", async (reason, message) => {
-    vi.mocked(launchCardRun).mockResolvedValue(fail({ code: "blocked", reason }))
-
-    const result = await launchDevCardRun(CARD_ID, "key-1")
-
-    expect(result).toEqual({ ok: false, message })
-  })
-
-  it.each([
-    ["session", "Une session travaille déjà sur cette carte"],
-    ["run", "Un run travaille déjà sur cette carte"],
-  ] as const)("says that a %s already works on the card", async (by, message) => {
-    vi.mocked(launchCardRun).mockResolvedValue(fail({ code: "card_busy", by }))
+    {
+      said: "why a card blocked by no_repo cannot launch",
+      error: { code: "blocked", reason: "no_repo" },
+      message: "Ce projet n'a pas de dépôt.",
+    },
+    {
+      said: "why a card blocked by spec_not_merged cannot launch",
+      error: { code: "blocked", reason: "spec_not_merged" },
+      message: "Spec pas encore mergée.",
+    },
+    {
+      said: "that a session already works on the card",
+      error: { code: "card_busy", by: "session" },
+      message: "Une session travaille déjà sur cette carte",
+    },
+    {
+      said: "that a run already works on the card",
+      error: { code: "card_busy", by: "run" },
+      message: "Un run travaille déjà sur cette carte",
+    },
+  ] as const)("says $said", async ({ error, message }) => {
+    vi.mocked(launchCardRun).mockResolvedValue(fail(error))
 
     const result = await launchDevCardRun(CARD_ID, "key-1")
 

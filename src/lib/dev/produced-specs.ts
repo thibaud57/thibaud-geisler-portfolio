@@ -19,8 +19,6 @@ export interface ProducedSpec {
   readonly goal: string | null
   /** Numéros de sub-projects de la même feature. */
   readonly dependsOn: readonly string[]
-  readonly specPath: string
-  readonly planPath: string | null
 }
 
 /** `null` : la référence ne suit pas le format des cartes, qu'agent-os n'impose pas au slug. */
@@ -34,8 +32,6 @@ export function producedSpecOf(raw: AgentOsProducedSpec): ProducedSpec | null {
     title: raw.title,
     goal: raw.goal,
     dependsOn: raw.depends_on,
-    specPath: raw.spec_path,
-    planPath: raw.plan_path,
   }
 }
 

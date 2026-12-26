@@ -1,5 +1,12 @@
+import type { RunTask } from "@/lib/agent-jobs/run-progress"
 import type { AgentStep, ToolStep } from "@/lib/agent-jobs/thread"
 import type { StepTarget } from "@/lib/agent-os/run-events"
+
+export const runTask = (label: string, state: RunTask["state"] = "pending"): RunTask => ({
+  label,
+  state,
+  durationMs: null,
+})
 
 export const toolStep = (overrides: Partial<ToolStep> = {}): ToolStep => ({
   kind: "tool",

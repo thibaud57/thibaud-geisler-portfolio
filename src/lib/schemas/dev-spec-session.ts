@@ -1,6 +1,5 @@
 import { z } from "zod"
 
-import { zFeatureSection } from "@/generated/agent-os/zod.gen"
 import { DevDocument } from "@/generated/prisma/browser"
 import { devSlugOf } from "@/lib/dev/slug"
 import { featureSlugOf, instructionsLengthOf, normaliseInstructions } from "@/lib/dev/spec-sessions"
@@ -101,7 +100,6 @@ export type SpecSessionInput = z.infer<typeof specSessionInputSchema>
 
 const projectFeatureSchema = z.object({
   title: z.string(),
-  section: zFeatureSection,
   hasCards: z.boolean(),
 })
 

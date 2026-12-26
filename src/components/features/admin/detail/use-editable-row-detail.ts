@@ -23,7 +23,6 @@ interface FormState<T> {
   fromDetail: boolean
 }
 
-/** La vue détail d'une liste avec la modale de ses lignes : sa cible, puis la fiche à rouvrir. */
 export function useEditableRowDetail<T extends { id: string }>({ build, ...options }: Options<T>) {
   // Survit à la désélection : « Modifier » ferme la vue détail avant d'ouvrir le formulaire. `null` : fermé.
   const [form, setForm] = useState<FormState<T> | null>(null)

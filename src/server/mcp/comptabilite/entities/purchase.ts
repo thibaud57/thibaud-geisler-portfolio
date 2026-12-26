@@ -241,7 +241,7 @@ export const purchaseEntity = defineEntity({
     return purchase && purchaseView(purchase)
   },
   async labelOf(id) {
-    const purchase = await findPurchaseState(id)
+    const purchase = await findPurchaseState(purchaseIdSchema.parse(id))
     return purchase && { label: purchase.label }
   },
   querySchema,

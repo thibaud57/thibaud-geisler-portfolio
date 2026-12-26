@@ -11,15 +11,12 @@ describe("recordHref", () => {
     ["engagement-journal", ID, `/admin/historique/${ID}`],
     ["workstream", ID, `/admin/missions/fiche/workstream/${ID}`],
     ["urssaf-declaration", "urssaf:2027-02", "/admin/declarations/urssaf?detail=urssaf:2027-02"],
-  ])("links a record to its page (%s)", (entity, id, expected) => {
+    ["dev-card", ID, `/admin/dev/kanban?detail=${ID}`],
+    ["dev-project", ID, `/admin/dev/projets/${ID}`],
+    ["signal", ID, null],
+  ])("gives the link of a record, none for a type without page (%s)", (entity, id, expected) => {
     const href = recordHref(entity, id)
 
     expect(href).toBe(expected)
-  })
-
-  it("has no link for a type without page", () => {
-    const href = recordHref("signal", ID)
-
-    expect(href).toBeNull()
   })
 })

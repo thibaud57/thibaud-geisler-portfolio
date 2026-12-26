@@ -2,12 +2,11 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider } from "@/components/features/admin/detail/page-record"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { devAuditIdSchema, devProjectIdSchema } from "@/lib/ids"
 import { relaunchAuditAction } from "@/server/actions/dev-audits"
 import type { SyncedDevAudit } from "@/server/dev/dev-runs"
 import type { AuditPageData } from "@/server/queries/dev-audits"
+import { PageProviders } from "@/testing/page-record"
 
 import { AuditPage } from "./AuditPage"
 
@@ -49,13 +48,7 @@ const audit: AuditPageData = {
 }
 
 const renderPage = (page: Partial<SyncedDevAudit> = {}) =>
-  render(
-    <PageRecordProvider>
-      <TooltipProvider>
-        <AuditPage audit={audit} runKept tasks={null} {...page} />
-      </TooltipProvider>
-    </PageRecordProvider>,
-  )
+  render(<AuditPage audit={audit} runKept tasks={null} {...page} />, { wrapper: PageProviders })
 
 describe("AuditPage", () => {
   it("offers to stop a running audit, naming it, and not to relaunch it", async () => {

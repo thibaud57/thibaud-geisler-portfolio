@@ -51,16 +51,31 @@ describe("specSessionInputSchema", () => {
     expect(paths).toEqual([[["urlDraft"]], []])
   })
 
-  it("refuses a title that gives no slug", () => {
-    const paths = refusedPaths(quickSpec({ title: "??? !" }))
+  it.each([
+    {
+      refused: "a title that gives no slug",
+      input: quickSpec({ title: "??? !" }),
+      field: "title",
+    },
+    {
+      refused: "a new feature name that gives no slug",
+      input: specSession({ feature: "Feature 3 : (v2)", newFeature: "true" }),
+      field: "feature",
+    },
+    {
+      refused: "a title on two lines",
+      input: quickSpec({ title: "Alerte\r\nen double" }),
+      field: "title",
+    },
+    {
+      refused: "a feature name on two lines",
+      input: specSession({ feature: "Alertes\nde veille" }),
+      field: "feature",
+    },
+  ])("refuses $refused", ({ input, field }) => {
+    const paths = refusedPaths(input)
 
-    expect(paths).toEqual([["title"]])
-  })
-
-  it("refuses a new feature name that gives no slug", () => {
-    const paths = refusedPaths(specSession({ feature: "Feature 3 : (v2)", newFeature: "true" }))
-
-    expect(paths).toEqual([["feature"]])
+    expect(paths).toEqual([[field]])
   })
 
   it.each(["Feature 3 : Alertes", "Alertes (v2)", "Alertes — envoi groupé"])(
@@ -71,15 +86,6 @@ describe("specSessionInputSchema", () => {
       expect(paths).toEqual([])
     },
   )
-
-  it.each([
-    { field: "title", input: quickSpec({ title: "Alerte\r\nen double" }) },
-    { field: "feature", input: specSession({ feature: "Alertes\nde veille" }) },
-  ])("refuses a title or a feature name on two lines: $field", ({ field, input }) => {
-    const paths = refusedPaths(input)
-
-    expect(paths).toEqual([[field]])
-  })
 
   it("cleans the typed instructions before measuring them", () => {
     const typed = `Trier\r\npar\tcanal\u200Bseul${"\r\n".repeat(FOLLOW_UP_MAX_LENGTH)}`

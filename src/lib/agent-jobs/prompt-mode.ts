@@ -20,10 +20,7 @@ interface PromptedRun {
   awaitingNewRun: boolean
 }
 
-/**
- * Mode de la saisie d'un fil de run ; `followUps` : un run terminé y prend une suite ; `restarts` : un run en échec
- * ou arrêté y reprend par un message.
- */
+/** `followUps` : un run terminé prend une suite ; `restarts` : un run en échec ou arrêté reprend par un message. */
 export function runPromptModeOf(
   { unreadable, status, thread: { pending }, awaitingNewRun }: PromptedRun,
   { followUps, restarts = false }: { followUps: boolean; restarts?: boolean },

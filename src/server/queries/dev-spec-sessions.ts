@@ -6,7 +6,6 @@ import type {
   DevSpecSessionType,
   Prisma,
 } from "@/generated/prisma/client"
-import { isActiveRun } from "@/lib/dev/card-runs"
 import { specLinkOf } from "@/lib/dev/produced-specs"
 import type { PullRequestSummary } from "@/lib/dev/pull-requests"
 import { pullRequestsToReview, sessionTitleOf } from "@/lib/dev/spec-sessions"
@@ -26,13 +25,11 @@ import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { devPullRequestSelect, devSpecPullRequestSelect } from "./dev-pull-requests"
 
-/** Ce que la liste sait d'une session. */
 export interface SpecSessionRow {
   readonly id: DevSpecSessionId
   readonly project: { readonly id: DevProjectId; readonly name: string }
   readonly type: DevSpecSessionType
   readonly feature: string
-  /** Ce que la session produit. */
   readonly title: string
   readonly status: DevRunStatus
   /** Mise à jour chez agent-os, pas l'écriture de l'app. */
@@ -140,10 +137,6 @@ const specSessionViewSelect = {
   ...devSessionTitleSelect,
 } as const satisfies Prisma.DevSpecSessionSelect
 
-// Soldée avant sa fin (purgée, abandonnée ailleurs), son dernier état connu ne bougera plus : elle est interrompue.
-const shownStatusOf = (status: DevRunStatus, abandonedAt: Date | null): DevRunStatus =>
-  abandonedAt !== null && isActiveRun({ status }) ? "INTERRUPTED" : status
-
 const toSpecSessionRow = (
   row: Prisma.DevSpecSessionGetPayload<{ select: typeof specSessionSelect }>,
 ): SpecSessionRow => ({
@@ -152,7 +145,7 @@ const toSpecSessionRow = (
   type: row.type,
   feature: row.feature,
   title: sessionTitleOf(row),
-  status: shownStatusOf(row.status, row.abandonedAt),
+  status: row.status,
   updatedAt: row.runUpdatedAt,
   pullRequest: row.pullRequest,
   cardCount: row._count.specCards,
@@ -200,7 +193,7 @@ export async function findDevSpecSession(id: DevSpecSessionId): Promise<SpecSess
     project: { name: project.name },
     instructions: row.instructions,
     sourceNames: row.sourceNames,
-    status: shownStatusOf(row.status, row.abandonedAt),
+    status: row.status,
     abandoned: row.abandonedAt !== null,
     createdAt: row.runCreatedAt,
     runUpdatedAt: row.runUpdatedAt,
@@ -228,7 +221,7 @@ export async function findDevSpecSession(id: DevSpecSessionId): Promise<SpecSess
   }
 }
 
-export type DevProjectFeaturesError = NotFound | BrainstormError
+type DevProjectFeaturesError = NotFound | BrainstormError
 
 /** Les features de la BRAINSTORM du dépôt d'un projet, chacune disant si le projet a des cartes sur elle. */
 export async function findDevProjectFeatures(
@@ -248,13 +241,7 @@ export async function findDevProjectFeatures(
       subproject === null ? [] : [parseSubprojectRef(subproject).featureSlug],
     ),
   )
-  return ok(
-    listed.value.map(({ title, section, slug }) => ({
-      title,
-      section,
-      hasCards: carded.has(slug),
-    })),
-  )
+  return ok(listed.value.map(({ title, slug }) => ({ title, hasCards: carded.has(slug) })))
 }
 
 export function countDevSpecSessions(projectId: DevProjectId): Promise<number> {

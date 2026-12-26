@@ -36,23 +36,16 @@ export interface ThreadToasts {
   denied: ToastText
 }
 
-export const JOB_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "Le job reprend." },
-  approved: { title: "Outil autorisé", description: "Le job reprend." },
-  denied: { title: "Outil refusé", description: "Le job continue sans lui." },
-}
+/** `agent` : l'agent du fil, en tête de phrase. */
+export const threadToastsOf = (agent: string): ThreadToasts => ({
+  answered: { title: "Réponse envoyée", description: `${agent} reprend.` },
+  approved: { title: "Outil autorisé", description: `${agent} reprend.` },
+  denied: { title: "Outil refusé", description: `${agent} continue sans lui.` },
+})
 
-export const DEV_RUN_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "Le run reprend." },
-  approved: { title: "Outil autorisé", description: "Le run reprend." },
-  denied: { title: "Outil refusé", description: "Le run continue sans lui." },
-}
-
-export const SESSION_TOASTS: ThreadToasts = {
-  answered: { title: "Réponse envoyée", description: "La session reprend." },
-  approved: { title: "Outil autorisé", description: "La session reprend." },
-  denied: { title: "Outil refusé", description: "La session continue sans lui." },
-}
+export const JOB_TOASTS = threadToastsOf("Le job")
+export const DEV_RUN_TOASTS = threadToastsOf("Le run")
+export const SESSION_TOASTS = threadToastsOf("La session")
 
 /** Réponses du propriétaire : chacune rend `true` quand l'action a réussi (le toast est déjà posé), `false` sinon. */
 export interface ThreadActions {
@@ -90,8 +83,7 @@ const APPROVAL_REPLIES = {
   { decision: Decision; outcome: ApprovalOutcome; toast: keyof ThreadToasts }
 >
 
-// Un composant par texte : la révélation d'un message est la sienne. Mémoïsé, chaque événement du fil rendant
-// tous les textes déjà écrits
+// Un composant par texte, chacun avec sa révélation. Mémoïsé : chaque événement du fil rend tous les textes déjà écrits
 const SmoothedText = memo(function SmoothedText({ markdown }: { markdown: string }) {
   return <StreamingMarkdown markdown={useSmoothedText(markdown)} />
 })

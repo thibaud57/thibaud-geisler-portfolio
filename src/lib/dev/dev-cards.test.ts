@@ -56,29 +56,36 @@ describe("devCardsWithinPeriod", () => {
   const now = new Date(2026, 8, 27, 12, 0)
   const daysAgo = (days: number) => new Date(2026, 8, 27 - days, 9, 0)
 
-  it("drops a done card older than the period", () => {
-    const recent = { status: "FAIT", updatedAt: daysAgo(2) } as const
-    const cards = [{ status: "FAIT", updatedAt: daysAgo(31) }, recent] as const
+  interface Dated {
+    readonly status: "BACKLOG" | "FAIT"
+    readonly updatedAt: Date
+  }
 
-    const shown = devCardsWithinPeriod(cards, "30", now)
+  const recent = { status: "FAIT", updatedAt: daysAgo(2) } as const
 
-    expect(shown).toEqual([recent])
-  })
+  it.each<{ said: string; cards: readonly Dated[]; period: "30" | "all"; kept: readonly Dated[] }>([
+    {
+      said: "drops a done card older than the period",
+      cards: [{ status: "FAIT", updatedAt: daysAgo(31) }, recent],
+      period: "30",
+      kept: [recent],
+    },
+    {
+      said: "keeps an open card whatever its age",
+      cards: [{ status: "BACKLOG", updatedAt: daysAgo(31) }],
+      period: "30",
+      kept: [{ status: "BACKLOG", updatedAt: daysAgo(31) }],
+    },
+    {
+      said: "shows every done card on the whole period",
+      cards: [{ status: "FAIT", updatedAt: daysAgo(400) }],
+      period: "all",
+      kept: [{ status: "FAIT", updatedAt: daysAgo(400) }],
+    },
+  ])("$said", ({ cards, period, kept }) => {
+    const shown = devCardsWithinPeriod(cards, period, now)
 
-  it("keeps an open card whatever its age", () => {
-    const cards = [{ status: "BACKLOG", updatedAt: daysAgo(31) }] as const
-
-    const shown = devCardsWithinPeriod(cards, "30", now)
-
-    expect(shown).toEqual(cards)
-  })
-
-  it("shows every done card on the whole period", () => {
-    const cards = [{ status: "FAIT", updatedAt: daysAgo(400) }] as const
-
-    const shown = devCardsWithinPeriod(cards, "all", now)
-
-    expect(shown).toEqual(cards)
+    expect(shown).toEqual(kept)
   })
 })
 

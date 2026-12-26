@@ -1,10 +1,11 @@
 "use client"
 
 import { Plus, Rocket } from "lucide-react"
-import { useActionState, useId, useRef, useState } from "react"
+import { useActionState, useId, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
 import { useActiveRuns } from "@/components/features/admin/agents/ActiveRunsProvider"
+import { DevProjectCombobox } from "@/components/features/admin/dev/DevProjectCombobox"
 import { SourcesField } from "@/components/features/admin/dev/specs/SourcesField"
 import {
   useProjectFeatures,
@@ -12,7 +13,7 @@ import {
 } from "@/components/features/admin/dev/specs/use-project-features"
 import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
-import { FormError, revealInView } from "@/components/features/admin/form/FormError"
+import { FormError } from "@/components/features/admin/form/FormError"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import {
@@ -56,9 +57,10 @@ import { FOLLOW_UP_MAX_LENGTH } from "@/lib/schemas/agent-job"
 import { cn } from "@/lib/utils"
 import { launchSpecSessionAction } from "@/server/actions/dev-spec-sessions"
 import type { SpecSessionFormState } from "@/server/actions/dev-spec-sessions.types"
+import type { DevProjectOption } from "@/server/queries/dev-projects"
 
 // Une carte ouvre le formulaire sur sa spec rapide.
-export interface QuickSpecPreset {
+interface QuickSpecPreset {
   readonly kind: "quick_spec"
   readonly projectId: DevProjectId
   readonly title: string
@@ -101,8 +103,7 @@ const NEW_FEATURE_OPTION: SingleSelectOption = {
 }
 
 interface Props {
-  // Les seuls projets qui ont un dépôt.
-  projectOptions: readonly SingleSelectOption[]
+  projectOptions: readonly DevProjectOption[]
   preset: SpecSessionPreset | null
   // Après un lancement réussi, la modale fermée.
   onLaunched?: (id: DevSpecSessionId) => void
@@ -120,18 +121,22 @@ export function NewSpecSessionDialog({
 }: Props) {
   // Hors du formulaire, remonté à chaque ouverture : une réponse perdue se rejoue sous la même clé.
   const [launchKeys] = useState(createIdempotencyKeys)
-  const surface =
-    open === undefined
-      ? { trigger: <CreateButton label={NEW_SPEC_SESSION_DIALOG.title} /> }
-      : { open, ...(onOpenChange && { onOpenChange }) }
+  // Une session travaille dans le dépôt du projet.
+  const eligible = useMemo(() => projectOptions.filter(({ hasRepo }) => hasRepo), [projectOptions])
 
   return (
-    <FormDialog {...surface}>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={
+        open === undefined ? <CreateButton label={NEW_SPEC_SESSION_DIALOG.title} /> : undefined
+      }
+    >
       {(onDone) => (
         <NewSpecSessionForm
-          projectOptions={projectOptions}
+          projectOptions={eligible}
           preset={preset}
-          {...(onLaunched && { onLaunched })}
+          onLaunched={onLaunched}
           launchKeys={launchKeys}
           onDone={onDone}
         />
@@ -280,22 +285,12 @@ function NewSpecSessionForm({
         onValueChange={setType}
         errors={state.errors.type}
       />
-      <SingleSelectCombobox
+      <DevProjectCombobox
         id={`${id}-projectId`}
-        name="projectId"
-        label={LABELS.project}
-        options={projectOptions.map((option) => ({
-          ...option,
-          // Le nom ou le dépôt le retrouvent.
-          keywords: [option.label, ...(option.secondary ? [option.secondary] : [])],
-        }))}
+        options={projectOptions}
         value={project.id}
         onChange={chooseProject}
         errors={state.errors.projectId}
-        modal
-        placeholder="Choisir un projet"
-        searchPlaceholder="Rechercher un projet"
-        emptyMessage="Aucun projet ne correspond."
         help={projectOptions.length === 0 ? DEV_NO_REPO_PROJECT_MESSAGE : undefined}
       />
       {/* Rangée incomplète : le dernier champ court prend les deux colonnes. */}
@@ -309,7 +304,7 @@ function NewSpecSessionForm({
           errors={isNew ? undefined : state.errors.feature}
           modal
           placeholder="Choisir une feature"
-          searchPlaceholder="Rechercher une feature"
+          searchPlaceholder="Chercher une feature"
           emptyMessage="Aucune feature ne correspond."
           help={unread ? UNREAD_FEATURES_MESSAGE : undefined}
         />
@@ -386,7 +381,7 @@ function NewSpecSessionForm({
           draftErrors={state.errors.urlDraft}
         />
       </div>
-      <FormError ref={revealInView} message={state.errors.form?.[0]} />
+      <FormError message={state.errors.form?.[0]} />
     </FormDialogForm>
   )
 }

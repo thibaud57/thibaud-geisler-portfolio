@@ -4,6 +4,7 @@ import type { DevProjectId } from "@/lib/ids"
 import { listRepos } from "@/server/agent-os/client"
 import { installedRepos } from "@/testing/agent-os-fixtures"
 import {
+  januaryMorning,
   linkPublicProject,
   projectIdOf,
   resetDatabase,
@@ -97,18 +98,19 @@ describe("findPublicProjectOptions", () => {
 })
 
 describe("findProjectActivity", () => {
-  const at = (day: number) => new Date(Date.UTC(2027, 0, day, 9))
-
   it("sums up the cards, runs, audits and sessions of its project alone", async () => {
     const projectId = await seedDevProject({ repo: OWN })
     const otherId = await seedDevProject({ name: "Site vitrine", repo: FREE })
     const cardId = await seedDevCard({ projectId, status: "EN_COURS" })
     await seedDevCardRun({ cardId, status: "WAITING" })
     await seedDevCard({ projectId: otherId })
-    const auditId = await seedDoneDevAudit({ projectId, runCreatedAt: at(5) })
+    const auditId = await seedDoneDevAudit({ projectId, runCreatedAt: januaryMorning(5) })
     await seedDevFinding({ auditId })
     await seedDevFinding({ auditId, position: 1, state: "ACCEPTE" })
-    const otherAuditId = await seedDoneDevAudit({ projectId: otherId, runCreatedAt: at(8) })
+    const otherAuditId = await seedDoneDevAudit({
+      projectId: otherId,
+      runCreatedAt: januaryMorning(8),
+    })
     await seedDevFinding({ auditId: otherAuditId })
     await seedDevSpecSession({ projectId })
     await seedDevSpecSession({ projectId: otherId })
@@ -117,7 +119,7 @@ describe("findProjectActivity", () => {
 
     expect(activity).toMatchObject({
       cards: [{ id: cardId, run: { status: "WAITING" } }],
-      lastAudit: { at: at(5), status: "DONE" },
+      lastAudit: { at: januaryMorning(5), status: "DONE" },
       openFindings: 1,
       auditCount: 1,
       sessionCount: 1,

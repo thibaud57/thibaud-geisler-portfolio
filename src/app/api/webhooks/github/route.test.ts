@@ -214,29 +214,22 @@ describe("POST /api/webhooks/github", () => {
     expect(recordPullRequest).not.toHaveBeenCalled()
   })
 
-  it.each(["synchronize", "labeled"])("ignores the action %s", async (action) => {
-    const response = await POST(delivery(pullRequestEvent(action)))
-
-    expect(response.status).toBe(204)
-    expect(recordPullRequest).not.toHaveBeenCalled()
-  })
-
   it.each([
-    ["another owner", { full_name: "globex/agent-veille" }],
-    ["a deleted fork", null],
-  ])("ignores a pull request that comes from %s", async (_name, repo) => {
-    const response = await POST(
-      delivery(pullRequestEvent("opened", { head: { ref: "feat/alertes", repo } })),
-    )
-
-    expect(response.status).toBe(204)
-    expect(recordPullRequest).not.toHaveBeenCalled()
-  })
-
-  it("ignores a pull request towards another working branch", async () => {
-    const base = { ref: "feat/alertes", repo: { full_name: REPO } }
-
-    const response = await POST(delivery(pullRequestEvent("closed", { merged: true, base })))
+    ["with the action synchronize", "synchronize", {}],
+    ["with the action labeled", "labeled", {}],
+    [
+      "that comes from another owner",
+      "opened",
+      { head: { ref: "feat/alertes", repo: { full_name: "globex/agent-veille" } } },
+    ],
+    ["that comes from a deleted fork", "opened", { head: { ref: "feat/alertes", repo: null } }],
+    [
+      "towards another working branch",
+      "closed",
+      { merged: true, base: { ref: "feat/alertes", repo: { full_name: REPO } } },
+    ],
+  ])("ignores a pull request %s", async (_name, action, overrides) => {
+    const response = await POST(delivery(pullRequestEvent(action, overrides)))
 
     expect(response.status).toBe(204)
     expect(recordPullRequest).not.toHaveBeenCalled()

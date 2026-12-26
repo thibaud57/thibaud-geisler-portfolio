@@ -7,8 +7,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { requireOption } from "@/lib/is-one-of"
 
-// Les vues Table et Board d'une card, sa barre d'outils comprise.
-
 const VIEWS = ["table", "board"] as const
 export type CardView = (typeof VIEWS)[number]
 

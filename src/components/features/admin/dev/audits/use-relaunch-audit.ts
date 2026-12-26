@@ -7,7 +7,7 @@ import { useIdempotentLaunch } from "@/components/features/admin/agents/use-laun
 import type { IdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { relaunchAuditAction } from "@/server/actions/dev-audits"
 
-/** « Relancer » un audit : un nouveau run, sous une clé liée au run relancé. Rend l'audit créé, `null` sans lui. */
+/** « Relancer » un audit lance un nouveau run. Rend l'identifiant de l'audit créé, `null` sans lui. */
 export function useRelaunchAudit(launchKeys: IdempotencyKeys) {
   const { refresh } = useActiveRuns()
   const launchOnce = useIdempotentLaunch(launchKeys)

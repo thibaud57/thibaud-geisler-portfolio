@@ -26,7 +26,7 @@ import type { ThreadStatusTexts } from "@/lib/agent-jobs/thread"
 import { assertNever } from "@/lib/assert-never"
 import { formatShortInstantDate, formatShortTimeOrNull } from "@/lib/date-time"
 import { DEV_RUN_QUEUED_TEXT, DEV_RUN_STOP_REQUESTED_TOAST } from "@/lib/dev/card-runs"
-import { formatRunDuration } from "@/lib/dev/run-progress"
+import { formatRunDuration } from "@/lib/agent-jobs/run-progress"
 import type { IconComponent } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
 import { toSingleLine } from "@/lib/schemas/fields"
@@ -52,7 +52,6 @@ export const auditKindOf = ({ site }: { readonly site: string | null }): DevAudi
 export const auditTargetKeyOf = (projectId: string, kind: DevAuditKind): string =>
   `${projectId}:${kind}`
 
-// Le nom d'un audit partout dans l'admin, sa date s'affiche dessous.
 export const AUDIT_NAMES: Record<DevAuditKind, string> = {
   DEPOT: "Audit du dépôt",
   SITE: "Audit du site",
@@ -63,7 +62,7 @@ export const auditNameOf = (kind: DevAuditKind, projectName: string | null): str
 
 export const LAUNCH_AUDIT_LABEL = "Lancer un audit"
 
-// Le même audit, là où la place manque : panneau des runs et titre du fil.
+// Nom court d'un audit, là où la place manque : panneau des runs et titre du fil.
 export const AUDIT_RUN_LABEL = "Audit"
 
 // Raison d'échec posée par l'app, pas par agent-os : le run a été purgé avant la lecture de ses constats.
@@ -84,7 +83,6 @@ function stoppedText(reason: string | null): string {
 const isSilentSiteFailure = (kind: DevAuditKind, reason: string | null): boolean =>
   kind === "SITE" && (reason === null || reason === ("findings_unreadable" satisfies FailureReason))
 
-/** Ce que la page d'un audit sans constat dit à leur place. */
 export function auditEmptyStateOf(audit: {
   readonly status: DevRunStatus
   readonly failureReason: string | null
@@ -125,7 +123,6 @@ const durationOf = ({ startedAt, finishedAt }: RunSpan): string | null =>
     ? null
     : formatRunDuration(finishedAt.getTime() - startedAt.getTime())
 
-/** Où en est le run, au-dessus de la liste de ses tâches. */
 export function auditProgressText(audit: RunSpan & { readonly status: DevRunStatus }): string {
   switch (audit.status) {
     case "QUEUED":
@@ -166,7 +163,6 @@ export function auditResultOf(
   }
 }
 
-/** Date, heure et durée d'un audit, la durée seulement une fois fini. */
 export function auditDateLabel({
   runCreatedAt,
   startedAt,
@@ -264,12 +260,6 @@ export const isOpenFinding = (shown: ShownFindingState): boolean =>
 
 export const openFindingsText = (open: number): string =>
   open > 1 ? `${open} constats ouverts` : `${open} constat ouvert`
-
-/** Méta d'un groupe de la liste des audits : « 2 audits · 5 constats ouverts ». */
-export function auditGroupMeta(audits: readonly { readonly openCount: number }[]): string {
-  const open = audits.reduce((total, { openCount }) => total + openCount, 0)
-  return joinParts(countOf(audits.length, "audit"), open > 0 ? openFindingsText(open) : null)
-}
 
 /** Méta d'un groupe de la liste des constats : « 7 constats · 5 ouverts ». */
 export function findingGroupMeta(

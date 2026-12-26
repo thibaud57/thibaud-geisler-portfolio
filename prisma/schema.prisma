@@ -1670,7 +1670,6 @@ model DevCard {
   pullRequestId String?
   pullRequest   DevPullRequest?  @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)
   finding       DevFinding?
-  // Les sessions de specs parties de la carte.
   specSessions  DevSpecSession[] @relation("SpecSessionOriginCard")
   // La dernière session qui a écrit sa spec.
   specSessionId String?
@@ -1873,7 +1872,6 @@ model DevSpecSession {
   // Carte d'où part une spec rapide, gardée dans l'app seule.
   cardId        String?
   card          DevCard?           @relation("SpecSessionOriginCard", fields: [cardId], references: [id], onDelete: SetNull)
-  // Les cartes dont elle a écrit la spec.
   specCards     DevCard[]          @relation("CardSpecSession")
   pullRequestId String?
   pullRequest   DevPullRequest?    @relation(fields: [pullRequestId], references: [id], onDelete: SetNull)

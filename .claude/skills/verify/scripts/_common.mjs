@@ -132,7 +132,7 @@ export async function openAdmin({ timeout } = {}) {
 }
 
 // Ferme la session admin puis le navigateur, même quand la déconnexion échoue. Rend le message de l'échec, sinon null
-export async function closeAdmin({ browser, context }) {
+async function closeAdmin({ browser, context }) {
   try {
     await signOut(context)
     return null
@@ -143,8 +143,33 @@ export async function closeAdmin({ browser, context }) {
   }
 }
 
+// Dernière étape du nettoyage
+export async function checkedSignOut(report, session) {
+  const failure = await closeAdmin(session)
+  report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+}
+
 // Les deux premières erreurs de console, pour le détail d'un contrôle
 export const sampleErrors = (errors) => errors.slice(0, 2).join(" | ")
+
+// Dernière étape d'un parcours : rien en console de tout le passage
+export const consoleStep = (errors) => [
+  "console",
+  async (report) => {
+    report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
+  },
+]
+
+// Attend qu'une condition, asynchrone ou non, rende une valeur vraie et la rend ; `null` passé le délai
+export async function until(condition, timeout = 20_000) {
+  const deadline = Date.now() + timeout
+  while (Date.now() < deadline) {
+    const value = await condition()
+    if (value) return value
+    await new Promise((done) => setTimeout(done, 250))
+  }
+  return null
+}
 
 // Le contenu de la page, hors écran de chargement (`role=status`) : le navigateur garde les pages déjà visitées dans le DOM
 export const content = (target) => target.locator("main:not([role=status])")
@@ -176,12 +201,11 @@ export const personId = (email) => one(`select id from freelance."Person" where 
 export const companyId = (slug) => one(`select id from freelance."Company" where slug = '${slug}'`)
 export const opportunityId = (title) => one(`select id from freelance."Opportunity" where title = '${title}'`)
 
-// Projet de Dev d'un scénario, semé en SQL : son dépôt se contrôle auprès d'agent-os quand il passe par l'écran
+// Semé en SQL : par l'écran, son dépôt se contrôlerait auprès d'agent-os
 export const seedDevProject = ({ id, name, repo }) =>
   sql(`insert into dev_tracking."DevProject" (id, name, description, status, repo, "updatedAt")
     values ('${id}', '${name}', 'Projet fictif de vérification.', 'CONCEPTION', '${repo}', now());`)
 
-// Carte d'un projet semé, sans sub-project ni notes quand ils sont omis
 export const seedDevCard = ({ id, projectId, title, status, type = "FEATURE", priority = "MOYENNE", subproject, notes }) => {
   const optional = (value) => (value === undefined ? "null" : `'${value}'`)
   sql(`insert into dev_tracking."DevCard" (id, "projectId", title, type, priority, status, origin, subproject, notes, "updatedAt")
@@ -397,14 +421,7 @@ export function adminScreens(page) {
     await clickInCalendar(day)
   }
 
-  async function eventually(condition, timeout = 15_000) {
-    const deadline = Date.now() + timeout
-    while (Date.now() < deadline) {
-      if (condition()) return true
-      await page.waitForTimeout(500)
-    }
-    return false
-  }
+  const eventually = async (condition, timeout = 15_000) => Boolean(await until(condition, timeout))
 
   async function openPipeline() {
     await goto("/admin/actions-prospection/pipeline")
@@ -619,11 +636,15 @@ export const shown = (locator, timeout = 20_000) => locator.first().waitFor({ ti
 // Faux agent-os (`_agent-os.mjs`) : son adresse se passe au scénario par la même variable qu'à l'app
 const FAKE_AGENT_OS = process.env.AGENT_OS_URL
 
-// Événements, constats et déplacements des runs du faux
 export async function scriptFake(body) {
   const response = await fetch(`${FAKE_AGENT_OS}/_fake`, { method: "PUT", body: JSON.stringify(body) })
   if (!response.ok) throw new Error(`faux agent-os : ${response.status} ${await response.text()}`)
 }
+export const producedSpec = (feature_slug, subproject, slug, title, depends_on = []) => ({
+  feature_slug, subproject, slug, title, goal: `But de ${title}.`, depends_on,
+  spec_path: `docs/superpowers/specs/${feature_slug}/${subproject}-${slug}-design.md`,
+  plan_path: `docs/superpowers/plans/${feature_slug}/${subproject}-${slug}.md`,
+})
 export const sendRunEvents = (runId, ...events) => scriptFake({ events: { [runId]: events } })
 export const moveRun = (runId, status, changes = {}) => scriptFake({ runs: { [runId]: { status, ...changes } } })
 
@@ -636,7 +657,6 @@ export async function fakeApi(path, body) {
   return response.json()
 }
 
-// Les runs que le faux tient sur un dépôt
 export const runsOf = async (repo) => (await fakeApi("/runs?limit=100")).items.filter((run) => run.request.repo === repo)
 
 // Avant tout lancement, sous la session admin : un vrai agent-os recevrait des runs
@@ -673,7 +693,7 @@ export const cleanupStage = (report) => async (label, step) => {
 export function apiKeyScreens(page) {
   const keyRow = (name) => page.locator("table:visible tbody tr").filter({ hasText: name })
 
-  // Crée une clé par la modale : le CRM est coché d'office, `extraDomain` s'y ajoute, `only` le retire. Rend la valeur lue
+  // Le CRM est coché d'office dans la modale : `extraDomain` s'y ajoute, `only` le retire
   async function createKey(name, extraDomain, { only = false } = {}) {
     await page.goto(`${BASE}/admin/cles-api`, { waitUntil: "load" })
     await page.waitForTimeout(1500)

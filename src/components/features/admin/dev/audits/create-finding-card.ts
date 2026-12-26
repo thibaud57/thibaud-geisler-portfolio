@@ -10,7 +10,6 @@ import type { FindingRow } from "@/server/queries/dev-audits"
 // Hors des composants : la vue détail se ferme avant la réponse, un second clic resterait possible.
 const creating = new Set<DevFindingId>()
 
-/** « Créer une carte » depuis un constat, en liste comme dans sa fiche. */
 export async function createCardFromFinding({
   id,
   project,

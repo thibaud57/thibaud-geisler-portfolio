@@ -4,7 +4,8 @@
 // L'app renumérote les listes de projets et de tags à chaque écriture : l'ordre des fiches existantes est comparé avant et après.
 
 import {
-  apiKeyScreens, BASE, callTool, connectMcp, initializeStatus, play, runPrefix, searchRows, sql, openAdmin, closeAdmin, sampleErrors,
+  BASE, apiKeyScreens, callTool, checkedSignOut, connectMcp, initializeStatus, openAdmin, play, runPrefix, sampleErrors,
+  searchRows, sql,
 } from "./_common.mjs"
 
 const session = await openAdmin()
@@ -175,8 +176,7 @@ await play(
       report.check(left === "0 0 0 0 0", "nettoyage : aucun projet, tag, entreprise ni clé restant", left)
       report.check(existingOrders() === ordersBefore, "l'ordre des projets et tags existants est celui d'avant le passage")
     } finally {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+      await checkedSignOut(report, session)
     }
   },
 )

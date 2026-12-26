@@ -2,12 +2,11 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider } from "@/components/features/admin/detail/page-record"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { repoFeaturesOf, trackedFeaturesOf } from "@/lib/dev/features"
 import { devProjectIdSchema } from "@/lib/ids"
 import { featureOut } from "@/testing/agent-os-fixtures"
-import { devProjectOption } from "@/testing/dev-cards"
+import { devProjectOption, featureListing } from "@/testing/dev-cards"
+import { PageProviders } from "@/testing/page-record"
 
 import { SplittableFeaturesCard } from "./SplittableFeaturesCard"
 
@@ -30,26 +29,16 @@ const project = {
 const features = trackedFeaturesOf(repoFeaturesOf([featureOut("Tendances", "tendances")], []), [])
 
 function renderCard({ splittable = true }: { splittable?: boolean } = {}) {
-  vi.stubGlobal("fetch", () =>
-    Promise.resolve(
-      Response.json({
-        ok: true,
-        features: [{ title: "Tendances", section: "mvp", hasCards: false }],
-      }),
-    ),
-  )
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json(featureListing("Tendances"))))
   const user = userEvent.setup()
   render(
-    <PageRecordProvider>
-      <TooltipProvider>
-        <SplittableFeaturesCard
-          project={project}
-          features={features}
-          splittable={splittable}
-          projectOptions={[devProjectOption({ value: project.id, label: project.name })]}
-        />
-      </TooltipProvider>
-    </PageRecordProvider>,
+    <SplittableFeaturesCard
+      project={project}
+      features={features}
+      splittable={splittable}
+      projectOptions={[devProjectOption({ value: project.id, label: project.name })]}
+    />,
+    { wrapper: PageProviders },
   )
   return user
 }

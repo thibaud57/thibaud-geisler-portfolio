@@ -9,7 +9,8 @@ import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib"
 import sharp from "sharp"
 
 import {
-  BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, dayFromNow, factTexts, frDate, isoDay, one, play, runPrefix, sql, purgeCrmLeftovers, openAdmin, closeAdmin, sampleErrors,
+  MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, checkedSignOut, consoleStep, dayFromNow, factTexts, frDate, isoDay, one,
+  openAdmin, play, purgeCrmLeftovers, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -285,9 +286,7 @@ await play(
       await reportRow().waitFor({ state: "detached" })
       report.check(reportCount() === 0 && documentCount() === 0, "le CRA et ses relevés sont supprimés en base", `${reportCount()} CRA, ${documentCount()} relevé(s)`)
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Un CRA qui reste (échec en cours de route) part par l'app, qui supprime aussi les objets R2 de ses relevés
@@ -319,7 +318,6 @@ await play(
       Number(one(`select count(*) from freelance."Workstream" where "opportunityId" = '${ids.opportunity}'`)) +
       Number(one(`select count(*) from freelance."CompanyTool" where "companyId" in ('${ids.client}', '${ids.esn}')`))
     report.check(left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

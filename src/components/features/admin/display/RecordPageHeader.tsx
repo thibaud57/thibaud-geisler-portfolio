@@ -40,7 +40,7 @@ export function HeaderActions({ actions }: { actions: readonly FooterAction[] })
       disabled={disabled}
       onClick={onClick}
     >
-      {Icon ? <Icon /> : null}
+      {Icon ? <Icon data-icon="inline-start" /> : null}
       <CompactLabel>{label}</CompactLabel>
     </Button>
   ))

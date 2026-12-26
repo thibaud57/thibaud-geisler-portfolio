@@ -134,29 +134,32 @@ describe("turnSettlementOf", () => {
   )
 
   it.each([
-    ["done", "DONE"],
-    ["interrupted", "INTERRUPTED"],
-  ] as const)("settles a %s run as %s", (runStatus, outcome) => {
-    const result = turnSettlementOf({
-      status: runStatus,
-      failure_reason: null,
-      quota_resets_at: null,
-    })
+    {
+      said: "settles a done run as DONE",
+      run: { status: "done", failure_reason: null, quota_resets_at: null },
+      settled: { outcome: "DONE", failureReason: null, quotaResetsAt: null },
+    },
+    {
+      said: "settles an interrupted run as INTERRUPTED",
+      run: { status: "interrupted", failure_reason: null, quota_resets_at: null },
+      settled: { outcome: "INTERRUPTED", failureReason: null, quotaResetsAt: null },
+    },
+    {
+      said: "keeps the failure reason and the quota reset date of a failed run",
+      run: {
+        status: "failed",
+        failure_reason: "quota_exhausted",
+        quota_resets_at: "2026-11-27T13:00:00Z",
+      },
+      settled: {
+        outcome: "FAILED",
+        failureReason: "quota_exhausted",
+        quotaResetsAt: new Date("2026-11-27T13:00:00Z"),
+      },
+    },
+  ] as const)("$said", ({ run, settled }) => {
+    const result = turnSettlementOf(run)
 
-    expect(result).toEqual({ outcome, failureReason: null, quotaResetsAt: null })
-  })
-
-  it("keeps the failure reason and the quota reset date of a failed run", () => {
-    const result = turnSettlementOf({
-      status: "failed",
-      failure_reason: "quota_exhausted",
-      quota_resets_at: "2026-11-27T13:00:00Z",
-    })
-
-    expect(result).toEqual({
-      outcome: "FAILED",
-      failureReason: "quota_exhausted",
-      quotaResetsAt: new Date("2026-11-27T13:00:00Z"),
-    })
+    expect(result).toEqual(settled)
   })
 })

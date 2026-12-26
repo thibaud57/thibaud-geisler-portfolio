@@ -8,7 +8,7 @@ import { createRun } from "@/server/agent-os/client"
 import { BlockedAddressError, guardedLookup } from "@/server/company-logo/safe-fetch"
 import { lockRow } from "@/server/record-version"
 import { fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
-import { AT, RUN_1, RUN_2, runOut } from "@/testing/agent-os-fixtures"
+import { AT, refusalReply, RUN_1, RUN_2, runOut } from "@/testing/agent-os-fixtures"
 import {
   holdWrite,
   prisma,
@@ -262,19 +262,19 @@ describe("launchAudit, on a site", () => {
     expect(posts()).toHaveLength(0)
   })
 
-  it("refuses a site audit on a project without site", async () => {
-    const result = await launchAudit(projectId, "SITE", "key-1")
+  it.each([
+    { missing: "site", target: () => Promise.resolve(projectId), code: "no_site" },
+    {
+      missing: "repository",
+      target: () => seedDevProject({ repo: null, siteUrl: SITE }),
+      code: "no_repo",
+    },
+  ])("refuses a site audit on a project without $missing", async ({ target, code }) => {
+    const id = await target()
 
-    expect(result).toEqual({ ok: false, error: { code: "no_site" } })
-    expect(fake.requests).toHaveLength(0)
-  })
+    const result = await launchAudit(id, "SITE", "key-1")
 
-  it("refuses a site audit on a project without repository", async () => {
-    const withoutRepo = await seedDevProject({ repo: null, siteUrl: SITE })
-
-    const result = await launchAudit(withoutRepo, "SITE", "key-1")
-
-    expect(result).toEqual({ ok: false, error: { code: "no_repo" } })
+    expect(result).toEqual({ ok: false, error: { code } })
     expect(fake.requests).toHaveLength(0)
   })
 
@@ -397,10 +397,7 @@ describe("syncDevRuns, on audits", () => {
   it("marks an audit purged before its findings were read as failed", async () => {
     await seedAudit()
     replyPage()
-    fake.reply("GET", `/runs/${RUN_1}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_1}`, refusalReply(404, "run_not_found"))
 
     const reading = await syncDevRuns()
 
@@ -494,17 +491,19 @@ describe("findSyncedDevAudit", () => {
     expect(page?.audit.findings).toHaveLength(3)
   })
 
-  it("has neither thread nor task list for a run agent-os purged", async () => {
+  it("keeps a done audit and its findings, without thread nor task list, once agent-os purged its run", async () => {
     const id = await seedDoneAudit()
+    const findingId = await seedDevFinding({ auditId: id })
     replyPage()
-    fake.reply("GET", `/runs/${RUN_1}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_1}`, refusalReply(404, "run_not_found"))
 
     const page = await findSyncedDevAudit(id)
 
-    expect(page).toMatchObject({ audit: { id }, runKept: false, tasks: null })
+    expect(page).toMatchObject({
+      audit: { id, status: "DONE", findings: [{ id: findingId }] },
+      runKept: false,
+      tasks: null,
+    })
   })
 
   it("keeps the audit and its thread when agent-os does not answer in time", async () => {

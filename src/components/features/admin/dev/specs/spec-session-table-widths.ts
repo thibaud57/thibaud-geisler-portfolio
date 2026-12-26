@@ -2,6 +2,7 @@
 
 export const SPEC_SESSION_COLUMN_WIDTHS = {
   session: 256,
+  project: 144,
   type: 128,
   updatedAt: 120,
   status: 120,

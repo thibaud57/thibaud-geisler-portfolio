@@ -39,7 +39,6 @@ const LEADS_TO: Readonly<Record<DevPullRequestState, DevCardStatus | null>> = {
   CLOSED: null,
 }
 
-/** Où l'état de sa pull request mène une carte. */
 export function cardStatusForPullRequest(
   state: DevPullRequestState,
   card: DevCardStatus,
@@ -47,7 +46,6 @@ export function cardStatusForPullRequest(
   return takesPullRequest(card) ? (LEADS_TO[state] ?? card) : card
 }
 
-/** Ce que les écrans montrent d'une pull request. */
 export type PullRequestSummary = Readonly<Pick<DevPullRequest, "number" | "url" | "state">>
 
 /** « #148 », dans une colonne qui dit déjà de quoi il s'agit. */

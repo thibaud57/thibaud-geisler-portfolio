@@ -26,7 +26,7 @@ export interface OpenDevRun {
   /** Type et référence, « Implémentation · C-22 » : titre de la fenêtre et de la confirmation d'arrêt. */
   name: string
   icon: IconComponent
-  /** Phrase entière, « Lancé depuis la carte C-22 · … », et l'écran d'où le run a été lancé. */
+  /** Phrase entière (« Lancé depuis la carte C-22 · … ») et écran d'où le run a été lancé. */
   origin: { label: string; href: Route }
   /** Liens sortants sous l'origine : la spec, la pull request. */
   links: readonly { icon: IconComponent; label: string; url: string }[]

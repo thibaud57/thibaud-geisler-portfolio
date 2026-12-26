@@ -114,23 +114,28 @@ const image = (): AgentOsEvent => ({
 })
 
 describe("toRunEvent", () => {
-  it("translates a status with a failure reason into the portfolio format", () => {
-    const translated = toRunEvent(statusFailed())
-
-    expect(translated).toEqual({
-      type: "status",
-      status: "failed",
-      failureReason: "worker_lost",
-      at: AT,
-    })
+  const statusRunning = (): AgentOsEvent => ({
+    kind: "status",
+    status: "running",
+    failure_reason: null,
+    at: AT,
   })
 
-  it("keeps a null failure reason on a status", () => {
-    const event: AgentOsEvent = { kind: "status", status: "running", failure_reason: null, at: AT }
+  it.each([
+    {
+      said: "translates a status with a failure reason into the portfolio format",
+      sample: statusFailed,
+      expected: { type: "status", status: "failed", failureReason: "worker_lost", at: AT },
+    },
+    {
+      said: "keeps a null failure reason on a status",
+      sample: statusRunning,
+      expected: { type: "status", status: "running", failureReason: null, at: AT },
+    },
+  ])("$said", ({ sample, expected }) => {
+    const translated = toRunEvent(sample())
 
-    const translated = toRunEvent(event)
-
-    expect(translated).toEqual({ type: "status", status: "running", failureReason: null, at: AT })
+    expect(translated).toEqual(expected)
   })
 
   it("translates a text", () => {
@@ -242,9 +247,7 @@ describe("toRunEvent", () => {
     const translated = toRunEvent(event)
 
     expect(translated).toMatchObject({
-      attachments: [
-        { id: ATTACHMENT_ID, name: "capture.png", mediaType: "image/png", sizeBytes: 2048 },
-      ],
+      attachments: [{ id: ATTACHMENT_ID, name: "capture.png" }],
     })
   })
 
@@ -320,16 +323,13 @@ describe("toRunEvent", () => {
 })
 
 describe("runEventSchema", () => {
-  it("accepts the end marker", () => {
-    const parsed = runEventSchema.safeParse({ type: "end" })
+  it.each([
+    { said: "accepts the end marker", event: { type: "end" }, accepted: true },
+    { said: "ignores an unknown event kind", event: { type: "thinking", at: AT }, accepted: false },
+  ])("$said", ({ event, accepted }) => {
+    const parsed = runEventSchema.safeParse(event)
 
-    expect(parsed.success).toBe(true)
-  })
-
-  it("ignores an unknown event kind", () => {
-    const parsed = runEventSchema.safeParse({ type: "thinking", at: AT })
-
-    expect(parsed.success).toBe(false)
+    expect(parsed.success).toBe(accepted)
   })
 
   it.each([

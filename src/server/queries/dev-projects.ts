@@ -81,6 +81,11 @@ export async function findDevProjectForAdmin(id: DevProjectId): Promise<DevProje
   )
 }
 
+export async function findDevProjectName(id: DevProjectId): Promise<string | null> {
+  const row = await prisma.devProject.findUnique({ where: { id }, select: { name: true } })
+  return row?.name ?? null
+}
+
 export async function findActiveDevProjects(): Promise<ActiveDevProject[]> {
   const rows = await prisma.devProject.findMany({
     where: { status: "ACTIF" },
@@ -99,7 +104,9 @@ export interface DevProjectOption {
 }
 
 // Archivé : plus proposé à l'écran, le domaine l'accepte encore.
-async function findOptions(where: Prisma.DevProjectWhereInput = {}): Promise<DevProjectOption[]> {
+export async function findDevProjectOptions(
+  where: Prisma.DevProjectWhereInput = {},
+): Promise<DevProjectOption[]> {
   const rows = await prisma.devProject.findMany({
     where: { status: { not: "ARCHIVE" }, ...where },
     select: { id: true, name: true, repo: true, siteUrl: true },
@@ -114,11 +121,9 @@ async function findOptions(where: Prisma.DevProjectWhereInput = {}): Promise<Dev
   }))
 }
 
-export const findDevProjectOptions = (): Promise<DevProjectOption[]> => findOptions()
-
 /** Les projets qui ont un dépôt : ceux qu'un audit ou une session de specs peut viser. */
 export const findRepoProjectOptions = (): Promise<DevProjectOption[]> =>
-  findOptions({ repo: { not: null } })
+  findDevProjectOptions({ repo: { not: null } })
 
 // Les liens de `id` sont gardés quel que soit leur type : sans option, le champ afficherait leur identifiant.
 export async function findPublicProjectOptions(

@@ -2,8 +2,6 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider, usePageRecord } from "@/components/features/admin/detail/page-record"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   repoFeaturesOf,
   trackedFeaturesOf,
@@ -13,6 +11,7 @@ import {
 import { devProjectIdSchema } from "@/lib/ids"
 import { featureOut, repoSpecOut } from "@/testing/agent-os-fixtures"
 import { featureCard } from "@/testing/dev-cards"
+import { PageProviders, PublishedRecord } from "@/testing/page-record"
 
 import { FeaturesCard } from "./FeaturesCard"
 
@@ -46,10 +45,6 @@ const featuresWith = (cards: readonly FeatureCard[] = [sending]) =>
     cards,
   )
 
-function PublishedRecord() {
-  return <output>{usePageRecord().detail?.id ?? "aucune fiche"}</output>
-}
-
 function renderCard(
   features: readonly TrackedFeature[] | null = featuresWith(),
   { splittable = true }: { splittable?: boolean } = {},
@@ -57,12 +52,11 @@ function renderCard(
   const user = userEvent.setup()
   const onSplit = vi.fn()
   render(
-    <PageRecordProvider>
-      <TooltipProvider>
-        <FeaturesCard project={project} features={features} onSplit={splittable ? onSplit : null} />
-        <PublishedRecord />
-      </TooltipProvider>
-    </PageRecordProvider>,
+    <>
+      <FeaturesCard project={project} features={features} onSplit={splittable ? onSplit : null} />
+      <PublishedRecord />
+    </>,
+    { wrapper: PageProviders },
   )
   const openDetail = async (title: string) => {
     await user.click(screen.getByRole("row", { name: `Voir le détail : ${title}` }))

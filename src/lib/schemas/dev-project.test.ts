@@ -15,12 +15,21 @@ const devProject = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe("devProjectInputSchema", () => {
-  it("refuses the same public project twice", () => {
-    const result = devProjectInputSchema.safeParse(
-      devProject({ publicProjectIds: ["project-1", "project-1"] }),
-    )
+  it.each([
+    {
+      said: "refuses the same public project twice",
+      overrides: { publicProjectIds: ["project-1", "project-1"] },
+      field: "publicProjectIds",
+    },
+    {
+      said: "refuses a local site address under the site field",
+      overrides: { siteUrl: "http://localhost:3000" },
+      field: "siteUrl",
+    },
+  ])("$said", ({ overrides, field }) => {
+    const result = devProjectInputSchema.safeParse(devProject(overrides))
 
-    expect(result.error?.issues.map((issue) => issue.path)).toEqual([["publicProjectIds"]])
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([[field]])
   })
 
   it("reads no repository from the none option", () => {

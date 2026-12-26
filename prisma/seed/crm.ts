@@ -1,4 +1,3 @@
-// Entreprises, personnes, pipeline commercial, prospection, signaux, revues et sourcing
 import type { Prisma } from "@/generated/prisma/client"
 
 import type { SeedDates } from "./dates"

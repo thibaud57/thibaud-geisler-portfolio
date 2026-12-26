@@ -595,6 +595,10 @@ export function seedDevPullRequest(
   return prisma.devPullRequest.create({ data: { ...pullRequestFact(), ...data } })
 }
 
+export const storedDevCard = (id: string) => prisma.devCard.findUniqueOrThrow({ where: { id } })
+
+export const januaryMorning = (day: number) => new Date(Date.UTC(2027, 0, day, 9))
+
 /** Le statut d'une carte et sa pull request, « 148 OPEN ». */
 export async function storedCardPullRequest(id: string) {
   const { status, pullRequest } = await prisma.devCard.findUniqueOrThrow({

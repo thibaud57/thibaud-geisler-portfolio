@@ -253,7 +253,7 @@ export async function findInvoicesForAdmin(
   }
 }
 
-export function findInvoiceNumber(id: string): Promise<{ number: string } | null> {
+export function findInvoiceNumber(id: InvoiceId): Promise<{ number: string } | null> {
   return prisma.invoice.findUnique({ where: { id }, select: { number: true } })
 }
 
@@ -571,7 +571,7 @@ export async function findPurchasesForAdmin(now: Date): Promise<readonly AdminPu
 }
 
 // Ce qu'une écriture d'agent relit d'un achat : sa période, qui charge tout le reste, n'y sert pas.
-export async function findPurchaseState(id: string) {
+export async function findPurchaseState(id: PurchaseId) {
   const row = await prisma.purchase.findUnique({
     where: { id },
     select: { label: true, vatDeclarationId: true, updatedAt: true },

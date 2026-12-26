@@ -1,4 +1,6 @@
+import type { Column } from "@/components/features/admin/table/DataTable"
 import type { Sections } from "@/components/features/admin/table/sections"
+import { truncatedCell } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
 import { PROJECT_FILTER_PARAM } from "@/lib/admin/routes"
 import { DEV_CARD_FIELD_LABELS } from "@/lib/dev/dev-cards"
@@ -23,7 +25,16 @@ export function projectFacet<T extends ProjectRow>(rows: readonly T[]): Facet<T,
   }
 }
 
-/** Une liste groupée par projet, les groupes rangés par nom. */
+/** La colonne « Projet » d'une liste à plat. */
+export const projectColumn = <T extends ProjectRow>(width: number) =>
+  ({
+    key: "project",
+    header: DEV_CARD_FIELD_LABELS.projectId,
+    width,
+    sortValue: ({ project }) => project.name,
+    cell: ({ project }) => truncatedCell(project.name),
+  }) satisfies Column<T>
+
 export function projectSections<T extends ProjectRow>(
   rows: readonly T[],
   meta: (members: readonly T[]) => string,
@@ -44,7 +55,7 @@ export function projectSections<T extends ProjectRow>(
 }
 
 /**
- * Le filtre que l'adresse pose sur une liste groupée par projet : un projet sans ligne, inconnu ou mal écrit est
+ * Le filtre par projet que l'adresse pose sur une liste : un projet sans ligne, inconnu ou mal écrit est
  * ignoré. `tableKey` suit l'adresse, la table ne lisant sa sélection de départ qu'à son montage.
  */
 export function projectFilterOf(

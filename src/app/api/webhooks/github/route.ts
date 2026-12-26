@@ -52,8 +52,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   }
 
   const { repo, number, state } = read.fact
-  // Un merge peut changer les specs du dépôt sans toucher de carte. Oubliées avant l'écriture : une base qui lève ne
-  // laisse pas l'ancienne lecture.
+  // Un merge peut changer les specs sans toucher de carte : oubliées avant l'écriture, même si la base lève.
   if (state === "MERGED") forgetRepoFeatures(repo)
   const recording = await recordPullRequest(read.fact)
   if (recording.kind === "ignored") {

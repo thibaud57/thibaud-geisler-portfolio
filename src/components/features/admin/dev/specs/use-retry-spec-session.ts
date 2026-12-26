@@ -4,7 +4,6 @@ import { useRetryRun } from "@/components/features/admin/agents/use-retry-run"
 import type { ActiveSessionRun } from "@/lib/agent-jobs/active-runs"
 import { retrySpecSessionAction } from "@/server/actions/dev-spec-sessions"
 
-/** « Relancer » une session de specs, depuis le panneau des runs ou sa page. */
 export function useRetrySpecSession() {
   const retryRun = useRetryRun()
 

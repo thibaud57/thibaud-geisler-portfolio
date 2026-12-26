@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto"
 
 import { BASE } from "./_common.mjs"
 
-// Envoie l'événement et rend le statut HTTP. `secret` : une autre valeur que celle de l'app donne une signature fausse
+// Un `secret` autre que celui de l'app donne une signature fausse
 export async function sendPullRequestEvent({
   repo,
   branch,

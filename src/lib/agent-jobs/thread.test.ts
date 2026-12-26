@@ -776,31 +776,28 @@ describe("reduceThread", () => {
     })
   })
 
-  it("turns a Proposition header with three options into a questionnaire", () => {
-    const questions = [choice("Proposition", ["Accepter", "Refuser", "Plus tard"])]
-
+  it.each([
+    {
+      said: "turns a Proposition header with three options into a questionnaire",
+      questions: [choice("Proposition", ["Accepter", "Refuser", "Plus tard"], WHICH)],
+      pending: { kind: "question", question: WHICH },
+    },
+    {
+      said: "turns two questions of one event into a questionnaire",
+      questions: [
+        choice("Société", ["Acme Paris", "Acme Lyon"], "Laquelle ?"),
+        choice("Motivation", ["Haute", "Basse"], "Comment te sens-tu ?"),
+      ],
+      pending: { kind: "questionnaire" },
+    },
+  ])("$said", ({ questions, pending }) => {
     const thread = reduceThread(
       [status("run-1", "waiting"), question("run-1", ...questions)],
       NO_QUOTA,
     )
 
     expect(thread.items).toContainEqual({ kind: "questionnaire", questions, answers: null })
-    expect(thread.pending).toEqual({ kind: "question", question: questions[0]?.question })
-  })
-
-  it("turns two questions of one event into a questionnaire", () => {
-    const questions = [
-      choice("Société", ["Acme Paris", "Acme Lyon"], "Laquelle ?"),
-      choice("Motivation", ["Haute", "Basse"], "Comment te sens-tu ?"),
-    ]
-
-    const thread = reduceThread(
-      [status("run-1", "waiting"), question("run-1", ...questions)],
-      NO_QUOTA,
-    )
-
-    expect(thread.items).toContainEqual({ kind: "questionnaire", questions, answers: null })
-    expect(thread.pending).toEqual({ kind: "questionnaire" })
+    expect(thread.pending).toEqual(pending)
   })
 
   it("shows an approval card with the telegram marker and an approval pending under waiting", () => {
@@ -834,18 +831,7 @@ describe("reduceThread", () => {
   })
 
   it("closes the prompt on an approval when waiting comes without a question", () => {
-    const entries = [
-      status("run-1", "waiting"),
-      entry("run-1", {
-        type: "approval",
-        approvalId: "approval-2",
-        toolName: "WebFetch",
-        arguments: "https://example.com",
-        decisionReason: null,
-        blockedPath: null,
-        at: AT,
-      }),
-    ]
+    const entries = [status("run-1", "waiting"), approval("run-1", "approval-2")]
 
     const thread = reduceThread(entries, NO_QUOTA)
 
@@ -1041,40 +1027,15 @@ describe("reduceThread", () => {
     expect(thread.pending).toEqual({ kind: "approval", approvalId: "approval-1" })
   })
 
-  it("lists a created entity", () => {
-    const entries = [
-      entry("run-1", {
-        type: "entity",
-        entity: "company",
-        id: "company-1",
-        action: "updated",
-        at: AT,
-      }),
-    ]
+  it.each([
+    { entity: "company", id: "company-1", action: "updated" },
+    { entity: "workstream-task", id: "task-1", action: "deleted" },
+  ] as const)("lists a $action entity", ({ entity, id, action }) => {
+    const entries = [entry("run-1", { type: "entity", entity, id, action, at: AT })]
 
     const thread = reduceThread(entries, NO_QUOTA)
 
-    expect(thread.items).toEqual([
-      { kind: "entity", entity: "company", id: "company-1", action: "updated" },
-    ])
-  })
-
-  it("lists a deleted entity", () => {
-    const entries = [
-      entry("run-1", {
-        type: "entity",
-        entity: "workstream-task",
-        id: "task-1",
-        action: "deleted",
-        at: AT,
-      }),
-    ]
-
-    const thread = reduceThread(entries, NO_QUOTA)
-
-    expect(thread.items).toEqual([
-      { kind: "entity", entity: "workstream-task", id: "task-1", action: "deleted" },
-    ])
+    expect(thread.items).toEqual([{ kind: "entity", entity, id, action }])
   })
 
   it("ends the thread without adding content on the end event", () => {
@@ -1100,32 +1061,27 @@ describe("reduceThread", () => {
     expect(running.status).toBe("running")
   })
 
-  it("writes the quota reset date in the failed status line", () => {
-    const resetsAt = new Date("2026-11-30T13:30:00.000Z")
+  const resetsAt = new Date("2026-11-30T13:30:00.000Z")
 
-    const thread = reduceThread([status("run-1", "failed", "quota_exhausted")], {
+  it.each([
+    {
+      said: "writes the quota reset date in the failed status line",
+      value: "failed",
+      reason: "quota_exhausted",
       quotaResetsAt: resetsAt,
-    })
+      line: `Échec · quota atteint, reprise possible le ${formatShortDateTime(resetsAt)} · son bouton en lance un nouveau`,
+    },
+    {
+      said: "adds an interrupted status line",
+      value: "interrupted",
+      reason: null,
+      quotaResetsAt: null,
+      line: "Arrêté depuis l'admin · son bouton en lance un nouveau",
+    },
+  ] as const)("$said", ({ value, reason, quotaResetsAt, line }) => {
+    const thread = reduceThread([status("run-1", value, reason)], { quotaResetsAt })
 
-    expect(thread.items).toEqual([
-      {
-        kind: "status",
-        status: "failed",
-        text: `Échec · quota atteint, reprise possible le ${formatShortDateTime(resetsAt)} · son bouton en lance un nouveau`,
-      },
-    ])
-  })
-
-  it("adds an interrupted status line", () => {
-    const thread = reduceThread([status("run-1", "interrupted")], NO_QUOTA)
-
-    expect(thread.items).toEqual([
-      {
-        kind: "status",
-        status: "interrupted",
-        text: "Arrêté depuis l'admin · son bouton en lance un nouveau",
-      },
-    ])
+    expect(thread.items).toEqual([{ kind: "status", status: value, text: line }])
   })
 
   it("offers a follow-up when the run is done", () => {

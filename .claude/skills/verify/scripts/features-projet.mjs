@@ -7,8 +7,9 @@
 // dépôt neuf pour qu'aucune lecture gardée d'un passage précédent ne le serve.
 
 import {
-  BASE, cleanupStage, closeAdmin, factTexts, flat, interruptRuns, moveRun, one, openAdmin, play, purgeDevProject,
-  requireFakeAgentOs, runPrefix, runsOf, sampleErrors, scriptFake, seedDevCard, seedDevProject, shown, sql,
+  BASE, checkedSignOut, cleanupStage, consoleStep, factTexts, flat, interruptRuns, moveRun, one, openAdmin, play,
+  producedSpec, purgeDevProject, requireFakeAgentOs, runPrefix, runsOf, scriptFake, seedDevCard, seedDevProject, shown,
+  sql,
 } from "./_common.mjs"
 import { sendPullRequestEvent } from "./_github-event.mjs"
 
@@ -41,7 +42,7 @@ const splitSession = (column) =>
   one(`select ${column} from dev_tracking."DevSpecSession" where "projectId" = '${listed.id}' and type = 'DECOUPAGE'`)
 const merged = (branch, number) =>
   sendPullRequestEvent({ repo: listed.repo, branch, number, action: "closed", merged: true })
-// Les specs qu'un merge met sur `develop`, au format du faux : le découpage de « Résumé du matin » puis « Alertes »
+// Les specs qu'un merge met sur `develop`, au format du faux
 const summary = (first) => [
   ["resume-du-matin", "01", "mise-en-forme", "Mise en forme du résumé", first, true],
   ["resume-du-matin", "02", "envoi", "Envoi du résumé", "approved", true],
@@ -49,7 +50,7 @@ const summary = (first) => [
 const alerts = ["alertes", "02", "envoi-des-alertes", "Envoi des alertes", "implemented", true]
 const onDevelop = (...rows) => scriptFake({ specs: { [listed.repo]: rows } })
 
-// La page rechargée par son adresse, comme à la visite suivante : faits et card Features remplis
+// Rechargée par son adresse, comme à la visite suivante
 async function openProject(project) {
   await screens.openForm(`${LIST}/${project.id}`)
   await featuresCard().getByText("Collecte des sources").or(featuresCard().getByText(UNREADABLE)).first().waitFor()
@@ -67,7 +68,7 @@ async function closeFeature() {
   await page.locator('[role="dialog"][data-state="open"]').waitFor({ state: "hidden" })
 }
 
-// La ligne d'un projet dans la liste, une fois son dépôt répondu : anneaux, « En cours » et « Cartes »
+// Les squelettes de la ligne restent jusqu'à la réponse du dépôt
 async function listedCells(project) {
   await screens.openList(LIST)
   await screens.search(prefix)
@@ -103,6 +104,8 @@ await play(
         "les features de la BRAINSTORM sont « À cadrer », « Livrée » et « En cours »",
         rows.join(" / "),
       )
+      const apart = rows.findIndex((row) => row.includes("specs sans feature"))
+      report.check(apart > 0 && rows.slice(apart + 1).some((row) => row.includes("correctifs")), "les specs d'aucune feature se rangent à part", rows.slice(apart).join(" / "))
     }],
     ["fiche d'une feature", async (report) => {
       const address = page.url()
@@ -147,11 +150,7 @@ await play(
       )
     }],
     ["découpage en attente de merge", async (report) => {
-      const spec = (subproject, slug, title, depends_on = []) => ({
-        feature_slug: "resume-du-matin", subproject, slug, title, goal: `But de ${title}.`, depends_on,
-        spec_path: `docs/superpowers/specs/resume-du-matin/${subproject}-${slug}-design.md`,
-        plan_path: `docs/superpowers/plans/resume-du-matin/${subproject}-${slug}.md`,
-      })
+      const spec = (...parts) => producedSpec("resume-du-matin", ...parts)
       await moveRun(splitSession(`"runId"`), "done", {
         pr_url: `https://github.com/${listed.repo}/pull/57`,
         produced_specs: [spec("01", "mise-en-forme", "Mise en forme du résumé"), spec("02", "envoi", "Envoi du résumé", ["01"])],
@@ -254,6 +253,10 @@ await play(
         "la page dit les features indisponibles, Kanban, journal et liens affichés",
         `${features} ; ${current} ; ${kept}`,
       )
+      const repo = main().getByRole("textbox", { name: "Dépôt", exact: true })
+      const locked = (await repo.count()) === 1 && !(await repo.isEditable()) && (await repo.inputValue()) === mute.repo
+      const warned = await main().getByText("Liste des dépôts indisponible pour le moment.").isVisible()
+      report.check(locked && warned, "le dépôt se lit sans se changer, la raison dessous", `champ figé : ${locked}, raison : ${warned}`)
       const cells = await listedCells(mute)
       report.check(cells.features === "Indisponible", "la liste le dit sur sa ligne", JSON.stringify(cells))
     }],
@@ -263,9 +266,7 @@ await play(
       const back = await featuresCard().getByText("Collecte des sources").isVisible()
       report.check(back, "les features reviennent dès l'affichage suivant, l'échec n'étant pas gardé")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -277,9 +278,6 @@ await play(
       const left = [listed, mute].map(({ id }) => purgeDevProject(id))
       report.check(left.every((counts) => counts === "0 0"), "nettoyage : ni carte ni projet restant", left.join(" | "))
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

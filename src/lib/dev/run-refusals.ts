@@ -38,5 +38,4 @@ const BUSY_MESSAGES: Readonly<Record<CardWorker, string>> = {
   session: "Une session travaille déjà sur cette carte",
 }
 
-/** Le refus de démarrer sur une carte, d'après ce qui y travaille. */
 export const devCardBusyMessage = (by: CardWorker): string => BUSY_MESSAGES[by]

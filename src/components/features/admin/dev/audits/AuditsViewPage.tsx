@@ -71,7 +71,7 @@ export function AuditsViewPage({ view, searchParams }: Props) {
         </>
       }
     >
-      <AuditsSection view={view} {...(searchParams && { searchParams })} />
+      <AuditsSection view={view} searchParams={searchParams} />
     </AdminListPage>
   )
 }

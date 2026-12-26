@@ -57,20 +57,23 @@ describe("candidateIdsSchema", () => {
     expect(result).toEqual([b, a])
   })
 
-  it("accepts a selection of one page of the view", () => {
-    const ids = Array.from({ length: CANDIDATE_IDS_MAX }, (_, index) => uuidOf(index))
+  it.each([
+    {
+      said: "accepts a selection of one page of the view",
+      length: CANDIDATE_IDS_MAX,
+      accepted: true,
+    },
+    {
+      said: "refuses a selection longer than a page of the view",
+      length: CANDIDATE_IDS_MAX + 1,
+      accepted: false,
+    },
+  ])("$said", ({ length, accepted }) => {
+    const ids = Array.from({ length }, (_, index) => uuidOf(index))
 
     const result = candidateIdsSchema.safeParse(ids)
 
-    expect(result.success).toBe(true)
-  })
-
-  it("refuses a selection longer than a page of the view", () => {
-    const ids = Array.from({ length: CANDIDATE_IDS_MAX + 1 }, (_, index) => uuidOf(index))
-
-    const result = candidateIdsSchema.safeParse(ids)
-
-    expect(result.success).toBe(false)
+    expect(result.success).toBe(accepted)
   })
 })
 
@@ -138,27 +141,24 @@ describe.each(attachedPayloads)("the attachments of %s", (_label, schema, payloa
 })
 
 describe("answerSchema", () => {
-  it("refuses attachments beside choice answers only", () => {
-    const answers = { Q: { kind: "choice", labels: ["Accepter"] } }
-
+  it.each([
+    {
+      said: "refuses attachments beside choice answers only",
+      answers: { Q: { kind: "choice", labels: ["Accepter"] } },
+      accepted: false,
+    },
+    {
+      said: "accepts attachments when one of the answers is typed",
+      answers: { ...textAnswer(), R: { kind: "choice", labels: ["Accepter"] } },
+      accepted: true,
+    },
+  ])("$said", ({ answers, accepted }) => {
     const result = answerSchema.safeParse({
       runId: uuidOf(0),
       answers,
       attachments: attachmentIds(1),
     })
 
-    expect(result.success).toBe(false)
-  })
-
-  it("accepts attachments when one of the answers is typed", () => {
-    const answers = { ...textAnswer(), R: { kind: "choice", labels: ["Accepter"] } }
-
-    const result = answerSchema.safeParse({
-      runId: uuidOf(0),
-      answers,
-      attachments: attachmentIds(1),
-    })
-
-    expect(result.success).toBe(true)
+    expect(result.success).toBe(accepted)
   })
 })

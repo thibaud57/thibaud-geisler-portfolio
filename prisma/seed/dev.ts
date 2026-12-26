@@ -1,4 +1,3 @@
-// Suivi du développement : projets, cartes, pull requests, runs, audits et sessions de specs
 import type { Prisma } from "@/generated/prisma/client"
 import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 
@@ -296,6 +295,7 @@ function specSessions({
   at,
   day,
 }: SeedDates): readonly WithId<Prisma.DevSpecSessionUncheckedCreateInput>[] {
+  // Terminées ou abandonnées seulement : agent-os ne connaîtrait pas un run à reprendre.
   const ranAt = (date: Date) => ({ runCreatedAt: date, runUpdatedAt: date })
   return [
     {
@@ -323,6 +323,7 @@ function specSessions({
       runId: id(2712),
       status: "FAILED",
       failureReason: "quick_spec_incomplete",
+      abandonedAt: at(day(-2), 15),
       ...ranAt(at(day(-2), 14)),
     },
   ]
@@ -337,12 +338,12 @@ export async function seedDevTracking(
   await prisma.devProjectPublicProject.createMany({ data: [...DEV_PROJECT_LINKS] })
   await prisma.devPullRequest.createMany({ data: [...pullRequests(dates)] })
   await prisma.devSpecSession.createMany({ data: [...sessions] })
-  // Un tour par session, celui de son run.
   await prisma.devSpecTurn.createMany({
-    data: sessions.map(({ id: sessionId, runId, runCreatedAt }) => ({
+    data: sessions.map(({ id: sessionId, runId, runCreatedAt, abandonedAt }) => ({
       sessionId,
       runId,
       runCreatedAt,
+      abandonedAt,
     })),
   })
   await prisma.devCard.createMany({ data: [...DEV_CARDS] })

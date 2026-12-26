@@ -62,7 +62,6 @@ function RunConfirmAlert<Target, Value>({
   )
 }
 
-/** Confirmation d'une action sur un run, à issue destructive. */
 export function RunConfirmDialog<Target, Value>({ target, ...props }: Props<Target, Value>) {
   // La cible reste affichée pendant l'animation de fermeture : le parent la remet à `null` dès le clic.
   const [shown, setShown] = useState<Target | null>(null)

@@ -34,12 +34,12 @@ interface Props {
   placeholder: string
   value: string
   onChange: (value: string) => void
-  // Le champ ne se vide que sur `true` : un envoi refusé garde le texte à corriger. Sans `requireText`, une pièce terminée part sans texte
+  // Le champ ne se vide que sur `true` : un envoi refusé garde le texte à corriger
   onSend: (text: string) => Promise<boolean>
   attachments: PromptAttachments
-  // L'envoi exige un texte, même avec des pièces
+  // Sans lui, une pièce terminée part sans texte
   requireText?: boolean
-  // L'envoi attend, et cette aide dit jusqu'à quand : le message se prépare, rien ne part seul
+  // Envoi retenu, cette aide dit jusqu'à quand : le message se prépare, rien ne part seul
   hold?: string
   disabled?: boolean
   // Défini pendant un tour : l'envoi devient « Arrêter » et Entrée n'envoie plus

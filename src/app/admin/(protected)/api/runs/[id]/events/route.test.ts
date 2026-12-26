@@ -2,10 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { toRunEvent } from "@/lib/agent-os/run-events"
 import { getCurrentUser } from "@/lib/get-current-user"
-import { eventually, FAKE_TOKEN, startFakeAgentOs, installFakeAgentOs } from "@/testing/agent-os"
+import {
+  eventually,
+  FAKE_TOKEN,
+  fakeRunRoutes,
+  startFakeAgentOs,
+  installFakeAgentOs,
+} from "@/testing/agent-os"
 import {
   AT,
   fiveEvents,
+  refusalReply,
   RUN_ID,
   runningEvent,
   runOut,
@@ -48,6 +55,7 @@ const readerOf = (response: Response) => {
 }
 
 const fake = installFakeAgentOs(config)
+const { replyRun } = fakeRunRoutes(fake)
 
 beforeEach(() => {
   vi.mocked(getCurrentUser).mockResolvedValue({} as Awaited<ReturnType<typeof getCurrentUser>>)
@@ -69,7 +77,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
 
   it("ends with an end event once the run is finished", async () => {
     fake.script(RUN_ID, fiveEvents(), "close")
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: runOut({ status: "done" }) })
+    replyRun(runOut({ status: "done" }))
 
     const response = await call()
     const text = await response.text()
@@ -85,7 +93,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
 
   it("writes events in the portfolio format with their upstream id", async () => {
     fake.script(RUN_ID, [toolEvent("4", "finished")], "close")
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: runOut({ status: "done" }) })
+    replyRun(runOut({ status: "done" }))
 
     const text = await relayText()
 
@@ -105,10 +113,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
 
   it.each([
     ["the run is still active", { status: 200, body: runOut({ status: "waiting" }) }],
-    [
-      "the run cannot be read back",
-      { status: 404, body: { code: "run_not_found", request_id: null } },
-    ],
+    ["the run cannot be read back", refusalReply(404, "run_not_found")],
   ])("writes no end event when %s", async (_case, reply) => {
     fake.script(RUN_ID, [runningEvent()], "close")
     fake.reply("GET", `/runs/${RUN_ID}`, reply)
@@ -152,7 +157,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
       ],
       "close",
     )
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: runOut({ status: "done" }) })
+    replyRun(runOut({ status: "done" }))
 
     const text = await relayText()
 
@@ -163,7 +168,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
 
   it("forwards a numeric Last-Event-ID to agent-os", async () => {
     fake.script(RUN_ID, fiveEvents(), "close")
-    fake.reply("GET", `/runs/${RUN_ID}`, { status: 200, body: runOut({ status: "done" }) })
+    replyRun(runOut({ status: "done" }))
 
     const text = await relayText(
       new Request(eventsUrl(RUN_ID), { headers: { "Last-Event-ID": "3" } }),
@@ -212,10 +217,7 @@ describe("GET /admin/api/runs/[id]/events", () => {
   })
 
   it("answers 502 when agent-os rejects the service token", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}/events`, {
-      status: 401,
-      body: { code: "unauthorized", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_ID}/events`, refusalReply(401, "unauthorized"))
 
     const response = await call()
 

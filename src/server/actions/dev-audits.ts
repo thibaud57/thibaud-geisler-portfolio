@@ -23,6 +23,7 @@ import {
   launchAudit,
   updateFinding,
   type AuditLaunchError,
+  type AuditRemovalError,
   type FindingCardError,
 } from "@/server/dev/audits"
 import { ok, type NotFound } from "@/server/result"
@@ -216,7 +217,7 @@ export async function deleteFindingAction(id: string): Promise<DevFindingDeleteS
 export async function deleteAuditAction(id: string): Promise<DevAuditDeleteState> {
   await getCurrentUser()
 
-  return deleteEntity<DevAuditDeleteState, DevAuditId, NotFound | { code: "run_active" }>({
+  return deleteEntity<DevAuditDeleteState, DevAuditId, AuditRemovalError>({
     ...deleteResult(revalidateAdminPages),
     actionName: "deleteAudit",
     events: { success: "dev_audit:deleted", failure: "dev_audit:delete_failed" },

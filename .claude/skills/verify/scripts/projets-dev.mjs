@@ -4,8 +4,8 @@
 // obligé à agent-os : le scénario tient qu'il réponde ou non. Tout porte le préfixe du passage.
 
 import {
-  apiKeyScreens, callTool, cleanupStage, closeAdmin, connectMcp, content, deleteArgs, flat, initializeStatus, one, openAdmin, play,
-  refusalDetail, refusalOf, runPrefix, sampleErrors, sql, BASE,
+  BASE, apiKeyScreens, callTool, checkedSignOut, cleanupStage, connectMcp, consoleStep, content, deleteArgs, flat,
+  initializeStatus, one, openAdmin, play, refusalDetail, refusalOf, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -118,9 +118,7 @@ await play(
       report.check(stored("count(*)") === "0" && (await menuEntry().count()) === 0, "le projet quitte la base et le sous-menu")
       report.check(publicProjects() === untouched, "les projets publics sont intacts, dates comprises")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -139,9 +137,6 @@ await play(
         || ' ' || (select count(*) from auth.apikey where name like ${like})`)
       report.check(left === "0 0" && publicProjects() === untouched, "nettoyage : aucun projet ni clé restant, projets publics intacts", left)
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

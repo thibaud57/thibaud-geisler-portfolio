@@ -38,6 +38,7 @@ import {
   seedDevPullRequest,
   seedDevSpecSession,
   storedCardPullRequest,
+  storedDevCard,
 } from "@/testing/prisma"
 import { pullRequestFact } from "@/testing/pull-requests"
 
@@ -99,9 +100,7 @@ const seedCard = (data: Partial<Parameters<typeof seedDevCard>[0]> = {}) =>
 const seedRun = (cardId: string, data: Partial<Parameters<typeof seedDevCardRun>[0]> = {}) =>
   seedDevCardRun({ cardId, runId: RUN_1, ...data })
 
-const storedCard = (id: string) => prisma.devCard.findUniqueOrThrow({ where: { id } })
-
-const statusOf = async (id: string) => (await storedCard(id)).status
+const statusOf = async (id: string) => (await storedDevCard(id)).status
 
 const storedRun = (runId: string = RUN_1) =>
   prisma.devCardRun.findUniqueOrThrow({ where: { runId } })
@@ -207,6 +206,30 @@ describe("launchCardRun", () => {
     expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
     expect(vi.mocked(createRun).mock.calls.map(([, key]) => key)).toEqual(["key-1", "key-1"])
     expect((await storedRun()).cardId).toBe(id)
+    expect(await statusOf(id)).toBe("EN_COURS")
+  })
+
+  it.each([
+    {
+      answer: "a run abandoned since",
+      first: ok({
+        run: devRun("unknown", { status: "failed", abandoned_at: LATER }),
+        created: false,
+      }),
+    },
+    { answer: "a conflict with another request", first: rejected("idempotency_conflict", 409) },
+  ])("starts another run when its key brings back $answer", async ({ first }) => {
+    const id = await seedCard()
+    vi.mocked(createRun)
+      .mockResolvedValueOnce(first)
+      .mockResolvedValueOnce(ok({ run: devRun(id, { status: "queued" }), created: true }))
+
+    const result = await launchCardRun(id, "key-1")
+
+    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
+    const [replayed, renewed] = vi.mocked(createRun).mock.calls
+    expect(replayed).toEqual([implementation, "key-1", id])
+    expect(renewed).toEqual([implementation, expect.not.stringMatching("key-1"), id])
     expect(await statusOf(id)).toBe("EN_COURS")
   })
 
@@ -411,14 +434,14 @@ describe("syncDevRuns", () => {
     await seedRun(id)
     vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "done" })))
     await syncDevRuns()
-    const moved = await storedCard(id)
+    const moved = await storedDevCard(id)
     const recorded = await storedRun()
 
     const reading = await syncDevRuns()
 
     expect(reading).toEqual({ stale: false, tasks: new Map() })
     expect(moved.status).toBe("EN_REVUE")
-    expect((await storedCard(id)).updatedAt).toEqual(moved.updatedAt)
+    expect((await storedDevCard(id)).updatedAt).toEqual(moved.updatedAt)
     expect((await storedRun()).updatedAt).toEqual(recorded.updatedAt)
   })
 
@@ -596,24 +619,18 @@ describe("syncDevRuns", () => {
     expect(await statusOf(id)).toBe("EN_COURS")
   })
 
-  it("sends the card back to ready when its run was abandoned outside the admin", async () => {
+  it.each([
+    { abandon: "made outside the admin", stored: {}, read: {} },
+    {
+      abandon: "that left the update date unchanged",
+      stored: { runUpdatedAt: new Date(EARLIER) },
+      read: { updated_at: EARLIER },
+    },
+  ])("sends the card back to ready on an abandon $abandon", async ({ stored, read }) => {
     const id = await seedCard({ status: "EN_COURS" })
-    await seedRun(id, { status: "FAILED" })
+    await seedRun(id, { status: "FAILED", ...stored })
     vi.mocked(listRuns).mockResolvedValue(
-      listing(devRun(id, { status: "failed", abandoned_at: LATER })),
-    )
-
-    await syncDevRuns()
-
-    expect((await storedRun()).abandonedAt).toEqual(new Date(LATER))
-    expect(await statusOf(id)).toBe("PRET")
-  })
-
-  it("sends the card back to ready on an abandon that left the update date unchanged", async () => {
-    const id = await seedCard({ status: "EN_COURS" })
-    await seedRun(id, { status: "FAILED", runUpdatedAt: new Date(EARLIER) })
-    vi.mocked(listRuns).mockResolvedValue(
-      listing(devRun(id, { status: "failed", updated_at: EARLIER, abandoned_at: LATER })),
+      listing(devRun(id, { status: "failed", abandoned_at: LATER, ...read })),
     )
 
     await syncDevRuns()
@@ -646,12 +663,12 @@ describe("syncDevRuns", () => {
     const id = await seedCard({ status: "EN_COURS" })
     await seedRun(id)
     vi.mocked(listRuns).mockResolvedValue(listing(devRun(id, { status: "failed" })))
-    const before = await storedCard(id)
+    const before = await storedDevCard(id)
 
     await syncDevRuns()
 
     expect((await storedRun()).status).toBe("FAILED")
-    expect((await storedCard(id)).updatedAt).toEqual(before.updatedAt)
+    expect((await storedDevCard(id)).updatedAt).toEqual(before.updatedAt)
   })
 
   it("keeps a move made by hand while a reading waits for the card", async () => {
@@ -906,7 +923,7 @@ describe("findActiveRuns", () => {
     const abandoned = await seedCard({ subproject: "alertes/02-envoi" })
     await seedRun(retried, { status: "FAILED" })
     await seedRun(abandoned, { runId: RUN_2, status: "FAILED" })
-    const { number } = await storedCard(retried)
+    const { number } = await storedDevCard(retried)
     const todo: AgentOsRun["todo"] = [
       { label: "Task 1", status: "completed", started_at: EARLIER, finished_at: LATER },
       { label: "Task 2", status: "pending", started_at: null, finished_at: null },
@@ -1016,12 +1033,12 @@ describe("a card engaged by a run", () => {
   ])("refuses to change the $field while a run is not settled", async ({ patch }) => {
     const id = await seedCard()
     await seedRun(id, { status: "FAILED" })
-    const before = await storedCard(id)
+    const before = await storedDevCard(id)
 
     const result = await updateDevCard(id, await patch())
 
     expect(result).toEqual({ ok: false, error: { code: "run_not_settled" } })
-    expect(await storedCard(id)).toEqual(before)
+    expect(await storedDevCard(id)).toEqual(before)
   })
 
   it("accepts its own references sent back with another field", async () => {

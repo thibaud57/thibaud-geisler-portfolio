@@ -14,6 +14,7 @@ import {
   RUN_2,
   RUN_3,
   producedSpecOut,
+  refusalReply,
   runOut,
   sessionRun,
   quickSpecRequest,
@@ -178,10 +179,7 @@ describe("launchSpecSession", () => {
   })
 
   it("writes nothing when agent-os refuses", async () => {
-    fake.reply("POST", "/runs", {
-      status: 409,
-      body: { code: "branch_exists", request_id: null },
-    })
+    fake.reply("POST", "/runs", refusalReply(409, "branch_exists"))
 
     const result = await launchSpecSession(sessionInput(), "key-1")
 
@@ -255,7 +253,7 @@ describe("launchSpecSession", () => {
   it.each([
     [
       "agent-os refuses the edited form under its old key",
-      { status: 409, body: { code: "idempotency_conflict", request_id: null } },
+      refusalReply(409, "idempotency_conflict"),
       { title: "Alerte reçue en triple", instructions: "Elle part trois fois." },
     ],
     [
@@ -506,14 +504,15 @@ describe("syncDevRuns, on spec sessions", () => {
     const cardId = await seedCard()
     await seedCardSession(cardId)
     replyPage()
-    fake.reply("GET", `/runs/${RUN_1}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    replyNotFound("GET", `/runs/${RUN_1}`)
 
     await syncDevRuns()
 
-    expect((await storedSession()).abandonedAt).not.toBeNull()
+    // Soldée en cours de route, elle ne se lit plus comme un run actif.
+    expect(await storedSession()).toMatchObject({
+      status: "INTERRUPTED",
+      abandonedAt: expect.any(Date) as unknown,
+    })
     expect(await findDevCard(cardId)).toMatchObject({
       session: null,
       launch: { kind: "write_spec" },
@@ -614,7 +613,7 @@ const replyMessage = (runId: string, run: RunOut, status = 201) => {
 }
 
 const replyNotFound = (method: "GET" | "POST", path: string) => {
-  fake.reply(method, path, { status: 404, body: { code: "run_not_found", request_id: null } })
+  fake.reply(method, path, refusalReply(404, "run_not_found"))
 }
 
 /** Une session à deux tours, le second étant celui qu'elle montre. */
@@ -1009,10 +1008,7 @@ describe("abandonSpecSession", () => {
 
   it("writes nothing when agent-os refuses", async () => {
     const id = await seedFollowedSession()
-    fake.reply("POST", `/runs/${RUN_2}/abandon`, {
-      status: 409,
-      body: { code: "not_abandonable", request_id: null },
-    })
+    fake.reply("POST", `/runs/${RUN_2}/abandon`, refusalReply(409, "not_abandonable"))
 
     const result = await abandonSpecSession(id)
 
@@ -1133,10 +1129,7 @@ describe("requestFollowUp", () => {
     "leaves only the relaunch when a %s session takes no message",
     async (status) => {
       const id = await seedDevSpecSession({ projectId, runId: RUN_1, status })
-      fake.reply("POST", `/runs/${RUN_1}/messages`, {
-        status: 409,
-        body: { code: "not_retouchable", request_id: null },
-      })
+      fake.reply("POST", `/runs/${RUN_1}/messages`, refusalReply(409, "not_retouchable"))
 
       const result = await followUp(id)
 
@@ -1163,10 +1156,7 @@ describe("requestFollowUp", () => {
 
   it("writes nothing when agent-os refuses", async () => {
     const id = await seedDevSpecSession({ projectId, runId: RUN_1, status: "DONE" })
-    fake.reply("POST", `/runs/${RUN_1}/messages`, {
-      status: 409,
-      body: { code: "not_retouchable", request_id: null },
-    })
+    fake.reply("POST", `/runs/${RUN_1}/messages`, refusalReply(409, "not_retouchable"))
 
     const result = await followUp(id)
 

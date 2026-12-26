@@ -45,7 +45,6 @@ interface Props {
   runId: string | null
 }
 
-/** Ce que le propriétaire écrit dans un fil : sa bulle, ses pièces dessous. */
 export function OwnerTurn({ text, attachments, runId }: Props) {
   return (
     <Message align="end">

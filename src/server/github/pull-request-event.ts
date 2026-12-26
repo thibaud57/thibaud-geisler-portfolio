@@ -11,7 +11,7 @@ import type { PullRequestFact } from "@/server/dev/pull-requests"
 // Merger vers une autre branche ne livre rien.
 const DELIVERY_BRANCHES = ["develop", "main"] as const
 
-export type PullRequestEvent =
+type PullRequestEvent =
   | { readonly kind: "fact"; readonly fact: PullRequestFact }
   | { readonly kind: "ignored"; readonly reason: "event" | "action" | "fork" | "base_branch" }
   | { readonly kind: "unreadable" }

@@ -1,7 +1,10 @@
+import { Bug, GitPullRequest, ShieldCheck, Wrench, type LucideIcon } from "lucide-react"
+
 import type { RunOut, RunStatus } from "@/generated/agent-os"
 import type {
   DevCardStatus,
   DevProjectStatus,
+  DevPullRequestState,
   DevRunStatus,
   DevRunType,
 } from "@/generated/prisma/client"
@@ -17,6 +20,13 @@ export const DEV_RUN_TYPE_LABELS: Readonly<Record<DevRunType, string>> = {
   FINALIZE: "Clôture de feature",
 }
 
+export const DEV_RUN_ICONS: Readonly<Record<DevRunType | "AUDIT", LucideIcon>> = {
+  IMPLEMENTATION: Wrench,
+  FINALIZE: GitPullRequest,
+  CORRECTION: Bug,
+  AUDIT: ShieldCheck,
+}
+
 // Carte ou audit, un run de dev attend le même worker et s'arrête de la même façon.
 export const DEV_RUN_QUEUED_TEXT =
   "En file : il démarre dès qu'une place se libère sur le worker dev"
@@ -24,7 +34,7 @@ export const DEV_RUN_STOP_REQUESTED_TOAST = "Le run s'arrête à la fin de l'ét
 
 export const DEV_CARD_STOP_TEXTS = {
   description:
-    "Le run s'interrompt tout de suite. Il se relance ou s'abandonne ensuite depuis la carte.",
+    "Le run s'interrompt tout de suite, à relancer ou à abandonner ensuite depuis la carte.",
   requestedToast: DEV_RUN_STOP_REQUESTED_TOAST,
 } as const
 
@@ -58,7 +68,7 @@ export const isEngagingRun = (run: LatestRun): boolean => run !== null && run.st
 
 export interface CardWithRun {
   readonly status: DevCardStatus
-  readonly run: Pick<RunState, "status"> | null
+  readonly run: LatestRun
 }
 
 /** Les runs des cartes ouvertes : ceux qui attendent une réponse comptent aussi parmi les actifs. */
@@ -92,6 +102,7 @@ interface LaunchableCard {
   readonly session: { readonly id: string } | null
   /** La pull request de la session qui a écrit sa spec n'est pas mergée. */
   readonly specPending: boolean
+  readonly pullRequest: { readonly state: DevPullRequestState } | null
 }
 
 export type CardBlockReason = Extract<CardLaunch, { kind: "blocked" }>["reason"]
@@ -122,7 +133,9 @@ export function cardLaunchOf(
     const featureDone = featureCards.every(
       ({ status }) => status === "EN_REVUE" || status === "FAIT",
     )
-    return featureDone ? { kind: "finalize", featureSlug } : NOTHING_TO_LAUNCH
+    // Celle que la clôture ouvre : agent-os en refuse une seconde sur la branche de la feature.
+    const isClosing = card.pullRequest?.state === "OPEN"
+    return featureDone && !isClosing ? { kind: "finalize", featureSlug } : NOTHING_TO_LAUNCH
   }
 
   if (inReview) return NOTHING_TO_LAUNCH

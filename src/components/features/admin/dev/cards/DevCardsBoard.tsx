@@ -2,11 +2,11 @@
 
 import { useMemo } from "react"
 
+import { RunProgressRing } from "@/components/features/admin/agents/RunProgressRing"
 import { RunStatusBadge } from "@/components/features/admin/agents/RunStatusBadge"
 import { BoardCardContent } from "@/components/features/admin/board/BoardCardContent"
 import { StatusBoard } from "@/components/features/admin/board/StatusBoard"
 import { useStatusMove } from "@/components/features/admin/board/use-status-move"
-import { ProgressCircle } from "@/components/features/admin/display/ProgressCircle"
 import { devCardRunStatus } from "@/components/features/admin/dev/cards/dev-card-columns"
 import type { DevCardStatus } from "@/generated/prisma/client"
 import { DEV_CARD_GONE_TOAST } from "@/lib/admin/toasts"
@@ -20,12 +20,11 @@ import {
   devBoardColumns,
   devCardRef,
 } from "@/lib/dev/dev-cards"
-import { sessionProgressOf } from "@/lib/dev/run-progress"
+import { sessionProgressOf } from "@/lib/agent-jobs/run-progress"
 import { WORKSTREAM_PRIORITY_LABELS } from "@/lib/missions/workstreams"
 import { setDevCardStatusAction } from "@/server/actions/dev-cards"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 
-// Le projet est omis quand le board n'en montre qu'un.
 function cardFacts(card: DevCardRow, showProject: boolean): string[] {
   const type = DEV_CARD_TYPE_LABELS[card.type]
   return showProject ? [type, card.project.name] : [type]
@@ -69,7 +68,6 @@ export function DevCardsBoard({ cards, onOpen, showProject, fillHeight }: Props)
       columns={columns}
       renderCard={(card) => {
         const runStatus = shownRunStatus(card)
-        const progress = sessionProgressOf(card.tasks)
         return (
           <BoardCardContent
             title={card.title}
@@ -78,14 +76,7 @@ export function DevCardsBoard({ cards, onOpen, showProject, fillHeight }: Props)
             footerStart={
               <>
                 {devCardRef(card.number)}
-                {progress ? (
-                  <ProgressCircle
-                    value={progress.done}
-                    max={progress.total}
-                    label={progress.label}
-                    size="sm"
-                  />
-                ) : null}
+                <RunProgressRing tasks={card.tasks} />
               </>
             }
             footerEnd={runStatus && <RunStatusBadge status={runStatus} />}

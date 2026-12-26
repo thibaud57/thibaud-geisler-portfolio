@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest"
 import type { RunStatus } from "@/generated/agent-os"
 import type { DevRunStatus } from "@/generated/prisma/client"
 import { devCardIdSchema } from "@/lib/ids"
+import { runTask } from "@/testing/thread-steps"
 
-import type { RunTask } from "./run-progress"
 import {
   isSessionRestarted,
   sessionActionsOf,
@@ -16,8 +16,6 @@ import {
 
 const PR_URL = "https://github.com/acme/agent-veille/pull/191"
 const SPEC_URL = "https://github.com/acme/agent-veille/blob/develop/docs/superpowers/specs/a.md"
-
-const task = (state: RunTask["state"]): RunTask => ({ label: "Rédiger", state, durationMs: null })
 
 const card = (number: number, status: "BACKLOG" | "PRET" = "BACKLOG") => ({
   id: devCardIdSchema.parse(`card-${String(number)}`),
@@ -36,16 +34,21 @@ const pullRequest = (state: "OPEN" | "MERGED" | "CLOSED" = "OPEN") => ({
 describe("sessionSubtitleOf", () => {
   const session = { feature: "Alertes", project: { name: "Agent de veille" } }
 
-  it("names the type, the project and the feature", () => {
-    const subtitle = sessionSubtitleOf({ ...session, type: "DOCUMENT" })
+  it.each([
+    {
+      said: "names the type, the project and the feature",
+      type: "DOCUMENT",
+      expected: "Document · Agent de veille · Alertes",
+    },
+    {
+      said: "leaves out the feature of a breakdown, already its title",
+      type: "DECOUPAGE",
+      expected: "Découpage · Agent de veille",
+    },
+  ] as const)("$said", ({ type, expected }) => {
+    const subtitle = sessionSubtitleOf({ ...session, type })
 
-    expect(subtitle).toBe("Document · Agent de veille · Alertes")
-  })
-
-  it("leaves out the feature of a breakdown, already its title", () => {
-    const subtitle = sessionSubtitleOf({ ...session, type: "DECOUPAGE" })
-
-    expect(subtitle).toBe("Découpage · Agent de veille")
+    expect(subtitle).toBe(expected)
   })
 })
 
@@ -84,7 +87,9 @@ describe("sessionProgressCardOf", () => {
     ["failed", "1 sur 2 · en échec"],
     ["running", "1 sur 2 · en cours"],
   ] as const)("counts the tasks done and says the session is %s", (status, description) => {
-    const card = sessionProgressCardOf([task("done"), task("pending")], status, false)
+    const tasks = [runTask("Rédiger", "done"), runTask("Rédiger")]
+
+    const card = sessionProgressCardOf(tasks, status, false)
 
     expect(card).toEqual({ kind: "shown", description })
   })
@@ -167,36 +172,29 @@ describe("sessionResultLines", () => {
     expect(lines).toEqual([{ kind: "pull_request", label, url: PR_URL }])
   })
 
-  it("has nothing to review when a finished session wrote nothing", () => {
-    const lines = sessionResultLines({ ...finished, pullRequest: null, cards: [] })
+  it.each([
+    {
+      said: "has nothing to review when a finished session wrote nothing",
+      overrides: {},
+      expected: [{ kind: "nothing" }],
+    },
+    {
+      said: "waits for the pull request and the cards before the end",
+      overrides: { status: "RUNNING" },
+      expected: [
+        { kind: "pending", label: "Pull request" },
+        { kind: "pending", label: "Cartes" },
+      ],
+    },
+    {
+      said: "never speaks of cards for a document",
+      overrides: { type: "DOCUMENT", status: "FAILED" },
+      expected: [{ kind: "pending", label: "Pull request" }],
+    },
+  ] as const)("$said", ({ overrides, expected }) => {
+    const lines = sessionResultLines({ ...finished, pullRequest: null, cards: [], ...overrides })
 
-    expect(lines).toEqual([{ kind: "nothing" }])
-  })
-
-  it("waits for the pull request and the cards before the end", () => {
-    const lines = sessionResultLines({
-      ...finished,
-      status: "RUNNING",
-      pullRequest: null,
-      cards: [],
-    })
-
-    expect(lines).toEqual([
-      { kind: "pending", label: "Pull request" },
-      { kind: "pending", label: "Cartes" },
-    ])
-  })
-
-  it("never speaks of cards for a document", () => {
-    const lines = sessionResultLines({
-      type: "DOCUMENT",
-      status: "FAILED",
-      abandoned: false,
-      pullRequest: null,
-      cards: [],
-    })
-
-    expect(lines).toEqual([{ kind: "pending", label: "Pull request" }])
+    expect(lines).toEqual(expected)
   })
 
   it.each(["FAILED", "INTERRUPTED"] as const)(
@@ -214,14 +212,17 @@ describe("sessionResultLines", () => {
     },
   )
 
-  it("keeps what an abandoned session had already written", () => {
-    const lines = sessionResultLines({ ...finished, abandoned: true, cards: [card(21)] })
-
-    expect(lines.map(({ kind }) => kind)).toEqual(["pull_request", "card", "card_count"])
-  })
-
-  it("keeps what is already written while a retouch is at work", () => {
-    const lines = sessionResultLines({ ...finished, status: "RUNNING", cards: [card(21)] })
+  it.each([
+    {
+      said: "keeps what an abandoned session had already written",
+      overrides: { abandoned: true },
+    },
+    {
+      said: "keeps what is already written while a retouch is at work",
+      overrides: { status: "RUNNING" },
+    },
+  ] as const)("$said", ({ overrides }) => {
+    const lines = sessionResultLines({ ...finished, cards: [card(21)], ...overrides })
 
     expect(lines.map(({ kind }) => kind)).toEqual(["pull_request", "card", "card_count"])
   })
@@ -235,70 +236,90 @@ describe("sessionInputOf", () => {
     pending: "none" as const,
   }
 
-  it.each([{ kind: "answer" as const, question: "Quel canal ?" }, { kind: "restart" as const }])(
-    "asks for an answer or a precision on a $kind",
-    (mode) => {
-      const input = sessionInputOf(mode, session)
+  const ANSWER_OR_SPECIFY = "Répondre ou préciser…"
+  const PULL_REQUEST_CLOSED = "La pull request est close : lancez une nouvelle session."
 
-      expect(input).toEqual({ kind: "open", placeholder: "Répondre ou préciser…" })
+  it.each([
+    {
+      said: "asks for an answer or a precision on a question",
+      mode: { kind: "answer", question: "Quel canal ?" },
+      overrides: {},
+      placeholder: ANSWER_OR_SPECIFY,
     },
-  )
+    {
+      said: "asks for an answer or a precision on a restart",
+      mode: { kind: "restart" },
+      overrides: {},
+      placeholder: ANSWER_OR_SPECIFY,
+    },
+    {
+      said: "asks for a retouch on a finished session with an open pull request",
+      mode: { kind: "follow-up" },
+      overrides: { pullRequest: pullRequest() },
+      placeholder: "Demander une retouche…",
+    },
+    {
+      said: "still takes the answer a retouch waits for once its pull request is merged",
+      mode: { kind: "answer", question: "Quel canal ?" },
+      overrides: { pullRequest: pullRequest("MERGED"), pending: "question" },
+      placeholder: ANSWER_OR_SPECIFY,
+    },
+  ] as const)("$said", ({ mode, overrides, placeholder }) => {
+    const input = sessionInputOf(mode, { ...session, ...overrides })
 
-  it("asks for a retouch on a finished session with an open pull request", () => {
-    const input = sessionInputOf({ kind: "follow-up" }, { ...session, pullRequest: pullRequest() })
-
-    expect(input).toEqual({ kind: "open", placeholder: "Demander une retouche…" })
-  })
-
-  it("holds the sending while the session works", () => {
-    const input = sessionInputOf({ kind: "hold" }, session)
-
-    expect(input).toMatchObject({ kind: "open", hold: "La session travaille." })
+    expect(input).toEqual({ kind: "open", placeholder })
   })
 
   it.each([
-    ["questionnaire", "Répondez par le questionnaire."],
-    ["approval", "Autorisez ou refusez l'outil ci-dessus."],
-  ] as const)("holds the sending and points to the card of a %s", (pending, hold) => {
-    const input = sessionInputOf({ kind: "hold" }, { ...session, pending })
+    {
+      said: "holds the sending while the session works",
+      overrides: {},
+      hold: "La session travaille.",
+    },
+    {
+      said: "holds the sending and points to the card of a questionnaire",
+      overrides: { pending: "questionnaire" },
+      hold: "Répondez par le questionnaire.",
+    },
+    {
+      said: "holds the sending and points to the card of an approval",
+      overrides: { pending: "approval" },
+      hold: "Autorisez ou refusez l'outil ci-dessus.",
+    },
+    {
+      said: "still says the session works while a merged pull request gets a retouch",
+      overrides: { pullRequest: pullRequest("MERGED") },
+      hold: "La session travaille.",
+    },
+  ] as const)("$said", ({ overrides, hold }) => {
+    const input = sessionInputOf({ kind: "hold" }, { ...session, ...overrides })
 
     expect(input).toMatchObject({ kind: "open", hold })
   })
 
-  it.each(["MERGED", "CLOSED"] as const)("closes once the pull request is %s", (state) => {
-    const input = sessionInputOf(
-      { kind: "follow-up" },
-      { ...session, pullRequest: pullRequest(state) },
-    )
+  it.each([
+    {
+      said: "closes once the pull request is MERGED",
+      mode: { kind: "follow-up" },
+      overrides: { pullRequest: pullRequest("MERGED") },
+      reason: PULL_REQUEST_CLOSED,
+    },
+    {
+      said: "closes once the pull request is CLOSED",
+      mode: { kind: "follow-up" },
+      overrides: { pullRequest: pullRequest("CLOSED") },
+      reason: PULL_REQUEST_CLOSED,
+    },
+    {
+      said: "closes a stopped session that only retries",
+      mode: { kind: "restart" },
+      overrides: { relaunchOnly: true },
+      reason: "Relancez la session pour la reprendre.",
+    },
+  ] as const)("$said", ({ mode, overrides, reason }) => {
+    const input = sessionInputOf(mode, { ...session, ...overrides })
 
-    expect(input).toEqual({
-      kind: "closed",
-      reason: "La pull request est close : lancez une nouvelle session.",
-    })
-  })
-
-  it("still says the session works while a merged pull request gets a retouch", () => {
-    const input = sessionInputOf(
-      { kind: "hold" },
-      { ...session, pullRequest: pullRequest("MERGED") },
-    )
-
-    expect(input).toMatchObject({ kind: "open", hold: "La session travaille." })
-  })
-
-  it("still takes the answer a retouch waits for once its pull request is merged", () => {
-    const input = sessionInputOf(
-      { kind: "answer", question: "Quel canal ?" },
-      { ...session, pullRequest: pullRequest("MERGED"), pending: "question" },
-    )
-
-    expect(input).toEqual({ kind: "open", placeholder: "Répondre ou préciser…" })
-  })
-
-  it("closes a stopped session that only retries", () => {
-    const input = sessionInputOf({ kind: "restart" }, { ...session, relaunchOnly: true })
-
-    expect(input).toEqual({ kind: "closed", reason: "Relancez la session pour la reprendre." })
+    expect(input).toEqual({ kind: "closed", reason })
   })
 
   it("opens again once a session that only retried is back at work", () => {

@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { devCardIdSchema } from "@/lib/ids"
-import { closedPortUrl, FAKE_TOKEN, installFakeAgentOs } from "@/testing/agent-os"
+import { closedPortUrl, FAKE_TOKEN, fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
 import {
   ATTACHMENT_CONTENT as CONTENT,
   ATTACHMENT_ID,
   AUDIO_CONTENT as AUDIO,
+  refusalReply,
   repoSpecOut,
   RUN_ID,
   runOut,
@@ -152,10 +153,7 @@ describe("getRun", () => {
   })
 
   it("reports unreachable once the service stops answering after a refusal", async () => {
-    fake.reply("GET", `/runs/${RUN_ID}`, {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
+    fake.reply("GET", `/runs/${RUN_ID}`, refusalReply(404, "run_not_found"))
     fake.reply("GET", `/runs/${RUN_ID}`, { drop: true })
 
     const refused = await getRun(RUN_ID)
@@ -251,20 +249,15 @@ describe("failures that are not the network", () => {
     vi.restoreAllMocks()
   })
 
-  it("lets an error other than a network failure propagate", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new RangeError("programmer error"))
+  it.each([
+    ["an error other than a network failure", new RangeError("programmer error")],
+    ["a TypeError that is not an undici network failure", new TypeError("bad")],
+  ])("lets %s propagate", async (_label, failure) => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(failure)
 
     const result = getRun(RUN_ID)
 
-    await expect(result).rejects.toThrow("programmer error")
-  })
-
-  it("lets a TypeError that is not an undici network failure propagate", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("bad"))
-
-    const result = getRun(RUN_ID)
-
-    await expect(result).rejects.toThrow("bad")
+    await expect(result).rejects.toThrow(failure.message)
   })
 })
 
@@ -279,7 +272,7 @@ describe("listRuns", () => {
   })
 
   it("sends no query string without a page cursor", async () => {
-    fake.reply("GET", "/runs", { status: 200, body: { items: [], next_before: null } })
+    fakeRunRoutes(fake).replyPage()
 
     await listRuns({})
 
@@ -468,10 +461,7 @@ describe("uploadAttachment", () => {
   })
 
   it("reads a too large refusal as its reason", async () => {
-    fake.reply("POST", "/attachments", {
-      status: 413,
-      body: { code: "attachment_too_large", request_id: null },
-    })
+    fake.reply("POST", "/attachments", refusalReply(413, "attachment_too_large"))
 
     const result = await uploadAttachment(bodyOf(CONTENT), {
       name: "fiche-acme.pdf",
@@ -508,10 +498,7 @@ describe("openRunAttachment", () => {
   })
 
   it("reads an unknown attachment as its reason", async () => {
-    fake.reply("GET", path, {
-      status: 404,
-      body: { code: "attachment_not_found", request_id: null },
-    })
+    fake.reply("GET", path, refusalReply(404, "attachment_not_found"))
 
     const result = await openRunAttachment(RUN_ID, ATTACHMENT_ID, new AbortController().signal)
 
@@ -557,20 +544,25 @@ describe("transcribeAudio", () => {
 })
 
 describe("getHealth", () => {
-  it("reports the service up", async () => {
-    fake.reply("GET", "/health", { status: 200, body: { status: "ok" } })
+  it.each([
+    {
+      health: "up",
+      status: 200,
+      body: { status: "ok" },
+      value: { up: true, stopped: [] },
+    },
+    {
+      health: "down on a 503 instead of an error",
+      status: 503,
+      body: { status: "down", stopped: ["telegram"] },
+      value: { up: false, stopped: ["telegram"] },
+    },
+  ])("reports the service $health", async ({ status, body, value }) => {
+    fake.reply("GET", "/health", { status, body })
 
     const result = await getHealth()
 
-    expect(result).toEqual({ ok: true, value: { up: true, stopped: [] } })
-  })
-
-  it("reports a service down on a 503 instead of an error", async () => {
-    fake.reply("GET", "/health", { status: 503, body: { status: "down", stopped: ["telegram"] } })
-
-    const result = await getHealth()
-
-    expect(result).toEqual({ ok: true, value: { up: false, stopped: ["telegram"] } })
+    expect(result).toEqual({ ok: true, value })
   })
 })
 
@@ -587,10 +579,7 @@ describe("listFeatures", () => {
   })
 
   it("reads a repository without brainstorm as its reason", async () => {
-    fake.reply("GET", path, {
-      status: 404,
-      body: { code: "brainstorm_not_found", request_id: null },
-    })
+    fake.reply("GET", path, refusalReply(404, "brainstorm_not_found"))
 
     const result = await listFeatures("acme/agent-veille")
 
@@ -617,7 +606,7 @@ describe("listRepoSpecs", () => {
   })
 
   it("reads a repository agent-os does not pilot as its reason", async () => {
-    fake.reply("GET", path, { status: 409, body: { code: "repo_not_piloted", request_id: null } })
+    fake.reply("GET", path, refusalReply(409, "repo_not_piloted"))
 
     const result = await listRepoSpecs("acme/agent-veille")
 

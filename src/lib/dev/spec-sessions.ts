@@ -14,7 +14,7 @@ import { devSlugOf } from "@/lib/dev/slug"
 import type { IconComponent } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
 import { FOLLOW_UP_MAX_LENGTH } from "@/lib/schemas/agent-job"
-import { codePointLength, countOf } from "@/lib/text"
+import { codePointLength } from "@/lib/text"
 import { HTTP_SCHEME } from "@/lib/url"
 
 export const SPEC_SESSIONS_PAGE = {
@@ -29,7 +29,6 @@ export const NEW_SPEC_SESSION_DIALOG = {
 
 export const SPEC_SESSION_FIELD_LABELS = {
   session: "Session",
-  project: "Projet",
   feature: "Feature",
   newFeature: "Nom de la feature",
   document: "Document",
@@ -74,19 +73,8 @@ export const pullRequestsToReview = (sessions: readonly ReviewedSession[]): numb
     sessions.flatMap(({ pullRequest }) => (pullRequest?.state === "OPEN" ? [pullRequest.url] : [])),
   ).size
 
-/** Méta d'un groupe de la liste des sessions : « 3 sessions · 2 PR à relire ». */
-export function sessionGroupMeta(sessions: readonly ReviewedSession[]): string {
-  const toReview = pullRequestsToReview(sessions)
-
-  return joinParts(
-    countOf(sessions.length, "session"),
-    toReview > 0 ? `${toReview} PR à relire` : null,
-  )
-}
-
 export const DEV_DOCUMENTS: readonly DevDocument[] = Object.values(DevDocument)
 
-/** Le fichier qu'une session de document écrit. */
 export const DEV_DOCUMENT_LABELS: Readonly<Record<DevDocument, string>> = {
   BRAINSTORM: "BRAINSTORM.md",
   ARCHITECTURE: "ARCHITECTURE.md",
@@ -127,7 +115,6 @@ export interface SessionTarget extends Omit<TitledSession, "title"> {
   readonly projectId: string
 }
 
-/** Le projet d'une session et ce qu'elle y écrit : son document, le slug d'une spec rapide, sinon la feature. */
 export const sessionTargetKeyOf = ({
   projectId,
   type,
@@ -242,14 +229,13 @@ export const SESSION_CLOSED_INPUT_TEXTS = {
   relaunchOnly: "Relancez la session pour la reprendre.",
 } as const
 
-/** Ce que l'abandon fait à la session, selon que son dernier tour est son lancement ou une retouche. */
 export const SESSION_ABANDON_DESCRIPTIONS = {
-  launch: "Le worktree de la session est libéré, elle reste en liste sans action.",
+  launch: "La session reste en liste, sans action possible.",
   retouch: "La session revient à son état terminé.",
 } as const
 
 export const SESSION_STOP_TEXTS = {
   description:
-    "La session s'interrompt tout de suite. Elle se relance, reçoit un message ou s'abandonne ensuite.",
+    "La session s'interrompt tout de suite, à relancer, reprendre par un message ou abandonner ensuite.",
   requestedToast: DEV_RUN_STOP_REQUESTED_TOAST,
 } as const

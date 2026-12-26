@@ -39,12 +39,11 @@ interface Props {
   /** Prend la place de la durée. */
   description?: ReactNode
   durationMs: number | null
-  /** Page que la ligne ouvre. */
   href?: Route | null
   className?: string
 }
 
-/** Ligne d'une trace : glyphe, titre, description ou durée. Commune aux étapes d'un fil, aux tâches et aux sous-agents. */
+/** Ligne d'une trace, commune aux étapes d'un fil, aux tâches et aux sous-agents. */
 export function TraceEntry({
   icon: Icon,
   tone,

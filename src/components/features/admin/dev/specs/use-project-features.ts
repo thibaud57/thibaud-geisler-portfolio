@@ -13,7 +13,7 @@ export interface ProjectChoice {
   readonly id: DevProjectId | null
 }
 
-export type ProjectFeaturesRead = DevProjectFeaturesResponse | { readonly ok: null }
+type ProjectFeaturesRead = DevProjectFeaturesResponse | { readonly ok: null }
 
 const READING = { ok: null } as const satisfies ProjectFeaturesRead
 const UNAVAILABLE = { ok: false, reason: "unavailable" } as const satisfies ProjectFeaturesRead
@@ -33,7 +33,6 @@ async function readFeatures(
   }
 }
 
-/** Les features du dépôt du projet choisi, relues à chaque choix. */
 export function useProjectFeatures(choice: ProjectChoice): ProjectFeaturesRead {
   const [answer, setAnswer] = useState<{
     readonly choice: ProjectChoice

@@ -7,7 +7,7 @@ import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 
 import { RunStatusBadge } from "./RunStatusBadge"
 
-/** Actions de l'en-tête du fil d'un run : son état et, tant qu'il est actif, le bouton qui l'arrête. */
+/** Actions de l'en-tête du fil d'un run : son état, avec le bouton d'arrêt tant qu'il est actif. */
 export function RunThreadHeader({
   status,
   onStop,

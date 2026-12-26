@@ -9,6 +9,7 @@ import {
   seedDevPullRequest,
   seedDevSpecSession,
   seedDevSpecTurn,
+  storedDevCard,
 } from "@/testing/prisma"
 
 import { findDevSpecSession, findDevSpecSessions } from "./dev-spec-sessions"
@@ -22,14 +23,14 @@ beforeEach(async () => {
 })
 
 describe("findDevSpecSessions", () => {
-  it("counts the sessions to answer and those at work, a settled one being interrupted", async () => {
+  it("counts the sessions to answer and those at work, not a settled one", async () => {
     const projectId = await seedDevProject()
     const at = (day: number) => new Date(Date.UTC(2027, 0, day))
     await seedDevSpecSession({ projectId, status: "WAITING", runCreatedAt: at(1) })
     await seedDevSpecSession({ projectId, status: "QUEUED", runCreatedAt: at(2) })
     await seedDevSpecSession({
       projectId,
-      status: "RUNNING",
+      status: "INTERRUPTED",
       abandonedAt: at(5),
       runCreatedAt: at(3),
     })
@@ -149,8 +150,7 @@ describe("findDevSpecSession", () => {
       subproject: "alertes/01-schema",
     })
     await seedDevCard({ projectId, subproject: "alertes/03-resume" })
-    const numberOf = async (cardId: string) =>
-      (await prisma.devCard.findUniqueOrThrow({ where: { id: cardId } })).number
+    const numberOf = async (cardId: string) => (await storedDevCard(cardId)).number
 
     const session = await findDevSpecSession(id)
 
@@ -201,16 +201,16 @@ describe("findDevSpecSession", () => {
     expect(session?.cards.map(({ specHref }) => specHref)).toEqual([SCHEMA_ON_DEVELOP])
   })
 
-  it("shows a session settled before its end as abandoned and interrupted", async () => {
+  it("shows a settled session as abandoned", async () => {
     const id = await seedDevSpecSession({
       projectId: await seedProject(),
-      status: "RUNNING",
+      status: "INTERRUPTED",
       abandonedAt: new Date("2027-01-05T09:00:00Z"),
     })
 
     const session = await findDevSpecSession(id)
 
-    expect(session).toMatchObject({ abandoned: true, status: "INTERRUPTED" })
+    expect(session?.abandoned).toBe(true)
   })
 
   it("says a session is at a retouch once an earlier turn holds", async () => {

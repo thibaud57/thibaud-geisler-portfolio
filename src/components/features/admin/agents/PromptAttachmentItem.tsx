@@ -46,7 +46,6 @@ export function AttachmentRow({
   )
 }
 
-/** Ce que la ligne d'une adresse montre : son glyphe, elle-même sans son protocole et son domaine. */
 export const addressRowOf = (url: string) => ({
   media: <LinkIcon />,
   title: url.replace(HTTP_SCHEME, ""),

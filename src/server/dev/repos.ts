@@ -1,6 +1,7 @@
 import "server-only"
 
 import type { Prisma } from "@/generated/prisma/client"
+import { devProjectIdSchema, type DevProjectId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { listRepos } from "@/server/agent-os/client"
 import { fail, ok, type DomainResult } from "@/server/result"
@@ -14,7 +15,7 @@ export const sameRepo = (repo: string) =>
 /** Les lectures d'un dépôt suivi, chacune avec son projet, le nom comparé sans la casse. Les autres sont écartées. */
 export async function withTrackedProjects<T extends { readonly repo: string }>(
   reads: readonly T[],
-): Promise<(T & { readonly projectId: string })[]> {
+): Promise<(T & { readonly projectId: DevProjectId })[]> {
   if (reads.length === 0) return []
   const projects = await prisma.devProject.findMany({
     where: { OR: reads.map(({ repo }) => ({ repo: sameRepo(repo) })) },
@@ -23,7 +24,9 @@ export async function withTrackedProjects<T extends { readonly repo: string }>(
   const projectIds = new Map(projects.map(({ id, repo }) => [repo?.toLowerCase(), id]))
   return reads.flatMap((read) => {
     const projectId = projectIds.get(read.repo.toLowerCase())
-    return projectId === undefined ? [] : [{ ...read, projectId }]
+    return projectId === undefined
+      ? []
+      : [{ ...read, projectId: devProjectIdSchema.parse(projectId) }]
   })
 }
 

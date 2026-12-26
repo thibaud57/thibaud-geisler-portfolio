@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 
-import { msToNextStep, type RunTimes } from "@/lib/dev/run-progress"
+import { msToNextStep, type RunTimes } from "@/lib/agent-jobs/run-progress"
 
 /** Heure du navigateur, relue quand la durée affichée d'un run qui avance change. */
 export function useRunClock({ startedAt, endedAt }: RunTimes): number {

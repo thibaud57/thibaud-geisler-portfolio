@@ -6,8 +6,8 @@
 // `AGENT_OS_URL=<adresse> just verify audits-dev`. Projet semé en SQL, tout porte le préfixe du passage.
 
 import {
-  BASE, cleanupStage, closeAdmin, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, play, purgeDevProject,
-  requireFakeAgentOs, runPrefix, sampleErrors, scriptFake, seedDevProject, sendRunEvents, shown, sql,
+  BASE, checkedSignOut, cleanupStage, consoleStep, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, play,
+  purgeDevProject, requireFakeAgentOs, runPrefix, scriptFake, seedDevProject, sendRunEvents, shown, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -69,7 +69,6 @@ async function openLaunchForm() {
 
 const launch = (form) => form.getByRole("button", { name: "Lancer", exact: true }).click()
 
-// L'audit que la page vient d'ouvrir, une fois son adresse atteinte
 async function openedAudit(previousUrl = "") {
   await page.waitForURL((url) => /\/admin\/dev\/audits\/(?!constats$)[^/]+$/.test(url.pathname) && url.href !== previousUrl)
   const id = new URL(page.url()).pathname.split("/").at(-1)
@@ -207,7 +206,7 @@ await play(
       const refused = await appears(form.getByText("Choisissez un projet", { exact: true }))
       report.check(emptied && refused && auditCount() === "1", "choisi sous « Dépôt », il quitte le champ sous « Site », un lancement sans projet se refuse dessous", `${auditCount()} audit`)
       await field.click()
-      await page.getByPlaceholder("Rechercher un projet").waitFor()
+      await page.getByPlaceholder("Chercher un projet").waitFor()
       const offered = await page.getByRole("option", { name: project }).count()
       await page.keyboard.press("Escape")
       // La modale reste hors du rôle « dialog » le temps que la liste se ferme : l'aide s'attend
@@ -281,9 +280,7 @@ await play(
       const notes = cardOf(unlabeled, "notes")
       report.check(notes === `${unlabeled.detail}\n\n${unlabeled.page}\n${unlabeled.path}`, "les notes de la carte donnent la page avant le fichier", JSON.stringify(notes))
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -299,9 +296,6 @@ await play(
       const ignored = ids ? one(`select count(*) from dev_tracking."DevIgnoredRun" where "runId" in (${ids})`) : "0"
       report.check(left === "0 0" && auditCount() === "0" && ignored === "0", "nettoyage : ni carte, ni projet, ni audit, ni run écarté restant", `${left} ${ignored}`)
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

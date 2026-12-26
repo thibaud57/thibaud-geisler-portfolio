@@ -6,10 +6,10 @@ import { useActionState, useId, useRef, useState } from "react"
 
 import { useActiveRuns } from "@/components/features/admin/agents/ActiveRunsProvider"
 import { toastAuditLaunched } from "@/components/features/admin/dev/audits/audit-launched-toast"
+import { DevProjectCombobox } from "@/components/features/admin/dev/DevProjectCombobox"
 import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { SelectField } from "@/components/features/admin/form/SelectField"
-import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { devAuditPagePath } from "@/lib/admin/routes"
@@ -23,7 +23,6 @@ import {
   LAUNCH_AUDIT_LABEL,
   type DevAuditKind,
 } from "@/lib/dev/audits"
-import { DEV_CARD_FIELD_LABELS } from "@/lib/dev/dev-cards"
 import { DEV_NO_REPO_PROJECT_MESSAGE } from "@/lib/dev/run-refusals"
 import { INITIAL_FORM_STATE } from "@/lib/form-state"
 import { launchAuditAction } from "@/server/actions/dev-audits"
@@ -124,10 +123,8 @@ function LaunchAuditForm({
         }}
         errors={undefined}
       />
-      <SingleSelectCombobox
+      <DevProjectCombobox
         id={`${id}-projectId`}
-        name="projectId"
-        label={DEV_CARD_FIELD_LABELS.projectId}
         options={options}
         value={projectId}
         onChange={(next) => {
@@ -135,10 +132,6 @@ function LaunchAuditForm({
           setDismissed(state)
         }}
         errors={dismissed === state ? undefined : state.errors.projectId}
-        modal
-        placeholder="Choisir un projet"
-        searchPlaceholder="Rechercher un projet"
-        emptyMessage="Aucun projet ne correspond."
         help={kind === "SITE" ? SITE_AUDIT_HELP : noProjectHelp}
       />
     </FormDialogForm>

@@ -8,7 +8,7 @@ const HOUR_MS = 3_600_000
 
 export function seedDates(now: Date) {
   const today = zonedToday(now)
-  // Jours d'une colonne `@db.Date` (minuit UTC), comptés en jours depuis aujourd'hui
+  // Minuit UTC, pour les colonnes `@db.Date`
   const day = (offset: number) => new Date(today.getTime() + offset * DAY_MS)
   // `month` compte en mois depuis le mois en cours, un `dayOfMonth` hors du mois déborde sur ses voisins
   const monthDay = (month: number, dayOfMonth: number) =>

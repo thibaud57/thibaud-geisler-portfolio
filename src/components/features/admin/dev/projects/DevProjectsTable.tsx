@@ -11,6 +11,7 @@ import {
   useRepoProgress,
   type RepoProgressReads,
 } from "@/components/features/admin/dev/projects/use-repo-progress"
+import { enumBadge } from "@/components/features/admin/display/badges"
 import { EnumBadge } from "@/components/features/admin/display/EnumBadge"
 import { FactValueSkeleton } from "@/components/features/admin/display/FactCard"
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
@@ -116,12 +117,7 @@ const COLUMNS: readonly Column<ProjectLine>[] = [
     key: "status",
     header: LABELS.status,
     width: WIDTHS.status,
-    cell: ({ status }) => (
-      <EnumBadge
-        label={DEV_PROJECT_STATUS_LABELS[status]}
-        icon={DEV_PROJECT_STATUS_ICONS[status]}
-      />
-    ),
+    cell: ({ status }) => enumBadge(status, DEV_PROJECT_STATUS_LABELS, DEV_PROJECT_STATUS_ICONS),
   },
   {
     key: "features",

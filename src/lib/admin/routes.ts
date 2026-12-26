@@ -92,7 +92,6 @@ export const devAuditPagePath = (id: DevAuditId): Route => `${ADMIN_DEV_AUDITS_P
 export const devSpecSessionPath = (id: DevSpecSessionId): Route =>
   `${ADMIN_DEV_SPECS_PATH}/${id}` as Route
 
-/** Le paramètre qui ouvre une liste de Dev sur un projet. */
 export const PROJECT_FILTER_PARAM = "projet"
 
 const projectListPath = (path: string, projectId: DevProjectId): Route =>

@@ -7,7 +7,6 @@ import {
   auditDeleteDescription,
   auditEmptyStateOf,
   auditFindingsSummary,
-  auditGroupMeta,
   auditProgressText,
   auditResultOf,
   findingGroupMeta,
@@ -169,30 +168,35 @@ describe("cardNotesOf", () => {
   const detail = "Un flux qui ne répond pas bloque la collecte."
 
   it.each([
-    { path: "src/feed.ts", line: 42, location: "src/feed.ts:42" },
-    { path: "src/feed.ts", line: null, location: "src/feed.ts" },
-  ])("writes the detail then $location in the notes", ({ path, line, location }) => {
-    const notes = cardNotesOf({ detail, page: null, path, line })
+    {
+      written: "the detail then the file and its line",
+      place: { page: null, path: "src/feed.ts", line: 42 },
+      expected: `${detail}\n\nsrc/feed.ts:42`,
+    },
+    {
+      written: "the detail then the file without a line",
+      place: { page: null, path: "src/feed.ts", line: null },
+      expected: `${detail}\n\nsrc/feed.ts`,
+    },
+    {
+      written: "the detail alone without page nor file",
+      place: { page: null, path: null, line: null },
+      expected: detail,
+    },
+    {
+      written: "the page before the file",
+      place: { page: "/fr/services", path: "src/feed.ts", line: 42 },
+      expected: `${detail}\n\n/fr/services\nsrc/feed.ts:42`,
+    },
+    {
+      written: "the page alone when no file was found",
+      place: { page: "/fr/services", path: null, line: null },
+      expected: `${detail}\n\n/fr/services`,
+    },
+  ])("writes $written in the notes", ({ place, expected }) => {
+    const notes = cardNotesOf({ detail, ...place })
 
-    expect(notes).toBe(`${detail}\n\n${location}`)
-  })
-
-  it("leaves the path out when there is none", () => {
-    const notes = cardNotesOf({ detail, page: null, path: null, line: null })
-
-    expect(notes).toBe(detail)
-  })
-
-  it("writes the page before the file in the notes of a card", () => {
-    const notes = cardNotesOf({ detail, page: "/fr/services", path: "src/feed.ts", line: 42 })
-
-    expect(notes).toBe(`${detail}\n\n/fr/services\nsrc/feed.ts:42`)
-  })
-
-  it("writes the page alone when no file was found", () => {
-    const notes = cardNotesOf({ detail, page: "/fr/services", path: null, line: null })
-
-    expect(notes).toBe(`${detail}\n\n/fr/services`)
+    expect(notes).toBe(expected)
   })
 })
 
@@ -209,31 +213,22 @@ describe("isOpenFinding", () => {
   })
 })
 
-describe("auditGroupMeta", () => {
-  it.each([
-    { openCounts: [3, 2], expected: "2 audits · 5 constats ouverts" },
-    { openCounts: [1], expected: "1 audit · 1 constat ouvert" },
-    { openCounts: [0, 0], expected: "2 audits" },
-  ])("reads $expected", ({ openCounts, expected }) => {
-    const meta = auditGroupMeta(openCounts.map((openCount) => ({ openCount })))
-
-    expect(meta).toBe(expected)
-  })
-})
-
 describe("findingGroupMeta", () => {
-  it("counts the findings then the open ones, a carded one included", () => {
-    const shown = ["OUVERT", "CARTE_CREEE", "CORRIGE", "ACCEPTE"] as const
-
+  it.each([
+    {
+      said: "counts the findings then the open ones, a carded one included",
+      shown: ["OUVERT", "CARTE_CREEE", "CORRIGE", "ACCEPTE"],
+      expected: "4 constats · 2 ouverts",
+    },
+    {
+      said: "drops the open count when nothing is left open",
+      shown: ["ACCEPTE"],
+      expected: "1 constat",
+    },
+  ] as const)("$said", ({ shown, expected }) => {
     const meta = findingGroupMeta(shown.map((shownState) => ({ shownState })))
 
-    expect(meta).toBe("4 constats · 2 ouverts")
-  })
-
-  it("drops the open count when nothing is left open", () => {
-    const meta = findingGroupMeta([{ shownState: "ACCEPTE" }])
-
-    expect(meta).toBe("1 constat")
+    expect(meta).toBe(expected)
   })
 })
 
@@ -264,20 +259,23 @@ describe("auditFindingsSummary", () => {
 describe("auditDateLabel", () => {
   const runCreatedAt = new Date("2027-01-04T09:00:00Z")
 
-  it("gives the date, the time and the duration of a finished audit", () => {
-    const label = auditDateLabel({
-      runCreatedAt,
+  it.each([
+    {
+      said: "gives the date, the time and the duration of a finished audit",
       startedAt: new Date("2027-01-04T09:01:00Z"),
       finishedAt: new Date("2027-01-04T09:07:40Z"),
-    })
+      expected: "04/01/2027 · 10:00 · 6 min",
+    },
+    {
+      said: "has no duration while the audit runs",
+      startedAt: runCreatedAt,
+      finishedAt: null,
+      expected: "04/01/2027 · 10:00",
+    },
+  ])("$said", ({ startedAt, finishedAt, expected }) => {
+    const label = auditDateLabel({ runCreatedAt, startedAt, finishedAt })
 
-    expect(label).toBe("04/01/2027 · 10:00 · 6 min")
-  })
-
-  it("has no duration while the audit runs", () => {
-    const label = auditDateLabel({ runCreatedAt, startedAt: runCreatedAt, finishedAt: null })
-
-    expect(label).toBe("04/01/2027 · 10:00")
+    expect(label).toBe(expected)
   })
 })
 
@@ -385,19 +383,14 @@ describe("auditProgressText", () => {
   const finishedAt = new Date("2027-01-04T09:06:00Z")
 
   it.each([
-    { status: "QUEUED", expected: "Démarre dès qu'une place se libère." },
-    { status: "RUNNING", expected: "Audit en cours." },
-    { status: "DONE", expected: "Audit terminé en 6 min." },
-    { status: "FAILED", expected: "Audit en échec." },
-    { status: "INTERRUPTED", expected: "Audit interrompu." },
-  ] as const)("describes the progress of a $status audit", ({ status, expected }) => {
-    expect(auditProgressText({ status, startedAt, finishedAt })).toBe(expected)
-  })
-
-  it("leaves the duration out of a finished audit with no known start", () => {
-    expect(auditProgressText({ status: "DONE", startedAt: null, finishedAt })).toBe(
-      "Audit terminé.",
-    )
+    { status: "QUEUED", start: startedAt, expected: "Démarre dès qu'une place se libère." },
+    { status: "RUNNING", start: startedAt, expected: "Audit en cours." },
+    { status: "DONE", start: startedAt, expected: "Audit terminé en 6 min." },
+    { status: "DONE", start: null, expected: "Audit terminé." },
+    { status: "FAILED", start: startedAt, expected: "Audit en échec." },
+    { status: "INTERRUPTED", start: startedAt, expected: "Audit interrompu." },
+  ] as const)("describes a $status audit as $expected", ({ status, start, expected }) => {
+    expect(auditProgressText({ status, startedAt: start, finishedAt })).toBe(expected)
   })
 })
 
@@ -407,27 +400,27 @@ describe("auditResultOf", () => {
     card,
   })
 
-  it("counts the findings by severity, the most severe first, then their cards", () => {
-    const result = auditResultOf([
-      withSeverity("MOYENNE", {}),
-      withSeverity("CRITIQUE"),
-      withSeverity("MOYENNE", {}),
-    ])
-
-    expect(result).toEqual({
-      findings: "3 constats : 1 critique, 2 moyennes",
-      cards: "2 cartes créées",
-    })
-  })
-
-  it("keeps the singular of a lone finding and of its card", () => {
-    expect(auditResultOf([withSeverity("BASSE", {})])).toEqual({
-      findings: "1 constat : 1 basse",
-      cards: "1 carte créée",
-    })
-  })
-
-  it("has nothing to count without finding or card", () => {
-    expect(auditResultOf([])).toEqual({ findings: null, cards: null })
+  it.each([
+    {
+      said: "counts the findings by severity, the most severe first, then their cards",
+      findings: [
+        withSeverity("MOYENNE", {}),
+        withSeverity("CRITIQUE"),
+        withSeverity("MOYENNE", {}),
+      ],
+      expected: { findings: "3 constats : 1 critique, 2 moyennes", cards: "2 cartes créées" },
+    },
+    {
+      said: "keeps the singular of a lone finding and of its card",
+      findings: [withSeverity("BASSE", {})],
+      expected: { findings: "1 constat : 1 basse", cards: "1 carte créée" },
+    },
+    {
+      said: "has nothing to count without finding or card",
+      findings: [],
+      expected: { findings: null, cards: null },
+    },
+  ])("$said", ({ findings, expected }) => {
+    expect(auditResultOf(findings)).toEqual(expected)
   })
 })

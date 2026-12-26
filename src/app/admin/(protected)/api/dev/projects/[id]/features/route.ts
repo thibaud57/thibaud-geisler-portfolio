@@ -9,10 +9,7 @@ const reply = (body: DevProjectFeaturesResponse, status = 200): Response =>
 
 const notFound = (): Response => new Response(null, { status: 404 })
 
-/**
- * Features du dépôt d'un projet, lues par le formulaire d'une session. Une route et non une Server Action : la
- * lecture se répète à chaque changement de projet.
- */
+/** Une route et non une Server Action : la lecture se répète à chaque changement de projet. */
 export async function GET(
   _request: Request,
   context: RouteContext<"/admin/api/dev/projects/[id]/features">,

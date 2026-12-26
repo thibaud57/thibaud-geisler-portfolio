@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { recordJobRun } from "@/server/crm/job-runs"
-import { installFakeAgentOs } from "@/testing/agent-os"
+import { fakeRunRoutes, installFakeAgentOs } from "@/testing/agent-os"
 import { RUN_1, RUN_2, RUN_3, runOut, sessionRun } from "@/testing/agent-os-fixtures"
 import {
   resetDatabase,
@@ -26,10 +26,11 @@ vi.mock("@/env", () => ({ env: config }))
 vi.mock("@/lib/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 
 const fake = installFakeAgentOs(config)
+const { replyPage, replyRun } = fakeRunRoutes(fake)
 
 beforeEach(async () => {
   await resetDatabase(["DevProject", "Company", "CrmJobRun"])
-  fake.reply("GET", "/runs", { status: 200, body: { items: [], next_before: null } })
+  replyPage()
 })
 
 describe("findActiveRuns, on audits", () => {
@@ -59,7 +60,7 @@ describe("findActiveRuns, on spec sessions", () => {
     const failed = await seedDevSpecSession({ projectId, runId: RUN_1, status: "FAILED" })
     await seedDevSpecSession({ projectId, runId: RUN_2, status: "DONE", feature: "Collecte" })
     await seedDevSpecSession({ projectId, runId: RUN_3, abandonedAt: new Date(), feature: "Envoi" })
-    fake.reply("GET", `/runs/${RUN_1}`, { status: 200, body: sessionRun({ status: "failed" }) })
+    replyRun(sessionRun({ status: "failed" }))
 
     const runs = await findActiveRuns(new Date())
 
@@ -105,7 +106,7 @@ describe("findActiveRuns, on a replaced spec session", () => {
       runCreatedAt: new Date("2027-01-05T09:00:00Z"),
       ...newer,
     })
-    fake.reply("GET", `/runs/${RUN_1}`, { status: 200, body: sessionRun({ status: "failed" }) })
+    replyRun(sessionRun({ status: "failed" }))
 
     const runs = await findActiveRuns(new Date())
 
@@ -122,22 +123,16 @@ describe("findActiveRuns, on findings that cannot be read", () => {
     await seedDevAudit({ projectId, runId: RUN_3 })
     await recordJobRun({ runId: RUN_1, job: "ENRICH_COMPANY", target: await seedCompanyTarget() })
     fake.reset()
-    fake.reply("GET", `/runs/${RUN_1}`, { status: 200, body: runOut({ id: RUN_1 }) })
-    fake.reply("GET", "/runs", {
-      status: 200,
-      body: {
-        items: [
-          runOut({
-            id: RUN_2,
-            worker: "dev",
-            card_id: cardId,
-            request: { type: "implementation", repo, feature_slug: "alertes", subproject: "01" },
-          }),
-          runOut({ id: RUN_3, worker: "dev", status: "done", request: { type: "audit", repo } }),
-        ],
-        next_before: null,
-      },
-    })
+    replyRun(runOut({ id: RUN_1 }))
+    replyPage(
+      runOut({
+        id: RUN_2,
+        worker: "dev",
+        card_id: cardId,
+        request: { type: "implementation", repo, feature_slug: "alertes", subproject: "01" },
+      }),
+      runOut({ id: RUN_3, worker: "dev", status: "done", request: { type: "audit", repo } }),
+    )
     fake.reply("GET", `/runs/${RUN_3}/findings`, { drop: true })
 
     const runs = await findActiveRuns(new Date())

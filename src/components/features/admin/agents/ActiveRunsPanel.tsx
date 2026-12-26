@@ -35,6 +35,8 @@ import { AUDIT_RUN_LABEL, auditNameOf } from "@/lib/dev/audits"
 import { DEV_RUN_TYPE_LABELS } from "@/lib/dev/card-runs"
 import { devCardRef } from "@/lib/dev/dev-cards"
 import { SPEC_SESSION_TYPE_LABELS } from "@/lib/dev/spec-sessions"
+import { LABEL_CLASS } from "@/lib/typography"
+import { cn } from "@/lib/utils"
 import {
   launchCompanyJob,
   launchLeadJob,
@@ -148,7 +150,6 @@ export function ActiveRunsPanel({
   const retrySession = useRetrySpecSession()
   const { active, failed } = panelRuns(runs)
 
-  // Une session a sa page, les autres runs leur fil dans la fenêtre
   const openRun = (run: ActiveRun) => {
     onClose()
     if (run.kind === "job") openJobThread(run, run)
@@ -205,7 +206,7 @@ function RunSection({
   if (runs.length === 0) return null
   return (
     <section className="flex flex-col gap-0.5">
-      <h3 className="px-2 pt-1 text-xs font-medium text-muted-foreground">
+      <h3 className={cn(LABEL_CLASS, "px-2 pt-1 text-xs")}>
         {title} · {runs.length}
       </h3>
       <ul className="flex flex-col">

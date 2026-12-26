@@ -5,7 +5,7 @@ import { assertNever } from "@/lib/assert-never"
 import type { MissionDailyJob } from "@/lib/agent-jobs/jobs"
 import { auditTargetKeyOf, type DevAuditKind } from "@/lib/dev/audits"
 import type { PullRequestSummary } from "@/lib/dev/pull-requests"
-import type { RunProgress } from "@/lib/dev/run-progress"
+import type { RunProgress } from "@/lib/agent-jobs/run-progress"
 import { sessionTargetKeyOf, type SessionTarget } from "@/lib/dev/spec-sessions"
 import type { DevAuditId, DevCardId, DevProjectId, DevSpecSessionId } from "@/lib/ids"
 
@@ -60,7 +60,7 @@ export interface ActiveSessionRun extends ActiveDevRunFields {
 
 export type ActiveDevRun = ActiveCardRun | ActiveAuditRun | ActiveSessionRun
 
-/** Une ligne du panneau des runs : le job d'une fiche, le run d'une carte, un audit ou une session de specs. */
+/** Une ligne du panneau des runs. */
 export type ActiveRun = ({ kind: "job" } & ActiveJobRun) | ActiveDevRun
 
 function panelRank(status: RunStatus): number {
@@ -141,8 +141,8 @@ function latestPerKey<T extends { createdAt: Date }>(
   return [...latest.values()]
 }
 
-// Un run plus récent du même job sur la même fiche remplace le précédent : un échec relancé disparaît, et le
-// verrou de lancement garantit qu'un run actif est toujours le dernier de sa fiche.
+// Un run plus récent du même job sur la même fiche remplace le précédent : un échec relancé disparaît. Le verrou
+// de lancement garantit qu'un run actif est toujours le dernier de sa fiche.
 export function latestPerJobTarget<
   T extends { job: CrmJob; target: RunTargetRef; createdAt: Date },
 >(rows: readonly T[]): T[] {
@@ -161,7 +161,6 @@ function latestOrActive<T extends { status: RunStatus; createdAt: Date }>(
   )
 }
 
-// La cible d'un audit : son projet et son type.
 export function panelAuditRuns(runs: readonly ActiveAuditRun[]): ActiveAuditRun[] {
   return latestOrActive(runs, ({ audit }) => auditTargetKeyOf(audit.projectId, audit.kind))
 }
@@ -200,12 +199,11 @@ export function activeRunCount(runs: readonly ActiveRun[]): number {
   return runs.filter((entry) => isActiveRunStatus(entry.status)).length
 }
 
-/** Ce que les écrans montrent des runs : qu'elle change, et ils se relisent. */
+/** Ce que les écrans montrent des runs : quand elle change, ils se relisent. */
 export const signatureOf = (runs: readonly ActiveRun[]): string =>
   runs
     .map((run) => {
       const progress = run.kind === "dev" ? run.progress : null
-      // Seul le run d'une carte porte une pull request.
       const pullRequest = "card" in run ? run.card.pullRequest : null
       return [
         run.runId,

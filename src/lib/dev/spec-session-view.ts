@@ -16,7 +16,7 @@ import {
   pullRequestName,
   type PullRequestSummary,
 } from "@/lib/dev/pull-requests"
-import { progressOf, type RunTask } from "@/lib/dev/run-progress"
+import { progressOf, type RunTask } from "@/lib/agent-jobs/run-progress"
 import { SESSION_CLOSED_INPUT_TEXTS, SPEC_SESSION_TYPE_LABELS } from "@/lib/dev/spec-sessions"
 import type { DevCardId } from "@/lib/ids"
 import { taskProgressLabel } from "@/lib/missions/workstream-view"
@@ -60,7 +60,7 @@ const PROGRESS_STATES: Readonly<Record<RunStatus, string>> = {
 
 const AWAITED_TASKS_TEXT = "La liste arrive avec la première étape."
 
-export type SessionProgressCard =
+type SessionProgressCard =
   { readonly kind: "hidden" } | { readonly kind: "shown"; readonly description: string | null }
 
 /** La card « Avancement » : son compte, à défaut l'annonce de la liste tant que la session est en file ou au travail. */
@@ -152,7 +152,7 @@ export const sessionResultLines = (session: ResultSession): readonly SessionResu
   ...cardLinesOf(session),
 ]
 
-export type SessionInput =
+type SessionInput =
   | { readonly kind: "none" }
   | { readonly kind: "closed"; readonly reason: string }
   | { readonly kind: "open"; readonly placeholder: string; readonly hold?: string }

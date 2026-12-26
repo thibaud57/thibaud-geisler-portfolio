@@ -52,39 +52,9 @@ async function FeaturesSection({
     <SplittableFeaturesCard
       project={project}
       features={read}
-      projectOptions={options.filter(({ hasRepo }) => hasRepo)}
+      projectOptions={options}
       splittable={splittable}
     />
-  )
-}
-
-// Ni l'activité ni le dépôt ne sont attendus ici : chaque bloc le fait sous son `Suspense`, journal et champs
-// s'affichent sans eux.
-function RepoProgress({
-  project,
-  features,
-  activity,
-  projectOptions,
-  splittable,
-}: {
-  project: RepoProject
-  features: Promise<readonly TrackedFeature[] | null>
-  activity: Promise<ProjectActivity>
-  projectOptions: Promise<DevProjectOption[]>
-  splittable: boolean
-}) {
-  return (
-    <>
-      <ProjectFacts features={features} activity={activity} />
-      <Suspense fallback={<FeaturesCardSkeleton />}>
-        <FeaturesSection
-          project={project}
-          features={features}
-          projectOptions={projectOptions}
-          splittable={splittable}
-        />
-      </Suspense>
-    </>
   )
 }
 
@@ -111,8 +81,7 @@ async function LinksSection({
   return <DevProjectLinksCard project={project} counts={await activity} />
 }
 
-// Une lecture lancée avant d'être attendue : marquée lue, son rejet ne reste pas sans lecteur quand une autre attente
-// lève avant elle. Qui l'attend reçoit toujours l'erreur.
+// Marquée lue : son rejet n'est pas orphelin si une autre attente lève avant elle, qui l'attend le reçoit toujours.
 function startRead<T>(read: Promise<T>): Promise<T> {
   read.catch(() => undefined)
   return read
@@ -123,8 +92,7 @@ async function DevProjectSection({ rawId }: { rawId: string }) {
   if (!id.success) notFound()
   const project = await findDevProjectForAdmin(id.data)
   if (project === null) notFound()
-  // Ces lectures partent sans attendre les options du formulaire. L'activité ne se lit qu'une fois : faits, cards et
-  // liens l'attendent chacun sous leur `Suspense`.
+  // Une seule lecture de l'activité : faits, cards et liens l'attendent chacun sous leur `Suspense`.
   const activity = startRead(findSyncedProjectActivity(project.id))
   const projectOptions = startRead(findDevProjectOptions())
   const tracked =
@@ -167,13 +135,18 @@ async function DevProjectSection({ rawId }: { rawId: string }) {
           )
         }
       >
+        {/* Ni l'activité ni le dépôt ne sont attendus ici : journal et champs s'affichent sans eux. */}
         {tracked === null ? null : (
-          <RepoProgress
-            {...tracked}
-            activity={activity}
-            projectOptions={projectOptions}
-            splittable={!archived}
-          />
+          <>
+            <ProjectFacts features={tracked.features} activity={activity} />
+            <Suspense fallback={<FeaturesCardSkeleton />}>
+              <FeaturesSection
+                {...tracked}
+                projectOptions={projectOptions}
+                splittable={!archived}
+              />
+            </Suspense>
+          </>
         )}
         <Suspense fallback={<ProjectCardsCardSkeleton />}>
           <CardsSection

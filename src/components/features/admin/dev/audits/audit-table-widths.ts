@@ -4,6 +4,7 @@ import { ACTIONS_COLUMN_WIDTH, skeletonWidths } from "@/lib/admin/table-widths"
 
 export const AUDIT_COLUMN_WIDTHS = {
   audit: 256,
+  project: 144,
   status: 144,
   findings: 112,
   actions: ACTIONS_COLUMN_WIDTH,
@@ -25,7 +26,7 @@ export const AUDIT_PAGE_FINDING_WIDTH = 304
 export const AUDIT_SKELETON_WIDTHS: readonly number[] = skeletonWidths(
   AUDIT_COLUMN_WIDTHS,
   ["audit"],
-  ["status", "findings"],
+  ["project", "status", "findings"],
 )
 
 export const FINDING_SKELETON_WIDTHS: readonly number[] = skeletonWidths(

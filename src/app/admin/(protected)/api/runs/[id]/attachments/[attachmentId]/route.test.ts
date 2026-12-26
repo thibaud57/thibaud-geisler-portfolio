@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { runAttachmentPath } from "@/lib/agent-jobs/run-attachment-path"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { eventually, installFakeAgentOs } from "@/testing/agent-os"
-import { ATTACHMENT_ID, RUN_ID } from "@/testing/agent-os-fixtures"
+import { ATTACHMENT_ID, refusalReply, RUN_ID } from "@/testing/agent-os-fixtures"
 
 import { GET } from "./route"
 
@@ -104,10 +104,7 @@ describe("GET /admin/api/runs/[id]/attachments/[attachmentId]", () => {
   })
 
   it("answers 404 for an unknown image", async () => {
-    fake.reply("GET", UPSTREAM_PATH, {
-      status: 404,
-      body: { code: "attachment_not_found", request_id: null },
-    })
+    fake.reply("GET", UPSTREAM_PATH, refusalReply(404, "attachment_not_found"))
 
     const response = await call()
 

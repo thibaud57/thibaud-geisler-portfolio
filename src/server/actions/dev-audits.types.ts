@@ -2,6 +2,7 @@ import type { DeleteState, FormActionState } from "@/lib/form-state"
 import type { DevAuditId, DevCardId, DevProjectId } from "@/lib/ids"
 import type { RecordStaleMessage } from "@/lib/record-version"
 import type { DevFindingInput } from "@/lib/schemas/dev-finding"
+import type { AuditRemovalError } from "@/server/dev/audits"
 
 import type { JobActionResult } from "./agent-jobs.types"
 
@@ -15,7 +16,7 @@ export type DevAuditLaunchState = FormActionState<
   { readonly id: DevAuditId; readonly runId: string }
 >
 
-export type DevAuditDeleteState = DeleteState<"run_active">
+export type DevAuditDeleteState = DeleteState<Exclude<AuditRemovalError["code"], "not_found">>
 
 export type DevFindingCardResult = JobActionResult<{ cardId: DevCardId; number: number }>
 

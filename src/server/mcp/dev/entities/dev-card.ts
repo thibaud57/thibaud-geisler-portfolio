@@ -31,6 +31,7 @@ import {
   countDevCardRuns,
   findDevCard,
   findDevCards,
+  findDevCardTitle,
   type DevCardRow,
 } from "@/server/queries/dev-cards"
 
@@ -216,8 +217,8 @@ export const devCardEntity = defineEntity({
     return { ...rowView(card), origin, notes, run, pullRequest }
   },
   async labelOf(id) {
-    const card = await findDevCard(devCardIdSchema.parse(id))
-    return card && { label: card.title }
+    const title = await findDevCardTitle(devCardIdSchema.parse(id))
+    return title === null ? null : { label: title }
   },
   querySchema,
   async query({ filters, order, limit, offset }) {

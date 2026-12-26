@@ -11,6 +11,7 @@ import {
   seedDevPullRequest,
   seedDevSpecSession,
   storedCardPullRequest,
+  storedDevCard,
 } from "@/testing/prisma"
 import { pullRequestFact } from "@/testing/pull-requests"
 
@@ -126,11 +127,11 @@ describe("recordPullRequest", () => {
   it("leaves the form version of a card it does not change alone", async () => {
     const id = await seedCard()
     await recordPullRequest(pullRequestFact())
-    const before = await prisma.devCard.findUniqueOrThrow({ where: { id } })
+    const before = await storedDevCard(id)
 
     await recordPullRequest(closed())
 
-    expect(await prisma.devCard.findUniqueOrThrow({ where: { id } })).toEqual(before)
+    expect(await storedDevCard(id)).toEqual(before)
   })
 
   it("matches the repository whatever its case", async () => {

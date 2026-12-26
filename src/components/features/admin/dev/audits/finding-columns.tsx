@@ -31,7 +31,6 @@ import {
 } from "@/lib/dev/audits"
 import type { FindingRow } from "@/server/queries/dev-audits"
 
-// La carte d'un constat, ou le bouton qui la crée tant qu'il est ouvert.
 function cardCell(finding: FindingRow) {
   if (finding.card) return findingCardLink(finding.card)
   if (finding.shownState !== "OUVERT") return null
@@ -45,7 +44,6 @@ function cardCell(finding: FindingRow) {
   )
 }
 
-/** Titre d'un constat, dessous son chemin, sinon sa page, sinon sa catégorie. */
 export function findingTitleCell({ title, path, page, category }: FindingRow, leading?: ReactNode) {
   return (
     <TitleCell

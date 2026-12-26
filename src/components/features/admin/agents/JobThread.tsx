@@ -13,7 +13,7 @@ import { RunThreadFrame } from "./RunThreadFrame"
 import { sendFollowUp, threadDeliveryOf } from "./thread-delivery"
 import { JOB_TOASTS } from "./ThreadContentItem"
 import { ThreadItems } from "./ThreadItems"
-import { useJobChain, useRefreshOnRunStatus } from "./use-job-chain"
+import { useRunChain, useRefreshOnRunStatus } from "./use-job-chain"
 import { usePromptDraft, type Delivery } from "./use-prompt-draft"
 import { useThreadActivity } from "./use-thread-activity"
 
@@ -37,7 +37,7 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
     replayed,
     reload,
     follow,
-  } = useJobChain(runId)
+  } = useRunChain(runId)
 
   useRefreshOnRunStatus(thread.status, replayed)
   const activity = useThreadActivity(thread, streamFailed)
@@ -94,8 +94,7 @@ export function JobThread({ runId, from, target, job, onClose }: Props) {
       working={thread.status === "running"}
       onClose={onClose}
     >
-      {/* Ce marqueur existe dès le montage : la position d'ouverture (« end ») s'applique sur ce seul item,
-          avant le rejeu du fil. */}
+      {/* Présent dès le montage : la position d'ouverture (« end ») s'applique sur ce seul item, avant le rejeu. */}
       <MessageScrollerItem>
         <PageMarker>{launchedFromText(from, target)}</PageMarker>
       </MessageScrollerItem>

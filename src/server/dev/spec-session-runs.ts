@@ -3,6 +3,15 @@ import "server-only"
 import type { DocumentKind } from "@/generated/agent-os/types.gen"
 import type { DevDocument, Prisma } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
+import { isActiveRun } from "@/lib/dev/card-runs"
+import {
+  devCardIdSchema,
+  devProjectIdSchema,
+  devSpecSessionIdSchema,
+  type DevCardId,
+  type DevProjectId,
+  type DevSpecSessionId,
+} from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { AgentOsRun } from "@/server/agent-os/client"
 import { lockRow } from "@/server/record-version"
@@ -57,10 +66,10 @@ function sessionReadOf(run: AgentOsRun) {
 type SessionRead = NonNullable<ReturnType<typeof sessionReadOf>>
 
 /** Ce que seul le formulaire sait d'une session. */
-export interface SessionForm {
+interface SessionForm {
   readonly title?: string | null
   readonly sourceNames: string[]
-  readonly cardId?: string | null
+  readonly cardId?: DevCardId | null
 }
 
 const lockedSessionSelect = {
@@ -74,7 +83,16 @@ const lockedSessionSelect = {
   runUpdatedAt: true,
 } as const satisfies Prisma.DevSpecSessionSelect
 
-type LockedSession = Prisma.DevSpecSessionGetPayload<{ select: typeof lockedSessionSelect }>
+const toLockedSession = (
+  row: Prisma.DevSpecSessionGetPayload<{ select: typeof lockedSessionSelect }>,
+) => ({
+  ...row,
+  id: devSpecSessionIdSchema.parse(row.id),
+  projectId: devProjectIdSchema.parse(row.projectId),
+  cardId: row.cardId === null ? null : devCardIdSchema.parse(row.cardId),
+})
+
+type LockedSession = ReturnType<typeof toLockedSession>
 
 /**
  * Sous le verrou du projet : la carte d'origine puis la session, l'ordre d'une suppression de carte, qui efface
@@ -85,7 +103,9 @@ async function lockSessionIn(tx: Prisma.TransactionClient, id: string): Promise<
   const { cardId } = await tx.devSpecSession.findUniqueOrThrow({ where, select: { cardId: true } })
   if (cardId !== null) await lockRow(tx, "DevCard", cardId)
   await lockRow(tx, "DevSpecSession", id)
-  return tx.devSpecSession.findUniqueOrThrow({ where, select: lockedSessionSelect })
+  return toLockedSession(
+    await tx.devSpecSession.findUniqueOrThrow({ where, select: lockedSessionSelect }),
+  )
 }
 
 const latestTurnIn = (tx: Prisma.TransactionClient, sessionId: string) =>
@@ -97,12 +117,12 @@ const latestTurnIn = (tx: Prisma.TransactionClient, sessionId: string) =>
 
 async function openSessionIn(
   tx: Prisma.TransactionClient,
-  projectId: string,
+  projectId: DevProjectId,
   { run, row, state }: SessionRead,
   form: SessionForm,
-): Promise<string> {
+): Promise<DevSpecSessionId> {
   const { runId, runCreatedAt } = row
-  const session = await tx.devSpecSession.create({
+  const created = await tx.devSpecSession.create({
     data: {
       ...row,
       ...state,
@@ -112,6 +132,7 @@ async function openSessionIn(
     },
     select: lockedSessionSelect,
   })
+  const session = toLockedSession(created)
   if (state.status === "DONE" && state.abandonedAt === null) {
     await settleSpecSession(tx, session, run)
   }
@@ -201,7 +222,7 @@ async function followTurnIn(
 }
 
 // Sous le verrou du projet, qui range les lectures d'un run, son lancement et le merge de sa pull request.
-function recordSessionRead(projectId: string, read: SessionRead): Promise<void> {
+function recordSessionRead(projectId: DevProjectId, read: SessionRead): Promise<void> {
   return prisma.$transaction(async (tx) => {
     await lockRow(tx, "DevProject", projectId)
     const turn = await tx.devSpecTurn.findUnique({
@@ -265,7 +286,9 @@ export async function recordSessionRuns(runs: readonly AgentOsRun[]): Promise<vo
 
   // Le projet de chaque run, une retouche prenant celui du run qu'elle suit.
   const projectIds = new Map([
-    ...stored.map(({ runId, session }) => [runId, session.projectId] as const),
+    ...stored.map(
+      ({ runId, session }) => [runId, devProjectIdSchema.parse(session.projectId)] as const,
+    ),
     ...launchedElsewhere.map(({ row, projectId }) => [row.runId, projectId] as const),
   ])
   // Un à un, du plus ancien au plus récent : une retouche trouve la session que le run précédent vient d'écrire.
@@ -281,10 +304,10 @@ export async function recordSessionRuns(runs: readonly AgentOsRun[]): Promise<vo
 /** Le run d'un lancement : sa session, créée ou complétée de ce que seul le formulaire sait. */
 export async function recordLaunchIn(
   tx: Prisma.TransactionClient,
-  projectId: string,
+  projectId: DevProjectId,
   run: AgentOsRun,
   form: SessionForm,
-): Promise<string> {
+): Promise<DevSpecSessionId> {
   const read = sessionReadOf(run)
   if (read === null) throw new Error("agent-os answered a spec session with another type of run")
 
@@ -296,7 +319,7 @@ export async function recordLaunchIn(
   })
   if (turn === null) return openSessionIn(tx, projectId, read, form)
   await tx.devSpecSession.update({ where: { id: turn.sessionId }, data: form })
-  return turn.sessionId
+  return devSpecSessionIdSchema.parse(turn.sessionId)
 }
 
 // Un run purgé par agent-os ne repartira plus : son tour est soldé comme abandonné.
@@ -313,7 +336,9 @@ export async function settlePurgedSessions(runIds: readonly string[]): Promise<v
       // Relu sous les verrous : une lecture simultanée a pu la solder ou la passer au tour suivant.
       if (session.runId !== runId || session.abandonedAt !== null || session.status === "DONE")
         return
-      await abandonTurnIn(tx, session, runId, { abandonedAt: new Date() })
+      // Son dernier état connu ne bougera plus : en cours, il se lirait comme un run actif.
+      const interrupted = isActiveRun(session) ? { status: "INTERRUPTED" as const } : {}
+      await abandonTurnIn(tx, session, runId, { ...interrupted, abandonedAt: new Date() })
     })
   }
 }

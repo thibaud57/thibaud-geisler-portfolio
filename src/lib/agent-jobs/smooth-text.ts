@@ -4,8 +4,7 @@ export const SMOOTH_COMMIT_MS = 40
 export const SMOOTH_BURST_MS = 100
 
 /**
- * Longueur à montrer `elapsedMs` après l'arrivée d'un bloc, quand `shown` caractères sur `total` l'étaient.
- * `sinceGrowthMs` : écart entre les derniers blocs. Un écart trop court pour le direct est un rejeu, rendu entier.
+ * `sinceGrowthMs` : écart entre les derniers blocs. Trop court pour le direct, c'est un rejeu, rendu entier.
  * Un onglet resté sans image dépasse `SMOOTH_DRAIN_MS` et rend tout de même.
  */
 export function revealedLength(

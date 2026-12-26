@@ -105,7 +105,6 @@ export function useJobRowActions<Row extends { id: string }>({
   return { launchJob, detailRun, stopTarget, handleStopClose }
 }
 
-/** L'arrêt d'un run au pied d'une vue détail, job comme run de dev. */
 export const stopRunAction = (onClick: () => void) =>
   ({
     key: "stop",
@@ -125,7 +124,6 @@ export const abandonRunAction = (onClick: () => void) =>
     onClick,
   }) satisfies FooterAction
 
-/** La relance d'un run de dev ou d'un audit. */
 export const retryRunAction = (onClick: () => void) =>
   ({ key: "retry", label: "Relancer", icon: RotateCcw, onClick }) satisfies FooterAction
 

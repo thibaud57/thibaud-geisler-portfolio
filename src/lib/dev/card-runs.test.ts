@@ -1,5 +1,5 @@
 import type { RunOut } from "@/generated/agent-os"
-import type { DevCardStatus, DevRunStatus } from "@/generated/prisma/client"
+import type { DevCardStatus, DevPullRequestState, DevRunStatus } from "@/generated/prisma/client"
 
 import {
   cardLaunchOf,
@@ -24,6 +24,7 @@ const card = (overrides: Partial<LaunchableCard> = {}): LaunchableCard => ({
   projectStatus: "ACTIF",
   session: null,
   specPending: false,
+  pullRequest: null,
   ...overrides,
 })
 
@@ -104,6 +105,18 @@ describe("cardLaunchOf", () => {
     },
   )
 
+  it.each<[DevPullRequestState, CardLaunch]>([
+    ["OPEN", NONE],
+    ["CLOSED", FINALIZE],
+    ["MERGED", FINALIZE],
+  ])("offers no closing run while a pull request is open (%s)", (state, launch) => {
+    const input = { ...subprojectCard("EN_REVUE"), pullRequest: { state } }
+
+    const result = cardLaunchOf(input, featureOf("EN_REVUE"))
+
+    expect(result).toEqual(launch)
+  })
+
   it.each([
     ["a done sub-project", subprojectCard("FAIT")],
     ["a done Sentry issue", sentryCard("FAIT")],
@@ -117,16 +130,37 @@ describe("cardLaunchOf", () => {
     },
   )
 
-  it("offers to write the spec of a card without reference", () => {
-    const result = cardLaunchOf(card(), [])
+  it.each<[string, LaunchableCard, DevCardStatus[], CardLaunch]>([
+    ["offers to write the spec of a card without reference", card(), [], WRITE_SPEC],
+    [
+      "offers no spec to write on a card of an archived project",
+      card({ projectStatus: "ARCHIVE" }),
+      [],
+      NONE,
+    ],
+    [
+      "does not launch a backlog card whose spec is not merged yet",
+      { ...subprojectCard("BACKLOG"), specPending: true },
+      [],
+      { kind: "blocked", reason: "spec_not_merged" },
+    ],
+    [
+      "offers nothing on a done card, merged spec or not",
+      { ...subprojectCard("FAIT"), specPending: true },
+      [],
+      NONE,
+    ],
+    [
+      "does not implement again a sub-project already in review",
+      subprojectCard("EN_REVUE"),
+      ["EN_REVUE", "PRET"],
+      NONE,
+    ],
+    ["offers no correction on a card already in review", sentryCard("EN_REVUE"), [], NONE],
+  ])("%s", (_case, input, statuses, launch) => {
+    const result = cardLaunchOf(input, featureOf(...statuses))
 
-    expect(result).toEqual(WRITE_SPEC)
-  })
-
-  it("offers no spec to write on a card of an archived project", () => {
-    const result = cardLaunchOf(card({ projectStatus: "ARCHIVE" }), [])
-
-    expect(result).toEqual(NONE)
+    expect(result).toEqual(launch)
   })
 
   it.each([
@@ -138,12 +172,6 @@ describe("cardLaunchOf", () => {
     expect(result).toEqual(NONE)
   })
 
-  it("does not launch a backlog card whose spec is not merged yet", () => {
-    const result = cardLaunchOf({ ...subprojectCard("BACKLOG"), specPending: true }, [])
-
-    expect(result).toEqual({ kind: "blocked", reason: "spec_not_merged" })
-  })
-
   it.each(["PRET", "EN_COURS"] as const)(
     "keeps a %s card launchable when a later session rewrites its spec",
     (status) => {
@@ -153,34 +181,21 @@ describe("cardLaunchOf", () => {
     },
   )
 
-  it("offers nothing on a done card, merged spec or not", () => {
-    const result = cardLaunchOf({ ...subprojectCard("FAIT"), specPending: true }, [])
+  it.each([
+    {
+      said: "builds the correction slug from the title",
+      input: sentryCard("PRET"),
+      slug: "alerte-envoyee-deux-fois",
+    },
+    {
+      said: "falls back to the Sentry id when the title gives no slug",
+      input: card({ title: "???", sentryIssue: "ACME_WEB-16" }),
+      slug: "acme-web-16",
+    },
+  ])("$said", ({ input, slug }) => {
+    const result = cardLaunchOf(input, [])
 
-    expect(result).toEqual(NONE)
-  })
-
-  it("does not implement again a sub-project already in review", () => {
-    const result = cardLaunchOf(subprojectCard("EN_REVUE"), featureOf("EN_REVUE", "PRET"))
-
-    expect(result).toEqual(NONE)
-  })
-
-  it("builds the correction slug from the title", () => {
-    const result = cardLaunchOf(sentryCard("PRET"), [])
-
-    expect(result).toMatchObject({ slug: "alerte-envoyee-deux-fois" })
-  })
-
-  it("falls back to the Sentry id when the title gives no slug", () => {
-    const result = cardLaunchOf(card({ title: "???", sentryIssue: "ACME_WEB-16" }), [])
-
-    expect(result).toMatchObject({ slug: "acme-web-16" })
-  })
-
-  it("offers no correction on a card already in review", () => {
-    const result = cardLaunchOf(sentryCard("EN_REVUE"), [])
-
-    expect(result).toEqual(NONE)
+    expect(result).toMatchObject({ slug })
   })
 })
 
@@ -223,10 +238,31 @@ describe("cardStatusAfter", () => {
     expect(result).toBe("EN_COURS")
   })
 
-  it("moves a card in progress to review when its run is done", () => {
-    const result = cardStatusAfter(change(run("RUNNING"), run("DONE")), "EN_COURS")
+  it.each<[string, RunState | null, RunState, DevCardStatus]>([
+    [
+      "moves a card in progress to review when its run is done",
+      run("RUNNING"),
+      run("DONE"),
+      "EN_REVUE",
+    ],
+    [
+      "does not move a card brought back in progress when its old run is read again",
+      run("DONE"),
+      run("DONE"),
+      "EN_COURS",
+    ],
+    ["sends an abandoned card back to ready", run("FAILED"), run("FAILED", true), "PRET"],
+    [
+      "moves no card for an abandoned run read again with another status",
+      run("RUNNING", true),
+      run("FAILED", true),
+      "EN_COURS",
+    ],
+    ["moves no card for a run first seen abandoned", null, run("FAILED", true), "EN_COURS"],
+  ])("%s", (_case, before, after, expected) => {
+    const result = cardStatusAfter(change(before, after), "EN_COURS")
 
-    expect(result).toBe("EN_REVUE")
+    expect(result).toBe(expected)
   })
 
   it.each<DevCardStatus>(["FAIT", "BACKLOG"])(
@@ -264,18 +300,6 @@ describe("cardStatusAfter", () => {
     expect(result).toBe("BACKLOG")
   })
 
-  it("does not move a card brought back in progress when its old run is read again", () => {
-    const result = cardStatusAfter(change(run("DONE"), run("DONE")), "EN_COURS")
-
-    expect(result).toBe("EN_COURS")
-  })
-
-  it("sends an abandoned card back to ready", () => {
-    const result = cardStatusAfter(change(run("FAILED"), run("FAILED", true)), "EN_COURS")
-
-    expect(result).toBe("PRET")
-  })
-
   it.each<DevCardStatus>(["FAIT", "BACKLOG"])(
     "leaves a %s card when its run is abandoned",
     (card) => {
@@ -284,18 +308,6 @@ describe("cardStatusAfter", () => {
       expect(result).toBe(card)
     },
   )
-
-  it("moves no card for an abandoned run read again with another status", () => {
-    const result = cardStatusAfter(change(run("RUNNING", true), run("FAILED", true)), "EN_COURS")
-
-    expect(result).toBe("EN_COURS")
-  })
-
-  it("moves no card for a run first seen abandoned", () => {
-    const result = cardStatusAfter(change(null, run("FAILED", true)), "EN_COURS")
-
-    expect(result).toBe("EN_COURS")
-  })
 
   it.each<[RunState | null, RunState]>([
     [null, run("QUEUED")],

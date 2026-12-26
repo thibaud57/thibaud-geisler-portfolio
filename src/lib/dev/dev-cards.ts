@@ -18,7 +18,6 @@ import { isWithinBoardPeriod, type BoardPeriod } from "@/lib/admin/board-period"
 import type { IconComponent } from "@/lib/icons"
 import { tintedIcons } from "@/lib/tinted-icon"
 
-// Un même mot pour le board, le journal, la fiche et le formulaire.
 export const DEV_CARD_FIELD_LABELS = {
   card: "Carte",
   title: "Titre",

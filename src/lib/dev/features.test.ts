@@ -27,7 +27,6 @@ const ALERTES = featureOut("Alertes", "alertes")
 const delivered = (ref: string) => repoSpecOut(ref, { status: "implemented" })
 const archived = (ref: string) => repoSpecOut(ref, { status: "archived" })
 
-/** La feature « Alertes » avec ces specs. */
 function alertesWith(...specs: RepoSpecOut[]): RepoFeature {
   const [feature] = repoFeaturesOf([ALERTES], specs)
   if (feature === undefined) throw new Error("no feature read")
@@ -68,20 +67,21 @@ describe("repoFeaturesOf", () => {
     expect(feature.specs[0]?.title).toBe("schema")
   })
 
-  it("does not count an archived spec", () => {
-    const feature = alertesWith(delivered("alertes/01-schema"), archived("alertes/02-envoi"))
+  it.each([
+    {
+      said: "does not count an archived spec",
+      specs: [delivered("alertes/01-schema"), archived("alertes/02-envoi")],
+      expected: { state: "LIVREE", done: 1, total: 1 },
+    },
+    {
+      said: "keeps a feature whose specs are all archived to frame",
+      specs: [archived("alertes/01-schema")],
+      expected: { state: "A_CADRER", total: 0 },
+    },
+  ])("$said", ({ specs, expected }) => {
+    const progress = featureProgress(alertesWith(...specs), [])
 
-    const progress = featureProgress(feature, [])
-
-    expect(progress).toMatchObject({ state: "LIVREE", done: 1, total: 1 })
-  })
-
-  it("keeps a feature whose specs are all archived to frame", () => {
-    const feature = alertesWith(archived("alertes/01-schema"))
-
-    const progress = featureProgress(feature, [])
-
-    expect(progress).toMatchObject({ state: "A_CADRER", total: 0 })
+    expect(progress).toMatchObject(expected)
   })
 
   it("sets aside a folder no feature names", () => {
@@ -175,22 +175,24 @@ describe("featureProgress", () => {
     expect(progress.state).toBe(state)
   })
 
-  it("takes the card under way among two on a sub-project", () => {
+  it.each([
+    {
+      said: "takes the card under way among two on a sub-project",
+      status: "EN_REVUE",
+      taken: { id: "c23", number: 23, status: "EN_REVUE" },
+    },
+    {
+      said: "takes the first of two cards on a sub-project when none is under way",
+      status: "BACKLOG",
+      taken: { id: "c22", number: 22, status: "PRET" },
+    },
+  ] as const)("$said", ({ status, taken }) => {
     const feature = alertesWith(repoSpecOut("alertes/01-schema"))
-    const review = featureCard({ id: devCardIdSchema.parse("c23"), number: 23, status: "EN_REVUE" })
-
-    const progress = featureProgress(feature, [featureCard(), review])
-
-    expect(progress.subprojects[0]?.card).toEqual({ id: "c23", number: 23, status: "EN_REVUE" })
-  })
-
-  it("takes the first of two cards on a sub-project when none is under way", () => {
-    const feature = alertesWith(repoSpecOut("alertes/01-schema"))
-    const second = featureCard({ id: devCardIdSchema.parse("c23"), number: 23, status: "BACKLOG" })
+    const second = featureCard({ id: devCardIdSchema.parse("c23"), number: 23, status })
 
     const progress = featureProgress(feature, [featureCard(), second])
 
-    expect(progress.subprojects[0]?.card).toEqual({ id: "c22", number: 22, status: "PRET" })
+    expect(progress.subprojects[0]?.card).toEqual(taken)
   })
 
   it("names the sub-project in progress, then the first to do", () => {
@@ -338,13 +340,12 @@ describe("currentFeature", () => {
     ],
   )
 
-  it("picks the feature in progress before a framed one", () => {
-    const current = currentFeature(trackedFeaturesOf(features, []))
-
-    expect(current?.slug).toBe("alertes")
-  })
-
   it.each([
+    {
+      case: "the feature in progress before a framed one",
+      slugs: ["collecte", "alertes", "tendances"],
+      slug: "alertes",
+    },
     { case: "the framed one without any in progress", slugs: ["collecte"], slug: "collecte" },
     { case: "none when nothing is framed", slugs: ["tendances"], slug: undefined },
   ])("picks $case", ({ slugs, slug }) => {
@@ -410,20 +411,25 @@ describe("compareFeaturesByPhase", () => {
 })
 
 describe("deliveredShare", () => {
-  it("counts the features of the brainstorm phases, leaving the specs without feature out", () => {
-    const share = deliveredShare([
-      { phase: "MVP", done: 1, total: 2 },
-      { phase: "POST_MVP", done: 0, total: 2 },
-      { phase: "SANS_FEATURE", done: 3, total: 3 },
-    ])
+  it.each([
+    {
+      said: "counts the features of the brainstorm phases, leaving the specs without feature out",
+      phases: [
+        { phase: "MVP", done: 1, total: 2 },
+        { phase: "POST_MVP", done: 0, total: 2 },
+        { phase: "SANS_FEATURE", done: 3, total: 3 },
+      ],
+      expected: 0.25,
+    },
+    {
+      said: "has no share without a phase of the brainstorm",
+      phases: [{ phase: "SANS_FEATURE", done: 1, total: 1 }],
+      expected: null,
+    },
+  ] as const)("$said", ({ phases, expected }) => {
+    const share = deliveredShare(phases)
 
-    expect(share).toBe(0.25)
-  })
-
-  it("has no share without a phase of the brainstorm", () => {
-    const share = deliveredShare([{ phase: "SANS_FEATURE", done: 1, total: 1 }])
-
-    expect(share).toBeNull()
+    expect(share).toBe(expected)
   })
 })
 

@@ -2,11 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider } from "@/components/features/admin/detail/page-record"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 import { devCardRow, devProjectOption } from "@/testing/dev-cards"
+import { PageProviders } from "@/testing/page-record"
 
 import { ProjectCardsCard } from "./ProjectCardsCard"
 
@@ -51,15 +50,12 @@ function renderCard({
 }: { shown?: readonly DevCardRow[]; archived?: boolean } = {}) {
   const user = userEvent.setup()
   render(
-    <PageRecordProvider>
-      <TooltipProvider>
-        <ProjectCardsCard
-          project={{ id: PROJECT_ID, archived }}
-          cards={shown}
-          projectOptions={projectOptions}
-        />
-      </TooltipProvider>
-    </PageRecordProvider>,
+    <ProjectCardsCard
+      project={{ id: PROJECT_ID, archived }}
+      cards={shown}
+      projectOptions={projectOptions}
+    />,
+    { wrapper: PageProviders },
   )
   return user
 }

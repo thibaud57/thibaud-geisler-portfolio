@@ -181,18 +181,18 @@ describe("signatureOf", () => {
     devRun("dev", "running", "2026-12-02T09:00:00Z", { done, running, total: 5 }),
   ]
 
-  it("changes the signature when tasks advance", () => {
-    const before = signatureOf(advancing(2))
+  it.each([
+    { change: "tasks advance", from: advancing(2), to: advancing(3) },
+    { change: "a task starts", from: advancing(0), to: advancing(0, 1) },
+    {
+      change: "a spec session, which has no card, changes state",
+      from: [activeSessionRun({ status: "running" })],
+      to: [activeSessionRun({ status: "waiting" })],
+    },
+  ])("changes the signature when $change", ({ from, to }) => {
+    const before = signatureOf(from)
 
-    const after = signatureOf(advancing(3))
-
-    expect(after).not.toBe(before)
-  })
-
-  it("changes the signature when a task starts", () => {
-    const before = signatureOf(advancing(0))
-
-    const after = signatureOf(advancing(0, 1))
+    const after = signatureOf(to)
 
     expect(after).not.toBe(before)
   })
@@ -210,14 +210,6 @@ describe("signatureOf", () => {
 
     const before = withPullRequest(from)
     const after = withPullRequest(to)
-
-    expect(after).not.toBe(before)
-  })
-
-  it("changes the signature when a spec session, which has no card, changes state", () => {
-    const before = signatureOf([activeSessionRun({ status: "running" })])
-
-    const after = signatureOf([activeSessionRun({ status: "waiting" })])
 
     expect(after).not.toBe(before)
   })
@@ -252,37 +244,37 @@ describe("panelAuditRuns", () => {
       .map(({ runId }) => runId)
       .sort()
 
-  it("drops a failed audit once a newer one exists on the project", () => {
-    const audits = [
-      audit("superseded", "failed", 8),
-      audit("newer", "done", 9),
-      audit("latest", "interrupted", 8, "project-2"),
-    ]
+  const siteRun = activeAuditRun(
+    { runId: "site", status: "done", createdAt: new Date(Date.UTC(2027, 0, 4, 9)) },
+    "project-1",
+    "SITE",
+  )
 
+  it.each([
+    {
+      said: "drops a failed audit once a newer one exists on the project",
+      audits: [
+        audit("superseded", "failed", 8),
+        audit("newer", "done", 9),
+        audit("latest", "interrupted", 8, "project-2"),
+      ],
+      kept: ["latest"],
+    },
+    {
+      said: "keeps a failed audit that only the other kind of audit followed",
+      audits: [audit("depot", "failed", 8), siteRun],
+      kept: ["depot"],
+    },
+    // Lancé hors de l'admin, un audit peut en doubler un autre.
+    {
+      said: "keeps every running audit of a project",
+      audits: [audit("older", "running", 8), audit("newer", "queued", 9)],
+      kept: ["newer", "older"],
+    },
+  ])("$said", ({ audits, kept }) => {
     const runIds = listed(audits)
 
-    expect(runIds).toEqual(["latest"])
-  })
-
-  it("keeps a failed audit that only the other kind of audit followed", () => {
-    const site = activeAuditRun(
-      { runId: "site", status: "done", createdAt: new Date(Date.UTC(2027, 0, 4, 9)) },
-      "project-1",
-      "SITE",
-    )
-
-    const runIds = listed([audit("depot", "failed", 8), site])
-
-    expect(runIds).toEqual(["depot"])
-  })
-
-  // Lancé hors de l'admin, un audit peut en doubler un autre.
-  it("keeps every running audit of a project", () => {
-    const audits = [audit("older", "running", 8), audit("newer", "queued", 9)]
-
-    const runIds = listed(audits)
-
-    expect(runIds).toEqual(["newer", "older"])
+    expect(runIds).toEqual(kept)
   })
 })
 
@@ -374,28 +366,21 @@ describe("relaunchOf", () => {
     ["SOURCE_LEADS", { kind: "page" }, { kind: "page", job: "SOURCE_LEADS" }],
     ["WEEKLY_REVIEW", { kind: "page" }, null],
     ["ADD_LEAD", { kind: "addition", runId: "add-1" }, null],
+    [
+      "MISSION_DAILY_REVIEW",
+      { kind: "mission", id: "opportunity-1" },
+      { kind: "mission", job: "MISSION_DAILY_REVIEW", opportunityId: "opportunity-1" },
+    ],
+    [
+      "MISSION_DAILY_WRAP",
+      { kind: "mission", id: "opportunity-1" },
+      { kind: "mission", job: "MISSION_DAILY_WRAP", opportunityId: "opportunity-1" },
+    ],
+    ["MISSION_CRA", { kind: "mission", id: "opportunity-1" }, null],
   ] as const)("relaunches %s on %o as %o", (job, target, expected) => {
     const relaunch = relaunchOf({ job, target })
 
     expect(relaunch).toEqual(expected)
-  })
-
-  it.each(["MISSION_DAILY_REVIEW", "MISSION_DAILY_WRAP"] as const)(
-    "relaunches a failed daily review or wrap on the same mission (%s)",
-    (job) => {
-      const relaunch = relaunchOf({ job, target: { kind: "mission", id: "opportunity-1" } })
-
-      expect(relaunch).toEqual({ kind: "mission", job, opportunityId: "opportunity-1" })
-    },
-  )
-
-  it("never relaunches a failed weekly report", () => {
-    const relaunch = relaunchOf({
-      job: "MISSION_CRA",
-      target: { kind: "mission", id: "opportunity-1" },
-    })
-
-    expect(relaunch).toBeNull()
   })
 })
 

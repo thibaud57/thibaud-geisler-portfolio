@@ -5,9 +5,8 @@ import { prisma } from "@/lib/prisma"
 
 import { AGENT_OS_TIMEOUT_MS } from "./client"
 
-// La transaction tient le verrou pendant la lecture du dernier run puis la création du run, deux appels qui
-// peuvent chacun durer `AGENT_OS_TIMEOUT_MS`. Un lancement concurrent attend la fin du premier avant de
-// commencer les siens : le délai couvre les deux séquences, sinon il expirerait en attendant le verrou.
+// Verrou tenu pendant la lecture du dernier run puis la création (deux appels de `AGENT_OS_TIMEOUT_MS`). Un lancement
+// concurrent attend le premier avant les siens : le délai couvre les deux séquences, sinon il expire sur le verrou.
 const LAUNCH_TRANSACTION_TIMEOUT_MS = 4 * AGENT_OS_TIMEOUT_MS + 5_000
 
 /**

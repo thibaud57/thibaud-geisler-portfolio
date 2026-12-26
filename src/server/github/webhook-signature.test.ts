@@ -13,12 +13,11 @@ describe("isSignedByGithub", () => {
     expect(isSignedByGithub(bytes("Hello, World!"), SIGNATURE, SECRET)).toBe(true)
   })
 
-  it("refuses a body changed by one byte", () => {
-    expect(isSignedByGithub(bytes("Hello, World?"), SIGNATURE, SECRET)).toBe(false)
-  })
-
-  it("refuses the signature of another secret", () => {
-    expect(isSignedByGithub(bytes("Hello, World!"), SIGNATURE, "another secret")).toBe(false)
+  it.each([
+    ["a body changed by one byte", "Hello, World?", SECRET],
+    ["the signature of another secret", "Hello, World!", "another secret"],
+  ])("refuses %s", (_name, body, secret) => {
+    expect(isSignedByGithub(bytes(body), SIGNATURE, secret)).toBe(false)
   })
 
   it.each([null, "", "sha256=", "sha1=abc", "sha256=zz", SIGNATURE.slice(0, -2), `${SIGNATURE}00`])(

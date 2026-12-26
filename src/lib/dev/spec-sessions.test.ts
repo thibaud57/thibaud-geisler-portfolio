@@ -10,7 +10,6 @@ import {
   instructionsLengthOf,
   ownerInstructionsOf,
   presetInstructionsOf,
-  sessionGroupMeta,
   sessionStatusTextsOf,
   sessionTitleOf,
 } from "./spec-sessions"
@@ -54,27 +53,30 @@ describe("sessionTitleOf", () => {
 })
 
 describe("composeInstructions", () => {
-  it("appends the addresses after the instructions", () => {
-    const composed = composeInstructions("Découper par canal.", [
-      "https://docs.example.com",
-      "https://docs.example.com/alertes",
-    ])
+  it.each([
+    {
+      said: "appends the addresses after the instructions",
+      instructions: "Découper par canal.",
+      urls: ["https://docs.example.com", "https://docs.example.com/alertes"],
+      expected:
+        "Découper par canal.\n\nSources :\n- https://docs.example.com\n- https://docs.example.com/alertes",
+    },
+    {
+      said: "adds nothing without address",
+      instructions: "Découper par canal.",
+      urls: [],
+      expected: "Découper par canal.",
+    },
+    {
+      said: "starts with the addresses when there is no instruction",
+      instructions: "",
+      urls: ["https://docs.example.com"],
+      expected: "Sources :\n- https://docs.example.com",
+    },
+  ])("$said", ({ instructions, urls, expected }) => {
+    const composed = composeInstructions(instructions, urls)
 
-    expect(composed).toBe(
-      "Découper par canal.\n\nSources :\n- https://docs.example.com\n- https://docs.example.com/alertes",
-    )
-  })
-
-  it("adds nothing without address", () => {
-    const composed = composeInstructions("Découper par canal.", [])
-
-    expect(composed).toBe("Découper par canal.")
-  })
-
-  it("starts with the addresses when there is no instruction", () => {
-    const composed = composeInstructions("", ["https://docs.example.com"])
-
-    expect(composed).toBe("Sources :\n- https://docs.example.com")
+    expect(composed).toBe(expected)
   })
 })
 
@@ -94,18 +96,13 @@ describe("ownerInstructionsOf", () => {
   )
 
   it.each([
-    "Lire les sources :\n- https://docs.example.com",
-    "Sources :\n- https://other.example.com",
-  ])("keeps whole what was not joined by the launch: %j", (instructions) => {
-    const owned = ownerInstructionsOf(instructions, sourceNames)
+    ["Lire les sources :\n- https://docs.example.com", sourceNames],
+    ["Sources :\n- https://other.example.com", sourceNames],
+    ["Sources :\n- la BRAINSTORM", ["cadrage-alertes.pdf"]],
+  ])("keeps whole what was not joined by the launch: %j", (instructions, names) => {
+    const owned = ownerInstructionsOf(instructions, names)
 
     expect(owned).toBe(instructions)
-  })
-
-  it("keeps the instructions of a session without address", () => {
-    const owned = ownerInstructionsOf("Sources :\n- la BRAINSTORM", ["cadrage-alertes.pdf"])
-
-    expect(owned).toBe("Sources :\n- la BRAINSTORM")
   })
 })
 
@@ -161,45 +158,51 @@ describe("defaultFeatureOf", () => {
 
   it.each([
     {
-      named: "the first feature without cards for a breakdown",
+      said: "preselects the first feature without cards for a breakdown",
       type: "DECOUPAGE" as const,
+      fromCard: false,
       listed: features,
       expected: { kind: "listed", title: "Alertes" },
     },
     {
-      named: "a new feature for a breakdown when every feature has cards",
+      said: "preselects a new feature for a breakdown when every feature has cards",
       type: "DECOUPAGE" as const,
+      fromCard: false,
       listed: features.slice(0, 1),
       expected: { kind: "new" },
     },
     {
-      named: "the first feature for a document",
+      said: "preselects the first feature for a document",
       type: "DOCUMENT" as const,
+      fromCard: false,
       listed: features,
       expected: { kind: "listed", title: "Collecte" },
     },
     {
-      named: "the first feature for a quick spec",
+      said: "preselects the first feature for a quick spec",
       type: "SPEC_RAPIDE" as const,
+      fromCard: false,
       listed: features,
       expected: { kind: "listed", title: "Collecte" },
     },
-  ])("preselects $named", ({ type, listed, expected }) => {
-    const choice = defaultFeatureOf(listed, { type, fromCard: false })
+    {
+      said: "leaves the feature of a card to be chosen",
+      type: "SPEC_RAPIDE" as const,
+      fromCard: true,
+      listed: features,
+      expected: null,
+    },
+    {
+      said: "proposes a new feature when the repository lists none, from a card too",
+      type: "SPEC_RAPIDE" as const,
+      fromCard: true,
+      listed: [],
+      expected: { kind: "new" },
+    },
+  ])("$said", ({ type, fromCard, listed, expected }) => {
+    const choice = defaultFeatureOf(listed, { type, fromCard })
 
     expect(choice).toEqual(expected)
-  })
-
-  it("leaves the feature of a card to be chosen", () => {
-    const choice = defaultFeatureOf(features, { type: "SPEC_RAPIDE", fromCard: true })
-
-    expect(choice).toBeNull()
-  })
-
-  it("proposes a new feature when the repository lists none, from a card too", () => {
-    const choice = defaultFeatureOf([], { type: "SPEC_RAPIDE", fromCard: true })
-
-    expect(choice).toEqual({ kind: "new" })
   })
 })
 
@@ -242,34 +245,5 @@ describe("sessionStatusTextsOf", () => {
     const first = sessionStatusTextsOf({ ...session, relaunchOnly: true })
 
     expect(sessionStatusTextsOf({ ...session, relaunchOnly: true })).toBe(first)
-  })
-})
-
-describe("sessionGroupMeta", () => {
-  const inPullRequest = (number: number, state: "OPEN" | "MERGED" | "CLOSED") => ({
-    pullRequest: { url: `https://github.com/acme/agent-veille/pull/${String(number)}`, state },
-  })
-
-  it("counts each open pull request once, whatever the number of its sessions", () => {
-    const sessions = [
-      inPullRequest(148, "OPEN"),
-      inPullRequest(148, "OPEN"),
-      inPullRequest(149, "OPEN"),
-      inPullRequest(150, "MERGED"),
-      inPullRequest(151, "CLOSED"),
-      { pullRequest: null },
-    ]
-
-    const meta = sessionGroupMeta(sessions)
-
-    expect(meta).toBe("6 sessions · 2 PR à relire")
-  })
-
-  it("says nothing of pull requests when none is left to review", () => {
-    const sessions = [inPullRequest(150, "MERGED")]
-
-    const meta = sessionGroupMeta(sessions)
-
-    expect(meta).toBe("1 session")
   })
 })

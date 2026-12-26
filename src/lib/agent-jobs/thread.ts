@@ -1,7 +1,7 @@
 import type { EntityAction, RunStatus } from "@/generated/agent-os"
 import type { AttachmentRef, RunEvent, RunQuestion } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { closedStateOf, tasksAsOf, toRunTask, type RunTask } from "@/lib/dev/run-progress"
+import { closedStateOf, tasksAsOf, toRunTask, type RunTask } from "@/lib/agent-jobs/run-progress"
 
 import { failedRunText } from "./run-display"
 import {
@@ -70,7 +70,7 @@ const MARKER_KINDS = ["status", "telegram", "follow-up"] as const
 export type MarkerItem = Extract<ThreadItem, { kind: (typeof MARKER_KINDS)[number] }>
 /** Ce que le propriétaire a écrit : une suite, une relance ou une réponse tapée. */
 export type OwnerItem = Extract<ThreadItem, { kind: "owner" }>
-/** Pièce de la réponse de l'agent, regroupée entre deux marqueurs ou tours du propriétaire. */
+/** Élément de la réponse de l'agent. */
 export type MessageItem = Exclude<ThreadItem, MarkerItem | OwnerItem>
 
 export const isMarkerItem = (item: ThreadItem): item is MarkerItem =>
@@ -79,12 +79,11 @@ export const isMarkerItem = (item: ThreadItem): item is MarkerItem =>
 const PROMPT_KINDS = ["proposal", "questionnaire", "approval"] as const
 
 /** Demande qui attend une réponse du propriétaire. */
-export type PromptItem = Extract<ThreadItem, { kind: (typeof PROMPT_KINDS)[number] }>
+type PromptItem = Extract<ThreadItem, { kind: (typeof PROMPT_KINDS)[number] }>
 
 export const isPromptItem = (item: ThreadItem): item is PromptItem =>
   PROMPT_KINDS.some((kind) => kind === item.kind)
 
-// Ce qu'une demande demande : le texte de ses questions, ou l'identifiant de l'accord
 const promptSubjectOf = (item: PromptItem): string => {
   switch (item.kind) {
     case "proposal":
@@ -124,7 +123,6 @@ export interface Thread {
   items: readonly ThreadItem[]
   status: RunStatus | null
   pending: PendingInput
-  /** Liste de tâches que tient la session. */
   tasks: readonly RunTask[]
 }
 
@@ -134,7 +132,7 @@ export interface ThreadStatusTexts {
   interrupted: string
 }
 
-export interface ThreadContext {
+interface ThreadContext {
   quotaResetsAt: Date | null
   /** Lignes d'état propres à la surface, celles d'un job par défaut. */
   statusTexts?: ThreadStatusTexts
@@ -152,8 +150,8 @@ interface Accumulator {
   // Dernière question ou dernier accord posé : il ne compte que tant que le run attend.
   readonly prompt: PendingInput | null
   readonly runId: string | null
-  // Départ de chaque appel et de chaque sous-agent : leur durée s'en déduit. Mutée en place, elle ne sort pas de
-  // `reduceThread` : recopiée à chaque appel, elle coûtait l'essentiel d'une réduction à 2 000 étapes
+  // Départ des appels et sous-agents. Mutée en place sans sortir de `reduceThread` : la recopier à chaque appel
+  // coûtait l'essentiel d'une réduction à 2 000 étapes
   readonly startedAt: Map<string, number>
   readonly tasks: readonly RunTask[]
 }

@@ -10,6 +10,7 @@ import {
   fiveEvents,
   messageEvent,
   PDF_ATTACHMENT,
+  refusalReply,
   runningEvent,
   toolEvent,
 } from "@/testing/agent-os-fixtures"
@@ -115,8 +116,6 @@ describe("openRunEvents", () => {
           {
             id: ATTACHMENT_ID,
             name: "fiche-acme.pdf",
-            mediaType: "application/pdf",
-            sizeBytes: 19,
           },
         ],
       },
@@ -281,26 +280,29 @@ describe("openRunEvents", () => {
     expect(events).toMatchObject([{ event: { failure_reason: "brand_new_reason" } }])
   })
 
-  it("reads an unknown run as a refusal before any stream", async () => {
-    fake.reply("GET", "/runs/run-x/events", {
-      status: 404,
-      body: { code: "run_not_found", request_id: null },
-    })
-
-    const opened = await open("run-x")
-
-    expect(opened).toEqual({
-      ok: false,
+  it.each([
+    {
+      service: "an unknown run as a refusal before any stream",
+      reply: refusalReply(404, "run_not_found"),
       error: { code: "rejected", status: 404, reason: "run_not_found", requestId: null },
-    })
-  })
-
-  it("reads an unreachable service as unreachable", async () => {
-    fake.reply("GET", "/runs/run-1/events", { drop: true })
+    },
+    {
+      service: "an unreachable service as unreachable",
+      reply: { drop: true } as const,
+      error: { code: "unreachable" },
+    },
+    {
+      service:
+        "a service that never sends its headers as unreachable although the caller signal has no deadline",
+      reply: { hang: true } as const,
+      error: { code: "unreachable" },
+    },
+  ])("reads $service", async ({ reply, error }) => {
+    fake.reply("GET", "/runs/run-1/events", reply)
 
     const opened = await open("run-1")
 
-    expect(opened).toEqual({ ok: false, error: { code: "unreachable" } })
+    expect(opened).toEqual({ ok: false, error })
   })
 
   it("ends the iteration without error and closes the connection when the signal aborts", async () => {
@@ -318,13 +320,5 @@ describe("openRunEvents", () => {
 
     expect(ids).toEqual(["1"])
     await expect.poll(() => fake.openStreams, { interval: 5 }).toBe(0)
-  })
-
-  it("reads a service that never sends its headers as unreachable although the caller signal has no deadline", async () => {
-    fake.reply("GET", "/runs/run-1/events", { hang: true })
-
-    const opened = await open("run-1")
-
-    expect(opened).toEqual({ ok: false, error: { code: "unreachable" } })
   })
 })

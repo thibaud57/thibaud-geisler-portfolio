@@ -1,6 +1,7 @@
 // Parcours d'une session de specs contre le faux agent-os. « Specs & docs » : un dépôt sans BRAINSTORM ne propose
 // qu'une nouvelle feature, au nom obligatoire ; un découpage part avec sa consigne, un PDF et une adresse (un `.docx`
-// reste à quai), ouvre sa page, prend la tête de son groupe et sa ligne y ramène. Depuis une carte sans spec :
+// reste à quai), ouvre sa page, prend la tête de la liste et sa ligne y ramène. Une session dont l'échange est purgé
+// garde sa consigne, ses sources et son résultat ; un message à une session en échec la relance. Depuis une carte sans spec :
 // « Rédiger la spec » ouvre la spec rapide préremplie, on reste sur la carte, qui montre la session à la place du
 // bouton. La spec rapide finie va à cette carte. Sur sa page, le découpage pose ses questions, puis deux cartes en
 // « Backlog » ; une retouche n'en ajoute qu'une ; le merge de sa pull request les passe « Prêt » et ferme la saisie.
@@ -12,9 +13,9 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, factTexts, fakeApi, flat, interruptRuns, moveRun, one, openAdmin, overflows,
-  play, purgeDevProject, requireFakeAgentOs, runPrefix, runsOf, sampleErrors, seedDevCard, seedDevProject, sendRunEvents,
-  shown, sql,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, factTexts, fakeApi, flat, interruptRuns, moveRun, one,
+  openAdmin, overflows, play, producedSpec, purgeDevProject, requireFakeAgentOs, runPrefix, runsOf, seedDevCard,
+  seedDevProject, sendRunEvents, shown, sql,
 } from "./_common.mjs"
 import { sendPullRequestEvent } from "./_github-event.mjs"
 
@@ -36,6 +37,11 @@ const card = {
   id: `${prefix}-carte`,
   title: `${prefix} Alerte envoyée deux fois`,
   notes: "Une même alerte part deux fois.\nConstaté sur le canal e-mail.",
+}
+const purged = {
+  id: `${prefix}-ancienne`,
+  instructions: "Compléter le document avec la collecte.",
+  source: "notes-collecte.pdf",
 }
 const typed = "Découper les alertes par canal,\nsans les réglages."
 const url = "https://docs.example.com/alertes"
@@ -59,22 +65,15 @@ const sessionCount = () =>
   one(`select count(*) from dev_tracking."DevSpecSession" where "projectId" in ('${listed.id}', '${bare.id}')`)
 const running = async () => Number(/^En cours\s*(\d+)/.exec((await factTexts(page)).find((text) => text.startsWith("En cours")) ?? "")?.[1])
 
-// Les lignes du groupe du projet du passage, telles qu'affichées : son en-tête est mis en capitales par le style
-async function groupRows() {
+// Les lignes du projet du passage, dans l'ordre de la liste
+async function projectRows() {
   const rows = (await screens.rows().allInnerTexts()).map(flat)
-  const start = rows.findIndex((row) => row.toLowerCase().includes(listed.name.toLowerCase()))
-  return start < 0 ? [] : rows.slice(start, start + 3)
+  return rows.filter((row) => row.includes(listed.name))
 }
 
-// Une spec produite par un run, au format d'agent-os
-const spec = (subproject, slug, title, depends_on = []) => ({
-  feature_slug: "alertes", subproject, slug, title, goal: `But de ${title}.`, depends_on,
-  spec_path: `docs/superpowers/specs/alertes/${subproject}-${slug}-design.md`,
-  plan_path: `docs/superpowers/plans/alertes/${subproject}-${slug}.md`,
-})
+const spec = (...parts) => producedSpec("alertes", ...parts)
 const finish = (runId, number, ...produced_specs) =>
   moveRun(runId, "done", { pr_url: `https://github.com/${listed.repo}/pull/${number}`, produced_specs })
-// Les cartes posées par le découpage : statut, référence et dépendances
 const placedCards = () =>
   sql(`select concat_ws(' ', status, subproject, substring(notes from 'Dépend de : .*')) from dev_tracking."DevCard"
     where "projectId" = '${listed.id}' and id <> '${card.id}' order by subproject`).trim().split("\n").filter(Boolean)
@@ -108,7 +107,6 @@ async function shootDialog(name, width, dialog) {
   }
 }
 
-// Capture aux deux largeurs, puis retour au poste. Rien ne doit déborder en largeur
 async function shoot(report, name, dialog) {
   if (!captures) return
   await screens.toasts().first().waitFor({ state: "detached" })
@@ -133,8 +131,8 @@ await play(
     ["préparation", async (report) => {
       for (const project of projects) seedDevProject(project)
       // Une session d'hier : la nouvelle doit passer devant elle
-      sql(`insert into dev_tracking."DevSpecSession" (id, "projectId", type, feature, "newFeature", document, "sourceNames", "runId", status, "runCreatedAt", "runUpdatedAt", "updatedAt")
-          values ('${prefix}-ancienne', '${listed.id}', 'DOCUMENT', 'Résumé du matin', false, 'ARCHITECTURE', '{}', '${prefix}-run-ancien', 'DONE', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day');`)
+      sql(`insert into dev_tracking."DevSpecSession" (id, "projectId", type, feature, "newFeature", document, instructions, "sourceNames", "runId", status, "runCreatedAt", "runUpdatedAt", "updatedAt")
+          values ('${purged.id}', '${listed.id}', 'DOCUMENT', 'Résumé du matin', false, 'ARCHITECTURE', '${purged.instructions}', '{${purged.source}}', '${prefix}-run-ancien', 'DONE', now() - interval '1 day', now() - interval '1 day', now() - interval '1 day');`)
       seedDevCard({ ...card, projectId: listed.id, priority: "HAUTE", status: "BACKLOG" })
       report.check(sessionCount() === "1", "deux projets, une session d'hier et une carte sans spec semés", listed.name)
     }],
@@ -145,8 +143,20 @@ await play(
       await screens.rows().first().waitFor()
       await page.waitForTimeout(1500)
       const titled = await shown(main().getByRole("heading", { name: "Specs & docs" }))
-      const rows = await groupRows()
-      report.check(titled && rows[1]?.includes("ARCHITECTURE.md"), "« Specs & docs » liste la session d'hier sous son projet", rows.join(" / "))
+      const rows = await projectRows()
+      report.check(titled && rows.length === 1 && rows[0].includes("ARCHITECTURE.md"), "« Specs & docs » liste la session d'hier avec son projet", rows.join(" / "))
+    }],
+    ["session dont l'échange est purgé", async (report) => {
+      await screens.goto(`${SPECS}/${purged.id}`)
+      const told = await shown(main().getByText("L'échange n'est gardé que 30 jours."))
+      const text = flat(await main().innerText())
+      const inputs = await main().getByRole("textbox").count()
+      report.check(
+        told && text.includes(purged.instructions) && text.includes(purged.source) && text.includes("Résultat") && inputs === 0,
+        "sa page garde la consigne, les sources et le résultat, dit l'échange purgé, sans saisie",
+        text.slice(0, 220),
+      )
+      await screens.openList(SPECS)
     }],
     ["projet sans BRAINSTORM", async (report) => {
       const form = await openNewSession()
@@ -219,10 +229,11 @@ await play(
       await page.goBack()
       await page.waitForURL(`${BASE}${SPECS}`)
       await screens.rows().filter({ hasText: "En file" }).first().waitFor()
-      const rows = await groupRows()
+      const rows = await projectRows()
+      const first = flat(await screens.rows().first().innerText())
       report.check(
-        rows[0]?.toLowerCase().includes("2 sessions") && rows[1]?.includes("Alertes") && rows[1].includes("Découpage") && rows[1].includes("En file") && rows[2]?.includes("ARCHITECTURE.md"),
-        "la session est en tête de son groupe, « En file », sans recharger",
+        rows.length === 2 && rows[0] === first && first.includes("Alertes") && first.includes("Découpage") && first.includes("En file") && rows[1].includes("ARCHITECTURE.md"),
+        "la session est en tête de la liste, « En file », sans recharger",
         rows.join(" / "),
       )
       const after = await running()
@@ -241,6 +252,20 @@ await play(
       await sendRunEvents(run.id, { kind: "text", text: note, starts_message: true })
       report.check(await shown(main().getByText(note)), "la page montre ce que la session écrit")
       await shoot(report, "session")
+    }],
+    ["message à une session en échec", async (report) => {
+      const [run] = await runsOf(listed.repo)
+      await moveRun(run.id, "failed", { failure_reason: "timeout" })
+      const prompt = main().getByRole("textbox", { name: "Répondre ou préciser…" })
+      const asked = "Repars de la BRAINSTORM seule"
+      await prompt.fill(asked)
+      await prompt.press("Enter")
+      await screens.toasts().filter({ hasText: "Message envoyé" }).first().waitFor()
+      const joined = await shown(main().getByText(asked))
+      const { status } = await fakeApi(`/runs/${run.id}`)
+      report.check(joined && status === "queued" && stored(`"runId"`, "DECOUPAGE") === run.id, "le message rejoint l'échange, le même run repart", status)
+      await moveRun(run.id, "running")
+      report.check(await shown(main().getByText("Le run travaille…")), "la page suit le run reparti")
     }],
     ["carte : « Rédiger la spec » préremplie", async (report) => {
       await screens.goto(`${CARDS}?detail=${card.id}`)
@@ -380,17 +405,15 @@ await play(
       report.check(closed && (await main().getByRole("textbox").count()) === 0, "la saisie se ferme avec sa raison")
       await screens.goto(SPECS)
       await screens.rows().first().waitFor()
-      const rows = await groupRows()
+      const rows = await projectRows()
       report.check(
-        rows[0]?.toLowerCase().includes("1 pr à relire") && rows.some((row) => row.includes("PR #191") && row.includes("3 cartes")),
-        "la liste montre le résultat de la session, seule la pull request encore ouverte est à relire",
+        rows.some((row) => row.includes("PR #191") && row.includes("3 cartes")) && rows.some((row) => row.includes("PR #7")),
+        "la liste montre le résultat de chaque session : sa pull request et ses cartes",
         rows.join(" / "),
       )
       await shoot(report, "liste-resultats")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -401,9 +424,6 @@ await play(
       const left = projects.map(({ id }) => purgeDevProject(id))
       report.check(left.every((counts) => counts === "0 0") && sessionCount() === "0", "nettoyage : ni carte, ni projet, ni session restant", `${left.join(" | ")} ; ${sessionCount()} session(s)`)
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

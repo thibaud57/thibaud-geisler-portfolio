@@ -9,7 +9,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 
 import {
-  apiKeyScreens, BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, callTool, cleanupStage, connectMcp, deleteArgs, depositTool, play, refusalDetail, refusalOf, runPrefix, sampleErrors, sql, openAdmin, closeAdmin, storedKey, refuseInIsolation,
+  BASE, MAX_FILE_BYTES, MAX_FILE_MEBIBYTES, apiKeyScreens, callTool, checkedSignOut, cleanupStage, connectMcp,
+  consoleStep, deleteArgs, depositTool, openAdmin, play, refusalDetail, refusalOf, refuseInIsolation, runPrefix, sql,
+  storedKey,
 } from "./_common.mjs"
 
 const CV_KEY = "documents/cv/cv-thibaud-geisler-fr.pdf"
@@ -306,9 +308,7 @@ await play(
       report.check(freed.deleted.id === state.usedTagId, "le tag que portait le projet se supprime ensuite", freed.deleted.label)
       report.check(existingOrders() === ordersBefore, "l'ordre d'affichage des projets et tags existants est inchangé")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     // Une panne du serveur ne doit laisser ni le CV remplacé ni les données de test
@@ -318,9 +318,6 @@ await play(
     await stage("suppression de la clé par l'écran", () => deleteKey(names.key))
     await stage("nettoyage des données de test", () => purge(report))
     await stage("suppression du dossier temporaire", removeDir)
-    await stage("déconnexion de la session admin", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion de la session admin", () => checkedSignOut(report, session))
   },
 )

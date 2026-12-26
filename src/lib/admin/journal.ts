@@ -5,13 +5,13 @@ import { tintedIcon } from "@/lib/tinted-icon"
 
 export type JournalState = "written" | "to_write"
 
-// « À écrire » n'a ni libellé ni glyphe : une liste le rend par sa cellule vide, seul « Rempli » se montre en badge.
+// « À écrire » n'a ni libellé ni glyphe : une liste laisse sa cellule vide.
 export const JOURNAL_WRITTEN_BADGE = {
   label: "Rempli",
   icon: tintedIcon(CircleCheck, "success"),
 } as const
 
-// Tout texte hors des lignes de titre compte, celui d'avant le premier titre et celui d'un bilan sans titre compris ; le gabarit seul ou des sections vidées restent « à écrire ».
+// Tout texte hors des titres compte, même avant le premier ou sans titre ; le gabarit seul ou des sections vidées, non.
 export function journalState(details: string | null): JournalState {
   const written = splitDetailsSections(details ?? "").some(
     ({ chunk, title }) =>

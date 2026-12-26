@@ -2,6 +2,7 @@ import { Plus } from "lucide-react"
 
 import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { textSection } from "@/components/features/admin/detail/detail-sections"
+import { createCardFromFinding } from "@/components/features/admin/dev/audits/create-finding-card"
 import { InlineRecordLink } from "@/components/features/admin/display/record-links"
 import { detailHref } from "@/lib/admin/detail-links"
 import { ADMIN_DEV_CARDS_PATH, devAuditPagePath } from "@/lib/admin/routes"
@@ -34,15 +35,7 @@ export function findingCardLink(card: NonNullable<FindingRow["card"]>) {
   )
 }
 
-interface Handlers {
-  onEdit: () => void
-  onCreateCard: () => void
-}
-
-export function buildFindingDetail(
-  finding: FindingRow,
-  { onEdit, onCreateCard }: Handlers,
-): DetailContent {
+export function buildFindingDetail(finding: FindingRow, onEdit: () => void): DetailContent {
   const { title, category, severity, shownState, card, audit, project, page, detail } = finding
 
   return {
@@ -69,7 +62,14 @@ export function buildFindingDetail(
     onEdit,
     actions:
       shownState === "OUVERT"
-        ? [{ key: "card", label: "Créer une carte", icon: Plus, onClick: onCreateCard }]
+        ? [
+            {
+              key: "card",
+              label: "Créer une carte",
+              icon: Plus,
+              onClick: () => void createCardFromFinding(finding),
+            },
+          ]
         : [],
   }
 }

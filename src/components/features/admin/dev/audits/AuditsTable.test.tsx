@@ -24,7 +24,6 @@ const failed: AuditRow = {
   startedAt: null,
   finishedAt: null,
   findingCount: 0,
-  openCount: 0,
   topSeverity: null,
   tasks: null,
 }

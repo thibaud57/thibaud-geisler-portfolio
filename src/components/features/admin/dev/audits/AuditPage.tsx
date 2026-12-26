@@ -49,7 +49,7 @@ import { runStatusOf } from "@/lib/dev/card-runs"
 import type { SyncedDevAudit } from "@/server/dev/dev-runs"
 import type { AuditPageData } from "@/server/queries/dev-audits"
 
-// Badge du run, et son seul geste : l'arrêter tant qu'il tourne, en relancer un sinon.
+// Un seul geste à côté du badge : arrêter le run tant qu'il tourne, en relancer un sinon.
 function AuditHeader({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKept">) {
   const router = useRouter()
   const { open } = useDevRunThread()
@@ -139,8 +139,9 @@ function FindingsCard({ audit, runKept }: Pick<SyncedDevAudit, "audit" | "runKep
   )
 }
 
-function ResultCard({ findings }: Pick<AuditPageData, "findings">) {
+function ResultCard({ findings, status }: Pick<AuditPageData, "findings" | "status">) {
   const counts = auditResultOf(findings)
+  const noFinding = isActiveRunStatus(runStatusOf(status)) ? "à venir" : "aucun"
 
   return (
     <RunResultCard>
@@ -148,6 +149,7 @@ function ResultCard({ findings }: Pick<AuditPageData, "findings">) {
         icon={ListTodo}
         title={counts.findings ?? "Constats"}
         status={counts.findings === null ? "pending" : undefined}
+        stateLabel={counts.findings === null ? noFinding : undefined}
         durationMs={null}
         // Les comptes par gravité ne se tronquent pas
         className={TRACE_WRAP}
@@ -173,7 +175,7 @@ export function AuditPage({ audit, runKept, tasks }: SyncedDevAudit) {
             {tasks === null ? null : (
               <RunProgressCard description={auditProgressText(audit)} tasks={tasks} />
             )}
-            <ResultCard findings={audit.findings} />
+            <ResultCard findings={audit.findings} status={audit.status} />
           </>
         }
       />

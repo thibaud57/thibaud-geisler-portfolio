@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from "react"
 
 import type { RunStatus } from "@/generated/agent-os"
 import type { ThreadActivity } from "@/lib/agent-jobs/thread-activity"
-import type { RunTask, RunTimes } from "@/lib/dev/run-progress"
+import type { RunTask, RunTimes } from "@/lib/agent-jobs/run-progress"
 import type { IconComponent } from "@/lib/icons"
 
 import { FloatingPanel } from "./FloatingPanel"
@@ -28,7 +28,7 @@ interface Props {
   /** Message de la chaîne illisible, `null` sinon. */
   unreadable: string | null
   streamFailed: boolean
-  /** Run que le bouton d'en-tête arrête, et le nom que sa confirmation reprend. */
+  /** Run que le bouton d'en-tête arrête, avec le nom que sa confirmation reprend. */
   stop: RunStopTexts & { runId: string; name: string }
   footer: ReactNode
   /** Avancement de la session, en bandeau épinglé sous l'en-tête, hors de la zone qui défile. */

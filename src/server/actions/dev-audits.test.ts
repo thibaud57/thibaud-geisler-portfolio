@@ -135,28 +135,23 @@ describe("launchAuditAction", () => {
     expect(state).toMatchObject({ ok: false, errors: { projectId: [message] } })
   })
 
-  it("says a project without repository cannot be audited", async () => {
-    vi.mocked(launchAudit).mockResolvedValue(fail({ code: "no_repo" }))
-
-    const state = await launch()
-
-    expect(state).toMatchObject({ errors: { projectId: ["Ce projet n'a pas de dépôt."] } })
-  })
-
   it.each([
-    { code: "no_site" as const, message: "Ce projet n'a pas de site." },
+    { code: "no_repo" as const, kind: "DEPOT", message: "Ce projet n'a pas de dépôt." },
+    { code: "no_site" as const, kind: "SITE", message: "Ce projet n'a pas de site." },
     {
       code: "site_blocked" as const,
+      kind: "SITE",
       message: "Adresse du site interne ou introuvable : vérifiez la fiche du projet.",
     },
     {
       code: "site_changed" as const,
+      kind: "SITE",
       message: "L'adresse du site vient de changer : relancez l'audit.",
     },
-  ])("says why the site cannot be audited: $code", async ({ code, message }) => {
+  ])("says why the project cannot be audited: $code", async ({ code, kind, message }) => {
     vi.mocked(launchAudit).mockResolvedValue(fail({ code }))
 
-    const state = await launch(launchForm({ kind: "SITE" }))
+    const state = await launch(launchForm({ kind }))
 
     expect(state).toMatchObject({ errors: { projectId: [message] } })
   })

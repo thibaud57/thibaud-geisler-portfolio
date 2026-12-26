@@ -32,8 +32,6 @@ export const choice = (
 export const attachmentRef = (name: string): AttachmentRef => ({
   id: `attachment-${name}`,
   name,
-  mediaType: "application/pdf",
-  sizeBytes: 1024,
 })
 
 export const answer = (

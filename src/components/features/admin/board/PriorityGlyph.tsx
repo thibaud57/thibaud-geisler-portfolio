@@ -9,11 +9,10 @@ export function PriorityGlyph({ priority }: { priority: WorkstreamPriority | Dev
   return (
     <FocusableTooltip
       label={`Priorité : ${WORKSTREAM_PRIORITY_LABELS[priority]}`}
-      // Les barres du signal partent du bas à gauche de leur boîte : la marge droite compense le vide
-      // qu'elles y laissent, le décalage haut les pose sur la ligne de base du titre.
+      // Les barres partent du bas à gauche de leur boîte : marge droite contre le vide, décalage vers la ligne de base
       className="mt-0.5 -mr-1 shrink-0"
     >
-      {/* À la taille de l'anneau des tâches, sa couleur venant de la table des priorités. */}
+      {/* À la taille de l'anneau des tâches */}
       <Icon aria-hidden className="size-4" />
     </FocusableTooltip>
   )

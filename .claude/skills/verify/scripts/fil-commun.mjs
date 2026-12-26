@@ -4,8 +4,9 @@
 
 import { randomUUID } from "node:crypto"
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, consoleErrors, interruptRuns, moveRun, one, openAdmin, overflows, play, purgeCrm,
-  purgeDevProject, requireFakeAgentOs, runPrefix, sampleErrors, scriptFake, seedDevProject, sendRunEvents, shown, sql,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleErrors, consoleStep, fakeApi, interruptRuns, moveRun, one,
+  openAdmin, overflows, play, purgeCrm, purgeDevProject, requireFakeAgentOs, runPrefix, scriptFake, seedDevProject,
+  sendRunEvents, shown, sql, until,
 } from "./_common.mjs"
 
 const VIEWPORT = { width: 380, height: 800 }
@@ -29,7 +30,6 @@ const errors = []
 const text = (value) => ({ kind: "text", text: value, starts_message: true })
 const tool = (callId, name, phase, { target = null, label = null, agentId = null, isError = null } = {}) =>
   ({ kind: "tool", tool_call_id: callId, name, phase, is_error: isError, target, label, agent_id: agentId })
-// Un appel parti puis fini
 const call = (callId, name, { isError = false, ...detail } = {}) => [
   tool(callId, name, "started", detail),
   tool(callId, name, "finished", { ...detail, isError }),
@@ -46,6 +46,7 @@ const todo = {
     ["Rendre compte", "pending"],
   ].map(([label, status]) => ({ label, status, started_at: status === "pending" ? null : new Date().toISOString(), finished_at: null })),
 }
+const capture = { kind: "image", attachment_id: randomUUID(), caption: "Écran des alertes après le changement", media_type: "image/png" }
 const question = {
   kind: "question",
   questions: [{ question: "Quelle raison sociale garder ?", header: "Choix", options: [{ label: "Acme", description: "" }, { label: "Acme France", description: "" }], multi_select: false }],
@@ -63,23 +64,13 @@ const promptField = (panel) => panel.locator('textarea[data-slot="input-group-co
 const sendButton = (panel) => panel.getByRole("button", { name: "Envoyer", exact: true })
 const titles = async (panel) => (await panel.locator('[data-slot="trace-title"]').allTextContents()).join(" | ")
 
-async function until(condition, timeout = 20_000) {
-  const deadline = Date.now() + timeout
-  while (Date.now() < deadline) {
-    const value = await condition()
-    if (value) return value
-    await new Promise((done) => setTimeout(done, 250))
-  }
-  return null
-}
-
 async function expectedRun(statement) {
   const runId = await until(() => one(statement))
   if (!runId) throw new Error("aucun run enregistré par l'app")
   return runId
 }
 
-// La page, et la fenêtre du fil qui défile chez elle
+// La fenêtre du fil défile chez elle : un débordement ne se verrait pas sur la page
 const overflowing = async (page) =>
   (await overflows(page)) ||
   page.evaluate(() => {
@@ -172,7 +163,6 @@ async function jobThread(report, theme, page, launched) {
   check(Boolean(tasks), "le bandeau se déplie sur les quatre tâches")
   await strip(panel).locator('[data-slot="trace-collapsible-trigger"]').click()
 
-  // Saisie pendant le travail
   const sent = actionsSent(page)
   await input.fill("Garde Acme")
   await input.press("Enter")
@@ -186,7 +176,6 @@ async function jobThread(report, theme, page, launched) {
   await page.waitForTimeout(1000)
   check(Boolean(open) && sent.length === 0 && (await input.inputValue()) === "Garde Acme", "la question ouvre l'envoi, rien ne part seul")
 
-  // Réponse tapée avec une pièce
   await attach(panel, "capture-acme.png", "image/png", PNG)
   await sendButton(panel).click()
   const answer = ownerTurn(panel, "Garde Acme")
@@ -198,7 +187,6 @@ async function jobThread(report, theme, page, launched) {
   const replayed = await shown(ownerTurn(panel, "Garde Acme").getByRole("link", { name: "Ouvrir capture-acme.png" }))
   check(replayed, "au rechargement, la bulle et sa pièce sont toujours là, la pièce s'ouvre")
 
-  // Suite d'un job terminé, avec une pièce
   await moveRun(runId, "done")
   const followUp = panel.getByPlaceholder("Demander une suite au job…")
   await followUp.fill("Ajoute le secteur")
@@ -269,6 +257,13 @@ async function devTicket(report, theme, page) {
   await page.getByRole("button", { name: /^Ouvrir le fil/ }).first().click()
   await panel.waitFor()
 
+  const ref = `C-${one(`select number from dev_tracking."DevCard" where id = '${card.id}'`)}`
+  const project = `${prefix} Agent de veille`
+  const origin = await shown(panel.getByRole("link", { name: new RegExp(`Lancé depuis la carte ${ref} .*${project}`) }))
+  const spec = panel.getByRole("link", { name: `alertes-${theme}/01-schema-design.md` })
+  const specHref = (await shown(spec)) ? await spec.getAttribute("href") : null
+  check(origin && specHref?.endsWith(`-agent-veille/blob/develop/docs/superpowers/specs/alertes-${theme}/01-schema-design.md`), "le fil s'ouvre sur sa carte d'origine et le lien de sa spec", specHref ?? "")
+
   await moveRun(runId, "running")
   await sendRunEvents(runId, text("Je lis le code."),
     ...call("d-1", "Read", file("src/lib/alertes.ts")),
@@ -292,6 +287,42 @@ async function devTicket(report, theme, page) {
   check(folded === "false" && nested && (await titles(panel)).includes("src/lib/format.ts"), "la ligne du sous-agent se déplie sur ses propres étapes")
   check(!(await overflowing(page)), "aucun débordement horizontal, sous-agent déplié")
   await group.click()
+
+  await scriptFake({ events: { [runId]: [capture, question] }, runs: { [runId]: { status: "waiting" } } })
+  const image = panel.getByRole("img", { name: capture.caption })
+  const asked = panel.getByText(question.questions[0].question)
+  const loaded = (await shown(image)) && (await shown(asked)) && (await until(() => image.evaluate((node) => node.naturalWidth > 0)))
+  const [above, below] = [await image.boundingBox(), await asked.first().boundingBox()]
+  check(Boolean(loaded) && above.y + above.height <= below.y, "la capture et sa légende précèdent la question", `${Math.round(above?.y)} puis ${Math.round(below?.y)}`)
+
+  await panel.getByRole("button", { name: "Fermer", exact: true }).click()
+  await panel.waitFor({ state: "detached" })
+  const address = page.url()
+  await page.getByRole("button", { name: /^Runs en cours/ }).click()
+  const runsPanel = page.locator('[data-slot="popover-content"]')
+  const row = runsPanel.getByRole("button", { name: /Implémentation/ }).filter({ hasText: `${ref} · ${project}` }).filter({ hasText: "En attente" })
+  const listed = await shown(row)
+  check(listed, "le panneau des runs nomme son type, sa carte et son état", (await runsPanel.innerText()).replace(/\s+/g, " ").slice(0, 200))
+  await row.click()
+  check((await shown(asked)) && !(await runsPanel.isVisible()) && page.url() === address, "un clic y ouvre le fil, sans changer de page")
+
+  // Le run a avancé entre-temps : la réponse est refusée et le fil se relit
+  const reads = []
+  page.on("request", (request) => request.url().includes(`/admin/api/runs/${runId}/events`) && reads.push(request.url()))
+  const answerQuestion = async () => {
+    await panel.getByRole("radio", { name: "Acme", exact: true }).click()
+    await panel.getByRole("button", { name: "Répondre", exact: true }).click()
+  }
+  await scriptFake({ "POST /runs/{id}/answer": { status: 409 } })
+  await answerQuestion()
+  const refused = await shown(page.locator('[data-sonner-toast][data-type="error"]'))
+  check(refused && Boolean(await until(() => reads.length > 0)), "une réponse arrivée trop tard est refusée et recharge le fil", `${reads.length} relecture(s)`)
+  await scriptFake({})
+  await asked.first().waitFor()
+  await answerQuestion()
+  const answered = await until(async () => (await fakeApi(`/runs/${runId}`)).question === null)
+  check(Boolean(answered), "rétabli, la même réponse passe")
+  await moveRun(runId, "running")
 
   await sendRunEvents(runId, text("Je relance la suite."),
     tool("d-7", "Bash", "started", { label: "Lancer toute la suite" }),
@@ -348,9 +379,7 @@ await play(
         }
       },
     ]),
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -363,9 +392,6 @@ await play(
         + (select count(*) from freelance."AssistantTurn" where message like '${prefix}%')`)
       report.check(project === "0 0" && left === "0", "nettoyage : ni entreprise, ni tour, ni carte, ni projet restant", `${left} ${project}`)
     })
-    await stage("déconnexion", async () => {
-      const failure = await closeAdmin(session)
-      report.check(failure === null, "déconnexion de la session admin", failure ?? "")
-    })
+    await stage("déconnexion", () => checkedSignOut(report, session))
   },
 )

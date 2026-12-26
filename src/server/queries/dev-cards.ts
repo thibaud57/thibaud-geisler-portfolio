@@ -14,7 +14,7 @@ import { compareDevCards } from "@/lib/dev/dev-cards"
 import type { FeatureCard } from "@/lib/dev/features"
 import { specLinkOf } from "@/lib/dev/produced-specs"
 import { isAwaitingMerge, type PullRequestSummary } from "@/lib/dev/pull-requests"
-import type { RunTask } from "@/lib/dev/run-progress"
+import type { RunTask } from "@/lib/agent-jobs/run-progress"
 import { sessionTitleOf } from "@/lib/dev/spec-sessions"
 import { parseSubprojectRef } from "@/lib/dev/subproject-ref"
 import {
@@ -40,7 +40,7 @@ export const devCardRunSummarySelect = {
   quotaResetsAt: true,
 } as const satisfies Prisma.DevCardRunSelect
 
-export type DevCardRunSummary = Readonly<
+type DevCardRunSummary = Readonly<
   Prisma.DevCardRunGetPayload<{ select: typeof devCardRunSummarySelect }>
 >
 
@@ -51,7 +51,7 @@ export const LATEST_DEV_RUN = {
 } as const satisfies Prisma.DevCardRunFindManyArgs
 
 /** La session de specs d'une carte qui tourne. */
-export interface DevCardSession {
+interface DevCardSession {
   readonly id: DevSpecSessionId
   readonly status: DevRunStatus
   readonly title: string
@@ -89,7 +89,7 @@ export interface DevCardRow {
   readonly version: string
 }
 
-export interface DevCardFilters {
+interface DevCardFilters {
   readonly projectId?: DevProjectId
   readonly status?: DevCardStatus
   readonly type?: DevCardType
@@ -239,6 +239,11 @@ export async function findDevCard(id: DevCardId): Promise<DevCardRow | null> {
   if (row === null) return null
   const [card = null] = await toDevCardRows([row])
   return card
+}
+
+export async function findDevCardTitle(id: DevCardId): Promise<string | null> {
+  const row = await prisma.devCard.findUnique({ where: { id }, select: { title: true } })
+  return row?.title ?? null
 }
 
 export function countDevCards(projectId: DevProjectId): Promise<number> {

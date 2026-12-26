@@ -6,8 +6,8 @@
 import { randomUUID } from "node:crypto"
 
 import {
-  BASE, blankPdf, cleanupStage, closeAdmin, content, dayFromNow, factTexts, flat, frDate, isoDay, nextInvoiceNumber, one, openAdmin,
-  play, purgeCrmLeftovers, runPrefix, sampleErrors, sql,
+  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, content, dayFromNow, factTexts, flat, frDate, isoDay,
+  nextInvoiceNumber, one, openAdmin, play, purgeCrmLeftovers, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -207,9 +207,7 @@ await play(
       await screens.dialog().getByRole("heading", { name: "Nouvelle facture" }).waitFor()
       report.check(true, "le CRA redevient à facturer depuis la mission")
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
   ],
   async (report) => {
     const stage = cleanupStage(report)
@@ -227,7 +225,6 @@ await play(
       const { removed, left } = purgeCrmLeftovers(prefix)
       report.check(left + invoiceCount() === 0, "aucune ligne du passage ne reste en base", `${removed} retirée(s) en fin de passage`)
     })
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

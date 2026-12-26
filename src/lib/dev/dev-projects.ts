@@ -10,7 +10,6 @@ export const DEV_PROJECTS_PAGE = {
   subtitle: "Tous les projets, les actifs en premier.",
 } as const
 
-// Un même mot pour la colonne, la page et le formulaire.
 export const DEV_PROJECT_FIELD_LABELS = {
   project: "Projet",
   name: "Nom",

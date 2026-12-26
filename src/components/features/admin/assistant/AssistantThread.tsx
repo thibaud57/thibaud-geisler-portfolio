@@ -18,7 +18,7 @@ import { ChatPrompt } from "@/components/features/admin/agents/ChatPrompt"
 import { FloatingPanel } from "@/components/features/admin/agents/FloatingPanel"
 import { RunProgressStrip } from "@/components/features/admin/agents/RunProgressStrip"
 import { RetryMarker, STREAM_LOST_TEXT } from "@/components/features/admin/agents/ThreadErrorMarker"
-import { answerWithText } from "@/components/features/admin/agents/ThreadItems"
+import { answerWithText } from "@/components/features/admin/agents/thread-delivery"
 import { SeparatorMarker, WorkingMarker } from "@/components/features/admin/agents/ThreadMarker"
 import { ThreadScroller } from "@/components/features/admin/agents/ThreadScroller"
 import {
@@ -36,7 +36,7 @@ import { createIdempotencyKeys } from "@/lib/agent-jobs/idempotency-keys"
 import { reduceThread, type Thread } from "@/lib/agent-jobs/thread"
 import { isActiveRunStatus } from "@/lib/agent-os/run-events"
 import { assertNever } from "@/lib/assert-never"
-import { runTimesOf } from "@/lib/dev/run-progress"
+import { runTimesOf } from "@/lib/agent-jobs/run-progress"
 import type { AssistantConversationId } from "@/lib/ids"
 import {
   readAssistantConversation,
@@ -280,7 +280,6 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
           ASSISTANT_TOASTS.answered,
           reload,
         )
-      // La saisie est fermée ou offre « Arrêter » : elle n'envoie rien
       case "stop":
       case "closed":
         return Promise.resolve({ ok: false })

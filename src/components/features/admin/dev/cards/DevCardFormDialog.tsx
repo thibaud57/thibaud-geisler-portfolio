@@ -2,16 +2,14 @@
 
 import { useActionState, useId, useState } from "react"
 
+import { DevProjectCombobox } from "@/components/features/admin/dev/DevProjectCombobox"
 import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormError } from "@/components/features/admin/form/FormError"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
-import {
-  SingleSelectCombobox,
-  type SingleSelectOption,
-} from "@/components/features/admin/form/SingleSelectCombobox"
+import type { SingleSelectOption } from "@/components/features/admin/form/SingleSelectCombobox"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
@@ -144,10 +142,8 @@ function DevCardForm({
           errors={state.errors.title}
         />
       </div>
-      <SingleSelectCombobox
+      <DevProjectCombobox
         id={`${formId}-projectId`}
-        name="projectId"
-        label={LABELS.projectId}
         options={options}
         value={projectId}
         onChange={(next) => {
@@ -155,10 +151,6 @@ function DevCardForm({
           dismissRefusal()
         }}
         errors={state.errors.projectId}
-        modal
-        placeholder="Choisir un projet"
-        searchPlaceholder="Rechercher un projet"
-        emptyMessage="Aucun projet ne correspond."
         help={options.length === 0 ? NO_PROJECT_MESSAGE : undefined}
       />
       <SelectField

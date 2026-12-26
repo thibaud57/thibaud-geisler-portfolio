@@ -2,8 +2,9 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 
-import { devProjectIdSchema, devSpecSessionIdSchema } from "@/lib/ids"
+import { devSpecSessionIdSchema } from "@/lib/ids"
 import { launchSpecSessionAction } from "@/server/actions/dev-spec-sessions"
+import { devProjectOption } from "@/testing/dev-cards"
 
 import { OpeningSpecSessionDialog } from "./OpeningSpecSessionDialog"
 
@@ -16,7 +17,7 @@ vi.mock("@/components/features/admin/agents/ActiveRunsProvider", () => ({
   useActiveRuns: () => ({ refresh: vi.fn() }),
 }))
 
-const projectOptions = [{ value: devProjectIdSchema.parse("d1"), label: "Agent de veille" }]
+const projectOptions = [devProjectOption()]
 
 describe("OpeningSpecSessionDialog", () => {
   it("opens the page of the session it launched", async () => {

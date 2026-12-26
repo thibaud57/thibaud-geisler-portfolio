@@ -48,22 +48,25 @@ describe("useReopenOnRestart", () => {
     expect(restarts).toBe(1)
   })
 
-  it("ignores a reading older than the failure", () => {
-    const restarts = restartsOver([
-      ["running", "running"],
-      ["running", "failed"],
-      ["failed", "failed"],
-    ])
-
-    expect(restarts).toBe(0)
-  })
-
-  it("does not mistake a second failure for a restart", () => {
-    const restarts = restartsOver([
-      ["failed", "queued"],
-      ["running", "running"],
-      ["running", "failed"],
-    ])
+  it.each<[string, readonly Step[]]>([
+    [
+      "ignores a reading older than the failure",
+      [
+        ["running", "running"],
+        ["running", "failed"],
+        ["failed", "failed"],
+      ],
+    ],
+    [
+      "does not mistake a second failure for a restart",
+      [
+        ["failed", "queued"],
+        ["running", "running"],
+        ["running", "failed"],
+      ],
+    ],
+  ])("%s", (_label, steps) => {
+    const restarts = restartsOver(steps)
 
     expect(restarts).toBe(0)
   })

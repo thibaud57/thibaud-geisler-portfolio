@@ -258,10 +258,9 @@ type StreamedResponse = Response & { readonly body: ReadableStream<Uint8Array> }
 const hasBody = (response: Response): response is StreamedResponse => response.body !== null
 
 /**
- * Ouvre un `GET` dont le corps se lit en flux, un statut non 200 étant rendu avant tout flux. Le `signal` de l'appelant
- * couvre tout le flux et remplace le délai d'`agentOsFetch` (un flux d'événements vit bien plus longtemps) : seule
- * l'attente des en-têtes reste bornée, sinon un service qui accepte la connexion sans répondre bloquerait jusqu'au
- * départ du navigateur.
+ * `GET` lu en flux, un statut non 200 rendu avant tout flux. Le `signal` de l'appelant couvre tout le flux et remplace
+ * le délai d'`agentOsFetch`, trop court pour des événements : seule l'attente des en-têtes reste bornée, sinon un
+ * service muet après la connexion bloquerait jusqu'au départ du navigateur.
  */
 export async function openAgentOsStream(
   path: string,

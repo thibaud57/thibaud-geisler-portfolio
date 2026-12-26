@@ -103,7 +103,7 @@ export const accountingRateEntity = defineEntity({
   },
   // Un taux n'a pas de nom
   async labelOf(id) {
-    return (await hasPublisherRate(id)) ? { label: null } : null
+    return (await hasPublisherRate(accountingRateIdSchema.parse(id))) ? { label: null } : null
   },
   querySchema,
   async query({ order, limit, offset }) {

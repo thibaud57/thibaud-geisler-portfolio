@@ -3,7 +3,9 @@ import userEvent from "@testing-library/user-event"
 import { useCallback } from "react"
 import { describe, expect, it, vi } from "vitest"
 
-import { PageRecordProvider, usePageRecord } from "./page-record"
+import { PublishedRecord } from "@/testing/page-record"
+
+import { PageRecordProvider } from "./page-record"
 import { useEditableRowDetail } from "./use-editable-row-detail"
 
 vi.mock("next/navigation", () => ({
@@ -17,10 +19,6 @@ interface Row {
 }
 
 const rows: readonly Row[] = [{ id: "f1", title: "Flux sans reprise" }]
-
-function PublishedRecord() {
-  return <output>{usePageRecord().detail?.id ?? "aucune fiche"}</output>
-}
 
 function List({ publish }: { publish?: boolean }) {
   const build = useCallback(

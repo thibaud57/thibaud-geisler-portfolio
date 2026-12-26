@@ -1,4 +1,3 @@
-// Le site : compte admin, éditeur et pages légales, puis le catalogue du portfolio
 import type { Prisma } from "@/generated/prisma/client"
 
 import type { SeedDates } from "./dates"

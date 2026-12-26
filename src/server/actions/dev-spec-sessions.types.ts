@@ -11,11 +11,10 @@ type InputOf<TType extends DevSpecSessionType> = Omit<
 >
 
 // Les champs des trois sessions réunis : chacune n'a que les siens.
-export type SpecSessionFields = InputOf<"DOCUMENT"> &
-  InputOf<"SPEC_RAPIDE"> & { type: DevSpecSessionType }
+type SpecSessionFields = InputOf<"DOCUMENT"> & InputOf<"SPEC_RAPIDE"> & { type: DevSpecSessionType }
 
 // `form` : un refus qu'aucun champ ne porte.
-export type SpecSessionFormField = keyof SpecSessionFields | "form"
+type SpecSessionFormField = keyof SpecSessionFields | "form"
 
 /** `attachment_unavailable` : les pièces envoyées sont à retirer de la saisie. */
 export type SpecSessionFormState = FormActionState<

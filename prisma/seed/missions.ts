@@ -1,4 +1,3 @@
-// Suivi de mission (pièces, phases, chantiers, CRA) et historique des expériences
 import type { Prisma } from "@/generated/prisma/client"
 import { replaceDetailsSection } from "@/lib/crm/details-sections"
 import { ACTIVITY_REPORT_TEMPLATE } from "@/lib/missions/activity-report-content"

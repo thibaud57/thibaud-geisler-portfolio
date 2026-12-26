@@ -27,10 +27,37 @@ describe("devCardInputSchema", () => {
     expect(refusedPaths({ subproject })).toEqual([["subproject"]])
   })
 
-  it("accepts a Sentry short id", () => {
-    const result = devCardInputSchema.parse(devCard({ sentryIssue: "ACME-WEB-16" }))
+  const longNotes = "Constat détaillé. ".repeat(20).trim()
 
-    expect(result.sentryIssue).toBe("ACME-WEB-16")
+  it.each([
+    {
+      said: "accepts a Sentry short id",
+      field: "sentryIssue",
+      typed: "ACME-WEB-16",
+      read: "ACME-WEB-16",
+    },
+    {
+      said: "brings a title back to one line",
+      field: "title",
+      typed: " Notifier\r\n\tles alertes ",
+      read: "Notifier les alertes",
+    },
+    {
+      said: "accepts notes longer than 200 characters",
+      field: "notes",
+      typed: longNotes,
+      read: longNotes,
+    },
+    {
+      said: "brings the submitted line breaks of the notes back to LF",
+      field: "notes",
+      typed: "Constat\r\nReproduction",
+      read: "Constat\nReproduction",
+    },
+  ] as const)("$said", ({ field, typed, read }) => {
+    const result = devCardInputSchema.parse(devCard({ [field]: typed }))
+
+    expect(result[field]).toBe(read)
   })
 
   it.each(["acme-web-16", "https://acme.sentry.io/issues/16", `ACME-${"1".repeat(60)}`])(
@@ -48,29 +75,9 @@ describe("devCardInputSchema", () => {
     expect(result).toMatchObject({ subproject: null, sentryIssue: null, notes: null })
   })
 
-  it("brings a title back to one line", () => {
-    const result = devCardInputSchema.parse(devCard({ title: " Notifier\r\n\tles alertes " }))
-
-    expect(result.title).toBe("Notifier les alertes")
-  })
-
-  it("accepts notes longer than 200 characters", () => {
-    const notes = "Constat détaillé. ".repeat(20).trim()
-
-    const result = devCardInputSchema.parse(devCard({ notes }))
-
-    expect(result.notes).toBe(notes)
-  })
-
   it("asks for a project when none is chosen", () => {
     const result = devCardInputSchema.safeParse(devCard({ projectId: "" }))
 
     expect(result.error?.issues.map((issue) => issue.message)).toEqual(["Choisissez un projet"])
-  })
-
-  it("brings the submitted line breaks of the notes back to LF", () => {
-    const result = devCardInputSchema.parse(devCard({ notes: "Constat\r\nReproduction" }))
-
-    expect(result.notes).toBe("Constat\nReproduction")
   })
 })

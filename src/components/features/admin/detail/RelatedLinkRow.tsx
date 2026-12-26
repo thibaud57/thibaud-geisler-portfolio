@@ -5,7 +5,7 @@ import Link from "next/link"
 import type { LinkMarker, RelatedLink } from "@/lib/admin/related-links"
 import { InlineRecordButton } from "@/components/features/admin/display/record-links"
 import { TruncateTooltip } from "@/components/features/admin/display/TruncateTooltip"
-import { RECORD_LINK_CLASS } from "@/lib/typography"
+import { RECORD_LINK_CLASS, STANDALONE_LINK_CLASS } from "@/lib/typography"
 import { safeExternalUrl } from "@/lib/url"
 import { cn } from "@/lib/utils"
 
@@ -43,7 +43,7 @@ export function RelatedLinkRow({ link }: Props) {
             href={externalHref}
             target="_blank"
             rel="noopener noreferrer"
-            className={RECORD_LINK_CLASS}
+            className={STANDALONE_LINK_CLASS}
           >
             {link.label}
           </a>

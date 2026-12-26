@@ -62,28 +62,32 @@ describe("GET /admin/api/dev/projects/[id]/features", () => {
     expect(await bodyOf(response)).toEqual({
       ok: true,
       features: [
-        { title: "Collecte", section: "mvp", hasCards: true },
-        { title: "Alertes", section: "post_mvp", hasCards: false },
+        { title: "Collecte", hasCards: true },
+        { title: "Alertes", hasCards: false },
       ],
     })
   })
 
-  it("says the repository has no brainstorm", async () => {
-    vi.mocked(listFeatures).mockResolvedValue(rejected("brainstorm_not_found", 404))
+  it.each([
+    {
+      said: "the repository has no brainstorm",
+      answer: rejected("brainstorm_not_found", 404),
+      status: 200,
+      reason: "no_brainstorm",
+    },
+    {
+      said: "the features are unavailable when agent-os does not answer",
+      answer: unreachable(),
+      status: 503,
+      reason: "unavailable",
+    },
+  ])("says $said", async ({ answer, status, reason }) => {
+    vi.mocked(listFeatures).mockResolvedValue(answer)
 
     const response = await read()
 
-    expect(response.status).toBe(200)
-    expect(await bodyOf(response)).toEqual({ ok: false, reason: "no_brainstorm" })
-  })
-
-  it("says the features are unavailable when agent-os does not answer", async () => {
-    vi.mocked(listFeatures).mockResolvedValue(unreachable())
-
-    const response = await read()
-
-    expect(response.status).toBe(503)
-    expect(await bodyOf(response)).toEqual({ ok: false, reason: "unavailable" })
+    expect(response.status).toBe(status)
+    expect(await bodyOf(response)).toEqual({ ok: false, reason })
   })
 
   it("finds nothing for a project without repository", async () => {

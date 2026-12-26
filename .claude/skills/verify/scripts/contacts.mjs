@@ -2,7 +2,9 @@
 // la même personne portant alors les deux fiches. Le contact créé est supprimé par l'écran.
 // Tout porte le préfixe du passage.
 
-import { BASE, crmLeft, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, personId } from "./_common.mjs"
+import {
+  BASE, checkedSignOut, consoleStep, crmLeft, openAdmin, personId, play, purgeCrmLeftovers, runPrefix,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -54,9 +56,7 @@ await play(
         "lead promu contact : la même personne porte les deux fiches, liées l'une à l'autre",
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/contacts", names.contact)
       // Aucun écran ne supprime un lead : la personne promue part en nettoyage SQL
@@ -69,7 +69,6 @@ await play(
     const people = [ids.person].filter(Boolean)
     const purged = purgeCrmLeftovers(prefix, { people })
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )

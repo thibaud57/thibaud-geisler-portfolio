@@ -29,11 +29,10 @@ import {
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
-import type { RunTask } from "@/lib/dev/run-progress"
+import type { RunTask } from "@/lib/agent-jobs/run-progress"
 
 import type { TasksByRun } from "./dev-cards"
 
-/** Ce que la liste, la page et le fil savent d'un audit. */
 export interface AuditRunRow {
   readonly id: DevAuditId
   readonly runId: string
@@ -67,8 +66,6 @@ export interface FindingRow {
 
 export interface AuditRow extends AuditRunRow {
   readonly findingCount: number
-  /** Ses constats à traiter encore ouverts, carte créée comprise. */
-  readonly openCount: number
   readonly topSeverity: { readonly severity: DevFindingSeverity; readonly count: number } | null
   /** La liste que tient sa session, lue chez agent-os, `null` sans elle. */
   readonly tasks: readonly RunTask[] | null
@@ -196,7 +193,6 @@ export async function findDevAuditLists(tasks: TasksByRun = NO_TASKS): Promise<D
     prisma.devProject.count({ where: { repo: { not: null } } }),
   ])
   const open = openOnes(toTreat)
-  const openByAudit = Map.groupBy(open, ({ audit }) => audit.id)
   const [last] = audits
 
   return {
@@ -205,7 +201,6 @@ export async function findDevAuditLists(tasks: TasksByRun = NO_TASKS): Promise<D
       return {
         ...run,
         findingCount: findings.length,
-        openCount: openByAudit.get(run.id)?.length ?? 0,
         topSeverity: top
           ? {
               severity: top.severity,

@@ -55,7 +55,6 @@ interface AssistantContextValue {
   attach: (id: AssistantConversationId) => void
 }
 
-// Une seule fenêtre : elle montre le fil d'un job, celui d'un run de dev ou l'assistant, jamais deux à la fois
 type Panel =
   | { readonly kind: "closed" }
   | { readonly kind: "job"; readonly thread: OpenJobThread }
@@ -164,7 +163,7 @@ export function AgentPanelProvider({ children }: { children: ReactNode }) {
     () => ({
       isOpen,
       conversation,
-      // Maquette `toggleAssistant` : depuis le fil d'un run, rend la fenêtre à l'assistant
+      // Depuis le fil d'un run, la bascule rend la fenêtre à l'assistant au lieu de la fermer
       toggle: () => {
         setPanel((current) => (current.kind === "assistant" ? CLOSED : ASSISTANT))
       },

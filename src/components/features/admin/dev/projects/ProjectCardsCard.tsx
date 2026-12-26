@@ -4,7 +4,6 @@ import { useMemo, useState } from "react"
 import { Columns3 } from "lucide-react"
 
 import { BoardPeriodSelect } from "@/components/features/admin/board/BoardPeriodSelect"
-import { BoardSkeleton } from "@/components/features/admin/board/BoardSkeleton"
 import { useBoardPeriod } from "@/components/features/admin/board/use-board-period"
 import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import {
@@ -21,6 +20,7 @@ import {
 } from "@/components/features/admin/dev/cards/dev-card-columns"
 import { DevCardFormDialog } from "@/components/features/admin/dev/cards/DevCardFormDialog"
 import { DevCardsBoard } from "@/components/features/admin/dev/cards/DevCardsBoard"
+import { DevCardsBoardSkeleton } from "@/components/features/admin/dev/cards/DevCardsBoardSkeleton"
 import { useDevCardDetail } from "@/components/features/admin/dev/cards/use-dev-card-detail"
 import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import {
@@ -29,13 +29,8 @@ import {
 } from "@/components/features/admin/table/EmptyState"
 import { useFacetedSearch } from "@/components/features/admin/table/use-faceted-search"
 import { Card, CardContent } from "@/components/ui/card"
-import { Skeleton } from "@/components/ui/skeleton"
 import { DEFAULT_PAGE_SIZE } from "@/lib/admin/pagination"
-import {
-  DEV_CARD_STATUSES,
-  devCardsByLatestUpdate,
-  devCardsWithinPeriod,
-} from "@/lib/dev/dev-cards"
+import { devCardsByLatestUpdate, devCardsWithinPeriod } from "@/lib/dev/dev-cards"
 import type { DevProjectId } from "@/lib/ids"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 import type { DevProjectOption } from "@/server/queries/dev-projects"
@@ -174,10 +169,7 @@ export function ProjectCardsCardSkeleton() {
       <CardHeading {...HEADING} />
       {/* Le squelette du tableau prend la hauteur qu'on lui laisse. */}
       <CardContent className="flex h-80 flex-col">
-        <BoardSkeleton
-          columns={DEV_CARD_STATUSES.length}
-          toolbar={<Skeleton className="h-8 w-full max-w-80" />}
-        />
+        <DevCardsBoardSkeleton />
       </CardContent>
     </Card>
   )

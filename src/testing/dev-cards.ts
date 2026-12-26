@@ -1,7 +1,14 @@
 import type { FeatureCard } from "@/lib/dev/features"
 import { devCardIdSchema, devProjectIdSchema } from "@/lib/ids"
+import type { DevProjectFeaturesResponse } from "@/lib/schemas/dev-spec-session"
 import type { DevCardRow } from "@/server/queries/dev-cards"
 import type { DevProjectOption } from "@/server/queries/dev-projects"
+
+/** Les features lues d'un dépôt, aucune ne portant encore de carte. */
+export const featureListing = (...titles: string[]): DevProjectFeaturesResponse => ({
+  ok: true,
+  features: titles.map((title) => ({ title, hasCards: false })),
+})
 
 export const devProjectOption = (overrides: Partial<DevProjectOption> = {}): DevProjectOption => ({
   value: devProjectIdSchema.parse("d1"),
@@ -11,7 +18,6 @@ export const devProjectOption = (overrides: Partial<DevProjectOption> = {}): Dev
   ...overrides,
 })
 
-/** La carte telle que l'avancement d'une feature la lit. */
 export const featureCard = (overrides: Partial<FeatureCard> = {}): FeatureCard => ({
   id: devCardIdSchema.parse("c22"),
   number: 22,

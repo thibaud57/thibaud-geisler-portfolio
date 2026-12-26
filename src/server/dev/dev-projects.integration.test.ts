@@ -4,6 +4,7 @@ import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { devProjectIdSchema, projectIdSchema, type DevProjectId } from "@/lib/ids"
 import type { DevProjectInput } from "@/lib/schemas/dev-project"
 import { listRepos } from "@/server/agent-os/client"
+import { findDevProjectForAdmin } from "@/server/queries/dev-projects"
 import { installedRepos } from "@/testing/agent-os-fixtures"
 import { constraintViolation } from "@/testing/matchers"
 import {
@@ -62,10 +63,28 @@ describe("createDevProject", () => {
     expect((await storedProject(id)).repo).toBe(REPO)
   })
 
-  it("refuses a repository missing from the GitHub App", async () => {
-    const created = await createDevProject(input({ repo: "acme/unknown" }))
+  it.each([
+    {
+      refused: "a repository missing from the GitHub App",
+      sent: () => Promise.resolve({ repo: "acme/unknown" }),
+      code: "repo_not_in_app",
+    },
+    {
+      refused: "a client project",
+      sent: async () => ({ publicProjectIds: await seedPublicProjects("CLIENT") }),
+      code: "public_project_client",
+    },
+    {
+      refused: "an unknown public project",
+      sent: () => Promise.resolve({ publicProjectIds: [projectIdSchema.parse("missing-project")] }),
+      code: "public_project_not_found",
+    },
+  ])("refuses $refused", async ({ sent, code }) => {
+    const overrides = await sent()
 
-    expect(created).toEqual({ ok: false, error: { code: "repo_not_in_app" } })
+    const created = await createDevProject(input(overrides))
+
+    expect(created).toEqual({ ok: false, error: { code } })
     expect(await prisma.devProject.count()).toBe(0)
   })
 
@@ -79,6 +98,18 @@ describe("createDevProject", () => {
     expect(await linkedIds(id)).toEqual(publicProjectIds.toSorted())
   })
 
+  it("saves a journal written before the creation as sent and reads it as written", async () => {
+    const details = DEV_PROJECT_DETAILS_TEMPLATE.replace(
+      "# 💬 Ressenti\n",
+      "# 💬 Ressenti\n\nPrometteur\n",
+    )
+
+    const created = await createDevProject(input({ details }))
+
+    const id = devProjectIdSchema.parse(created.ok && created.value.id)
+    expect(await findDevProjectForAdmin(id)).toMatchObject({ details, journal: "written" })
+  })
+
   it("refuses a public project linked to another project", async () => {
     const [publicProjectId] = await seedPublicProjects()
     await linkPublicProject(await seedDevProject(), publicProjectId)
@@ -87,24 +118,6 @@ describe("createDevProject", () => {
 
     expect(created).toEqual({ ok: false, error: { code: "public_project_taken" } })
     expect(await prisma.devProject.count()).toBe(1)
-  })
-
-  it("refuses a client project", async () => {
-    const publicProjectIds = await seedPublicProjects("CLIENT")
-
-    const created = await createDevProject(input({ publicProjectIds }))
-
-    expect(created).toEqual({ ok: false, error: { code: "public_project_client" } })
-    expect(await prisma.devProject.count()).toBe(0)
-  })
-
-  it("refuses an unknown public project", async () => {
-    const publicProjectIds = [projectIdSchema.parse("missing-project")]
-
-    const created = await createDevProject(input({ publicProjectIds }))
-
-    expect(created).toEqual({ ok: false, error: { code: "public_project_not_found" } })
-    expect(await prisma.devProject.count()).toBe(0)
   })
 
   it.each([
@@ -253,33 +266,29 @@ describe("deleteDevProject", () => {
     expect(await publicRows()).toEqual(before)
   })
 
-  it("refuses to delete a project that has a card, even done", async () => {
+  it.each([
+    {
+      held: "a card, even done",
+      seed: (projectId: string) => seedDevCard({ projectId, status: "FAIT" }),
+      code: "has_cards",
+    },
+    {
+      held: "an audit",
+      seed: (projectId: string) => seedDevAudit({ projectId }),
+      code: "has_audits",
+    },
+    {
+      held: "a session",
+      seed: (projectId: string) => seedDevSpecSession({ projectId }),
+      code: "has_sessions",
+    },
+  ])("refuses to delete a project that has $held", async ({ seed, code }) => {
     const id = await seedDevProject()
-    await seedDevCard({ projectId: id, status: "FAIT" })
+    await seed(id)
 
     const result = await deleteDevProject(id)
 
-    expect(result).toEqual({ ok: false, error: { code: "has_cards", count: 1 } })
-    expect(await storedProject(id)).toBeDefined()
-  })
-
-  it("refuses to delete a project that has an audit", async () => {
-    const id = await seedDevProject()
-    await seedDevAudit({ projectId: id })
-
-    const result = await deleteDevProject(id)
-
-    expect(result).toEqual({ ok: false, error: { code: "has_audits", count: 1 } })
-    expect(await storedProject(id)).toBeDefined()
-  })
-
-  it("refuses to delete a project that has a session", async () => {
-    const id = await seedDevProject()
-    await seedDevSpecSession({ projectId: id })
-
-    const result = await deleteDevProject(id)
-
-    expect(result).toEqual({ ok: false, error: { code: "has_sessions", count: 1 } })
+    expect(result).toEqual({ ok: false, error: { code, count: 1 } })
     expect(await storedProject(id)).toBeDefined()
   })
 })

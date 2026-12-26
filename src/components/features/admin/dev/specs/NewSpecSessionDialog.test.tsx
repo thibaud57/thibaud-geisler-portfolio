@@ -6,6 +6,7 @@ import { devCardIdSchema, devProjectIdSchema, devSpecSessionIdSchema } from "@/l
 import type { DevProjectFeaturesResponse } from "@/lib/schemas/dev-spec-session"
 import { launchSpecSessionAction } from "@/server/actions/dev-spec-sessions"
 import type { SpecSessionFormState } from "@/server/actions/dev-spec-sessions.types"
+import { devProjectOption, featureListing } from "@/testing/dev-cards"
 
 import { NewSpecSessionDialog } from "./NewSpecSessionDialog"
 
@@ -19,14 +20,13 @@ const WATCH_ID = devProjectIdSchema.parse("d1")
 const MUSIC_ID = devProjectIdSchema.parse("d2")
 
 const projectOptions = () => [
-  { value: WATCH_ID, label: "Agent de veille", secondary: "acme/agent-veille" },
-  { value: MUSIC_ID, label: "Veille musicale", secondary: "acme/veille-musicale" },
+  devProjectOption({ secondary: "acme/agent-veille" }),
+  devProjectOption({
+    value: MUSIC_ID,
+    label: "Veille musicale",
+    secondary: "acme/veille-musicale",
+  }),
 ]
-
-const listing = (...titles: string[]): DevProjectFeaturesResponse => ({
-  ok: true,
-  features: titles.map((title) => ({ title, section: "mvp", hasCards: false })),
-})
 
 const refused = (): SpecSessionFormState => ({
   ok: false,
@@ -73,12 +73,11 @@ const splitPreset = (feature: string | null) => ({
   feature,
 })
 
-// Le découpage lancé depuis la page d'un projet, ses features lues.
 async function openSplit(user: UserEvent, feature: string | null) {
   vi.stubGlobal("fetch", (path: string) =>
     path.includes(MUSIC_ID)
-      ? answering(listing("Catalogue", "Tendances"))
-      : answering(listing("Alertes")),
+      ? answering(featureListing("Catalogue", "Tendances"))
+      : answering(featureListing("Alertes")),
   )
   render(
     <NewSpecSessionDialog projectOptions={projectOptions()} preset={splitPreset(feature)} open />,
@@ -92,9 +91,8 @@ async function openSplit(user: UserEvent, feature: string | null) {
 const SOURCE_URL = "https://docs.example.com/alertes"
 const REMOVE_SOURCE = "Retirer docs.example.com/alertes"
 
-// La spec rapide d'une carte, avec une adresse déjà jointe.
 async function openWithSource(user: UserEvent) {
-  vi.stubGlobal("fetch", () => answering(listing("Alertes")))
+  vi.stubGlobal("fetch", () => answering(featureListing("Alertes")))
   render(<NewSpecSessionDialog projectOptions={projectOptions()} preset={cardPreset()} open />)
   await user.type(screen.getByLabelText("Ajouter une URL"), `${SOURCE_URL}{Enter}`)
 }
@@ -104,12 +102,27 @@ beforeEach(() => {
 })
 
 describe("NewSpecSessionDialog", () => {
+  it("starts from the first project that has a repository", async () => {
+    const options = projectOptions().map((option) => ({
+      ...option,
+      hasRepo: option.value !== WATCH_ID,
+    }))
+    vi.stubGlobal("fetch", () => answering(featureListing("Alertes")))
+
+    render(<NewSpecSessionDialog projectOptions={options} preset={null} open />)
+
+    expect(screen.getByRole("combobox", { name: "Projet" })).toHaveTextContent("Veille musicale")
+    await waitFor(() => {
+      expect(screen.getByRole("combobox", { name: "Feature" })).toHaveTextContent("Alertes")
+    })
+  })
+
   it("sends the feature of the chosen project when the one left answers late", async () => {
     const late = Promise.withResolvers<Response>()
     vi.stubGlobal(
       "fetch",
       vi.fn((path: string) =>
-        path.includes(MUSIC_ID) ? answering(listing("Catalogue")) : late.promise,
+        path.includes(MUSIC_ID) ? answering(featureListing("Catalogue")) : late.promise,
       ),
     )
     const user = userEvent.setup()
@@ -121,14 +134,14 @@ describe("NewSpecSessionDialog", () => {
       expect(featureField()).toHaveTextContent("Catalogue")
     })
 
-    late.resolve(Response.json(listing("Alertes")))
+    late.resolve(Response.json(featureListing("Alertes")))
     await submit(user)
 
     expect([sentField("projectId"), sentField("feature")]).toEqual([MUSIC_ID, "Catalogue"])
   })
 
   it("leaves the feature to be chosen when a card opens its quick spec", async () => {
-    vi.stubGlobal("fetch", () => answering(listing("Alertes")))
+    vi.stubGlobal("fetch", () => answering(featureListing("Alertes")))
     const user = userEvent.setup()
     render(<NewSpecSessionDialog projectOptions={projectOptions()} preset={cardPreset()} open />)
     await waitFor(() => {
@@ -178,7 +191,9 @@ describe("NewSpecSessionDialog", () => {
   it("reads unavailable features again when the same project is chosen", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => answering(listing("Alertes"))).mockRejectedValueOnce(new TypeError("offline")),
+      vi
+        .fn(() => answering(featureListing("Alertes")))
+        .mockRejectedValueOnce(new TypeError("offline")),
     )
     const user = userEvent.setup()
     render(<NewSpecSessionDialog projectOptions={projectOptions()} preset={null} />)
@@ -216,7 +231,7 @@ describe("NewSpecSessionDialog", () => {
     },
   ])("asks to settle a typed address until it is $way", async ({ settle }) => {
     vi.mocked(launchSpecSessionAction).mockResolvedValue(addressPending())
-    vi.stubGlobal("fetch", () => answering(listing("Alertes")))
+    vi.stubGlobal("fetch", () => answering(featureListing("Alertes")))
     const user = userEvent.setup()
     render(<NewSpecSessionDialog projectOptions={projectOptions()} preset={cardPreset()} open />)
     await user.type(screen.getByLabelText("Ajouter une URL"), SOURCE_URL)
@@ -324,7 +339,7 @@ describe("NewSpecSessionDialog", () => {
     vi.stubGlobal(
       "fetch",
       vi
-        .fn(() => answering(listing("Catalogue", "Tendances")))
+        .fn(() => answering(featureListing("Catalogue", "Tendances")))
         .mockRejectedValueOnce(new TypeError("offline")),
     )
     const user = userEvent.setup()
@@ -353,7 +368,7 @@ describe("NewSpecSessionDialog", () => {
       message: null,
       id,
     })
-    vi.stubGlobal("fetch", () => answering(listing("Alertes")))
+    vi.stubGlobal("fetch", () => answering(featureListing("Alertes")))
     const onLaunched = vi.fn()
     const user = userEvent.setup()
     render(

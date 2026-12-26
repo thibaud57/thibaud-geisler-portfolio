@@ -181,7 +181,8 @@ export async function updateDevProject(
 export type DevProjectDeleteError =
   NotFound | { code: "has_cards" | "has_audits" | "has_sessions"; count: number }
 
-// Les liens partent en cascade, les projets publics restent. Le verrou range la suppression et la création d'une carte, d'un audit ou d'une session dans un ordre.
+// Liens en cascade, projets publics gardés. Le verrou ordonne la suppression et la création d'une carte, d'un audit
+// ou d'une session.
 export function deleteDevProject(
   id: DevProjectId,
 ): Promise<DomainResult<DevProjectWritten, DevProjectDeleteError>> {

@@ -7,18 +7,13 @@ import { isActiveRun } from "@/lib/dev/card-runs"
 import { isPullRequestClosed } from "@/lib/dev/pull-requests"
 import { devSlugOf } from "@/lib/dev/slug"
 import { composeInstructions } from "@/lib/dev/spec-sessions"
-import {
-  devCardIdSchema,
-  devSpecSessionIdSchema,
-  type DevCardId,
-  type DevSpecSessionId,
-} from "@/lib/ids"
+import { devCardIdSchema, type DevCardId, type DevSpecSessionId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { SpecSessionInput } from "@/lib/schemas/dev-spec-session"
-import { abandonRun, retryRun, sendRunMessage } from "@/server/agent-os/client"
-import { isRunNotFound, type AgentOsError } from "@/server/agent-os/errors"
+import { retryRun, sendRunMessage } from "@/server/agent-os/client"
+import type { AgentOsError } from "@/server/agent-os/errors"
 import { createRunOrRenewKey } from "@/server/agent-os/launch-run"
-import { getRunIfKept } from "@/server/agent-os/read-run"
+import { abandonRunIfKept, getRunIfKept } from "@/server/agent-os/read-run"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { whileCardIdle, type CardIdleError } from "./card-idle"
@@ -104,7 +99,7 @@ async function sendSession(
   }
   const record = (tx: Prisma.TransactionClient) => recordLaunchIn(tx, input.projectId, run, form)
   const id = locked ? await record(locked) : await prisma.$transaction(record)
-  return ok({ id: devSpecSessionIdSchema.parse(id), runId: run.id })
+  return ok({ id, runId: run.id })
 }
 
 /** Une carte n'a qu'une session active. */
@@ -208,11 +203,10 @@ export async function abandonSpecSession(
   const session = await prisma.devSpecSession.findUnique({ where: { id }, select: { runId: true } })
   if (session === null) return fail({ code: "not_found" })
 
-  const abandoned = await abandonRun(session.runId)
-  if (!abandoned.ok && !isRunNotFound(abandoned.error)) {
-    return fail({ code: "agent_os", error: abandoned.error })
-  }
-  if (abandoned.ok) await recordSessionRuns([abandoned.value])
-  else await settlePurgedSessions([session.runId])
+  const abandoned = await abandonRunIfKept(session.runId)
+  if (!abandoned.ok) return fail({ code: "agent_os", error: abandoned.error })
+
+  if (abandoned.value === null) await settlePurgedSessions([session.runId])
+  else await recordSessionRuns([abandoned.value])
   return ok({ id })
 }

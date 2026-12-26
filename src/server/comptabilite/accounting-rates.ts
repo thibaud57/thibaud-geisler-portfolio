@@ -34,7 +34,7 @@ export function readPublisherRates(client: Prisma.TransactionClient = prisma) {
   })
 }
 
-export async function hasPublisherRate(id: string): Promise<boolean> {
+export async function hasPublisherRate(id: AccountingRateId): Promise<boolean> {
   const found = await prisma.accountingRate.findFirst({
     where: { ...PUBLISHER_RATES, id },
     select: { id: true },

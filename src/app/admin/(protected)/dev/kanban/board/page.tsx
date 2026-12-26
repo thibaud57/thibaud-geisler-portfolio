@@ -1,11 +1,9 @@
 import { Suspense } from "react"
 
-import { BoardSkeleton } from "@/components/features/admin/board/BoardSkeleton"
+import { DevCardsBoardSkeleton } from "@/components/features/admin/dev/cards/DevCardsBoardSkeleton"
 import { DevCardsBoardView } from "@/components/features/admin/dev/cards/DevCardsBoardView"
 import { NewDevCardButton } from "@/components/features/admin/dev/cards/NewDevCardButton"
 import { ADMIN_FULL_HEIGHT_CLASS, AdminPageShell } from "@/components/layout/admin/AdminPageShell"
-import { Skeleton } from "@/components/ui/skeleton"
-import { DEV_CARD_STATUSES } from "@/lib/dev/dev-cards"
 import { getCurrentUser } from "@/lib/get-current-user"
 import { findSyncedDevCards } from "@/server/dev/dev-runs"
 import { findDevProjectOptions, type DevProjectOption } from "@/server/queries/dev-projects"
@@ -26,14 +24,7 @@ export default async function AdminDevBoardPage() {
       subtitle="Les cartes de tous les projets."
       actions={<NewDevCardButton projectOptions={projectOptions} />}
     >
-      <Suspense
-        fallback={
-          <BoardSkeleton
-            columns={DEV_CARD_STATUSES.length}
-            toolbar={<Skeleton className="h-8 w-full max-w-80" />}
-          />
-        }
-      >
+      <Suspense fallback={<DevCardsBoardSkeleton />}>
         <BoardSection projectOptions={projectOptions} />
       </Suspense>
     </AdminPageShell>

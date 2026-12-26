@@ -27,8 +27,6 @@ const spec = (overrides: Partial<ProducedSpec> = {}): ProducedSpec => ({
   title: "Schéma des alertes",
   goal: GOAL,
   dependsOn: [],
-  specPath: SPEC_PATH,
-  planPath: PLAN_PATH,
   ...overrides,
 })
 
@@ -65,17 +63,17 @@ describe("cardOf", () => {
     })
   })
 
-  it("leaves the dependencies out when there are none", () => {
-    const result = cardOf(spec(), PROJECT_ID)
-
-    expect(result.notes).toBe(GOAL)
-  })
-
   it.each([
-    { read: "the dependencies alone", dependsOn: ["01"], notes: "Dépend de : 01" },
-    { read: "no notes", dependsOn: [], notes: null },
-  ])("writes $read without goal", ({ dependsOn, notes }) => {
-    const result = cardOf(spec({ goal: null, dependsOn }), PROJECT_ID)
+    { read: "the goal alone without dependency", goal: GOAL, dependsOn: [], notes: GOAL },
+    {
+      read: "the dependencies alone without goal",
+      goal: null,
+      dependsOn: ["01"],
+      notes: "Dépend de : 01",
+    },
+    { read: "no notes without goal nor dependency", goal: null, dependsOn: [], notes: null },
+  ])("writes $read", ({ goal, dependsOn, notes }) => {
+    const result = cardOf(spec({ goal, dependsOn }), PROJECT_ID)
 
     expect(result.notes).toBe(notes)
   })

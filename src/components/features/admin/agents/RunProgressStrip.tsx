@@ -13,7 +13,7 @@ import {
   runDurationOf,
   type RunTask,
   type RunTimes,
-} from "@/lib/dev/run-progress"
+} from "@/lib/agent-jobs/run-progress"
 
 import { RunProgressList, TASK_DISPLAYS } from "./RunProgressList"
 import { TRACE_TARGET, TraceEntry } from "./TraceEntry"

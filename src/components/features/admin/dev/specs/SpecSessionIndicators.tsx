@@ -1,8 +1,7 @@
 import type { ComponentProps } from "react"
 import { CalendarDays, CirclePause, GitPullRequest } from "lucide-react"
 
-import { countedCard } from "@/components/features/admin/dev/counted-card"
-import { RUNNING, runningLinesOf } from "@/components/features/admin/dev/running-indicator"
+import { countedCard, RUNNING, runningLinesOf } from "@/components/features/admin/dev/counted-card"
 import {
   IndicatorCards,
   StackedValue,

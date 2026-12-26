@@ -22,10 +22,7 @@ interface JobLaunchRequest {
   run: (idempotencyKey: string) => Promise<JobActionResult<{ runId: string }>>
 }
 
-/**
- * Un lancement à la fois, sous la clé de sa demande, oubliée au succès ; un refus passe en toast.
- * Rend ce qui a été lancé, `null` sans lancement.
- */
+/** Un lancement à la fois, sous la clé de sa demande, oubliée au succès. Rend `null` sans lancement, refus en toast. */
 export function useIdempotentLaunch(launchKeys: IdempotencyKeys) {
   // Garde-fou du double clic : l'appelant ne peut pas toujours désactiver son bouton (la vue détail se ferme avant l'appel).
   const launching = useRef(false)

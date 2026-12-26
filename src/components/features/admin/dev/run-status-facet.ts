@@ -5,7 +5,6 @@ import type { Facet } from "@/lib/admin/facets"
 import { RUN_STATUS_LABELS } from "@/lib/agent-jobs/run-display"
 import { runStatusOf } from "@/lib/dev/card-runs"
 
-/** La facette du statut d'un run de dev, carte, audit ou session. */
 export const runStatusFacet = <T, FacetKey extends string>(
   key: FacetKey,
   label: string,

@@ -32,31 +32,33 @@ describe("ADMIN_NAV_GROUPS", () => {
     expect(labels).toEqual(["Projets", "Specs & docs", "Kanban", "Audits"])
   })
 
-  it("lists Board then Journal under Kanban and lands on the board", () => {
+  it.each([
+    {
+      said: "lists Board then Journal under Kanban and lands on the board",
+      name: "Kanban",
+      subItems: [
+        { label: "Board", href: "/admin/dev/kanban/board" },
+        { label: "Journal", href: "/admin/dev/kanban" },
+      ],
+      landing: "/admin/dev/kanban/board",
+    },
+    {
+      said: "lists Constats then Audits under the Audits entry",
+      name: "Audits",
+      subItems: [
+        { label: "Constats", href: "/admin/dev/audits/constats" },
+        { label: "Audits", href: "/admin/dev/audits" },
+      ],
+      landing: "/admin/dev/audits/constats",
+    },
+  ])("$said", ({ name, subItems, landing }) => {
     const entries = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const entry = entries.find(({ label }) => label === name)
 
-    const kanban = entries.find(({ label }) => label === "Kanban")
+    const href = entry?.href && entryHref({ href: entry.href, subItems: entry.subItems })
 
-    const href = kanban?.href && entryHref({ href: kanban.href, subItems: kanban.subItems })
-
-    expect(kanban?.subItems).toEqual([
-      { label: "Board", href: "/admin/dev/kanban/board" },
-      { label: "Journal", href: "/admin/dev/kanban" },
-    ])
-    expect(href).toBe("/admin/dev/kanban/board")
-  })
-
-  it("lists Constats then Audits under the Audits entry", () => {
-    const entries = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
-    const audits = entries.find(({ label }) => label === "Audits")
-
-    const href = audits?.href && entryHref({ href: audits.href, subItems: audits.subItems })
-
-    expect(audits?.subItems).toEqual([
-      { label: "Constats", href: "/admin/dev/audits/constats" },
-      { label: "Audits", href: "/admin/dev/audits" },
-    ])
-    expect(href).toBe("/admin/dev/audits/constats")
+    expect(entry?.subItems).toEqual(subItems)
+    expect(href).toBe(landing)
   })
 
   it("opens billing on active clients and lists the journal last", () => {
@@ -108,51 +110,53 @@ describe("ADMIN_NAV_GROUPS", () => {
 })
 
 describe("missionNavItems", () => {
-  it("builds one entry per active client with its mission and report sub-entries", () => {
-    const clients = [{ id: ACME_ID, name: "Acme", logoFilename: null }]
-
+  it.each([
+    {
+      said: "builds one entry per active client with its mission and report sub-entries",
+      clients: [{ id: ACME_ID, name: "Acme", logoFilename: null }],
+      expected: [
+        {
+          label: "Acme",
+          logoFilename: null,
+          href: "/admin/missions/0193c0de-0000-7000-8000-000000000001",
+          subItems: [
+            { label: "Mission", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001" },
+            { label: "CRA", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001/cra" },
+          ],
+        },
+      ],
+    },
+    { said: "returns no entry without active client", clients: [], expected: [] },
+  ])("$said", ({ clients, expected }) => {
     const items = missionNavItems(clients)
 
-    expect(items).toEqual([
-      {
-        label: "Acme",
-        logoFilename: null,
-        href: "/admin/missions/0193c0de-0000-7000-8000-000000000001",
-        subItems: [
-          { label: "Mission", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001" },
-          { label: "CRA", href: "/admin/missions/0193c0de-0000-7000-8000-000000000001/cra" },
-        ],
-      },
-    ])
-  })
-
-  it("returns no entry without active client", () => {
-    const items = missionNavItems([])
-
-    expect(items).toEqual([])
+    expect(items).toEqual(expected)
   })
 })
 
 describe("devProjectNavItems", () => {
-  it("lists Tous then the active projects under the Dev projects entry", () => {
-    const projects = [
-      { id: WATCH_ID, name: "Agent de veille" },
-      { id: INBOX_ID, name: "Tri de boîte" },
-    ]
-
+  it.each([
+    {
+      said: "lists Tous then the active projects under the Dev projects entry",
+      projects: [
+        { id: WATCH_ID, name: "Agent de veille" },
+        { id: INBOX_ID, name: "Tri de boîte" },
+      ],
+      expected: [
+        { label: "Tous", href: "/admin/dev/projets" },
+        { label: "Agent de veille", href: `/admin/dev/projets/${WATCH_ID}` },
+        { label: "Tri de boîte", href: `/admin/dev/projets/${INBOX_ID}` },
+      ],
+    },
+    {
+      said: "lists Tous alone without active project",
+      projects: [],
+      expected: [{ label: "Tous", href: "/admin/dev/projets" }],
+    },
+  ])("$said", ({ projects, expected }) => {
     const items = devProjectNavItems(projects)
 
-    expect(items).toEqual([
-      { label: "Tous", href: "/admin/dev/projets" },
-      { label: "Agent de veille", href: `/admin/dev/projets/${WATCH_ID}` },
-      { label: "Tri de boîte", href: `/admin/dev/projets/${INBOX_ID}` },
-    ])
-  })
-
-  it("lists Tous alone without active project", () => {
-    const items = devProjectNavItems([])
-
-    expect(items).toEqual([{ label: "Tous", href: "/admin/dev/projets" }])
+    expect(items).toEqual(expected)
   })
 
   it("keeps two active projects of the same name as two entries", () => {

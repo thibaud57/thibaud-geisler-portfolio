@@ -49,7 +49,6 @@ interface Props {
   draftErrors?: readonly string[] | undefined
 }
 
-/** Les sources d'une session : des fichiers et des adresses, retirables avant l'envoi. */
 export function SourcesField({
   attachments,
   onAttach,

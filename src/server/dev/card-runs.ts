@@ -11,10 +11,11 @@ import {
   type CardLaunch,
 } from "@/lib/dev/card-runs"
 import { dateOrNull } from "@/lib/date-time"
-import type { DevCardId } from "@/lib/ids"
+import { devCardIdSchema, devProjectIdSchema, type DevCardId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
-import { abandonRun, createRun, retryRun, type AgentOsRun } from "@/server/agent-os/client"
-import { isRunNotFound } from "@/server/agent-os/errors"
+import { retryRun, type AgentOsRun } from "@/server/agent-os/client"
+import { createRunOrRenewKey } from "@/server/agent-os/launch-run"
+import { abandonRunIfKept } from "@/server/agent-os/read-run"
 import { devCardRunSummarySelect, findDevCard } from "@/server/queries/dev-cards"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
@@ -31,14 +32,14 @@ export type CardRunError =
 
 type CardRunResult<T = object> = DomainResult<{ runId: string } & T, CardRunError>
 
-export const storedDevRunSelect = {
+const storedDevRunSelect = {
   ...devCardRunSummarySelect,
   abandonedAt: true,
   runCreatedAt: true,
   runUpdatedAt: true,
 } as const satisfies Prisma.DevCardRunSelect
 
-export type StoredDevRun = Prisma.DevCardRunGetPayload<{ select: typeof storedDevRunSelect }>
+type StoredDevRun = Prisma.DevCardRunGetPayload<{ select: typeof storedDevRunSelect }>
 
 // La copie d'un run d'agent-os, `null` pour un run qui n'est pas celui d'une carte.
 function devRunOf(run: AgentOsRun) {
@@ -56,8 +57,8 @@ function devRunOf(run: AgentOsRun) {
 
 type DevRunCopy = NonNullable<ReturnType<typeof devRunOf>>
 
-/** Vrai pour un run de carte dont la copie enregistrée est absente ou en retard. */
-export function isNewDevRunState(stored: StoredDevRun | undefined, run: AgentOsRun): boolean {
+// Vrai pour un run de carte dont la copie enregistrée est absente ou en retard.
+function isNewDevRunState(stored: StoredDevRun | undefined, run: AgentOsRun): boolean {
   const read = devRunOf(run)
   return read !== null && hasNews(stored, read)
 }
@@ -120,8 +121,9 @@ async function recordCardRunsIn(
   )
   // Sans écriture inutile : `updatedAt` est la version du formulaire.
   if (status !== card.status) await tx.devCard.update({ where: { id: cardId }, data: { status } })
+  const project = { id: devProjectIdSchema.parse(card.project.id), repo: card.project.repo }
   for (const fact of news.flatMap(({ run, read }) => pullRequestFactOf(run, read.branch) ?? [])) {
-    await recordPullRequestIn(tx, card.project, fact, "run")
+    await recordPullRequestIn(tx, project, fact, "run")
   }
   return status
 }
@@ -135,6 +137,35 @@ export function recordCardRuns(
   runs: readonly AgentOsRun[],
 ): Promise<DevCardStatus | null> {
   return prisma.$transaction((tx) => recordCardRunsIn(tx, cardId, runs))
+}
+
+/** Recopie les runs de cartes d'une lecture. Un run sans carte, d'une carte supprimée ou d'un autre type ne l'est pas. */
+export async function recordListedCardRuns(runs: readonly AgentOsRun[]): Promise<void> {
+  if (runs.length === 0) return
+  const stored = await prisma.devCardRun.findMany({
+    where: { runId: { in: runs.map(({ id }) => id) } },
+    select: { ...storedDevRunSelect, cardId: true },
+  })
+  const known = new Map(stored.map((run) => [run.runId, run]))
+  const news = runs.flatMap((run) => {
+    const copy = known.get(run.id)
+    const cardId = copy?.cardId ?? run.card_id
+    return cardId !== null && isNewDevRunState(copy, run) ? [{ cardId, run }] : []
+  })
+  if (news.length === 0) return
+
+  const cards = await prisma.devCard.findMany({
+    where: { id: { in: news.map(({ cardId }) => cardId) } },
+    select: { id: true },
+  })
+  const byCard = Map.groupBy(news, ({ cardId }) => cardId)
+  for (const { id } of cards) {
+    const entries = byCard.get(id) ?? []
+    await recordCardRuns(
+      devCardIdSchema.parse(id),
+      entries.map(({ run }) => run),
+    )
+  }
 }
 
 // Un run purgé par agent-os ne repartira plus : soldé comme abandonné, sa carte reste où elle est.
@@ -195,7 +226,7 @@ export function launchCardRun(id: DevCardId, idempotencyKey: string): Promise<Ca
       return fail({ code: "nothing_to_launch" })
     }
 
-    const created = await createRun(requestOf(launch, repo), idempotencyKey, id)
+    const created = await createRunOrRenewKey(requestOf(launch, repo), idempotencyKey, id)
     if (!created.ok) return fail({ code: "agent_os", error: created.error })
 
     const { run } = created.value
@@ -230,13 +261,12 @@ export async function abandonCardRun(
   const current = await currentRunIdOf(id)
   if (!current.ok) return current
 
-  const abandoned = await abandonRun(current.value)
-  if (!abandoned.ok && !isRunNotFound(abandoned.error)) {
-    return fail({ code: "agent_os", error: abandoned.error })
-  }
+  const abandoned = await abandonRunIfKept(current.value)
+  if (!abandoned.ok) return fail({ code: "agent_os", error: abandoned.error })
 
-  if (!abandoned.ok) await settlePurgedRuns([current.value])
-  const cardStatus = await recordCardRuns(id, abandoned.ok ? [abandoned.value] : [])
+  const run = abandoned.value
+  if (run === null) await settlePurgedRuns([current.value])
+  const cardStatus = await recordCardRuns(id, run === null ? [] : [run])
   if (cardStatus === null) return fail({ code: "not_found" })
   return ok({ runId: current.value, cardStatus })
 }

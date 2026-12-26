@@ -30,6 +30,19 @@ const renderCard = (props: Parameters<typeof DevProjectLinksCard>[0]) =>
 const rows = () => screen.getAllByRole("listitem").map((row) => row.textContent)
 
 describe("DevProjectLinksCard", () => {
+  it("leads to the repository and to its docs on the default branch", () => {
+    renderCard({ project })
+
+    expect(screen.getByRole("link", { name: "acme/agent-veille" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/agent-veille",
+    )
+    expect(screen.getByRole("link", { name: "Docs du dépôt" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/agent-veille/tree/HEAD/docs",
+    )
+  })
+
   it("leads to the sessions and audits of the project with their counts", () => {
     renderCard({ project, counts: { sessionCount: 3, auditCount: 2, openFindings: 5 } })
 
@@ -47,16 +60,21 @@ describe("DevProjectLinksCard", () => {
     )
   })
 
-  it("says there is no session nor audit yet", () => {
-    renderCard({ project, counts: { sessionCount: 0, auditCount: 0, openFindings: 0 } })
+  it.each([
+    {
+      said: "says there is no session nor audit yet",
+      props: { counts: { sessionCount: 0, auditCount: 0, openFindings: 0 } },
+      expected: ["Specs & docs:Aucune session", "Audits:Aucun audit"],
+    },
+    {
+      said: "keeps the same links while the counts are being read",
+      props: {},
+      expected: ["Specs & docs", "Audits"],
+    },
+  ])("$said", ({ props, expected }) => {
+    renderCard({ project, ...props })
 
-    expect(rows().slice(-2)).toEqual(["Specs & docs:Aucune session", "Audits:Aucun audit"])
-  })
-
-  it("keeps the same links while the counts are being read", () => {
-    renderCard({ project })
-
-    expect(rows().slice(-2)).toEqual(["Specs & docs", "Audits"])
+    expect(rows().slice(-2)).toEqual(expected)
   })
 
   it("leads to neither for a project without a repository", () => {

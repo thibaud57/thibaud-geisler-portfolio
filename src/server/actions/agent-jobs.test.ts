@@ -299,22 +299,15 @@ describe("launchAddLead", () => {
 })
 
 describe("launchPageJob", () => {
-  it("launches the weekly review with its friday and revalidates the weekly reviews", async () => {
-    const result = await launchPageJob({ job: "WEEKLY_REVIEW", friday: "2026-11-27" }, "key-1")
-
-    expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
-    expect(launchJob).toHaveBeenCalledWith({ job: "WEEKLY_REVIEW", friday: "2026-11-27" }, "key-1")
-    expect(revalidatePath).toHaveBeenCalledWith(ADMIN_WEEKLY_REVIEWS_PATH, "layout")
-  })
-
   it.each([
-    ["SOURCE_LEADS", ADMIN_LEADS_PATH],
-    ["DAILY_REVIEW", ADMIN_PROSPECTING_ACTIONS_PATH],
-  ] as const)("launches %s and revalidates its screen", async (job, path) => {
-    const result = await launchPageJob({ job }, "key-1")
+    { input: { job: "SOURCE_LEADS" }, path: ADMIN_LEADS_PATH },
+    { input: { job: "DAILY_REVIEW" }, path: ADMIN_PROSPECTING_ACTIONS_PATH },
+    { input: { job: "WEEKLY_REVIEW", friday: "2026-11-27" }, path: ADMIN_WEEKLY_REVIEWS_PATH },
+  ] as const)("launches $input.job and revalidates its screen", async ({ input, path }) => {
+    const result = await launchPageJob(input, "key-1")
 
     expect(result).toEqual({ ok: true, value: { runId: RUN_1 } })
-    expect(launchJob).toHaveBeenCalledWith({ job }, "key-1")
+    expect(launchJob).toHaveBeenCalledWith(input, "key-1")
     expect(revalidatePath).toHaveBeenCalledWith(path, "layout")
   })
 
@@ -408,31 +401,25 @@ describe("launchMissionJob", () => {
     },
   )
 
-  it("names the mission when one of its runs is already active", async () => {
-    vi.mocked(launchJob).mockResolvedValueOnce(
-      refused({ code: "run_active", job: "MISSION_DAILY_REVIEW" }),
-    )
-
-    const result = await launchMissionJob(
-      { job: "MISSION_DAILY_WRAP", opportunityId: OPPORTUNITY_ID },
-      "key-1",
-    )
-
-    expect(result).toEqual({
-      ok: false,
+  it.each([
+    {
+      said: "names the mission when one of its runs is already active",
+      job: "MISSION_DAILY_WRAP",
+      error: { code: "run_active", job: "MISSION_DAILY_REVIEW" },
       message: "Un run « Revue du matin » est déjà en cours pour cette mission",
-    })
-  })
+    },
+    {
+      said: "tells that the mission no longer exists",
+      job: "MISSION_DAILY_REVIEW",
+      error: { code: "mission_gone" },
+      message: "Cette mission n'existe plus",
+    },
+  ] as const)("$said", async ({ job, error, message }) => {
+    vi.mocked(launchJob).mockResolvedValueOnce(refused(error))
 
-  it("tells that the mission no longer exists", async () => {
-    vi.mocked(launchJob).mockResolvedValueOnce(refused({ code: "mission_gone" }))
+    const result = await launchMissionJob({ job, opportunityId: OPPORTUNITY_ID }, "key-1")
 
-    const result = await launchMissionJob(
-      { job: "MISSION_DAILY_REVIEW", opportunityId: OPPORTUNITY_ID },
-      "key-1",
-    )
-
-    expect(result).toEqual({ ok: false, message: "Cette mission n'existe plus" })
+    expect(result).toEqual({ ok: false, message })
   })
 
   it.each([
@@ -508,20 +495,19 @@ describe("answerJobRun", () => {
     })
   })
 
-  it("renders the conflict message when the run is no longer waiting", async () => {
-    vi.mocked(answerRun).mockResolvedValueOnce(rejected("not_waiting", 409))
+  it.each([
+    {
+      said: "the conflict message when the run is no longer waiting",
+      failure: rejected("not_waiting", 409),
+      expected: { message: CONFLICT_MESSAGE, conflict: true },
+    },
+    { said: "the quota reset time", failure: quota(), expected: { message: QUOTA_MESSAGE } },
+  ])("renders $said", async ({ failure, expected }) => {
+    vi.mocked(answerRun).mockResolvedValueOnce(failure)
 
     const result = await answerJobRun(RUN_1, { Q: { kind: "text", text: "oui" } })
 
-    expect(result).toEqual({ ok: false, message: CONFLICT_MESSAGE, conflict: true })
-  })
-
-  it("renders the quota reset time", async () => {
-    vi.mocked(answerRun).mockResolvedValueOnce(quota())
-
-    const result = await answerJobRun(RUN_1, { Q: { kind: "text", text: "oui" } })
-
-    expect(result).toEqual({ ok: false, message: QUOTA_MESSAGE })
+    expect(result).toEqual({ ok: false, ...expected })
   })
 
   it("logs the job and the run, never the text of an answer", async () => {
@@ -741,20 +727,25 @@ describe("readJobRunChain", () => {
     expect(readRunChain).toHaveBeenCalledWith(RUN_2)
   })
 
-  it("renders the error of a chain it cannot read", async () => {
-    vi.mocked(readRunChain).mockResolvedValueOnce(unreachable())
+  it.each([
+    {
+      said: "the error of a chain it cannot read",
+      failure: unreachable(),
+      runId: RUN_2,
+      message: "agent-os ne répond pas, réessayez plus tard",
+    },
+    {
+      said: "an error when the requested run is purged",
+      failure: runNotFound(),
+      runId: RUN_1,
+      message: "Ce run n'existe plus",
+    },
+  ])("renders $said", async ({ failure, runId, message }) => {
+    vi.mocked(readRunChain).mockResolvedValueOnce(failure)
 
-    const result = await readJobRunChain(RUN_2)
+    const result = await readJobRunChain(runId)
 
-    expect(result).toEqual({ ok: false, message: "agent-os ne répond pas, réessayez plus tard" })
-  })
-
-  it("renders an error when the requested run is purged", async () => {
-    vi.mocked(readRunChain).mockResolvedValueOnce(runNotFound())
-
-    const result = await readJobRunChain(RUN_1)
-
-    expect(result).toEqual({ ok: false, message: "Ce run n'existe plus" })
+    expect(result).toEqual({ ok: false, message })
   })
 
   it("refuses a run id that is not a uuid, without reading", async () => {

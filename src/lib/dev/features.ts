@@ -12,11 +12,10 @@ import { keysOf } from "@/lib/keys-of"
 import { countOf } from "@/lib/text"
 import { tintedIcons } from "@/lib/tinted-icon"
 
-export type SubprojectState = "A_FAIRE" | "EN_COURS" | "LIVRE"
-export type FeatureState = "A_CADRER" | "CADREE" | "EN_COURS" | "LIVREE"
+type SubprojectState = "A_FAIRE" | "EN_COURS" | "LIVRE"
+type FeatureState = "A_CADRER" | "CADREE" | "EN_COURS" | "LIVREE"
 export type Phase = "MVP" | "POST_MVP" | "SANS_FEATURE"
 
-// Un même mot pour la table, son filtre et la fiche.
 export const FEATURE_FIELD_LABELS = {
   feature: "Feature",
   state: "État",
@@ -72,7 +71,7 @@ const PHASE_OF_SECTION: Readonly<Record<FeatureSection, Phase>> = {
 
 export const UNREAD_FEATURES_MESSAGE = "Features indisponibles pour le moment."
 
-export interface FeatureSpec {
+interface FeatureSpec {
   /** La référence d'une carte, `<feature>/<NN>-<slug>`. */
   readonly subproject: string
   readonly number: string
@@ -108,7 +107,7 @@ export interface FeatureSubproject extends FeatureSpec {
   readonly card: SubprojectCard | null
 }
 
-export interface FeatureProgress {
+interface FeatureProgress {
   readonly state: FeatureState
   readonly done: number
   readonly total: number
@@ -227,10 +226,7 @@ export function featureProgress(
   }
 }
 
-/**
- * Les features d'un dépôt avec leur avancement. La seconde de deux features au même slug n'a pas de cartes et ne se
- * découpe pas : sa session écrirait dans le dossier de la première.
- */
+/** La seconde de deux features au même slug n'a ni cartes ni découpage : sa session écrirait chez la première. */
 export const trackedFeaturesOf = (
   features: readonly RepoFeature[],
   cards: readonly FeatureCard[],

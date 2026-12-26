@@ -28,10 +28,7 @@ const heardOf = (previous: Heard, { items, status }: Thread, now: number): Heard
   return { text, status, textAt: text === previous.text ? previous.textAt : now }
 }
 
-/**
- * Ce que fait le run à l'horloge du navigateur : réévalué quand un message cesse d'arriver. Flux perdu, on ne sait plus
- * s'il travaille : rien n'est dit.
- */
+/** Réévalué quand un message cesse d'arriver. Flux perdu, on ne sait plus si le run travaille : rien n'est dit. */
 export function useThreadActivity(thread: Thread, streamFailed: boolean): ThreadActivity {
   const [activity, setActivity] = useState<ThreadActivity>(null)
   const heard = useRef<Heard>({ text: null, status: null, textAt: null })

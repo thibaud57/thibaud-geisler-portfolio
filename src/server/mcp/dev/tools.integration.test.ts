@@ -25,6 +25,7 @@ import {
   seedDevPullRequest,
   seedDevSpecSession,
   seedPublicProjects,
+  storedDevCard,
 } from "@/testing/prisma"
 
 const REPO = "acme/agent-veille"
@@ -57,7 +58,6 @@ const updateArgs = (id: string, rest: Record<string, unknown>) => ({
 const fetchRecord = async (id: string) =>
   recordSchema.parse(jsonOf(await call("dev_fetch", { entity: "dev-project", id })))
 
-// Une colonne des lignes de `dev_query`, dans leur ordre.
 const listed = async (entity: string, column: string, args: Record<string, unknown>) =>
   z
     .object({ rows: z.array(z.looseObject({})) })
@@ -247,7 +247,7 @@ describe("dev-card", () => {
 
     await call("dev_update", { entity: "dev-card", id, fields: { status: "PRET" } })
 
-    expect(await prisma.devCard.findUniqueOrThrow({ where: { id } })).toMatchObject({
+    expect(await storedDevCard(id)).toMatchObject({
       status: "PRET",
       notes: "Notes",
     })
@@ -321,32 +321,53 @@ describe("dev-card", () => {
     ])
   })
 
-  it("refuses to delete a card that has a run, whatever its status", async () => {
-    const projectId = await seedDevProject()
-    const id = await seedDevCard({ projectId, title: "Ouverte" })
-    await seedDevCardRun({ cardId: id, status: "DONE" })
+  it.each([
+    {
+      held: "a run",
+      seed: async (projectId: string) => {
+        const id = await seedDevCard({ projectId, title: "Ouverte" })
+        await seedDevCardRun({ cardId: id, status: "DONE" })
+        return id
+      },
+      message: "This card has a run",
+    },
+    {
+      held: "a pull request",
+      seed: async (projectId: string) => {
+        const { id: pullRequestId } = await seedDevPullRequest({ projectId })
+        return seedDevCard({ projectId, pullRequestId, title: "Ouverte" })
+      },
+      message: "This card has a pull request",
+    },
+  ])("refuses an agent delete of a card with $held", async ({ seed, message }) => {
+    const id = await seed(await seedDevProject())
 
     const refused = await call("dev_delete", deleteArgs("dev-card", id, "Ouverte"))
 
-    expect(textOf(refused)).toContain("This card has a run")
+    expect(textOf(refused)).toContain(message)
     expect(await prisma.devCard.count()).toBe(1)
   })
 
-  it("refuses an agent delete of a card with a pull request", async () => {
-    const projectId = await seedDevProject()
-    const { id: pullRequestId } = await seedDevPullRequest({ projectId })
-    const id = await seedDevCard({ projectId, pullRequestId, title: "Ouverte" })
-
-    const refused = await call("dev_delete", deleteArgs("dev-card", id, "Ouverte"))
-
-    expect(textOf(refused)).toContain("This card has a pull request")
-    expect(await prisma.devCard.count()).toBe(1)
-  })
-
-  it("says why the sub-project of a card with an open pull request cannot change", async () => {
-    const projectId = await seedDevProject()
-    const { id: pullRequestId } = await seedDevPullRequest({ projectId })
-    const id = await seedDevCard({ projectId, pullRequestId, subproject: "alertes/01-schema" })
+  it.each([
+    {
+      held: "an open pull request",
+      seed: async (projectId: string) => {
+        const { id: pullRequestId } = await seedDevPullRequest({ projectId })
+        return seedDevCard({ projectId, pullRequestId, subproject: "alertes/01-schema" })
+      },
+      message: "pull request of this card is open",
+    },
+    {
+      held: "a run",
+      seed: async (projectId: string) => {
+        const id = await seedDevCard({ projectId, subproject: "alertes/01-schema" })
+        await seedDevCardRun({ cardId: id })
+        return id
+      },
+      message: "neither done nor abandoned",
+    },
+  ])("says why the sub-project of a card with $held cannot change", async ({ seed, message }) => {
+    const id = await seed(await seedDevProject())
 
     const refused = await call("dev_update", {
       entity: "dev-card",
@@ -355,63 +376,43 @@ describe("dev-card", () => {
     })
 
     expect(refused.isError).toBe(true)
-    expect(textOf(refused)).toContain("pull request of this card is open")
+    expect(textOf(refused)).toContain(message)
   })
 
-  it("says why the sub-project of a card with a run cannot change", async () => {
+  it.each([
+    {
+      held: "cards",
+      seed: async (projectId: string) => {
+        await seedDevCard({ projectId, status: "FAIT" })
+      },
+      message: "This project has 1 card",
+    },
+    {
+      held: "spec sessions",
+      seed: async (projectId: string) => {
+        await seedDevSpecSession({ projectId })
+      },
+      message:
+        "This project has 1 spec session, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead.",
+    },
+    {
+      held: "audits",
+      seed: async (projectId: string) => {
+        await seedDevAudit({ projectId })
+        await seedDevAudit({ projectId })
+      },
+      message: "This project has 2 audits",
+    },
+  ])("refuses to delete a project that has $held, with their count", async ({ seed, message }) => {
     const projectId = await seedDevProject()
-    const id = await seedDevCard({ projectId, subproject: "alertes/01-schema" })
-    await seedDevCardRun({ cardId: id })
-
-    const refused = await call("dev_update", {
-      entity: "dev-card",
-      id,
-      fields: { subproject: "alertes/02-envoi" },
-    })
-
-    expect(refused.isError).toBe(true)
-    expect(textOf(refused)).toContain("neither done nor abandoned")
-  })
-
-  it("refuses to delete a project that has cards, with their count", async () => {
-    const projectId = await seedDevProject()
-    await seedDevCard({ projectId, status: "FAIT" })
+    await seed(projectId)
 
     const refused = await call(
       "dev_delete",
       deleteArgs("dev-project", projectId, "Agent de veille"),
     )
 
-    expect(textOf(refused)).toContain("This project has 1 card")
-    expect(await prisma.devProject.count()).toBe(1)
-  })
-
-  it("refuses to delete a project that has spec sessions, with their count", async () => {
-    const projectId = await seedDevProject()
-    await seedDevSpecSession({ projectId })
-
-    const refused = await call(
-      "dev_delete",
-      deleteArgs("dev-project", projectId, "Agent de veille"),
-    )
-
-    expect(textOf(refused)).toContain(
-      "This project has 1 spec session, so it cannot be deleted. Set its status to ARCHIVE with dev_update instead.",
-    )
-    expect(await prisma.devProject.count()).toBe(1)
-  })
-
-  it("refuses to delete a project that has audits, with their count", async () => {
-    const projectId = await seedDevProject()
-    await seedDevAudit({ projectId })
-    await seedDevAudit({ projectId })
-
-    const refused = await call(
-      "dev_delete",
-      deleteArgs("dev-project", projectId, "Agent de veille"),
-    )
-
-    expect(textOf(refused)).toContain("This project has 2 audits")
+    expect(textOf(refused)).toContain(message)
     expect(await prisma.devProject.count()).toBe(1)
   })
 })

@@ -29,27 +29,24 @@ const trackedOf = (...specs: ReturnType<typeof repoSpecOut>[]) =>
   )
 
 describe("phaseFactLines", () => {
-  it("shows the first two phases that have features", () => {
-    const lines = phaseFactLines([
-      { phase: "MVP", done: 2, total: 3 },
-      { phase: "POST_MVP", done: 0, total: 1 },
-      { phase: "SANS_FEATURE", done: 1, total: 1 },
-    ])
-
-    expect(lines).toEqual({
-      primary: "MVP · 2 sur 3 livrées",
-      secondary: "Post-MVP · 0 sur 1 livrée",
-    })
-  })
-
-  it("shows a single phase alone", () => {
-    const lines = phaseFactLines([{ phase: "SANS_FEATURE", done: 1, total: 1 }])
-
-    expect(lines).toEqual({ primary: "Specs sans feature · 1 sur 1 livrée", secondary: null })
-  })
-
-  it("has nothing to show without a phase", () => {
-    expect(phaseFactLines([])).toBeNull()
+  it.each([
+    {
+      said: "shows the first two phases that have features",
+      phases: [
+        { phase: "MVP", done: 2, total: 3 },
+        { phase: "POST_MVP", done: 0, total: 1 },
+        { phase: "SANS_FEATURE", done: 1, total: 1 },
+      ],
+      expected: { primary: "MVP · 2 sur 3 livrées", secondary: "Post-MVP · 0 sur 1 livrée" },
+    },
+    {
+      said: "shows a single phase alone",
+      phases: [{ phase: "SANS_FEATURE", done: 1, total: 1 }],
+      expected: { primary: "Specs sans feature · 1 sur 1 livrée", secondary: null },
+    },
+    { said: "has nothing to show without a phase", phases: [], expected: null },
+  ] as const)("$said", ({ phases, expected }) => {
+    expect(phaseFactLines(phases)).toEqual(expected)
   })
 })
 
@@ -66,18 +63,23 @@ describe("currentFeatureLines", () => {
 })
 
 describe("repoProgressOf", () => {
-  it("sums up what a repository gives to the line of its project", () => {
-    const progress = repoProgressOf(trackedOf(repoSpecOut("tendances/01-schema")))
-
-    expect(progress).toEqual({
-      kind: "read",
-      phases: [{ phase: "MVP", done: 0, total: 2 }],
-      current: { primary: "Tendances", secondary: "Cadrée, 1 sub-project à lancer" },
-    })
-  })
-
-  it("says a repository that could not be read is unavailable", () => {
-    expect(repoProgressOf(null)).toEqual({ kind: "unavailable" })
+  it.each([
+    {
+      said: "sums up what a repository gives to the line of its project",
+      features: trackedOf(repoSpecOut("tendances/01-schema")),
+      expected: {
+        kind: "read",
+        phases: [{ phase: "MVP", done: 0, total: 2 }],
+        current: { primary: "Tendances", secondary: "Cadrée, 1 sub-project à lancer" },
+      },
+    },
+    {
+      said: "says a repository that could not be read is unavailable",
+      features: null,
+      expected: { kind: "unavailable" },
+    },
+  ])("$said", ({ features, expected }) => {
+    expect(repoProgressOf(features)).toEqual(expected)
   })
 })
 
@@ -96,14 +98,15 @@ describe("kanbanLines", () => {
     expect(lines).toEqual({ primary: "2 cartes ouvertes", secondary })
   })
 
-  it("counts no open card among done ones", () => {
-    const lines = kanbanLines([card("FAIT", null)])
-
-    expect(lines).toEqual({ primary: "0 carte ouverte", secondary: null })
-  })
-
-  it("has nothing to show without a card", () => {
-    expect(kanbanLines([])).toBeNull()
+  it.each([
+    {
+      said: "counts no open card among done ones",
+      cards: [card("FAIT", null)],
+      expected: { primary: "0 carte ouverte", secondary: null },
+    },
+    { said: "has nothing to show without a card", cards: [], expected: null },
+  ])("$said", ({ cards, expected }) => {
+    expect(kanbanLines(cards)).toEqual(expected)
   })
 })
 

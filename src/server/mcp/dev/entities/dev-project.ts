@@ -28,6 +28,7 @@ import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/
 import { updateSchemaOf } from "@/server/mcp/update-input"
 import {
   findDevProjectForAdmin,
+  findDevProjectName,
   findDevProjectsForAdmin,
   type DevProjectRow,
 } from "@/server/queries/dev-projects"
@@ -237,8 +238,8 @@ export const devProjectEntity = defineEntity({
     }
   },
   async labelOf(id) {
-    const project = await findDevProjectForAdmin(devProjectIdSchema.parse(id))
-    return project && { label: project.name }
+    const name = await findDevProjectName(devProjectIdSchema.parse(id))
+    return name === null ? null : { label: name }
   },
   querySchema,
   async query({ filters, order, limit, offset }) {

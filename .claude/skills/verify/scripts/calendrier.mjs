@@ -1,7 +1,10 @@
 // Parcours du calendrier des actions : une relance à faire posée à son jour, glissée sur un autre jour,
 // replanifiée et conservée au rechargement. Le lead et l'action portent le préfixe du passage.
 
-import { crmLeft, frDate, one, play, runPrefix, openAdmin, closeAdmin, purgeCrmLeftovers, sampleErrors, dayFromNow, personId } from "./_common.mjs"
+import {
+  checkedSignOut, consoleStep, crmLeft, dayFromNow, frDate, one, openAdmin, personId, play, purgeCrmLeftovers,
+  runPrefix,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const names = {
@@ -52,9 +55,7 @@ await play(
         label,
       )
     }],
-    ["console", async (report) => {
-      report.check(errors.length === 0, "aucune erreur de console émise par l'app", sampleErrors(errors))
-    }],
+    consoleStep(errors),
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/actions-prospection", names.action)
       const left = crmLeft(prefix, { people: [ids.person].filter(Boolean) })
@@ -66,7 +67,6 @@ await play(
     const people = [ids.person].filter(Boolean)
     const purged = purgeCrmLeftovers(prefix, { people })
     report.check(purged.left === 0, "aucune ligne du passage ne reste en base", `${purged.removed} retirée(s) en fin de passage`)
-    const failure = await closeAdmin(session)
-    report.check(failure === null, "déconnexion de la session admin", failure ?? "")
+    await checkedSignOut(report, session)
   },
 )
