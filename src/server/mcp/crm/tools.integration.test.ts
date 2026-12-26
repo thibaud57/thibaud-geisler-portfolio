@@ -3489,6 +3489,22 @@ describe("sourcing candidates", () => {
     expect((await storedCandidate(candidate.id)).relevance).toBe("HAUTE")
   })
 
+  it("leaves keeping a candidate to the owner, whose click also adds the lead", async () => {
+    const candidate = await seedSourcingCandidate()
+
+    const result = await call("crm_update", {
+      entity: "sourcing-candidate",
+      id: candidate.id,
+      fields: { status: "GARDE" },
+    })
+
+    expect(result.isError).toBe(true)
+    expect(await storedCandidate(candidate.id)).toMatchObject({
+      status: "A_TRIER",
+      contactName: "Jane Doe",
+    })
+  })
+
   it("refuses a status back to A_TRIER", async () => {
     const candidate = await seedSourcingCandidate({ status: "GARDE" })
 

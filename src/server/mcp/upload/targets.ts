@@ -75,7 +75,7 @@ export interface StoredUpload {
 
 export type UploadStoreError =
   | { code: "target_gone" }
-  // Cible qui transforme le fichier et le refuse (logo du CRM) ; le portfolio ne le rend pas.
+  // Refus que l'agent lit : fichier que la cible ne sait pas transformer (logo du CRM), CRA envoyé entre le ticket et le dépôt.
   | { code: "file_rejected"; reason: string }
 
 // Cibles de dépôt d'un domaine : l'outil et la route n'en connaissent que ce contrat.

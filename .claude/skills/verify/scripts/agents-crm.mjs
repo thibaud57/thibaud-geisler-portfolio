@@ -184,8 +184,8 @@ await play(
       const discarded = await callTool(state.client, "crm_fetch", { entity: "sourcing-candidate", id: state.candidateId })
       report.check(discarded.status === "ECARTE", "crm_update écarte le candidat, crm_fetch le relit Écarté", discarded.status)
 
-      const again = await refusalOf(callTool(state.client, "crm_update", { ...triage, fields: { status: "GARDE" } }))
-      report.check(again !== null, "sonde : un candidat déjà trié ne se trie pas deux fois", detail(again, 80))
+      const again = await refusalOf(callTool(state.client, "crm_update", triage))
+      report.check(again?.includes("already triaged"), "sonde : un candidat déjà trié ne se trie pas deux fois", detail(again, 80))
 
       const recreated = await refusalOf(callTool(state.client, "crm_create", candidate))
       report.check(
