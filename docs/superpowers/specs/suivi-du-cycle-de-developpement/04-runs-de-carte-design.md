@@ -67,7 +67,7 @@ Hors de ce dépôt : aucune évolution d'`agent-os`, ses routes de run suffisent
 |---|---|
 | Sub-project, carte « Backlog », « Prêt » ou « En cours » | `implementation`, par la feature et le numéro de sa référence |
 | Issue Sentry, sans sub-project, carte « Backlog », « Prêt » ou « En cours » | `correction` de cette issue, sur la branche `fix/<titre en slug>` |
-| Sub-project, carte « En revue », toutes celles de sa feature dans le projet étant « En revue » ou « Fait » | `finalize`, libellé « Clôturer la feature » |
+| Sub-project, carte « En revue » sans pull request ouverte, toutes celles de sa feature dans le projet étant « En revue » ou « Fait » | `finalize`, libellé « Clôturer la feature » |
 | Sub-project « En revue », feature pas finie | aucun bouton : il est déjà implémenté |
 | Carte « Fait » | aucun bouton |
 | Ni sub-project ni issue Sentry | aucun bouton (`createur-specs-lancement` y met « Rédiger la spec ») |

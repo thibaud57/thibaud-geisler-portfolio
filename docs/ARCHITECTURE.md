@@ -692,16 +692,16 @@ Plancher du socle qualité (80 % lignes et branches, fusion unit + server + inte
 
 > Ce qui suit distingue ce que porte **ce dépôt** de ce qui vit dans les dépôts voisins ([ADR-015](adrs/015-decoupage-services.md), [ADR-020](adrs/020-portfolio-bff.md)).
 
-**Dans ce dépôt** (l'espace admin et le domaine CRM sont décrits en § Autorisation et § Base de Données Principale)
+**Dans ce dépôt** (l'espace admin et ses domaines livrés sont décrits en § Autorisation et § Base de Données Principale)
 
 - **Domaines freelance et finances** : suivi de mission, comptabilité, finances et publications LinkedIn, chacun en feature distincte de `BRAINSTORM.md`. Données, écrans et règles déterministes (qualification, cotisations, TVA, indicateurs) en TypeScript ici ([ADR-020](adrs/020-portfolio-bff.md))
-- **Interfaces de pilotage** : commande de la rédaction assistée, kanban du cycle de développement et son créateur de specs, recherche documentaire. L'écran est ici, l'exécution ailleurs : l'admin lance les sessions d'`agent-os` et affiche leur état, leurs attentes et leur fin arrivent sur le téléphone par Telegram ([ADR-026](adrs/026-execution-claude-code-abonnement.md)) ; le créateur de specs échange aussi dans l'écran ([ADR-027](adrs/027-composants-chat.md))
+- **Interfaces de pilotage** : commande de la rédaction assistée, recherche documentaire. L'écran est ici, l'exécution ailleurs : l'admin lance les sessions d'`agent-os` et affiche leur état, leurs attentes et leur fin arrivent sur le téléphone par Telegram ([ADR-026](adrs/026-execution-claude-code-abonnement.md))
 - **Restitution de l'audience** : script de suivi Umami ([ADR-007](adrs/007-analytics-umami.md)), puis écrans de synthèse lisant son API, à spécifier
 
 **Dans les dépôts voisins**
 
 - **Chatbot RAG public** : front ici, RAG et appel au modèle dans `portfolio-chatbot`. Principal poste facturé au token ([ADR-016](adrs/016-acces-llm.md))
-- **Rédaction assistée et cycle de développement** : exécutés par `agent-os`, qui pilote Claude Code par l'Agent SDK sur l'abonnement, uniquement sur action du propriétaire ([ADR-026](adrs/026-execution-claude-code-abonnement.md))
+- **Rédaction assistée** : exécutée par `agent-os`, qui pilote Claude Code par l'Agent SDK sur l'abonnement, uniquement sur action du propriétaire ([ADR-026](adrs/026-execution-claude-code-abonnement.md))
 - **Documents personnels** : `rag-documents`, base isolée, jamais exposée ([ADR-018](adrs/018-cloisonnement-donnees.md))
 
 **Hors application**

@@ -29,7 +29,7 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - `03-ecran-kanban-design.md` : fiche d'une carte, projets proposés à un formulaire
 - `04-runs-de-carte-design.md` : bouton de lancement d'une carte
 - `05-fil-run-dev-design.md` : fil d'un run de dev, panneau des runs actifs
-- `07-audits-depots-design.md` : lecture groupée des runs, listes groupées par projet, indicateurs
+- `07-audits-depots-design.md` : lecture groupée des runs, liste des audits, indicateurs
 
 ## Références de design
 
@@ -78,7 +78,7 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 - **Saisie** : `agent-os` n'accepte aucun caractère de contrôle ni invisible hors du retour à la ligne. La consigne est normalisée avant sa mesure (CRLF vers LF, tabulations et invisibles vers une espace), le titre et le nom d'une nouvelle feature tiennent sur une ligne
 - **Lancement** : projets non archivés qui ont un dépôt. Refus d'`agent-os` traduits : session déjà au travail sur les mêmes documents, branche déjà poussée, pull request ouverte, pièce expirée, quota. La clé d'idempotence part avec le formulaire et n'est oubliée qu'au succès
 - **Depuis une carte** : sans sub-project ni issue Sentry, « Lancer » devient « Rédiger la spec ». Il ouvre le même formulaire, déjà rempli : spec rapide, projet, titre de la carte, notes en consigne. La feature, qu'une carte ne connaît pas, reste à choisir. Sans notes, la consigne aussi est à écrire. La carte d'origine est gardée dans l'app seule (`agent-os` refuse une carte sur ces runs), `createur-specs-session` lui rattachera la spec produite. Une carte n'a qu'une session active
-- **Liste** : groupée par projet, quatre indicateurs, colonnes Session, Type, Mise à jour et État de la maquette. « Résultat » et « PR à relire » arrivent avec la pull request. Un clic ouvre le fil jusqu'à ce que la page de session existe. Ce fil a ses textes de file, d'échec et d'arrêt, qui renvoient au panneau des runs, seul endroit d'où relancer une session
+- **Liste** : à plat, la dernière lancée en tête, quatre indicateurs, colonnes Session, Projet, Type, Mise à jour et État de la maquette. « Résultat » et « PR à relire » arrivent avec la pull request. Un clic ouvre le fil jusqu'à ce que la page de session existe. Ce fil a ses textes de file, d'échec et d'arrêt, qui renvoient au panneau des runs, seul endroit d'où relancer une session
 - **Titre d'une session** : ce qu'elle produit, sans le nom du projet (document : son fichier ; découpage : la feature ; spec rapide : son titre, sinon le slug d'une session lancée hors de l'admin, qui n'a pas de titre)
 - **Lecture des runs** : la page commune couvre aussi les sessions, y compris celles lancées hors de l'admin sur un dépôt suivi (nom du dépôt comparé sans la casse). Une retouche demandée sur Telegram (`parent_run_id`) est ignorée ici, `createur-specs-session` la rattache à sa session. Une session abandonnée hors de l'admin ou dont `agent-os` a purgé le run est soldée, sa carte se libère
 
@@ -88,7 +88,7 @@ Couvre l'écran « Specs & docs » (liste des sessions), le formulaire de lancem
 **GIVEN** le projet « Agent de veille », dont la BRAINSTORM a la feature « Alertes » au Post-MVP
 **WHEN** le propriétaire lance « Découper une feature » sur « Alertes », avec une consigne, un PDF et une adresse
 **THEN** `agent-os` reçoit la feature exacte, la pièce déposée et la consigne suivie de l'adresse
-**AND** la session « Alertes » est en tête de son groupe, « En file » ou « En cours »
+**AND** la session « Alertes » est en tête de la liste, « En file » ou « En cours »
 
 ### Scénario 2 : nouvelle feature
 **GIVEN** un projet dont le dépôt n'a pas de BRAINSTORM
