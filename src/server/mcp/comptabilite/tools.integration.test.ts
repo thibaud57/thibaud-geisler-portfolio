@@ -311,6 +311,25 @@ describe("invoice", () => {
     })
   })
 
+  it("names the gaps in the numbering of all invoices, whatever the filter and the page", async () => {
+    const { invoice } = await seedReportedMission()
+    await invoice()
+    await invoice({ ...invoiceOfRank(2), paidOn: isoDayToDate("2027-03-01") })
+    await invoice(invoiceOfRank(4))
+
+    const result = await call("comptabilite_query", {
+      entity: "invoice",
+      filters: { unpaid: false },
+      limit: 1,
+    })
+
+    expect(jsonOf(result)).toMatchObject({
+      rows: [{ number: "F202702-2" }],
+      total: 1,
+      missingRanks: [3],
+    })
+  })
+
   it("updates an invoice by patch, null clearing a field", async () => {
     const { invoice } = await seedReportedMission()
     const id = await invoice({ notes: "Relance à faire" })
@@ -430,6 +449,7 @@ describe("purchase", () => {
       ttc: 1200,
       professionalShare: 100,
       recoverable: 0,
+      awaited: 200,
       status: "SANS_FACTURE",
       attached: false,
       issuedOn: "2027-02-12",
