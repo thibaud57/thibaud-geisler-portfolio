@@ -2,7 +2,7 @@
 feature: "Feature 9 : Suivi du cycle de développement"
 subproject: "reprise-gel-notion-projets"
 goal: "Reprendre en production, dans les projets de Dev, ce que les fiches Notion des projets perso disent et qu'aucune autre source ne dit, geler la base et rebrancher sur l'app les outils du toolkit qui la lisent."
-status: "approved"
+status: "implemented"
 complexity: "L"
 tdd_scope: "none"
 execution: "inline"
@@ -44,7 +44,7 @@ Hors de ce dépôt :
 ## Architecture approach
 
 - **Modèle** : la reprise des journaux d'expérience (`domaine-freelance-missions/12`, Task 12), nettoyage compris. Relevés dans un dossier de travail hors de tout dépôt, écarts tranchés par le propriétaire, une Proposition par écriture, relecture par empreinte. Aucune donnée réelle dans ce dépôt, public. Ce spec n'en dit que les écarts
-- **Gel d'abord** : le propriétaire verrouille la base et l'exporte en Markdown. L'export donne le texte source exact, sans recopie par un agent
+- **Gel d'abord** : le propriétaire verrouille la base. Les fiches se lisent par le MCP Notion et un script extrait leur texte de la réponse de l'outil, sans recopie par un agent
 - **Les dépôts de la GitHub App font la liste**, pas les fiches Notion : un projet par dépôt de `GET /repos` que le propriétaire retient. Deux fiches du même dépôt donnent un projet relié à leurs deux projets publics. Une fiche sans dépôt dans l'App n'est pas reprise et reste dans Notion gelé
 - **Une place par information**. Avant d'être repris, chaque passage d'une fiche est croisé avec les champs du projet, son projet public (`portfolio_fetch`) et les docs de son dépôt. Verdict « présent » (avec l'endroit), « partiel » (avec ce qui manque) ou « absent ». Seuls l'absent et la part manquante du partiel vont au journal :
 
@@ -65,13 +65,13 @@ Hors de ce dépôt :
 
 - **Texte** : repris mot pour mot. Seules transformations : balises et échappements de Notion en markdown, callout en paragraphe, texte d'attente `<…>` et section vide retirés, titres au format du journal. La description d'une ligne, que Notion n'a pas, est proposée par la session
 - **Forme de « Technique »** : celle de la même section d'une expérience, `## Stack`, `## Réalisations`, `## Impact`, chacune omise si rien n'y va. Un dépôt à plusieurs projets publics prend d'abord un `##` par projet public et descend le reste d'un niveau
-- **Évolutions prévues** : une évolution déjà livrée, ou déjà dite par la BRAINSTORM, ne se reporte pas. Celle qui manque y est ajoutée après accord. Sans BRAINSTORM dans le dépôt, l'évolution reste dans Notion gelé, sauf si le propriétaire la veut dans « Technique »
+- **Évolutions prévues** : une évolution déjà livrée, ou déjà dite par la BRAINSTORM, ne se reporte pas. Celle qui manque y est ajoutée après accord quand c'est une feature ; une simple tâche n'y a pas sa place. Sans BRAINSTORM dans le dépôt, l'évolution reste dans Notion gelé, sauf si le propriétaire la veut dans « Technique »
 - **Contrôle** : un script vérifie que chaque ligne reprise se trouve telle quelle dans la source, puis un agent neuf refait le croisement de tout passage écarté. Un passage dont l'endroit cité ne dit pas la même chose revient au journal
-- **Lecture par le propriétaire**, avant toute écriture en production : une page avant/après par projet, passages écartés et leur endroit compris ; une question par écart (nom, statut, titre du projet public, contradiction entre sources) ; puis les vraies pages dans l'app locale, chargées depuis les fichiers du relevé
+- **Lecture par le propriétaire**, avant toute écriture en production : une page avant/après, un volet par projet, passages écartés et leur endroit compris ; une question par écart (nom, statut, titre du projet public, contradiction entre sources) ; puis les vraies pages dans l'app locale, chargées depuis les fichiers du relevé
 - **Écriture** : `dev_create` en production, une Proposition par projet, avec le journal entier. Relecture par `dev_fetch`, empreinte SHA-256 égale à celle du texte proposé. Un journal des écritures, au relevé, garde l'identifiant et l'empreinte de chacune. Aucun enregistrement par l'écran avant cette relecture : l'éditeur réécrit les fins de ligne. Un écart constaté sur le projet public passe par sa propre Proposition (`portfolio_update`)
 - **Toolkit** (skills par `skill-creator`, commandes par `command-creator`, exemples fictifs) :
   - `projets-doc` garde un seul sujet, raconter un projet, dans trois domaines de l'app : section « Technique » d'une expérience client (`crm_*`), journal d'un projet perso (`dev_*`), étude de cas publique des deux (`portfolio_*`). Le reste d'une expérience demeure dans `crm-doc`, ses chantiers et ses CRA dans `missions-doc`. Seul le projet perso change : il s'écrit et se lit dans l'app (`dev-project`), selon `.claude/CLAUDE.md § Écritures dans l'app`. L'étude de cas se décline des docs du dépôt et du journal. Tout ce qui tient à la base Notion est réécrit, dont le cycle de vie, sur les statuts de l'app
-  - `/linkedin-post` et `/linkedin-scout` : matière cherchée par `dev_search` (sujet) ou `dev_query` (statut) puis lue par `dev_fetch`, en lecture seule. Elles n'écrivent plus « Projet lié » : le projet se cite dans le corps de la row, comme un projet client
+  - `/linkedin-post` et `/linkedin-scout` : matière cherchée par `dev_search` (sujet) ou `dev_query` (statut) puis lue par `dev_fetch`, avec l'étude de cas reliée (`portfolio_fetch`), en lecture seule. Elles n'écrivent plus « Projet lié » : le projet se cite dans le corps de la row, comme un projet client
   - `linkedin-doc` : relation « Projet lié » réservée aux posts passés, comme « Projet client lié »
   - `CLAUDE.md` renvoie à l'app, ajoute Dev aux domaines de § Écritures dans l'app et classe les projets perso hors du Notion-first, sa page miroir Notion suit (écriture sur accord). `index.yaml` annote la base gelée, en lecture seule
 - **Retour arrière** : le journal d'un projet repris se vide puis le projet se supprime par l'écran, la base se déverrouille. Les relevés sont gardés jusqu'à la validation du propriétaire, puis supprimés

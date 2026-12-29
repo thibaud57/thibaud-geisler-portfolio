@@ -32,9 +32,13 @@ import {
   updateActivityReport,
   type ActivityReportError,
 } from "@/server/missions/activity-reports"
-import { findMissionForAdmin, findMissionReportForAdmin } from "@/server/queries/missions"
+import {
+  findMissionForAdmin,
+  findMissionReportForAdmin,
+  isActivityReportSent,
+} from "@/server/queries/missions"
 
-import { activityReportRefusal } from "../delete-refusals"
+import { activityReportRefusal, SENT_REPORT_REFUSAL } from "../delete-refusals"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { pageOf } from "@/server/mcp/paging"
 import { reportSummaryView, reportView } from "../views"
@@ -61,8 +65,9 @@ const fieldShape = {
   workedDays,
   sentAt: dateColumnDay({
     example: "2027-04-02",
-    description: "Day the report was sent, YYYY-MM-DD. null clears it (the report is unsent).",
-  }).nullable(),
+    description:
+      "Day the report was sent, YYYY-MM-DD. It makes the report final: an agent can no longer change it afterwards.",
+  }),
   content: z
     .string()
     .trim()
@@ -121,7 +126,7 @@ const updateFieldsSchema = z
     }
   })
   .describe(
-    "Fields to change, or reportSection alone. A field left out stays unchanged, null clears sentAt and content.",
+    "Fields to change, or reportSection alone. A field left out stays unchanged, null clears content.",
   )
 
 const querySchema = z.strictObject({
@@ -174,12 +179,6 @@ const deleteSchema = deleteSchemaOf(
   activityReportIdSchema.describe("Id of the report to delete. Get it from missions_fetch."),
 )
 
-const UNSEND_REFUSAL =
-  "This report was sent, and a sent report is kept for 10 years: its sentAt cannot be cleared by an agent, or it could then be deleted. Leave it as is; the owner reopens a sent report from the admin."
-
-const RECIPIENTS_REFUSAL =
-  "This report was sent: its recipients attest to whom it went and cannot be changed by an agent. Leave them as is; the owner changes them from the admin."
-
 const WRITES = writeTexts(
   { prefix: "missions", key: "activity_report", noun: "activity report" },
   "Call missions_query with the entity activity-report to check whether it was created before retrying.",
@@ -189,9 +188,9 @@ export const activityReportEntity = defineEntity({
   entity: "activity-report",
   docs: {
     fetch:
-      "For an activity report (CRA): month, phase, worked days, sending day, content, recipients and its report tools (deposited with their file name, or missing until the report is sent).",
+      "For an activity report (CRA): month, phase, worked days, sending day, content, recipients, invoice (id and number, or null), toInvoice (true when it is due for an invoice: it has worked days, no invoice, and was sent or its month is over) and its report tools (deposited with their file name, or missing until the report is sent).",
     queryRow:
-      "for a report (filter missionId, required) id, month, phase, worked days and sending day",
+      "for a report (filter missionId, required) id, month, phase, worked days, sending day, invoice and toInvoice",
     querySort:
       "The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent.",
     create:
@@ -199,7 +198,7 @@ export const activityReportEntity = defineEntity({
     delete:
       "A report is named by its month (YYYY-MM) and refused once it was sent (a sent report is kept for 10 years). An unsent report is deleted with its documents.",
     update:
-      "For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. The file of a report tool is deposited with missions_upload.",
+      "For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. A sent report is final and refused. The file of a report tool is deposited with missions_upload.",
   },
   search: () => Promise.resolve([]),
   async fetch(id) {
@@ -237,11 +236,7 @@ export const activityReportEntity = defineEntity({
   updateSchema,
   update: async ({ id, fields = {} }, ctx) => {
     const { reportSection, recipientIds: recipients, ...patch } = fields
-    // Un CRA envoyé garde sa date et ses destinataires, qui attestent à qui il est parti : effacer `sentAt` le rendrait supprimable, retirer un destinataire lèverait la garde de sa personne. Seul l'admin lève ce refus.
-    const alters = patch.sentAt === null || recipients !== undefined
-    if (alters && (await findMissionReportForAdmin(id, new Date()))?.sentAt) {
-      return toolError(patch.sentAt === null ? UNSEND_REFUSAL : RECIPIENTS_REFUSAL)
-    }
+    if (await isActivityReportSent(id)) return toolError(SENT_REPORT_REFUSAL)
     return writeRecord({
       run: async () => {
         if (reportSection === undefined) {

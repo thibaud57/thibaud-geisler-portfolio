@@ -60,9 +60,9 @@ export function createContractDocument(
 
 export async function updateContractDocument(
   id: ContractDocumentId,
-  input: ContractDocumentInput,
+  patch: Partial<ContractDocumentInput>,
   file: File | null,
-  expectedVersion: string,
+  expectedVersion?: string,
 ): Promise<DomainResult<{ id: ContractDocumentId }, ContractDocumentWriteError>> {
   const result = await withStoredFile(file, (stored) =>
     prisma.$transaction(
@@ -78,7 +78,7 @@ export async function updateContractDocument(
         if (!version.ok) return version
         if (!current) return fail({ code: "not_found" })
 
-        await tx.contractDocument.update({ where: { id }, data: { ...input, ...stored } })
+        await tx.contractDocument.update({ where: { id }, data: { ...patch, ...stored } })
         return ok({ previousFileKey: current.fileKey })
       },
     ),

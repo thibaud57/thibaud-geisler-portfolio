@@ -1,11 +1,13 @@
 import "server-only"
 
-// Refus propres aux agents : l'admin garde la suppression d'un CRA envoyé et d'un chantier non vide.
+// Refus propres aux agents : l'admin garde la main sur un CRA envoyé et la suppression d'un chantier non vide.
+
+// Un CRA envoyé est final : il atteste de ce qui est parti et à qui.
+export const SENT_REPORT_REFUSAL =
+  "This report was sent: it is final and kept for 10 years, so an agent can no longer change it, delete it or deposit a document on it. Leave it as is; only the owner changes it, from the admin."
 
 export function activityReportRefusal({ sentAt }: { sentAt: Date | null }): string | null {
-  return sentAt === null
-    ? null
-    : "This report was sent, and a sent report is kept for 10 years: it cannot be deleted by an agent. Leave it as is."
+  return sentAt === null ? null : SENT_REPORT_REFUSAL
 }
 
 interface WorkstreamFacts {

@@ -17,6 +17,7 @@ const RECORD_TYPE_TABLE = {
   "sourcing-candidate": { label: "candidat", gender: "m" },
   mission: { label: "mission", gender: "f" },
   phase: { label: "phase", gender: "f" },
+  "contract-document": { label: "pièce contractuelle", gender: "f" },
   "activity-report": { label: "CRA", gender: "m" },
   workstream: { label: "chantier", gender: "m" },
   "workstream-epic": { label: "epic", gender: "m" },

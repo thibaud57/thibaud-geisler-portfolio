@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.22.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.21.0...v2.22.0) (2026-12-26)
+
+
+### Features
+
+* **missions:** pièces contractuelles ouvertes aux agents, CRA envoyé final ([#425](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/425)) ([e62088c](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/e62088c8f1c4fed1a4e4300b3c76cd22bd917067))
+
+## [2.21.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.20.1...v2.21.0) (2026-12-26)
+
+
+### Features
+
+* **dev:** suivi du cycle de développement, des projets aux pull requests ([#419](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/419)) ([a6629fa](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/a6629fa30ffb17668c9dad4f2ce8fd78e1966c92))
+
+
+### Bug Fixes
+
+* **admin:** texte d'une demande d'accord lisible en entier dans sa carte ([#417](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/417)) ([a6629fa](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/a6629fa30ffb17668c9dad4f2ce8fd78e1966c92))
+* jetons OAuth chiffrés en base ([#416](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/416)) ([a6629fa](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/a6629fa30ffb17668c9dad4f2ce8fd78e1966c92))
+
 ## [2.20.1](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.20.0...v2.20.1) (2026-12-25)
 
 

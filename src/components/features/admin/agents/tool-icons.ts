@@ -75,6 +75,7 @@ const RECORD_ICONS: ReadonlyMap<string, IconComponent | null> = new Map(
     "sourcing-candidate": Inbox,
     mission: Briefcase,
     phase: CalendarRange,
+    "contract-document": FileText,
     "activity-report": CalendarCheck,
     workstream: ListTodo,
     "workstream-epic": null,

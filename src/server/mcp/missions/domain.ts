@@ -6,7 +6,7 @@ import { uploadTextOf } from "@/server/mcp/upload-text"
 
 import { MISSIONS_ENTITIES, MISSIONS_ENTITY_BY_NAME, type MissionsEntity } from "./registry"
 
-const SEARCH_DESCRIPTION = `Find a mission by an approximate name of its client, its intermediary or its title, case and accents ignored. Call this first: missions_fetch and missions_query need the id it returns (the missionId of every other entity). Returns { results: [{ entity, id, label, hint }] }. Only the accepted opportunities that have a client or an intermediary are missions: ${docsOf(MISSIONS_ENTITIES, ({ search }) => search).join(" ")} The phases, reports and workstream items are not searched by name: read them with missions_fetch on their mission or workstream.`
+const SEARCH_DESCRIPTION = `Find a mission by an approximate name of its client, its intermediary or its title, case and accents ignored. Call this first: missions_fetch and missions_query need the id it returns (the missionId of every other entity). Returns { results: [{ entity, id, label, hint }] }. Only the accepted opportunities that have a client or an intermediary are missions: ${docsOf(MISSIONS_ENTITIES, ({ search }) => search).join(" ")} The phases, contract documents, reports and workstream items are not searched by name: read them with missions_fetch on their mission or workstream, or with missions_query.`
 
 const FETCH_DESCRIPTION = `Fetch one record of the mission follow-up by id. ${docsOf(MISSIONS_ENTITIES, ({ fetch }) => fetch).join(" ")} Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.`
 

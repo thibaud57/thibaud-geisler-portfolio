@@ -2,7 +2,7 @@
   {
     "name": "missions_search",
     "title": "Search missions by name",
-    "description": "Find a mission by an approximate name of its client, its intermediary or its title, case and accents ignored. Call this first: missions_fetch and missions_query need the id it returns (the missionId of every other entity). Returns { results: [{ entity, id, label, hint }] }. Only the accepted opportunities that have a client or an intermediary are missions: A mission is labeled by its title, hint \"client · via intermediary\" (found by the name of its client, its intermediary or its title). \"mission client · status\" for a workstream (found by its title) The phases, reports and workstream items are not searched by name: read them with missions_fetch on their mission or workstream.",
+    "description": "Find a mission by an approximate name of its client, its intermediary or its title, case and accents ignored. Call this first: missions_fetch and missions_query need the id it returns (the missionId of every other entity). Returns { results: [{ entity, id, label, hint }] }. Only the accepted opportunities that have a client or an intermediary are missions: A mission is labeled by its title, hint \"client · via intermediary\" (found by the name of its client, its intermediary or its title). \"mission client · status\" for a workstream (found by its title) The phases, contract documents, reports and workstream items are not searched by name: read them with missions_fetch on their mission or workstream, or with missions_query.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -20,6 +20,7 @@
             "enum": [
               "mission",
               "phase",
+              "contract-document",
               "activity-report",
               "workstream",
               "workstream-epic",
@@ -49,7 +50,7 @@
   {
     "name": "missions_fetch",
     "title": "Fetch a mission follow-up record",
-    "description": "Fetch one record of the mission follow-up by id. For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days and sending day. The id of a mission is the id of its accepted opportunity. For a phase: label, dates, daily rate, sold and consumed days, amount, status, contracting company and its contract document (id, kind, reference, signing day, file name). For an activity report (CRA): month, phase, worked days, sending day, content, recipients and its report tools (deposited with their file name, or missing until the report is sent). For a workstream: status, priority, types, estimate, Details, task progress, its epics (most recent first), its tasks with their epic, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items. For an epic: name and the id of its workstream; its tasks are read with the workstream. For a task: label, epic, check day and the id of its workstream. For an open point: text, opening day, resolution day and text, and the id of its workstream. For a note: day, text and the id of its workstream. Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.",
+    "description": "Fetch one record of the mission follow-up by id. For a mission: client, intermediary, period, ongoing flag, its phases (dates, rate, sold and consumed days, contracting company, contract document), its workstreams (title, status, priority, task progress) and its reports reduced to month, phase, worked days, sending day, invoice and toInvoice. The id of a mission is the id of its accepted opportunity. For a phase: label, dates, daily rate, sold and consumed days, amount, status, contracting company and its contract document (id, kind, reference, signing day, file name). For a contract document (contract, amendment, purchase order, etc.): company, kind, reference, signing day and file name. For an activity report (CRA): month, phase, worked days, sending day, content, recipients, invoice (id and number, or null), toInvoice (true when it is due for an invoice: it has worked days, no invoice, and was sent or its month is over) and its report tools (deposited with their file name, or missing until the report is sent). For a workstream: status, priority, types, estimate, Details, task progress, its epics (most recent first), its tasks with their epic, open and resolved points, notes (latest first) and linked workstreams. Read it before changing or deleting one of its items. For an epic: name and the id of its workstream; its tasks are read with the workstream. For a task: label, epic, check day and the id of its workstream. For an open point: text, opening day, resolution day and text, and the id of its workstream. For a note: day, text and the id of its workstream. Call missions_search first to get a mission id. Returns an error naming the id if nothing matches. Days are YYYY-MM-DD, months YYYY-MM.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -59,6 +60,7 @@
           "enum": [
             "mission",
             "phase",
+            "contract-document",
             "activity-report",
             "workstream",
             "workstream-epic",
@@ -88,7 +90,7 @@
   {
     "name": "missions_query",
     "title": "List mission follow-up records",
-    "description": "List the records of one entity, filtered and paginated. for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing) for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document for a report (filter missionId, required) id, month, phase, worked days and sending day for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, checked tasks and open points of the period per workstream for an epic (filter workstreamId, required) id and name for a task (filter workstreamId, required) id, label, epic and check day for an open point (filter workstreamId, required) id, text, opening and resolution days for a note (filter workstreamId, required) id, day and text Returns { rows, total }: summary rows and the total count before pagination. Page with offset. A mission is listed by the name of its client. The phases of a mission are listed by start date. The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent. The workstreams of a mission are listed by priority then take date. The epics of a workstream are listed from the most recent. The tasks of a workstream are listed in creation order. The open points of a workstream are listed in creation order. The notes of a workstream are sorted by day: asc (default) from the oldest, desc from the latest.",
+    "description": "List the records of one entity, filtered and paginated. for a mission id, title, client, intermediary, start month, duration and ongoing flag (filter ongoing) for a phase (filter missionId, required) id, label, dates, daily rate, sold and consumed days, contractor and document for a contract document (filter missionId, required) id, company, kind, reference, signing day and file name, for every document of the companies of the mission, attached to a phase or not for a report (filter missionId, required) id, month, phase, worked days, sending day, invoice and toInvoice for a workstream (filter missionId, required) id, title, status, priority, types, task progress and open points count; with filters.period, the notes, checked tasks and open points of the period per workstream for an epic (filter workstreamId, required) id and name for a task (filter workstreamId, required) id, label, epic and check day for an open point (filter workstreamId, required) id, text, opening and resolution days for a note (filter workstreamId, required) id, day and text Returns { rows, total }: summary rows and the total count before pagination. Page with offset. A mission is listed by the name of its client. The phases of a mission are listed by start date. The contract documents of a mission are listed by company, then in creation order. The reports of a mission are sorted by month: asc (default) from the oldest, desc from the most recent. The workstreams of a mission are listed by priority then take date. The epics of a workstream are listed from the most recent. The tasks of a workstream are listed in creation order. The open points of a workstream are listed in creation order. The notes of a workstream are sorted by day: asc (default) from the oldest, desc from the latest.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -98,6 +100,7 @@
           "enum": [
             "mission",
             "phase",
+            "contract-document",
             "activity-report",
             "workstream",
             "workstream-epic",
@@ -133,6 +136,22 @@
                   "type": "string",
                   "minLength": 1,
                   "description": "The mission whose phases to list. Required."
+                }
+              },
+              "required": [
+                "missionId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "contract-document",
+              "description": "Filters. missionId is required.",
+              "type": "object",
+              "properties": {
+                "missionId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The mission whose documents to list. Required."
                 }
               },
               "required": [
@@ -315,7 +334,7 @@
   {
     "name": "missions_create",
     "title": "Create a mission follow-up record",
-    "description": "Create a record of the mission follow-up. A mission is never created here: it is an accepted opportunity, set with crm_update. For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and an existing contract document of the contractor can be attached with documentId. The file of a document is deposited with missions_upload. For an activity report: missionId, month, phaseId and workedDays are required. The phase must cover the month, a month has one report per mission, and recipientIds defaults to the recipients of the previous report. Fill its content with missions_update. For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own. For an epic: workstreamId and name are required. Create it first, then its tasks with its epicId. For a task: workstreamId and label are required, epicId is optional. For an open point: workstreamId and text are required, openedOn defaults to today. For a note: workstreamId and text are required, date defaults to today. A mission itself is never created here: it is an accepted opportunity, set with crm_update. Returns the id of the new record.",
+    "description": "Create a record of the mission follow-up. A mission is never created here: it is an accepted opportunity, set with crm_update. For a phase: label, contractorId, startDate, endDate, dailyRate and soldDays are required with the missionId. The mission must be accepted, the dates must not overlap another phase, and documentId attaches a contract document of the contractor. For a contract document: companyId and kind are required. Create it first, then attach it to its phase with documentId (missions_create or missions_update, entity phase) and deposit its file with missions_upload. For an activity report: missionId, month, phaseId and workedDays are required. The phase must cover the month, a month has one report per mission, and recipientIds defaults to the recipients of the previous report. Fill its content with missions_update. For a workstream: missionId, title, priority and at least one type are required, the status defaults to BACKLOG and the Details get the standard template unless you send your own. For an epic: workstreamId and name are required. Create it first, then its tasks with its epicId. For a task: workstreamId and label are required, epicId is optional. For an open point: workstreamId and text are required, openedOn defaults to today. For a note: workstreamId and text are required, date defaults to today. A mission itself is never created here: it is an accepted opportunity, set with crm_update. Returns the id of the new record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -325,6 +344,7 @@
           "enum": [
             "mission",
             "phase",
+            "contract-document",
             "activity-report",
             "workstream",
             "workstream-epic",
@@ -400,7 +420,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Id of an existing contract document of the contractor (its id is in the document of a phase read with missions_fetch). null for no document. A new document is created in the admin."
+                  "description": "Id of a contract document of the contractor. List them with missions_query (entity contract-document) or create one with missions_create first. null for no document."
                 }
               },
               "required": [
@@ -411,6 +431,62 @@
                 "endDate",
                 "dailyRate",
                 "soldDays"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "contract-document",
+              "description": "Fields of the document to create. reference and signedAt are optional.",
+              "type": "object",
+              "properties": {
+                "companyId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the company that signs the document with the owner (the client or its intermediary): the contractor of the phase it covers. Get it from crm_search with the entity company."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "CONTRAT_CADRE",
+                    "CONTRAT",
+                    "BON_DE_COMMANDE",
+                    "AVENANT",
+                    "FEUILLE_DE_MISSION",
+                    "ACCORD_CONFIDENTIALITE"
+                  ],
+                  "description": "Type of document: CONTRAT_CADRE, CONTRAT, BON_DE_COMMANDE, AVENANT, FEUILLE_DE_MISSION, ACCORD_CONFIDENTIALITE."
+                },
+                "reference": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Reference printed on the document (e.g. \"BC-0001\"). null clears it."
+                },
+                "signedAt": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the document was signed, YYYY-MM-DD. null while it is not signed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "companyId",
+                "kind"
               ],
               "additionalProperties": false
             },
@@ -678,7 +754,7 @@
   {
     "name": "missions_update",
     "title": "Update a mission follow-up record",
-    "description": "Update a record of the mission follow-up by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call missions_fetch first to read the current values. Only a workstream has Details: detailsSection replaces one of its sections and is refused for any other entity. A call writes one thing: fields that call a separate operation (reportSection, link, unlink, done, resolved) are sent alone. A mission is read-only here: change its opportunity with crm_update. For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them. For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. The file of a report tool is deposited with missions_upload. For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone. For an epic: fields.name renames it. For a task: fields (label, epicId), or done alone to check or uncheck it. For an open point: fields.text, or fields.resolved true (with an optional resolution) to resolve it today, or fields.resolved false to reopen it. For a note: fields (text, date). Returns the id of the record.",
+    "description": "Update a record of the mission follow-up by id: fields (absent stays unchanged, null clears an optional field), without version, so the last write wins. Call missions_fetch first to read the current values. Only a workstream has Details: detailsSection replaces one of its sections and is refused for any other entity. A call writes one thing: fields that call a separate operation (reportSection, link, unlink, done, resolved) are sent alone. A mission is read-only here: change its opportunity with crm_update. For a phase: the same rules as at creation apply, checked against its stored values when you send one field only. Changing the dates is refused when a report would fall outside them. For a contract document: kind, reference and signedAt. For an activity report: send fields (workedDays, sentAt, content, phaseId, recipientIds, at least one), or reportSection alone to replace one section of the content. A week missing from the content is inserted in order, a section title missing from the template is refused. A sent report is final and refused. The file of a report tool is deposited with missions_upload. For a workstream: fields (status alone moves it on the board), or detailsSection alone to fill one section of the Details, or fields.link alone to link another workstream of the mission, or fields.unlink alone. For an epic: fields.name renames it. For a task: fields (label, epicId), or done alone to check or uncheck it. For an open point: fields.text, or fields.resolved true (with an optional resolution) to resolve it today, or fields.resolved false to reopen it. For a note: fields (text, date). Returns the id of the record.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
@@ -688,6 +764,7 @@
           "enum": [
             "mission",
             "phase",
+            "contract-document",
             "activity-report",
             "workstream",
             "workstream-epic",
@@ -762,14 +839,59 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Id of an existing contract document of the contractor (its id is in the document of a phase read with missions_fetch). null for no document. A new document is created in the admin."
+                  "description": "Id of a contract document of the contractor. List them with missions_query (entity contract-document) or create one with missions_create first. null for no document."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "contract-document",
+              "description": "Fields to change. A field left out stays unchanged, null clears reference and signedAt. The company of a document cannot change.",
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "CONTRAT_CADRE",
+                    "CONTRAT",
+                    "BON_DE_COMMANDE",
+                    "AVENANT",
+                    "FEUILLE_DE_MISSION",
+                    "ACCORD_CONFIDENTIALITE"
+                  ],
+                  "description": "Type of document: CONTRAT_CADRE, CONTRAT, BON_DE_COMMANDE, AVENANT, FEUILLE_DE_MISSION, ACCORD_CONFIDENTIALITE."
+                },
+                "reference": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Reference printed on the document (e.g. \"BC-0001\"). null clears it."
+                },
+                "signedAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day the document was signed, YYYY-MM-DD. null while it is not signed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "additionalProperties": false
             },
             {
               "title": "activity-report",
-              "description": "Fields to change, or reportSection alone. A field left out stays unchanged, null clears sentAt and content.",
+              "description": "Fields to change, or reportSection alone. A field left out stays unchanged, null clears content.",
               "type": "object",
               "properties": {
                 "workedDays": {
@@ -779,17 +901,10 @@
                   "description": "Worked days of the month, by half day, 0 to 31."
                 },
                 "sentAt": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "date",
-                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
-                      "description": "Day the report was sent, YYYY-MM-DD. null clears it (the report is unsent)."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the report was sent, YYYY-MM-DD. It makes the report final: an agent can no longer change it afterwards."
                 },
                 "content": {
                   "anyOf": [
@@ -1104,7 +1219,7 @@
   {
     "name": "missions_upload",
     "title": "Upload a file to the mission follow-up",
-    "description": "Upload a local file to the mission follow-up, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call missions_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"contract-document\", id, slot: \"file\" } replaces the file of an existing contract document (its id is in the document of a phase read with missions_fetch, entity phase): a new document is created in the admin. { entity: \"activity-report\", id, slot: \"document\", name } deposits the report tool \"name\", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. The answer of the upload gives the key of the stored file and the one it replaced.",
+    "description": "Upload a local file to the mission follow-up, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call missions_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"contract-document\", id, slot: \"file\" } deposits the file of a contract document, or replaces it: create a new document first with missions_create (entity contract-document), and find an existing one with missions_query. { entity: \"activity-report\", id, slot: \"document\", name } deposits the report tool \"name\", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. A sent report is final and refused. The answer of the upload gives the key of the stored file and the one it replaced.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",

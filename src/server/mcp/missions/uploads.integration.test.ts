@@ -16,6 +16,7 @@ vi.mock("@/lib/r2", () => ({
 
 import { revalidatePath } from "next/cache"
 
+import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import {
   prisma,
@@ -136,6 +137,22 @@ describe("missionsUploads.check", () => {
     expect(message).toContain("Tempo")
   })
 
+  it("refuses a document on a sent report, before and after the ticket", async () => {
+    const { reportId } = await seedFixture()
+    await prisma.activityReport.update({
+      where: { id: reportId },
+      data: { sentAt: isoDayToDate("2027-02-02") },
+    })
+    const target = reportTarget(reportId, "Tempo")
+
+    const message = await missionsUploads.check(target)
+    const stored = await missionsUploads.store(target, await png())
+
+    expect(message).toContain("sent")
+    expect(stored).toEqual({ ok: false, error: { code: "file_rejected", reason: message } })
+    expect(send).not.toHaveBeenCalled()
+  })
+
   it("refuses an ambiguous tool name", async () => {
     const { reportId, globexId } = await seedFixture()
     await seedCompanyTool(globexId, "Tempo")
@@ -165,7 +182,7 @@ describe("missionsUploads.check", () => {
       slot: "document",
     })
 
-    expect(unknown).toContain("missions_fetch")
+    expect(unknown).toContain("missions_query")
     expect(wrongSlot).toContain('"file"')
   })
 
@@ -228,7 +245,7 @@ describe("missions_upload", () => {
       true,
     ])
     expect(textOf(unexpectedTool)).toContain("Tempo")
-    expect(textOf(unknownDocument)).toContain("missions_fetch")
+    expect(textOf(unknownDocument)).toContain("missions_query")
     expect(await ticketCount()).toBe(0)
   })
 })
