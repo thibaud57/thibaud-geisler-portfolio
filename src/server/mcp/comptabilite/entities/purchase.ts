@@ -221,7 +221,7 @@ export const purchaseEntity = defineEntity({
   docs: {
     search: "a purchase by its label, its supplier or its invoice number",
     fetch:
-      "For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), expenseId (its budget line, or null), notes and fileName.",
+      "For a purchase (an expense of the business): label, supplier, invoiceNumber, category, vatKind, ht, vat (computed at 20 % of ht when AUTOLIQUIDEE), ttc, professionalShare, recoverable (the VAT that can be deducted), awaited (the VAT its missing invoice file would make recoverable, 0 once the file is attached), status (A_RECUPERER, RECUPEREE, SANS_FACTURE or NON_RECUPERABLE), attached (true once a VAT declaration holds it), issue and payment days, vatPeriod (key and label of the VAT period that counts it, or null), expenseId (its budget line, or null), notes and fileName.",
     queryRow:
       "for a purchase (filters status, category, year of the issue day) its id and the same fields as comptabilite_fetch, without notes and fileName",
     querySort:

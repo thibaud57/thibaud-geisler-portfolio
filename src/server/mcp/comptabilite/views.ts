@@ -114,6 +114,7 @@ export function purchaseSummaryView(purchase: AdminPurchase) {
     vat: fromHundredths(purchase.vatCents),
     ttc: fromHundredths(purchase.ttcCents),
     recoverable: fromHundredths(purchase.recoverableCents),
+    awaited: fromHundredths(purchase.awaitedCents),
   }
 }
 

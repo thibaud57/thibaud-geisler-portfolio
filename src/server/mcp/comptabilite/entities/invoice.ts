@@ -232,7 +232,7 @@ export const invoiceEntity = defineEntity({
     fetch:
       'For an invoice: number, mission, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate and base, amounts (excluding tax, VAT, including tax, and after contributions and tax provision, or { kind: "rate_missing" } when no contribution rate is recorded for its date), applied rate, contractor, client, phase, notes and file name.',
     queryRow:
-      "for an invoice (filters status, unpaid, year of the invoiced month, missionId) its id, number, missionId, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate, amounts, contractor and client",
+      "for an invoice (filters status, unpaid, year of the invoiced month, missionId) its id, number, missionId, invoiced month, issue, due and payment days, status, unit, quantity, daily rate, VAT rate, amounts, contractor and client, with missingRanks beside the rows: the ranks absent from the numbering of all the invoices, whatever the filters (empty when there is no gap)",
     querySort:
       "Invoices are sorted by the rank of their number: asc (default) from the oldest, desc from the most recent.",
     create:
@@ -265,8 +265,12 @@ export const invoiceEntity = defineEntity({
   },
   querySchema,
   async query({ filters = {}, order, limit, offset }) {
-    const invoices = (await listInvoices()).filter(matchesFilters(filters))
-    return pageOf(invoices, { order, limit, offset }, invoiceSummaryView, { newestFirst: true })
+    const { invoices, missingRanks } = await findInvoicesForAdmin(new Date())
+    const matching = invoices.filter(matchesFilters(filters))
+    return {
+      ...pageOf(matching, { order, limit, offset }, invoiceSummaryView, { newestFirst: true }),
+      missingRanks,
+    }
   },
   createSchema,
   create: ({ data }, ctx) => {
