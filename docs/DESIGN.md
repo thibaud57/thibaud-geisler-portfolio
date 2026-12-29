@@ -272,6 +272,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Choix multiple court | `CheckboxGroupField` | partagé | Six valeurs au plus ; `MultiSelectCombobox` au-delà ou si la liste doit croître |
 | Case à cocher | `Checkbox` | shadcn/ui | Filtres d'une liste, cases d'un groupe |
 | Choix entre deux catégories | `RadioGroup` | shadcn/ui | Choix soumis par un formulaire |
+| Choix exclusif d'une fiche | `RadioField` | partagé | Options courtes sur une ligne, l'une toujours choisie |
 | Réglage appliqué à l'instant | `Switch` | shadcn/ui, prévu | Bascule qui s'engage sans « Enregistrer » |
 | Date | `DateField` (`DatePicker`) | partagé | Tout champ date de l'admin |
 | Date facultative | `OptionalDateField` | partagé | Date effaçable depuis son panneau |
@@ -299,6 +300,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Tableau court d'une fiche | `TableCard`, `CardTable` | partagé | Sans tri, ajout `outline` `sm` dans l'en-tête |
 | Card à deux vues | `CardViews`, `CardViewsToolbar` | partagé | Un même contenu en table et en board : recherche, filtres et bascule dans l'en-tête, la période passant sous la barre au téléphone |
 | Ligne d'élément éditable en place | `ItemRow` | partagé | Tâche, note, point ouvert : édition sur la ligne, sans menu ni modale |
+| Liste d'éléments | `ItemList` (`ItemLine`) | partagé | Porte les lignes d'éléments d'un bloc ou d'une fiche |
 | Liste repliable | `Collapsible` | shadcn/ui | Groupe de lignes à replier |
 | Notes datées | `DatedNotesBlock` | partagé | Fil d'un élément suivi dans le temps |
 | Fiches rattachées | `RelatedLinksCard`, `RelatedLinksList` | partagé | Card d'une page de fiche, mêmes lignes sans card en vue détail ; vide, une phrase sans cadre |
@@ -341,6 +343,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Chargement d'un fait | `FactValueSkeleton` | partagé | Valeur d'une `FactCard` lue après la page |
 | État vide d'une liste | `EmptyState` | partagé | Base vide ou filtre sans résultat, avec « Réinitialiser les filtres » |
 | Bloc vide ou réservé | `EmptyNote` | partagé | Une phrase atténuée dans un cadre pointillé |
+| Donnée attendue qui manque | `WarningLabel` | partagé | `TriangleAlert` et libellé en `--warning`, sur la ligne qui la porte |
 
 ### Overlays
 
@@ -354,6 +357,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Modale de lecture | `Dialog` | shadcn/ui | |
 | Formulaire en modale | `FormDialog`, `FormDialogForm` | partagé | Fiche courte : titre qui nomme l'élément, corps défilant, en-tête et pied fixes |
 | Vue détail | `DetailDialog` | partagé | Lecture d'une fiche pilotée par données ; un bloc sans donnée reste affiché |
+| Éléments d'une vue détail | `ItemsBlock` | partagé | Éléments ajoutés par une modale (phases, relevés, documents), bouton d'ajout au titre ; vide, un tiret |
 | Pied de modale | `ActionFooter` | partagé | Fermer, actions secondaires `outline`, action principale en dernier |
 | Agrandissement d'image | `ZoomableImage` | partagé | Vignette agrandie en modale sombre |
 | Panneau contextuel | `Popover` | shadcn/ui | Ancré sur son déclencheur ; son pied suit celui d'une modale |
@@ -369,6 +373,8 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle, des phases qui se comptent seules ayant chacune leur anneau |
 | Graphique | `Chart` | shadcn/ui (Recharts) | Dans une card titrée ; queue regroupée en « Autres » au-delà de cinq séries |
 | Évolution dans le temps | `AreaTrendChart` | partagé | Aire d'une ou plusieurs séries, nommées en légende à partir de deux |
+| Graphique sans donnée | `ChartEmptyNote` | partagé | Une phrase dans le cadre et à la hauteur d'un graphique ; `AreaTrendChart` le pose lui-même |
+| Pastille d'une série | `SeriesDot` | partagé | Légende d'un graphique ou ligne de la table qui l'accompagne, à la couleur du tracé |
 | Ligne d'infobulle d'un graphique | `ChartTooltipRow` | partagé | Libellé et valeur formatée d'une série ou d'une part |
 
 ### Contenu et texte
@@ -384,6 +390,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Texte tronqué | `TruncateTooltip` | partagé | Toute cellule ou libellé tronqué de l'admin, relu au survol s'il déborde |
 | Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran ; une lecture en échec n'en est pas une : la colonne qui la porte (Features) dit seule « Indisponible » en texte atténué, les valeurs qui en dépendent (En cours, faits de la page) restant vides |
 | Adresse web, email, téléphone | `ExternalUrl` (`externalUrlLine`, `emailLine`, `phoneLine`) | partagé | Texte simple quand la valeur ne forme pas une adresse valide |
+| Fichier joint à télécharger | `PdfDownloadLink` | partagé | Glyphe et texte en lien, nommé d'après le document |
 | Image selon le thème | `ThemedImage` | partagé | Visuel à variante claire et sombre |
 | Image du stockage | `AssetImage` | partagé | Route publique ou gardée selon la clé |
 

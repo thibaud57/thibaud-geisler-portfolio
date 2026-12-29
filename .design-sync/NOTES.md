@@ -125,11 +125,23 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 - **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ;
   chatbot public (Feature 11), sur les composants de chat du système.
-- **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn) : leur vue détail
+- **Écrans sans spec** (suivi de mission, documents, LinkedIn) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
 
 ## Journal
+
+- **Finances livrées (envoyé le 2026-12-29)** : système et maquette, à la demande du propriétaire, sur les écrans des specs
+  `finances/02` à `06`, l'app faisant foi.
+  - **Système** : `CardLine`, `WarningLabel`, `SeriesDot`, `ChartEmptyNote`, `ItemList` et `ItemsBlock` ajoutés ; `Chart`,
+    `StackedCell`, `RowActionButton`, `ItemRow` et `DatedNotesBlock` alignés ; icônes `banknote`, `shopping-cart`, `life-buoy`,
+    `blocks` et `lock`.
+  - **Maquette** : règles de calcul, colonnes, états et formulaires des cinq écrans, « Ligne du budget » d'un achat en lien,
+    plafond micro au formulaire et à la card des taux ; `_ds_src/` recompilé ; détail dans son `github.md`.
+  - **Contrôle** : écrans, vues détail et formulaires à 1440 et 390 px, aucun message de console nouveau ; huit écrans hors
+    périmètre identiques ; fichiers relus en ligne identiques à la copie locale.
+  - **Compilation** : cinq blocs de `bundle.js` ne se recompilent pas à l'octet près depuis leurs sources ; ne recompiler que
+    les composants changés garde les autres intacts.
 
 - **Écrans de Dev et fils des agents livrés (envoyé le 2026-12-26)** : système et maquette, à la demande du
   propriétaire, sur la Feature 9 en production (2.21.0) et ses 21 arbitrages, passés dans les sections de
