@@ -30,6 +30,7 @@ const SEED_EXEMPT_MODELS: Readonly<Partial<Record<Prisma.ModelName, string>>> = 
   Verification: "jeton éphémère du parcours de connexion",
   Apikey: "le secret d'une clé n'existe qu'à sa création depuis l'écran",
   McpUploadTicket: "jeton de dépôt éphémère, créé par un outil MCP",
+  LoanDocument: "n'existe qu'avec son fichier, le seed n'écrit rien dans le stockage",
   ActivityReportDocument: "n'existe qu'avec son fichier, le seed n'écrit rien dans le stockage",
 }
 

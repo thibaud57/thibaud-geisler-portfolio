@@ -5,12 +5,13 @@ import { MissionCard } from "@/components/features/admin/home/MissionCard"
 import { Card, CardContent } from "@/components/ui/card"
 import { StackedSkeleton } from "@/components/ui/stacked-skeleton"
 import type { HomeMission } from "@/lib/missions/home"
+import { SECTION_TITLE_CLASS } from "@/lib/typography"
 import { cn } from "@/lib/utils"
 
 function SectionFrame({ year, children }: { year: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="font-sans text-lg font-semibold tracking-tight">Suivi mission - {year}</h2>
+      <h2 className={SECTION_TITLE_CLASS}>Suivi mission - {year}</h2>
       {children}
     </section>
   )

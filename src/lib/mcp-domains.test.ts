@@ -4,6 +4,7 @@ describe("parseAppTool", () => {
   it.each([
     ["mcp__missions__missions_create", { domain: "missions", verb: "create" }],
     ["mcp__dev__dev_fetch", { domain: "dev", verb: "fetch" }],
+    ["mcp__finances__finances_query", { domain: "finances", verb: "query" }],
     ["mcp__crm__crm_fetch_company_logo", { domain: "crm", verb: "fetch_company_logo" }],
   ])("parses the domain and verb of an app tool (%s)", (name, parsed) => {
     const result = parseAppTool(name)

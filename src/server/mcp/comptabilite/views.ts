@@ -7,22 +7,16 @@ import type { DeclarationStatus } from "@/lib/comptabilite/declarations"
 import type { PeriodKey } from "@/lib/comptabilite/period-ids"
 import { assertNever } from "@/lib/assert-never"
 import { toMonthValue } from "@/lib/crm/opportunities"
+import { companyView } from "@/server/mcp/company-view"
 import { withDays } from "@/server/mcp/day-fields"
+import { fromHundredths, fromNullableHundredths } from "@/server/mcp/hundredths"
 import type {
   AdminAccountingRate,
   AdminInvoice,
   AdminPurchase,
 } from "@/server/queries/comptabilite"
-import type { CompanyRef } from "@/server/queries/company-ref"
 
 // Ce que les outils rendent : montants en euros, taux en pourcentage, jours en AAAA-MM-JJ, jamais la clé de fichier ni la version de l'écran.
-
-// La base compte en centimes et en points de base.
-const fromHundredths = (value: number) => value / 100
-const fromNullableHundredths = (value: number | null) =>
-  value === null ? null : fromHundredths(value)
-
-const companyView = ({ id, name }: CompanyRef) => ({ id, name })
 
 const rateValuesView = (rate: DatedRate) => ({
   ...withDays({ validFrom: rate.validFrom }, ["validFrom"]),
@@ -34,6 +28,7 @@ const rateValuesView = (rate: DatedRate) => ({
 export const accountingRateView = (rate: AdminAccountingRate) => ({
   id: rate.id,
   ...rateValuesView(rate),
+  microCeiling: fromNullableHundredths(rate.microCeilingCents),
 })
 
 function deductionsView(deductions: InvoiceDeductions) {
@@ -110,6 +105,8 @@ export function purchaseSummaryView(purchase: AdminPurchase) {
         issuedOn: purchase.issuedOn,
         paidOn: purchase.paidOn,
         vatPeriod: purchase.vatPeriod,
+        // Le nom de la dépense reste au domaine finances, qu'une clé peut ne pas porter.
+        expenseId: purchase.expense?.id ?? null,
       },
       ["issuedOn", "paidOn"],
     ),

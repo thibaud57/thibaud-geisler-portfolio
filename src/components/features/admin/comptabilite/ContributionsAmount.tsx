@@ -3,9 +3,11 @@ import Link from "next/link"
 import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { WarningLabel } from "@/components/features/admin/display/WarningLabel"
 import { ADMIN_COMPANIES_PATH } from "@/lib/admin/routes"
-import type { DatedRate } from "@/lib/comptabilite/accounting-rates"
+import { WITH_ACRE_LABELS, type DatedRate } from "@/lib/comptabilite/accounting-rates"
 import { formatBasisPoints } from "@/lib/currency"
 import type { CompanyId } from "@/lib/ids"
+import { RECORD_LINK_CLASS } from "@/lib/typography"
+import { cn } from "@/lib/utils"
 
 interface Props {
   amount: string | null
@@ -20,7 +22,7 @@ function MissingRate({ publisherCompanyId }: Pick<Props, "publisherCompanyId">) 
     <Link
       href={`${ADMIN_COMPANIES_PATH}/${publisherCompanyId}`}
       prefetch={false}
-      className="text-warning underline-offset-4 hover:underline"
+      className={cn("text-warning", RECORD_LINK_CLASS)}
     >
       {label}
     </Link>
@@ -34,7 +36,7 @@ export function ContributionsAmount({ amount, rate, publisherCompanyId }: Props)
     return <MissingRate publisherCompanyId={publisherCompanyId} />
   }
   const percent = formatBasisPoints(rate.contributionRateBp)
-  const applied = rate.withAcre ? `${percent}, réduit par l'ACRE` : percent
+  const applied = rate.withAcre ? `${percent}, ${WITH_ACRE_LABELS.true}` : percent
   return (
     <FocusableTooltip label={applied} name={`${amount}, ${applied}`} className="rounded-sm">
       {amount}

@@ -125,11 +125,23 @@ propriétaire le demande ; chaque ligne part une fois faite.
 
 - **Écrans à dessiner** : Analytics (Feature 10, avec les graphiques du système) ;
   chatbot public (Feature 11), sur les composants de chat du système.
-- **Écrans sans spec** (suivi de mission, documents, finances, LinkedIn) : leur vue détail
+- **Écrans sans spec** (suivi de mission, documents, LinkedIn) : leur vue détail
   garde l'ancien gabarit de la maquette (en-tête en texte, sans badges ni blocs titrés) et leurs
   tables, composées à la main, n'ont pas de `TitleCell`. À reprendre quand leur feature sera spécifiée.
 
 ## Journal
+
+- **Finances livrées (envoyé le 2026-12-29)** : système et maquette, à la demande du propriétaire, sur les écrans des specs
+  `finances/02` à `06`, l'app faisant foi.
+  - **Système** : `CardLine`, `WarningLabel`, `SeriesDot`, `ChartEmptyNote`, `ItemList` et `ItemsBlock` ajoutés ; `Chart`,
+    `StackedCell`, `RowActionButton`, `ItemRow` et `DatedNotesBlock` alignés ; icônes `banknote`, `shopping-cart`, `life-buoy`,
+    `blocks` et `lock`.
+  - **Maquette** : règles de calcul, colonnes, états et formulaires des cinq écrans, « Ligne du budget » d'un achat en lien,
+    plafond micro au formulaire et à la card des taux ; `_ds_src/` recompilé ; détail dans son `github.md`.
+  - **Contrôle** : écrans, vues détail et formulaires à 1440 et 390 px, aucun message de console nouveau ; huit écrans hors
+    périmètre identiques ; fichiers relus en ligne identiques à la copie locale.
+  - **Compilation** : cinq blocs de `bundle.js` ne se recompilent pas à l'octet près depuis leurs sources ; ne recompiler que
+    les composants changés garde les autres intacts.
 
 - **Écrans de Dev et fils des agents livrés (envoyé le 2026-12-26)** : système et maquette, à la demande du
   propriétaire, sur la Feature 9 en production (2.21.0) et ses 21 arbitrages, passés dans les sections de
@@ -143,6 +155,32 @@ propriétaire le demande ; chaque ligne part une fois faite.
   - **Piège** : les messages d'un fil sont en `content-visibility: auto`, une capture prise trop tôt les montre vides ;
     forcer `visible` et attendre la fin du chargement des icônes.
   - **Compilation** : les chaînes accentuées de `_ds_src/_ds_bundle.js` sont échappées, donc sans `--charset=utf8`.
+
+- **Achats pro réalignés (envoyé le 2026-12-25)** : maquette seule, à la demande du propriétaire, sur l'écran livré (spec `domaine-freelance-comptabilite/07`).
+  - **Maquette** : treize catégories et leur part de TVA récupérable, aides du formulaire, libellés et largeurs de la liste,
+    ordre et détail des montants de la vue détail d'une déclaration de TVA ; icônes `car`, `gift`, `fuel` ; détail dans son `github.md`.
+  - **Contrôle** : captures avant et après des écrans Achats et Déclarations, table à 1184 px sans défilement à 1440 px, en-tête
+    « TVA récupérable » sur deux lignes, aucune erreur de page sur Achats, Déclarations et Facturation.
+  - **Laissé tel quel** : « Ligne du budget », livrée par `finances/02`.
+- **Finances (envoyé le 2026-12-24)** : maquette seule, validée par le propriétaire avant les specs `finances/02` à `06`.
+  - **Maquette** : Trésorerie, Prévisionnel, Budget et Investissement refaits au cadre de Facturation, Dettes ajouté ; un formulaire
+    et une vue détail communs ; icône `banknote` ; détail dans son `github.md`.
+  - **Contrôle** : largeur de chaque colonne mesurée sur son en-tête et son contenu, tables à 1184 px sans défilement à 1440 px,
+    en-têtes sur deux lignes au plus ; formulaires d'ajout et de modification identiques ; vignette de première colonne mesurée
+    identique à Entreprises et Leads ; aucune erreur de page sur les 22 écrans.
+  - **Écart tranché par le propriétaire** : la vue complète « Tout » de Budget est la première du sous-menu et la vue d'arrivée.
+  - **Ajout du 2026-12-24**, décidé par le propriétaire sur rendu des deux options : le formulaire d'un relevé porte « Versé depuis le dernier relevé », pré-rempli et modifiable ; contrôlé dans ses trois ouvertures (en-tête, vue détail, modification).
+  - **Système** : non touché, `banknote` y manque encore.
+
+- **Achats pro (envoyé le 2026-12-24)** : maquette seule, validée par le propriétaire avant la spec
+  `domaine-freelance-comptabilite/07`.
+  - **Maquette** : `isAchats` et `dlgAchatForm`, au cadre et au vocabulaire du code de Facturation et de Déclarations ;
+    déductible des déclarations de TVA lu dans les achats, badges liés dans les deux sens ; icône `shopping-cart` ;
+    détail dans son `github.md`.
+  - **Contrôle** : titres, tuiles, lignes, badges, champs et modales mesurés identiques à Facturation ; liste sans
+    défilement à 1440 px ; clair, sombre et 390 px ; seules erreurs de page, `React is not defined` et
+    `DCLogic is not defined`, déjà présentes avant ; fichiers distants vérifiés identiques à la copie locale avant l'envoi.
+  - **Système** : non touché, `shopping-cart` y manque encore.
 
 - **Facturation livrée, Déclarations alignées (envoyé le 2026-12-23)** : système et maquette, à la demande du
   propriétaire, avec le code de `domaine-freelance-comptabilite/02` et le spec 04 corrigé.

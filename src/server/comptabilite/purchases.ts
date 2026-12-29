@@ -3,16 +3,20 @@ import "server-only"
 import type { Prisma, Purchase } from "@/generated/prisma/client"
 import { vatAmountIssue } from "@/lib/comptabilite/purchases"
 import { zonedToday } from "@/lib/date-time"
-import { purchaseIdSchema, type PurchaseId } from "@/lib/ids"
+import { purchaseIdSchema, type ExpenseId, type PurchaseId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { PurchaseCreateInput, PurchaseUpdateInput } from "@/lib/schemas/purchase"
 import { isPrismaError, violatedConstraint } from "@/lib/server-utils"
-import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
+import {
+  type MissionFileError,
+  type StoredFileChange,
+  withOptionalFile,
+} from "@/server/missions/storage"
 import { checkRowVersion, lockRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
-import { discardPurchaseFile, withOptionalFile, withStoredPurchaseFile } from "./storage"
+import { discardPurchaseFile, withStoredPurchaseFile } from "./storage"
 
 export type PurchaseWriteError =
   | { code: "not_found" }
@@ -21,6 +25,8 @@ export type PurchaseWriteError =
   | { code: "vat_not_allowed" }
   | { code: "vat_too_high" }
   | { code: "paid_in_future" }
+  | { code: "expense_not_found" }
+  | { code: "expense_not_professional" }
   | StaleError
 
 // Valeurs d'un achat telles qu'elles seront en base : saisies à la création, ligne fusionnée avec le patch ensuite.
@@ -39,6 +45,23 @@ function refusalFor(purchase: ResultingPurchase, now: Date): PurchaseWriteError 
     return { code: "paid_in_future" }
   }
   return null
+}
+
+// La dépense se verrouille avant l'achat, dans l'ordre de sa suppression qui vide ensuite ses achats : pas d'interblocage.
+// `undefined` (patch qui n'en dit rien) et `null` (lien défait) ne verrouillent ni ne contrôlent rien.
+async function budgetLineRefusal(
+  tx: Prisma.TransactionClient,
+  expenseId: ExpenseId | null | undefined,
+): Promise<PurchaseWriteError | null> {
+  if (!expenseId) return null
+
+  await lockRow(tx, "Expense", expenseId)
+  const expense = await tx.expense.findUnique({
+    where: { id: expenseId },
+    select: { usage: true },
+  })
+  if (!expense) return { code: "expense_not_found" }
+  return expense.usage === "PRO" ? null : { code: "expense_not_professional" }
 }
 
 // `equals` insensible à la casse part en `ILIKE` sans échappement : `_`, `%` et `\` y seraient des jokers.
@@ -103,6 +126,8 @@ export async function createPurchase(
     refusingTaken(() =>
       prisma.$transaction(
         async (tx): Promise<DomainResult<{ id: PurchaseId }, PurchaseWriteError>> => {
+          const lineRefusal = await budgetLineRefusal(tx, input.expenseId)
+          if (lineRefusal) return fail(lineRefusal)
           if (await isInvoiceTaken(tx, input)) return fail({ code: "invoice_taken" })
 
           const created = await tx.purchase.create({
@@ -149,6 +174,7 @@ export async function updatePurchase(
         async (
           tx,
         ): Promise<DomainResult<{ file: StoredFileChange | null }, PurchaseWriteError>> => {
+          const lineRefusal = await budgetLineRefusal(tx, patch.expenseId)
           await lockRow(tx, "Purchase", id)
           const row = await tx.purchase.findUnique({ where: { id } })
           const version = checkRowVersion(row, expectedVersion)
@@ -156,7 +182,7 @@ export async function updatePurchase(
           if (!row) return fail({ code: "not_found" })
 
           const purchase = mergedPurchase(row, patch)
-          const refusal = refusalFor(purchase, now)
+          const refusal = refusalFor(purchase, now) ?? lineRefusal
           if (refusal) return fail(refusal)
           if (await isInvoiceTaken(tx, purchase, id)) return fail({ code: "invoice_taken" })
 

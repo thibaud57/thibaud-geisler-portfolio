@@ -13,9 +13,9 @@ import { notFoundMessage } from "@/server/mcp/results"
 import { resolvedOrThrow } from "@/server/mcp/upload/attach"
 import { fileOf, rejection, stored } from "@/server/mcp/upload/stored-file"
 import {
-  IMAGE_UPLOAD_EXTENSIONS,
+  DOCUMENT_UPLOAD_EXTENSIONS,
+  wrongSlot,
   type DomainUploads,
-  type UploadExtension,
   type UploadTarget,
 } from "@/server/mcp/upload/targets"
 import { depositActivityReportDocument } from "@/server/missions/activity-report-documents"
@@ -27,16 +27,12 @@ import { revalidateAdminPages } from "@/lib/admin/revalidate"
 
 import { activityReportRefusal } from "./delete-refusals"
 
-const EXTENSIONS = [...IMAGE_UPLOAD_EXTENSIONS, "pdf"] as const satisfies readonly UploadExtension[]
-
 const DOCS = `Targets: { entity: "contract-document", id, slot: "file" } deposits the file of a contract document, or replaces it: create a new document first with missions_create (entity contract-document), and find an existing one with missions_query. { entity: "activity-report", id, slot: "document", name } deposits the report tool "name", one of the tools the report expects (missions_fetch on the report lists them), and replaces the document of that tool. A sent report is final and refused. The answer of the upload gives the key of the stored file and the one it replaced.`
 
 type Resolution =
   | { message: string }
   | { kind: "document"; id: ContractDocumentId }
   | { kind: "report-document"; id: ActivityReportId; name: string }
-
-const wrongSlot = (noun: string, slot: string): string => `A ${noun} takes the slot "${slot}".`
 
 function resolveTarget(target: UploadTarget): Resolution {
   if (target.kind === "file") {
@@ -47,7 +43,7 @@ function resolveTarget(target: UploadTarget): Resolution {
   }
   switch (target.entity) {
     case "contract-document": {
-      if (target.slot !== "file") return { message: wrongSlot("contract document", "file") }
+      if (target.slot !== "file") return { message: wrongSlot("A contract document", "file") }
       if (target.name !== undefined)
         return { message: "A contract document file takes no name: leave name out." }
       const id = contractDocumentIdSchema.safeParse(target.id)
@@ -56,7 +52,7 @@ function resolveTarget(target: UploadTarget): Resolution {
         : { message: notFoundMessage("missions", "contract document") }
     }
     case "activity-report": {
-      if (target.slot !== "document") return { message: wrongSlot("report", "document") }
+      if (target.slot !== "document") return { message: wrongSlot("A report", "document") }
       if (target.name === undefined) {
         return {
           message:
@@ -117,7 +113,7 @@ async function checkRecord(resolution: Exclude<Resolution, { message: string }>)
 export const missionsUploads: DomainUploads = {
   docs: DOCS,
   entities: ["contract-document", "activity-report"],
-  slots: { file: EXTENSIONS, document: EXTENSIONS },
+  slots: { file: DOCUMENT_UPLOAD_EXTENSIONS, document: DOCUMENT_UPLOAD_EXTENSIONS },
   files: {},
   async check(target) {
     const resolution = resolveTarget(target)

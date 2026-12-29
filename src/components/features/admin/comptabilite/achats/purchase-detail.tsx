@@ -4,6 +4,8 @@ import { LinkedVatPeriod } from "@/components/features/admin/comptabilite/Linked
 import { headerBadge, type DetailContent } from "@/components/features/admin/detail/DetailDialog"
 import { textSection } from "@/components/features/admin/detail/detail-sections"
 import { enumBadge } from "@/components/features/admin/display/badges"
+import { RecordLink } from "@/components/features/admin/display/record-links"
+import { expenseDetailHref } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import {
@@ -32,7 +34,7 @@ function vatValue({ vatKind, vatCents }: AdminPurchase): string {
 }
 
 export function buildPurchaseDetail(purchase: AdminPurchase, onEdit: () => void): DetailContent {
-  const { file, vatPeriod, recoverableCents } = purchase
+  const { file, vatPeriod, recoverableCents, expense } = purchase
 
   return {
     title: purchase.label,
@@ -48,6 +50,12 @@ export function buildPurchaseDetail(purchase: AdminPurchase, onEdit: () => void)
           {
             label: LABELS.vatDeclaration,
             value: vatPeriod ? <LinkedVatPeriod period={vatPeriod} /> : null,
+          },
+          {
+            label: LABELS.budgetLine,
+            value: expense ? (
+              <RecordLink href={expenseDetailHref(expense.id)}>{expense.name}</RecordLink>
+            ) : null,
           },
           {
             label: LABELS.professionalShareValue,

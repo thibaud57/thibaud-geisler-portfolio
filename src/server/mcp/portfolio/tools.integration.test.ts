@@ -504,7 +504,7 @@ describe("portfolio_delete", () => {
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toBe(
-      `The tag ${rust.id} is named "Rust", not "Go". Check the id with portfolio_search, then call portfolio_delete again with its exact name.`,
+      `The tag ${rust.id} is named "Rust", not "Go". Check the id with portfolio_search or portfolio_query, then call portfolio_delete again with its exact name.`,
     )
     expect(await prisma.tag.count({ where: { id: rust.id } })).toBe(1)
     expectNoInvalidation()
@@ -517,7 +517,7 @@ describe("portfolio_delete", () => {
 
       expect(result.isError).toBe(true)
       expect(textOf(result)).toBe(
-        `No ${entity} has this id. Call portfolio_search to find the right id, then call the tool again.`,
+        `No ${entity} has this id. Call portfolio_search or portfolio_query to find the right id, then call the tool again.`,
       )
       expectNoInvalidation()
     },

@@ -98,10 +98,10 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | `--popover` | `oklch(1 0 0)` | `oklch(0.205 0 0)` | Fond des popovers |
 | `--popover-foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` | Texte des popovers |
 | `--chart-1` | `oklch(0.42 0.05 140)` | `oklch(0.82 0.05 140)` | Première série d'un graphique, sauge profond |
-| `--chart-2` | `oklch(0.62 0.045 140)` | `oklch(0.64 0.045 140)` | Deuxième série, sauge clair. Réservé |
-| `--chart-3` | `oklch(0.45 0.06 250)` | `oklch(0.8 0.06 250)` | Troisième série, ardoise profonde. Réservé |
-| `--chart-4` | `oklch(0.65 0.055 250)` | `oklch(0.62 0.06 250)` | Quatrième série, ardoise claire. Réservé |
-| `--chart-5` | `oklch(0.8 0 0)` | `oklch(0.48 0 0)` | Cinquième série, gris neutre. Réservé |
+| `--chart-2` | `oklch(0.62 0.045 140)` | `oklch(0.64 0.045 140)` | Deuxième série, sauge clair |
+| `--chart-3` | `oklch(0.45 0.06 250)` | `oklch(0.8 0.06 250)` | Troisième série, ardoise profonde |
+| `--chart-4` | `oklch(0.65 0.055 250)` | `oklch(0.62 0.06 250)` | Quatrième série, ardoise claire |
+| `--chart-5` | `oklch(0.8 0 0)` | `oklch(0.48 0 0)` | Cinquième série, gris neutre |
 
 ### Couleurs Sémantiques
 
@@ -244,7 +244,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Appel à l'action du hero | `ShimmerButton` | Magic UI | Un seul par page |
 | Téléchargement du CV | `DownloadCvButton` | partagé | |
 | Connexion par un tiers | `GoogleSignInButton` | partagé | `outline`, convention des boutons de connexion tiers |
-| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`, `ExternalRowLink`) | partagé | Crayon puis corbeille, glyphe seul nommé par `aria-label` |
+| Actions d'une ligne | `RowActionButton` (`EditRowLink`, `EditRowButton`, `OpenRowLink`, `ExternalRowLink`) | partagé | Crayon puis corbeille, ou le seul lien vers l'écran qui porte une ligne en lecture seule, glyphe seul nommé par `aria-label` |
 | Création depuis une liste | `CreateLinkButton` | partagé | `default` dans l'en-tête d'une liste à fiche en page, `outline` `sm` dans une card |
 | Création en modale | `CreateButton` (`HeaderCreateButton`) | partagé | Fiche courte ; dans l'en-tête, le bouton attend ses données sans bloquer la page |
 | Libellé d'un bouton d'en-tête | `CompactLabel` | partagé | Bouton réduit à son glyphe au téléphone |
@@ -272,6 +272,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Choix multiple court | `CheckboxGroupField` | partagé | Six valeurs au plus ; `MultiSelectCombobox` au-delà ou si la liste doit croître |
 | Case à cocher | `Checkbox` | shadcn/ui | Filtres d'une liste, cases d'un groupe |
 | Choix entre deux catégories | `RadioGroup` | shadcn/ui | Choix soumis par un formulaire |
+| Choix exclusif d'une fiche | `RadioField` | partagé | Options courtes sur une ligne, l'une toujours choisie |
 | Réglage appliqué à l'instant | `Switch` | shadcn/ui, prévu | Bascule qui s'engage sans « Enregistrer » |
 | Date | `DateField` (`DatePicker`) | partagé | Tout champ date de l'admin |
 | Date facultative | `OptionalDateField` | partagé | Date effaçable depuis son panneau |
@@ -299,12 +300,14 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Tableau court d'une fiche | `TableCard`, `CardTable` | partagé | Sans tri, ajout `outline` `sm` dans l'en-tête |
 | Card à deux vues | `CardViews`, `CardViewsToolbar` | partagé | Un même contenu en table et en board : recherche, filtres et bascule dans l'en-tête, la période passant sous la barre au téléphone |
 | Ligne d'élément éditable en place | `ItemRow` | partagé | Tâche, note, point ouvert : édition sur la ligne, sans menu ni modale |
+| Liste d'éléments | `ItemList` (`ItemLine`) | partagé | Porte les lignes d'éléments d'un bloc ou d'une fiche |
 | Liste repliable | `Collapsible` | shadcn/ui | Groupe de lignes à replier |
 | Notes datées | `DatedNotesBlock` | partagé | Fil d'un élément suivi dans le temps |
 | Fiches rattachées | `RelatedLinksCard`, `RelatedLinksList` | partagé | Card d'une page de fiche, mêmes lignes sans card en vue détail ; vide, une phrase sans cadre |
 | Fiches rattachées avec création | `RelatedCreateCard`, `PendingRelatedCard` | partagé | Card vide et ajout désactivé tant que la fiche n'existe pas |
 | Fait court d'une page | `FactCard` dans `FactGrid` | partagé | Valeur neutre, glyphe coloré par son token devant le libellé |
 | Indicateurs d'une liste | `IndicatorCards` | partagé | Rangée de `FactCard` au-dessus de la liste, les mêmes cards pendant la lecture |
+| Ligne d'une card chiffrée | `CardLine`, `CardLineLabel` | partagé | Libellé, précision dessous, valeur au bord droit |
 | Tableau kanban | `StatusBoard` (`Kanban`, ReUI) | partagé | Une colonne par statut en ordre fixe, contenu de carte fourni par l'écran |
 | Contenu d'une carte de board | `BoardCardContent` (`PriorityGlyph`) | partagé | Titre et priorité, faits, pied : le même pour les chantiers et les cartes de Dev ; au pied d'une carte de Dev, numéro et anneau à gauche, badge du run seul à droite, sans la pull request |
 | Agenda mensuel | `AdminMonthCalendar` (`EventCalendar`, ReUI) | partagé | Vue mois en lecture, pastille teintée par l'état |
@@ -340,6 +343,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Chargement d'un fait | `FactValueSkeleton` | partagé | Valeur d'une `FactCard` lue après la page |
 | État vide d'une liste | `EmptyState` | partagé | Base vide ou filtre sans résultat, avec « Réinitialiser les filtres » |
 | Bloc vide ou réservé | `EmptyNote` | partagé | Une phrase atténuée dans un cadre pointillé |
+| Donnée attendue qui manque | `WarningLabel` | partagé | `TriangleAlert` et libellé en `--warning`, sur la ligne qui la porte |
 
 ### Overlays
 
@@ -353,6 +357,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Modale de lecture | `Dialog` | shadcn/ui | |
 | Formulaire en modale | `FormDialog`, `FormDialogForm` | partagé | Fiche courte : titre qui nomme l'élément, corps défilant, en-tête et pied fixes |
 | Vue détail | `DetailDialog` | partagé | Lecture d'une fiche pilotée par données ; un bloc sans donnée reste affiché |
+| Éléments d'une vue détail | `ItemsBlock` | partagé | Éléments ajoutés par une modale (phases, relevés, documents), bouton d'ajout au titre ; vide, un tiret |
 | Pied de modale | `ActionFooter` | partagé | Fermer, actions secondaires `outline`, action principale en dernier |
 | Agrandissement d'image | `ZoomableImage` | partagé | Vignette agrandie en modale sombre |
 | Panneau contextuel | `Popover` | shadcn/ui | Ancré sur son déclencheur ; son pied suit celui d'une modale |
@@ -367,6 +372,10 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Part d'un total connu | `ProgressCircle` | partagé | `--success` jusqu'au total, `--warning` au-delà ; le chiffre vit dans l'infobulle, des phases qui se comptent seules ayant chacune leur anneau |
 | Graphique | `Chart` | shadcn/ui (Recharts) | Dans une card titrée ; queue regroupée en « Autres » au-delà de cinq séries |
+| Évolution dans le temps | `AreaTrendChart` | partagé | Aire d'une ou plusieurs séries, nommées en légende à partir de deux |
+| Graphique sans donnée | `ChartEmptyNote` | partagé | Une phrase dans le cadre et à la hauteur d'un graphique ; `AreaTrendChart` le pose lui-même |
+| Pastille d'une série | `SeriesDot` | partagé | Légende d'un graphique ou ligne de la table qui l'accompagne, à la couleur du tracé |
+| Ligne d'infobulle d'un graphique | `ChartTooltipRow` | partagé | Libellé et valeur formatée d'une série ou d'une part |
 
 ### Contenu et texte
 
@@ -381,6 +390,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 | Texte tronqué | `TruncateTooltip` | partagé | Toute cellule ou libellé tronqué de l'admin, relu au survol s'il déborde |
 | Valeur absente | `EmptyValue` | partagé | Toute valeur `null`, jamais un tiret écrit par l'écran ; une lecture en échec n'en est pas une : la colonne qui la porte (Features) dit seule « Indisponible » en texte atténué, les valeurs qui en dépendent (En cours, faits de la page) restant vides |
 | Adresse web, email, téléphone | `ExternalUrl` (`externalUrlLine`, `emailLine`, `phoneLine`) | partagé | Texte simple quand la valeur ne forme pas une adresse valide |
+| Fichier joint à télécharger | `PdfDownloadLink` | partagé | Glyphe et texte en lien, nommé d'après le document |
 | Image selon le thème | `ThemedImage` | partagé | Visuel à variante claire et sombre |
 | Image du stockage | `AssetImage` | partagé | Route publique ou gardée selon la clé |
 
@@ -390,7 +400,7 @@ technologies: ["Next.js", "Tailwind CSS", "shadcn/ui", "Magic UI", "Aceternity U
 |-------|-----------|--------|------------------|
 | Lien vers une fiche | `RecordLink` (`CompanyLink`, `PersonRecordLink`, `PersonLink`, `InlineRecordLink`, `InlineRecordButton`) | partagé | Tout nom d'une autre fiche se lie, en bouton quand il ouvre sans adresse ; texte simple sans fiche à ouvrir |
 | Première colonne d'une liste | `TitleCell` | partagé | Titre, sous-titre et visuel : ni logo, ni slug, ni entreprise en colonne propre |
-| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus |
+| Cellule sur deux lignes | `StackedCell` | partagé | Une donnée et celle qui la précise, plutôt qu'une colonne de plus ; `wrap="phone"` quand la seconde ligne nomme la fiche, faute d'infobulle au téléphone ; `wrap="always"` quand une ligne porte sa propre infobulle ou ne doit jamais se tronquer |
 | État d'un run en liste | `RunGlyph` | partagé | Devant le nom tant que le run est actif ou en échec ; aucune colonne Run |
 | Client d'une mission en liste | `ClientCell` | partagé | Logo, nom du client, intermédiaire dessous |
 | Logo d'entreprise | `CompanyLogoTile` | partagé | 16px devant une référence, 28px en première colonne, 48px en en-tête |

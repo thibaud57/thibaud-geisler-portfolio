@@ -104,7 +104,7 @@ describe("contactRefusal", () => {
 })
 
 describe("companyLinksRefusal", () => {
-  it("names the phases with the tools that detach them and the documents the admin removes", () => {
+  it("names the phases with the tools that detach them and what only the owner detaches", () => {
     const refusal = companyLinksRefusal({
       persons: [],
       opportunities: [],
@@ -112,6 +112,22 @@ describe("companyLinksRefusal", () => {
       contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
       phases: [{ id: "ph1", label: "BDC T1" }],
       invoices: [],
+      expenses: [
+        { id: "e1", name: "Hébergement web" },
+        { id: "e2", name: "Sauvegarde" },
+      ],
+      loans: [
+        { id: "l1", name: "Prêt auto" },
+        { id: "l2", name: "Prêt travaux" },
+      ],
+      placements: [
+        { id: "pl1", name: "ETF Monde" },
+        { id: "pl2", name: "Livret" },
+      ],
+      bankAccounts: [
+        { id: "b1", name: "Compte pro" },
+        { id: "b2", name: "Compte joint" },
+      ],
     })
 
     expect(refusal).toContain('1 mission phase ("BDC T1" (ph1))')
@@ -119,6 +135,20 @@ describe("companyLinksRefusal", () => {
     expect(refusal).toContain("missions_delete")
     expect(refusal).toContain("1 contract document (BON_DE_COMMANDE BC-0001 (d1))")
     expect(refusal).toContain("from the admin")
+    expect(refusal).toContain(
+      "2 budget expenses: set companyId to null with finances_update (entity expense), or the owner detaches them in the admin",
+    )
+    expect(refusal).toContain(
+      "2 loans: give each another companyId with finances_update (entity loan), or the owner changes the lender of the loans or deletes them in the admin",
+    )
+    expect(refusal).toContain(
+      "2 placements: give each another companyId with finances_update (entity placement), or the owner changes the institution of the placements or deletes them in the admin",
+    )
+    expect(refusal).toContain(
+      "2 bank accounts: give each another companyId with finances_update (entity bank-account), or the owner changes the bank of the accounts or deletes them in the admin",
+    )
+    expect(refusal).not.toMatch(/Hébergement web|Sauvegarde|Prêt|ETF Monde|Livret|Compte/)
+    expect(refusal).toContain("Once every link is removed, call crm_delete again.")
   })
 
   it("asks to delete the invoices, whose contractor is fixed", () => {
@@ -129,6 +159,10 @@ describe("companyLinksRefusal", () => {
       contractDocuments: [],
       phases: [],
       invoices: [{ id: "i1", number: "F202701-1" }],
+      expenses: [],
+      loans: [],
+      placements: [],
+      bankAccounts: [],
     })
 
     expect(refusal).toContain("1 invoice (F202701-1 (i1))")
@@ -143,6 +177,10 @@ describe("companyLinksRefusal", () => {
       contractDocuments: [],
       phases: [],
       invoices: [],
+      expenses: [],
+      loans: [],
+      placements: [],
+      bankAccounts: [],
     })
 
     expect(refusal).toBeNull()

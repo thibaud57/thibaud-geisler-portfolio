@@ -117,7 +117,7 @@ function mapDomainError(
       // L'invalidation recharge la fiche sur la liste réellement enregistrée.
       return failure(
         values,
-        { tools: ["Un des outils n'existe plus, recharge la page"] },
+        { tools: ["Un des outils n'existe plus, rechargez la page"] },
         null,
         true,
       )
@@ -223,17 +223,10 @@ function refuseCompanyDeletion(error: Refusable<CompanyDeleteError>): CompanyDel
   switch (error.code) {
     case "company_is_owner":
       return { ok: false, errors: {}, message: "company_is_owner" }
-    case "company_in_use":
-      return {
-        ok: false,
-        errors: {},
-        message: "company_in_use",
-        opportunities: error.opportunities,
-        projects: error.projects,
-        contractDocuments: error.contractDocuments,
-        phases: error.phases,
-        invoices: error.invoices,
-      }
+    case "company_in_use": {
+      const { code, ...causes } = error
+      return { ok: false, errors: {}, message: code, ...causes }
+    }
     default:
       return assertNever(error)
   }

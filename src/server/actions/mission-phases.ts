@@ -97,8 +97,8 @@ const OVERLAP_TEXT = "Cette période chevauche une autre phase de la mission"
 const INVALID_PERIOD_TEXT = "La fin ne peut pas précéder le début"
 const REPORTS_OUTSIDE_TEXT = "Des CRA existent hors de cette période"
 const OTHER_CONTRACTOR_TEXT = "Cette pièce appartient à une autre entreprise que le cocontractant"
-const DOCUMENT_GONE_TEXT = "Cette pièce n'existe plus, recharge la page"
-const CONTRACTOR_GONE_TEXT = "Cette entreprise n'existe plus, recharge la page"
+const DOCUMENT_GONE_TEXT = "Cette pièce n'existe plus, rechargez la page"
+const CONTRACTOR_GONE_TEXT = "Cette entreprise n'existe plus, rechargez la page"
 
 type MissingTarget = "opportunity_not_found" | "mission_phase_not_found"
 

@@ -14,7 +14,7 @@ import {
   type VatPeriodKey,
   type VatRegimeTimeline,
 } from "@/lib/comptabilite/declarations"
-import { invoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
+import { invoiceAmounts, type InvoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
 import {
   purchaseVatOf,
   type PurchaseVat,
@@ -32,13 +32,42 @@ export interface InvoiceRef {
 
 export interface PaidInvoice extends InvoiceRef, VatInvoiceLine {}
 
+interface InvoiceToPay {
+  readonly id: string
+  readonly number: string
+  readonly paidOn: Date | null
+  readonly vatRateBp: number | null
+  readonly vatBaseCents: number | null
+  readonly amounts: Pick<InvoiceAmounts, "htCents" | "vatCents">
+}
+
+// Les factures encaissées, par date de paiement puis id : l'ordre dans lequel une période les liste.
+export function toPaidInvoices(invoices: readonly InvoiceToPay[]): PaidInvoice[] {
+  return invoices
+    .flatMap(({ id, number, paidOn, vatRateBp, vatBaseCents, amounts }) => {
+      if (paidOn === null) return []
+      const { htCents, vatCents } = amounts
+      return [
+        {
+          id: invoiceIdSchema.parse(id),
+          number,
+          paidOn,
+          vatRateBp,
+          vatBaseCents,
+          htCents,
+          vatCents,
+        },
+      ]
+    })
+    .toSorted((a, b) => a.paidOn.getTime() - b.paidOn.getTime() || a.id.localeCompare(b.id))
+}
+
 // Lues une fois : toutes les périodes se calculent ensuite en mémoire.
 export async function readPaidInvoices(
   client: Prisma.TransactionClient = prisma,
 ): Promise<PaidInvoice[]> {
   const rows = await client.invoice.findMany({
     where: { paidOn: { not: null } },
-    orderBy: [{ paidOn: "asc" }, { id: "asc" }],
     select: {
       id: true,
       number: true,
@@ -50,21 +79,7 @@ export async function readPaidInvoices(
       vatBaseCents: true,
     },
   })
-  return rows.flatMap((row) => {
-    if (row.paidOn === null) return []
-    const { htCents, vatCents } = invoiceAmounts(row, null)
-    return [
-      {
-        id: invoiceIdSchema.parse(row.id),
-        number: row.number,
-        paidOn: row.paidOn,
-        vatRateBp: row.vatRateBp,
-        vatBaseCents: row.vatBaseCents,
-        htCents,
-        vatCents,
-      },
-    ]
-  })
+  return toPaidInvoices(rows.map((row) => ({ ...row, amounts: invoiceAmounts(row, null) })))
 }
 
 export const vatPurchaseSelect = {

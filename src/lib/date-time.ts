@@ -1,4 +1,4 @@
-import { TZDate } from "@date-fns/tz"
+import { tz, TZDate } from "@date-fns/tz"
 import { capitalize } from "@/lib/text"
 
 export function timeOf(date: Date): string {
@@ -14,6 +14,9 @@ export function toInstant(date: Date | undefined, time: string): string | null {
   const minutes = Number(time.slice(3, 5))
   return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes).toISOString()
 }
+
+// Les colonnes `@db.Date` sont à minuit UTC : date-fns compterait sinon dans le fuseau du runtime.
+export const UTC = tz("UTC")
 
 // Fuseau fixé : le rendu serveur (UTC) et l'hydratation navigateur doivent produire le même texte.
 export const TIME_ZONE = "Europe/Paris"
@@ -76,7 +79,16 @@ export function formatShortDateAndTime(date: Date): string {
   return time === null ? SHORT_DATE.format(date) : `${SHORT_DATE.format(date)} · ${time}`
 }
 
+export const earliest = (a: Date, b: Date): Date => (a < b ? a : b)
+export const latest = (a: Date, b: Date): Date => (a > b ? a : b)
+
+export const endsBeforeStart = (startsOn: Date | null, endsOn: Date | null): boolean =>
+  startsOn !== null && endsOn !== null && endsOn < startsOn
+
 export const DAY_MS = 86_400_000
+
+// Du lundi au vendredi, fériés compris. `day` est à minuit UTC.
+export const isWeekday = (day: Date): boolean => day.getUTCDay() !== 0 && day.getUTCDay() !== 6
 
 // Une date sans heure (@db.Date) arrive à minuit UTC : son jour se lit avec les getters UTC, jamais dans le fuseau du runtime.
 export function dateOnlyToLocal(dateOnly: Date): Date {
@@ -101,6 +113,17 @@ export function formatDateOnly(dateOnly: Date | null): string | null
 export function formatDateOnly(dateOnly: Date | null): string | null {
   return dateOnly ? DATE_ONLY.format(dateOnly) : null
 }
+
+const DAY_MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+})
+
+// « 15 mai 2027 » d'une colonne `@db.Date`. `Intl` écrit « 1 mai » au lieu de « 1er mai ».
+export const formatDayMonthYear = (dateColumn: Date): string =>
+  DAY_MONTH_YEAR.format(dateColumn).replace(/^1 /, "1er ")
 
 // Relu à Paris : une colonne date (minuit UTC) y tombe le même jour, donc dans le même mois.
 const MONTH_YEAR = new Intl.DateTimeFormat("fr-FR", {
@@ -131,10 +154,12 @@ export function formatMonthYear(date: Date): string {
   return MONTH_YEAR.format(date)
 }
 
-// « de septembre 2026 », « d'octobre 2026 » : avril, août et octobre s'élident.
+// Avril, août et octobre s'élident.
+const afterOf = (month: string): string => (/^[ao]/.test(month) ? `d'${month}` : `de ${month}`)
+
+// « de septembre 2026 », « d'octobre 2026 ».
 export function ofMonthYear(date: Date): string {
-  const month = formatMonthYear(date)
-  return /^[ao]/.test(month) ? `d'${month}` : `de ${month}`
+  return afterOf(formatMonthYear(date))
 }
 
 // « avr. 2022 » : une colonne `@db.Date` (minuit UTC) se lit en UTC pour garder son mois.
@@ -152,6 +177,26 @@ const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", timeZone: TIME_Z
 
 export function formatMonth(date: Date): string {
   return MONTH.format(date)
+}
+
+// « de septembre », « d'octobre ».
+export function ofMonth(date: Date): string {
+  return afterOf(formatMonth(date))
+}
+
+const SHORT_MONTH = new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" })
+
+// « janv. » d'une colonne `@db.Date`.
+export function formatShortMonth(dateColumn: Date): string {
+  return SHORT_MONTH.format(dateColumn)
+}
+
+export function addUtcMonths(date: Date, months: number): Date {
+  const year = date.getUTCFullYear()
+  const month = date.getUTCMonth() + months
+  // Jour 0 du mois suivant : dernier jour du mois cible, qui borne le 31 d'un mois plus court.
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)))
 }
 
 // Minuit UTC : la colonne `@db.Date` garde ce jour-là, quel que soit le fuseau du navigateur ou du runtime.

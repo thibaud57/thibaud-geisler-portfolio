@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { describedBy } from "@/components/features/admin/form/field-aria"
 import { FormField } from "@/components/ui/form-field"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import type { IconComponent } from "@/lib/icons"
 import { requireOption } from "@/lib/is-one-of"
 
 interface Props<T extends string> {
@@ -13,6 +14,7 @@ interface Props<T extends string> {
   label: string
   options: readonly T[]
   labels: Record<T, string>
+  icons?: Record<T, IconComponent>
   value: T
   onValueChange: (value: T) => void
   errors: readonly string[] | undefined
@@ -25,6 +27,7 @@ export function RadioField<T extends string>({
   label,
   options,
   labels,
+  icons,
   value,
   onValueChange,
   errors,
@@ -44,12 +47,16 @@ export function RadioField<T extends string>({
         aria-describedby={describedBy(id, help)}
         className="flex min-h-8 flex-wrap items-center gap-4"
       >
-        {options.map((option) => (
-          <label key={option} className="flex items-center gap-2 text-sm">
-            <RadioGroupItem value={option} />
-            {labels[option]}
-          </label>
-        ))}
+        {options.map((option) => {
+          const Icon: IconComponent | null = icons?.[option] ?? null
+          return (
+            <label key={option} className="flex items-center gap-2 text-sm">
+              <RadioGroupItem value={option} />
+              {Icon ? <Icon aria-hidden className="size-4 text-muted-foreground" /> : null}
+              {labels[option]}
+            </label>
+          )
+        })}
       </RadioGroup>
       <input type="hidden" name={name} value={value} />
     </FormField>

@@ -4,8 +4,7 @@ import type { CalendarEvent } from "@/components/reui/event-calendar/event-calen
 import type { WorkMode } from "@/generated/prisma/client"
 import { missionPagePath, missionReportsPath } from "@/lib/admin/routes"
 import { toMonthValue } from "@/lib/crm/opportunities"
-import { addUtcMonths } from "@/lib/crm/signals"
-import { formatMonth, zonedDayStart } from "@/lib/date-time"
+import { addUtcMonths, formatMonth, zonedDayStart } from "@/lib/date-time"
 import type { MissionPhaseId, OpportunityId } from "@/lib/ids"
 
 import { monthWorkWeeks } from "./activity-report-content"

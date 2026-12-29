@@ -44,9 +44,11 @@ import {
 } from "@icons-pack/react-simple-icons"
 import {
   AudioWaveform,
+  Banknote,
   Bot,
   BrainCircuit,
   Bug,
+  ChartPie,
   ChevronRight,
   Clapperboard,
   Coffee,
@@ -69,6 +71,7 @@ import {
   Sparkles,
   SquareFunction,
   UserRoundCheck,
+  Wallet,
   Workflow,
   type LucideIcon,
 } from "lucide-react"
@@ -82,6 +85,12 @@ export type IconComponent = React.ComponentType<{ size?: number; className?: str
 export const BillingIcon: LucideIcon = ReceiptEuro
 
 export const PurchaseIcon: LucideIcon = ShoppingCart
+
+export const TreasuryIcon: LucideIcon = Wallet
+
+export const LoanIcon: LucideIcon = Banknote
+
+export const PlacementIcon: LucideIcon = ChartPie
 
 const TAG_ICONS = {
   "simple-icons:android": SiAndroid,

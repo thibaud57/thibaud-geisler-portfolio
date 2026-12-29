@@ -9,7 +9,7 @@ import { externalUrlLine } from "@/components/features/admin/display/ExternalUrl
 import {
   enumFacet,
   hideableColumn,
-  truncatedCell,
+  notesColumn,
 } from "@/components/features/admin/table/table-cells"
 import { zoneBadge } from "@/components/features/admin/display/badges"
 import {
@@ -91,9 +91,8 @@ export function personColumns<T extends PersonRow>(
       key: "notes",
       header: PERSON_FIELD_LABELS.notes,
       width: widths.notes,
-      className: "text-muted-foreground",
       ...hideableColumn(visible, "notes"),
-      cell: (person) => truncatedCell(person.notes),
+      ...notesColumn((person: T) => person.notes),
     },
   }
 }

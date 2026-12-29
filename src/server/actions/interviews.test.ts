@@ -216,7 +216,7 @@ describe("domain errors", () => {
       { code: "opportunity_not_found" },
       "opportunity_not_found",
       "opportunityId",
-      "Cette opportunité n'existe plus, recharge la page",
+      "Cette opportunité n'existe plus, rechargez la page",
     ],
     [
       { code: "opportunity_without_intermediary" },
@@ -228,7 +228,7 @@ describe("domain errors", () => {
       { code: "correspondent_not_found" },
       "correspondent_not_found",
       "correspondentIds",
-      "Un des correspondants n'existe plus, recharge la page",
+      "Un des correspondants n'existe plus, rechargez la page",
     ],
     [
       {

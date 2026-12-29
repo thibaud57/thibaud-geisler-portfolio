@@ -8,6 +8,7 @@ export const PURCHASE_COLUMN_WIDTHS = {
   category: 112,
   year: 88,
   vatDeclaration: 120,
+  budgetLine: 208,
   ht: 104,
   vat: 96,
   ttc: 104,

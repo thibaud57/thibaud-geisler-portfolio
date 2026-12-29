@@ -8,13 +8,11 @@ vi.mock("@/lib/r2", () => ({
 const { log } = vi.hoisted(() => ({ log: { info: vi.fn(), warn: vi.fn() } }))
 vi.mock("@/lib/logger", () => ({ logger: { child: vi.fn(() => log) } }))
 
-import { GetObjectCommand } from "@aws-sdk/client-s3"
-
 import type { CompanyToolKind } from "@/generated/prisma/client"
 
 import { getCurrentUser } from "@/lib/get-current-user"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
-import { adminR2 } from "@/lib/r2"
+import { encryptPrivateFile } from "@/server/assets/private-files"
 import {
   fixtureJpeg,
   fixturePdf,
@@ -35,6 +33,8 @@ import {
   seedCompanyTool,
   seedMissionPhase,
 } from "@/testing/prisma"
+import { fakeBucket } from "@/testing/r2"
+import { mockedAdminR2Send } from "@/testing/upload"
 
 import { GET } from "./route"
 
@@ -42,7 +42,7 @@ const CONTENT = "# 📅 Prestations réalisées\n\n## Semaine 9 : 01 au 05/03\n\
 
 const PRESENCE_CONTENT = `# 🗓️ Présence\n\nRécap : 12 jours travaillés\n\n${CONTENT}`
 
-const objects = new Map<string, Uint8Array>()
+let bucket = fakeBucket()
 
 const context = (id: string) => ({ params: Promise.resolve({ id }) })
 
@@ -118,7 +118,7 @@ const corruptedPdf = (): StoredFile => ({
 
 function storeObject({ reportId }: SeededReport, name: string, file: StoredFile) {
   const fileKey = `freelance/missions/cra/${reportId}/${name}.${file.extension}`
-  objects.set(fileKey, file.bytes)
+  bucket.objects.set(fileKey, { body: encryptPrivateFile(fileKey, file.bytes) })
   return { toolName: name, fileKey }
 }
 
@@ -162,16 +162,10 @@ const attachmentFooter = (tool: string, page: number, total: number) =>
 
 beforeEach(async () => {
   await resetDatabase()
-  objects.clear()
+  bucket = fakeBucket()
   log.warn.mockReset()
   vi.mocked(getCurrentUser).mockReset()
-  vi.mocked(adminR2.send as (command: unknown) => Promise<unknown>)
-    .mockReset()
-    .mockImplementation((command) => {
-      const bytes =
-        command instanceof GetObjectCommand ? objects.get(command.input.Key ?? "") : null
-      return Promise.resolve(bytes ? { Body: { transformToByteArray: () => bytes } } : {})
-    })
+  mockedAdminR2Send().mockReset().mockImplementation(bucket.send)
 })
 
 describe("GET /admin/api/activity-reports/[id]/pdf", () => {

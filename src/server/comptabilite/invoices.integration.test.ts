@@ -14,6 +14,7 @@ import { deleteActivityReport } from "@/server/missions/activity-reports"
 import { updateMissionPhase } from "@/server/missions/phases"
 import { lockRow } from "@/server/record-version"
 import { pdfBytes, pdfFile } from "@/testing/files"
+import { NOW } from "@/testing/finances"
 import {
   holdWrite,
   prisma,
@@ -30,8 +31,6 @@ import { createInvoice, deleteInvoice, updateInvoice } from "./invoices"
 const INVOICES_KEY = /^freelance\/comptabilite\/factures\/.+\.pdf$/
 const PREVIOUS_KEY = "freelance/comptabilite/factures/old.pdf"
 const UNKNOWN_ID = "0198a000-0000-7000-8000-000000000000"
-// Postérieur aux paiements des tests.
-const NOW = new Date("2027-03-15T12:00:00Z")
 // Déjà le 15 février à Paris, encore le 14 en UTC.
 const PARIS_MIDNIGHT_PASSED = new Date("2027-02-14T23:30:00Z")
 

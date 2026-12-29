@@ -10,8 +10,8 @@ import {
   actionsColumn,
   enumFacet,
   hideableColumn,
+  notesColumn,
   stackedLinesCell,
-  truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import {
   contractBadge,
@@ -200,9 +200,8 @@ function buildDataColumns(view: OpportunityView): readonly Column<AdminOpportuni
       key: "notes",
       header: LABELS.notes,
       width: OPPORTUNITY_COLUMN_WIDTHS.notes,
-      className: "text-muted-foreground",
       ...hideableColumn(visibleByDefault, "notes"),
-      cell: (opportunity) => truncatedCell(opportunity.notes),
+      ...notesColumn((opportunity: AdminOpportunity) => opportunity.notes),
     },
   ]
 }

@@ -25,6 +25,7 @@ import {
 import { OPTED_OUT_HIT_LABEL } from "@/lib/crm/opted-out-label"
 import { zonedDayStartOf } from "@/lib/date-time"
 import type { CompanyId } from "@/lib/ids"
+import { compareNames } from "@/lib/text"
 import { prisma } from "@/lib/prisma"
 import { companyVersion, withVersion } from "@/lib/record-version"
 import type { SignalItem } from "@/lib/crm/signals"
@@ -391,6 +392,11 @@ export interface CompanyDeletionFacts {
   }[]
   readonly phases: readonly { readonly id: string; readonly label: string }[]
   readonly invoices: readonly { readonly id: string; readonly number: string }[]
+  // Le nom d'une dépense, d'un prêt, d'un placement ou d'un compte bancaire s'affiche dans l'admin : un agent du CRM n'en reçoit que le nombre.
+  readonly expenses: readonly { readonly id: string; readonly name: string }[]
+  readonly loans: readonly { readonly id: string; readonly name: string }[]
+  readonly placements: readonly { readonly id: string; readonly name: string }[]
+  readonly bankAccounts: readonly { readonly id: string; readonly name: string }[]
 }
 
 // Seule lecture des causes qui retiennent une entreprise : la garde du domaine et le refus des agents partent de la même.
@@ -418,6 +424,10 @@ export async function findCompanyDeletionFacts(
         select: { id: true, number: true },
         orderBy: { issuedOn: "asc" },
       },
+      expenses: { select: { id: true, name: true } },
+      loans: { select: { id: true, name: true } },
+      placements: { select: { id: true, name: true } },
+      bankAccounts: { select: { id: true, name: true } },
     },
   })
   if (!company) return null
@@ -438,6 +448,10 @@ export async function findCompanyDeletionFacts(
     contractDocuments: company.contractDocuments,
     phases: company.phasesAsContractor,
     invoices: company.invoicesAsContractor,
+    expenses: company.expenses.toSorted(compareNames),
+    loans: company.loans.toSorted(compareNames),
+    placements: company.placements.toSorted(compareNames),
+    bankAccounts: company.bankAccounts.toSorted(compareNames),
   }
 }
 

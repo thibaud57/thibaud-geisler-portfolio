@@ -200,19 +200,19 @@ describe("domain errors", () => {
       { code: "referrer_not_found", field: "referrerId" },
       "referrer_not_found",
       "referrerId",
-      "Cet apporteur n'existe plus, recharge la page",
+      "Cet apporteur n'existe plus, rechargez la page",
     ],
     [
       { code: "company_not_found", field: "intermediaryId" },
       "company_not_found",
       "intermediaryId",
-      "Cette entreprise n'existe plus, recharge la page",
+      "Cette entreprise n'existe plus, rechargez la page",
     ],
     [
       { code: "company_not_found", field: "clientId" },
       "company_not_found",
       "clientId",
-      "Cette entreprise n'existe plus, recharge la page",
+      "Cette entreprise n'existe plus, rechargez la page",
     ],
     [
       { code: "client_is_intermediary" },

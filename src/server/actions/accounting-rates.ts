@@ -41,6 +41,7 @@ function collectValues(formData: FormData): AccountingRateFormValues {
     // Une case décochée n'envoie rien.
     withAcre: stringField(formData, "withAcre", "false"),
     taxProvisionRateBp: stringField(formData, "taxProvisionRateBp"),
+    microCeilingCents: stringField(formData, "microCeilingCents"),
   }
 }
 

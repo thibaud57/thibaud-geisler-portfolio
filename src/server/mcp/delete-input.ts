@@ -6,7 +6,7 @@ export const deleteLabelField = z
   .trim()
   .min(1)
   .describe(
-    "Exact name of the record, as returned by search (case and accents count). The deletion is refused when it differs from the stored name.",
+    "Exact name of the record, as returned by search or query (case and accents count). The deletion is refused when it differs from the stored name.",
   )
 
 export function deleteSchemaOf<TEntity extends z.ZodLiteral<string>, TId extends z.ZodType>(

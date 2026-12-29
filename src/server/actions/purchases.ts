@@ -49,6 +49,7 @@ function collectValues(formData: FormData): PurchaseFormValues {
     label: stringField(formData, "label"),
     supplier: stringField(formData, "supplier"),
     invoiceNumber: stringField(formData, "invoiceNumber"),
+    expenseId: stringField(formData, "expenseId"),
     category: stringField(formData, "category"),
     vatKind: stringField(formData, "vatKind"),
     htCents: stringField(formData, "htCents"),
@@ -82,6 +83,10 @@ function mapDomainError(
       return onField("vatCents", VAT_TOO_HIGH_MESSAGE)
     case "paid_in_future":
       return onField("paidOn", PAID_IN_FUTURE_MESSAGE)
+    case "expense_not_found":
+      return failure(values, { expenseId: ["Ligne du budget introuvable."] }, null, true)
+    case "expense_not_professional":
+      return onField("expenseId", "Choisissez une ligne du budget professionnelle")
     case "stale":
       return failure(values, {}, "record_stale")
     case "file_empty":

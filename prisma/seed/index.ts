@@ -6,6 +6,7 @@ import { seedAgents } from "./agents"
 import { seedCrm } from "./crm"
 import { seedDates } from "./dates"
 import { seedDevTracking } from "./dev"
+import { seedFinances } from "./finances"
 import { SEED_MARKER_TAG_ID } from "./ids"
 import { seedMissions } from "./missions"
 import { seedPortfolio, seedPublisher } from "./site"
@@ -38,6 +39,7 @@ async function seedAll(
   await seedPortfolio(tx, dates)
   await seedMissions(tx, dates)
   await seedAccounting(tx, dates)
+  await seedFinances(tx, dates)
   await seedDevTracking(tx, dates)
   await seedAgents(tx, dates)
   return "seeded"

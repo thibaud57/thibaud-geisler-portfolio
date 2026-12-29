@@ -92,7 +92,10 @@ describe("companyLinksLabel", () => {
     [0, 1, "1 opportunité"],
     [2, 1, "2 projets et 1 opportunité"],
   ])("names %s projects and %s opportunities as %s", (projects, opportunities, expected) => {
-    const label = companyLinksLabel(projects, opportunities, 0, 0, 0)
+    const label = companyLinksLabel({
+      projects: Array.from({ length: projects }),
+      opportunities: Array.from({ length: opportunities }),
+    })
 
     expect(label).toBe(expected)
   })
@@ -136,6 +139,37 @@ describe("companyInUseReason", () => {
     expect(reason).toBe(
       "Cette entreprise est rattachée à 2 factures et ne peut pas être supprimée. Factures : F202701-1, F202702-2.",
     )
+  })
+
+  it.each([
+    {
+      cause: "expenses",
+      causes: { expenses: [{ name: "Hébergement web" }] },
+      expected:
+        "Cette entreprise est rattachée à 1 dépense et ne peut pas être supprimée. Dépenses : Hébergement web.",
+    },
+    {
+      cause: "loans",
+      causes: { loans: [{ name: "Prêt auto" }] },
+      expected:
+        "Cette entreprise est rattachée à 1 prêt et ne peut pas être supprimée. Prêts : Prêt auto.",
+    },
+    {
+      cause: "placements",
+      causes: { placements: [{ name: "ETF Monde" }, { name: "Livret" }] },
+      expected:
+        "Cette entreprise est rattachée à 2 placements et ne peut pas être supprimée. Placements : ETF Monde, Livret.",
+    },
+    {
+      cause: "accounts",
+      causes: { bankAccounts: [{ name: "Compte pro" }, { name: "Livret impôts" }] },
+      expected:
+        "Cette entreprise est rattachée à 2 comptes et ne peut pas être supprimée. Comptes : Compte pro, Livret impôts.",
+    },
+  ])("names the $cause in the admin refusal", ({ causes, expected }) => {
+    const reason = companyInUseReason({ opportunities: [], projects: [], ...causes })
+
+    expect(reason).toBe(expected)
   })
 
   it("falls back to a generic sentence when no cause could be read", () => {

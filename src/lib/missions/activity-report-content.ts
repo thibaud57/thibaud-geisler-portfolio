@@ -1,8 +1,7 @@
-import { tz } from "@date-fns/tz"
 import { getISOWeek } from "date-fns"
 
 import type { CompanyToolKind } from "@/generated/prisma/client"
-import { DAY_MS } from "@/lib/date-time"
+import { DAY_MS, isWeekday, UTC } from "@/lib/date-time"
 import { markdownTextFor, markdownTextOf } from "@/lib/markdown-text"
 import { monthBounds } from "@/lib/missions/phases"
 import {
@@ -49,8 +48,6 @@ export type ReportToolRow =
 
 const twoDigits = (value: number): string => String(value).padStart(2, "0")
 
-const UTC = tz("UTC")
-
 export const isoWeekOf = (day: Date): number => getISOWeek(day, { in: UTC })
 
 export function monthWorkWeeks(month: Date): WorkWeek[] {
@@ -59,7 +56,7 @@ export function monthWorkWeeks(month: Date): WorkWeek[] {
     { length: endDate.getUTCDate() },
     (_, index) =>
       new Date(Date.UTC(startDate.getUTCFullYear(), startDate.getUTCMonth(), index + 1)),
-  ).filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6)
+  ).filter(isWeekday)
 
   return [...Map.groupBy(workDays, isoWeekOf)].map(([isoWeek, days]) => ({
     isoWeek,

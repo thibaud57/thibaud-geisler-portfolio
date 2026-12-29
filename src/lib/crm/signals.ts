@@ -13,7 +13,7 @@ import {
 
 import type { LeadOrigin, Signal, SignalType } from "@/generated/prisma/client"
 import type { Facet } from "@/lib/admin/facets"
-import { formatDateOnly } from "@/lib/date-time"
+import { addUtcMonths, formatDateOnly } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 
 export const COMPANY_SIGNAL_TYPES = [
@@ -114,14 +114,6 @@ const FRESHNESS_MONTHS: Partial<Record<SignalType, readonly [number, number]>> =
   LEVEE: [6, 18],
   EXPANSION: [6, 12],
   NOUVEAU_PRODUIT: [6, 12],
-}
-
-export function addUtcMonths(date: Date, months: number): Date {
-  const year = date.getUTCFullYear()
-  const month = date.getUTCMonth() + months
-  // Jour 0 du mois suivant : dernier jour du mois cible, qui borne le 31 d'un mois plus court.
-  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)))
 }
 
 export function signalFreshness(

@@ -13,13 +13,13 @@ import { getCurrentUser } from "@/lib/get-current-user"
 import { findPurchasingDataForAdmin, type PurchasingData } from "@/server/queries/comptabilite"
 
 async function PurchasesSection({ now, data }: { now: Date; data: Promise<PurchasingData> }) {
-  const { purchases, vatLiableSince } = await data
+  const purchasing = await data
   return (
     <>
       <PurchaseIndicators
-        indicators={purchaseIndicators(purchases, zonedToday(now).getUTCFullYear())}
+        indicators={purchaseIndicators(purchasing.purchases, zonedToday(now).getUTCFullYear())}
       />
-      <PurchasesTable purchases={purchases} vatLiableSince={vatLiableSince} />
+      <PurchasesTable {...purchasing} />
     </>
   )
 }

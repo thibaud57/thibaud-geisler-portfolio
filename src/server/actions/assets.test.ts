@@ -21,6 +21,8 @@ vi.mock("@/lib/prisma", () => ({
     urssafDeclaration: { findMany: vi.fn(() => []) },
     vatDeclaration: { findMany: vi.fn(() => []) },
     purchase: { findMany: vi.fn(() => []) },
+    loanDocument: { findMany: vi.fn(() => []) },
+    placementStatement: { findMany: vi.fn(() => []) },
   },
 }))
 vi.mock("@/lib/get-current-user", () => ({ getCurrentUser: vi.fn() }))

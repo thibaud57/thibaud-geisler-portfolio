@@ -11,6 +11,8 @@ import type {
   AdminInvoice,
   AdminPurchase,
   AdminReportToInvoice,
+  AdminUrssafPeriod,
+  AdminVatPeriod,
 } from "@/server/queries/comptabilite"
 
 export const JANUARY_RETURN = {
@@ -85,6 +87,7 @@ export function adminPurchase({
     notes: null,
     file: null,
     vatPeriod: null,
+    expense: null,
     ...overrides,
   }
 }
@@ -124,6 +127,47 @@ export function adminInvoice({
     client: CLIENT,
     notes: null,
     file: null,
+    ...overrides,
+  }
+}
+
+export function adminUrssafPeriod(overrides: Partial<AdminUrssafPeriod> = {}): AdminUrssafPeriod {
+  return {
+    month: month("2027-02"),
+    status: "A_DECLARER",
+    dueOn: new Date("2027-03-31"),
+    revenueEuros: 8_000,
+    contributions: { kind: "computed", euros: 2_000 },
+    invoices: [],
+    record: null,
+    appliedRate: null,
+    drift: null,
+    ...overrides,
+  }
+}
+
+export function adminVatPeriod(overrides: Partial<AdminVatPeriod> = {}): AdminVatPeriod {
+  return {
+    ...JANUARY_RETURN,
+    derived: true,
+    status: "A_DECLARER",
+    dueOn: null,
+    baseCents: 1_000_000,
+    collectedCents: 200_000,
+    selfAssessedCents: 0,
+    selfAssessedBaseCents: 0,
+    purchaseVatCents: 0,
+    equipmentCents: 0,
+    lateCents: 0,
+    otherDeductibleCents: null,
+    deductibleCents: null,
+    depositCents: null,
+    depositsImputedCents: 0,
+    payableCents: 200_000,
+    invoices: [],
+    purchases: [],
+    record: null,
+    drift: null,
     ...overrides,
   }
 }

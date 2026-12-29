@@ -1,6 +1,4 @@
-import { Suspense } from "react"
-
-import { NewPurchaseTrigger } from "@/components/features/admin/comptabilite/achats/NewPurchaseTrigger"
+import { HeaderCreateButton } from "@/components/features/admin/form/CreateButton"
 import { PurchaseFormDialog } from "@/components/features/admin/comptabilite/achats/PurchaseFormDialog"
 import type { PurchasingData } from "@/server/queries/comptabilite"
 
@@ -10,15 +8,20 @@ interface Props {
 }
 
 async function NewPurchaseButton({ data }: Props) {
-  const { vatLiableSince } = await data
-  return <PurchaseFormDialog purchase={null} vatLiableSince={vatLiableSince} />
+  const { vatLiableSince, expenseOptions } = await data
+  return (
+    <PurchaseFormDialog
+      purchase={null}
+      vatLiableSince={vatLiableSince}
+      expenseOptions={expenseOptions}
+    />
+  )
 }
 
 export function NewPurchaseHeaderButton({ data }: Props) {
   return (
-    // Lecture sans cache : sous <Suspense>.
-    <Suspense fallback={<NewPurchaseTrigger disabled />}>
+    <HeaderCreateButton label="Nouvel achat">
       <NewPurchaseButton data={data} />
-    </Suspense>
+    </HeaderCreateButton>
   )
 }

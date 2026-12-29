@@ -11,6 +11,7 @@ import { OptionalDateField } from "@/components/features/admin/form/OptionalDate
 import { RadioField } from "@/components/features/admin/form/RadioField"
 import { ReadOnlyField } from "@/components/features/admin/form/ReadOnlyField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
+import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
 import type { PurchaseCategory, PurchaseVatKind } from "@/generated/prisma/client"
 import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
 import { assertNever } from "@/lib/assert-never"
@@ -31,14 +32,16 @@ import {
 import { formatEuroCents } from "@/lib/currency"
 import { localToDateOnly, localToday, zonedToday } from "@/lib/date-time"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
+import { withCurrentExpense } from "@/lib/finances/expenses"
 import { keysOf } from "@/lib/keys-of"
 import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
-import { optionalEuroCentsField } from "@/lib/schemas/fields"
+import { typedEuroCents } from "@/lib/schemas/fields"
 import type { PurchaseFormState } from "@/server/actions/purchases.types"
-import type { AdminPurchase } from "@/server/queries/comptabilite"
+import type { AdminPurchase, BudgetLine } from "@/server/queries/comptabilite"
 
 // Ce qui se relit pendant la saisie ; les autres champs restent non contrôlés.
 export interface PurchaseValue {
+  readonly expenseId: string | null
   readonly category: PurchaseCategory
   readonly vatKind: PurchaseVatKind
   readonly ht: string
@@ -54,6 +57,7 @@ interface Props {
   purchase: AdminPurchase | null
   // null : franchise.
   vatLiableSince: Date | null
+  expenseOptions: readonly BudgetLine[]
   value: PurchaseValue
   file: File | null
   onChange: (value: PurchaseValue) => void
@@ -65,10 +69,6 @@ const CATEGORIES = keysOf(PURCHASE_CATEGORY_LABELS)
 const VAT_KINDS = keysOf(PURCHASE_VAT_KIND_LABELS)
 const FILE_ACCEPT = acceptAttribute(MISSION_DOCUMENT_EXTENSIONS)
 const FILE_HINT = acceptedFilesHint(MISSION_DOCUMENT_EXTENSIONS, MAX_FILE_BYTES)
-
-// La lecture du serveur : un montant illisible n'en est pas un.
-const amountSchema = optionalEuroCentsField("Montant invalide", 0)
-const typedCents = (value: string): number | null => amountSchema.safeParse(value).data ?? null
 
 const typedDay = (date: Date | undefined): Date | null => (date ? localToDateOnly(date) : null)
 
@@ -82,6 +82,7 @@ export function PurchaseFields({
   idPrefix,
   purchase,
   vatLiableSince,
+  expenseOptions,
   value,
   file,
   onChange,
@@ -89,8 +90,8 @@ export function PurchaseFields({
   errors,
 }: Props) {
   const [now] = useState(() => new Date())
-  const htCents = typedCents(value.ht)
-  const vatCents = typedCents(value.vat)
+  const htCents = typedEuroCents(value.ht)
+  const vatCents = typedEuroCents(value.vat)
   const line: PurchaseLine = {
     category: value.category,
     vatKind: value.vatKind,
@@ -161,16 +162,14 @@ export function PurchaseFields({
 
   return (
     <>
-      <div className="sm:col-span-2">
-        <FieldInput
-          id={`${idPrefix}-label`}
-          name="label"
-          label={LABELS.label}
-          defaultValue={purchase?.label ?? ""}
-          placeholder="Écran 27 pouces"
-          errors={errors.label}
-        />
-      </div>
+      <FieldInput
+        id={`${idPrefix}-label`}
+        name="label"
+        label={LABELS.label}
+        defaultValue={purchase?.label ?? ""}
+        placeholder="Écran 27 pouces"
+        errors={errors.label}
+      />
       <FieldInput
         id={`${idPrefix}-supplier`}
         name="supplier"
@@ -186,6 +185,24 @@ export function PurchaseFields({
         defaultValue={purchase?.invoiceNumber ?? ""}
         placeholder="GS-20480"
         errors={errors.invoiceNumber}
+      />
+      <SingleSelectCombobox
+        id={`${idPrefix}-expenseId`}
+        name="expenseId"
+        label={LABELS.budgetLine}
+        options={withCurrentExpense(expenseOptions, purchase?.expense ?? null).map(
+          ({ id, name }) => ({ value: id, label: name }),
+        )}
+        value={value.expenseId}
+        onChange={(expenseId) => {
+          onChange({ ...value, expenseId })
+        }}
+        noneLabel="Aucune"
+        placeholder="Aucune"
+        searchPlaceholder="Chercher une ligne"
+        emptyMessage="Aucune ligne ne correspond."
+        help="Pour la facture d'un abonnement"
+        errors={errors.expenseId}
       />
       <SelectField
         id={`${idPrefix}-category`}

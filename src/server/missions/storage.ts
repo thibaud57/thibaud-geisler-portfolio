@@ -136,3 +136,17 @@ export const withStoredMissionFile = <T, E extends { code: string }>(
   orphanEvent: string,
   write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
 ) => withCheckedStoredFile(file, checkMissionFile, MISSION_FOLDER, keyOf, orphanEvent, write)
+
+type WithStoredFile = <T, E extends { code: string }>(
+  file: File,
+  write: (stored: StoredMissionFile) => Promise<DomainResult<T, E>>,
+) => Promise<DomainResult<T, E | MissionFileError>>
+
+// Fichier facultatif d'une écriture (facture, achat, relevé, etc.) : sans lui, rien à déposer.
+export function withOptionalFile<T, E extends { code: string }>(
+  file: File | null,
+  withStoredFile: WithStoredFile,
+  write: (stored: StoredMissionFile | null) => Promise<DomainResult<T, E>>,
+): Promise<DomainResult<T, E | MissionFileError>> {
+  return file === null ? write(null) : withStoredFile(file, write)
+}

@@ -19,17 +19,22 @@ import {
   prisma,
   resetDatabase,
   seedAcceptedOpportunity,
+  seedBankAccount,
   seedCompany,
   seedCompanyWithLegalEntity,
   seedContractDocument,
+  seedExpense,
+  seedLoan,
   seedInvoice,
   seedMissionPhase,
   seedOpportunity,
   seedPerson,
+  seedPlacement,
   seedProject,
   seedPublisher,
   storedCompanyVersion,
   storedCompanyWithLegalEntity,
+  storedExpense,
 } from "@/testing/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { retrieveCompanyLogo } from "@/server/company-logo/fetch-company-logo"
@@ -871,6 +876,10 @@ describe("deleteCompany", () => {
         contractDocuments: [],
         phases: [],
         invoices: [],
+        expenses: [],
+        loans: [],
+        placements: [],
+        bankAccounts: [],
       },
     })
     expect(await prisma.company.count()).toBe(1)
@@ -1015,6 +1024,10 @@ describe("deleteCompany", () => {
         contractDocuments: [],
         phases: [],
         invoices: [],
+        expenses: [],
+        loans: [],
+        placements: [],
+        bankAccounts: [],
       },
     })
   })
@@ -1038,6 +1051,52 @@ describe("deleteCompany", () => {
       },
     })
     expect(await prisma.company.count()).toBe(2)
+  })
+
+  it("refuses to delete a company an expense points to", async () => {
+    const company = await seedCompany()
+    const expenseId = await seedExpense({ companyId: company.id })
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "company_in_use", expenses: [{ id: expenseId, name: "Hébergement web" }] },
+    })
+    expect(await prisma.company.count()).toBe(1)
+    expect(await storedExpense(expenseId)).toMatchObject({ companyId: company.id })
+  })
+
+  it.each([
+    {
+      record: "a loan",
+      cause: "loans",
+      name: "Prêt auto",
+      seed: (companyId: string) => seedLoan({ loan: { companyId } }),
+    },
+    {
+      record: "a placement",
+      cause: "placements",
+      name: "ETF Monde",
+      seed: (companyId: string) => seedPlacement({ placement: { companyId } }),
+    },
+    {
+      record: "a bank account",
+      cause: "bankAccounts",
+      name: "Compte courant",
+      seed: (companyId: string) => seedBankAccount({ companyId }),
+    },
+  ])("refuses to delete a company $record points to", async ({ cause, name, seed }) => {
+    const company = await seedCompany()
+    const id = await seed(company.id)
+
+    const result = await deleteCompany(companyIdOf(company))
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "company_in_use", [cause]: [{ id, name }] },
+    })
+    expect(await prisma.company.count()).toBe(1)
   })
 
   it("refuses a contractor company and names its contract documents and phases", async () => {

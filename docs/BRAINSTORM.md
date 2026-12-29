@@ -310,7 +310,7 @@ Suivi d'une mission une fois acceptée, écran `isMissions` de la maquette. Prol
 * **Chantiers** : ce que le client demande pendant la mission, rattaché à la mission et non à une phase (statut, type, priorité, estimation, date de prise en charge), en tableau ou en board, avec son contexte, ses epics et leurs tâches, ses points ouverts et ses notes datées. Un epic nomme un résultat, ses tâches cochées disent ce qui est livré et nourrissent le CRA ; un document remis se cite par son lien dans une note
 * **CRA** : un compte-rendu d'activité par mois et par mission, avec les jours travaillés au demi-jour, la date d'envoi et ses destinataires parmi les contacts de la mission, son contenu en markdown (prestations par semaine, avancement, besoins) pré-rempli depuis les chantiers, et un document par outil du client (feuille de temps, absences, présence ou autre, en capture ou en PDF). L'app exporte le PDF remis au client, contenu et documents joints. La facture liée vient avec la comptabilité (Feature 6)
 * **Outils des relevés** : liste libre sur la fiche entreprise (card Relation de `isCompanyForm`), qui dit quels documents chaque CRA attend
-* **Pièces** : contrats, bons de commande et documents des CRA se déposent dans l'app (bucket admin), sans copie sur Drive ; leur copie de secours relève des intégrations externes (Feature 13)
+* **Pièces** : contrats, bons de commande et documents des CRA se déposent dans l'app (bucket admin), sans copie sur Drive ; leur chiffrement vient avec les finances (Feature 7), leur copie de secours avec les intégrations externes (Feature 13)
 * **Menu** : une entrée par client actif dans le groupe « Suivi mission », avec ses sous-entrées Mission et CRA. Un client est actif tant qu'une de ses missions est en cours (de la première à la dernière phase, intervalle entre deux bons de commande compris, à défaut sur la période de l'opportunité), et sort du menu une fois toutes ses missions terminées
 * **Accueil** (`isHome`) : actions du jour, une card de suivi par mission active et agenda ; la card, que la maquette ne dessine pas, se tranche par arbitrage visuel au spec, comme les événements de mission de l'agenda
 
@@ -323,27 +323,34 @@ Prérequis : le CRM (Feature 2), dont la mission acceptée ; les outils de l'app
 Facturation et déclarations du freelance, écrans du groupe « Comptabilité » de la maquette. La facture s'émet dans Indy : l'app ne la produit pas, elle l'enregistre avec son PDF, en calcule les montants et en suit le paiement. L'émission électronique, obligatoire pour les micro-entreprises au plus tard le 1er septembre 2027 ([FAQ impots.gouv.fr](https://www.impots.gouv.fr/foire-aux-questions-je-decouvre-la-facturation-electronique), version du 01/09/2026), relève donc de l'outil qui émet la facture.
 
 * **Facturation** (`isFacturation`) : une facture par mission et par mois, enregistrée depuis le CRA du mois avec son PDF Indy, adressée au cocontractant de la phase, TJM de la phase et quantité du CRA, au jour ou à l'heure ; numéro relevé sur la facture Indy, dont l'app contrôle l'unicité et la continuité ; statuts jusqu'au paiement avec une vue des retards ; TVA, cotisations, provision d'impôt et net réel calculés ; totaux facturé, encaissé et en attente
-* **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, TVA déductible saisie sur la déclaration et TVA à reverser
+* **Déclarations** (`isDeclarations`) : URSSAF, dont le CA encaissé et les cotisations dues se calculent depuis les factures payées ; TVA, avec base encaissée, TVA collectée, TVA déductible calculée depuis les achats pro et TVA à reverser
+* **Achats pro** : entrée « Achats » du groupe Comptabilité (`isAchats`). Une ligne par facture reçue (objet, fournisseur, numéro, catégorie, dates, HT, TVA facturée ou autoliquidée, part professionnelle) avec son fichier ; la TVA récupérable d'une période fait le déductible de sa déclaration. La déduction des charges, sans objet en micro-entreprise, attend un changement de statut : les champs saisis y suffiront. La facture d'un abonnement pro se rattache à sa ligne du budget, un achat ponctuel s'y affiche hors du coût mensuel (Feature 7)
 * **Régime de TVA de l'éditeur** : la date d'assujettissement et le régime d'imposition (réel simplifié ou réel normal) se saisissent dès le CRM (Feature 2), sur la fiche de sa société, parce que les mentions légales du site en dépendent. La comptabilité y ajoute la date de début du régime et la périodicité des CA3, puis en déduit les périodes à déclarer (CA12 annuelle au réel simplifié jusqu'à sa suppression au 1er janvier 2027, CA3 mensuelles ou trimestrielles ensuite et au réel normal), comme les périodes URSSAF ; la TVA de chaque facture se décide facture par facture
 * **Taux** : taux de cotisations et de provision d'impôt datés, sur la fiche de la société de l'éditeur à côté de son régime de TVA, saisis en base et jamais dans le dépôt (ils changent chaque année, la provision est une donnée personnelle) ; le taux en vigueur à l'encaissement s'applique, l'ACRE étant une période de taux réduit plutôt qu'une case par facture
-* **Pièces** : PDF des factures et justificatifs des déclarations déposés dans l'app (bucket admin) ; leur copie de secours relève des intégrations externes (Feature 13), leur affichage dans la Bibliothèque des documents personnels (Feature 12)
+* **Pièces** : PDF des factures émises et reçues et justificatifs des déclarations déposés dans l'app (bucket admin) ; leur chiffrement vient avec les finances (Feature 7), leur copie de secours avec les intégrations externes (Feature 13), leur affichage dans la Bibliothèque des documents personnels (Feature 12)
 
-Les calculs sont déterministes et restent du code TypeScript ici ; les agents (Feature 4) n'y interviennent que pour l'aide à la saisie : l'assistant interne enregistre une facture depuis son PDF Indy joint, par une proposition acceptée. Le skill de comptabilité du freelance-toolkit bascule de Notion sur les outils de l'app, puis les bases Notion Facturation, Déclarations URSSAF et Déclarations TVA sont reprises dans l'app avec leurs PDF Drive et gelées.
+Les calculs sont déterministes et restent du code TypeScript ici ; les agents (Feature 4) n'y interviennent que pour l'aide à la saisie : l'assistant interne enregistre une facture depuis son PDF Indy joint, ou un achat depuis la facture du fournisseur, par une proposition acceptée. Le skill de comptabilité du freelance-toolkit bascule de Notion sur les outils de l'app, puis les bases Notion Facturation, Déclarations URSSAF et Déclarations TVA sont reprises dans l'app avec leurs PDF Drive et gelées.
 
 Prérequis : les missions (Feature 5), dont la phase porte le TJM et le CRA la quantité facturée ; les agents internes (Feature 4).
 
 ### Feature 7 : Finances
 
-Pilotage de l'argent, professionnel et personnel, écrans du groupe « Finances » de la maquette :
+Pilotage de l'argent, professionnel et personnel, écrans du groupe « Finances ». La maquette les dessine : elle fait foi sur leur apparence, pas sur leurs données ni sur leurs règles.
 
-* **Trésorerie** : comptes et soldes, part à isoler (cotisations, TVA, impôt), disponible réel, runway, encours client, seuils d'alerte
-* **Prévisionnel** : CA produit contre CA encaissé mois par mois, plafond du régime, scénarios pour l'année suivante
-* **Budget** : dépenses récurrentes perso et pro, coût mensuel et annuel, minimum vital ; les achats pro y portent leur TVA déductible, saisie à la main sur la déclaration TVA d'ici là (Feature 6)
-* **Investissement** : portefeuille, répartition cible, versements mensuels programmés, relevés annuels
+Chaque montant se saisit à un seul endroit : dépenses, prêts et placements ont chacun leur table, reliées, que le budget rassemble.
 
-Aucun schéma existant à reprendre : le domaine se conçoit de zéro.
+* **Budget** (`isBudget`) : ce qui sort chaque mois, en vues Tout, Perso, Pro, Prêts et Versements. Les dépenses récurrentes se saisissent ici (usage perso ou pro, catégorie, fréquence, trimestrielle comprise) ; la mensualité d'un prêt, le versement d'un placement et l'achat pro ponctuel (Feature 6) se lisent dans leur table, leur ligne ouvrant leur fiche. Coût mensuel et annuel, prochain prélèvement, minimum vital : dépenses récurrentes et prêts, sans les versements ni les achats ponctuels
+* **Dettes** (`isDettes`) : prêts immobiliers, à la consommation et entre proches. Un prêt a des phases (taux, mensualité, assurance ; amortissement, différé ou suspension), un restant dû relevé à la banque dont l'app déduit la suite, un remboursement se constatant par un nouveau restant dû, et ses documents. Les simulations d'une stratégie de prêt restent hors de l'app
+* **Investissement** (`isInvestissement`) : placements, leur valeur datée avec le rapport annuel joint, leur valeur par année, le versé net saisi à chaque relevé, qui sépare le gain des versements, leur versement mensuel programmé. La répartition cible ne porte que sur les placements investis, épargne de sécurité et retraite à part. Un gain dont le versé manque reste « Inconnu », jamais estimé. Les courbes par semaine et par mois de la maquette, sans donnée derrière, ne sont pas reprises
+* **Trésorerie** (`isTresorerie`) : comptes et soldes datés, part à isoler (cotisations, TVA, impôt), disponible réel, runway, encours client, seuils d'alerte
+* **Prévisionnel** (`isPrevisionnel`) : CA produit contre CA encaissé mois par mois, plafond du régime, saisi avec les taux de la comptabilité, lu sur l'encaissé, projection des mois à venir depuis les phases de mission, scénarios pour l'année suivante
+* **Fichiers privés chiffrés** : tout fichier privé de l'app (pièces de mission, relevés de CRA, factures, déclarations, achats, documents de prêt et de placement) se chiffre avant son dépôt, sauf les logos d'entreprise que le site public affiche. La session de l'admin raccourcit. Les textes et montants en base restent en clair, la recherche, le tri et les sommes en dépendant ; les sauvegardes de la base sont chiffrées
 
-Prérequis : la comptabilité (Feature 6) pour la trésorerie et le prévisionnel, qui lisent factures et déclarations ; l'espace admin seul (Feature 1) pour le budget et l'investissement.
+Jamais dans l'app : identifiants, codes et phrases secrètes d'un compte. Un numéro de compte ou de contrat s'y réduit à ses quatre derniers caractères.
+
+Côté agents (Feature 4) : un domaine `finances` parmi les outils de l'app, ouvert à l'assistant interne et aux clients MCP du propriétaire, jamais aux jobs. L'assistant lit un rapport annuel ou un document de prêt joint et propose les valeurs à enregistrer. Les données Notion du budget, du portefeuille et des prêts sont reprises dans l'app ; les bases du budget et du portefeuille sont ensuite gelées, les pages de règles et de simulations restant dans Notion.
+
+Prérequis : la comptabilité (Feature 6), dont les factures, les déclarations et les achats pro ; les agents internes (Feature 4) pour la lecture d'un document ; l'espace admin seul (Feature 1) pour les dettes et l'investissement.
 
 ### Feature 8 : Publications LinkedIn
 
@@ -403,7 +410,9 @@ Recherche dans des documents privés (contrats, administratif). Deux chemins d'i
 
 Écrans de la maquette : `isBibliotheque` (dépôt des documents et état de leur indexation) et `isRecherche` (question, réponse et sources citées). Les écrans sont ici, les données jamais.
 
-Reporté, écran de la maquette à l'appui : la Bibliothèque affiche aussi les documents comptables que l'app stocke, PDF des factures et justificatifs des déclarations (Feature 6), et les propose au choix depuis leurs formulaires (`isBibliotheque`, `dlgFactForm`, `dlgUrsForm`, `dlgTvadForm`).
+Dans l'ordre : dépôt et stockage, ingestion des documents qui le méritent, puis recherche et extraction de leurs valeurs.
+
+Reporté, écran de la maquette à l'appui : la Bibliothèque affiche aussi les documents comptables que l'app stocke, PDF des factures et justificatifs des déclarations (Feature 6), documents de prêt et rapports de placement (Feature 7), et les propose au choix depuis leurs formulaires (`isBibliotheque`, `dlgFactForm`, `dlgUrsForm`, `dlgTvadForm`).
 
 Prérequis : `ai-kit` et le service `rag-documents`, dont le fournisseur d'embeddings reste à trancher ([ADR-016](adrs/016-acces-llm.md)).
 
@@ -483,6 +492,7 @@ Prérequis : les publications LinkedIn (Feature 8) pour LinkedIn ; la comptabili
 - **Décision Candidats du sourcing** : fiche à part vs statut de lead (un candidat peut n'avoir que sa société et ne devient une personne qu'une fois gardé).
 - **Décision Source du kanban dev** : base vs GitHub Issues (les cartes suivent les specs et plans écrits par les skills, une issue par carte alourdirait le workflow ; l'état des PR remonte par le webhook du dépôt).
 - **Décision Découpage du domaine freelance** : trois features (CRM, Missions, Comptabilité), les Finances et les Publications LinkedIn à part, vs un seul epic (plus de quarante sub-projects, aucune mise en production avant la fin). Chaque domaine livre son CRUD, ses outils et ses jobs, et reprend ses propres données Notion à la fin de son epic.
+- **Décision Données des finances** : une table par écran (dépenses, prêts, placements, achats pro) que le budget rassemble vs une seule table de budget (un prêt a des phases et un restant dû, un placement une valeur par année : champs vides sur toutes les autres lignes).
 - **Décision Facturation** : facture émise dans Indy et enregistrée dans l'app avec son PDF vs facture produite par l'app (Indy émet déjà les factures ; l'app calcule, suit les paiements et en déduit les déclarations).
 - **Décision Personne unique** : un modèle personne qui porte l'identité et l'opposition, lead et contact en rôles, vs deux fiches séparées (une seule opposition, un seul email par personne, un interlocuteur d'entretien hors du pipeline). Même logique pour l'entreprise : ce qui se déduit des projets, des missions et des actions n'est jamais saisi.
 - **Décision Blog** : feature retirée du périmètre vs section d'articles en PostgreSQL (effort de rédaction non justifié, le SEO repose sur les case studies, [ADR-013](adrs/013-blog-stockage.md) `deprecated`)

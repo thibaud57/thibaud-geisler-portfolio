@@ -43,7 +43,7 @@ export const projectSchema = z.object({
   status: z.enum(ProjectStatus, { error: "Le statut est requis" }),
   formats: z
     .array(z.enum(ProjectFormat, { error: "Format inconnu" }))
-    .min(1, "Sélectionne au moins un format"),
+    .min(1, "Sélectionnez au moins un format"),
   startedAt: z.preprocess(emptyToNull, z.coerce.date().nullable()),
   endedAt: z.preprocess(emptyToNull, z.coerce.date().nullable()),
   githubUrl: z.preprocess(

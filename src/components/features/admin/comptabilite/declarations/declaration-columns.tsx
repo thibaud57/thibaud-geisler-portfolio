@@ -11,8 +11,9 @@ import {
   DATE_COLUMN,
   enumFacet,
   hideableColumn,
-  truncatedCell,
+  notesColumn,
   yearFacet,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
 import { buildGuardedAssetUrl } from "@/lib/assets"
@@ -46,7 +47,6 @@ function fileCell({ record }: DeclarationRow) {
 }
 
 type ColumnKey = Exclude<DeclarationColumnKey, "period">
-type CellSpec<T> = Pick<Column<T>, "cell" | "sortValue" | "align" | "className">
 type ColumnOf<T> = (key: ColumnKey, spec: CellSpec<T>) => Column<T>
 
 interface SharedColumns<T> {
@@ -91,10 +91,10 @@ export function declarationColumns<T extends DeclarationRow>({
     dateColumn("dueOn", (row) => row.dueOn),
     dateColumn("declaredOn", (row) => row.record?.declaredOn ?? null),
     dateColumn("debitedOn", (row) => row.record?.debitedOn ?? null),
-    column("notes", {
-      className: "text-muted-foreground",
-      cell: (row) => truncatedCell(row.record?.notes),
-    }),
+    column(
+      "notes",
+      notesColumn((row) => row.record?.notes),
+    ),
     column("file", { cell: fileCell }),
   ]
 }

@@ -1,9 +1,9 @@
-import { tz } from "@date-fns/tz"
 import { addMonths, subDays } from "date-fns"
 import type { Route } from "next"
 
 import type { ContractStatus, OpportunityStatus, Prisma } from "@/generated/prisma/client"
 import { missionPagePath, missionReportsPath } from "@/lib/admin/routes"
+import { UTC } from "@/lib/date-time"
 import { companyIdSchema, opportunityIdSchema, type CompanyId } from "@/lib/ids"
 
 import { dayInPeriod, phasesSpan, type PhasePeriod } from "./phases"
@@ -34,9 +34,6 @@ export function isMissionOpportunity(opportunity: {
     isFreelanceContract(opportunity.contract)
   )
 }
-
-// Mois civils lus en UTC, comme la colonne `@db.Date` de `startMonth`.
-const UTC = tz("UTC")
 
 // Fin de la période d'une mission bornée : début plus durée, en mois civils.
 export function missionPeriodEnd(startMonth: Date, durationMonths: number): Date {

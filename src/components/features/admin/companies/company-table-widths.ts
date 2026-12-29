@@ -5,7 +5,7 @@ import type { CompanyView } from "@/lib/crm/company-views"
 
 export const COMPANY_COLUMN_WIDTHS = {
   name: 200,
-  types: 160,
+  types: 184,
   sectors: 288,
   zones: 192,
   size: 136,

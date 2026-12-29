@@ -15,7 +15,7 @@ import {
   DATE_COLUMN,
   dateTimeCell,
   enumFacet,
-  truncatedCell,
+  notesColumn,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import type { Facet } from "@/lib/admin/facets"
@@ -113,8 +113,7 @@ export function devCardColumns({ onEdit }: { onEdit: (card: DevCardRow) => void 
       key: "notes",
       header: LABELS.notes,
       width: WIDTHS.notes,
-      className: "text-muted-foreground",
-      cell: (card) => truncatedCell(card.notes),
+      ...notesColumn((card: DevCardRow) => card.notes),
     },
     actions: actionsColumn<DevCardRow>((card) => (
       <>

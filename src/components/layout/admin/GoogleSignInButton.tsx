@@ -19,7 +19,7 @@ export function GoogleSignInButton() {
           callbackURL: ADMIN_ROOT,
           fetchOptions: {
             onError: () => {
-              toast.error("La connexion avec Google a échoué, réessaie.")
+              toast.error("La connexion avec Google a échoué, réessayez.")
             },
           },
         })

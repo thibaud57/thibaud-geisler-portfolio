@@ -14,7 +14,7 @@ import {
   ACCOUNTING_RATE_FIELD_LABELS as LABELS,
   WITH_ACRE_LABELS,
 } from "@/lib/comptabilite/accounting-rates"
-import { formatBasisPoints } from "@/lib/currency"
+import { formatBasisPoints, formatWholeEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import type { AdminAccountingRate } from "@/server/queries/comptabilite"
 
@@ -22,13 +22,24 @@ const COLUMNS: readonly TableCardColumn<AdminAccountingRate>[] = [
   {
     key: "validFrom",
     header: LABELS.validFrom,
-    width: 112,
-    cell: (rate) => <span className="tabular-nums">{formatDateOnly(rate.validFrom)}</span>,
+    width: 120,
+    cell: (rate) => (
+      <div className="tabular-nums">
+        <StackedCell
+          primary={formatDateOnly(rate.validFrom)}
+          secondary={
+            rate.microCeilingCents === null
+              ? null
+              : `Plafond ${formatWholeEuros(rate.microCeilingCents)}`
+          }
+        />
+      </div>
+    ),
   },
   {
     key: "contributionRate",
     header: LABELS.contributionRate,
-    width: 112,
+    width: 96,
     align: "end",
     cell: (rate) => (
       <div className="tabular-nums">

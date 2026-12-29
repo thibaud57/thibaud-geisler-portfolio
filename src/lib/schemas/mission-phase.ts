@@ -10,7 +10,7 @@ const missionPhaseFields = z.object({
   contractorId: companyIdSchema,
   startDate: requiredDateField,
   endDate: requiredDateField,
-  dailyRate: z.string().trim().min(1, "Le taux journalier est requis").pipe(dailyRateField),
+  dailyRate: z.string().trim().min(1, "Le TJM est requis").pipe(dailyRateField),
   soldDays: requiredHalfDaysField(
     "Les jours vendus sont requis",
     "Les jours vendus se comptent par demi-journée, au moins une",

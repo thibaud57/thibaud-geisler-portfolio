@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/server/actions/accounting-rates", () => ({
@@ -21,6 +21,7 @@ const rates: readonly AdminAccountingRate[] = [
     contributionRateBp: 1290,
     withAcre: true,
     taxProvisionRateBp: 1000,
+    microCeilingCents: null,
   },
   {
     id: accountingRateIdSchema.parse("rate-2"),
@@ -29,6 +30,7 @@ const rates: readonly AdminAccountingRate[] = [
     contributionRateBp: 2580,
     withAcre: false,
     taxProvisionRateBp: 1000,
+    microCeilingCents: 8_360_000,
   },
 ]
 
@@ -41,9 +43,21 @@ describe("AccountingRatesCard", () => {
     expect(latest).toHaveTextContent("01/01/2028")
     expect(latest).toHaveTextContent("25,8 %")
     expect(latest).toHaveTextContent("10 %")
-    expect(latest).not.toHaveTextContent("Réduit par l'ACRE")
+    expect(latest).not.toHaveTextContent("ACRE")
     expect(oldest).toHaveTextContent("01/01/2027")
-    expect(oldest).toHaveTextContent("12,9 %Réduit par l'ACRE")
+    expect(oldest).toHaveTextContent("12,9 %ACRE")
+  })
+
+  it("shows the micro ceiling under the start date, nothing without one", () => {
+    render(<AccountingRatesCard rates={rates} />, { wrapper: TooltipProvider })
+
+    const [latest, oldest] = screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[0])
+    expect(latest).toHaveTextContent("01/01/2028Plafond 83 600 €")
+    expect(oldest).toHaveTextContent(/^01\/01\/2027$/)
+    expect(screen.queryByRole("columnheader", { name: "Plafond micro" })).not.toBeInTheDocument()
   })
 
   it("explains that nothing is computed without a rate", () => {

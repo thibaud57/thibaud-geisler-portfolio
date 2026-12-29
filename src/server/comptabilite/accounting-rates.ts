@@ -29,6 +29,7 @@ export function readPublisherRates(client: Prisma.TransactionClient = prisma) {
       contributionRateBp: true,
       withAcre: true,
       taxProvisionRateBp: true,
+      microCeilingCents: true,
       updatedAt: true,
     },
   })

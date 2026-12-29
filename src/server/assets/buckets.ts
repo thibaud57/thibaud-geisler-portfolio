@@ -2,13 +2,13 @@ import "server-only"
 import {
   DeleteObjectCommand,
   GetObjectCommand,
-  type GetObjectCommandOutput,
   PutObjectCommand,
   type S3Client,
 } from "@aws-sdk/client-s3"
 
-import { isAdminAssetKey } from "@/lib/asset-keys"
+import { isAdminAssetKey, isGuardedAssetKey } from "@/lib/asset-keys"
 import { adminR2, r2, R2_ADMIN_BUCKET, R2_BUCKET } from "@/lib/r2"
+import { decryptPrivateFile, encryptPrivateFile } from "@/server/assets/private-files"
 
 export function resolveBucket(key: string): { client: S3Client; bucket: string } {
   return isAdminAssetKey(key)
@@ -18,13 +18,16 @@ export function resolveBucket(key: string): { client: S3Client; bucket: string }
 
 export async function putAsset(key: string, body: Uint8Array, contentType: string): Promise<void> {
   const { client, bucket } = resolveBucket(key)
+  const stored = isGuardedAssetKey(key)
+    ? { body: encryptPrivateFile(key, body), contentType: "application/octet-stream" }
+    : { body, contentType }
   await client.send(
     new PutObjectCommand({
       Bucket: bucket,
       Key: key,
-      Body: body,
-      ContentType: contentType,
-      ContentLength: body.byteLength,
+      Body: stored.body,
+      ContentType: stored.contentType,
+      ContentLength: stored.body.byteLength,
     }),
   )
 }
@@ -34,7 +37,10 @@ export async function deleteAssetObject(key: string): Promise<void> {
   await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }))
 }
 
-export function getAssetObject(key: string): Promise<GetObjectCommandOutput> {
+export async function readAssetBytes(key: string): Promise<Uint8Array> {
   const { client, bucket } = resolveBucket(key)
-  return client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
+  const object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }))
+  if (!object.Body) throw new Error(`Objet R2 sans corps : ${key}`)
+  const bytes = await object.Body.transformToByteArray()
+  return isGuardedAssetKey(key) ? decryptPrivateFile(key, bytes) : bytes
 }

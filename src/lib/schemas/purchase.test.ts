@@ -14,6 +14,7 @@ const validInput = {
   issuedOn: "2027-01-12",
   paidOn: "",
   notes: "",
+  expenseId: "",
 }
 
 const issues = (result: {

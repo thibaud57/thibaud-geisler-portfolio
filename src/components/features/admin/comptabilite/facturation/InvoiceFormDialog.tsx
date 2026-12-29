@@ -3,7 +3,7 @@
 import { useActionState, useId, useState, type ReactNode } from "react"
 
 import { InvoiceFields } from "@/components/features/admin/comptabilite/facturation/InvoiceFields"
-import { NewInvoiceTrigger } from "@/components/features/admin/comptabilite/facturation/NewInvoiceTrigger"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SingleSelectCombobox } from "@/components/features/admin/form/SingleSelectCombobox"
@@ -39,7 +39,7 @@ export function InvoiceFormDialog({
   open,
   onOpenChange,
   // Défaut posé ici : un élément rendu par un Server Component ne porte pas sûrement le déclencheur Radix.
-  trigger = <NewInvoiceTrigger />,
+  trigger = <CreateButton label="Nouvelle facture" />,
   ...form
 }: Props) {
   return (

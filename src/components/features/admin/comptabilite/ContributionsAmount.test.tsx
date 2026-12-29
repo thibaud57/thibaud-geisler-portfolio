@@ -24,10 +24,10 @@ describe("ContributionsAmount", () => {
 
     await user.tab()
 
-    const trigger = screen.getByRole("img", { name: /^1 509,00 €, 12,9\s%, réduit par l'ACRE$/ })
+    const trigger = screen.getByRole("img", { name: /^1 509,00 €, 12,9\s%, ACRE$/ })
     expect(trigger).toHaveFocus()
     expect(trigger).toHaveTextContent("1 509,00 €")
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("réduit par l'ACRE")
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("12,9 %, ACRE")
   })
 
   it("links a missing rate to the publisher company", () => {

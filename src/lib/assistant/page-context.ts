@@ -1,16 +1,20 @@
 import {
   ADMIN_BILLING_PATH,
+  ADMIN_BUDGET_PATH,
   ADMIN_COMPANIES_PATH,
   ADMIN_CONTACTS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
   ADMIN_DECLARATIONS_VAT_PATH,
   ADMIN_INTERVIEWS_PATH,
   ADMIN_LEADS_PATH,
+  ADMIN_LOANS_PATH,
   ADMIN_MISSIONS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
+  ADMIN_PLACEMENTS_PATH,
   ADMIN_PROSPECTING_ACTIONS_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
+  ADMIN_TREASURY_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
 } from "@/lib/admin/routes"
 import { adminPageTitleOf } from "@/lib/admin/page-title"
@@ -30,6 +34,10 @@ const ENTITY_PATHS = [
   { path: ADMIN_PURCHASES_PATH, entity: "purchase" },
   { path: ADMIN_DECLARATIONS_URSSAF_PATH, entity: "urssaf-declaration" },
   { path: ADMIN_DECLARATIONS_VAT_PATH, entity: "vat-declaration" },
+  { path: ADMIN_BUDGET_PATH, entity: "expense" },
+  { path: ADMIN_LOANS_PATH, entity: "loan" },
+  { path: ADMIN_PLACEMENTS_PATH, entity: "placement" },
+  { path: ADMIN_TREASURY_PATH, entity: "bank-account" },
 ] as const
 
 // Le préfixe le plus long l'emporte : le sourcing est sous /admin/leads mais décrit des candidats.

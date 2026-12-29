@@ -1,10 +1,10 @@
-import { tz } from "@date-fns/tz"
 import { addDays } from "date-fns"
 import { CircleAlert, CircleCheck, CircleDashed, Clock } from "lucide-react"
 
 import type { InvoiceUnit } from "@/generated/prisma/client"
 import { formatDayCount, formatDays, toMonthValue } from "@/lib/crm/opportunities"
 import { assertNever } from "@/lib/assert-never"
+import { UTC } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { monthBounds } from "@/lib/missions/phases"
 import { sum } from "@/lib/sum"
@@ -80,7 +80,7 @@ export const INVOICE_FIELD_LABELS = {
 const INVOICE_PAYMENT_TERM_DAYS = 30
 
 export function invoiceDueOn(issuedOn: Date): Date {
-  return new Date(addDays(issuedOn, INVOICE_PAYMENT_TERM_DAYS, { in: tz("UTC") }).getTime())
+  return new Date(addDays(issuedOn, INVOICE_PAYMENT_TERM_DAYS, { in: UTC }).getTime())
 }
 
 export function invoiceStatus(
