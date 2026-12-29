@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.23.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.22.0...v2.23.0) (2026-12-29)
+
+
+### Features
+
+* **finances:** budget, dettes, placements, trésorerie et prévisionnel, fichiers privés chiffrés ([#429](https://github.com/thibaud57/thibaud-geisler-portfolio/issues/429)) ([8bc570d](https://github.com/thibaud57/thibaud-geisler-portfolio/commit/8bc570d91b715530214e4f121154ad065db69aa8))
+
 ## [2.22.0](https://github.com/thibaud57/thibaud-geisler-portfolio/compare/v2.21.0...v2.22.0) (2026-12-26)
 
 
