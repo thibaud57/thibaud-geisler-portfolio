@@ -2,7 +2,10 @@
 // taux du 1er janvier suivant ; le dernier mois ajustable sans ajustement en place est ajusté puis rendu à la projection, et
 // une autre année se lit sans ajustement ni scénario. Les montants attendus se calculent depuis les valeurs saisies.
 
-import { checkedSignOut, cleanupStage, consoleStep, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql } from "./_common.mjs"
+import {
+  checkedSignOut, cleanupStage, consoleStep, count, flat, french, isoDay, one, openAdmin, parisDay, play, runPrefix,
+  sql,
+} from "./_common.mjs"
 
 const prefix = runPrefix()
 const scenario = `${prefix} scénario`
@@ -10,8 +13,7 @@ const ofScenario = `from finances."ForecastScenario" where name like '${prefix}%
 // La note saisie au passage : un ajustement du même mois posé par ailleurs n'est pas à lui
 const ofPassAdjustment = `from finances."ForecastAdjustment" where notes = '${prefix}'`
 
-// Jour de Paris, celui que l'app lit
-const [, month, year] = frDate(new Date()).split("/").map(Number)
+const { month, year } = parisDay()
 const thisMonth = month - 1
 const nextYear = year + 1
 const MONTHS = Array.from({ length: 12 }, (_, index) => new Date(year, index, 1).toLocaleDateString("fr-FR", { month: "long" }))
@@ -23,7 +25,6 @@ const adjustedCents = adjusted.days * adjusted.dailyRate * 100
 const created = { daysPerWeek: 4, dailyRate: 550, workingDays: 210, leaveDays: 30 }
 const modified = { ...created, daysPerWeek: 2.5, dailyRate: 700 }
 
-const french = (value, options) => flat(new Intl.NumberFormat("fr-FR", options).format(value))
 const wholeEuros = (cents) => french(cents / 100, { style: "currency", currency: "EUR", maximumFractionDigits: 0 })
 const percent = (share, digits) => french(share, { style: "percent", maximumFractionDigits: digits })
 
@@ -31,7 +32,6 @@ const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
 const state = { target: null, month: "", before: "" }
 
-const count = (of) => Number(one(`select count(*) ${of}`))
 const toast = (text) => screens.toasts().filter({ hasText: text }).first().waitFor()
 const form = (title) => page.getByRole("dialog", { name: title, exact: true })
 const title = (shown) => page.getByRole("heading", { level: 1, name: `Prévisionnel ${shown}`, exact: true })
@@ -50,7 +50,9 @@ async function openForecast() {
 
 // L'écran se relit après l'action : la valeur attendue peut suivre le toast
 async function shows(locator, text) {
-  await locator.filter({ hasText: text }).first().waitFor({ timeout: 15_000 }).catch(() => {})
+  await locator.filter({ hasText: text }).first().waitFor({ timeout: 15_000 }).catch((error) => {
+    if (error.name !== "TimeoutError") throw error
+  })
 }
 
 async function cellText(index, header) {
@@ -108,7 +110,7 @@ async function checkScenario(report, values, label) {
   )
 }
 
-// La relecture peut suivre le toast : rend le dernier texte lu de la ligne
+// Rend le dernier texte lu de la ligne
 async function rowBecomes(index, wanted) {
   const deadline = Date.now() + 15_000
   let now = await rowText(index)

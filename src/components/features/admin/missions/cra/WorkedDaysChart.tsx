@@ -2,8 +2,9 @@
 
 import { useMemo } from "react"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { AreaTrendChart, type AreaSeries } from "@/components/features/admin/display/AreaTrendChart"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatMonthYear, TIME_ZONE } from "@/lib/date-time"
 import type { ClientMissionReport } from "@/server/queries/missions"
@@ -36,10 +37,7 @@ export function WorkedDaysChart({ reports }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Jours travaillés</CardTitle>
-        <CardDescription>Par mois, d&apos;après les CRA.</CardDescription>
-      </CardHeader>
+      <CardHeading title="Jours travaillés" description="Par mois, d'après les CRA." />
       <CardContent>
         <AreaTrendChart
           series={SERIES}

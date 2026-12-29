@@ -1,6 +1,10 @@
 import { z } from "zod"
 
-import { MAX_DAYS_PER_WEEK, MIN_DAYS_PER_WEEK } from "@/lib/finances/scenarios"
+import {
+  leaveExceedsWorkingDays,
+  MAX_DAYS_PER_WEEK,
+  MIN_DAYS_PER_WEEK,
+} from "@/lib/finances/scenarios"
 import {
   dailyRateField,
   monthDaysField,
@@ -48,8 +52,8 @@ export const forecastScenarioSchema = z
     leaveDays: yearDaysField(0, `Les jours de congés vont de 0 à ${DAYS_IN_YEAR}`),
     notes: notesField,
   })
-  .superRefine(({ workingDays, leaveDays }, ctx) => {
-    if (leaveDays > workingDays) {
+  .superRefine((scenario, ctx) => {
+    if (leaveExceedsWorkingDays(scenario)) {
       ctx.addIssue({
         path: ["leaveDays"],
         code: "custom",

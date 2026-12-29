@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { adminPlacement, placementLine, statement } from "@/testing/finances"
+import { adminPlacement, placementLine, statement, TODAY } from "@/testing/finances"
 
 import {
   formatGainRate,
@@ -15,8 +15,6 @@ import {
   targetShareIssue,
   yearFigures,
 } from "./placements"
-
-const TODAY = isoDayToDate("2027-03-15")
 
 const suggestedBetween = (previous: string, on: string) =>
   suggestedPaidInCents(placementLine(), isoDayToDate(previous), isoDayToDate(on))
@@ -123,14 +121,23 @@ describe("proposedPaidIn", () => {
 describe("statementGain", () => {
   const previous = statement("2026-12-31", 1850000, 360000)
 
-  it("separates the gain from what was paid in", () => {
-    const gain = statementGain(statement("2027-03-10", 1980000, 60000), previous)
-
-    expect(gain).toEqual({
-      kind: "known",
+  it.each([
+    {
+      title: "separates the gain from what was paid in",
+      read: statement("2027-03-10", 1980000, 60000),
       cents: 70000,
-      rate: expect.closeTo(0.0366, 4) as unknown,
-    })
+      rate: 0.0366,
+    },
+    {
+      title: "accepts a withdrawal",
+      read: statement("2027-03-10", 1800000, -100000),
+      cents: 50000,
+      rate: 0.0286,
+    },
+  ])("$title", ({ read, cents, rate }) => {
+    const gain = statementGain(read, previous)
+
+    expect(gain).toEqual({ kind: "known", cents, rate: expect.closeTo(rate, 4) as unknown })
   })
 
   it("moves the gain when the paid-in amount is corrected", () => {
@@ -144,16 +151,6 @@ describe("statementGain", () => {
       { kind: "known", cents: 70000, rate: expect.closeTo(0.0393, 4) as unknown },
       { kind: "known", cents: 160000, rate: expect.closeTo(0.0947, 4) as unknown },
     ])
-  })
-
-  it("accepts a withdrawal", () => {
-    const gain = statementGain(statement("2027-03-10", 1800000, -100000), previous)
-
-    expect(gain).toEqual({
-      kind: "known",
-      cents: 50000,
-      rate: expect.closeTo(0.0286, 4) as unknown,
-    })
   })
 
   it.each([
@@ -183,58 +180,59 @@ describe("statementGain", () => {
 describe("yearFigures", () => {
   const start = statement("2026-12-31", 1850000, 360000)
 
-  it("adds up the paid-in amounts up to the last value of the year", () => {
-    const placement = placementLine({
-      statements: [
-        statement("2027-03-10", 1980000, 60000),
-        statement("2027-01-31", 1900000, 30000),
-        start,
-      ],
-    })
+  it.each([
+    {
+      title: "adds up the paid-in amounts up to the last value of the year",
+      placement: placementLine({
+        statements: [
+          statement("2027-03-10", 1980000, 60000),
+          statement("2027-01-31", 1900000, 30000),
+          start,
+        ],
+      }),
+      year: 2027,
+      expected: {
+        kind: "known",
+        paidInCents: 90000,
+        gainCents: 40000,
+        rate: expect.closeTo(0.0206, 4) as unknown,
+      },
+    },
+    {
+      title: "has no rate when nothing was invested",
+      placement: placementLine({
+        statements: [statement("2027-03-10", 0, 0), statement("2026-12-31", 0)],
+      }),
+      year: 2027,
+      expected: { kind: "known", paidInCents: 0, gainCents: 0, rate: null },
+    },
+    {
+      title: "reads a past year from its own statements, whatever came after",
+      placement: placementLine({
+        statements: [
+          statement("2027-03-10", 1980000, 60000),
+          start,
+          statement("2025-12-31", 1420000),
+        ],
+      }),
+      year: 2026,
+      expected: {
+        kind: "known",
+        paidInCents: 360000,
+        gainCents: 70000,
+        rate: expect.closeTo(0.0393, 4) as unknown,
+      },
+    },
+    {
+      title: "is empty without a statement in the year",
+      placement: placementLine(),
+      year: 2027,
+      expected: { kind: "empty" },
+    },
+  ])("$title", ({ placement, year, expected }) => {
+    const figures = yearFigures(placement, year)
 
-    const figures = yearFigures(placement, 2027)
-
-    expect(figures).toEqual({
-      kind: "known",
-      paidInCents: 90000,
-      gainCents: 40000,
-      rate: expect.closeTo(0.0206, 4) as unknown,
-    })
-  })
-
-  it("has no rate when nothing was invested", () => {
-    const placement = placementLine({
-      statements: [statement("2027-03-10", 0, 0), statement("2026-12-31", 0)],
-    })
-
-    const figures = yearFigures(placement, 2027)
-
-    expect(figures).toEqual({ kind: "known", paidInCents: 0, gainCents: 0, rate: null })
-  })
-
-  it("reads a past year from its own statements, whatever came after", () => {
-    const placement = placementLine({
-      statements: [
-        statement("2027-03-10", 1980000, 60000),
-        start,
-        statement("2025-12-31", 1420000),
-      ],
-    })
-
-    const figures = yearFigures(placement, 2026)
-
-    expect(figures).toEqual({
-      kind: "known",
-      paidInCents: 360000,
-      gainCents: 70000,
-      rate: expect.closeTo(0.0393, 4) as unknown,
-    })
-  })
-
-  it("is empty without a statement in the year", () => {
-    const figures = yearFigures(placementLine(), 2027)
-
-    expect(figures).toEqual({ kind: "empty" })
+    expect(figures).toEqual(expected)
   })
 
   it.each([

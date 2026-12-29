@@ -13,6 +13,7 @@ import {
   DATE_COLUMN,
   hideableColumn,
   sortedLast,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatEuroCents, formatExactEuros } from "@/lib/currency"
@@ -24,8 +25,6 @@ import {
   PLACEMENT_FIELD_LABELS,
   STATEMENT_FIELD_LABELS as LABELS,
 } from "@/lib/finances/placements"
-
-type CellSpec = Pick<Column<StatementRow>, "cell" | "sortValue" | "align" | "className">
 
 function reportCell(row: StatementRow) {
   const { file } = row.statement
@@ -43,7 +42,7 @@ export function statementColumns(): Column<StatementRow>[] {
   const column = (
     key: Exclude<StatementColumnKey, "placement" | "actions">,
     header: string,
-    spec: CellSpec,
+    spec: CellSpec<StatementRow>,
   ): Column<StatementRow> => ({
     key,
     header,

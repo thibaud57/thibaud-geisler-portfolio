@@ -4,7 +4,8 @@
 // du bucket R2 de dev) et l'établissement se suppriment.
 
 import {
-  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, factTexts, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql,
+  BASE, blankPdf, checkedCompanyRefusal, checkedSignOut, cleanupStage, consoleStep, count, factTexts, flat, frDate,
+  french, isoDay, one, openAdmin, parisDay, play, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -15,15 +16,13 @@ const ofPlacement = `from finances."Placement" where name like '${prefix}%'`
 const ofStatements = `from finances."PlacementStatement" where "placementId" in (select id ${ofPlacement})`
 const ofCompany = `from freelance."Company" where slug like '${prefix}%'`
 
-// Jour de Paris, celui que l'app lit : toutes les dates des relevés se comptent depuis lui
-const [day, month, year] = frDate(new Date()).split("/").map(Number)
+const { day, month, year } = parisDay()
 const today = new Date(year, month - 1, day)
 // Cent jours en arrière au moins et toujours dans une année passée : le gain de l'année a ainsi un point de départ
 const firstOn = new Date(Math.min(new Date(year, month - 1, day - 100), new Date(year - 1, 11, 31)))
 const monthlyCents = 30_000
 const paymentDay = 15
 const monthsSince = (year - firstOn.getFullYear()) * 12 + today.getMonth() - firstOn.getMonth()
-// Les 15 tombés après le premier relevé et jusqu'au second, aujourd'hui compris
 const payments = Array.from({ length: monthsSince + 1 }, (_, index) => new Date(firstOn.getFullYear(), firstOn.getMonth() + index, paymentDay))
   .filter((date) => date > firstOn && date <= today).length
 const proposedCents = payments * monthlyCents
@@ -35,7 +34,6 @@ const paidCents = proposedCents + 15_000
 const gainCents = 70_000
 const secondCents = firstCents + paidCents + gainCents
 
-const french = (value, options) => flat(new Intl.NumberFormat("fr-FR", options).format(value))
 const euros = (cents, options) => french(cents / 100, { style: "currency", currency: "EUR", ...options })
 const wholeEuros = (cents) => euros(cents, { maximumFractionDigits: 0 })
 const gainAmount = euros(gainCents, { maximumFractionDigits: 0, signDisplay: "exceptZero" })
@@ -47,7 +45,6 @@ const session = await openAdmin({ timeout: 60_000 })
 const { page, context, errors, screens } = session
 const state = { fileKey: "", budget: { monthlyCents: 0, vital: "" } }
 
-const count = (of) => Number(one(`select count(*) ${of}`))
 // L'établissement écarte la ligne de la carte de répartition, qui nomme aussi le placement
 const placementRow = () => screens.rows().filter({ hasText: placement }).filter({ hasText: institution.name })
 const rowText = async (row) => flat((await row.textContent()) ?? "")
@@ -75,7 +72,7 @@ async function budgetFacts() {
   return { monthlyCents: total, vital }
 }
 
-// Glisser-déposer d'un fichier sur la zone de dépôt, comme depuis le bureau
+// Glisser-déposer simulé, comme depuis le bureau
 async function dropPdf(scope, name) {
   const bytes = [...(await blankPdf())]
   const dataTransfer = await page.evaluateHandle(({ content, fileName }) => {
@@ -195,21 +192,14 @@ await play(
       report.check(raise === monthlyCents, "« Par mois » monte du versement", `${raise} centimes`)
       report.check(after.vital === state.budget.vital, "le minimum vital ne bouge pas", `${state.budget.vital} puis ${after.vital}`)
     }],
-    ["établissement retenu", async (report) => {
-      await screens.openList("/admin/entreprises")
-      await screens.search(prefix)
-      await screens.rows().filter({ hasText: institution.name }).getByRole("button", { name: /^Supprimer/ }).click()
-      const confirmation = page.getByRole("alertdialog")
-      await confirmation.getByRole("button", { name: "Supprimer", exact: true }).click()
-      await confirmation.getByText("Placements :").waitFor()
-      const refusal = flat(await confirmation.innerText())
-      report.check(
-        refusal.includes(`Placements : ${placement}.`) && count(ofCompany) === 1,
-        "la suppression de l'établissement est refusée et nomme le placement",
-        refusal.slice(0, 200),
-      )
-      await confirmation.getByRole("button", { name: "Annuler" }).click()
-    }],
+    ["établissement retenu", (report) => checkedCompanyRefusal(report, session, {
+      prefix,
+      company: institution.name,
+      cause: "Placements",
+      record: placement,
+      ofCompany,
+      label: "la suppression de l'établissement est refusée et nomme le placement",
+    })],
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/investissement", placement)
       const status = await statusOf(guardedPath())

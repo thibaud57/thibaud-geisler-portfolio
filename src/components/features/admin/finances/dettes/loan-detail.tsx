@@ -6,8 +6,7 @@ import { LoanBalancesBlock } from "@/components/features/admin/finances/dettes/L
 import { LoanDocumentsBlock } from "@/components/features/admin/finances/dettes/LoanDocumentsBlock"
 import { LoanPhasesBlock } from "@/components/features/admin/finances/dettes/LoanPhasesBlock"
 import { formatEuroCents, formatExactEuros, formatWholeEuros } from "@/lib/currency"
-import { formatDateOnly, formatShortMonthYear } from "@/lib/date-time"
-import { assertNever } from "@/lib/assert-never"
+import { formatDateOnly } from "@/lib/date-time"
 import { loanEnd, type LoanEnd } from "@/lib/finances/loan-projection"
 import {
   currentPhase,
@@ -38,19 +37,9 @@ interface Handlers {
   onDeposit: () => void
 }
 
-// Soldé, la fin est le jour du relevé à zéro ; à venir, seul son mois se promet.
-function endText(end: LoanEnd): string {
-  switch (end.kind) {
-    case "repaid":
-      return formatDateOnly(end.on)
-    case "computed":
-      return formatShortMonthYear(end.on)
-    case "unknown":
-      return LOAN_UNKNOWN_END_LABEL
-    default:
-      return assertNever(end)
-  }
-}
+// Le jour du relevé à zéro, ou celui de la dernière échéance calculée.
+const endText = (end: LoanEnd): string =>
+  end.kind === "unknown" ? LOAN_UNKNOWN_END_LABEL : formatDateOnly(end.on)
 
 function monthlyText(loan: AdminLoan, today: Date): string | null {
   const paymentCents = shownPaymentCents(loan, today)

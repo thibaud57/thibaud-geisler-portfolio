@@ -10,7 +10,8 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
-  truncatedCell,
+  notesColumn,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { formatBalanceCents } from "@/lib/currency"
@@ -23,13 +24,11 @@ import {
   type TreasuryRow,
 } from "@/lib/finances/treasury-views"
 
-type CellSpec = Pick<Column<TreasuryRow>, "cell" | "sortValue" | "align" | "className">
-
 export function bankAccountColumns(): Column<TreasuryRow>[] {
   const column = (
     key: Exclude<BankAccountColumnKey, "account" | "actions">,
     header: string,
-    spec: CellSpec,
+    spec: CellSpec<TreasuryRow>,
   ): Column<TreasuryRow> => ({
     key,
     header,
@@ -68,10 +67,11 @@ export function bankAccountColumns(): Column<TreasuryRow>[] {
       sortValue: (row) => row.balanceOn.getTime(),
       cell: (row) => formatDateOnly(row.balanceOn),
     }),
-    column("notes", LABELS.notes, {
-      className: "text-muted-foreground",
+    column(
+      "notes",
+      LABELS.notes,
       // Les notes d'un placement se lisent sur sa fiche.
-      cell: (row) => (isBankAccount(row) ? truncatedCell(row.notes) : null),
-    }),
+      notesColumn((row) => (isBankAccount(row) ? row.notes : null)),
+    ),
   ]
 }

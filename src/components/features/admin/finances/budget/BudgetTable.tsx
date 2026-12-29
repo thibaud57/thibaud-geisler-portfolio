@@ -17,7 +17,7 @@ import { labelledSections } from "@/components/features/admin/table/labelled-sec
 import { OpenRowLink } from "@/components/features/admin/table/OpenRowLink"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
 import type { Facet } from "@/lib/admin/facets"
-import { loanDetailHref, placementDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
+import { loanDetailHref, purchaseDetailHref } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
 import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
 import {
@@ -39,6 +39,7 @@ import {
   EXPENSE_USAGE_LABELS,
   EXPENSE_USAGES,
 } from "@/lib/finances/expenses"
+import { placementLink } from "@/lib/finances/record-links"
 import type { CompanyOption } from "@/server/queries/companies"
 import type { AdminExpense } from "@/server/queries/finances"
 
@@ -56,16 +57,12 @@ const EMPTY_DESCRIPTIONS: Record<BudgetView, string> = {
   versements: "Aucun versement programmé. Enregistrez-en un dans Investissement.",
 }
 
-// Une ligne en lecture seule se modifie dans l'écran qui la porte.
 function rowLink(row: Exclude<BudgetRow, ExpenseRow>): { label: string; href: Route } {
   switch (row.kind) {
     case "loan":
       return { label: `Ouvrir ${row.loan.name} dans Dettes`, href: loanDetailHref(row.id) }
     case "payment":
-      return {
-        label: `Ouvrir ${row.placement.name} dans Investissement`,
-        href: placementDetailHref(row.id),
-      }
+      return placementLink(row.placement)
     case "purchase":
       return {
         label: `Ouvrir ${row.purchase.label} dans Achats`,
@@ -116,7 +113,7 @@ function buildFacets(
 }
 
 interface Props {
-  // Celles de la vue, triées par le serveur.
+  // Triées par le serveur.
   rows: readonly BudgetRow[]
   companies: readonly CompanyOption[]
   view: BudgetView

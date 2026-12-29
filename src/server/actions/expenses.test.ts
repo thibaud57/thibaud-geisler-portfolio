@@ -58,4 +58,12 @@ describe("expense actions", () => {
       errors: { companyId: ["Cette entreprise n'existe plus, rechargez la page"] },
     })
   })
+
+  it("answers record_stale when the expense changed since the form opened", async () => {
+    vi.mocked(updateExpense).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateExpenseAction(initialExpenseFormState, expenseForm())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+  })
 })

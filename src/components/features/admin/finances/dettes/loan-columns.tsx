@@ -10,7 +10,9 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
-  truncatedCell,
+  notesColumn,
+  sortedLast,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
@@ -35,13 +37,11 @@ import {
 } from "@/lib/finances/loans"
 import type { AdminLoan } from "@/server/queries/finances"
 
-type CellSpec = Pick<Column<AdminLoan>, "cell" | "sortValue" | "align" | "className">
-
 export function loanColumns(today: Date): Column<AdminLoan>[] {
   const column = (
     key: Exclude<LoanColumnKey, "loan" | "actions">,
     header: string,
-    spec: CellSpec,
+    spec: CellSpec<AdminLoan>,
   ): Column<AdminLoan> => ({
     key,
     header,
@@ -53,7 +53,7 @@ export function loanColumns(today: Date): Column<AdminLoan>[] {
   // Sans fin calculable, après toute date.
   const endTime = (loan: AdminLoan) => {
     const end = loanEnd(loan)
-    return end.kind === "unknown" ? Number.POSITIVE_INFINITY : end.on.getTime()
+    return sortedLast(end.kind === "unknown" ? null : end.on.getTime())
   }
 
   return [
@@ -91,7 +91,7 @@ export function loanColumns(today: Date): Column<AdminLoan>[] {
     }),
     column("payment", LABELS.payment, {
       ...AMOUNT_COLUMN,
-      sortValue: (loan) => shownPaymentCents(loan, today) ?? 0,
+      sortValue: (loan) => sortedLast(shownPaymentCents(loan, today)),
       cell: (loan) => formatEuroCents(shownPaymentCents(loan, today)),
     }),
     column("rate", LABELS.rateColumn, {
@@ -120,9 +120,10 @@ export function loanColumns(today: Date): Column<AdminLoan>[] {
         return end.kind === "unknown" ? LOAN_UNKNOWN_END_LABEL : formatShortMonthYear(end.on)
       },
     }),
-    column("notes", LABELS.notes, {
-      className: "text-muted-foreground",
-      cell: (loan) => truncatedCell(loan.notes),
-    }),
+    column(
+      "notes",
+      LABELS.notes,
+      notesColumn((loan) => loan.notes),
+    ),
   ]
 }

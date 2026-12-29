@@ -2,7 +2,7 @@ import { assertNever } from "@/lib/assert-never"
 import type { RateWithCeiling } from "@/lib/comptabilite/accounting-rates"
 import { computedDeductions, HOURS_PER_DAY } from "@/lib/comptabilite/invoice-amounts"
 import { invoiceCompanies } from "@/lib/comptabilite/invoice-views"
-import { addUtcMonths, DAY_MS, isWeekday } from "@/lib/date-time"
+import { addUtcMonths, DAY_MS, earliest, isWeekday, latest } from "@/lib/date-time"
 import type { InvoiceId, OpportunityId } from "@/lib/ids"
 import { monthBounds } from "@/lib/missions/phases"
 import { sum } from "@/lib/sum"
@@ -94,8 +94,6 @@ export interface ForecastMonth {
 
 const monthKey = (day: Date): number => monthBounds(day).startDate.getTime()
 
-const latestDay = (a: Date, b: Date): Date => (a > b ? a : b)
-
 const inMonth = <T>(items: readonly T[], month: Date, dayOf: (item: T) => Date | null) =>
   items.filter((item) => {
     const day = dayOf(item)
@@ -115,8 +113,8 @@ export function projectedDays(phase: ForecastPhase, month: Date): number {
   if (total === 0) return 0
   const { startDate, endDate } = monthBounds(month)
   const covered = weekdaysBetween(
-    latestDay(phase.startDate, startDate),
-    phase.endDate < endDate ? phase.endDate : endDate,
+    latest(phase.startDate, startDate),
+    earliest(phase.endDate, endDate),
   )
   return roundToHalfDay((phase.soldDays * covered) / total)
 }
@@ -237,13 +235,13 @@ function awaitedAmounts(
   const { startDate: thisMonth } = monthBounds(today)
   // Un travail se paie le mois suivant.
   const afterWork = (month: Date, cents: number): AwaitedAmount => ({
-    on: latestDay(addUtcMonths(month, 1), thisMonth),
+    on: latest(addUtcMonths(month, 1), thisMonth),
     cents,
   })
   return [
     ...invoices
       .filter(({ paidOn }) => paidOn === null)
-      .map(({ dueOn, amounts }) => ({ on: latestDay(dueOn, today), cents: amounts.htCents })),
+      .map(({ dueOn, amounts }) => ({ on: latest(dueOn, today), cents: amounts.htCents })),
     ...reports.map(({ month, estimatedHtCents }) => afterWork(month, estimatedHtCents)),
     ...projected.map(({ month, cents }) => afterWork(month, cents)),
   ]

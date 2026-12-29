@@ -261,5 +261,8 @@ export function forecastInput(overrides: Partial<ForecastInput> = {}): ForecastI
 
 export const TODAY = isoDayToDate("2027-03-15")
 
+// L'instant du même jour que reçoivent les lectures et les écritures.
+export const NOW = new Date("2027-03-15T12:00:00Z")
+
 export const year2027 = (overrides: Partial<ForecastInput> = {}) =>
   forecastYear(forecastInput(overrides), 2027, TODAY)

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { LoanDirection, LoanKind, LoanPhaseNature } from "@/generated/prisma/browser"
+import { endsBeforeStart } from "@/lib/date-time"
 import { isPrivateLoan } from "@/lib/finances/loans"
 import {
   companyIdSchema,
@@ -81,7 +82,7 @@ export const loanPhaseSchema = z
     insuranceCents: amountOrZeroField,
   })
   .superRefine(({ nature, startsOn, endsOn, rateBp, paymentCents }, ctx) => {
-    if (endsOn && endsOn < startsOn) {
+    if (endsBeforeStart(startsOn, endsOn)) {
       ctx.addIssue({
         path: ["endsOn"],
         code: "custom",

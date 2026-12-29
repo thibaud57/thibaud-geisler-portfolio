@@ -11,30 +11,35 @@ describe("microCeilingCents", () => {
     rateWithCeiling({ validFrom: isoDayToDate("2026-07-01"), microCeilingCents: null }),
   ]
 
-  it("keeps the last ceiling entered by December 31, past a later rate without one", () => {
-    const ceiling = microCeilingCents(rates, 2027)
-
-    expect(ceiling).toBe(8_360_000)
-  })
-
-  it("counts a ceiling dated December 31 for its year", () => {
-    const later = rateWithCeiling({
-      validFrom: isoDayToDate("2027-12-31"),
-      microCeilingCents: 9_000_000,
-    })
-
-    const ceiling = microCeilingCents([later, ...rates], 2027)
-
-    expect(ceiling).toBe(9_000_000)
+  const lastDayOfYear = rateWithCeiling({
+    validFrom: isoDayToDate("2027-12-31"),
+    microCeilingCents: 9_000_000,
   })
 
   it.each([
-    ["a year before the first ceiling", rates, 2025],
-    ["no rate at all", [], 2027],
-  ])("has no ceiling for %s", (_case, entered, year) => {
+    {
+      title: "keeps the last ceiling entered by December 31, past a later rate without one",
+      entered: rates,
+      year: 2027,
+      expected: 8_360_000,
+    },
+    {
+      title: "counts a ceiling dated December 31 for its year",
+      entered: [lastDayOfYear, ...rates],
+      year: 2027,
+      expected: 9_000_000,
+    },
+    {
+      title: "has no ceiling for a year before the first ceiling",
+      entered: rates,
+      year: 2025,
+      expected: null,
+    },
+    { title: "has no ceiling for no rate at all", entered: [], year: 2027, expected: null },
+  ])("$title", ({ entered, year, expected }) => {
     const ceiling = microCeilingCents(entered, year)
 
-    expect(ceiling).toBeNull()
+    expect(ceiling).toBe(expected)
   })
 })
 

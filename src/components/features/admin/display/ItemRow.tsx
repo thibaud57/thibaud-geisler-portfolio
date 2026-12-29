@@ -70,6 +70,10 @@ export function ItemTextField({ multiline = false, ...props }: ItemTextFieldProp
   )
 }
 
+export function ItemList({ children }: { children: ReactNode }) {
+  return <ul className="flex flex-col gap-1">{children}</ul>
+}
+
 interface ItemLineProps {
   // État ou glyphe de l'élément.
   leading?: ReactNode
@@ -82,7 +86,7 @@ interface ItemLineProps {
   actions?: ReactNode
 }
 
-// La ligne d'un élément (epic, tâche, point ouvert, note, relevé), dans une liste `ul`.
+// La ligne d'un élément (epic, tâche, point ouvert, note, relevé), dans une `ItemList`.
 export function ItemLine({ leading, children, extra, end, actions }: ItemLineProps) {
   return (
     <li className="group/row -mx-2 flex flex-wrap items-start gap-x-2 gap-y-1 rounded-sm px-2 py-1.5 text-sm hover:bg-accent">

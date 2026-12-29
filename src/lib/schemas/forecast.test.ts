@@ -31,20 +31,17 @@ describe("forecastAdjustmentSchema", () => {
     ])
   })
 
-  it("rejects a quarter day", () => {
-    const result = forecastAdjustmentSchema.safeParse({ ...adjustment, days: "16.25" })
-
-    expect(refusedPaths(result)).toEqual([["days"]])
-  })
-
   it("accepts a month of 31 days", () => {
     const result = forecastAdjustmentSchema.parse({ ...adjustment, days: "31" })
 
     expect(result.days).toBe(31)
   })
 
-  it("rejects more than 31 days", () => {
-    const result = forecastAdjustmentSchema.safeParse({ ...adjustment, days: "31.5" })
+  it.each([
+    { title: "rejects a quarter day", days: "16.25" },
+    { title: "rejects more than 31 days", days: "31.5" },
+  ])("$title", ({ days }) => {
+    const result = forecastAdjustmentSchema.safeParse({ ...adjustment, days })
 
     expect(refusedPaths(result)).toEqual([["days"]])
   })

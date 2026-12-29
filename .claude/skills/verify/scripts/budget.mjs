@@ -3,7 +3,8 @@
 // se modifie et se supprime avant elle. La base de dev porte d'autres dépenses : l'indicateur se compare, il ne se prédit pas.
 
 import {
-  checkedSignOut, cleanupStage, consoleStep, flat, frDate, one, openAdmin, play, runPrefix, sql,
+  checkedCompanyRefusal, checkedSignOut, cleanupStage, consoleStep, count, flat, frDate, openAdmin, parisDay, play,
+  runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -12,8 +13,8 @@ const expense = `${prefix} contrat`
 const ofExpense = `from finances."Expense" where name like '${prefix}%'`
 const ofCompany = `from freelance."Company" where slug like '${prefix}%'`
 
-// Jour de Paris, celui que l'app lit. Premier prélèvement le 15 du mois précédent, un jour que tout mois porte
-const [, month, year] = frDate(new Date()).split("/").map(Number)
+// Le 15 : un jour que tout mois porte
+const { month, year } = parisDay()
 const firstCharge = new Date(year, month - 2, 15)
 const nextCharge = new Date(year, month + 1, 15)
 
@@ -21,7 +22,6 @@ const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
 const state = { monthlyBefore: 0 }
 
-const count = (of) => Number(one(`select count(*) ${of}`))
 const expenseRow = () => screens.rows().filter({ hasText: expense })
 const rowText = async () => flat((await expenseRow().textContent()) ?? "")
 
@@ -72,21 +72,14 @@ await play(
       const entries = (await submenu.locator("a").allTextContents()).join(", ")
       report.check(entries === "Tout, Perso, Pro, Prêts, Versements", "le sous-menu de Budget liste ses vues", entries)
     }],
-    ["entreprise retenue", async (report) => {
-      await screens.openList("/admin/entreprises")
-      await screens.search(prefix)
-      await screens.rows().filter({ hasText: supplier.name }).getByRole("button", { name: /^Supprimer/ }).click()
-      const confirmation = page.getByRole("alertdialog")
-      await confirmation.getByRole("button", { name: "Supprimer", exact: true }).click()
-      await confirmation.getByText("Dépenses :").waitFor()
-      const refusal = flat(await confirmation.innerText())
-      report.check(
-        refusal.includes(`Dépenses : ${expense}.`) && count(ofCompany) === 1,
-        "la suppression de l'entreprise est refusée et nomme la dépense",
-        refusal.slice(0, 200),
-      )
-      await confirmation.getByRole("button", { name: "Annuler" }).click()
-    }],
+    ["entreprise retenue", (report) => checkedCompanyRefusal(report, session, {
+      prefix,
+      company: supplier.name,
+      cause: "Dépenses",
+      record: expense,
+      ofCompany,
+      label: "la suppression de l'entreprise est refusée et nomme la dépense",
+    })],
     ["modification", async (report) => {
       await openBudget()
       await expenseRow().getByRole("button", { name: `Modifier ${expense}` }).click()

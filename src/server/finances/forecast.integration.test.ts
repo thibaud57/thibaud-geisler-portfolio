@@ -4,6 +4,7 @@ import { isoDayToDate } from "@/lib/date-time"
 import { forecastScenarioIdSchema } from "@/lib/ids"
 import type { ForecastAdjustmentInput, ForecastScenarioInput } from "@/lib/schemas/forecast"
 import { TODAY } from "@/testing/finances"
+import { refused } from "@/testing/matchers"
 import {
   invoiceOfRank,
   prisma,
@@ -11,6 +12,7 @@ import {
   seedActivityReport,
   seedClientPhase,
   seedForecastScenario,
+  storedForecastScenario,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FORECAST_TEST_TABLES } from "@/testing/test-tables"
@@ -44,8 +46,6 @@ const storedAdjustments = () =>
   prisma.forecastAdjustment.findMany({
     select: { month: true, days: true, dailyRate: true, notes: true },
   })
-
-const storedScenario = (id: string) => prisma.forecastScenario.findUniqueOrThrow({ where: { id } })
 
 beforeEach(() => resetDatabase(FORECAST_TEST_TABLES))
 
@@ -84,7 +84,7 @@ describe("saveForecastAdjustment", () => {
 
     const result = await saveForecastAdjustment(isoDayToDate(day), adjustment(), TODAY)
 
-    expect(result).toEqual({ ok: false, error: { code: "month_not_adjustable" } })
+    expect(result).toEqual(refused("month_not_adjustable"))
     expect(await storedAdjustments()).toEqual([])
   })
 
@@ -105,9 +105,9 @@ describe("forecast scenarios", () => {
     const created = await createForecastScenario(input)
     const stored = await prisma.forecastScenario.findFirstOrThrow()
     const id = forecastScenarioIdSchema.parse(stored.id)
-    const version = await storedRecordVersion(storedScenario(id))
+    const version = await storedRecordVersion(storedForecastScenario(id))
     const updated = await updateForecastScenario(id, scenario({ leaveDays: 30 }), version)
-    const afterUpdate = await storedScenario(id)
+    const afterUpdate = await storedForecastScenario(id)
     const deleted = await deleteForecastScenario(id)
 
     expect(created).toEqual({ ok: true, value: { id } })
@@ -120,12 +120,12 @@ describe("forecast scenarios", () => {
 
   it("refuses a stale scenario", async () => {
     const id = await seedForecastScenario()
-    const version = await storedRecordVersion(storedScenario(id))
+    const version = await storedRecordVersion(storedForecastScenario(id))
     await updateForecastScenario(id, scenario())
 
     const result = await updateForecastScenario(id, scenario({ dailyRate: 700 }), version)
 
-    expect(result).toEqual({ ok: false, error: { code: "stale" } })
-    expect((await storedScenario(id)).dailyRate).toBe(650)
+    expect(result).toEqual(refused("stale"))
+    expect((await storedForecastScenario(id)).dailyRate).toBe(650)
   })
 })

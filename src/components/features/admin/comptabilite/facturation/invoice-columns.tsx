@@ -16,7 +16,7 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
-  truncatedCell,
+  notesColumn,
 } from "@/components/features/admin/table/table-cells"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import {
@@ -247,10 +247,10 @@ export function invoiceColumns({
       sortValue: sortBy((invoice) => invoice.paidOn?.getTime() ?? null),
       cell: issued((invoice) => formatDateOnly(invoice.paidOn)),
     }),
-    column("notes", {
-      className: "text-muted-foreground",
-      cell: issued((invoice) => truncatedCell(invoice.notes)),
-    }),
+    column(
+      "notes",
+      notesColumn((row) => (row.kind === "invoice" ? row.invoice.notes : null)),
+    ),
     column("file", { cell: issued(fileCell) }),
   ]
 }

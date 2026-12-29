@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest"
 import { isoDayToDate } from "@/lib/date-time"
 import { companyIdSchema } from "@/lib/ids"
 import type { BankAccountInput } from "@/lib/schemas/bank-account"
+import { refused } from "@/testing/matchers"
 import {
   prisma,
   resetDatabase,
   seedBankAccount,
   seedCompany,
+  storedBankAccount,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
@@ -27,8 +29,6 @@ async function accountInput(overrides: Partial<BankAccountInput> = {}): Promise<
   }
 }
 
-const storedAccount = (id: string) => prisma.bankAccount.findUniqueOrThrow({ where: { id } })
-
 beforeEach(() => resetDatabase(FINANCE_TEST_TABLES))
 
 describe("createBankAccount", () => {
@@ -47,20 +47,20 @@ describe("createBankAccount", () => {
 
     const result = await createBankAccount(input)
 
-    expect(result).toEqual({ ok: false, error: { code: "company_not_found" } })
+    expect(result).toEqual(refused("company_not_found"))
   })
 })
 
 describe("updateBankAccount", () => {
   it("replaces the balance and its date", async () => {
     const id = await seedBankAccount()
-    const version = await storedRecordVersion(storedAccount(id))
+    const version = await storedRecordVersion(storedBankAccount(id))
     const input = await accountInput({ balanceCents: 460000 })
 
     const result = await updateBankAccount(id, input, version)
 
     expect(result).toEqual({ ok: true, value: { id } })
-    expect(await storedAccount(id)).toMatchObject({
+    expect(await storedBankAccount(id)).toMatchObject({
       balanceCents: 460000,
       balanceOn: isoDayToDate("2027-03-15"),
     })
@@ -69,25 +69,25 @@ describe("updateBankAccount", () => {
 
   it("refuses a stale version", async () => {
     const id = await seedBankAccount()
-    const version = await storedRecordVersion(storedAccount(id))
+    const version = await storedRecordVersion(storedBankAccount(id))
     const input = await accountInput({ balanceCents: 460000 })
     await updateBankAccount(id, input)
 
     const result = await updateBankAccount(id, { ...input, balanceCents: 100000 }, version)
 
-    expect(result).toEqual({ ok: false, error: { code: "stale" } })
-    expect((await storedAccount(id)).balanceCents).toBe(460000)
+    expect(result).toEqual(refused("stale"))
+    expect((await storedBankAccount(id)).balanceCents).toBe(460000)
   })
 
   it("refuses a company that does not exist and leaves the account untouched", async () => {
     const id = await seedBankAccount()
-    const before = await storedAccount(id)
+    const before = await storedBankAccount(id)
     const input = await accountInput({ companyId: companyIdSchema.parse("missing") })
 
     const result = await updateBankAccount(id, input)
 
-    expect(result).toEqual({ ok: false, error: { code: "company_not_found" } })
-    expect(await storedAccount(id)).toEqual(before)
+    expect(result).toEqual(refused("company_not_found"))
+    expect(await storedBankAccount(id)).toEqual(before)
   })
 })
 

@@ -6,13 +6,9 @@ import {
   optionalSignedEuroCentsField,
   POSTGRES_INT_MAX,
 } from "@/lib/schemas/fields"
-import {
-  percentField,
-  requiredEurosField,
-  zeroOrMoreEurosField,
-} from "@/server/mcp/comptabilite/fields"
 import { notes } from "@/server/mcp/crm/fields"
 import { dateColumnDay } from "@/server/mcp/day-fields"
+import { percentField, requiredEurosField, zeroOrMoreEurosField } from "@/server/mcp/money-fields"
 
 // Un agent écrit les unités d'un humain, converties en centimes et en points de base avant le domaine.
 

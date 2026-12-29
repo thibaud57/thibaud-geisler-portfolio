@@ -135,16 +135,17 @@ describe("companyLinksRefusal", () => {
     expect(refusal).toContain("missions_delete")
     expect(refusal).toContain("1 contract document (BON_DE_COMMANDE BC-0001 (d1))")
     expect(refusal).toContain("from the admin")
-    expect(refusal).toContain("2 budget expenses")
-    expect(refusal).toContain("the owner detaches them in the admin")
     expect(refusal).toContain(
-      "2 loans: no tool changes a loan, so the owner changes the lender of the loans or deletes them in the admin",
+      "2 budget expenses: set companyId to null with finances_update (entity expense), or the owner detaches them in the admin",
     )
     expect(refusal).toContain(
-      "2 placements: no tool changes a placement, so the owner changes the institution of the placements or deletes them in the admin",
+      "2 loans: give each another companyId with finances_update (entity loan), or the owner changes the lender of the loans or deletes them in the admin",
     )
     expect(refusal).toContain(
-      "2 bank accounts: no tool changes a bank account, so the owner changes the bank of the accounts or deletes them in the admin",
+      "2 placements: give each another companyId with finances_update (entity placement), or the owner changes the institution of the placements or deletes them in the admin",
+    )
+    expect(refusal).toContain(
+      "2 bank accounts: give each another companyId with finances_update (entity bank-account), or the owner changes the bank of the accounts or deletes them in the admin",
     )
     expect(refusal).not.toMatch(/Hébergement web|Sauvegarde|Prêt|ETF Monde|Livret|Compte/)
     expect(refusal).toContain("Once every link is removed, call crm_delete again.")

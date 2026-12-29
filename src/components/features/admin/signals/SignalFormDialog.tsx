@@ -1,17 +1,17 @@
 "use client"
 
 import { useActionState, useId, useState } from "react"
-import { Plus } from "lucide-react"
 
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FieldInput } from "@/components/features/admin/form/FieldInput"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { SelectField } from "@/components/features/admin/form/SelectField"
 import { TextareaField } from "@/components/features/admin/form/TextareaField"
-import { Button } from "@/components/ui/button"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { COMPANY_GONE_TOAST } from "@/lib/admin/toasts"
 import { dateOnlyToLocal } from "@/lib/date-time"
 import {
   SIGNAL_FIELD_LABELS as LABELS,
@@ -39,10 +39,7 @@ export function SignalFormDialog({ owner, signal, open, onOpenChange }: Props) {
       onOpenChange={onOpenChange}
       trigger={
         open === undefined ? (
-          <Button type="button" variant="outline" size="sm">
-            <Plus aria-hidden data-icon="inline-start" />
-            Nouveau signal
-          </Button>
+          <CreateButton label="Nouveau signal" variant="outline" size="sm" />
         ) : undefined
       }
     >
@@ -79,7 +76,7 @@ function SignalForm({
     onSaved: onDone,
     messages: {
       lead_not_eligible: "Ce lead ne peut pas recevoir de signal",
-      company_not_found: "Cette entreprise n'existe plus",
+      company_not_found: COMPANY_GONE_TOAST,
     },
     gone: { code: "signal_not_found", toast: "Ce signal n'existe plus" },
   })

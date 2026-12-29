@@ -14,20 +14,20 @@ import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
 import { formatExactEuros } from "@/lib/currency"
 import { dateOnlyToLocal, localToDateOnly } from "@/lib/date-time"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
-import { PLACEMENT_REPORT_EXTENSIONS } from "@/lib/finances/placement-files"
 import {
   PLACEMENT_FIELD_LABELS,
   proposedPaidIn,
   STATEMENT_FIELD_LABELS as LABELS,
 } from "@/lib/finances/placements"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import { editableEuros, hundredths } from "@/lib/schemas/fields"
 import { countOf } from "@/lib/text"
 import { saveStatementAction } from "@/server/actions/placements"
 import { initialStatementFormState } from "@/server/actions/placements.types"
 import type { AdminPlacement } from "@/server/queries/finances"
 
-const ACCEPT = acceptAttribute(PLACEMENT_REPORT_EXTENSIONS)
-const HINT = acceptedFilesHint(PLACEMENT_REPORT_EXTENSIONS, MAX_FILE_BYTES)
+const ACCEPT = acceptAttribute(MISSION_DOCUMENT_EXTENSIONS)
+const HINT = acceptedFilesHint(MISSION_DOCUMENT_EXTENSIONS, MAX_FILE_BYTES)
 
 interface Props {
   placements: readonly AdminPlacement[]

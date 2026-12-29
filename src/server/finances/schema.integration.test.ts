@@ -19,31 +19,27 @@ import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
 beforeEach(() => resetDatabase(FINANCE_TEST_TABLES))
 
 describe("expense constraints", () => {
-  it("rejects an amount that is not positive", async () => {
-    const creation = seedExpense({ amountCents: 0 })
+  it.each([
+    {
+      title: "rejects an amount that is not positive",
+      data: { amountCents: 0 },
+      constraint: "Expense_amountCents_check",
+    },
+    {
+      title: "rejects an end before the first charge",
+      data: { endsOn: new Date("2026-08-31") },
+      constraint: "Expense_endsOn_check",
+    },
+  ])("$title", async ({ data, constraint }) => {
+    const creation = seedExpense(data)
 
-    await expect(creation).rejects.toMatchObject(checkViolation("Expense_amountCents_check"))
-  })
-
-  it("rejects an end before the first charge", async () => {
-    const creation = seedExpense({ endsOn: new Date("2026-08-31") })
-
-    await expect(creation).rejects.toMatchObject(checkViolation("Expense_endsOn_check"))
+    await expect(creation).rejects.toMatchObject(checkViolation(constraint))
   })
 
   it("accepts an end without a first charge", async () => {
     const creation = seedExpense({ firstChargeOn: null, endsOn: new Date("2026-08-31") })
 
     await expect(creation).resolves.toBeDefined()
-  })
-
-  it("keeps a company an expense points to", async () => {
-    const companyId = await seedCompanyId()
-    await seedExpense({ companyId })
-
-    const deletion = prisma.company.delete({ where: { id: companyId } })
-
-    await expect(deletion).rejects.toMatchObject({ code: "P2003" })
   })
 
   it("frees its purchases when an expense is deleted", async () => {
@@ -182,17 +178,6 @@ describe("loan constraints", () => {
     ])
     expect(remaining).toEqual([0, 0, 0])
   })
-
-  it("keeps a company a loan points to", async () => {
-    const companyId = await seedCompanyId()
-    await seedLoan({ loan: { companyId } })
-
-    const deletion = prisma.company.delete({ where: { id: companyId } })
-
-    await expect(deletion).rejects.toMatchObject(
-      constraintViolation("P2003", "Loan_companyId_fkey"),
-    )
-  })
 })
 
 describe("placement constraints", () => {
@@ -296,29 +281,37 @@ describe("placement constraints", () => {
 
     expect(await prisma.placementStatement.count()).toBe(0)
   })
-
-  it("keeps a company a placement points to", async () => {
-    const companyId = await seedCompanyId()
-    await seedPlacement({ placement: { companyId } })
-
-    const deletion = prisma.company.delete({ where: { id: companyId } })
-
-    await expect(deletion).rejects.toMatchObject(
-      constraintViolation("P2003", "Placement_companyId_fkey"),
-    )
-  })
 })
 
-describe("bank account constraints", () => {
-  it("keeps a company a bank account points to", async () => {
+describe("company links", () => {
+  it.each([
+    {
+      record: "an expense",
+      seed: (companyId: string) => seedExpense({ companyId }),
+      refusal: { code: "P2003" },
+    },
+    {
+      record: "a loan",
+      seed: (companyId: string) => seedLoan({ loan: { companyId } }),
+      refusal: constraintViolation("P2003", "Loan_companyId_fkey"),
+    },
+    {
+      record: "a placement",
+      seed: (companyId: string) => seedPlacement({ placement: { companyId } }),
+      refusal: constraintViolation("P2003", "Placement_companyId_fkey"),
+    },
+    {
+      record: "a bank account",
+      seed: (companyId: string) => seedBankAccount({ companyId }),
+      refusal: constraintViolation("P2003", "BankAccount_companyId_fkey"),
+    },
+  ])("keeps a company $record points to", async ({ seed, refusal }) => {
     const companyId = await seedCompanyId()
-    await seedBankAccount({ companyId })
+    await seed(companyId)
 
     const deletion = prisma.company.delete({ where: { id: companyId } })
 
-    await expect(deletion).rejects.toMatchObject(
-      constraintViolation("P2003", "BankAccount_companyId_fkey"),
-    )
+    await expect(deletion).rejects.toMatchObject(refusal)
   })
 })
 

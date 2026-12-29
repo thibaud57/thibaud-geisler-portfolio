@@ -1,7 +1,7 @@
 import "server-only"
 
 import { zonedToday } from "@/lib/date-time"
-import { budgetVitalCents } from "@/lib/finances/budget-views"
+import { vitalMinimumCents } from "@/lib/finances/vital-minimum"
 import {
   receivables,
   runwayMonths,
@@ -67,7 +67,7 @@ export async function findTreasuryForAdmin(now: Date): Promise<TreasuryData> {
   const owed = setAside(setAsideInput(sources, today), today)
   // Le solde total compte déjà l'épargne de sécurité.
   const availableCents = totals.balanceCents - owed.totalCents
-  const vitalCents = budgetVitalCents(budget.expenses, budget.loans, today)
+  const vitalCents = vitalMinimumCents(budget.expenses, budget.loans, today)
   const runway = runwayMonths(availableCents, vitalCents)
   const pending = receivables(sources.invoices, today)
   return {

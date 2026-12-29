@@ -55,7 +55,6 @@ describe("AccountingRatesCard", () => {
       .getAllByRole("row")
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[0])
-
     expect(latest).toHaveTextContent("01/01/2028Plafond 83 600 €")
     expect(oldest).toHaveTextContent(/^01\/01\/2027$/)
     expect(screen.queryByRole("columnheader", { name: "Plafond micro" })).not.toBeInTheDocument()

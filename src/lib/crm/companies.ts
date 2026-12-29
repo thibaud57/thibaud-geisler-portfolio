@@ -239,6 +239,14 @@ interface CompanyCauses {
   bankAccounts?: readonly { name: string }[]
 }
 
+// Les causes des finances, qui se nomment par leur seul nom.
+const NAMED_CAUSE_TITLES = {
+  expenses: "Dépenses",
+  loans: "Prêts",
+  placements: "Placements",
+  bankAccounts: "Comptes",
+} as const satisfies Partial<Record<keyof CompanyCauses, string>>
+
 // L'ordre des clés est celui de la phrase.
 const CAUSE_NOUNS = {
   projects: ["projet", "projets"],
@@ -253,9 +261,11 @@ const CAUSE_NOUNS = {
 } as const satisfies Record<keyof CompanyCauses, readonly [string, string]>
 
 // « 1 projet, 2 opportunités et 1 phase » : la virgule sépare, « et » ferme la liste.
-export function companyLinksLabel(counts: Partial<Record<keyof CompanyCauses, number>>): string {
+export function companyLinksLabel(
+  causes: Partial<Record<keyof CompanyCauses, readonly unknown[]>>,
+): string {
   const parts = keysOf(CAUSE_NOUNS).flatMap((cause) => {
-    const count = counts[cause] ?? 0
+    const count = causes[cause]?.length ?? 0
     const [singular, plural] = CAUSE_NOUNS[cause]
     return count === 0 ? [] : [`${count} ${count > 1 ? plural : singular}`]
   })
@@ -268,28 +278,9 @@ const IN_USE_ROLE_LABELS = {
 } as const
 
 // Refus d'une suppression : nomme les opportunités et les projets qui retiennent l'entreprise. Sans cause lisible (contrainte hors des liens nommés), une phrase générique.
-export function companyInUseReason({
-  opportunities,
-  projects,
-  contractDocuments = [],
-  phases = [],
-  invoices = [],
-  expenses = [],
-  loans = [],
-  placements = [],
-  bankAccounts = [],
-}: CompanyCauses): string {
-  const links = companyLinksLabel({
-    projects: projects.length,
-    opportunities: opportunities.length,
-    contractDocuments: contractDocuments.length,
-    phases: phases.length,
-    invoices: invoices.length,
-    expenses: expenses.length,
-    loans: loans.length,
-    placements: placements.length,
-    bankAccounts: bankAccounts.length,
-  })
+export function companyInUseReason(causes: CompanyCauses): string {
+  const { opportunities, projects, contractDocuments = [], phases = [], invoices = [] } = causes
+  const links = companyLinksLabel(causes)
   if (links === "") {
     return "Cette entreprise est rattachée à des projets ou des opportunités et ne peut pas être supprimée."
   }
@@ -310,12 +301,12 @@ export function companyInUseReason({
       : null,
     phases.length > 0 ? `Phases : ${phases.map(({ label }) => label).join(", ")}.` : null,
     invoices.length > 0 ? `Factures : ${invoices.map(({ number }) => number).join(", ")}.` : null,
-    expenses.length > 0 ? `Dépenses : ${expenses.map(({ name }) => name).join(", ")}.` : null,
-    loans.length > 0 ? `Prêts : ${loans.map(({ name }) => name).join(", ")}.` : null,
-    placements.length > 0 ? `Placements : ${placements.map(({ name }) => name).join(", ")}.` : null,
-    bankAccounts.length > 0
-      ? `Comptes : ${bankAccounts.map(({ name }) => name).join(", ")}.`
-      : null,
+    ...keysOf(NAMED_CAUSE_TITLES).map((cause) => {
+      const held = causes[cause] ?? []
+      return held.length > 0
+        ? `${NAMED_CAUSE_TITLES[cause]} : ${held.map(({ name }) => name).join(", ")}.`
+        : null
+    }),
   ].filter((part): part is string => part !== null)
 
   return [

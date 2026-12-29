@@ -1098,6 +1098,14 @@ export const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ 
 
 export const storedPurchase = (id: string) => prisma.purchase.findUniqueOrThrow({ where: { id } })
 
+export const storedExpense = (id: string) => prisma.expense.findUniqueOrThrow({ where: { id } })
+
+export const storedBankAccount = (id: string) =>
+  prisma.bankAccount.findUniqueOrThrow({ where: { id } })
+
+export const storedForecastScenario = (id: string) =>
+  prisma.forecastScenario.findUniqueOrThrow({ where: { id } })
+
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { adminLoan, balance, loanPhaseLine } from "@/testing/finances"
+import { adminLoan, balance, loanPhaseLine, TODAY } from "@/testing/finances"
 
 import {
   balanceChartPoints,
@@ -10,8 +10,6 @@ import {
   loanRows,
   repaidInYearCents,
 } from "./loan-views"
-
-const TODAY = isoDayToDate("2027-03-15")
 
 // Relevé d'avant le 31 décembre puis de l'année : 750,00 € remboursés en 2027.
 const car = adminLoan({

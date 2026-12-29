@@ -5,8 +5,8 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { BankAccountInput } from "@/lib/schemas/bank-account"
 import { writeItem } from "@/server/missions/workstream-writes"
-import { checkRowVersion, lockRow } from "@/server/record-version"
-import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
+import { lockVersionedRow } from "@/server/record-version"
+import { ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { refusingGoneCompany } from "./company-link"
 
@@ -29,14 +29,14 @@ export function updateBankAccount(
   return refusingGoneCompany(() =>
     prisma.$transaction(
       async (tx): Promise<DomainResult<{ id: BankAccountId }, BankAccountWriteError>> => {
-        await lockRow(tx, "BankAccount", id)
-        const stored = await tx.bankAccount.findUnique({
-          where: { id },
-          select: { updatedAt: true },
-        })
-        const version = checkRowVersion(stored, expectedVersion)
-        if (!version.ok) return version
-        if (!stored) return fail({ code: "not_found" })
+        const stored = await lockVersionedRow(
+          tx,
+          "BankAccount",
+          id,
+          () => tx.bankAccount.findUnique({ where: { id }, select: { updatedAt: true } }),
+          expectedVersion,
+        )
+        if (!stored.ok) return stored
 
         await tx.bankAccount.update({ where: { id }, data: input })
         return ok({ id })

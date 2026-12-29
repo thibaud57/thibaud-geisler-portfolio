@@ -55,14 +55,6 @@ describe("placementSchema", () => {
     expect(errors).toEqual({ targetShare: ["L'épargne et la retraite n'ont pas de cible."] })
   })
 
-  it("asks the target along with the other refused fields", () => {
-    const input = placementFields({ name: " ", targetShare: "" })
-
-    const errors = errorsOf(placementSchema, input)
-
-    expect(Object.keys(errors)).toEqual(["name", "targetShare"])
-  })
-
   it("asks a payment day with a monthly payment", () => {
     const input = placementFields({ paymentDay: "" })
 
@@ -71,12 +63,15 @@ describe("placementSchema", () => {
     expect(errors).toEqual({ paymentDay: ["Indiquez le jour du versement."] })
   })
 
-  it("asks the payment day along with the other refused fields", () => {
-    const input = placementFields({ name: " ", paymentDay: "" })
+  it.each([
+    { title: "asks the target along with the other refused fields", field: "targetShare" },
+    { title: "asks the payment day along with the other refused fields", field: "paymentDay" },
+  ])("$title", ({ field }) => {
+    const input = placementFields({ name: " ", [field]: "" })
 
     const errors = errorsOf(placementSchema, input)
 
-    expect(Object.keys(errors)).toEqual(["name", "paymentDay"])
+    expect(Object.keys(errors)).toEqual(["name", field])
   })
 
   it("accepts a payment day without a monthly payment", () => {

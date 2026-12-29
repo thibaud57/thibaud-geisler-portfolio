@@ -1,6 +1,6 @@
 "use client"
 
-import { useActionState, useId, useState, type ReactNode } from "react"
+import { useActionState, useId, useState } from "react"
 
 import {
   ExpenseFields,
@@ -12,6 +12,7 @@ import { RecordVersionField } from "@/components/features/admin/form/RecordVersi
 import type { ExpenseUsage } from "@/generated/prisma/client"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { COMPANY_GONE_TOAST } from "@/lib/admin/toasts"
 import { dateOnlyToLocal } from "@/lib/date-time"
 import { hundredths } from "@/lib/schemas/fields"
 import { createExpenseAction, updateExpenseAction } from "@/server/actions/expenses"
@@ -28,18 +29,15 @@ type Props = Target & {
   companies: readonly CompanyOption[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
-  trigger?: ReactNode
 }
 
-export function ExpenseFormDialog({
-  open,
-  onOpenChange,
-  // Défaut posé ici : un élément rendu par un Server Component ne porte pas sûrement le déclencheur Radix.
-  trigger = <CreateButton label="Nouvelle dépense" />,
-  ...form
-}: Props) {
+export function ExpenseFormDialog({ open, onOpenChange, ...form }: Props) {
   return (
-    <FormDialog open={open} onOpenChange={onOpenChange} trigger={trigger}>
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      trigger={<CreateButton label="Nouvelle dépense" />}
+    >
       {(onDone) => <ExpenseForm {...form} onDone={onDone} />}
     </FormDialog>
   )
@@ -83,7 +81,7 @@ function ExpenseForm({ companies, onDone, ...target }: FormProps) {
   useSaveFeedback(state, {
     saved: expense ? "Dépense mise à jour" : "Dépense créée",
     onSaved: onDone,
-    messages: { company_not_found: "Cette entreprise n'existe plus" },
+    messages: { company_not_found: COMPANY_GONE_TOAST },
     gone: { code: "expense_not_found", toast: "Cette dépense a été supprimée" },
   })
 

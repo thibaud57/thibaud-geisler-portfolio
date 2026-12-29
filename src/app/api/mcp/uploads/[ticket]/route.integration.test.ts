@@ -32,6 +32,7 @@ import { FIXED_ASSETS } from "@/lib/assets"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2, r2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
+import { isEncryptedPrivateFile } from "@/server/assets/private-files"
 import { portfolioUploads } from "@/server/mcp/portfolio/uploads"
 import {
   issueUploadTicket,
@@ -41,6 +42,7 @@ import {
 import type { UploadExtension, UploadTarget } from "@/server/mcp/upload/targets"
 import { fail } from "@/server/result"
 import { objectMatch } from "@/testing/matchers"
+import { fakeBucket } from "@/testing/r2"
 import {
   companyIdOf,
   prisma,
@@ -558,14 +560,11 @@ describe("/api/mcp/uploads/[ticket], other methods", () => {
 })
 
 describe("PUT /api/mcp/uploads/[ticket], file of a contract document", () => {
-  const adminSend = mockedAdminR2Send()
+  beforeEach(() => resetDatabase(["Company", "McpUploadTicket"]))
 
-  beforeEach(async () => {
-    await resetDatabase(["Company", "McpUploadTicket"])
-    vi.mocked(adminR2.send).mockResolvedValue({} as never)
-  })
-
-  it("stores the file of a contract document through its ticket and burns the ticket", async () => {
+  it("stores the file of a contract document encrypted through its ticket and burns the ticket", async () => {
+    const bucket = fakeBucket()
+    mockedAdminR2Send().mockImplementation(bucket.send)
     const documentId = await seedContractDocument(companyIdOf(await seedCompany()))
     const { token } = await issueUploadTicket({
       domain: "missions",
@@ -586,8 +585,9 @@ describe("PUT /api/mcp/uploads/[ticket], file of a contract document", () => {
     const stored = await prisma.contractDocument.findUniqueOrThrow({ where: { id: documentId } })
     expect(first.status).toBe(200)
     expect(first.json).toEqual({ key: stored.fileKey, path: null, cascade: [] })
-    expect(adminSend.mock.calls.map(([command]) => command.constructor.name)).toEqual([
-      "PutObjectCommand",
+    expect(bucket.writes).toEqual([stored.fileKey])
+    expect([...bucket.objects.values()].map(({ body }) => isEncryptedPrivateFile(body))).toEqual([
+      true,
     ])
     expect(second.status).toBe(404)
     expect(revalidatePath).toHaveBeenCalledWith("/admin", "layout")

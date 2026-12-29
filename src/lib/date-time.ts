@@ -79,6 +79,12 @@ export function formatShortDateAndTime(date: Date): string {
   return time === null ? SHORT_DATE.format(date) : `${SHORT_DATE.format(date)} · ${time}`
 }
 
+export const earliest = (a: Date, b: Date): Date => (a < b ? a : b)
+export const latest = (a: Date, b: Date): Date => (a > b ? a : b)
+
+export const endsBeforeStart = (startsOn: Date | null, endsOn: Date | null): boolean =>
+  startsOn !== null && endsOn !== null && endsOn < startsOn
+
 export const DAY_MS = 86_400_000
 
 // Du lundi au vendredi, fériés compris. `day` est à minuit UTC.

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
 import type { ForecastMonth } from "@/lib/finances/forecast"
+import { NOW } from "@/testing/finances"
 import {
   invoiceOfRank,
   prisma,
@@ -13,13 +14,12 @@ import {
   seedForecastScenario,
   seedInvoice,
   seedMissionPhase,
+  storedForecastScenario,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FORECAST_TEST_TABLES } from "@/testing/test-tables"
 
 import { findForecastForAdmin } from "./forecast"
-
-const NOW = new Date("2027-03-15T12:00:00Z")
 
 // La situation de départ du spec : janvier payé en février, février en attente.
 async function seedStartingSituation() {
@@ -225,9 +225,7 @@ describe("findForecastForAdmin", () => {
     await seedStartingSituation()
     const first = await seedForecastScenario()
     const second = await seedForecastScenario({ name: "Cinq jours par semaine", daysPerWeek: 5 })
-    const version = await storedRecordVersion(
-      prisma.forecastScenario.findUniqueOrThrow({ where: { id: first } }),
-    )
+    const version = await storedRecordVersion(storedForecastScenario(first))
 
     const { today, years, scenarios } = await findForecastForAdmin(new Date("2027-12-31T23:30:00Z"))
 

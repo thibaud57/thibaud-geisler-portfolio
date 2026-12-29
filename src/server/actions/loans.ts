@@ -4,7 +4,6 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { LOAN_DOCUMENT_EXTENSIONS } from "@/lib/finances/loan-files"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import {
@@ -14,6 +13,7 @@ import {
   type LoanId,
   type LoanPhaseId,
 } from "@/lib/ids"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import {
   loanBalanceRefSchema,
   loanBalanceSchema,
@@ -380,7 +380,7 @@ function mapDocumentError(error: LoanDocumentError): DomainFailure<LoanDocumentF
     case "file_type_mismatch":
       return documentFailure(
         undefined,
-        { file: [missionFileErrorText(error, LOAN_DOCUMENT_EXTENSIONS)] },
+        { file: [missionFileErrorText(error, MISSION_DOCUMENT_EXTENSIONS)] },
         null,
       )
     default:

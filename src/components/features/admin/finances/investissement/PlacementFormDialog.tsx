@@ -11,6 +11,7 @@ import { FormDialog, FormDialogForm } from "@/components/features/admin/form/For
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { COMPANY_GONE_TOAST } from "@/lib/admin/toasts"
 import { createPlacementAction, updatePlacementAction } from "@/server/actions/placements"
 import { initialPlacementFormState } from "@/server/actions/placements.types"
 import type { CompanyOption } from "@/server/queries/companies"
@@ -53,7 +54,7 @@ function PlacementForm({ placement, companies, onSaved, onDone }: FormProps) {
       onSaved?.()
       onDone()
     },
-    messages: { company_not_found: "Cette entreprise n'existe plus" },
+    messages: { company_not_found: COMPANY_GONE_TOAST },
     gone: { code: "placement_not_found", toast: "Ce placement a été supprimé" },
   })
 

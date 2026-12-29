@@ -19,6 +19,7 @@ import {
   EXPENSE_FIELD_LABELS as LABELS,
   EXPENSE_FREQUENCIES,
   EXPENSE_FREQUENCY_LABELS,
+  EXPENSE_USAGE_ICONS,
   EXPENSE_USAGE_LABELS,
   EXPENSE_USAGES,
   monthlyCostCents,
@@ -92,6 +93,7 @@ export function ExpenseFields({ idPrefix, expense, companies, value, onChange, e
         label={LABELS.usage}
         options={EXPENSE_USAGES}
         labels={EXPENSE_USAGE_LABELS}
+        icons={EXPENSE_USAGE_ICONS}
         value={value.usage}
         onValueChange={(usage) => {
           onChange({ ...value, usage })

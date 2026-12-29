@@ -21,8 +21,8 @@ import { DataTableSkeleton } from "@/components/features/admin/table/DataTableSk
 import { AdminListPage } from "@/components/layout/admin/AdminListPage"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Skeleton } from "@/components/ui/skeleton"
+import { formatShare } from "@/lib/currency"
 import { zonedToday } from "@/lib/date-time"
-import { formatShare } from "@/lib/finances/placements"
 import {
   allocation,
   placementIndicators,
@@ -43,8 +43,6 @@ const PAGES: Record<PlacementView, { title: string; subtitle: string }> = {
     subtitle: "La valeur de chaque placement à chaque relevé, ce qui a été versé et le gain.",
   },
 }
-
-// Les deux cartes de la vue Placements et leur squelette.
 
 interface SectionProps {
   view: PlacementView

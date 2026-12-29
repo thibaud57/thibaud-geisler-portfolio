@@ -1,5 +1,6 @@
 import { WIDE_CARDS_GRID } from "@/components/features/admin/display/cards-grid"
 import { CardLine } from "@/components/features/admin/display/CardLine"
+import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { DeleteScenarioDialog } from "@/components/features/admin/finances/previsionnel/DeleteScenarioDialog"
 import { ScenarioFormDialog } from "@/components/features/admin/finances/previsionnel/ScenarioFormDialog"
@@ -13,10 +14,10 @@ import {
 } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 import { formatDays } from "@/lib/crm/opportunities"
-import { formatBasisPoints, formatWholeEuros } from "@/lib/currency"
+import { formatBasisPoints, formatShare, formatWholeEuros } from "@/lib/currency"
 import { scenarioRhythm } from "@/lib/finances/forecast-views"
 import { SCENARIO_FIELD_LABELS, type ScenarioFigures } from "@/lib/finances/scenarios"
-import { formatShare } from "@/lib/finances/placements"
+import { SECTION_TITLE_CLASS } from "@/lib/typography"
 import type { ForecastData } from "@/server/queries/forecast"
 
 type Scenario = ForecastData["scenarios"][number]
@@ -80,18 +81,22 @@ export function ScenarioCards({ scenarios, year }: Props) {
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-sans text-lg font-semibold tracking-tight">Scénarios {year}</h2>
+          <h2 className={SECTION_TITLE_CLASS}>Scénarios {year}</h2>
           <p className="text-sm text-muted-foreground">
             Des hypothèses, sans effet sur les autres écrans.
           </p>
         </div>
         <ScenarioFormDialog scenario={null} year={year} />
       </div>
-      <div className={WIDE_CARDS_GRID}>
-        {scenarios.map((scenario) => (
-          <ScenarioCard key={scenario.id} scenario={scenario} year={year} />
-        ))}
-      </div>
+      {scenarios.length === 0 ? (
+        <EmptyNote>Aucun scénario pour le moment.</EmptyNote>
+      ) : (
+        <div className={WIDE_CARDS_GRID}>
+          {scenarios.map((scenario) => (
+            <ScenarioCard key={scenario.id} scenario={scenario} year={year} />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

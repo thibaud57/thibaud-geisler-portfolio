@@ -16,7 +16,6 @@ import type {
   PlacementStatement,
   PlacementStatus,
 } from "@/generated/prisma/client"
-import { formatBasisPoints } from "@/lib/currency"
 import { UTC } from "@/lib/date-time"
 import { chargeDatesFrom } from "@/lib/finances/monthly-dates"
 import type { IconComponent } from "@/lib/icons"
@@ -273,9 +272,6 @@ const GAIN_RATE = new Intl.NumberFormat("fr-FR", {
 })
 
 export const formatGainRate = (rate: number): string => typographicMinus(GAIN_RATE.format(rate))
-
-// Part d'un total, en points : « 70 % ».
-export const formatShare = (points: number): string => formatBasisPoints(Math.round(points) * 100)
 
 // Arrondi comme `formatGap` : un écart écrit « 0 pt » ne penche d'aucun côté.
 export function gapPosition(points: number): string {

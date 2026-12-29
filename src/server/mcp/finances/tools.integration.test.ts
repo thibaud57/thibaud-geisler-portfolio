@@ -18,7 +18,7 @@ import { isoDayToDate } from "@/lib/date-time"
 import { FINANCE_ENTITIES } from "@/lib/finances/record-links"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
 import { balance, loanPhaseLine, statement, suspendedThenResumed } from "@/testing/finances"
-import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
+import { deleteArgs, jsonOf, MISSING_ID, setupMcpSession, textOf } from "@/testing/mcp"
 import {
   holdWrite,
   prisma,
@@ -33,6 +33,9 @@ import {
   seedLoanDocument,
   seedPlacement,
   seedPurchase,
+  storedBankAccount,
+  storedExpense,
+  storedForecastScenario,
 } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
 
@@ -63,8 +66,6 @@ const remove = (entity: string, id: string, label: string) =>
   call("finances_delete", deleteArgs(entity, id, label))
 
 describe("expense", () => {
-  const storedExpense = (id: string) => prisma.expense.findUniqueOrThrow({ where: { id } })
-
   const createExpenseCall = (data: Record<string, unknown> = {}) =>
     create("expense", {
       name: "Assurance habitation",
@@ -180,22 +181,22 @@ describe("expense", () => {
     expect(await storedExpense(id)).toMatchObject({ amountCents: 500 })
   })
 
-  it("refuses a zero amount", async () => {
-    const result = await createExpenseCall({ amount: 0 })
+  it.each([
+    {
+      title: "refuses a zero amount",
+      data: { amount: 0 },
+      message: "positive number of euros",
+    },
+    {
+      title: "refuses an end before the first charge at creation",
+      data: { firstChargeOn: "2027-02-01", endsOn: "2027-01-31" },
+      message: "endsOn cannot be before firstChargeOn",
+    },
+  ])("$title", async ({ data, message }) => {
+    const result = await createExpenseCall(data)
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("positive number of euros")
-    expect(await prisma.expense.count()).toBe(0)
-  })
-
-  it("refuses an end before the first charge at creation", async () => {
-    const result = await createExpenseCall({
-      firstChargeOn: "2027-02-01",
-      endsOn: "2027-01-31",
-    })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("endsOn cannot be before firstChargeOn")
+    expect(textOf(result)).toContain(message)
     expect(await prisma.expense.count()).toBe(0)
   })
 
@@ -244,8 +245,6 @@ describe("expense", () => {
 })
 
 describe("bank-account", () => {
-  const storedAccount = (id: string) => prisma.bankAccount.findUniqueOrThrow({ where: { id } })
-
   it("creates an account", async () => {
     const companyId = await seedCompanyId()
 
@@ -281,36 +280,39 @@ describe("bank-account", () => {
 
   it("replaces the balance and its date", async () => {
     const id = await seedBankAccount()
-    const before = await storedAccount(id)
+    const before = await storedBankAccount(id)
 
     const result = await update("bank-account", id, { balance: 4200, balanceOn: "2027-03-14" })
 
     expect(jsonOf(result)).toEqual({ id })
-    expect(await storedAccount(id)).toEqual({
+    expect(await storedBankAccount(id)).toEqual({
       ...before,
       balanceCents: 420000,
       balanceOn: isoDayToDate("2027-03-14"),
     })
   })
 
-  it("refuses a balance dated in the future", async () => {
+  it.each([
+    {
+      title: "refuses a balance dated in the future",
+      fields: { balanceOn: "2027-03-16" },
+      message: "cannot be in the future",
+      kept: { balanceOn: isoDayToDate("2027-03-10") },
+    },
+    {
+      title: "refuses a new balance without its day",
+      fields: { balance: 4200 },
+      message: "Send balanceOn with balance",
+      kept: { balanceCents: 560000 },
+    },
+  ])("$title", async ({ fields, message, kept }) => {
     const id = await seedBankAccount()
 
-    const result = await update("bank-account", id, { balanceOn: "2027-03-16" })
+    const result = await update("bank-account", id, fields)
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("cannot be in the future")
-    expect(await storedAccount(id)).toMatchObject({ balanceOn: isoDayToDate("2027-03-10") })
-  })
-
-  it("refuses a new balance without its day", async () => {
-    const id = await seedBankAccount()
-
-    const result = await update("bank-account", id, { balance: 4200 })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("Send balanceOn with balance")
-    expect(await storedAccount(id)).toMatchObject({ balanceCents: 560000 })
+    expect(textOf(result)).toContain(message)
+    expect(await storedBankAccount(id)).toMatchObject(kept)
   })
 
   it("accepts an overdraft", async () => {
@@ -318,7 +320,7 @@ describe("bank-account", () => {
 
     await update("bank-account", id, { balance: -120.55, balanceOn: "2027-03-10" })
 
-    expect(await storedAccount(id)).toMatchObject({ balanceCents: -12055 })
+    expect(await storedBankAccount(id)).toMatchObject({ balanceCents: -12055 })
     expect(jsonOf(await fetchRecord("bank-account", id))).toMatchObject({
       name: "Compte courant",
       company: { name: "Globex Banque" },
@@ -338,9 +340,6 @@ describe("bank-account", () => {
 })
 
 describe("forecast-scenario", () => {
-  const storedScenario = (id: string) =>
-    prisma.forecastScenario.findUniqueOrThrow({ where: { id } })
-
   const createScenarioCall = (data: Record<string, unknown> = {}) =>
     create("forecast-scenario", {
       name: "Quatre jours par semaine",
@@ -382,12 +381,12 @@ describe("forecast-scenario", () => {
 
   it("changes one field and keeps the others", async () => {
     const id = await seedForecastScenario()
-    const before = await storedScenario(id)
+    const before = await storedForecastScenario(id)
 
     const result = await update("forecast-scenario", id, { daysPerWeek: 3.5 })
 
     expect(jsonOf(result)).toEqual({ id })
-    expect(await storedScenario(id)).toEqual({ ...before, daysPerWeek: 3.5 })
+    expect(await storedForecastScenario(id)).toEqual({ ...before, daysPerWeek: 3.5 })
   })
 
   it("refuses more leave than working days", async () => {
@@ -508,14 +507,6 @@ describe("loan", () => {
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
   })
 
-  it("refuses a rate given in basis points", async () => {
-    const result = await createMortgage({ rate: 345 })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("not basis points")
-    expect(await prisma.loan.count()).toBe(0)
-  })
-
   it("creates a loan between relatives without a company", async () => {
     const result = await createMortgage({
       kind: "ENTRE_PROCHES",
@@ -530,27 +521,39 @@ describe("loan", () => {
     })
   })
 
-  it.each(["ENTRE_PROCHES", "IMMOBILIER"])(
-    "refuses a company and a relative together (%s)",
-    async (kind) => {
-      const result = await createMortgage({ kind, counterpartyName: "Jane Doe" })
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("counterpartyName")
-      expect(await prisma.loan.count()).toBe(0)
+  it.each([
+    {
+      title: "refuses a rate given in basis points",
+      data: { rate: 345 },
+      message: "not basis points",
     },
-  )
-
-  it.each(["ENTRE_PROCHES", "CONSOMMATION"])(
-    "refuses a loan without the counterparty of its kind (%s)",
-    async (kind) => {
-      const result = await createMortgage({ kind, companyId: null })
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("companyId")
-      expect(await prisma.loan.count()).toBe(0)
+    {
+      title: "refuses a company and a relative together (ENTRE_PROCHES)",
+      data: { kind: "ENTRE_PROCHES", counterpartyName: "Jane Doe" },
+      message: "counterpartyName",
     },
-  )
+    {
+      title: "refuses a company and a relative together (IMMOBILIER)",
+      data: { kind: "IMMOBILIER", counterpartyName: "Jane Doe" },
+      message: "counterpartyName",
+    },
+    {
+      title: "refuses a loan without the counterparty of its kind (ENTRE_PROCHES)",
+      data: { kind: "ENTRE_PROCHES", companyId: null },
+      message: "companyId",
+    },
+    {
+      title: "refuses a loan without the counterparty of its kind (CONSOMMATION)",
+      data: { kind: "CONSOMMATION", companyId: null },
+      message: "companyId",
+    },
+  ])("$title", async ({ data, message }) => {
+    const result = await createMortgage(data)
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain(message)
+    expect(await prisma.loan.count()).toBe(0)
+  })
 
   it.each([
     { today: "amortises", phases: [loanPhaseLine({ rateBp: 345 })] },
@@ -619,24 +622,27 @@ describe("loan", () => {
     })
   })
 
-  it("refuses a relative on a loan taken from a company", async () => {
+  it.each([
+    {
+      title: "refuses a relative on a loan taken from a company",
+      fields: { counterpartyName: "Jane Doe" },
+      message: "counterpartyName",
+      kept: { counterpartyName: null },
+    },
+    {
+      title: "refuses a start after a recorded balance",
+      fields: { startedOn: "2027-03-11" },
+      message: "send an earlier startedOn",
+      kept: { startedOn: isoDayToDate("2025-03-10") },
+    },
+  ])("$title", async ({ fields, message, kept }) => {
     const id = await seedLoan()
 
-    const result = await update("loan", id, { counterpartyName: "Jane Doe" })
+    const result = await update("loan", id, fields)
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("counterpartyName")
-    expect(await storedLoan(id)).toMatchObject({ counterpartyName: null })
-  })
-
-  it("refuses a start after a recorded balance", async () => {
-    const id = await seedLoan()
-
-    const result = await update("loan", id, { startedOn: "2027-03-11" })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("send an earlier startedOn")
-    expect(await storedLoan(id)).toMatchObject({ startedOn: isoDayToDate("2025-03-10") })
+    expect(textOf(result)).toContain(message)
+    expect(await storedLoan(id)).toMatchObject(kept)
   })
 
   it("returns the current payment and the projected end", async () => {
@@ -765,26 +771,29 @@ describe("loan-phase", () => {
     expect(await storedPhases(loanId)).toHaveLength(3)
   })
 
-  it.each([{ payment: 980 }, { rate: 3.45 }])(
-    "refuses a suspension that carries %o",
-    async (terms) => {
-      const loanId = await seedLoan()
-
-      const result = await create("loan-phase", { ...suspension(loanId), ...terms })
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("A suspension carries no payment and no rate")
-      expect(await storedPhases(loanId)).toHaveLength(1)
+  it.each([
+    {
+      title: "refuses a suspension that carries a payment",
+      terms: { payment: 980 },
+      message: "A suspension carries no payment and no rate",
     },
-  )
-
-  it("requires the payment and the rate outside a suspension", async () => {
+    {
+      title: "refuses a suspension that carries a rate",
+      terms: { rate: 3.45 },
+      message: "A suspension carries no payment and no rate",
+    },
+    {
+      title: "requires the payment and the rate outside a suspension",
+      terms: { nature: "DIFFERE" },
+      message: "rate and payment are required",
+    },
+  ])("$title", async ({ terms, message }) => {
     const loanId = await seedLoan()
 
-    const result = await create("loan-phase", { ...suspension(loanId), nature: "DIFFERE" })
+    const result = await create("loan-phase", { ...suspension(loanId), ...terms })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("rate and payment are required")
+    expect(textOf(result)).toContain(message)
     expect(await storedPhases(loanId)).toHaveLength(1)
   })
 
@@ -897,7 +906,6 @@ describe("loan-balance", () => {
   })
 
   it("turns a write on the loan meanwhile into a readable error", async () => {
-    // Version antérieure : l'horloge figée du test rendrait sinon la même après l'écriture concurrente.
     const loanId = await seedLoan({ loan: { updatedAt: new Date("2027-03-01T10:00:00Z") } })
     const before = await oldestBalance(loanId)
     const concurrent = await holdWrite((tx) =>
@@ -913,23 +921,24 @@ describe("loan-balance", () => {
     expect(await storedBalances(loanId)).toEqual([before])
   })
 
-  it("refuses a balance in the future", async () => {
+  it.each([
+    {
+      title: "refuses a balance in the future",
+      on: "2027-03-16",
+      message: "cannot be in the future",
+    },
+    {
+      title: "refuses a balance before the start of the loan",
+      on: "2025-03-09",
+      message: "balance_out_of_range",
+    },
+  ])("$title", async ({ on, message }) => {
     const loanId = await seedLoan()
 
-    const result = await addBalance(loanId, "2027-03-16", 2900)
+    const result = await addBalance(loanId, on, 2900)
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("cannot be in the future")
-    expect(await storedBalances(loanId)).toHaveLength(1)
-  })
-
-  it("refuses a balance before the start of the loan", async () => {
-    const loanId = await seedLoan()
-
-    const result = await addBalance(loanId, "2025-03-09", 2900)
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("balance_out_of_range")
+    expect(textOf(result)).toContain(message)
     expect(await storedBalances(loanId)).toHaveLength(1)
   })
 
@@ -1295,24 +1304,25 @@ describe("placement-statement", () => {
     expect(jsonOf(result)).toMatchObject({ paidIn: null, gain: null })
   })
 
-  it("refuses a second statement on the same day", async () => {
+  it.each([
+    {
+      title: "refuses a second statement on the same day",
+      on: "2025-12-31",
+      message: "statement_date_taken",
+    },
+    {
+      title: "refuses a statement in the future",
+      on: "2027-03-16",
+      message: "cannot be in the future",
+    },
+  ])("$title", async ({ on, message }) => {
     const placementId = await seedWithFirstStatement()
 
-    const result = await record(placementId, { on: "2025-12-31" })
+    const result = await record(placementId, { on })
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("statement_date_taken")
+    expect(textOf(result)).toContain(message)
     expect(await storedStatements(placementId)).toMatchObject([{ valueCents: 1200000 }])
-  })
-
-  it("refuses a statement in the future", async () => {
-    const placementId = await seedWithFirstStatement()
-
-    const result = await record(placementId, { on: "2027-03-16" })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("cannot be in the future")
-    expect(await storedStatements(placementId)).toHaveLength(1)
   })
 
   it("changes one field and keeps the others, its report included", async () => {
@@ -1330,7 +1340,6 @@ describe("placement-statement", () => {
   })
 
   it("turns a write on the placement meanwhile into a readable error", async () => {
-    // Version antérieure : l'horloge figée du test rendrait sinon la même après l'écriture concurrente.
     const placementId = await seedPea({
       statements: [firstStatement()],
       placement: { updatedAt: new Date("2027-03-01T10:00:00Z") },
@@ -1443,8 +1452,6 @@ describe("placement-statement", () => {
 })
 
 describe("a child that does not exist", () => {
-  const MISSING_ID = "0193c0de-0000-7000-8000-000000000001"
-
   it.each(["loan-phase", "loan-balance", "loan-document", "placement-statement"])(
     "sends the fetch of a %s to the reads",
     async (entity) => {

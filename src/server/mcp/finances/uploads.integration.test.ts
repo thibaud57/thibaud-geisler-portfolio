@@ -25,7 +25,7 @@ import { rateLimiter } from "@/lib/rate-limiter"
 import { deleteStatement } from "@/server/finances/placements"
 import { pdfBytes } from "@/testing/files"
 import { statement } from "@/testing/finances"
-import { setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
+import { MISSING_ID, setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
 import { prisma, resetDatabase, seedLoan, seedPlacement } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
 import { putTo, ticketUrlOf, uploadArgs } from "@/testing/mcp-upload"
@@ -46,7 +46,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const MISSING_ID = "0193c0de-0000-7000-8000-000000000001"
 const OLD_KEY = placementReportKey("ancien-rapport-fictif", "pdf")
 
 const documentArgs = (id: string) => ({
@@ -108,29 +107,42 @@ describe("finances_upload on a loan", () => {
       target: { kind: "record", entity: "loan", id: loanId, slot: "document" },
     })
   })
+})
 
-  it("refuses a loan document without a name", async () => {
-    const loanId = await seedLoan()
+describe("finances_upload refusals", () => {
+  it.each([
+    {
+      refused: "a loan document without a name",
+      argsOf: async () => uploadArgs("loan", await seedLoan(), "document"),
+      hint: "needs name",
+    },
+    {
+      refused: "a name on a statement report",
+      argsOf: async () => ({ ...reportArgs((await seedStatements()).id), name: "Rapport" }),
+      hint: "takes no name",
+    },
+    {
+      refused: "a statement that does not exist",
+      argsOf: () => Promise.resolve(reportArgs(MISSING_ID)),
+      hint: "finances_search or finances_query",
+    },
+    {
+      refused: "a file type outside images and PDF",
+      argsOf: async () => reportArgs((await seedStatements()).id, "image/gif"),
+      hint: "application/pdf",
+    },
+  ])("refuses $refused without issuing a ticket", async ({ argsOf, hint }) => {
+    const args = await argsOf()
 
-    const result = await call("finances_upload", uploadArgs("loan", loanId, "document"))
+    const result = await call("finances_upload", args)
 
     expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("needs name")
+    expect(textOf(result)).toContain(hint)
     expect(await ticketCount()).toBe(0)
   })
 })
 
 describe("finances_upload on a placement statement", () => {
-  it("refuses a name on a statement report", async () => {
-    const { id } = await seedStatements()
-
-    const result = await call("finances_upload", { ...reportArgs(id), name: "Rapport" })
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("takes no name")
-    expect(await ticketCount()).toBe(0)
-  })
-
   it("sets then replaces the report of a statement", async () => {
     const { id } = await seedStatements()
     const before = await storedStatement(id)
@@ -156,14 +168,6 @@ describe("finances_upload on a placement statement", () => {
     })
     expect(deletedKeys()).toEqual([pdf.fileKey])
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
-  })
-
-  it("refuses a ticket for a statement that does not exist", async () => {
-    const result = await call("finances_upload", reportArgs(MISSING_ID))
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("finances_search or finances_query")
-    expect(await ticketCount()).toBe(0)
   })
 
   it("stores nothing for a statement deleted since the ticket", async () => {
@@ -212,15 +216,5 @@ describe("finances_upload on a placement statement", () => {
     })
     expect(await storedStatement(id)).toMatchObject({ fileKey: OLD_KEY })
     expect(deletedKeys()).toEqual(uploadedKeys())
-  })
-
-  it("refuses a file type outside images and PDF", async () => {
-    const { id } = await seedStatements()
-
-    const result = await call("finances_upload", reportArgs(id, "image/gif"))
-
-    expect(result.isError).toBe(true)
-    expect(textOf(result)).toContain("application/pdf")
-    expect(await ticketCount()).toBe(0)
   })
 })

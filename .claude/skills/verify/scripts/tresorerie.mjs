@@ -4,7 +4,8 @@
 // seuls des écarts se lisent et aucun total n'est affiché.
 
 import {
-  BASE, checkedSignOut, cleanupStage, consoleStep, dayFromNow, flat, frDate, isoDay, one, openAdmin, play, runPrefix, sql,
+  BASE, checkedCompanyRefusal, checkedSignOut, cleanupStage, consoleStep, count, dayFromNow, flat, frDate, french,
+  isoDay, one, openAdmin, parisDay, play, runPrefix, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -16,20 +17,18 @@ const ofAccount = `from finances."BankAccount" where name like '${prefix}%'`
 const ofPlacement = `from finances."Placement" where name like '${prefix}%'`
 const ofCompany = `from freelance."Company" where slug like '${prefix}%'`
 
-// Jour de Paris, celui que l'app lit
-const [day, month, year] = frDate(new Date()).split("/").map(Number)
+const { day, month, year } = parisDay()
 const today = new Date(year, month - 1, day)
 const openingCents = 100_000
 const raisedCents = 125_050
 const savingsCents = 250_000
 
-const euros = (cents) => flat(new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(cents / 100))
+const euros = (cents) => french(cents / 100, { style: "currency", currency: "EUR" })
 
 const session = await openAdmin({ timeout: 60_000 })
 const { page, errors, screens } = session
 const state = { before: null }
 
-const count = (of) => Number(one(`select count(*) ${of}`))
 const rowOf = (name) => screens.rows().filter({ hasText: name })
 const form = (title) => page.getByRole("dialog", { name: title, exact: true })
 const toast = (text) => screens.toasts().filter({ hasText: text }).first().waitFor()
@@ -120,21 +119,14 @@ await play(
       await page.keyboard.press("Escape")
       await detail.waitFor({ state: "hidden" })
     }],
-    ["établissement retenu", async (report) => {
-      await screens.openList("/admin/entreprises")
-      await screens.search(prefix)
-      await rowOf(institution.name).getByRole("button", { name: /^Supprimer/ }).click()
-      const confirmation = page.getByRole("alertdialog")
-      await confirmation.getByRole("button", { name: "Supprimer", exact: true }).click()
-      await confirmation.getByText("Comptes :").waitFor()
-      const refusal = flat(await confirmation.innerText())
-      report.check(
-        refusal.includes(`Comptes : ${account}.`) && count(ofCompany) === 1,
-        "la suppression de l'établissement est refusée et nomme le compte",
-        refusal.slice(0, 200),
-      )
-      await confirmation.getByRole("button", { name: "Annuler" }).click()
-    }],
+    ["établissement retenu", (report) => checkedCompanyRefusal(report, session, {
+      prefix,
+      company: institution.name,
+      cause: "Comptes",
+      record: account,
+      ofCompany,
+      label: "la suppression de l'établissement est refusée et nomme le compte",
+    })],
     ["nouveau solde", async (report) => {
       // Un relevé ancien : la date qui passe à aujourd'hui se distingue de celle enregistrée
       const read = dayFromNow(-40)

@@ -9,6 +9,7 @@ import {
   InlineForm,
   ItemAddForm,
   ItemFields,
+  ItemList,
   ItemTextField,
   RowActions,
   useDeleteItem,
@@ -55,7 +56,7 @@ export function TaskList({ workstreamId, epicId, tasks, epics, focused }: Props)
   return (
     <div className="flex flex-col gap-3">
       {tasks.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ItemList>
           {tasks.map((task) => (
             <EditableRow
               key={task.id}
@@ -64,7 +65,7 @@ export function TaskList({ workstreamId, epicId, tasks, epics, focused }: Props)
               {(onEdit) => <TaskItem task={task} onEdit={onEdit} />}
             </EditableRow>
           ))}
-        </ul>
+        </ItemList>
       ) : null}
       <AddTaskForm workstreamId={workstreamId} epicId={epicId} focused={focused} />
     </div>

@@ -9,6 +9,7 @@ import {
   InlineForm,
   ItemAddForm,
   ItemFields,
+  ItemList,
   ItemTextField,
   RowActions,
   useDeleteItem,
@@ -51,11 +52,11 @@ export function WorkstreamOpenPointsBlock({ workstreamId, openPoints, resolvedPo
   return (
     <div className="flex flex-col gap-3">
       {points.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ItemList>
           {points.map((point) => (
             <OpenPointRow key={point.id} point={point} />
           ))}
-        </ul>
+        </ItemList>
       ) : null}
       <AddOpenPointForm workstreamId={workstreamId} />
     </div>

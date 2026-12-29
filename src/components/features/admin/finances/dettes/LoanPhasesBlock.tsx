@@ -1,11 +1,8 @@
 "use client"
 
-import { Plus } from "lucide-react"
-
-import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
+import { ItemsBlock } from "@/components/features/admin/detail/ItemsBlock"
 import { ItemLine, RowActions, useDeleteItem } from "@/components/features/admin/display/ItemRow"
-import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
-import { Button } from "@/components/ui/button"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { formatEuroCents, formatExactEuros } from "@/lib/currency"
 import { formatShortMonthYear, ofMonthYear } from "@/lib/date-time"
 import {
@@ -35,35 +32,22 @@ export function LoanPhasesBlock({ loan, today, onAdd, onEdit }: Props) {
   const currentId = currentPhase(loan, today)?.id
 
   return (
-    <TitledBlock
+    <ItemsBlock
       title="Phases"
       meta={countOf(phases.length, "phase")}
-      action={
-        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
-          <Plus aria-hidden data-icon="inline-start" />
-          Nouvelle phase
-        </Button>
-      }
-      count={1}
+      action={<CreateButton label="Nouvelle phase" variant="outline" size="sm" onClick={onAdd} />}
+      items={phases}
     >
-      <div className="min-w-0 text-sm">
-        {phases.length === 0 ? (
-          <EmptyValue />
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {phases.map((phase) => (
-              <PhaseRow
-                key={phase.id}
-                loanId={loan.id}
-                phase={phase}
-                current={phase.id === currentId}
-                onEdit={onEdit}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </TitledBlock>
+      {(phase) => (
+        <PhaseRow
+          key={phase.id}
+          loanId={loan.id}
+          phase={phase}
+          current={phase.id === currentId}
+          onEdit={onEdit}
+        />
+      )}
+    </ItemsBlock>
   )
 }
 

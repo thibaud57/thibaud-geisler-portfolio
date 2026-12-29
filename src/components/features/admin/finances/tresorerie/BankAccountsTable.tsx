@@ -13,9 +13,9 @@ import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { labelledSections } from "@/components/features/admin/table/labelled-sections"
 import { OpenRowLink } from "@/components/features/admin/table/OpenRowLink"
 import { actionsColumn, enumFacet } from "@/components/features/admin/table/table-cells"
-import { placementDetailHref } from "@/lib/admin/routes"
 import { formatBalanceCents } from "@/lib/currency"
 import { BANK_ACCOUNT_FIELD_LABELS as LABELS } from "@/lib/finances/bank-accounts"
+import { placementLink } from "@/lib/finances/record-links"
 import {
   isBankAccount,
   TREASURY_GROUP_LABELS,
@@ -23,7 +23,6 @@ import {
   treasuryGroup,
   treasuryGroupMeta,
   treasuryTotals,
-  type SavingsRow,
   type TreasuryRow,
 } from "@/lib/finances/treasury-views"
 import { TreasuryIcon } from "@/lib/icons"
@@ -42,12 +41,6 @@ const FACETS = [
     (row: TreasuryRow) => row.kind,
   ),
 ]
-
-// Une ligne d'épargne se modifie dans Investissement.
-const savingsLink = (row: SavingsRow) => ({
-  label: `Ouvrir ${row.name} dans Investissement`,
-  href: placementDetailHref(row.id),
-})
 
 interface Props {
   rows: readonly TreasuryRow[]
@@ -85,7 +78,7 @@ export function BankAccountsTable({ rows, companies }: Props) {
             <DeleteBankAccountDialog account={row} />
           </>
         ) : (
-          <OpenRowLink {...savingsLink(row)} />
+          <OpenRowLink {...placementLink(row)} />
         ),
       ),
     ],
@@ -108,10 +101,10 @@ export function BankAccountsTable({ rows, companies }: Props) {
         footer={footer}
         onRowClick={(row) => {
           if (isBankAccount(row)) openDetail(row)
-          else router.push(savingsLink(row).href)
+          else router.push(placementLink(row).href)
         }}
         rowLabel={(row) => row.name}
-        rowAriaLabel={(row) => (isBankAccount(row) ? undefined : savingsLink(row).label)}
+        rowAriaLabel={(row) => (isBankAccount(row) ? undefined : placementLink(row).label)}
         facets={FACETS}
         searchPlaceholder="Rechercher un compte, une banque"
         noun="compte"

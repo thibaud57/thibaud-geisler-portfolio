@@ -71,4 +71,12 @@ describe("bank account actions", () => {
       errors: { companyId: ["Cette entreprise n'existe plus, rechargez la page"] },
     })
   })
+
+  it("answers record_stale when the account changed since the form opened", async () => {
+    vi.mocked(updateBankAccount).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateBankAccountAction(initialBankAccountFormState, accountForm())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+  })
 })

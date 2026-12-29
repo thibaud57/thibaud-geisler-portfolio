@@ -1,8 +1,8 @@
 "use client"
 
-import { CalendarCheck, Plus } from "lucide-react"
+import { CalendarCheck } from "lucide-react"
 
-import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
+import { ItemsBlock } from "@/components/features/admin/detail/ItemsBlock"
 import {
   ItemDate,
   ItemLine,
@@ -10,8 +10,7 @@ import {
   useDeleteItem,
 } from "@/components/features/admin/display/ItemRow"
 import { PdfDownloadLink } from "@/components/features/admin/display/PdfDownloadLink"
-import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
-import { Button } from "@/components/ui/button"
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import { formatEuroCents, formatExactEuros, formatSignedEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
@@ -38,35 +37,22 @@ export function StatementsBlock({ placement, onAdd, onEdit }: Props) {
   const { statements } = placement
 
   return (
-    <TitledBlock
+    <ItemsBlock
       title="Relevés"
       meta={countOf(statements.length, "relevé")}
-      action={
-        <Button type="button" variant="outline" size="sm" onClick={onAdd}>
-          <Plus aria-hidden data-icon="inline-start" />
-          Nouveau relevé
-        </Button>
-      }
-      count={1}
+      action={<CreateButton label="Nouveau relevé" variant="outline" size="sm" onClick={onAdd} />}
+      items={statementRows([placement])}
     >
-      <div className="min-w-0 text-sm">
-        {statements.length === 0 ? (
-          <EmptyValue />
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {statementRows([placement]).map((row) => (
-              <StatementItem
-                key={row.id}
-                row={row}
-                // Un placement garde au moins un relevé.
-                removable={statements.length > 1}
-                onEdit={onEdit}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-    </TitledBlock>
+      {(row) => (
+        <StatementItem
+          key={row.id}
+          row={row}
+          // Un placement garde au moins un relevé.
+          removable={statements.length > 1}
+          onEdit={onEdit}
+        />
+      )}
+    </ItemsBlock>
   )
 }
 

@@ -22,6 +22,7 @@ import { defineEntity, fileCascade, joinHint } from "@/server/mcp/entity-definit
 import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
+import { eurosField, percentField } from "@/server/mcp/money-fields"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import type { MissionFileError } from "@/server/missions/storage"
 import {
@@ -30,7 +31,7 @@ import {
   type AdminInvoice,
 } from "@/server/queries/comptabilite"
 
-import { eurosField, percentField, quantityField } from "../fields"
+import { quantityField } from "../fields"
 import { invoiceSummaryView, invoiceView } from "../views"
 
 const entityField = z

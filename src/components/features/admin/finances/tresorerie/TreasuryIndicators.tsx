@@ -1,8 +1,11 @@
 import type { ReactNode } from "react"
 import { CircleCheck, LifeBuoy, Lock, TriangleAlert } from "lucide-react"
 
-import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  FactValueSkeleton,
+  IndicatorCards,
+  StackedValue,
+} from "@/components/features/admin/display/FactCard"
 import { formatBalanceCents, formatWholeEuros } from "@/lib/currency"
 import { formatRunway } from "@/lib/finances/treasury"
 import { TreasuryIcon } from "@/lib/icons"
@@ -82,5 +85,5 @@ export function TreasuryIndicators({
 }
 
 export function TreasuryIndicatorsSkeleton() {
-  return <IndicatorCards cards={CARDS} value={() => <Skeleton className="h-9 w-32" />} />
+  return <IndicatorCards cards={CARDS} value={() => <FactValueSkeleton />} />
 }

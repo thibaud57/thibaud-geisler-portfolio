@@ -15,6 +15,7 @@ import { lockRow } from "@/server/record-version"
 import { JANUARY_RETURN } from "@/testing/comptabilite"
 import { declareJanuary } from "@/testing/declarations"
 import { pdfFile } from "@/testing/files"
+import { NOW } from "@/testing/finances"
 import {
   holdWrite,
   prisma,
@@ -32,8 +33,6 @@ import { createPurchase, deletePurchase, updatePurchase } from "./purchases"
 
 const PURCHASES_KEY = /^freelance\/comptabilite\/achats\/.+\.pdf$/
 const PREVIOUS_KEY = "freelance/comptabilite/achats/old.pdf"
-// Postérieur aux paiements des tests.
-const NOW = new Date("2027-03-15T12:00:00Z")
 
 const pdf = (name = "facture.pdf") => pdfFile(name)
 

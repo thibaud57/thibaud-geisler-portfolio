@@ -114,20 +114,19 @@ describe("micro ceiling", () => {
       microCeilingCents,
     })
 
-  it("stores and reads back a micro ceiling with a rate", async () => {
+  it.each([
+    {
+      title: "stores and reads back a micro ceiling with a rate",
+      typed: "83600",
+      microCeilingCents: 8_360_000,
+    },
+    { title: "accepts a rate without a ceiling", typed: "", microCeilingCents: null },
+  ])("$title", async ({ typed, microCeilingCents }) => {
     await seedPublisher()
 
-    await createAccountingRate(typedRate("83600"))
+    await createAccountingRate(typedRate(typed))
 
-    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents: 8_360_000 }])
-  })
-
-  it("accepts a rate without a ceiling", async () => {
-    await seedPublisher()
-
-    await createAccountingRate(typedRate(""))
-
-    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents: null }])
+    expect(await readPublisherRates()).toMatchObject([{ microCeilingCents }])
   })
 
   it("clears a ceiling", async () => {

@@ -123,7 +123,6 @@ describe("ADMIN_NAV_GROUPS", () => {
   it("links Prévisionnel in Finances", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
     const items = group && "items" in group ? group.items : []
-
     const forecast = items.find((item) => item.label === "Prévisionnel")
 
     expect(forecast?.href).toBe("/admin/previsionnel")

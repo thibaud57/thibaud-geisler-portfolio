@@ -3,7 +3,6 @@ import "server-only"
 import type { PlacementStatement, Prisma } from "@/generated/prisma/client"
 import { placementReportKey } from "@/lib/asset-keys"
 import { zonedToday } from "@/lib/date-time"
-import { PLACEMENT_REPORT_EXTENSIONS } from "@/lib/finances/placement-files"
 import { lacksPaymentDay, previousStatement, targetShareIssue } from "@/lib/finances/placements"
 import {
   placementIdSchema,
@@ -12,6 +11,7 @@ import {
   type PlacementStatementId,
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import type { StaleError } from "@/lib/record-version"
 import type { PlacementInput, StatementInput } from "@/lib/schemas/placement"
 import {
@@ -19,7 +19,7 @@ import {
   type StoredMissionFile,
   withOptionalFile,
 } from "@/server/missions/storage"
-import { checkRowVersion, lockRow } from "@/server/record-version"
+import { checkRowVersion, lockRow, lockVersionedRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { refusingGoneCompany } from "./company-link"
@@ -33,47 +33,27 @@ const withStoredPlacementReport = <T, E extends { code: string }>(
 ) =>
   putFinanceFile(
     file,
-    PLACEMENT_REPORT_EXTENSIONS,
+    MISSION_DOCUMENT_EXTENSIONS,
     placementReportKey,
     PLACEMENT_ORPHAN_EVENT,
     write,
   )
 
-export type PlacementWriteError =
+export type PlacementFormError =
   | NotFound
   | StaleError
   | { code: "company_not_found" }
   | { code: "payment_day_missing" }
   | { code: "target_missing" }
   | { code: "target_not_allowed" }
+export type StatementError =
+  | NotFound
+  | StaleError
   | { code: "statement_in_future" }
   | { code: "statement_date_taken" }
-  | { code: "last_statement" }
   | { code: "paid_in_on_first" }
   | MissionFileError
-
-type PlacementErrorOf<TCode extends PlacementWriteError["code"]> = Extract<
-  PlacementWriteError,
-  { code: TCode }
->
-
-export type PlacementFormError = PlacementErrorOf<
-  | "not_found"
-  | "stale"
-  | "company_not_found"
-  | "payment_day_missing"
-  | "target_missing"
-  | "target_not_allowed"
->
-export type StatementError = PlacementErrorOf<
-  | "not_found"
-  | "stale"
-  | "statement_in_future"
-  | "statement_date_taken"
-  | "paid_in_on_first"
-  | MissionFileError["code"]
->
-export type StatementDeleteError = PlacementErrorOf<"not_found" | "last_statement">
+export type StatementDeleteError = NotFound | { code: "last_statement" }
 
 export interface SavedStatement {
   readonly id: PlacementStatementId
@@ -167,17 +147,21 @@ export async function deletePlacement(
   expectedVersion?: string,
 ): PlacementDeletion<StaleError> {
   const deleted = await prisma.$transaction(async (tx): PlacementDeletion<StaleError> => {
-    await lockRow(tx, "Placement", id)
-    const placement = await tx.placement.findUnique({
-      where: { id },
-      select: { updatedAt: true, statements: { select: { fileKey: true } } },
-    })
-    const version = checkRowVersion(placement, expectedVersion)
-    if (!version.ok) return version
-    if (!placement) return fail({ code: "not_found" })
+    const placement = await lockVersionedRow(
+      tx,
+      "Placement",
+      id,
+      () =>
+        tx.placement.findUnique({
+          where: { id },
+          select: { updatedAt: true, statements: { select: { fileKey: true } } },
+        }),
+      expectedVersion,
+    )
+    if (!placement.ok) return placement
 
     await tx.placement.delete({ where: { id } })
-    return ok(placement.statements.flatMap(({ fileKey }) => fileKey ?? []))
+    return ok(placement.value.statements.flatMap(({ fileKey }) => fileKey ?? []))
   })
   if (deleted.ok) await discardFinanceFiles(deleted.value, PLACEMENT_ORPHAN_EVENT)
   return deleted

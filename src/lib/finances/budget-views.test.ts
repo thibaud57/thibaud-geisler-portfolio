@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import { adminPurchase } from "@/testing/comptabilite"
-import { adminExpense, adminLoan, adminPlacement, loanPhaseLine } from "@/testing/finances"
+import {
+  adminExpense,
+  adminLoan,
+  adminPlacement,
+  balance,
+  loanPhaseLine,
+  TODAY,
+} from "@/testing/finances"
 
 import {
   BUDGET_GROUP_LABELS,
@@ -9,7 +16,6 @@ import {
   budgetIndicators,
   budgetRows,
   budgetTotals,
-  budgetVitalCents,
   expensesOf,
   groupMeta,
   loanRowSubtitle,
@@ -27,8 +33,7 @@ import {
   toPurchaseRow,
   viewRows,
 } from "./budget-views"
-
-const TODAY = new Date("2027-03-15")
+import { vitalMinimumCents } from "./vital-minimum"
 
 const INSURANCE = toExpenseRow(
   adminExpense({
@@ -103,7 +108,7 @@ const suspendedLoan = ({ insuranceCents = 0, resumes = true } = {}) =>
       }),
       ...(resumes ? [loanPhaseLine({ startsOn: new Date("2027-10-01") })] : []),
     ],
-    balances: [{ on: new Date("2027-02-10"), balanceCents: 300000 }],
+    balances: [balance("2027-02-10", 300000)],
   })
 
 describe("budget views", () => {
@@ -237,7 +242,7 @@ describe("budget views", () => {
   })
 
   it("adds current loan payments to the vital minimum", () => {
-    const vital = budgetVitalCents(STARTING_EXPENSES, [adminLoan()], TODAY)
+    const vital = vitalMinimumCents(STARTING_EXPENSES, [adminLoan()], TODAY)
 
     expect(vital).toBe(47200)
   })
@@ -281,10 +286,7 @@ describe("budget views", () => {
 
   it("leaves out repaid and granted loans", () => {
     const loans = [
-      adminLoan({
-        id: "repaid",
-        balances: [{ on: new Date("2027-03-10"), balanceCents: 0 }],
-      }),
+      adminLoan({ id: "repaid", balances: [balance("2027-03-10", 0)] }),
       adminLoan({ id: "granted", direction: "PRETE" }),
     ]
 
@@ -294,7 +296,7 @@ describe("budget views", () => {
     )
 
     expect(rows.map(rowGroup)).toEqual(["expenses", "expenses", "expenses"])
-    expect(budgetVitalCents(STARTING_EXPENSES, loans, TODAY)).toBe(21800)
+    expect(vitalMinimumCents(STARTING_EXPENSES, loans, TODAY)).toBe(21800)
   })
 
   it("lists loans alone on the prets view, without groups or vital minimum", () => {

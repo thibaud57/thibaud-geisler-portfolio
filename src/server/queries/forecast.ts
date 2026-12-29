@@ -14,11 +14,7 @@ import { scenarioFigures, type ScenarioFigures, type ScenarioLine } from "@/lib/
 import { forecastScenarioIdSchema, type ForecastScenarioId } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
-import {
-  findAccountingRatesForAdmin,
-  findInvoicesForAdmin,
-  findReportsToInvoiceForAdmin,
-} from "@/server/queries/comptabilite"
+import { findInvoicesWithRates, findReportsToInvoiceForAdmin } from "@/server/queries/comptabilite"
 import { findForecastPhasesForAdmin } from "@/server/queries/missions"
 
 export interface ForecastYear {
@@ -87,10 +83,9 @@ function toForecastYear(input: ForecastInput, year: number, today: Date): Foreca
 
 export async function findForecastForAdmin(now: Date): Promise<ForecastData> {
   const today = zonedToday(now)
-  const [{ invoices }, reports, rates, phases, adjustments, scenarios] = await Promise.all([
-    findInvoicesForAdmin(now),
+  const [{ invoices, rates }, reports, phases, adjustments, scenarios] = await Promise.all([
+    findInvoicesWithRates(now),
     findReportsToInvoiceForAdmin(now),
-    findAccountingRatesForAdmin(),
     findForecastPhasesForAdmin(),
     findForecastAdjustments(),
     findForecastScenarios(),

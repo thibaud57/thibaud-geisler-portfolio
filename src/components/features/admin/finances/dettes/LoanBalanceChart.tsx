@@ -1,8 +1,8 @@
 "use client"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { AreaTrendChart, type AreaSeries } from "@/components/features/admin/display/AreaTrendChart"
-import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { formatKiloEuros } from "@/lib/currency"
 import type { balanceChartPoints } from "@/lib/finances/loan-views"
 
@@ -16,29 +16,21 @@ interface Props {
 }
 
 export function LoanBalanceChart({ points }: Props) {
-  // L'année en texte : l'infobulle la reprend telle quelle en titre.
-  const data = points.map(({ year, balanceCents }) => ({ x: String(year), balanceCents }))
-
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Restant dû en fin d&apos;année</CardTitle>
-        <CardDescription>Le capital restant à rembourser, tous prêts confondus.</CardDescription>
-      </CardHeader>
+      <CardHeading
+        title="Restant dû en fin d'année"
+        description="Le capital restant à rembourser, tous prêts confondus."
+      />
       <CardContent>
-        {points.length === 0 ? (
-          <div className="flex h-56">
-            <EmptyNote>Aucun emprunt en cours</EmptyNote>
-          </div>
-        ) : (
-          <AreaTrendChart
-            series={SERIES}
-            points={data}
-            formatValue={formatKiloEuros}
-            formatAxisValue={formatKiloEuros}
-            rightMargin={16}
-          />
-        )}
+        <AreaTrendChart
+          series={SERIES}
+          points={points.map(({ year, balanceCents }) => ({ x: year, balanceCents }))}
+          formatValue={formatKiloEuros}
+          formatAxisValue={formatKiloEuros}
+          empty="Aucun emprunt en cours"
+          rightMargin={16}
+        />
       </CardContent>
     </Card>
   )

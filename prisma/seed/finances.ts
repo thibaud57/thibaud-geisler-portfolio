@@ -1,4 +1,3 @@
-// Budget, prêts, placements, comptes et prévisionnel
 import type { Prisma } from "@/generated/prisma/client"
 
 import type { SeedDates } from "./dates"

@@ -1,8 +1,11 @@
 import type { ReactNode } from "react"
 import { Banknote, CalendarClock, CircleCheck, TrendingUp } from "lucide-react"
 
-import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  FactValueSkeleton,
+  IndicatorCards,
+  StackedValue,
+} from "@/components/features/admin/display/FactCard"
 import { formatEuroCents } from "@/lib/currency"
 import { formatShortMonthYear } from "@/lib/date-time"
 import type { loanIndicators } from "@/lib/finances/loan-views"
@@ -74,5 +77,5 @@ export function LoanIndicators({ indicators, year }: { indicators: Indicators; y
 }
 
 export function LoanIndicatorsSkeleton({ year }: { year: number }) {
-  return <IndicatorCards cards={cardsOf(year)} value={() => <Skeleton className="h-5 w-24" />} />
+  return <IndicatorCards cards={cardsOf(year)} value={() => <FactValueSkeleton />} />
 }

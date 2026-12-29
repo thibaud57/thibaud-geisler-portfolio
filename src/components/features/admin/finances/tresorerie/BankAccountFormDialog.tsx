@@ -11,6 +11,7 @@ import { FormDialog, FormDialogForm } from "@/components/features/admin/form/For
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { COMPANY_GONE_TOAST } from "@/lib/admin/toasts"
 import { dateOnlyToLocal, localToday } from "@/lib/date-time"
 import { statementDay } from "@/lib/finances/bank-accounts"
 import { editableEuros } from "@/lib/schemas/fields"
@@ -75,7 +76,7 @@ function BankAccountForm({ account, companies, onSaved, onDone }: FormProps) {
       onSaved?.()
       onDone()
     },
-    messages: { company_not_found: "Cette entreprise n'existe plus" },
+    messages: { company_not_found: COMPANY_GONE_TOAST },
     gone: { code: "bank_account_not_found", toast: "Ce compte a été supprimé" },
   })
 

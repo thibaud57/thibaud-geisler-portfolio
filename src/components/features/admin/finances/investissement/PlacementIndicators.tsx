@@ -1,8 +1,11 @@
 import type { ReactNode } from "react"
 import { Repeat, Target, TrendingUp, Wallet } from "lucide-react"
 
-import { IndicatorCards, StackedValue } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
+import {
+  FactValueSkeleton,
+  IndicatorCards,
+  StackedValue,
+} from "@/components/features/admin/display/FactCard"
 import { formatExactEuros, formatWholeEuros } from "@/lib/currency"
 import { yearGainLines, type placementIndicators } from "@/lib/finances/placement-views"
 import { formatGap, gapPosition, PLACEMENT_FIELD_LABELS } from "@/lib/finances/placements"
@@ -69,5 +72,5 @@ export function PlacementIndicators({
 }
 
 export function PlacementIndicatorsSkeleton({ year }: { year: number }) {
-  return <IndicatorCards cards={cardsOf(year)} value={() => <Skeleton className="h-5 w-24" />} />
+  return <IndicatorCards cards={cardsOf(year)} value={() => <FactValueSkeleton />} />
 }

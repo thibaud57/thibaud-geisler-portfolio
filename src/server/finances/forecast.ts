@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { ForecastAdjustmentInput, ForecastScenarioInput } from "@/lib/schemas/forecast"
 import { writeItem } from "@/server/missions/workstream-writes"
-import { checkRowVersion, lockRow } from "@/server/record-version"
+import { lockVersionedRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 export interface ForecastAdjustmentError {
@@ -74,14 +74,14 @@ export function updateForecastScenario(
 ): Promise<DomainResult<{ id: ForecastScenarioId }, ForecastScenarioError>> {
   return prisma.$transaction(
     async (tx): Promise<DomainResult<{ id: ForecastScenarioId }, ForecastScenarioError>> => {
-      await lockRow(tx, "ForecastScenario", id)
-      const stored = await tx.forecastScenario.findUnique({
-        where: { id },
-        select: { updatedAt: true },
-      })
-      const version = checkRowVersion(stored, expectedVersion)
-      if (!version.ok) return version
-      if (!stored) return fail({ code: "not_found" })
+      const stored = await lockVersionedRow(
+        tx,
+        "ForecastScenario",
+        id,
+        () => tx.forecastScenario.findUnique({ where: { id }, select: { updatedAt: true } }),
+        expectedVersion,
+      )
+      if (!stored.ok) return stored
 
       await tx.forecastScenario.update({ where: { id }, data: input })
       return ok({ id })

@@ -12,13 +12,14 @@ import {
 } from "@/server/comptabilite/accounting-rates"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { defineEntity } from "@/server/mcp/entity-definition"
+import { percentField } from "@/server/mcp/money-fields"
 import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import { findAccountingRatesForAdmin } from "@/server/queries/comptabilite"
 
-import { microCeilingEurosField, percentField } from "../fields"
+import { microCeilingEurosField } from "../fields"
 import { accountingRateView } from "../views"
 
 const entityField = z

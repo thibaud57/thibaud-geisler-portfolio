@@ -132,25 +132,25 @@ export function companyLinksRefusal({
           `${counted(contractDocuments.length, "contract document")} (${listed(contractDocuments.map(({ id, kind, reference }) => `${[kind, reference].filter((part) => part !== null).join(" ")} (${id})`))}): no tool deletes a contract document, so the owner removes it from the admin`,
         ]
       : []),
-    // Le nombre seul : aucun libellé de dépense, de prêt, de placement ni de compte bancaire ne sort par un outil.
+    // Le nombre seul : une clé du seul CRM ne lit aucun libellé des finances.
     ...(expenses.length > 0
       ? [
-          `${counted(expenses.length, "budget expense")}: no tool changes an expense, so the owner detaches ${expenses.length === 1 ? "it" : "them"} in the admin`,
+          `${counted(expenses.length, "budget expense")}: set companyId to null with finances_update (entity expense), or the owner detaches ${expenses.length === 1 ? "it" : "them"} in the admin`,
         ]
       : []),
     ...(loans.length > 0
       ? [
-          `${counted(loans.length, "loan")}: no tool changes a loan, so the owner changes the lender of ${loans.length === 1 ? "the loan or deletes it" : "the loans or deletes them"} in the admin`,
+          `${counted(loans.length, "loan")}: give each another companyId with finances_update (entity loan), or the owner changes the lender of ${loans.length === 1 ? "the loan or deletes it" : "the loans or deletes them"} in the admin`,
         ]
       : []),
     ...(placements.length > 0
       ? [
-          `${counted(placements.length, "placement")}: no tool changes a placement, so the owner changes the institution of ${placements.length === 1 ? "the placement or deletes it" : "the placements or deletes them"} in the admin`,
+          `${counted(placements.length, "placement")}: give each another companyId with finances_update (entity placement), or the owner changes the institution of ${placements.length === 1 ? "the placement or deletes it" : "the placements or deletes them"} in the admin`,
         ]
       : []),
     ...(bankAccounts.length > 0
       ? [
-          `${counted(bankAccounts.length, "bank account")}: no tool changes a bank account, so the owner changes the bank of ${bankAccounts.length === 1 ? "the account or deletes it" : "the accounts or deletes them"} in the admin`,
+          `${counted(bankAccounts.length, "bank account")}: give each another companyId with finances_update (entity bank-account), or the owner changes the bank of ${bankAccounts.length === 1 ? "the account or deletes it" : "the accounts or deletes them"} in the admin`,
         ]
       : []),
   ]

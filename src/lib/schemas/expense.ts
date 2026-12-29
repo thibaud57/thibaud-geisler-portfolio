@@ -1,12 +1,13 @@
 import { z } from "zod"
 
 import { ExpenseCategory, ExpenseFrequency, ExpenseUsage } from "@/generated/prisma/browser"
+import { endsBeforeStart } from "@/lib/date-time"
 import { companyIdSchema } from "@/lib/ids"
 import {
   notesField,
   optionalDateField,
-  optionalEuroCentsField,
   optionalId,
+  requiredEuroCentsField,
 } from "@/lib/schemas/fields"
 
 const AMOUNT_MESSAGE = "Saisissez un montant positif en euros"
@@ -19,13 +20,13 @@ export const expenseSchema = z
     usage: z.enum(ExpenseUsage, { error: "Choisissez un usage" }),
     category: z.enum(ExpenseCategory, { error: "Choisissez une catégorie" }),
     frequency: z.enum(ExpenseFrequency, { error: "Choisissez une fréquence" }),
-    amountCents: optionalEuroCentsField(AMOUNT_MESSAGE).pipe(z.number({ error: AMOUNT_MESSAGE })),
+    amountCents: requiredEuroCentsField(AMOUNT_MESSAGE),
     firstChargeOn: optionalDateField,
     endsOn: optionalDateField,
     notes: notesField,
   })
   .superRefine(({ firstChargeOn, endsOn }, ctx) => {
-    if (firstChargeOn && endsOn && endsOn < firstChargeOn) {
+    if (endsBeforeStart(firstChargeOn, endsOn)) {
       ctx.addIssue({
         path: ["endsOn"],
         code: "custom",

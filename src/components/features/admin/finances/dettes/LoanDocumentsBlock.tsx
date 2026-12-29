@@ -2,12 +2,14 @@
 
 import { FileText, Upload } from "lucide-react"
 
-import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
+import { ItemsBlock } from "@/components/features/admin/detail/ItemsBlock"
 import { ItemLine, RowActions, useDeleteItem } from "@/components/features/admin/display/ItemRow"
-import { TitledBlock } from "@/components/features/admin/display/TitledBlock"
 import { Button } from "@/components/ui/button"
 import { buildGuardedAssetUrl } from "@/lib/assets"
 import type { LoanId } from "@/lib/ids"
+import { countOf } from "@/lib/text"
+import { RECORD_LINK_CLASS } from "@/lib/typography"
+import { cn } from "@/lib/utils"
 import { deleteLoanDocumentAction } from "@/server/actions/loans"
 import type { AdminLoan } from "@/server/queries/finances"
 
@@ -23,29 +25,19 @@ export function LoanDocumentsBlock({
   const { documents } = loan
 
   return (
-    <TitledBlock
+    <ItemsBlock
       title="Documents"
-      meta={documents.length > 0 ? String(documents.length) : undefined}
+      meta={countOf(documents.length, "document")}
       action={
         <Button type="button" variant="outline" size="sm" onClick={onDeposit}>
           <Upload aria-hidden data-icon="inline-start" />
           Déposer
         </Button>
       }
-      count={1}
+      items={documents}
     >
-      <div className="min-w-0 text-sm">
-        {documents.length === 0 ? (
-          <EmptyValue />
-        ) : (
-          <ul className="flex flex-col gap-1">
-            {documents.map((document) => (
-              <DocumentRow key={document.id} loanId={loan.id} document={document} />
-            ))}
-          </ul>
-        )}
-      </div>
-    </TitledBlock>
+      {(document) => <DocumentRow key={document.id} loanId={loan.id} document={document} />}
+    </ItemsBlock>
   )
 }
 
@@ -71,7 +63,7 @@ function DocumentRow({ loanId, document }: { loanId: LoanId; document: LoanDocum
         href={buildGuardedAssetUrl(document.fileKey)}
         target="_blank"
         rel="noopener noreferrer"
-        className="break-all underline-offset-4 hover:underline"
+        className={cn("break-all", RECORD_LINK_CLASS)}
       >
         {document.fileName}
       </a>

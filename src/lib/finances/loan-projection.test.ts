@@ -66,54 +66,52 @@ describe("projectLoan", () => {
 
 describe("loanEnd", () => {
   it.each([
-    { title: "repays the starting loan in March 2028", loan: loanLine(), end: "2028-03-10" },
+    {
+      title: "repays the starting loan in March 2028",
+      loan: loanLine(),
+      expected: computed("2028-03-10"),
+    },
     {
       title: "counts this month's charge when the statement comes before it",
       loan: loanLine({ balances: [balance("2027-03-08", 300000)] }),
-      end: "2028-02-10",
+      expected: computed("2028-02-10"),
     },
     {
       title: "pushes the end back by a six-month suspension",
       loan: loanLine({ phases: suspendedThenResumed }),
-      end: "2028-09-10",
+      expected: computed("2028-09-10"),
     },
     {
       title: "ends in February 2028 from a lower statement",
       loan: loanLine({
         balances: [balance("2027-03-10", 300000), balance("2027-03-12", 270000)],
       }),
-      end: "2028-02-10",
+      expected: computed("2028-02-10"),
     },
     {
       title: "keeps applying the last dated phase",
       loan: loanLine({ phases: [loanPhaseLine({ endsOn: isoDayToDate("2027-05-31") })] }),
-      end: "2028-03-10",
+      expected: computed("2028-03-10"),
     },
     {
       title: "clears a remainder under one euro",
       loan: loanLine({ balances: [balance("2027-03-10", 25099)] }),
-      end: "2027-04-10",
+      expected: computed("2027-04-10"),
     },
-  ])("$title", ({ loan, end }) => {
+    {
+      title: "has no end when the payment does not cover the interest",
+      loan: loanLine({ phases: [loanPhaseLine({ rateBp: 600, paymentCents: 1000 })] }),
+      expected: { kind: "unknown" },
+    },
+    {
+      title: "dates a repaid loan from its zero statement",
+      loan: loanLine({ balances: [balance("2027-03-12", 0)] }),
+      expected: { kind: "repaid", on: isoDayToDate("2027-03-12") },
+    },
+  ])("$title", ({ loan, expected }) => {
     const result = loanEnd(loan)
 
-    expect(result).toEqual(computed(end))
-  })
-
-  it("has no end when the payment does not cover the interest", () => {
-    const loan = loanLine({ phases: [loanPhaseLine({ rateBp: 600, paymentCents: 1000 })] })
-
-    const result = loanEnd(loan)
-
-    expect(result).toEqual({ kind: "unknown" })
-  })
-
-  it("dates a repaid loan from its zero statement", () => {
-    const loan = loanLine({ balances: [balance("2027-03-12", 0)] })
-
-    const result = loanEnd(loan)
-
-    expect(result).toEqual({ kind: "repaid", on: isoDayToDate("2027-03-12") })
+    expect(result).toEqual(expected)
   })
 })
 

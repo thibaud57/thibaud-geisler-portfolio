@@ -8,13 +8,13 @@ import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import { acceptAttribute, acceptedFilesHint } from "@/lib/accepted-files"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
-import { LOAN_DOCUMENT_EXTENSIONS } from "@/lib/finances/loan-files"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import { addLoanDocumentAction } from "@/server/actions/loans"
 import { initialLoanDocumentFormState } from "@/server/actions/loans.types"
 import type { AdminLoan } from "@/server/queries/finances"
 
-const ACCEPT = acceptAttribute(LOAN_DOCUMENT_EXTENSIONS)
-const HINT = acceptedFilesHint(LOAN_DOCUMENT_EXTENSIONS, MAX_FILE_BYTES)
+const ACCEPT = acceptAttribute(MISSION_DOCUMENT_EXTENSIONS)
+const HINT = acceptedFilesHint(MISSION_DOCUMENT_EXTENSIONS, MAX_FILE_BYTES)
 
 interface Props {
   loan: AdminLoan

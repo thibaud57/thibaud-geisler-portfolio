@@ -23,7 +23,7 @@ import { adminR2 } from "@/lib/r2"
 import { rateLimiter } from "@/lib/rate-limiter"
 import { NO_PURCHASE_FILE } from "@/testing/comptabilite"
 import { pdfBytes } from "@/testing/files"
-import { setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
+import { MISSING_ID, setupMcpSession, textOf, ticketCount } from "@/testing/mcp"
 import {
   FEBRUARY,
   FEBRUARY_RETURN,
@@ -60,7 +60,6 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const MISSING_ID = "0193c0de-0000-7000-8000-000000000001"
 const OLD_KEY = "freelance/comptabilite/factures/ancienne-facture-fictive.pdf"
 
 const invoiceArgs = (id: string) => uploadArgs("invoice", id, "pdf")

@@ -64,16 +64,21 @@ describe("planPhaseWrite on a modified phase", () => {
     expect(plan).toEqual(refused("open_phase_not_last"))
   })
 
-  it("leaves a phase that does not follow on where it is", () => {
-    const plan = planPhaseWrite([before, later], until("2027-10-15"), suspension)
+  it.each([
+    {
+      title: "leaves a phase that does not follow on where it is",
+      end: "2027-10-15",
+      expected: written(undefined),
+    },
+    {
+      title: "refuses an end that runs over a phase that does not follow on",
+      end: "2027-11-15",
+      expected: refused("phase_overlap"),
+    },
+  ])("$title", ({ end, expected }) => {
+    const plan = planPhaseWrite([before, later], until(end), suspension)
 
-    expect(plan).toEqual(written(undefined))
-  })
-
-  it("refuses an end that runs over a phase that does not follow on", () => {
-    const plan = planPhaseWrite([before, later], until("2027-11-15"), suspension)
-
-    expect(plan).toEqual(refused("phase_overlap"))
+    expect(plan).toEqual(expected)
   })
 
   it("refuses to pull the next phase over an earlier one", () => {

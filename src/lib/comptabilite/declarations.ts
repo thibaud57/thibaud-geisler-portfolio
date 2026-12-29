@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleMinus } from "lucide-reac
 
 import type { Publisher, VatDeclarationKind, VatReturnFrequency } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
-import { formatMonthYear, ofMonthYear } from "@/lib/date-time"
+import { earliest, formatMonthYear, latest, ofMonthYear } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
 import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
@@ -266,9 +266,6 @@ const KIND_OF_FREQUENCY: Record<VatReturnFrequency, DerivedKind> = {
 
 // Réel simplifié de TVA supprimé à cette date : l'administration passe d'office l'entreprise aux CA3, trimestrielles par défaut (https://entreprendre.service-public.gouv.fr/actualites/A19171).
 const SIMPLIFIED_REGIME_END = new Date(Date.UTC(2027, 0, 1))
-
-const earliest = (a: Date, b: Date) => (a < b ? a : b)
-const latest = (a: Date, b: Date) => (a > b ? a : b)
 
 // Trimestre et exercice civils : la période qui contient le jour se prend en entier, même à cheval sur le début du régime.
 function periodContaining(day: Date, kind: DerivedKind): VatPeriodKey {

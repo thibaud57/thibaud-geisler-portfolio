@@ -16,6 +16,7 @@ import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
 import { Button } from "@/components/ui/button"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
+import { COMPANY_GONE_TOAST } from "@/lib/admin/toasts"
 import { contractDocumentLabel } from "@/lib/missions/mission-view"
 import {
   createContractDocumentAction,
@@ -72,7 +73,7 @@ function ContractDocumentForm({ document, companies, onDone }: Props & { onDone:
   useSaveFeedback(state, {
     saved: document ? "Pièce mise à jour" : "Pièce créée",
     onSaved: onDone,
-    messages: { company_not_found: "Cette entreprise n'existe plus" },
+    messages: { company_not_found: COMPANY_GONE_TOAST },
     gone: { code: "contract_document_not_found", toast: "Cette pièce a été supprimée" },
   })
 

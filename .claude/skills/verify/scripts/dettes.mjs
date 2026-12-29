@@ -4,7 +4,8 @@
 // et l'établissement se suppriment.
 
 import {
-  BASE, blankPdf, checkedSignOut, cleanupStage, consoleStep, flat, frDate, isoDay, one, openAdmin, play, runPrefix, shortMonth, sql,
+  BASE, blankPdf, checkedCompanyRefusal, checkedSignOut, cleanupStage, consoleStep, count, flat, isoDay, one, openAdmin,
+  parisDay, play, runPrefix, shortMonth, sql,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -14,8 +15,7 @@ const ofLoan = `from finances."Loan" where name like '${prefix}%'`
 const ofDocuments = `from finances."LoanDocument" where "loanId" in (select id ${ofLoan})`
 const ofCompany = `from freelance."Company" where slug like '${prefix}%'`
 
-// Jour de Paris, celui que l'app lit : toutes les dates du prêt se comptent depuis son mois
-const [, month, year] = frDate(new Date()).split("/").map(Number)
+const { month, year } = parisDay()
 const inMonths = (offset, day = 1) => new Date(year, month - 1 + offset, day)
 const startedOn = inMonths(-6, 15)
 // Un mois passé : le restant dû ajouté aujourd'hui ne tombe jamais à la même date
@@ -31,7 +31,6 @@ const session = await openAdmin({ timeout: 60_000 })
 const { page, context, errors, screens } = session
 const state = { href: "", fileKey: "" }
 
-const count = (of) => Number(one(`select count(*) ${of}`))
 const loanRow = () => screens.rows().filter({ hasText: loan })
 const rowText = async () => flat((await loanRow().textContent()) ?? "")
 const detail = () => page.locator('[role="dialog"][data-state="open"]').filter({ hasText: "Restants dus" })
@@ -155,21 +154,14 @@ await play(
         `attendu « ${resumes} » | ${row}`,
       )
     }],
-    ["établissement retenu", async (report) => {
-      await screens.openList("/admin/entreprises")
-      await screens.search(prefix)
-      await screens.rows().filter({ hasText: lender.name }).getByRole("button", { name: /^Supprimer/ }).click()
-      const confirmation = page.getByRole("alertdialog")
-      await confirmation.getByRole("button", { name: "Supprimer", exact: true }).click()
-      await confirmation.getByText("Prêts :").waitFor()
-      const refusal = flat(await confirmation.innerText())
-      report.check(
-        refusal.includes(`Prêts : ${loan}.`) && count(ofCompany) === 1,
-        "la suppression de l'établissement est refusée et nomme le prêt",
-        refusal.slice(0, 200),
-      )
-      await confirmation.getByRole("button", { name: "Annuler" }).click()
-    }],
+    ["établissement retenu", (report) => checkedCompanyRefusal(report, session, {
+      prefix,
+      company: lender.name,
+      cause: "Prêts",
+      record: loan,
+      ofCompany,
+      label: "la suppression de l'établissement est refusée et nomme le prêt",
+    })],
     ["suppression", async (report) => {
       await screens.deleteRow("/admin/dettes", loan)
       const status = await fileStatus()

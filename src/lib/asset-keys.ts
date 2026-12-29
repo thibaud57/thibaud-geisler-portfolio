@@ -1,7 +1,5 @@
 import type { InvoiceFileExtension } from "@/lib/comptabilite/invoice-files"
 import type { ProjectType } from "@/generated/prisma/client"
-import type { LoanDocumentExtension } from "@/lib/finances/loan-files"
-import type { PlacementReportExtension } from "@/lib/finances/placement-files"
 import type { ActivityReportId } from "@/lib/ids"
 import { keysOf } from "@/lib/keys-of"
 import type { MissionDocumentExtension } from "@/lib/missions/document-files"
@@ -109,11 +107,11 @@ export const FINANCE_FOLDER = "freelance/finances"
 const LOAN_DOCUMENT_FOLDER = `${FINANCE_FOLDER}/dettes` as const
 const PLACEMENT_REPORT_FOLDER = `${FINANCE_FOLDER}/placements` as const
 
-export function loanDocumentKey(token: string, extension: LoanDocumentExtension): string {
+export function loanDocumentKey(token: string, extension: MissionDocumentExtension): string {
   return `${LOAN_DOCUMENT_FOLDER}/${token}.${extension}`
 }
 
-export function placementReportKey(token: string, extension: PlacementReportExtension): string {
+export function placementReportKey(token: string, extension: MissionDocumentExtension): string {
   return `${PLACEMENT_REPORT_FOLDER}/${token}.${extension}`
 }
 

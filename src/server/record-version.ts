@@ -3,7 +3,7 @@ import "server-only"
 import { Prisma } from "@/generated/prisma/client"
 import { recordVersion, type StaleError } from "@/lib/record-version"
 
-import { fail, ok, type DomainResult } from "./result"
+import { fail, ok, type DomainResult, type NotFound } from "./result"
 
 // Liste fermée : le nom de table entre dans le SQL par ces constantes, jamais par une chaîne venue de l'extérieur (`prisma/locking.md`). Une fiche qui rejoint la protection ajoute sa ligne ici.
 const LOCKABLE_TABLES = {
@@ -62,4 +62,19 @@ export function checkRowVersion<T extends { updatedAt: Date }>(
 ): DomainResult<true, { code: "not_found" } | StaleError> {
   if (expected === undefined) return ok(true)
   return checkRecordVersion(row && versionOf(row), expected)
+}
+
+// Verrou, relecture et contrôle de version d'une fiche, en premier ordre de la transaction.
+export async function lockVersionedRow<T extends { updatedAt: Date }>(
+  tx: Prisma.TransactionClient,
+  table: LockableTable,
+  id: string,
+  read: () => Promise<T | null>,
+  expected: string | undefined,
+): Promise<DomainResult<T, NotFound | StaleError>> {
+  await lockRow(tx, table, id)
+  const row = await read()
+  const version = checkRowVersion(row, expected)
+  if (!version.ok) return version
+  return row ? ok(row) : fail({ code: "not_found" })
 }

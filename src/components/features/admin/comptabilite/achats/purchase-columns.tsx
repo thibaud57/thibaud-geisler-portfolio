@@ -12,7 +12,9 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
+  notesColumn,
   truncatedCell,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { assertNever } from "@/lib/assert-never"
@@ -84,12 +86,10 @@ function fileCell({ label, file }: AdminPurchase) {
   ) : null
 }
 
-type CellSpec = Pick<Column<AdminPurchase>, "cell" | "sortValue" | "align" | "className">
-
 export function purchaseColumns(): Column<AdminPurchase>[] {
   const column = (
     key: Exclude<PurchaseColumnKey, "purchase">,
-    spec: CellSpec,
+    spec: CellSpec<AdminPurchase>,
   ): Column<AdminPurchase> => ({
     key,
     header: HEADERS[key],
@@ -152,10 +152,10 @@ export function purchaseColumns(): Column<AdminPurchase>[] {
       cell: (row) => formatDateOnly(row.paidOn),
     }),
     column("invoiceNumber", { cell: (row) => truncatedCell(row.invoiceNumber) }),
-    column("notes", {
-      className: "text-muted-foreground",
-      cell: (row) => truncatedCell(row.notes),
-    }),
+    column(
+      "notes",
+      notesColumn((row) => row.notes),
+    ),
     column("file", { cell: fileCell }),
   ]
 }

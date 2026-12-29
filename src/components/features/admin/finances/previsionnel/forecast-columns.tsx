@@ -13,7 +13,7 @@ import {
 } from "@/components/features/admin/finances/previsionnel/forecast-table-widths"
 import type { Column } from "@/components/features/admin/table/DataTable"
 import { StackedCell } from "@/components/features/admin/table/StackedCell"
-import { AMOUNT_COLUMN } from "@/components/features/admin/table/table-cells"
+import { AMOUNT_COLUMN, type CellSpec } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { formatDays } from "@/lib/crm/opportunities"
 import { formatWholeEuros } from "@/lib/currency"
@@ -34,8 +34,6 @@ import { cn } from "@/lib/utils"
 
 // Le mois, en jour ISO : la clé de sa ligne.
 export type ForecastRow = ForecastMonth & { readonly id: string }
-
-type CellSpec = Pick<Column<ForecastRow>, "cell" | "sortValue" | "align" | "className">
 
 // Une part projetée se lit en atténué ; mêlée à du réel, elle passe sous le total.
 function producedCell(month: ForecastMonth) {
@@ -75,7 +73,7 @@ function netCell(month: ForecastMonth) {
 export function forecastColumns(): Column<ForecastRow>[] {
   const column = (
     key: Exclude<ForecastColumnKey, "month" | "actions">,
-    spec: CellSpec,
+    spec: CellSpec<ForecastRow>,
   ): Column<ForecastRow> => ({
     key,
     header: FORECAST_FIELD_LABELS[key],

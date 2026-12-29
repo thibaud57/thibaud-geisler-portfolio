@@ -34,6 +34,7 @@ import {
   seedPublisher,
   storedCompanyVersion,
   storedCompanyWithLegalEntity,
+  storedExpense,
 } from "@/testing/prisma"
 import type { CompanyInput } from "@/lib/schemas/company"
 import { retrieveCompanyLogo } from "@/server/company-logo/fetch-company-logo"
@@ -1063,49 +1064,37 @@ describe("deleteCompany", () => {
       error: { code: "company_in_use", expenses: [{ id: expenseId, name: "Hébergement web" }] },
     })
     expect(await prisma.company.count()).toBe(1)
-    expect(await prisma.expense.findUniqueOrThrow({ where: { id: expenseId } })).toMatchObject({
-      companyId: company.id,
-    })
+    expect(await storedExpense(expenseId)).toMatchObject({ companyId: company.id })
   })
 
-  it("refuses to delete a company a loan points to", async () => {
+  it.each([
+    {
+      record: "a loan",
+      cause: "loans",
+      name: "Prêt auto",
+      seed: (companyId: string) => seedLoan({ loan: { companyId } }),
+    },
+    {
+      record: "a placement",
+      cause: "placements",
+      name: "ETF Monde",
+      seed: (companyId: string) => seedPlacement({ placement: { companyId } }),
+    },
+    {
+      record: "a bank account",
+      cause: "bankAccounts",
+      name: "Compte courant",
+      seed: (companyId: string) => seedBankAccount({ companyId }),
+    },
+  ])("refuses to delete a company $record points to", async ({ cause, name, seed }) => {
     const company = await seedCompany()
-    const loanId = await seedLoan({ loan: { companyId: company.id } })
+    const id = await seed(company.id)
 
     const result = await deleteCompany(companyIdOf(company))
 
     expect(result).toMatchObject({
       ok: false,
-      error: { code: "company_in_use", loans: [{ id: loanId, name: "Prêt auto" }] },
-    })
-    expect(await prisma.company.count()).toBe(1)
-  })
-
-  it("refuses to delete a company a placement points to", async () => {
-    const company = await seedCompany()
-    const placementId = await seedPlacement({ placement: { companyId: company.id } })
-
-    const result = await deleteCompany(companyIdOf(company))
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: "company_in_use", placements: [{ id: placementId, name: "ETF Monde" }] },
-    })
-    expect(await prisma.company.count()).toBe(1)
-  })
-
-  it("refuses to delete a company a bank account points to", async () => {
-    const company = await seedCompany()
-    const bankAccountId = await seedBankAccount({ companyId: company.id })
-
-    const result = await deleteCompany(companyIdOf(company))
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: {
-        code: "company_in_use",
-        bankAccounts: [{ id: bankAccountId, name: "Compte courant" }],
-      },
+      error: { code: "company_in_use", [cause]: [{ id, name }] },
     })
     expect(await prisma.company.count()).toBe(1)
   })

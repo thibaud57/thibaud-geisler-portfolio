@@ -7,6 +7,7 @@ import {
   loanLine,
   loanPhaseLine,
   suspendedThenResumed,
+  TODAY,
 } from "@/testing/finances"
 
 import {
@@ -22,8 +23,6 @@ import {
   shownRateBp,
 } from "./loans"
 
-const TODAY = isoDayToDate("2027-03-15")
-
 const repaid = [balance("2027-03-10", 0)]
 
 const dated = loanPhaseLine({ endsOn: isoDayToDate("2026-12-31") })
@@ -33,28 +32,25 @@ const later = loanPhaseLine({ startsOn: isoDayToDate("2027-06-01"), paymentCents
 const [, suspension] = suspendedThenResumed
 
 describe("phaseOn", () => {
-  it("returns the covering phase", () => {
-    const phase = phaseOn(suspendedThenResumed, isoDayToDate("2027-04-01"))
+  it.each([
+    {
+      title: "returns the covering phase",
+      phases: suspendedThenResumed,
+      on: isoDayToDate("2027-04-01"),
+      expected: suspension,
+    },
+    { title: "extends a dated phase nothing follows", phases: [dated], on: TODAY, expected: dated },
+    {
+      title: "keeps the earlier phase inside a gap",
+      phases: [later, dated],
+      on: TODAY,
+      expected: dated,
+    },
+    { title: "has no phase before the first one", phases: [later], on: TODAY, expected: null },
+  ])("$title", ({ phases, on, expected }) => {
+    const phase = phaseOn(phases, on)
 
-    expect(phase).toBe(suspension)
-  })
-
-  it("extends a dated phase nothing follows", () => {
-    const phase = phaseOn([dated], TODAY)
-
-    expect(phase).toBe(dated)
-  })
-
-  it("keeps the earlier phase inside a gap", () => {
-    const phase = phaseOn([later, dated], TODAY)
-
-    expect(phase).toBe(dated)
-  })
-
-  it("has no phase before the first one", () => {
-    const phase = phaseOn([later], TODAY)
-
-    expect(phase).toBeNull()
+    expect(phase).toBe(expected)
   })
 })
 
@@ -109,22 +105,14 @@ describe("loanStatus", () => {
 })
 
 describe("currentPaymentCents", () => {
-  it("adds the insurance to the payment", () => {
-    const payment = currentPaymentCents(loanLine(), TODAY)
+  it.each([
+    { title: "adds the insurance to the payment", loan: loanLine(), cents: 25400 },
+    { title: "pays nothing once repaid", loan: loanLine({ balances: repaid }), cents: 0 },
+    { title: "pays nothing before the first phase", loan: loanLine({ phases: [later] }), cents: 0 },
+  ])("$title", ({ loan, cents }) => {
+    const payment = currentPaymentCents(loan, TODAY)
 
-    expect(payment).toBe(25400)
-  })
-
-  it("pays nothing once repaid", () => {
-    const payment = currentPaymentCents(loanLine({ balances: repaid }), TODAY)
-
-    expect(payment).toBe(0)
-  })
-
-  it("pays nothing before the first phase", () => {
-    const payment = currentPaymentCents(loanLine({ phases: [later] }), TODAY)
-
-    expect(payment).toBe(0)
+    expect(payment).toBe(cents)
   })
 })
 
@@ -161,30 +149,41 @@ describe("loanTableSubtitle", () => {
 })
 
 describe("nextLoanChargeOn", () => {
-  it("moves to next month once the day has passed", () => {
-    const next = nextLoanChargeOn(loanLine(), TODAY)
+  it.each([
+    {
+      title: "moves to next month once the day has passed",
+      loan: loanLine(),
+      from: TODAY,
+      expected: "2027-04-10",
+    },
+    {
+      title: "returns today when the charge falls today",
+      loan: loanLine({ chargeDay: 15 }),
+      from: TODAY,
+      expected: "2027-03-15",
+    },
+    {
+      title: "skips a suspension up to the next paid phase",
+      loan: loanLine({ phases: suspendedThenResumed }),
+      from: isoDayToDate("2027-04-15"),
+      expected: "2027-10-10",
+    },
+    {
+      title: "waits for the first phase",
+      loan: loanLine({ phases: [later] }),
+      from: TODAY,
+      expected: "2027-06-10",
+    },
+    {
+      title: "brings day 31 back to the month end",
+      loan: loanLine({ chargeDay: 31 }),
+      from: isoDayToDate("2027-02-10"),
+      expected: "2027-02-28",
+    },
+  ])("$title", ({ loan, from, expected }) => {
+    const next = nextLoanChargeOn(loan, from)
 
-    expect(next).toEqual(isoDayToDate("2027-04-10"))
-  })
-
-  it("returns today when the charge falls today", () => {
-    const next = nextLoanChargeOn(loanLine({ chargeDay: 15 }), TODAY)
-
-    expect(next).toEqual(TODAY)
-  })
-
-  it("skips a suspension up to the next paid phase", () => {
-    const loan = loanLine({ phases: suspendedThenResumed })
-
-    const next = nextLoanChargeOn(loan, isoDayToDate("2027-04-15"))
-
-    expect(next).toEqual(isoDayToDate("2027-10-10"))
-  })
-
-  it("waits for the first phase", () => {
-    const next = nextLoanChargeOn(loanLine({ phases: [later] }), TODAY)
-
-    expect(next).toEqual(isoDayToDate("2027-06-10"))
+    expect(next).toEqual(isoDayToDate(expected))
   })
 
   it.each([
@@ -197,12 +196,6 @@ describe("nextLoanChargeOn", () => {
     const next = nextLoanChargeOn(loan, isoDayToDate("2027-04-15"))
 
     expect(next).toBeNull()
-  })
-
-  it("brings day 31 back to the month end", () => {
-    const next = nextLoanChargeOn(loanLine({ chargeDay: 31 }), isoDayToDate("2027-02-10"))
-
-    expect(next).toEqual(isoDayToDate("2027-02-28"))
   })
 })
 

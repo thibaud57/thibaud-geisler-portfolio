@@ -5,6 +5,7 @@ import { urssafAmounts } from "@/lib/comptabilite/declarations"
 import { invoiceAmounts } from "@/lib/comptabilite/invoice-amounts"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminInvoice, adminUrssafPeriod, adminVatPeriod, month } from "@/testing/comptabilite"
+import { rateWithCeiling, TODAY } from "@/testing/finances"
 
 import {
   formatRunway,
@@ -16,14 +17,7 @@ import {
   type ThresholdKey,
 } from "./treasury"
 
-const TODAY = isoDayToDate("2027-03-15")
-
-const RATE: DatedRate = {
-  validFrom: isoDayToDate("2026-01-01"),
-  contributionRateBp: 2500,
-  withAcre: false,
-  taxProvisionRateBp: 200,
-}
+const RATE: DatedRate = rateWithCeiling()
 
 const FEBRUARY = {
   kind: "CA3_MENSUELLE",
@@ -164,48 +158,38 @@ describe("setAside", () => {
     })
   })
 
-  it("does not add a current month already stored", () => {
-    const input = startingSituation({
-      urssafPeriods: [
-        adminUrssafPeriod({
-          month: month("2027-03"),
-          contributions: { kind: "computed", euros: 2_500 },
-        }),
-        adminUrssafPeriod(),
-      ],
-      currentMonth: marchMonth([1_000_000]),
-    })
-
-    const result = setAside(input, TODAY)
-
-    expect(result).toMatchObject({
+  it.each([
+    {
+      stored: "stored",
+      status: "A_DECLARER",
       urssafCents: 450_000,
-      urssafMonths: [month("2027-02"), month("2027-03")],
-      urssafCurrentMonth: false,
-    })
-  })
+      urssafMonths: ["2027-02", "2027-03"],
+    },
+    { stored: "debited", status: "PRELEVEE", urssafCents: 200_000, urssafMonths: ["2027-02"] },
+  ] as const)(
+    "does not add a current month already $stored",
+    ({ status, urssafCents, urssafMonths }) => {
+      const input = startingSituation({
+        urssafPeriods: [
+          adminUrssafPeriod({
+            month: month("2027-03"),
+            status,
+            contributions: { kind: "computed", euros: 2_500 },
+          }),
+          adminUrssafPeriod(),
+        ],
+        currentMonth: marchMonth([1_000_000]),
+      })
 
-  it("does not add a current month already debited", () => {
-    const input = startingSituation({
-      urssafPeriods: [
-        adminUrssafPeriod({
-          month: month("2027-03"),
-          status: "PRELEVEE",
-          contributions: { kind: "computed", euros: 2_500 },
-        }),
-        adminUrssafPeriod(),
-      ],
-      currentMonth: marchMonth([1_000_000]),
-    })
+      const result = setAside(input, TODAY)
 
-    const result = setAside(input, TODAY)
-
-    expect(result).toMatchObject({
-      urssafCents: 200_000,
-      urssafMonths: [month("2027-02")],
-      urssafCurrentMonth: false,
-    })
-  })
+      expect(result).toMatchObject({
+        urssafCents,
+        urssafMonths: urssafMonths.map(month),
+        urssafCurrentMonth: false,
+      })
+    },
+  )
 
   it("flags a month without a contribution rate", () => {
     const input = startingSituation({ currentMonth: marchMonth([1_000_000], null) })
@@ -259,26 +243,28 @@ describe("setAside", () => {
     expect(result).toMatchObject({ vatCents: 200_000, vatPeriodCount: 1 })
   })
 
-  it("counts a stored current period once", () => {
+  it.each([
+    {
+      title: "counts a stored current period once",
+      status: "A_DECLARER",
+      vatCents: 200_000,
+      vatPeriodCount: 1,
+    },
+    {
+      title: "does not add a current VAT period already debited",
+      status: "PRELEVEE",
+      vatCents: 0,
+      vatPeriodCount: 0,
+    },
+  ] as const)("$title", ({ status, vatCents, vatPeriodCount }) => {
     const input = startingSituation({
-      vatPeriods: [adminVatPeriod({ ...MARCH, payableCents: 200_000 })],
+      vatPeriods: [adminVatPeriod({ ...MARCH, status, payableCents: 200_000 })],
       currentVat: { ...MARCH, payableCents: 200_000 },
     })
 
     const result = setAside(input, TODAY)
 
-    expect(result).toMatchObject({ vatCents: 200_000, vatPeriodCount: 1 })
-  })
-
-  it("does not add a current VAT period already debited", () => {
-    const input = startingSituation({
-      vatPeriods: [adminVatPeriod({ ...MARCH, status: "PRELEVEE", payableCents: 200_000 })],
-      currentVat: { ...MARCH, payableCents: 200_000 },
-    })
-
-    const result = setAside(input, TODAY)
-
-    expect(result).toMatchObject({ vatCents: 0, vatPeriodCount: 0 })
+    expect(result).toMatchObject({ vatCents, vatPeriodCount })
   })
 
   it("flags a regime without frequency", () => {
@@ -383,23 +369,24 @@ describe("receivables", () => {
     ])
   })
 
-  it("measures the oldest delay", () => {
-    const invoices = [
-      unpaid("F202702-2", "2027-03-10", 100_000, null),
-      unpaid("F202701-1", "2027-01-29", 100_000, null),
-    ]
-
+  it.each([
+    {
+      title: "measures the oldest delay",
+      invoices: [
+        unpaid("F202702-2", "2027-03-10", 100_000, null),
+        unpaid("F202701-1", "2027-01-29", 100_000, null),
+      ],
+      days: 45,
+    },
+    {
+      title: "has no delay when nothing is overdue",
+      invoices: [unpaid("F202702-2", "2027-03-15", 100_000, null)],
+      days: 0,
+    },
+  ])("$title", ({ invoices, days }) => {
     const result = receivables(invoices, TODAY)
 
-    expect(result.oldestLateDays).toBe(45)
-  })
-
-  it("has no delay when nothing is overdue", () => {
-    const invoices = [unpaid("F202702-2", "2027-03-15", 100_000, null)]
-
-    const result = receivables(invoices, TODAY)
-
-    expect(result.oldestLateDays).toBe(0)
+    expect(result.oldestLateDays).toBe(days)
   })
 
   it("returns the last payment", () => {
@@ -435,22 +422,14 @@ describe("thresholds", () => {
     endDate: isoDayToDate(endDate),
   })
 
-  it("crosses the runway threshold at 5.96 months", () => {
-    const threshold = thresholdOf("runway", { runwayMonths: 5.96 })
+  it.each([
+    { title: "crosses the runway threshold at 5.96 months", months: 5.96, ok: false },
+    { title: "holds the runway threshold at six months", months: 6, ok: true },
+    { title: "holds the runway threshold without a measure", months: null, ok: true },
+  ])("$title", ({ months, ok }) => {
+    const threshold = thresholdOf("runway", { runwayMonths: months })
 
-    expect(threshold?.ok).toBe(false)
-  })
-
-  it("holds the runway threshold at six months", () => {
-    const threshold = thresholdOf("runway", { runwayMonths: 6 })
-
-    expect(threshold?.ok).toBe(true)
-  })
-
-  it("holds the runway threshold without a measure", () => {
-    const threshold = thresholdOf("runway", { runwayMonths: null })
-
-    expect(threshold?.ok).toBe(true)
+    expect(threshold?.ok).toBe(ok)
   })
 
   it("says how much provision is missing", () => {
@@ -479,39 +458,30 @@ describe("thresholds", () => {
     expect(threshold?.ok).toBe(ok)
   })
 
-  it("needs a signed phase covering the day two months ahead", () => {
-    const signedPhases = [phase("2027-01-01", "2027-05-31"), phase("2027-04-01", "2027-06-30")]
-
+  it.each([
+    {
+      title: "needs a signed phase covering the day two months ahead",
+      signedPhases: [phase("2027-01-01", "2027-05-31"), phase("2027-04-01", "2027-06-30")],
+      expected: { ok: true, signedUntil: isoDayToDate("2027-06-30") },
+    },
+    {
+      title: "reads the signature up to the latest signed phase",
+      signedPhases: [phase("2027-01-01", "2027-05-31"), phase("2027-06-01", "2027-09-30")],
+      expected: { ok: true, signedUntil: isoDayToDate("2027-09-30") },
+    },
+    {
+      title: "crosses the signed mission threshold when the only phase starts later",
+      signedPhases: [phase("2027-06-01", "2027-09-30")],
+      expected: { ok: false, signedUntil: null, ahead: isoDayToDate("2027-05-15") },
+    },
+    {
+      title: "crosses the signed mission threshold when every phase ends sooner",
+      signedPhases: [phase("2027-01-01", "2027-04-30")],
+      expected: { ok: false, signedUntil: null },
+    },
+  ])("$title", ({ signedPhases, expected }) => {
     const threshold = thresholdOf("signed_mission", { signedPhases })
 
-    expect(threshold).toMatchObject({ ok: true, signedUntil: isoDayToDate("2027-06-30") })
-  })
-
-  it("reads the signature up to the latest signed phase", () => {
-    const signedPhases = [phase("2027-01-01", "2027-05-31"), phase("2027-06-01", "2027-09-30")]
-
-    const threshold = thresholdOf("signed_mission", { signedPhases })
-
-    expect(threshold).toMatchObject({ ok: true, signedUntil: isoDayToDate("2027-09-30") })
-  })
-
-  it("crosses the signed mission threshold when the only phase starts later", () => {
-    const signedPhases = [phase("2027-06-01", "2027-09-30")]
-
-    const threshold = thresholdOf("signed_mission", { signedPhases })
-
-    expect(threshold).toMatchObject({
-      ok: false,
-      signedUntil: null,
-      ahead: isoDayToDate("2027-05-15"),
-    })
-  })
-
-  it("crosses the signed mission threshold when every phase ends sooner", () => {
-    const signedPhases = [phase("2027-01-01", "2027-04-30")]
-
-    const threshold = thresholdOf("signed_mission", { signedPhases })
-
-    expect(threshold).toMatchObject({ ok: false, signedUntil: null })
+    expect(threshold).toMatchObject(expected)
   })
 })

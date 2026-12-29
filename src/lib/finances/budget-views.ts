@@ -18,9 +18,7 @@ import {
   monthlyFromYearlyCents,
   nextChargeOn,
   OCCURRENCES_PER_YEAR,
-  vitalMinimumCents,
   yearlyCostCents,
-  type ExpenseLine,
 } from "./expenses"
 import {
   currentPaymentCents,
@@ -30,10 +28,9 @@ import {
   loanResumesOn,
   loanStatus,
   nextLoanChargeOn,
-  owedMonthlyCents,
-  type LoanLine,
 } from "./loans"
 import { isFed, nextPaymentOn } from "./placements"
+import { vitalMinimumCents } from "./vital-minimum"
 
 export const BUDGET_VIEWS = ["all", "perso", "pro", "prets", "versements"] as const
 
@@ -126,7 +123,7 @@ const VIEW_KIND: Record<BudgetView, BudgetRow["kind"] | null> = {
 // `null` : la vue mêle les usages.
 export const viewUsage = (view: BudgetView): ExpenseUsage | null => VIEW_USAGE[view]
 
-// Le minimum vital compte les dépenses personnelles et les prêts, sans les versements : seules les vues Tout et Perso le montrent.
+// Le minimum vital compte les dépenses de la vue et les prêts, sans les versements : seules les vues Tout et Perso le montrent.
 export const showsVitalMinimum = (view: BudgetView): boolean => view === "all" || view === "perso"
 
 // Une vue d'une seule nature de ligne n'a qu'un groupe : elle s'en passe.
@@ -335,15 +332,6 @@ export function budgetTotals(rows: readonly BudgetRow[], today: Date) {
   return { monthlyCents: monthlyFromYearlyCents(yearlyCents), yearlyCents }
 }
 
-// Les mensualités sont en centimes entiers : les ajouter n'arrondit pas une seconde fois.
-export function budgetVitalCents(
-  expenses: readonly ExpenseLine[],
-  loans: readonly LoanLine[],
-  today: Date,
-): number {
-  return vitalMinimumCents(expenses, today) + owedMonthlyCents(loans, today)
-}
-
 export function monthlyBreakdown(rows: readonly BudgetRow[], today: Date): string | null {
   const parts = keysOf(BUDGET_GROUP_LABELS).flatMap((group) => {
     const members = rows.filter((row) => rowGroup(row) === group)
@@ -389,7 +377,7 @@ export function budgetIndicators(view: BudgetView, rows: readonly BudgetRow[], t
   return {
     ...budgetTotals(shown, today),
     vitalCents: showsVitalMinimum(view)
-      ? budgetVitalCents(expensesOf(shown), loansOf(shown), today)
+      ? vitalMinimumCents(expensesOf(shown), loansOf(shown), today)
       : null,
     next: earliestCharge(shown, today),
   }

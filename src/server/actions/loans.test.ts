@@ -163,4 +163,38 @@ describe("loan actions", () => {
       errors: { on: ["Un restant dû existe déjà à cette date."] },
     })
   })
+
+  it("answers record_stale when the loan changed since the form opened", async () => {
+    vi.mocked(domain.updateLoan).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await updateLoanAction(initialLoanFormState, loanForm())
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+  })
+
+  it("answers record_stale when the phase changed since the form opened", async () => {
+    vi.mocked(domain.saveLoanPhase).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await saveLoanPhaseAction(
+      "loan-1",
+      "phase-1",
+      initialLoanPhaseFormState,
+      phaseForm(),
+    )
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+  })
+
+  it("answers record_stale when the balance changed since the form opened", async () => {
+    vi.mocked(domain.saveLoanBalance).mockResolvedValueOnce(fail({ code: "stale" }))
+
+    const state = await saveLoanBalanceAction(
+      "loan-1",
+      "balance-1",
+      initialLoanBalanceFormState,
+      balanceForm(),
+    )
+
+    expect(state).toMatchObject({ ok: false, message: "record_stale" })
+  })
 })

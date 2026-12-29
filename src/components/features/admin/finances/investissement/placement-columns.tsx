@@ -11,15 +11,16 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
+  notesColumn,
   sortedLast,
   truncatedCell,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
-import { formatExactEuros, formatWholeEuros } from "@/lib/currency"
+import { formatExactEuros, formatShare, formatWholeEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import { yearPaidInCents } from "@/lib/finances/placement-views"
 import {
-  formatShare,
   latestStatement,
   PLACEMENT_CATEGORY_ICONS,
   PLACEMENT_CATEGORY_LABELS,
@@ -30,8 +31,6 @@ import {
   yearGain,
 } from "@/lib/finances/placements"
 import type { AdminPlacement } from "@/server/queries/finances"
-
-type CellSpec = Pick<Column<AdminPlacement>, "cell" | "sortValue" | "align" | "className">
 
 export const placementTitleCell = ({ name, company }: AdminPlacement) => (
   <TitleCell
@@ -45,7 +44,7 @@ export function placementColumns(year: number): Column<AdminPlacement>[] {
   const column = (
     key: Exclude<PlacementColumnKey, "placement" | "actions">,
     header: string,
-    spec: CellSpec,
+    spec: CellSpec<AdminPlacement>,
   ): Column<AdminPlacement> => ({
     key,
     header,
@@ -115,9 +114,10 @@ export function placementColumns(year: number): Column<AdminPlacement>[] {
       sortValue: (placement) => sortedLast(latestStatement(placement)?.on.getTime()),
       cell: (placement) => formatDateOnly(latestStatement(placement)?.on ?? null),
     }),
-    column("notes", LABELS.notes, {
-      className: "text-muted-foreground",
-      cell: ({ notes }) => truncatedCell(notes),
-    }),
+    column(
+      "notes",
+      LABELS.notes,
+      notesColumn((placement) => placement.notes),
+    ),
   ]
 }

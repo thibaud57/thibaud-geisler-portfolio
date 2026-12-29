@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { adminPlacement, statement } from "@/testing/finances"
+import { adminPlacement, statement, TODAY } from "@/testing/finances"
 
 import {
   allocation,
@@ -18,8 +18,6 @@ import {
   yearEndValues,
   yearGroupMeta,
 } from "./placement-views"
-
-const TODAY = isoDayToDate("2027-03-15")
 
 // Le placement de départ : sans relevé en 2027.
 const etf = adminPlacement()
@@ -147,26 +145,30 @@ describe("placementIndicators", () => {
     })
   })
 
-  it("has no rate when nothing was invested", () => {
-    const indicators = placementIndicators([emptied], TODAY)
+  it.each([
+    {
+      title: "has no rate when nothing was invested",
+      placements: [emptied],
+      expected: { rate: null, cents: 0, unknown: [] },
+    },
+    {
+      title: "has no gain amount without a statement in the year",
+      placements: [etf],
+      expected: { rate: null, cents: null, unknown: [] },
+    },
+    {
+      title: "keeps a gain without capital out of the rate but not out of the amount",
+      placements: [read, drained],
+      expected: {
+        rate: expect.closeTo(40000 / 1940000, 6) as unknown,
+        cents: 45000,
+        unknown: [],
+      },
+    },
+  ])("$title", ({ placements, expected }) => {
+    const indicators = placementIndicators(placements, TODAY)
 
-    expect(indicators.gain).toEqual({ rate: null, cents: 0, unknown: [] })
-  })
-
-  it("has no gain amount without a statement in the year", () => {
-    const indicators = placementIndicators([etf], TODAY)
-
-    expect(indicators.gain).toEqual({ rate: null, cents: null, unknown: [] })
-  })
-
-  it("keeps a gain without capital out of the rate but not out of the amount", () => {
-    const indicators = placementIndicators([read, drained], TODAY)
-
-    expect(indicators.gain).toEqual({
-      rate: expect.closeTo(40000 / 1940000, 6) as unknown,
-      cents: 45000,
-      unknown: [],
-    })
+    expect(indicators.gain).toEqual(expected)
   })
 
   it("counts monthly payments of running placements only", () => {
@@ -301,8 +303,8 @@ describe("placementFooter", () => {
     const rows = [read, paused, soldThisYear]
 
     const footer = placementFooter(rows, 2027)
-
     const { valueCents, monthlyPaymentCents, gain } = placementIndicators(rows, TODAY)
+
     expect(footer).toEqual({
       monthlyPaymentCents: 30000,
       valueCents: 2390000,

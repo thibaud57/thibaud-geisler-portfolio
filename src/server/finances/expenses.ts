@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
 import type { ExpenseInput } from "@/lib/schemas/expense"
 import { writeItem } from "@/server/missions/workstream-writes"
-import { checkRowVersion, lockRow } from "@/server/record-version"
+import { lockVersionedRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { refusingGoneCompany } from "./company-link"
@@ -29,14 +29,14 @@ export function updateExpense(
 ): Promise<DomainResult<{ id: ExpenseId }, ExpenseWriteError>> {
   return refusingGoneCompany(() =>
     prisma.$transaction(async (tx): Promise<DomainResult<{ id: ExpenseId }, ExpenseWriteError>> => {
-      await lockRow(tx, "Expense", id)
-      const stored = await tx.expense.findUnique({
-        where: { id },
-        select: { updatedAt: true },
-      })
-      const version = checkRowVersion(stored, expectedVersion)
-      if (!version.ok) return version
-      if (!stored) return fail({ code: "not_found" })
+      const stored = await lockVersionedRow(
+        tx,
+        "Expense",
+        id,
+        () => tx.expense.findUnique({ where: { id }, select: { updatedAt: true } }),
+        expectedVersion,
+      )
+      if (!stored.ok) return stored
       // Compté sous le verrou de la dépense, que toute écriture qui lui rattache un achat prend d'abord.
       if (input.usage === "PERSO" && (await tx.purchase.count({ where: { expenseId: id } }))) {
         return fail({ code: "usage_has_purchases" })

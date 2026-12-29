@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
+import { TODAY } from "@/testing/finances"
 
 import { statementDay } from "./bank-accounts"
 
 const STORED_ON = isoDayToDate("2027-02-28")
-const TODAY = isoDayToDate("2027-03-15")
 const CHOSEN = isoDayToDate("2027-03-10")
 
 const stored = { balanceCents: 483075, balanceOn: STORED_ON }

@@ -4,7 +4,7 @@ import { CompanyLogoTile } from "@/components/features/admin/display/CompanyLogo
 import { GlyphTile } from "@/components/features/admin/display/GlyphTile"
 import type { AdminLoan } from "@/server/queries/finances"
 
-// Visuel d'un prêt en tête de ligne : le logo de l'entreprise, sinon le glyphe d'un proche.
+// Un proche n'a pas de fiche, donc pas de logo.
 export function LoanCounterpartyTile({ company }: Pick<AdminLoan, "company">) {
   return company ? (
     <CompanyLogoTile logoFilename={company.logoFilename} />

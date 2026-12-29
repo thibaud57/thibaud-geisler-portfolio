@@ -86,15 +86,30 @@ describe("purchase keys", () => {
   })
 })
 
-describe("loan document keys", () => {
-  it("keeps loan documents in the private folder", () => {
-    const key = loanDocumentKey("0192f3a0-eeee-7000-8000-000000000007", "pdf")
+describe("finance file keys", () => {
+  it.each([
+    {
+      files: "loan documents",
+      keyOf: loanDocumentKey,
+      expected: "freelance/finances/dettes/0192f3a0-eeee-7000-8000-000000000007.pdf",
+      id: "0192f3a0-eeee-7000-8000-000000000007",
+      label: "Documents de prêt",
+    },
+    {
+      files: "placement reports",
+      keyOf: placementReportKey,
+      expected: "freelance/finances/placements/0192f3a0-ffff-7000-8000-000000000008.pdf",
+      id: "0192f3a0-ffff-7000-8000-000000000008",
+      label: "Rapports de placement",
+    },
+  ])("keeps $files in the private folder", ({ keyOf, id, expected, label }) => {
+    const key = keyOf(id, "pdf")
 
-    expect(key).toBe("freelance/finances/dettes/0192f3a0-eeee-7000-8000-000000000007.pdf")
+    expect(key).toBe(expected)
     expect(isAdminAssetKey(key)).toBe(true)
     expect(isGuardedAssetKey(key)).toBe(true)
     expect(validateAssetPath(key.split("/")).ok).toBe(true)
-    expect(storedFolderOf(key)).toMatchObject({ domain: "Finances", label: "Documents de prêt" })
+    expect(storedFolderOf(key)).toMatchObject({ domain: "Finances", label })
   })
 })
 
@@ -145,19 +160,5 @@ describe("projectAssetFolder", () => {
     const folder = projectAssetFolder(type)
 
     expect(folder).toBe(expected)
-  })
-})
-
-describe("placement report keys", () => {
-  it("keeps placement reports in the private folder", () => {
-    const key = placementReportKey("0192f3a0-ffff-7000-8000-000000000008", "pdf")
-
-    expect(key).toBe("freelance/finances/placements/0192f3a0-ffff-7000-8000-000000000008.pdf")
-    expect(isGuardedAssetKey(key)).toBe(true)
-    expect(validateAssetPath(key.split("/")).ok).toBe(true)
-    expect(storedFolderOf(key)).toMatchObject({
-      domain: "Finances",
-      label: "Rapports de placement",
-    })
   })
 })

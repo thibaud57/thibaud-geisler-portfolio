@@ -87,51 +87,56 @@ describe("loanFormSchema", () => {
 })
 
 describe("loanPhaseSchema", () => {
-  it("rejects a phase that ends before it starts", () => {
-    const input = phaseFields({ endsOn: "2027-03-31" })
+  it.each([
+    {
+      title: "rejects a phase that ends before it starts",
+      overrides: { endsOn: "2027-03-31" },
+      field: "endsOn",
+    },
+    {
+      title: "rejects a payment on a suspension",
+      overrides: { nature: "SUSPENSION" },
+      field: "paymentCents",
+    },
+    {
+      title: "asks a rate outside a suspension (AMORTISSEMENT)",
+      overrides: { nature: "AMORTISSEMENT", rateBp: "" },
+      field: "rateBp",
+    },
+    {
+      title: "asks a rate outside a suspension (DIFFERE)",
+      overrides: { nature: "DIFFERE", rateBp: "" },
+      field: "rateBp",
+    },
+    {
+      title: "asks a payment outside a suspension",
+      overrides: { paymentCents: "" },
+      field: "paymentCents",
+    },
+  ])("$title", ({ overrides, field }) => {
+    const input = phaseFields(overrides)
 
     const errors = errorsOf(loanPhaseSchema, input)
 
-    expect(Object.keys(errors)).toEqual(["endsOn"])
+    expect(Object.keys(errors)).toEqual([field])
   })
 
-  it("rejects a payment on a suspension", () => {
-    const input = phaseFields({ nature: "SUSPENSION" })
-
-    const errors = errorsOf(loanPhaseSchema, input)
-
-    expect(Object.keys(errors)).toEqual(["paymentCents"])
-  })
-
-  it("reads the disabled payment of a suspension as zero", () => {
-    const input = phaseFields({ nature: "SUSPENSION", paymentCents: "" })
+  it.each([
+    {
+      title: "reads the disabled payment of a suspension as zero",
+      overrides: { paymentCents: "" },
+      field: "paymentCents",
+    },
+    {
+      title: "reads the empty rate of a suspension as zero",
+      overrides: { paymentCents: "", rateBp: "" },
+      field: "rateBp",
+    },
+  ] as const)("$title", ({ overrides, field }) => {
+    const input = phaseFields({ nature: "SUSPENSION", ...overrides })
 
     const parsed = loanPhaseSchema.parse(input)
 
-    expect(parsed.paymentCents).toBe(0)
-  })
-
-  it("reads the empty rate of a suspension as zero", () => {
-    const input = phaseFields({ nature: "SUSPENSION", paymentCents: "", rateBp: "" })
-
-    const parsed = loanPhaseSchema.parse(input)
-
-    expect(parsed.rateBp).toBe(0)
-  })
-
-  it.each(["AMORTISSEMENT", "DIFFERE"])("asks a rate outside a suspension (%s)", (nature) => {
-    const input = phaseFields({ nature, rateBp: "" })
-
-    const errors = errorsOf(loanPhaseSchema, input)
-
-    expect(Object.keys(errors)).toEqual(["rateBp"])
-  })
-
-  it("asks a payment outside a suspension", () => {
-    const input = phaseFields({ paymentCents: "" })
-
-    const errors = errorsOf(loanPhaseSchema, input)
-
-    expect(Object.keys(errors)).toEqual(["paymentCents"])
+    expect(parsed[field]).toBe(0)
   })
 })

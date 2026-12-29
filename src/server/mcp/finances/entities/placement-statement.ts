@@ -210,10 +210,16 @@ export const placementStatementEntity = defineEntity({
       run: ({ parentId, version }) => deleteStatement(parentId, id, version),
       ctx,
       texts: WRITES.delete,
-      errorMessage: ({ code }) =>
-        code === "stale"
-          ? STALE_MESSAGE
-          : `A placement keeps at least one statement (${code}): add the new one before deleting this one, or delete the placement.`,
+      errorMessage: ({ code }) => {
+        switch (code) {
+          case "stale":
+            return STALE_MESSAGE
+          case "last_statement":
+            return `A placement keeps at least one statement (${code}): add the new one before deleting this one, or delete the placement.`
+          default:
+            return assertNever(code)
+        }
+      },
       invalidate: revalidateAdminPages,
     }),
 })

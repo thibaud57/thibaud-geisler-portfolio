@@ -16,8 +16,9 @@ import {
   AMOUNT_COLUMN,
   DATE_COLUMN,
   hideableColumn,
+  notesColumn,
   sortedLast,
-  truncatedCell,
+  type CellSpec,
 } from "@/components/features/admin/table/table-cells"
 import { TitleCell } from "@/components/features/admin/table/TitleCell"
 import { assertNever } from "@/lib/assert-never"
@@ -92,14 +93,12 @@ function yearlyCell(yearlyCents: number | null) {
   )
 }
 
-type CellSpec = Pick<Column<BudgetRow>, "cell" | "sortValue" | "align" | "className">
-
 export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[] {
   const visibleByDefault = budgetDefaultVisibleColumns(view)
 
   const column = (
     key: Exclude<BudgetColumnKey, "expense" | "actions">,
-    spec: CellSpec,
+    spec: CellSpec<BudgetRow>,
   ): Column<BudgetRow> => ({
     key,
     header: LABELS[key],
@@ -144,12 +143,12 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
     }),
     column("monthly", {
       ...AMOUNT_COLUMN,
-      sortValue: (row) => monthly(row) ?? 0,
+      sortValue: (row) => sortedLast(monthly(row)),
       cell: (row) => formatEuroCents(monthly(row)),
     }),
     column("yearly", {
       ...AMOUNT_COLUMN,
-      sortValue: (row) => yearly(row) ?? 0,
+      sortValue: (row) => sortedLast(yearly(row)),
       cell: (row) => yearlyCell(yearly(row)),
     }),
     column("nextCharge", {
@@ -165,10 +164,10 @@ export function budgetColumns(view: BudgetView, today: Date): Column<BudgetRow>[
       ...DATE_COLUMN,
       cell: (row) => formatDateOnly(rowExpense(row)?.endsOn ?? null),
     }),
-    column("notes", {
-      className: "text-muted-foreground",
-      cell: (row) => truncatedCell(rowExpense(row)?.notes),
-    }),
+    column(
+      "notes",
+      notesColumn((row) => rowExpense(row)?.notes),
+    ),
   ]
   return columns.filter(({ key }) => hasBudgetColumn(view, key))
 }

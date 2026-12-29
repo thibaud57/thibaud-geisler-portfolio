@@ -1,9 +1,8 @@
 import "server-only"
 
-import type { LoanBalance, LoanPhase, Prisma } from "@/generated/prisma/client"
+import type { Prisma } from "@/generated/prisma/client"
 import { loanDocumentKey } from "@/lib/asset-keys"
 import { zonedToday } from "@/lib/date-time"
-import { LOAN_DOCUMENT_EXTENSIONS } from "@/lib/finances/loan-files"
 import { planPhaseWrite, type PhasePlanError } from "@/lib/finances/loan-phases"
 import { isPrivateLoan, phaseOn, writablePhase } from "@/lib/finances/loans"
 import {
@@ -18,9 +17,10 @@ import {
 } from "@/lib/ids"
 import { prisma } from "@/lib/prisma"
 import type { StaleError } from "@/lib/record-version"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import type { LoanBalanceInput, LoanFormInput, LoanPhaseInput } from "@/lib/schemas/loan"
 import type { MissionFileError } from "@/server/missions/storage"
-import { checkRowVersion, lockRow } from "@/server/record-version"
+import { checkRowVersion, lockRow, lockVersionedRow } from "@/server/record-version"
 import { fail, ok, type DomainResult, type NotFound } from "@/server/result"
 
 import { refusingGoneCompany } from "./company-link"
@@ -28,37 +28,26 @@ import { discardFinanceFiles, putFinanceFile } from "./storage"
 
 const LOAN_ORPHAN_EVENT = "loan:orphan_file"
 
-export type LoanWriteError =
+export type LoanFormError =
   | NotFound
   | StaleError
   | { code: "company_not_found" }
-  | PhasePlanError
-  | { code: "last_balance" }
-  | { code: "balance_date_taken" }
   | { code: "balance_out_of_range" }
   | { code: "start_after_balance" }
-  | MissionFileError
-
-type LoanErrorOf<TCode extends LoanWriteError["code"]> = Extract<LoanWriteError, { code: TCode }>
-
-export type LoanFormError = LoanErrorOf<
-  "not_found" | "stale" | "company_not_found" | "balance_out_of_range" | "start_after_balance"
->
-export type LoanPhaseError = LoanErrorOf<
-  "not_found" | "stale" | "phase_overlap" | "open_phase_not_last"
->
-export type LoanBalanceError = LoanErrorOf<
-  "not_found" | "stale" | "balance_out_of_range" | "balance_date_taken"
->
-export type LoanBalanceDeleteError = LoanErrorOf<"not_found" | "last_balance">
+export type LoanPhaseError = NotFound | StaleError | PhasePlanError
+export type LoanBalanceError =
+  NotFound | StaleError | { code: "balance_out_of_range" } | { code: "balance_date_taken" }
+export type LoanBalanceDeleteError = NotFound | { code: "last_balance" }
 export type LoanDocumentError = NotFound | MissionFileError
 
-interface LockedLoan {
-  readonly updatedAt: Date
-  readonly startedOn: Date
-  readonly phases: readonly LoanPhase[]
-  readonly balances: readonly LoanBalance[]
-}
+const LOCKED_LOAN_SELECT = {
+  updatedAt: true,
+  startedOn: true,
+  phases: true,
+  balances: true,
+} as const satisfies Prisma.LoanSelect
+
+type LockedLoan = Prisma.LoanGetPayload<{ select: typeof LOCKED_LOAN_SELECT }>
 
 // Le prêt est le verrou et la version de ses enfants. `write` refuse avant sa première écriture : un refus est commité.
 function writeOnLoan<T, E extends { code: string }>(
@@ -69,7 +58,7 @@ function writeOnLoan<T, E extends { code: string }>(
     await lockRow(tx, "Loan", loanId)
     const loan = await tx.loan.findUnique({
       where: { id: loanId },
-      select: { updatedAt: true, startedOn: true, phases: true, balances: true },
+      select: LOCKED_LOAN_SELECT,
     })
     if (!loan) return fail<NotFound>({ code: "not_found" })
 
@@ -180,17 +169,21 @@ export function deleteLoan(id: LoanId): LoanDeletion<never>
 export function deleteLoan(id: LoanId, expectedVersion: string): LoanDeletion<StaleError>
 export async function deleteLoan(id: LoanId, expectedVersion?: string): LoanDeletion<StaleError> {
   const deleted = await prisma.$transaction(async (tx): LoanDeletion<StaleError> => {
-    await lockRow(tx, "Loan", id)
-    const loan = await tx.loan.findUnique({
-      where: { id },
-      select: { updatedAt: true, documents: { select: { fileKey: true } } },
-    })
-    const version = checkRowVersion(loan, expectedVersion)
-    if (!version.ok) return version
-    if (!loan) return fail({ code: "not_found" })
+    const loan = await lockVersionedRow(
+      tx,
+      "Loan",
+      id,
+      () =>
+        tx.loan.findUnique({
+          where: { id },
+          select: { updatedAt: true, documents: { select: { fileKey: true } } },
+        }),
+      expectedVersion,
+    )
+    if (!loan.ok) return loan
 
     await tx.loan.delete({ where: { id } })
-    return ok(loan.documents.map((document) => document.fileKey))
+    return ok(loan.value.documents.map((document) => document.fileKey))
   })
   if (deleted.ok) await discardFinanceFiles(deleted.value, LOAN_ORPHAN_EVENT)
   return deleted
@@ -299,20 +292,17 @@ export function deleteLoanBalance(
   })
 }
 
-// `previousFileKey` toujours nul : un document s'ajoute, il n'en remplace aucun.
 export async function addLoanDocument(
   loanId: LoanId,
   file: File,
-): Promise<
-  DomainResult<{ id: LoanDocumentId; fileKey: string; previousFileKey: null }, LoanDocumentError>
-> {
+): Promise<DomainResult<{ id: LoanDocumentId; fileKey: string }, LoanDocumentError>> {
   // Hors transaction : un prêt disparu ne dépose rien. L'écriture le revérifie sous le verrou.
   const loan = await prisma.loan.findUnique({ where: { id: loanId }, select: { id: true } })
   if (!loan) return fail({ code: "not_found" })
 
   return putFinanceFile(
     file,
-    LOAN_DOCUMENT_EXTENSIONS,
+    MISSION_DOCUMENT_EXTENSIONS,
     loanDocumentKey,
     LOAN_ORPHAN_EVENT,
     (stored) =>
@@ -321,11 +311,7 @@ export async function addLoanDocument(
           data: { ...stored, loanId },
           select: { id: true },
         })
-        return ok({
-          id: loanDocumentIdSchema.parse(written.id),
-          fileKey: stored.fileKey,
-          previousFileKey: null,
-        })
+        return ok({ id: loanDocumentIdSchema.parse(written.id), fileKey: stored.fileKey })
       }),
   )
 }

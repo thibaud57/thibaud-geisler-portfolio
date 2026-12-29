@@ -7,9 +7,9 @@
 import { randomUUID } from "node:crypto"
 
 import {
-  BASE, apiKeyScreens, blankPdf, callTool, checkedSignOut, cleanupStage, connectMcp, consoleStep, deleteArgs, depositTool, flat,
-  frDate, initializeStatus, isoDay, one, openAdmin, play, purgeCrmLeftovers, refusalDetail, refusalOf, runPrefix, shortMonth, sql,
-  storedKey, unusedAccountingMonth,
+  BASE, apiKeyScreens, blankPdf, callTool, checkedSignOut, cleanupStage, connectMcp, consoleStep, count, deleteArgs,
+  depositTool, flat, frDate, french, initializeStatus, isoDay, one, openAdmin, parisDay, play, purgeCrmLeftovers, refusalDetail,
+  refusalOf, runPrefix, shortMonth, sql, storedKey, unusedAccountingMonth,
 } from "./_common.mjs"
 
 const prefix = runPrefix()
@@ -21,8 +21,7 @@ const names = {
   loan: `${prefix} Prêt travaux`, placement: `${prefix} PEA Acme`,
 }
 
-// Jour de Paris, celui que l'app lit : toutes les dates se comptent depuis lui
-const [day, month, year] = frDate(new Date()).split("/").map(Number)
+const { day, month, year } = parisDay()
 const today = new Date(year, month - 1, day)
 const inMonths = (offset, onDay) => new Date(year, month - 1 + offset, onDay)
 const startedOn = inMonths(-30, 5)
@@ -33,7 +32,6 @@ const firstOn = new Date(year - 1, 11, 31)
 const statementCents = { first: 1_200_000, second: 1_940_000, paidIn: 600_000 }
 const gainCents = statementCents.second - statementCents.first - statementCents.paidIn
 
-const french = (value, options) => flat(new Intl.NumberFormat("fr-FR", options).format(value))
 const gainAmount = french(gainCents / 100, { style: "currency", currency: "EUR", maximumFractionDigits: 0, signDisplay: "exceptZero" })
 const gainRate = french(gainCents / (statementCents.first + statementCents.paidIn), {
   style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero",
@@ -64,7 +62,6 @@ const ofPlacements = `from finances."Placement" where name like '${prefix}%'`
 const ofStatements = `from finances."PlacementStatement" where "placementId" in (select id ${ofPlacements})`
 const ofCompanies = `from freelance."Company" where slug like '${prefix}%'`
 const ofAccesses = `from auth.apikey where name like '${prefix} %'`
-const count = (of) => Number(one(`select count(*) ${of}`))
 const storedReport = () => one(`select "fileKey" ${ofStatements} and "fileKey" is not null`)
 const guardedUrl = () => `${BASE}/admin/api/assets/${state.reportFile}`
 const guardedStatus = async () => (await context.request.get(guardedUrl())).status()
@@ -187,11 +184,11 @@ await play(
         ["Amortissement", `depuis ${shortMonth(suspension.resumes)}`],
       ]
       const text = flat(await opened.innerText())
-      const [endYear, endMonth] = loan.projectedEndOn.split("-").map(Number)
+      const [endYear, endMonth, endDay] = loan.projectedEndOn.split("-").map(Number)
       report.check(
         lines.length === 3 && text.includes("3 phases")
           && periods.every(([nature, period]) => lines.some((line) => line.includes(nature) && line.includes(period)))
-          && text.includes(shortMonth(new Date(endYear, endMonth - 1, 1))),
+          && text.includes(frDate(new Date(endYear, endMonth - 1, endDay))),
         "l'écran Dettes relit les trois phases et la fin reculée",
         lines.join(" ; "),
       )

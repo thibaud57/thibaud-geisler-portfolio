@@ -21,7 +21,7 @@ import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
-import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
+import { deleteArgs, jsonOf, MISSING_ID, setupMcpSession, textOf } from "@/testing/mcp"
 import {
   holdWrite,
   invoiceOfRank,
@@ -497,9 +497,7 @@ describe("purchase", () => {
   })
 
   it("refuses an unknown budget line", async () => {
-    const result = await createPurchaseCall({
-      expenseId: "0193c0de-0000-7000-8000-000000000001",
-    })
+    const result = await createPurchaseCall({ expenseId: MISSING_ID })
 
     expect(result.isError).toBe(true)
     expect(textOf(result)).toContain("expense_not_found")
@@ -704,7 +702,7 @@ describe("accounting-rate", () => {
   it("points an unknown rate to the list of rates", async () => {
     const result = await call("comptabilite_update", {
       entity: "accounting-rate",
-      id: "0193c0de-0000-7000-8000-000000000001",
+      id: MISSING_ID,
       fields: { withAcre: true },
     })
 

@@ -4,6 +4,8 @@ export const GENERIC_ERROR_TOAST = "Une erreur est survenue, réessayez"
 
 export const PERSON_NOT_FOUND_TOAST = "Cette personne n'existe plus, rechargez la page"
 
+export const COMPANY_GONE_TOAST = "Cette entreprise n'existe plus"
+
 export const WORKSTREAM_GONE_TOAST = "Ce chantier a été supprimé"
 
 export const EPIC_GONE_TOAST = "Cet epic a été supprimé"

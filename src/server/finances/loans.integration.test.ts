@@ -26,7 +26,7 @@ import {
 import type { LoanFormInput, LoanPhaseInput } from "@/lib/schemas/loan"
 import { readAssetBytes } from "@/server/assets/buckets"
 import { pdfBytes, pdfFile } from "@/testing/files"
-import { loanPhaseLine, suspendedThenResumed } from "@/testing/finances"
+import { balance, loanPhaseLine, suspendedThenResumed, TODAY } from "@/testing/finances"
 import { refused } from "@/testing/matchers"
 import { prisma, resetDatabase, seedLoan, storedRecordVersion } from "@/testing/prisma"
 import { fakeBucket } from "@/testing/r2"
@@ -46,7 +46,6 @@ import {
 } from "./loans"
 
 const day = isoDayToDate
-const TODAY = day("2027-03-15")
 
 function loanInput(overrides: Partial<LoanFormInput> = {}): LoanFormInput {
   return {
@@ -278,10 +277,7 @@ describe("updateLoan", () => {
     ],
   ])("refuses the loan form once %s", async (_label, write) => {
     const id = await seedLoan({
-      balances: [
-        { on: day("2027-02-10"), balanceCents: 325000 },
-        { on: day("2027-03-10"), balanceCents: 300000 },
-      ],
+      balances: [balance("2027-02-10", 325000), balance("2027-03-10", 300000)],
     })
     const version = await loanVersion(id)
     const written = await write(id)
@@ -394,29 +390,29 @@ describe("saveLoanPhase", () => {
     expect(await storedPhases(id)).toEqual(before)
   })
 
-  it("refuses an open phase that is not the last", async () => {
-    const id = await seedLoan()
+  it.each([
+    {
+      title: "refuses an open phase that is not the last",
+      phases: undefined,
+      startsOn: "2025-01-01",
+      code: "open_phase_not_last",
+    },
+    {
+      title: "refuses an open phase set inside a dated one",
+      phases: [amortisation("2025-03-10", "2027-12-31")],
+      startsOn: "2027-04-01",
+      code: "phase_overlap",
+    },
+  ])("$title", async ({ phases, startsOn, code }) => {
+    const id = await seedLoan({ phases })
 
     const result = await saveLoanPhase(
       id,
       null,
-      phaseInput({ startsOn: day("2025-01-01"), endsOn: null }),
+      phaseInput({ startsOn: day(startsOn), endsOn: null }),
     )
 
-    expect(result).toEqual(refused("open_phase_not_last"))
-    expect(await storedPhases(id)).toHaveLength(1)
-  })
-
-  it("refuses an open phase set inside a dated one", async () => {
-    const id = await seedLoan({ phases: [amortisation("2025-03-10", "2027-12-31")] })
-
-    const result = await saveLoanPhase(
-      id,
-      null,
-      phaseInput({ startsOn: day("2027-04-01"), endsOn: null }),
-    )
-
-    expect(result).toEqual(refused("phase_overlap"))
+    expect(result).toEqual(refused(code))
     expect(await storedPhases(id)).toHaveLength(1)
   })
 
@@ -584,7 +580,7 @@ describe("addLoanDocument", () => {
     const stored = await prisma.loanDocument.findFirstOrThrow()
     expect(result).toEqual({
       ok: true,
-      value: { id: stored.id, fileKey: stored.fileKey, previousFileKey: null },
+      value: { id: stored.id, fileKey: stored.fileKey },
     })
     expect(stored).toMatchObject({
       loanId: id,

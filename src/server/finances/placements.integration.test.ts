@@ -25,6 +25,7 @@ import {
 import type { PlacementInput, StatementInput } from "@/lib/schemas/placement"
 import { readAssetBytes } from "@/server/assets/buckets"
 import { pdfBytes, pdfFile } from "@/testing/files"
+import { statement, TODAY } from "@/testing/finances"
 import { refused } from "@/testing/matchers"
 import {
   prisma,
@@ -46,7 +47,6 @@ import {
 } from "./placements"
 
 const day = isoDayToDate
-const TODAY = day("2027-03-15")
 
 const institutionId = async () =>
   companyIdSchema.parse(await seedInstitution("initech-assurances", "Initech Assurances"))
@@ -153,19 +153,23 @@ describe("createPlacement", () => {
     expect(result).toEqual(refused("company_not_found"))
   })
 
-  it("refuses a monthly payment without a day", async () => {
-    const input = await placementInput({ paymentDay: null })
-
-    const result = await createPlacement(input)
-
-    expect(result).toEqual(refused("payment_day_missing"))
-    expect(await prisma.placement.count()).toBe(0)
-  })
-
   it.each([
-    ["target_missing", { targetShare: null }],
-    ["target_not_allowed", { category: "EPARGNE" as const }],
-  ])("refuses a target its category contradicts (%s)", async (code, overrides) => {
+    {
+      title: "refuses a monthly payment without a day",
+      code: "payment_day_missing",
+      overrides: { paymentDay: null },
+    },
+    {
+      title: "refuses a target its category contradicts (target_missing)",
+      code: "target_missing",
+      overrides: { targetShare: null },
+    },
+    {
+      title: "refuses a target its category contradicts (target_not_allowed)",
+      code: "target_not_allowed",
+      overrides: { category: "EPARGNE" as const },
+    },
+  ])("$title", async ({ code, overrides }) => {
     const input = await placementInput(overrides)
 
     const result = await createPlacement(input)
@@ -292,15 +296,26 @@ describe("saveStatement", () => {
     expect(await storedStatements(id)).toEqual(before)
   })
 
-  it("keeps the paid-in amount of a statement that became the first", async () => {
+  it.each([
+    {
+      title: "keeps the paid-in amount of a statement that became the first",
+      paidInCents: 360000,
+      file: pdfFile("Rapport 2026.pdf"),
+    },
+    {
+      title: "clears the paid-in amount of a statement that became the first",
+      paidInCents: null,
+      file: null,
+    },
+  ])("$title", async ({ paidInCents, file }) => {
     const id = await seedPlacement()
     await deleteStatement(id, await statementIdOn(id, "2025-12-31"))
     const statementId = await statementIdOn(id, "2026-12-31")
 
-    const result = await save(statementId, yearEnd(id), pdfFile("Rapport 2026.pdf"))
+    const result = await save(statementId, yearEnd(id, { paidInCents }), file)
 
     expect(result.ok).toBe(true)
-    expect(await storedStatements(id)).toEqual([["2026-12-31", 1850000, 360000]])
+    expect(await storedStatements(id)).toEqual([["2026-12-31", 1850000, paidInCents]])
   })
 
   it("refuses to change the paid-in amount of a statement that became the first", async () => {
@@ -312,17 +327,6 @@ describe("saveStatement", () => {
 
     expect(result).toEqual(refused("paid_in_on_first"))
     expect(await storedStatements(id)).toEqual([["2026-12-31", 1850000, 360000]])
-  })
-
-  it("clears the paid-in amount of a statement that became the first", async () => {
-    const id = await seedPlacement()
-    await deleteStatement(id, await statementIdOn(id, "2025-12-31"))
-    const statementId = await statementIdOn(id, "2026-12-31")
-
-    const result = await save(statementId, yearEnd(id, { paidInCents: null }))
-
-    expect(result.ok).toBe(true)
-    expect(await storedStatements(id)).toEqual([["2026-12-31", 1850000, null]])
   })
 
   it.each([
@@ -508,7 +512,7 @@ describe("deleteStatement", () => {
 
   it("keeps the last statement", async () => {
     const id = await seedPlacement({
-      statements: [{ on: day("2026-12-31"), valueCents: 1850000 }],
+      statements: [statement("2026-12-31", 1850000)],
     })
 
     const result = await deleteStatement(id, await statementIdOn(id, "2026-12-31"))

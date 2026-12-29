@@ -15,8 +15,8 @@ import {
 import { loanEnd } from "@/lib/finances/loan-projection"
 import { balanceChartPoints, loanFooter, loanIndicators } from "@/lib/finances/loan-views"
 import { loanStatus } from "@/lib/finances/loans"
+import { balance, NOW, TODAY } from "@/testing/finances"
 import {
-  prisma,
   resetDatabase,
   seedCompanyId,
   seedExpense,
@@ -24,6 +24,7 @@ import {
   seedLoan,
   seedPlacement,
   seedPurchase,
+  storedExpense,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
@@ -31,9 +32,6 @@ import { updatePurchase } from "@/server/comptabilite/purchases"
 import { saveLoanPhase } from "@/server/finances/loans"
 
 import { findBudgetForAdmin, findLoansForAdmin } from "./finances"
-
-const NOW = new Date("2027-03-15T12:00:00Z")
-const TODAY = new Date("2027-03-15")
 
 const seedInsurance = () =>
   seedExpense({
@@ -50,7 +48,7 @@ describe("findBudgetForAdmin", () => {
   it("reads expenses with their company", async () => {
     const companyId = await seedCompanyId({ slug: "acme-cloud", name: "Acme Cloud" })
     const id = await seedExpense({ companyId, notes: "Offre annuelle à comparer" })
-    const version = await storedRecordVersion(prisma.expense.findUniqueOrThrow({ where: { id } }))
+    const version = await storedRecordVersion(storedExpense(id))
 
     const { expenses } = await findBudgetForAdmin(NOW)
 
@@ -189,7 +187,7 @@ describe("findBudgetForAdmin", () => {
         counterpartyName: "Jane Doe",
         capitalCents: 200000,
       },
-      balances: [{ on: new Date("2027-03-10"), balanceCents: 200000 }],
+      balances: [balance("2027-03-10", 200000)],
     })
 
     const [{ loans }, budget] = await Promise.all([findLoansForAdmin(), findBudgetForAdmin(NOW)])

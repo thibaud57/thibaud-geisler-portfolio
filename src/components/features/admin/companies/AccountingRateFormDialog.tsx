@@ -1,16 +1,14 @@
 "use client"
 
 import { useActionState, useId, useState } from "react"
-import { Plus } from "lucide-react"
 
+import { CreateButton } from "@/components/features/admin/form/CreateButton"
 import { DateField } from "@/components/features/admin/form/DateField"
 import { FormDialog, FormDialogForm } from "@/components/features/admin/form/FormDialog"
 import { NumberField } from "@/components/features/admin/form/NumberField"
 import { RadioField } from "@/components/features/admin/form/RadioField"
 import { RecordVersionField } from "@/components/features/admin/form/RecordVersionField"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
-import { CompactLabel } from "@/components/layout/admin/AdminPageShell"
-import { Button } from "@/components/ui/button"
 import { useFormActionSubmit } from "@/hooks/use-form-action-submit"
 import { useSaveFeedback } from "@/hooks/use-save-feedback"
 import {
@@ -40,10 +38,7 @@ export function AccountingRateFormDialog({ rate }: Props) {
         rate ? (
           <EditRowButton label={`Modifier ${formatDateOnly(rate.validFrom)}`} />
         ) : (
-          <Button type="button" variant="outline" size="sm">
-            <Plus aria-hidden data-icon="inline-start" />
-            <CompactLabel>Nouveau taux</CompactLabel>
-          </Button>
+          <CreateButton label="Nouveau taux" variant="outline" size="sm" />
         )
       }
     >

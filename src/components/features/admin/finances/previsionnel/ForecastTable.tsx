@@ -1,10 +1,9 @@
 "use client"
 
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo } from "react"
 import { ChartLine } from "lucide-react"
 
-import { DetailDialog } from "@/components/features/admin/detail/DetailDialog"
-import { afterDialogClose } from "@/components/features/admin/detail/use-row-detail"
+import { useEditableRowDetail } from "@/components/features/admin/detail/use-editable-row-detail"
 import { AdjustmentFormDialog } from "@/components/features/admin/finances/previsionnel/AdjustmentFormDialog"
 import {
   forecastColumns,
@@ -45,27 +44,24 @@ function footer(rows: readonly ForecastRow[]) {
   }
 }
 
-interface OpenForm {
-  readonly id: string
-  // Ouvert depuis la vue détail, il la rouvre à l'enregistrement.
-  readonly fromDetail: boolean
-}
-
-// Sans `useEditableRowDetail` : il publierait à l'assistant l'identifiant d'un mois, que l'envoi d'un message refuse.
 export function ForecastTable({ months }: { months: readonly ForecastMonth[] }) {
   const rows = useMemo(
     () => months.map((month) => ({ ...month, id: dateColumnIsoDay(month.month) })),
     [months],
   )
-  const [detailId, setDetailId] = useState<string | null>(null)
-  const [form, setForm] = useState<OpenForm | null>(null)
-  const detailRow = rows.find(({ id }) => id === detailId)
-  const formRow = rows.find(({ id }) => id === form?.id)
-
-  const closeDetailThen = useCallback((next: () => void) => {
-    setDetailId(null)
-    afterDialogClose(next)
-  }, [])
+  const build = useCallback(
+    (month: ForecastRow, { onEdit }: { onEdit: () => void }) => buildMonthDetail(month, onEdit),
+    [],
+  )
+  // Un mois n'est pas une fiche de la base : hors de l'adresse et de l'assistant, qui refuserait son identifiant à l'envoi.
+  const { open, dialog, form, openForm, closeForm, reopenAfterSave } = useEditableRowDetail({
+    rows,
+    build,
+    inUrl: false,
+    publish: false,
+  })
+  // La ligne relue, que la revalidation rafraîchit.
+  const formRow = rows.find(({ id }) => id === form?.target?.id)
 
   const columns = useMemo(
     () => [
@@ -75,13 +71,13 @@ export function ForecastTable({ months }: { months: readonly ForecastMonth[] }) 
           <EditRowButton
             label={`Ajuster ${formatMonth(row.month)}`}
             onClick={() => {
-              setForm({ id: row.id, fromDetail: false })
+              openForm(row)
             }}
           />
         ) : null,
       ),
     ],
-    [],
+    [openForm],
   )
 
   return (
@@ -91,40 +87,21 @@ export function ForecastTable({ months }: { months: readonly ForecastMonth[] }) 
         columns={columns}
         getRowId={(row) => row.id}
         footer={footer}
-        onRowClick={(row) => {
-          setDetailId(row.id)
-        }}
+        onRowClick={open}
         rowLabel={(row) => monthName(row.month)}
         facets={FACETS}
         searchPlaceholder="Rechercher un mois, un client"
         noun="période"
         empty={{ icon: ChartLine, title: "Aucun mois", description: "Aucun mois à afficher." }}
       />
-      <DetailDialog
-        detail={
-          detailRow
-            ? buildMonthDetail(detailRow, () => {
-                setForm({ id: detailRow.id, fromDetail: true })
-              })
-            : null
-        }
-        onOpenChange={(open) => {
-          if (!open) setDetailId(null)
-        }}
-        closeThen={closeDetailThen}
-      />
-      {form && formRow ? (
+      {dialog}
+      {formRow ? (
         <AdjustmentFormDialog
-          key={form.id}
+          key={formRow.id}
           month={formRow}
-          onClose={() => {
-            setForm(null)
-          }}
+          onClose={closeForm}
           onSaved={() => {
-            if (!form.fromDetail) return
-            closeDetailThen(() => {
-              setDetailId(form.id)
-            })
+            reopenAfterSave(formRow)
           }}
         />
       ) : null}

@@ -2,11 +2,11 @@ import type { ReactNode } from "react"
 import { CalendarClock, CalendarRange, Coins, LifeBuoy } from "lucide-react"
 
 import {
+  FactValueSkeleton,
   IndicatorCards,
   StackedValue,
   TextValue,
 } from "@/components/features/admin/display/FactCard"
-import { Skeleton } from "@/components/ui/skeleton"
 import { formatEuroCents, formatWholeEuros } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import {
@@ -80,10 +80,5 @@ export function BudgetIndicators({ indicators, monthlyHint }: Props) {
 }
 
 export function BudgetIndicatorsSkeleton({ view }: { view: BudgetView }) {
-  return (
-    <BudgetCards
-      withVital={showsVitalMinimum(view)}
-      value={() => <Skeleton className="h-5 w-24" />}
-    />
-  )
+  return <BudgetCards withVital={showsVitalMinimum(view)} value={() => <FactValueSkeleton />} />
 }

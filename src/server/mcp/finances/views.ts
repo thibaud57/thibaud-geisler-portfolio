@@ -14,6 +14,7 @@ import {
 import { statementRows } from "@/lib/finances/placement-views"
 import { nextPaymentOn, yearFigures } from "@/lib/finances/placements"
 import { scenarioFigures } from "@/lib/finances/scenarios"
+import { companyView } from "@/server/mcp/company-view"
 import { withDays } from "@/server/mcp/day-fields"
 import { fromHundredths, fromNullableHundredths } from "@/server/mcp/hundredths"
 import type {
@@ -42,7 +43,7 @@ export function expenseSummaryView(expense: AdminExpense, today: Date) {
       },
       ["firstChargeOn", "endsOn", "nextChargeOn"],
     ),
-    company: company && { id: company.id, name: company.name },
+    company: company && companyView(company),
     amount: fromHundredths(expense.amountCents),
     monthlyCost: fromNullableHundredths(monthlyCostCents(expense, today)),
     yearlyCost: fromNullableHundredths(yearlyCostCents(expense, today)),
@@ -66,7 +67,7 @@ export const bankAccountView = ({
   ...withDays({ balanceOn }, ["balanceOn"]),
   id,
   name,
-  company: { id: company.id, name: company.name },
+  company: companyView(company),
   kind,
   balance: fromHundredths(balanceCents),
   notes,
@@ -208,7 +209,7 @@ export function loanSummaryView(loan: AdminLoan, today: Date) {
       },
       ["startedOn", "projectedEndOn"],
     ),
-    company: company && { id: company.id, name: company.name },
+    company: company && companyView(company),
     counterpartyName: loan.counterpartyName,
     capital: fromHundredths(loan.capitalCents),
     chargeDay: loan.chargeDay,
@@ -261,7 +262,7 @@ export function placementSummaryView(placement: AdminPlacement, today: Date) {
     ...withDays({ nextPaymentOn: nextPaymentOn(placement, today) }, ["nextPaymentOn"]),
     id: placement.id,
     name: placement.name,
-    company: { id: company.id, name: company.name },
+    company: companyView(company),
     category: placement.category,
     vehicle: placement.vehicle,
     monthlyPayment: fromHundredths(placement.monthlyPaymentCents),

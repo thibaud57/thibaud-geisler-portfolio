@@ -27,7 +27,7 @@ import {
 
 import { financeNotes, pastDayField, signedEurosField } from "../fields"
 import { bankAccountView } from "../views"
-import { mergedUpdate, STALE_MESSAGE, type Refused } from "../write"
+import { COMPANY_NOT_FOUND_MESSAGE, mergedUpdate, STALE_MESSAGE, type Refused } from "../write"
 
 const entityField = z
   .literal("bank-account")
@@ -112,7 +112,7 @@ function bankAccountErrorMessage(error: BankAccountWriteError | Refused): string
     case "stale":
       return STALE_MESSAGE
     case "company_not_found":
-      return "No company has this companyId (company_not_found). Find the bank with crm_search (entity company), or ask the owner for its id, then call the tool again."
+      return COMPANY_NOT_FOUND_MESSAGE
     case "refused":
       return error.message
     default:

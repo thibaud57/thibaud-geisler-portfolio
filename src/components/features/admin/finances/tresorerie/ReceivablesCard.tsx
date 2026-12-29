@@ -1,7 +1,8 @@
 import { LinkedInvoices } from "@/components/features/admin/comptabilite/LinkedInvoices"
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { EmptyValue } from "@/components/features/admin/display/EmptyValue"
 import { CardLine } from "@/components/features/admin/display/CardLine"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { formatEuroCents } from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import { countOf } from "@/lib/text"
@@ -12,10 +13,7 @@ export function ReceivablesCard({ receivables }: { receivables: TreasuryData["re
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Encours client</CardTitle>
-        <CardDescription>Facturé, pas encore encaissé.</CardDescription>
-      </CardHeader>
+      <CardHeading title="Encours client" description="Facturé, pas encore encaissé." />
       <CardContent className="flex flex-col gap-3">
         <CardLine label="En attente d'encaissement" hint={countOf(count, "facture")}>
           {formatEuroCents(totalCents)}

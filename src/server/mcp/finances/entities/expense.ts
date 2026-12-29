@@ -5,7 +5,7 @@ import { ExpenseCategory, ExpenseFrequency, ExpenseUsage } from "@/generated/pri
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { matchesSearch, normalizeForSearch } from "@/lib/admin/search"
 import { assertNever } from "@/lib/assert-never"
-import { zonedToday } from "@/lib/date-time"
+import { endsBeforeStart, zonedToday } from "@/lib/date-time"
 import { isActiveExpense } from "@/lib/finances/expenses"
 import { companyIdSchema, expenseIdSchema } from "@/lib/ids"
 import type { ExpenseInput } from "@/lib/schemas/expense"
@@ -120,7 +120,7 @@ const deleteSchema = deleteSchemaOf(
 )
 
 const periodRefusal = ({ firstChargeOn, endsOn }: ExpenseInput): string | null =>
-  firstChargeOn && endsOn && endsOn < firstChargeOn
+  endsBeforeStart(firstChargeOn, endsOn)
     ? "endsOn cannot be before firstChargeOn. Correct one of the two: on an update that sends only one, the stored value counts."
     : null
 

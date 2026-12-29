@@ -25,6 +25,7 @@ import { notes, optionalText } from "@/server/mcp/crm/fields"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity, fileCascade, joinHint } from "@/server/mcp/entity-definition"
+import { requiredEurosField } from "@/server/mcp/money-fields"
 import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, deleteRecord, notFoundMessage, writeRecord, writeTexts } from "@/server/mcp/results"
@@ -38,7 +39,7 @@ import {
 import { fail, type DomainResult } from "@/server/result"
 
 import { purchaseDeleteRefusal, UNPAY_PURCHASE_REFUSAL } from "../delete-refusals"
-import { purchaseVatField, requiredEurosField } from "../fields"
+import { purchaseVatField } from "../fields"
 import { purchaseSummaryView, purchaseView } from "../views"
 
 const entityField = z

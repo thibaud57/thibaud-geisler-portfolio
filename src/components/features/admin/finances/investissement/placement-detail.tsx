@@ -4,11 +4,15 @@ import { enumBadge } from "@/components/features/admin/display/badges"
 import { CompanyLink } from "@/components/features/admin/display/record-links"
 import { StatementsBlock } from "@/components/features/admin/finances/investissement/StatementsBlock"
 import { assertNever } from "@/lib/assert-never"
-import { formatEuroCents, formatExactEuros, formatSignedEuroCents } from "@/lib/currency"
+import {
+  formatEuroCents,
+  formatExactEuros,
+  formatShare,
+  formatSignedEuroCents,
+} from "@/lib/currency"
 import { formatDateOnly } from "@/lib/date-time"
 import {
   formatGainRate,
-  formatShare,
   GAIN_UNKNOWN_CAUSES,
   latestStatement,
   PLACEMENT_CATEGORY_ICONS,

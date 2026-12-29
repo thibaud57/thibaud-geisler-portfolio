@@ -4,6 +4,7 @@ import { isoDayToDate } from "@/lib/date-time"
 import { companyIdSchema } from "@/lib/ids"
 import type { ExpenseInput } from "@/lib/schemas/expense"
 import { lockRow } from "@/server/record-version"
+import { refused } from "@/testing/matchers"
 import {
   holdWrite,
   prisma,
@@ -11,6 +12,7 @@ import {
   seedCompany,
   seedExpense,
   seedPurchase,
+  storedExpense,
   storedRecordVersion,
 } from "@/testing/prisma"
 import { FINANCE_TEST_TABLES } from "@/testing/test-tables"
@@ -32,8 +34,6 @@ function expenseInput(overrides: Partial<ExpenseInput> = {}): ExpenseInput {
   }
 }
 
-const storedExpense = (id: string) => prisma.expense.findUniqueOrThrow({ where: { id } })
-
 beforeEach(() => resetDatabase(FINANCE_TEST_TABLES))
 
 describe("createExpense", () => {
@@ -53,7 +53,7 @@ describe("createExpense", () => {
 
     const result = await createExpense(expenseInput({ companyId }))
 
-    expect(result).toEqual({ ok: false, error: { code: "company_not_found" } })
+    expect(result).toEqual(refused("company_not_found"))
   })
 })
 
@@ -75,7 +75,7 @@ describe("updateExpense", () => {
 
     const result = await updateExpense(id, expenseInput({ amountCents: 5000 }), version)
 
-    expect(result).toEqual({ ok: false, error: { code: "stale" } })
+    expect(result).toEqual(refused("stale"))
     expect((await storedExpense(id)).amountCents).toBe(4000)
   })
 
@@ -85,7 +85,7 @@ describe("updateExpense", () => {
 
     const result = await updateExpense(id, expenseInput({ usage: "PERSO" }))
 
-    expect(result).toEqual({ ok: false, error: { code: "usage_has_purchases" } })
+    expect(result).toEqual(refused("usage_has_purchases"))
     expect((await storedExpense(id)).usage).toBe("PRO")
   })
 
@@ -101,7 +101,7 @@ describe("updateExpense", () => {
       updateExpense(id, expenseInput({ usage: "PERSO" })),
     )
 
-    expect(result).toEqual({ ok: false, error: { code: "usage_has_purchases" } })
+    expect(result).toEqual(refused("usage_has_purchases"))
     expect((await storedExpense(id)).usage).toBe("PRO")
   })
 
@@ -111,7 +111,7 @@ describe("updateExpense", () => {
 
     const result = await updateExpense(id, expenseInput({ companyId }))
 
-    expect(result).toEqual({ ok: false, error: { code: "company_not_found" } })
+    expect(result).toEqual(refused("company_not_found"))
   })
 })
 

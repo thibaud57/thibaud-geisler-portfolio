@@ -1,4 +1,4 @@
-import { addMonths, differenceInCalendarMonths } from "date-fns"
+import { differenceInCalendarMonths } from "date-fns"
 import {
   Activity,
   Blocks,
@@ -19,7 +19,7 @@ import type {
   ExpenseFrequency,
   ExpenseUsage,
 } from "@/generated/prisma/client"
-import { DAY_MS, UTC } from "@/lib/date-time"
+import { addUtcMonths, DAY_MS, UTC } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { sum } from "@/lib/sum"
 import { compareNames, type Named } from "@/lib/text"
@@ -165,8 +165,7 @@ function firstOccurrenceFrom(first: Date, frequency: ExpenseFrequency, from: Dat
   const step = 12 / OCCURRENCES_PER_YEAR[frequency]
   const elapsed = differenceInCalendarMonths(from, first, { in: UTC })
   const steps = Math.max(0, Math.floor(elapsed / step))
-  const occurrence = (count: number) =>
-    new Date(addMonths(first, count * step, { in: UTC }).getTime())
+  const occurrence = (count: number) => addUtcMonths(first, count * step)
   const candidate = occurrence(steps)
   return candidate >= from ? candidate : occurrence(steps + 1)
 }
@@ -183,6 +182,6 @@ function totalYearlyCostCents(lines: readonly ExpenseLine[], today: Date): numbe
 }
 
 // Arrondi une seule fois, sur le total : la somme des coûts par mois arrondis dériverait.
-export function vitalMinimumCents(lines: readonly ExpenseLine[], today: Date): number {
+export function monthlyExpensesCents(lines: readonly ExpenseLine[], today: Date): number {
   return monthlyFromYearlyCents(totalYearlyCostCents(lines, today))
 }

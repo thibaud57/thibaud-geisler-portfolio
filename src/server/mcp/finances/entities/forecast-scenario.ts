@@ -8,6 +8,7 @@ import { zonedToday } from "@/lib/date-time"
 import {
   DEFAULT_LEAVE_DAYS,
   DEFAULT_WORKING_DAYS,
+  leaveExceedsWorkingDays,
   MAX_DAYS_PER_WEEK,
   MIN_DAYS_PER_WEEK,
 } from "@/lib/finances/scenarios"
@@ -102,8 +103,8 @@ const deleteSchema = deleteSchemaOf(
   forecastScenarioIdSchema.describe("Id of the scenario to delete. Get it from finances_search."),
 )
 
-const leaveRefusal = ({ workingDays, leaveDays }: ForecastScenarioInput): string | null =>
-  leaveDays > workingDays
+const leaveRefusal = (scenario: ForecastScenarioInput): string | null =>
+  leaveExceedsWorkingDays(scenario)
     ? "leaveDays cannot exceed workingDays. Correct one of the two: on an update that sends only one, the stored value counts."
     : null
 

@@ -9,7 +9,13 @@ import {
   placementDetailHref,
 } from "@/lib/admin/routes"
 import { assertNever } from "@/lib/assert-never"
-import { bankAccountIdSchema, expenseIdSchema, loanIdSchema, placementIdSchema } from "@/lib/ids"
+import {
+  bankAccountIdSchema,
+  expenseIdSchema,
+  loanIdSchema,
+  placementIdSchema,
+  type PlacementId,
+} from "@/lib/ids"
 import { isOneOf } from "@/lib/is-one-of"
 
 // Les fiches qui n'ont pas de vue détail : elles s'ouvrent sur celle de leur prêt ou de leur placement.
@@ -41,6 +47,18 @@ export function isFinanceEntity(value: string): value is FinanceEntity {
 export function isFinanceChildEntity(value: string): value is FinanceChildEntity {
   return isOneOf(FINANCE_CHILD_ENTITIES, value)
 }
+
+// Une ligne adossée à un placement se lit dans son écran et se modifie dans Investissement.
+export const placementLink = ({
+  id,
+  name,
+}: {
+  readonly id: PlacementId
+  readonly name: string
+}) => ({
+  label: `Ouvrir ${name} dans Investissement`,
+  href: placementDetailHref(id),
+})
 
 // Les identifiants sont des uuid : tout autre texte est refusé avant la lecture.
 export const financeRecordIdSchema = z.uuid()

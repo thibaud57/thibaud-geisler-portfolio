@@ -92,7 +92,10 @@ describe("companyLinksLabel", () => {
     [0, 1, "1 opportunité"],
     [2, 1, "2 projets et 1 opportunité"],
   ])("names %s projects and %s opportunities as %s", (projects, opportunities, expected) => {
-    const label = companyLinksLabel({ projects, opportunities })
+    const label = companyLinksLabel({
+      projects: Array.from({ length: projects }),
+      opportunities: Array.from({ length: opportunities }),
+    })
 
     expect(label).toBe(expected)
   })
@@ -138,52 +141,35 @@ describe("companyInUseReason", () => {
     )
   })
 
-  it("names the expenses in the admin refusal", () => {
-    const reason = companyInUseReason({
-      opportunities: [],
-      projects: [],
-      expenses: [{ name: "Hébergement web" }],
-    })
+  it.each([
+    {
+      cause: "expenses",
+      causes: { expenses: [{ name: "Hébergement web" }] },
+      expected:
+        "Cette entreprise est rattachée à 1 dépense et ne peut pas être supprimée. Dépenses : Hébergement web.",
+    },
+    {
+      cause: "loans",
+      causes: { loans: [{ name: "Prêt auto" }] },
+      expected:
+        "Cette entreprise est rattachée à 1 prêt et ne peut pas être supprimée. Prêts : Prêt auto.",
+    },
+    {
+      cause: "placements",
+      causes: { placements: [{ name: "ETF Monde" }, { name: "Livret" }] },
+      expected:
+        "Cette entreprise est rattachée à 2 placements et ne peut pas être supprimée. Placements : ETF Monde, Livret.",
+    },
+    {
+      cause: "accounts",
+      causes: { bankAccounts: [{ name: "Compte pro" }, { name: "Livret impôts" }] },
+      expected:
+        "Cette entreprise est rattachée à 2 comptes et ne peut pas être supprimée. Comptes : Compte pro, Livret impôts.",
+    },
+  ])("names the $cause in the admin refusal", ({ causes, expected }) => {
+    const reason = companyInUseReason({ opportunities: [], projects: [], ...causes })
 
-    expect(reason).toBe(
-      "Cette entreprise est rattachée à 1 dépense et ne peut pas être supprimée. Dépenses : Hébergement web.",
-    )
-  })
-
-  it("names the loans in the admin refusal", () => {
-    const reason = companyInUseReason({
-      opportunities: [],
-      projects: [],
-      loans: [{ name: "Prêt auto" }],
-    })
-
-    expect(reason).toBe(
-      "Cette entreprise est rattachée à 1 prêt et ne peut pas être supprimée. Prêts : Prêt auto.",
-    )
-  })
-
-  it("names the placements in the admin refusal", () => {
-    const reason = companyInUseReason({
-      opportunities: [],
-      projects: [],
-      placements: [{ name: "ETF Monde" }, { name: "Livret" }],
-    })
-
-    expect(reason).toBe(
-      "Cette entreprise est rattachée à 2 placements et ne peut pas être supprimée. Placements : ETF Monde, Livret.",
-    )
-  })
-
-  it("names the accounts in the admin refusal", () => {
-    const reason = companyInUseReason({
-      opportunities: [],
-      projects: [],
-      bankAccounts: [{ name: "Compte pro" }, { name: "Livret impôts" }],
-    })
-
-    expect(reason).toBe(
-      "Cette entreprise est rattachée à 2 comptes et ne peut pas être supprimée. Comptes : Compte pro, Livret impôts.",
-    )
+    expect(reason).toBe(expected)
   })
 
   it("falls back to a generic sentence when no cause could be read", () => {

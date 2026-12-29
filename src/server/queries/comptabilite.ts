@@ -248,11 +248,16 @@ const toAdminInvoices = (
     .map((row) => toAdminInvoice(row, rates, today))
     .toSorted((a, b) => (b.rank ?? 0) - (a.rank ?? 0))
 
+// Les taux qui ont chiffré les factures, rendus avec elles : une seule lecture.
+export async function findInvoicesWithRates(now: Date) {
+  const [rows, rates] = await Promise.all([readInvoiceRows(), readPublisherRates()])
+  return { invoices: toAdminInvoices(rows, rates, zonedToday(now)), rates }
+}
+
 export async function findInvoicesForAdmin(
   now: Date,
 ): Promise<{ invoices: AdminInvoice[]; missingRanks: number[] }> {
-  const [rows, rates] = await Promise.all([readInvoiceRows(), readPublisherRates()])
-  const invoices = toAdminInvoices(rows, rates, zonedToday(now))
+  const { invoices } = await findInvoicesWithRates(now)
   return {
     invoices,
     missingRanks: missingInvoiceRanks(invoices.flatMap((invoice) => invoice.rank ?? [])),

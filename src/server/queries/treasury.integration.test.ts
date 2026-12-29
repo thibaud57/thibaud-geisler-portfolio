@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/lib/r2", () => ({ adminR2: { send: vi.fn() }, R2_ADMIN_BUCKET: "test-admin-bucket" }))
 
 import { isoDayToDate } from "@/lib/date-time"
+import { companyIdSchema } from "@/lib/ids"
+import { updateBankAccount } from "@/server/finances/bank-accounts"
+import { JANUARY_RETURN } from "@/testing/comptabilite"
+import { NOW } from "@/testing/finances"
 import {
   invoiceOfRank,
   prisma,
@@ -12,6 +16,8 @@ import {
   seedClientPhase,
   seedContractDocument,
   seedExpense,
+  seedFebruaryReturn,
+  seedInstitution,
   seedMissionPhase,
   seedMonthlyVatPublisher,
   seedPlacement,
@@ -22,8 +28,6 @@ import {
 import { TREASURY_TEST_TABLES } from "@/testing/test-tables"
 
 import { findTreasuryForAdmin } from "./treasury"
-
-const NOW = new Date("2027-03-15T12:00:00Z")
 
 // La situation de départ du spec : janvier prélevé à l'URSSAF seul, février dû des deux côtés.
 async function seedStartingSituation() {
@@ -57,13 +61,22 @@ async function seedStartingSituation() {
   })
   await seedExpense({ usage: "PERSO", category: "LOGEMENT", amountCents: 200000 })
   await seedBankAccount({ name: "Compte pro", kind: "PRO", balanceCents: 2140000 })
-  await seedBankAccount({ name: "Compte courant", kind: "PERSO", balanceCents: 560000 })
+  const companyId = companyIdSchema.parse(await seedInstitution("globex-banque", "Globex Banque"))
+  const currentAccount = {
+    name: "Compte courant",
+    companyId,
+    kind: "PERSO",
+    balanceCents: 560000,
+    balanceOn: isoDayToDate("2027-03-10"),
+    notes: null,
+  } as const
+  const currentAccountId = await seedBankAccount(currentAccount)
   await seedBankAccount({ name: "Livret impôts", kind: "PROVISION", balanceCents: 500000 })
   await seedPlacement({
     placement: { name: "Livret de sécurité", category: "EPARGNE", targetShare: null },
     statements: [{ on: isoDayToDate("2027-03-01"), valueCents: 1600000 }],
   })
-  return { invoice }
+  return { invoice, currentAccount, currentAccountId }
 }
 
 const seedMarchPayment = (invoice: Awaited<ReturnType<typeof seedStartingSituation>>["invoice"]) =>
@@ -107,6 +120,20 @@ describe("findTreasuryForAdmin", () => {
     expect(data.runwayMonths).toBeCloseTo(21.02)
     expect(data.rows.map(({ kind }) => kind)).toEqual(["PRO", "PERSO", "PROVISION", "EPARGNE"])
     expect(data.companies.map(({ name }) => name)).toContain("Globex Banque")
+  })
+
+  it("follows the new balance of an account", async () => {
+    const { currentAccount, currentAccountId } = await seedStartingSituation()
+    await updateBankAccount(currentAccountId, {
+      ...currentAccount,
+      balanceCents: 460000,
+      balanceOn: isoDayToDate("2027-03-15"),
+    })
+
+    const data = await findTreasuryForAdmin(NOW)
+
+    expect(data).toMatchObject({ totals: { balanceCents: 4700000 }, availableCents: 4104000 })
+    expect(data.runwayMonths).toBeCloseTo(20.52)
   })
 
   it("counts an invoice paid this month", async () => {
@@ -177,20 +204,11 @@ describe("findTreasuryForAdmin", () => {
     const { invoice } = await seedStartingSituation()
     await seedMarchPayment(invoice)
     const debited = {
-      kind: "CA3_MENSUELLE",
       declaredOn: isoDayToDate("2027-03-05"),
       debitedOn: isoDayToDate("2027-03-09"),
-    } as const
-    await seedVatDeclaration({
-      ...debited,
-      periodStart: isoDayToDate("2027-01-01"),
-      periodEnd: isoDayToDate("2027-01-31"),
-    })
-    await seedVatDeclaration({
-      ...debited,
-      periodStart: isoDayToDate("2027-02-01"),
-      periodEnd: isoDayToDate("2027-02-28"),
-    })
+    }
+    await seedVatDeclaration({ ...JANUARY_RETURN, ...debited })
+    await seedFebruaryReturn(debited)
     await seedPurchase({
       issuedOn: isoDayToDate("2027-02-08"),
       paidOn: isoDayToDate("2027-02-08"),

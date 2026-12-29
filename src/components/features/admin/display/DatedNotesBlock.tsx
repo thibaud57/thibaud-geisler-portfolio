@@ -10,6 +10,7 @@ import {
   ItemDate,
   ItemFields,
   ItemLine,
+  ItemList,
   ItemTextField,
   RowActions,
   useDeleteItem,
@@ -59,7 +60,7 @@ export function DatedNotesBlock<TParentGone extends string>({
   return (
     <div className="flex flex-col gap-3">
       {notes.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ItemList>
           {notes.map((note) => (
             <NoteRow
               key={note.id}
@@ -68,7 +69,7 @@ export function DatedNotesBlock<TParentGone extends string>({
               deleteAction={deleteAction}
             />
           ))}
-        </ul>
+        </ItemList>
       ) : null}
       <AddNoteForm action={addAction} parentGone={parentGone} />
     </div>

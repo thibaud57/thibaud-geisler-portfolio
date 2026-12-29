@@ -3,6 +3,7 @@
 import { useId } from "react"
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
+import { ChartEmptyNote } from "@/components/features/admin/display/ChartEmptyNote"
 import { ChartTooltipRow } from "@/components/features/admin/display/ChartTooltipRow"
 import { SeriesDot } from "@/components/features/admin/display/SeriesDot"
 import {
@@ -27,8 +28,10 @@ interface Props<K extends string, X extends string | number> {
   formatValue: (value: number) => string
   formatAxisValue?: (value: number) => string
   formatX?: (x: X) => string
-  // Titre de l'infobulle, quand l'axe écrit sa graduation trop court ou que `x` n'est pas un texte.
+  // Titre de l'infobulle, quand l'axe écrit sa graduation trop court ; omis, `x` tel quel.
   formatTitle?: (x: X) => string
+  // Ce qui se lit à la place du tracé quand il n'y a aucun point ; omis, les axes restent seuls.
+  empty?: string
   wholeNumbers?: boolean
   // Une dernière graduation large déborde sinon de la card.
   rightMargin?: number
@@ -42,19 +45,22 @@ export function AreaTrendChart<K extends string, X extends string | number>({
   formatValue,
   formatAxisValue,
   formatX,
-  formatTitle,
+  formatTitle = String,
+  empty,
   wholeNumbers = false,
   rightMargin = 8,
   fill = false,
 }: Props<K, X>) {
   const gradientId = `area-${useId().replace(/:/g, "")}`
+  if (empty && points.length === 0) return <ChartEmptyNote fill={fill}>{empty}</ChartEmptyNote>
+
   const config: ChartConfig = Object.fromEntries(
     series.map(({ key, label, color }) => [key, { label, color }]),
   )
   // La ligne de données relue par l'infobulle, que Recharts type en `any`.
   const titleOf = (row: unknown) => {
     const point = points.find((candidate) => candidate === row)
-    return point && formatTitle ? formatTitle(point.x) : null
+    return point ? formatTitle(point.x) : null
   }
 
   const plot = (
@@ -92,9 +98,7 @@ export function AreaTrendChart<K extends string, X extends string | number>({
         <ChartTooltip
           content={
             <ChartTooltipContent
-              {...(formatTitle && {
-                labelFormatter: (_, payload) => titleOf(payload[0]?.payload),
-              })}
+              labelFormatter={(_, payload) => titleOf(payload[0]?.payload)}
               formatter={(value, name) => (
                 <ChartTooltipRow
                   label={series.find(({ key }) => key === name)?.label}

@@ -3,12 +3,13 @@
 import { TriangleAlert } from "lucide-react"
 import { Pie, PieChart } from "recharts"
 
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
+import { ChartEmptyNote } from "@/components/features/admin/display/ChartEmptyNote"
 import { ChartTooltipRow } from "@/components/features/admin/display/ChartTooltipRow"
-import { EmptyNote } from "@/components/features/admin/display/EmptyNote"
 import { FocusableTooltip } from "@/components/features/admin/display/FocusableTooltip"
 import { SeriesDot } from "@/components/features/admin/display/SeriesDot"
 import { StackedCell } from "@/components/features/admin/table/StackedCell"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   ChartContainer,
   ChartTooltip,
@@ -24,7 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { formatWholeEuros } from "@/lib/currency"
+import { formatShare, formatWholeEuros } from "@/lib/currency"
 import {
   allocationSlices,
   TARGET_SUM_RULE,
@@ -33,7 +34,6 @@ import {
 } from "@/lib/finances/placement-views"
 import {
   formatGap,
-  formatShare,
   PLACEMENT_CATEGORY_LABELS,
   PLACEMENT_FIELD_LABELS as LABELS,
 } from "@/lib/finances/placements"
@@ -64,15 +64,10 @@ export function AllocationCard({ rows, targetSum }: Props) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{TITLE}</CardTitle>
-        <CardDescription>L&apos;épargne et la retraite n&apos;y entrent pas.</CardDescription>
-      </CardHeader>
+      <CardHeading title={TITLE} description="L'épargne et la retraite n'y entrent pas." />
       <CardContent>
         {rows.length === 0 ? (
-          <div className="flex h-56">
-            <EmptyNote>Aucun placement à répartir</EmptyNote>
-          </div>
+          <ChartEmptyNote>Aucun placement à répartir</ChartEmptyNote>
         ) : (
           <div className="flex flex-wrap items-center gap-4">
             <AllocationDonut slices={slices} />
@@ -144,7 +139,7 @@ function TargetSum({ sum: points }: { sum: number }) {
   return (
     <span className="inline-flex items-center gap-1 text-warning">
       <FocusableTooltip label={TARGET_SUM_RULE}>
-        <TriangleAlert aria-hidden className="size-3.5" />
+        <TriangleAlert aria-hidden className="size-4" />
       </FocusableTooltip>
       {formatShare(points)}
     </span>

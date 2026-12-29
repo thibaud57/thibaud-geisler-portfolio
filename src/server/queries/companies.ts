@@ -392,7 +392,7 @@ export interface CompanyDeletionFacts {
   }[]
   readonly phases: readonly { readonly id: string; readonly label: string }[]
   readonly invoices: readonly { readonly id: string; readonly number: string }[]
-  // Le nom d'une dépense, d'un prêt, d'un placement ou d'un compte bancaire ne s'affiche que dans l'admin : un agent n'en reçoit que le nombre.
+  // Le nom d'une dépense, d'un prêt, d'un placement ou d'un compte bancaire s'affiche dans l'admin : un agent du CRM n'en reçoit que le nombre.
   readonly expenses: readonly { readonly id: string; readonly name: string }[]
   readonly loans: readonly { readonly id: string; readonly name: string }[]
   readonly placements: readonly { readonly id: string; readonly name: string }[]

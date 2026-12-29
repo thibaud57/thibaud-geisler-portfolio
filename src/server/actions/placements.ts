@@ -4,7 +4,6 @@ import "server-only"
 
 import { assertNever } from "@/lib/assert-never"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
-import { PLACEMENT_REPORT_EXTENSIONS } from "@/lib/finances/placement-files"
 import type { DeleteState } from "@/lib/form-state"
 import { getCurrentUser } from "@/lib/get-current-user"
 import {
@@ -13,6 +12,7 @@ import {
   type PlacementId,
   type PlacementStatementId,
 } from "@/lib/ids"
+import { MISSION_DOCUMENT_EXTENSIONS } from "@/lib/missions/document-files"
 import {
   PAYMENT_DAY_MISSING_MESSAGE,
   placementSchema,
@@ -214,7 +214,7 @@ function mapStatementError(
     case "file_too_large":
     case "file_type_not_allowed":
     case "file_type_mismatch":
-      return onField("file", missionFileErrorText(error, PLACEMENT_REPORT_EXTENSIONS))
+      return onField("file", missionFileErrorText(error, MISSION_DOCUMENT_EXTENSIONS))
     default:
       return assertNever(error)
   }

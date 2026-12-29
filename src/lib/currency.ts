@@ -69,3 +69,6 @@ const BASIS_POINTS = new Intl.NumberFormat("fr-FR", {
 export function formatBasisPoints(bp: number): string {
   return BASIS_POINTS.format(bp / 10000)
 }
+
+// Part d'un total, en points : « 70 % ».
+export const formatShare = (points: number): string => formatBasisPoints(Math.round(points) * 100)

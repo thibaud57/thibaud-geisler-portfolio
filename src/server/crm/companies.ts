@@ -436,7 +436,7 @@ export async function setCompanyLogo(
   return ok({ id, slug: previous.slug, removedFiles })
 }
 
-type CompanyCauses = Pick<
+export type CompanyCauses = Pick<
   CompanyDeletionFacts,
   | "opportunities"
   | "projects"

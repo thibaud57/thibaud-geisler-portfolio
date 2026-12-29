@@ -124,7 +124,9 @@ async function storeDocument(
   { bytes, extension }: DepositedFile,
 ): Promise<DomainResult<StoredUpload, UploadStoreError>> {
   const added = await addLoanDocument(id, fileOf(name, extension, bytes))
-  return added.ok ? stored(added.value, revalidateAdminPages) : fail(rejection(added.error))
+  if (!added.ok) return fail(rejection(added.error))
+  // Un document s'ajoute, il n'en remplace aucun.
+  return stored({ ...added.value, previousFileKey: null }, revalidateAdminPages)
 }
 
 // Le rapport s'écrit avec le relevé entier : ses valeurs et sa version repartent telles quelles.

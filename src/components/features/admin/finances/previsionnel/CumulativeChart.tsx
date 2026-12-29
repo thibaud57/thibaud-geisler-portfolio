@@ -1,5 +1,6 @@
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
 import { AreaTrendChart, type AreaSeries } from "@/components/features/admin/display/AreaTrendChart"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { formatKiloEuros } from "@/lib/currency"
 import { formatMonthYear, formatShortMonth } from "@/lib/date-time"
 import { projectionNote } from "@/lib/finances/forecast-views"
@@ -22,13 +23,13 @@ export function CumulativeChart({ year }: { year: ForecastYear }) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Produit et encaissé, en cumulé</CardTitle>
-        <CardDescription>
-          L&apos;écart entre les deux courbes est le travail fait et pas encore payé.
-          {note ? ` ${note}` : null}
-        </CardDescription>
-      </CardHeader>
+      <CardHeading
+        title="Produit et encaissé, en cumulé"
+        description={[
+          "L'écart entre les deux courbes est le travail fait et pas encore payé.",
+          ...(note ? [note] : []),
+        ].join(" ")}
+      />
       <CardContent>
         <AreaTrendChart
           series={SERIES}

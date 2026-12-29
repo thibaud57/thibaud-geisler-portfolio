@@ -1,6 +1,7 @@
 import { rateAt, type DatedRate, type RateWithCeiling } from "@/lib/comptabilite/accounting-rates"
 import { wholeEuroLevyCents } from "@/lib/comptabilite/invoice-amounts"
 
+import { monthlyFromYearlyCents } from "./expenses"
 import { ADJUSTMENT_FIELD_LABELS, FORECAST_FIELD_LABELS } from "./forecast"
 import { roundToHalfDay } from "./half-days"
 import { ceilingShare, microCeilingCents } from "./micro-ceiling"
@@ -34,6 +35,11 @@ export interface ScenarioLine {
   readonly leaveDays: number
 }
 
+export const leaveExceedsWorkingDays = ({
+  workingDays,
+  leaveDays,
+}: Pick<ScenarioLine, "workingDays" | "leaveDays">): boolean => leaveDays > workingDays
+
 export interface ScenarioFigures {
   readonly year: number
   readonly days: number
@@ -60,7 +66,7 @@ function leviesOf(revenueCents: number, rate: DatedRate): NonNullable<ScenarioFi
     contributionsCents,
     taxCents,
     netCents,
-    monthlyNetCents: Math.round(netCents / 12),
+    monthlyNetCents: monthlyFromYearlyCents(netCents),
   }
 }
 

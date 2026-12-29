@@ -4,6 +4,7 @@ import { z } from "zod"
 import { LoanPhaseNature } from "@/generated/prisma/browser"
 import { revalidateAdminPages } from "@/lib/admin/revalidate"
 import { assertNever } from "@/lib/assert-never"
+import { endsBeforeStart } from "@/lib/date-time"
 import { loanIdSchema, loanPhaseIdSchema } from "@/lib/ids"
 import type { LoanPhaseInput } from "@/lib/schemas/loan"
 import { deleteLoanPhase, saveLoanPhase, type LoanPhaseError } from "@/server/finances/loans"
@@ -102,7 +103,7 @@ const writtenPhase = ({ rateBp = 0, paymentCents = 0, ...phase }: PhaseDraft): L
 })
 
 function phaseRefusal({ nature, startsOn, endsOn, rateBp, paymentCents }: PhaseDraft) {
-  if (endsOn && endsOn < startsOn) {
+  if (endsBeforeStart(startsOn, endsOn)) {
     return "endsOn cannot be before startsOn. Correct one of the two: on an update that sends only one, the stored value counts."
   }
   if (nature === "SUSPENSION") {

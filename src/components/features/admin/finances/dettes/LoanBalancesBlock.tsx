@@ -10,6 +10,7 @@ import {
   ItemDate,
   ItemFields,
   ItemLine,
+  ItemList,
   RowActions,
   useDeleteItem,
 } from "@/components/features/admin/display/ItemRow"
@@ -42,7 +43,7 @@ export function LoanBalancesBlock({ loan, today }: Props) {
   return (
     <TitledBlock title="Restants dus" meta="donnés par le prêteur" count={1}>
       <div className="flex min-w-0 flex-col gap-3 text-sm">
-        <ul className="flex flex-col gap-1">
+        <ItemList>
           {loan.balances.map((balance) => (
             <EditableRow
               key={balance.id}
@@ -61,7 +62,7 @@ export function LoanBalancesBlock({ loan, today }: Props) {
               )}
             </EditableRow>
           ))}
-        </ul>
+        </ItemList>
         <AddBalanceForm loan={loan} today={today} />
       </div>
     </TitledBlock>

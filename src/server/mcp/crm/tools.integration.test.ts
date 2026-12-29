@@ -3982,63 +3982,50 @@ describe("crm_delete", () => {
       expect(textOf(result)).toContain("Jane Doe")
     })
 
-    it("counts the expenses without naming them for an agent", async () => {
-      const acme = await seedCompany()
-      await seedExpense({ companyId: acme.id })
+    it.each([
+      {
+        records: "expenses",
+        seed: (companyId: string) => seedExpense({ companyId }),
+        count: "1 budget expense",
+        hint: "the owner detaches it in the admin",
+        name: "Hébergement web",
+      },
+      {
+        records: "loans",
+        seed: (companyId: string) => seedLoan({ loan: { companyId } }),
+        count: "1 loan",
+        hint: "the owner changes the lender of the loan or deletes it in the admin",
+        name: "Prêt auto",
+      },
+      {
+        records: "placements",
+        seed: (companyId: string) => seedPlacement({ placement: { companyId } }),
+        count: "1 placement",
+        hint: "the owner changes the institution of the placement or deletes it in the admin",
+        name: "ETF Monde",
+      },
+      {
+        records: "accounts",
+        seed: (companyId: string) => seedBankAccount({ companyId }),
+        count: "1 bank account",
+        hint: "the owner changes the bank of the account or deletes it in the admin",
+        name: "Compte courant",
+      },
+    ])(
+      "counts the $records without naming them for an agent",
+      async ({ seed, count, hint, name }) => {
+        const acme = await seedCompany()
+        await seed(acme.id)
 
-      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
+        const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
 
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("1 budget expense")
-      expect(textOf(result)).toContain("the owner detaches it in the admin")
-      expect(textOf(result)).not.toContain("Hébergement web")
-      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
-    })
-
-    it("counts the loans without naming them for an agent", async () => {
-      const acme = await seedCompany()
-      await seedLoan({ loan: { companyId: acme.id } })
-
-      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("1 loan")
-      expect(textOf(result)).toContain(
-        "the owner changes the lender of the loan or deletes it in the admin",
-      )
-      expect(textOf(result)).not.toContain("Prêt auto")
-      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
-    })
-
-    it("counts the placements without naming them for an agent", async () => {
-      const acme = await seedCompany()
-      await seedPlacement({ placement: { companyId: acme.id } })
-
-      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("1 placement")
-      expect(textOf(result)).toContain(
-        "the owner changes the institution of the placement or deletes it in the admin",
-      )
-      expect(textOf(result)).not.toContain("ETF Monde")
-      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
-    })
-
-    it("counts the accounts without naming them for an agent", async () => {
-      const acme = await seedCompany()
-      await seedBankAccount({ companyId: acme.id })
-
-      const result = await call("crm_delete", deleteArgs("company", acme.id, "Acme"))
-
-      expect(result.isError).toBe(true)
-      expect(textOf(result)).toContain("1 bank account")
-      expect(textOf(result)).toContain(
-        "the owner changes the bank of the account or deletes it in the admin",
-      )
-      expect(textOf(result)).not.toContain("Compte courant")
-      expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
-    })
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain(count)
+        expect(textOf(result)).toContain(hint)
+        expect(textOf(result)).not.toContain(name)
+        expect(await prisma.company.count({ where: { id: acme.id } })).toBe(1)
+      },
+    )
 
     it("refuses the company of the owner", async () => {
       const own = await seedCompany({ slug: "own", name: "Own SAS", types: ["MA_SOCIETE"] })

@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
+import { TODAY } from "@/testing/finances"
 
 import {
   isActiveExpense,
   monthlyCostCents,
+  monthlyExpensesCents,
   nextChargeOn,
   type ExpenseLine,
-  vitalMinimumCents,
   withCurrentExpense,
   yearlyCostCents,
 } from "./expenses"
-
-const TODAY = isoDayToDate("2027-03-15")
 
 function expenseLine(overrides: Partial<ExpenseLine> = {}): ExpenseLine {
   return {
@@ -73,13 +72,13 @@ describe("expense costs", () => {
     expect(state).toEqual({ active, yearly, monthly })
   })
 
-  it("sums the vital minimum before rounding", () => {
+  it("sums the monthly expenses before rounding", () => {
     const weekly = expenseLine({ frequency: "HEBDOMADAIRE", amountCents: 9_500 })
     const ended = expenseLine({ endsOn: isoDayToDate("2027-03-14") })
 
-    const minimum = vitalMinimumCents([weekly, weekly, ended], TODAY)
+    const monthly = monthlyExpensesCents([weekly, weekly, ended], TODAY)
 
-    expect(minimum).toBe(82_333)
+    expect(monthly).toBe(82_333)
   })
 })
 
@@ -98,42 +97,37 @@ describe("nextChargeOn", () => {
     expect(next).toEqual(isoDayToDate(expected))
   })
 
-  it("returns today when a charge falls today", () => {
-    const line = expenseLine({ firstChargeOn: isoDayToDate("2026-10-15") })
-
+  it.each([
+    {
+      title: "returns today when a charge falls today",
+      line: expenseLine({ firstChargeOn: isoDayToDate("2026-10-15") }),
+      expected: "2027-03-15",
+    },
+    {
+      title: "steps a weekly charge by seven days",
+      line: expenseLine({
+        frequency: "HEBDOMADAIRE",
+        firstChargeOn: isoDayToDate("2027-01-02"),
+      }),
+      expected: "2027-03-20",
+    },
+    {
+      title: "returns the first charge when it is still to come",
+      line: expenseLine({ firstChargeOn: isoDayToDate("2027-06-01") }),
+      expected: "2027-06-01",
+    },
+    {
+      title: "returns a charge that falls on the last day",
+      line: expenseLine({
+        firstChargeOn: isoDayToDate("2026-10-20"),
+        endsOn: isoDayToDate("2027-03-20"),
+      }),
+      expected: "2027-03-20",
+    },
+  ])("$title", ({ line, expected }) => {
     const next = nextChargeOn(line, TODAY)
 
-    expect(next).toEqual(TODAY)
-  })
-
-  it("steps a weekly charge by seven days", () => {
-    const line = expenseLine({
-      frequency: "HEBDOMADAIRE",
-      firstChargeOn: isoDayToDate("2027-01-02"),
-    })
-
-    const next = nextChargeOn(line, TODAY)
-
-    expect(next).toEqual(isoDayToDate("2027-03-20"))
-  })
-
-  it("returns the first charge when it is still to come", () => {
-    const line = expenseLine({ firstChargeOn: isoDayToDate("2027-06-01") })
-
-    const next = nextChargeOn(line, TODAY)
-
-    expect(next).toEqual(isoDayToDate("2027-06-01"))
-  })
-
-  it("returns a charge that falls on the last day", () => {
-    const line = expenseLine({
-      firstChargeOn: isoDayToDate("2026-10-20"),
-      endsOn: isoDayToDate("2027-03-20"),
-    })
-
-    const next = nextChargeOn(line, TODAY)
-
-    expect(next).toEqual(isoDayToDate("2027-03-20"))
+    expect(next).toEqual(isoDayToDate(expected))
   })
 
   it.each([
