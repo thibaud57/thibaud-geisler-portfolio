@@ -15,6 +15,7 @@ import {
 } from "@/lib/comptabilite/invoices"
 import { personDisplayName } from "@/lib/crm/persons"
 import { zonedToday } from "@/lib/date-time"
+import type { ForecastPhase } from "@/lib/finances/forecast"
 import {
   activityReportDocumentIdSchema,
   activityReportIdSchema,
@@ -51,7 +52,13 @@ import {
 } from "@/lib/missions/missions"
 import { viaLabel } from "@/lib/missions/mission-view"
 import type { MissionEntity, MissionRecordLocation } from "@/lib/missions/record-links"
-import { consumedDays, phaseAmount, phaseStatus, type PhaseStatus } from "@/lib/missions/phases"
+import {
+  consumedDays,
+  phaseAmount,
+  phaseStatus,
+  type PhasePeriod,
+  type PhaseStatus,
+} from "@/lib/missions/phases"
 import { prisma } from "@/lib/prisma"
 import { recordVersion } from "@/lib/record-version"
 import { recipientCandidatesWhere } from "@/server/missions/activity-reports"
@@ -709,6 +716,33 @@ export async function findHomeMissionsForAdmin(now: Date): Promise<HomeMission[]
     .sort((a, b) => a.company.name.localeCompare(b.company.name, "fr"))
 }
 
+// Signées ou non : le prévisionnel projette tout ce que les missions prévoient.
+export async function findForecastPhasesForAdmin(): Promise<readonly ForecastPhase[]> {
+  const rows = await prisma.missionPhase.findMany({
+    where: { opportunity: MISSION_OPPORTUNITY_WHERE },
+    select: {
+      startDate: true,
+      endDate: true,
+      dailyRate: true,
+      soldDays: true,
+      contractor: { select: companyRefSelect },
+      opportunity: {
+        select: {
+          id: true,
+          client: { select: companyRefSelect },
+          intermediary: { select: companyRefSelect },
+        },
+      },
+    },
+    orderBy: [{ startDate: "asc" }, { id: "asc" }],
+  })
+  return rows.map(({ opportunity, contractor, ...phase }) => ({
+    ...phase,
+    missionId: opportunityIdSchema.parse(opportunity.id),
+    client: missionClientOf(opportunity) ?? contractor,
+  }))
+}
+
 // La règle des candidats vit avec l'écriture des destinataires : une règle recopiée ici proposerait des personnes que l'écriture refuse.
 export async function findRecipientCandidatesForAdmin(
   opportunityId: OpportunityId,
@@ -892,4 +926,13 @@ export async function findMissionRecordLocation(
         tab,
         detailId,
       }
+}
+
+// Ce qui assure les mois à venir : les phases dont la pièce est signée, toutes missions confondues.
+export async function findSignedPhasePeriodsForAdmin(): Promise<readonly PhasePeriod[]> {
+  return prisma.missionPhase.findMany({
+    where: { document: { signedAt: { not: null } }, opportunity: MISSION_OPPORTUNITY_WHERE },
+    select: { startDate: true, endDate: true },
+    orderBy: { startDate: "asc" },
+  })
 }

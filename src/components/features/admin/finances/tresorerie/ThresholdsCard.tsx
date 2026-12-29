@@ -1,0 +1,35 @@
+import { CircleCheck, TriangleAlert } from "lucide-react"
+
+import { CardHeading } from "@/components/features/admin/detail/CardHeading"
+import { CardLineLabel } from "@/components/features/admin/display/CardLine"
+import { Card, CardContent } from "@/components/ui/card"
+import type { ThresholdView } from "@/lib/finances/treasury-views"
+import { cn } from "@/lib/utils"
+
+export function ThresholdsCard({ lines }: { lines: readonly ThresholdView[] }) {
+  return (
+    <Card>
+      <CardHeading title="Seuils d'alerte" description="Quatre repères de sécurité." />
+      <CardContent className="flex flex-col gap-3">
+        {lines.map(({ key, label, measure, ok }) => {
+          const Icon = ok ? CircleCheck : TriangleAlert
+          return (
+            <div key={key} className="flex items-start gap-2">
+              <span
+                role="img"
+                aria-label={ok ? "Respecté" : "Franchi"}
+                className={cn(
+                  "flex h-5 shrink-0 items-center",
+                  ok ? "text-success" : "text-warning",
+                )}
+              >
+                <Icon aria-hidden className="size-4" />
+              </span>
+              <CardLineLabel label={label} hint={measure} />
+            </div>
+          )
+        })}
+      </CardContent>
+    </Card>
+  )
+}

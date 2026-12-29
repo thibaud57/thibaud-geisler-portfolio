@@ -26,6 +26,7 @@ const accountingRate = ({
   contributionRateBp: CONTRIBUTION_RATE_BP,
   withAcre: false,
   taxProvisionRateBp: 1000,
+  microCeilingCents: 8_360_000,
 })
 
 type SeedInvoice = WithId<Prisma.InvoiceUncheckedCreateInput> &
@@ -106,7 +107,11 @@ const purchaseLine = (purchase: SeedPurchase): PurchaseLine => ({
   hasFile: typeof purchase.fileKey === "string",
 })
 
-const purchases = ({ monthDay, pastQuarterMonth }: SeedDates): readonly SeedPurchase[] => {
+const purchases = ({
+  monthDay,
+  monthStart,
+  pastQuarterMonth,
+}: SeedDates): readonly SeedPurchase[] => {
   const boughtOn = (month: number, dayOfMonth: number) => {
     const date = monthDay(pastQuarterMonth + month, dayOfMonth)
     return { issuedOn: date, paidOn: date }
@@ -128,14 +133,14 @@ const purchases = ({ monthDay, pastQuarterMonth }: SeedDates): readonly SeedPurc
     {
       id: id(2602),
       label: "Hébergement applicatif",
-      supplier: "Globex Cloud",
-      invoiceNumber: "GC-2044",
+      supplier: "Acme Cloud",
+      invoiceNumber: "AC-2044",
       category: "LOGICIEL",
       vatKind: "AUTOLIQUIDEE",
       htCents: 4_000,
       ...boughtOn(3, 5),
       declaredIn: 1,
-      ...purchaseFile(2602, "globex-cloud-gc-2044.pdf"),
+      ...purchaseFile(2602, "acme-cloud-ac-2044.pdf"),
     },
     {
       id: id(2603),
@@ -199,6 +204,20 @@ const purchases = ({ monthDay, pastQuarterMonth }: SeedDates): readonly SeedPurc
       // Trimestre terminé, pas encore déclaré
       ...boughtOn(7, 3),
       ...purchaseFile(2607, "initech-software-in-552.pdf"),
+    },
+    // Daté du mois en cours : plus ancien, il finirait hors des « Achats ponctuels » de l'année
+    {
+      id: id(2608),
+      label: "Clavier mécanique",
+      supplier: "Acme Store",
+      invoiceNumber: "AS-1302",
+      category: "MATERIEL",
+      vatKind: "FACTUREE",
+      htCents: 8_000,
+      vatCents: 1_600,
+      issuedOn: monthStart(0),
+      paidOn: monthStart(0),
+      ...purchaseFile(2608, "acme-store-as-1302.pdf"),
     },
   ]
 }

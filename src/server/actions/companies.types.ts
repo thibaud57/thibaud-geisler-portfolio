@@ -6,7 +6,7 @@ import {
 } from "@/lib/form-state"
 import type { RecordStaleMessage } from "@/lib/record-version"
 import type { CompanyInput } from "@/lib/schemas/company"
-import type { CompanyDeletionFacts } from "@/server/queries/companies"
+import type { CompanyCauses } from "@/server/crm/companies"
 
 export type CompanyFormMessage =
   "slug_taken" | "siret_taken" | "company_not_found" | RecordStaleMessage | "unknown_error"
@@ -17,13 +17,9 @@ export type CompanyFormField = keyof CompanyInput | "tools"
 export type CompanyFormState = FormActionState<CompanyInput, CompanyFormMessage, CompanyFormField>
 
 // Le refus porte les causes que l'écran nomme : l'état seul ne dirait pas laquelle retient l'entreprise.
-export interface CompanyInUseState extends FormFailure<CompanyInput, "company_in_use"> {
+export interface CompanyInUseState
+  extends FormFailure<CompanyInput, "company_in_use">, CompanyCauses {
   readonly message: "company_in_use"
-  readonly opportunities: CompanyDeletionFacts["opportunities"]
-  readonly projects: CompanyDeletionFacts["projects"]
-  readonly contractDocuments: CompanyDeletionFacts["contractDocuments"]
-  readonly phases: CompanyDeletionFacts["phases"]
-  readonly invoices: CompanyDeletionFacts["invoices"]
 }
 
 export type CompanyDeleteState =

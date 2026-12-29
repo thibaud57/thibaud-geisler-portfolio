@@ -2,7 +2,7 @@ import { CircleAlert, CircleCheck, CircleDashed, CircleMinus } from "lucide-reac
 
 import type { Publisher, VatDeclarationKind, VatReturnFrequency } from "@/generated/prisma/client"
 import { assertNever } from "@/lib/assert-never"
-import { formatMonthYear, ofMonthYear } from "@/lib/date-time"
+import { earliest, formatMonthYear, latest, ofMonthYear } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 import { keysOf } from "@/lib/keys-of"
 import { dayInPeriod, monthBounds } from "@/lib/missions/phases"
@@ -267,32 +267,57 @@ const KIND_OF_FREQUENCY: Record<VatReturnFrequency, DerivedKind> = {
 // Réel simplifié de TVA supprimé à cette date : l'administration passe d'office l'entreprise aux CA3, trimestrielles par défaut (https://entreprendre.service-public.gouv.fr/actualites/A19171).
 const SIMPLIFIED_REGIME_END = new Date(Date.UTC(2027, 0, 1))
 
-const earliest = (a: Date, b: Date) => (a < b ? a : b)
-const latest = (a: Date, b: Date) => (a > b ? a : b)
-
-function endedPeriods(start: Date, kind: DerivedKind, today: Date): VatPeriodKey[] {
+// Trimestre et exercice civils : la période qui contient le jour se prend en entier, même à cheval sur le début du régime.
+function periodContaining(day: Date, kind: DerivedKind): VatPeriodKey {
   const months = PERIOD_MONTHS[kind]
-  // Trimestre et exercice civils : la période qui contient le début du régime se déclare en entier.
-  const { periodStart } = monthSpan(start, -(start.getUTCMonth() % months), months)
-  return endedSpans(periodStart, months, today).map((span) => ({ kind, ...span }))
+  return { kind, ...monthSpan(day, -(day.getUTCMonth() % months), months) }
 }
 
-function derivedPeriods(regime: VatRegimeTimeline, start: Date, today: Date): VatPeriodKey[] {
+function endedPeriods(start: Date, kind: DerivedKind, today: Date): VatPeriodKey[] {
+  const { periodStart } = periodContaining(start, kind)
+  return endedSpans(periodStart, PERIOD_MONTHS[kind], today).map((span) => ({ kind, ...span }))
+}
+
+interface RegimeSegment {
+  readonly kind: DerivedKind
+  readonly from: Date
+  // Exclu ; `null` pour le segment sans fin.
+  readonly until: Date | null
+}
+
+// Les types de déclaration successifs du régime : aucun en franchise ou sans périodicité.
+function regimeSegments(regime: VatRegimeTimeline): readonly RegimeSegment[] {
+  const start = regimeStart(regime)
+  if (start === null) return []
   switch (regime.vatRegime) {
     case null:
       return []
     case "REEL_SIMPLIFIE":
       return [
-        ...endedPeriods(start, "CA12", earliest(today, SIMPLIFIED_REGIME_END)),
-        ...endedPeriods(latest(start, SIMPLIFIED_REGIME_END), "CA3_TRIMESTRIELLE", today),
+        { kind: "CA12", from: start, until: SIMPLIFIED_REGIME_END },
+        { kind: "CA3_TRIMESTRIELLE", from: latest(start, SIMPLIFIED_REGIME_END), until: null },
       ]
     case "REEL_NORMAL":
       return regime.vatReturnFrequency === null
         ? []
-        : endedPeriods(start, KIND_OF_FREQUENCY[regime.vatReturnFrequency], today)
+        : [{ kind: KIND_OF_FREQUENCY[regime.vatReturnFrequency], from: start, until: null }]
     default:
       return assertNever(regime.vatRegime)
   }
+}
+
+// La période en cours, que `vatPeriods` ne liste pas tant qu'elle n'est pas terminée.
+export function vatPeriodAt(regime: VatRegimeTimeline, today: Date): VatPeriodKey | null {
+  const segment = regimeSegments(regime).find(
+    ({ from, until }) => today >= from && (until === null || today < until),
+  )
+  return segment ? periodContaining(today, segment.kind) : null
+}
+
+function derivedPeriods(regime: VatRegimeTimeline, today: Date): VatPeriodKey[] {
+  return regimeSegments(regime).flatMap(({ kind, from, until }) =>
+    endedPeriods(from, kind, until === null ? today : earliest(today, until)),
+  )
 }
 
 export const isSameVatPeriod = (
@@ -306,14 +331,15 @@ export function vatPeriods(
   stored: readonly VatPeriodKey[],
   today: Date,
 ): { periods: VatPeriodKey[]; derived: VatPeriodKey[]; regimeIncomplete: boolean } {
-  const start = regimeStart(regime)
-  const derived = start === null ? [] : derivedPeriods(regime, start, today)
+  const derived = derivedPeriods(regime, today)
   const outside = stored.filter((record) => !derived.some((key) => isSameVatPeriod(key, record)))
   return {
     periods: [...derived, ...outside].toSorted(latestVatFirst),
     derived,
     regimeIncomplete:
-      start !== null && regime.vatRegime === "REEL_NORMAL" && regime.vatReturnFrequency === null,
+      regimeStart(regime) !== null &&
+      regime.vatRegime === "REEL_NORMAL" &&
+      regime.vatReturnFrequency === null,
   }
 }
 

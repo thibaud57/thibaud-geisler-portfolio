@@ -5,7 +5,6 @@ import {
   MISSION_NAV_LABEL,
   devProjectNavItems,
   entryHref,
-  isAdminNavItemActive,
   missionNavItems,
 } from "@/config/admin-nav-items"
 import { BillingIcon } from "@/lib/icons"
@@ -93,10 +92,67 @@ describe("ADMIN_NAV_GROUPS", () => {
     const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Comptabilité")
     const items = group && "items" in group ? group.items : []
 
-    const active = isAdminNavItemActive("/admin/achats", items[1]?.href ?? "")
-
     expect(items.map((item) => item.label)).toEqual(["Facturation", "Achats", "Déclarations"])
-    expect(active).toBe(true)
+    expect(items[1]?.href).toBe("/admin/achats")
+  })
+
+  it("lands on the full view of the budget", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const budget = items.find((item) => item.label === "Budget")
+
+    const landing = budget?.href && entryHref({ ...budget, href: budget.href })
+
+    expect(landing).toBe("/admin/budget")
+    expect(budget?.subItems?.map((item) => item.label)).toEqual([
+      "Tout",
+      "Perso",
+      "Pro",
+      "Prêts",
+      "Versements",
+    ])
+    expect(budget?.subItems?.at(-1)?.href).toBe("/admin/budget/versements")
+  })
+
+  it("links Trésorerie first in Finances", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const [first] = group && "items" in group ? group.items : []
+
+    expect(first).toMatchObject({ label: "Trésorerie", href: "/admin/tresorerie" })
+  })
+
+  it("links Prévisionnel in Finances", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const items = group && "items" in group ? group.items : []
+    const forecast = items.find((item) => item.label === "Prévisionnel")
+
+    expect(forecast?.href).toBe("/admin/previsionnel")
+  })
+
+  it("lists Dettes between Budget and Investissement", () => {
+    const group = ADMIN_NAV_GROUPS.find((candidate) => candidate.label === "Finances")
+    const items = group && "items" in group ? group.items : []
+
+    expect(items.map((item) => item.label)).toEqual([
+      "Trésorerie",
+      "Prévisionnel",
+      "Budget",
+      "Dettes",
+      "Investissement",
+    ])
+    expect(items[3]?.href).toBe("/admin/dettes")
+  })
+
+  it("lands on Placements, then lists Par année", () => {
+    const items = ADMIN_NAV_GROUPS.flatMap((group) => ("items" in group ? group.items : []))
+    const investment = items.find((item) => item.label === "Investissement")
+
+    const landing = investment?.href && entryHref({ ...investment, href: investment.href })
+
+    expect(landing).toBe("/admin/investissement")
+    expect(investment?.subItems).toEqual([
+      { label: "Placements", href: "/admin/investissement" },
+      { label: "Par année", href: "/admin/investissement/annees" },
+    ])
   })
 
   it("ends the mission group with the Historique entry", () => {

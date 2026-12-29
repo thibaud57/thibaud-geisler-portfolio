@@ -12,7 +12,7 @@ import {
   vatEditLabel,
   vatFormTitle,
 } from "@/lib/comptabilite/declarations"
-import { hundredths } from "@/lib/comptabilite/invoice-form"
+import { hundredths } from "@/lib/schemas/fields"
 import { formatEuroCents, formatEuros } from "@/lib/currency"
 import { dateColumnIsoDay } from "@/lib/date-time"
 import { saveVatDeclarationAction } from "@/server/actions/declarations"

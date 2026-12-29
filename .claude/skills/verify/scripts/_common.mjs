@@ -177,6 +177,9 @@ export const content = (target) => target.locator("main:not([role=status])")
 // Les espaces, insécables compris, ramenés à un seul
 export const flat = (text) => text.replace(/\s+/g, " ")
 
+// Un nombre comme l'app l'affiche, ses espaces ramenés comme ceux d'un texte lu à l'écran
+export const french = (value, options) => flat(new Intl.NumberFormat("fr-FR", options).format(value))
+
 // Le texte de chaque carte de fait d'une page Mission ou d'une expérience
 export const factTexts = async (page) =>
   (await page.locator('main [data-slot="card"][data-size="sm"]').filter({ visible: true }).allTextContents()).map(flat)
@@ -195,6 +198,9 @@ export function sql(statement) {
 
 // Lecture d'une valeur unique : première ligne du résultat
 export const one = (statement) => sql(statement).split("\n")[0]
+
+// Lignes d'un `from … where …`
+export const count = (of) => Number(one(`select count(*) ${of}`))
 
 // Ids des fiches créées par les écrans, relus par leur clé naturelle (vide si la fiche n'existe pas)
 export const personId = (email) => one(`select id from freelance."Person" where email = '${email}'`)
@@ -226,6 +232,12 @@ export const isoDay = (date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 
 export const frDate = (date) => date.toLocaleDateString("fr-FR", { timeZone: "Europe/Paris" })
+// Jour de Paris, celui que l'app lit ; `month` va de 1 à 12
+export const parisDay = () => {
+  const [day, month, year] = frDate(new Date()).split("/").map(Number)
+  return { day, month, year }
+}
+export const shortMonth = (date) => date.toLocaleDateString("fr-FR", { month: "short", year: "numeric" })
 export const DAY_MS = 86_400_000
 
 // La semaine de revue se clôt le vendredi : celui d'aujourd'hui, ou le suivant
@@ -368,6 +380,26 @@ export function adminScreens(page) {
     await scope.getByRole("combobox", { name: label, exact: true }).click()
     if (query) await page.getByPlaceholder(/^Chercher/).last().fill(query)
     await page.getByRole("option", { name: option }).first().click()
+  }
+
+  // Table différée : sans cette attente, elle passerait pour une ligne absente. Une vue vide n'a ni table ni recherche
+  async function openTable(path, term) {
+    await goto(path)
+    await rows().or(page.locator('main [data-slot="empty"]:visible')).first().waitFor()
+    await page.waitForTimeout(1500)
+    if (term && (await rows().count()) > 0) await search(term)
+  }
+
+  // Les cartes de fait, attendues sur un montant : ni leur squelette ni celui de la table n'en portent
+  async function amountFacts() {
+    await page.locator('main [data-slot="card"][data-size="sm"]').filter({ hasText: "€" }).first().waitFor()
+    return factTexts(page)
+  }
+
+  // L'indicateur « Par mois » du Budget, en centimes
+  async function monthlyCents() {
+    const card = (await amountFacts()).find((text) => text.startsWith("Par mois"))
+    return Number(card.replace(/\D/g, ""))
   }
 
   const save = (scope) => scope.getByRole("button", { name: "Enregistrer" }).click()
@@ -544,7 +576,7 @@ export function adminScreens(page) {
   }
 
   return {
-    dialog, main, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, search, choose, save, detailText, deleteRow, pickDay, eventually,
+    dialog, main, titledDialog, rows, toasts, column, boardCard, goto, openList, openForm, openTable, amountFacts, monthlyCents, search, choose, save, detailText, deleteRow, pickDay, eventually,
     openPipeline, dragCard, calendarCell, isEventOnDay, createCompany, createLead, createAction, moveActionToDone, replyToAction,
     createOpportunity, scheduleInterview, weekCounters,
   }
@@ -689,11 +721,28 @@ export const cleanupStage = (report) => async (label, step) => {
   }
 }
 
+// La suppression d'une entreprise liée est refusée et la confirmation nomme la fiche qui la retient, sous sa rubrique
+export async function checkedCompanyRefusal(report, { page, screens }, { prefix, company, cause, record, ofCompany, label }) {
+  await screens.openList("/admin/entreprises")
+  await screens.search(prefix)
+  await screens.rows().filter({ hasText: company }).getByRole("button", { name: /^Supprimer/ }).click()
+  const confirmation = page.getByRole("alertdialog")
+  await confirmation.getByRole("button", { name: "Supprimer", exact: true }).click()
+  await confirmation.getByText(`${cause} :`).waitFor()
+  const refusal = flat(await confirmation.innerText())
+  report.check(
+    refusal.includes(`${cause} : ${record}.`) && count(ofCompany) === 1,
+    label,
+    refusal.slice(0, 200),
+  )
+  await confirmation.getByRole("button", { name: "Annuler" }).click()
+}
+
 // Écran des clés d'API : la valeur d'une clé n'apparaît qu'à sa création, elle reste en mémoire du script
 export function apiKeyScreens(page) {
   const keyRow = (name) => page.locator("table:visible tbody tr").filter({ hasText: name })
 
-  // Le CRM est coché d'office dans la modale : `extraDomain` s'y ajoute, `only` le retire
+  // Le CRM est coché d'office dans la modale : `extraDomain` (un libellé ou plusieurs) s'y ajoute, `only` le retire
   async function createKey(name, extraDomain, { only = false } = {}) {
     await page.goto(`${BASE}/admin/cles-api`, { waitUntil: "load" })
     await page.waitForTimeout(1500)
@@ -702,7 +751,7 @@ export function apiKeyScreens(page) {
     await dialog.locator('input[name="name"]').fill(name)
     if (extraDomain) {
       await dialog.locator('button[id$="-domains"]').click()
-      await page.locator("[cmdk-item]").filter({ hasText: extraDomain }).click()
+      for (const domain of [extraDomain].flat()) await page.locator("[cmdk-item]").filter({ hasText: domain }).click()
       // Un clic sur le titre referme la liste sans fermer la modale, ce que ferait Échap
       await dialog.getByRole("heading").first().click()
     }

@@ -289,7 +289,7 @@ describe("createCompany", () => {
       buildFormData({}, ["SAAS"], { types: [] }),
     )
 
-    expect(state.errors.types).toEqual(["Sélectionne au moins un type"])
+    expect(state.errors.types).toEqual(["Sélectionnez au moins un type"])
     expect(createCompanyRecord).not.toHaveBeenCalled()
   })
 
@@ -579,6 +579,10 @@ describe("deleteCompany", () => {
         contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
         phases: [{ id: "ph1", label: "BDC T1" }],
         invoices: [{ id: "i1", number: "F202701-1" }],
+        expenses: [{ id: "e1", name: "Hébergement web" }],
+        loans: [{ id: "l1", name: "Prêt auto" }],
+        placements: [{ id: "pl1", name: "ETF Monde" }],
+        bankAccounts: [{ id: "b1", name: "Compte courant" }],
       }),
     )
 
@@ -593,6 +597,10 @@ describe("deleteCompany", () => {
       contractDocuments: [{ id: "d1", kind: "BON_DE_COMMANDE", reference: "BC-0001" }],
       phases: [{ id: "ph1", label: "BDC T1" }],
       invoices: [{ id: "i1", number: "F202701-1" }],
+      expenses: [{ id: "e1", name: "Hébergement web" }],
+      loans: [{ id: "l1", name: "Prêt auto" }],
+      placements: [{ id: "pl1", name: "ETF Monde" }],
+      bankAccounts: [{ id: "b1", name: "Compte courant" }],
     })
     expect(updateTag).not.toHaveBeenCalled()
   })

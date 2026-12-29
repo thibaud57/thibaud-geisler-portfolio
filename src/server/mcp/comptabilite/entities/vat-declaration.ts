@@ -9,6 +9,7 @@ import { zonedToday } from "@/lib/date-time"
 import { clearVatDeclaration, saveVatDeclaration } from "@/server/comptabilite/declarations"
 import { deleteSchemaOf } from "@/server/mcp/delete-input"
 import { defineEntity } from "@/server/mcp/entity-definition"
+import { eurosField } from "@/server/mcp/money-fields"
 import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { writeTexts } from "@/server/mcp/results"
@@ -28,7 +29,7 @@ import {
   trackingShape,
   writePeriod,
 } from "../declaration-tools"
-import { deductibleEurosField, eurosField } from "../fields"
+import { deductibleEurosField } from "../fields"
 import { vatPeriodView } from "../views"
 
 const entityField = z

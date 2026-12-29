@@ -11,6 +11,7 @@ paths:
 ## À faire
 - Utiliser Better Auth avec Google OAuth comme unique provider (version exacte : `docs/VERSIONS.md`), whitelist email single-user dans `databaseHooks.user.create.before`
 - Laisser à Better Auth les attributs des cookies de session : il les pose `httpOnly` et `secure` en production (`advanced.useSecureCookies` force `secure`). Ne les surcharger que sur un besoin avéré, en gardant `SameSite: 'lax'` (cf. Gotchas)
+- Fixer la session à 24 heures depuis la connexion, sans prolongation (`expiresIn`, `disableSessionRefresh: true`) : Better Auth ne renouvelle le cookie que depuis une Server Action ou un Route Handler, jamais depuis le rendu d'une page, une session prolongée à l'usage aurait une durée imprévisible
 - Centraliser la vérification de session dans `getCurrentUser()`, enveloppé dans `cache()` de React : layout protégé et page l'appellent dans le même rendu, la session n'est lue qu'une fois
 - Protéger `admin/` par un layout protégé qui appelle `getCurrentUser()` en plus du proxy, **et** rappeler `getCurrentUser()` dans chaque page du groupe comme en tête de chaque Server Action (cf. Gotchas)
 - Placer `nextCookies()` en **dernier** plugin de la config Better Auth : il gère les `Set-Cookie` des Server Actions

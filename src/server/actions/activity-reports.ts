@@ -94,7 +94,7 @@ function mapDomainError(
     case "recipient_not_candidate":
       return failure(
         values,
-        { recipientIds: ["Un destinataire n'est plus candidat, recharge la page"] },
+        { recipientIds: ["Un destinataire n'est plus candidat, rechargez la page"] },
         null,
         true,
       )

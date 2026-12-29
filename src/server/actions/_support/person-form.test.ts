@@ -72,7 +72,7 @@ describe("personConflictMessage", () => {
       "a missing person",
       undefined,
       { reason: "person_missing", field: "personId" },
-      "Cette personne n'existe plus, recharge la page",
+      "Cette personne n'existe plus, rechargez la page",
     ],
     [
       "a person who is not a lead",

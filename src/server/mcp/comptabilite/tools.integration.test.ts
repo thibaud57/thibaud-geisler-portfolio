@@ -21,7 +21,7 @@ import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
 import { isoDayToDate } from "@/lib/date-time"
 import { adminR2 } from "@/lib/r2"
 import { ASSISTANT_ENTITIES } from "@/lib/schemas/assistant"
-import { deleteArgs, jsonOf, setupMcpSession, textOf } from "@/testing/mcp"
+import { deleteArgs, jsonOf, MISSING_ID, setupMcpSession, textOf } from "@/testing/mcp"
 import {
   holdWrite,
   invoiceOfRank,
@@ -29,6 +29,7 @@ import {
   resetDatabase,
   seedAccountingRate,
   seedActivityReport,
+  seedExpense,
   seedFebruaryReturn,
   seedMonthlyVatPublisher,
   seedPublisher,
@@ -215,7 +216,7 @@ describe("invoice", () => {
 
   it("fetches an invoice with its amounts and parties", async () => {
     const { globex, opportunityId, phaseId, invoice } = await seedReportedMission()
-    await seedAccountingRate()
+    await seedAccountingRate({ microCeilingCents: 8_360_000 })
     const id = await invoice({ notes: "Virement attendu" })
 
     const result = await call("comptabilite_fetch", { entity: "invoice", id })
@@ -261,6 +262,7 @@ describe("invoice", () => {
     })
     expect(textOf(result)).not.toContain("fileKey")
     expect(textOf(result)).not.toContain("version")
+    expect(textOf(result)).not.toContain("microCeiling")
   })
 
   it("says that the contribution rate is missing instead of giving an amount", async () => {
@@ -433,6 +435,7 @@ describe("purchase", () => {
       issuedOn: "2027-02-12",
       paidOn: "2027-02-12",
       vatPeriod: null,
+      expenseId: null,
     }
     expect(jsonOf(fetched)).toEqual({ ...summary, notes: null, fileName: null })
     expect(jsonOf(listed)).toEqual({ rows: [summary], total: 1 })
@@ -451,6 +454,63 @@ describe("purchase", () => {
     })
     expect(await prisma.purchase.count()).toBe(1)
     expect(revalidatePath).toHaveBeenCalledWith(ADMIN_ROOT, "layout")
+  })
+
+  it("returns the budget line id without its name", async () => {
+    const expenseId = await seedExpense({ name: "Abonnement Initech Énergie" })
+    const id = await seedPurchase({ expenseId })
+
+    const fetched = await fetchPurchaseCall(id)
+
+    expect(jsonOf(fetched)).toMatchObject({ id, expenseId })
+    expect(textOf(fetched)).not.toContain("Abonnement Initech Énergie")
+  })
+
+  it("links a purchase to a professional budget line", async () => {
+    const expenseId = await seedExpense()
+    const id = await seedPurchase()
+
+    const result = await updatePurchaseCall(id, { expenseId })
+
+    expect(jsonOf(result)).toEqual({ id })
+    expect(await storedPurchase(id)).toMatchObject({ expenseId })
+  })
+
+  it("creates a purchase on a professional budget line", async () => {
+    const expenseId = await seedExpense()
+
+    await createPurchaseCall({ expenseId })
+
+    expect(await prisma.purchase.findMany()).toMatchObject([{ expenseId }])
+  })
+
+  it("refuses a personal budget line", async () => {
+    const expenseId = await seedExpense({ usage: "PERSO" })
+    const id = await seedPurchase()
+
+    const result = await updatePurchaseCall(id, { expenseId })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("expense_not_professional")
+    expect(textOf(result)).toContain("usage PRO")
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
+  })
+
+  it("refuses an unknown budget line", async () => {
+    const result = await createPurchaseCall({ expenseId: MISSING_ID })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("expense_not_found")
+    expect(textOf(result)).toContain("finances_search")
+    expect(await prisma.purchase.count()).toBe(0)
+  })
+
+  it("clears the budget line", async () => {
+    const id = await seedPurchase({ expenseId: await seedExpense() })
+
+    await updatePurchaseCall(id, { expenseId: null })
+
+    expect(await storedPurchase(id)).toMatchObject({ expenseId: null })
   })
 
   it.each([
@@ -574,6 +634,7 @@ describe("accounting-rate", () => {
       contributionRate: 12.9,
       withAcre: true,
       taxProvisionRate: 10,
+      microCeiling: null,
     }
     expect(jsonOf(updated)).toEqual({ id })
     expect(jsonOf(fetched)).toEqual(rate)
@@ -604,10 +665,44 @@ describe("accounting-rate", () => {
     expect(await prisma.accountingRate.count()).toBe(0)
   })
 
+  it("stores and reads back a micro ceiling with a rate", async () => {
+    await seedPublisher()
+
+    const created = await createRateCall({ microCeiling: 83600 })
+    const { id } = z.object({ id: z.string() }).parse(jsonOf(created))
+    const fetched = await call("comptabilite_fetch", { entity: "accounting-rate", id })
+
+    expect(jsonOf(fetched)).toMatchObject({ microCeiling: 83600 })
+    expect(await prisma.accountingRate.findMany()).toMatchObject([{ microCeilingCents: 8_360_000 }])
+  })
+
+  it("clears a ceiling", async () => {
+    const id = await seedAccountingRate({ microCeilingCents: 8_360_000 })
+
+    const result = await call("comptabilite_update", {
+      entity: "accounting-rate",
+      id,
+      fields: { microCeiling: null },
+    })
+
+    expect(jsonOf(result)).toEqual({ id })
+    expect(await prisma.accountingRate.findMany()).toMatchObject([{ microCeilingCents: null }])
+  })
+
+  it.each([0, 83600.5])("refuses a micro ceiling of %s", async (microCeiling) => {
+    await seedPublisher()
+
+    const result = await createRateCall({ microCeiling })
+
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain("whole number of euros")
+    expect(await prisma.accountingRate.count()).toBe(0)
+  })
+
   it("points an unknown rate to the list of rates", async () => {
     const result = await call("comptabilite_update", {
       entity: "accounting-rate",
-      id: "0193c0de-0000-7000-8000-000000000001",
+      id: MISSING_ID,
       fields: { withAcre: true },
     })
 

@@ -50,6 +50,16 @@ const TABLE_SCHEMAS = {
   UrssafDeclaration: "freelance",
   VatDeclaration: "freelance",
   Purchase: "freelance",
+  Expense: "finances",
+  Loan: "finances",
+  LoanPhase: "finances",
+  LoanBalance: "finances",
+  LoanDocument: "finances",
+  Placement: "finances",
+  PlacementStatement: "finances",
+  BankAccount: "finances",
+  ForecastAdjustment: "finances",
+  ForecastScenario: "finances",
   session: "auth",
   account: "auth",
   verification: "auth",
@@ -81,4 +91,28 @@ export const ACCOUNTING_TEST_TABLES: NonEmptyTables = [
   "UrssafDeclaration",
   "VatDeclaration",
   "Purchase",
+]
+
+// Company en plus : une dépense, un prêt, un placement ou un compte s'y rattache.
+export const FINANCE_TEST_TABLES: NonEmptyTables = [
+  "Company",
+  "Expense",
+  "Loan",
+  "Placement",
+  "BankAccount",
+  "ForecastAdjustment",
+  "ForecastScenario",
+]
+
+// Le prévisionnel lit les missions, la comptabilité et ses deux tables.
+export const FORECAST_TEST_TABLES: NonEmptyTables = [
+  ...ACCOUNTING_TEST_TABLES,
+  "ForecastAdjustment",
+  "ForecastScenario",
+]
+
+// La trésorerie lit les finances et la comptabilité.
+export const TREASURY_TEST_TABLES: NonEmptyTables = [
+  ...ACCOUNTING_TEST_TABLES,
+  ...FINANCE_TEST_TABLES,
 ]

@@ -51,7 +51,7 @@ Formation (CFP)    1 000 × 0,2 %  = 2 €
 - **ACRE** : cotisations à 75 % du taux normal jusqu'à la fin du troisième trimestre civil, sur demande dans les 60 jours. Une ACRE accordée sous d'anciennes règles garde le taux de sa notification ([ACRE](https://entreprendre.service-public.gouv.fr/vosdroits/F11677))
 - **Versement libératoire** : sur option avant le 30 septembre pour l'année suivante, sous un plafond de revenu du foyer. L'impôt payé ainsi n'est jamais remboursé
 - **Chiffre d'affaires de l'année** : il se reporte aussi sur la déclaration de revenus, formulaire 2042-C-PRO
-- **Plafonds du régime 2026-2028** : 83 600 € pour les services, 203 100 € pour la vente. Deux années de dépassement de suite font sortir du régime ([plafonds](https://www.impots.gouv.fr/professionnel/questions/pour-rester-micro-entrepreneur-quel-montant-de-chiffre-daffaires-ou-de))
+- **Plafonds du régime 2026-2028** : 83 600 € pour les services, 203 100 € pour la vente. Deux années de dépassement de suite font sortir du régime ([plafonds](https://www.impots.gouv.fr/professionnel/questions/pour-rester-micro-entrepreneur-quel-montant-de-chiffre-daffaires-ou-de)). De 2023 à 2025, le plafond des services était de 77 700 €. L'année de début d'activité, il se réduit au prorata ([seuils du régime](https://entreprendre.service-public.gouv.fr/vosdroits/F32353), relevé le 2026-12-24).
 - **Cotisation foncière des entreprises** : due même en travaillant chez soi. Exonérée l'année de création, sur déclaration 1447-C-SD avant le 31 décembre, puis tant que le chiffre d'affaires de l'avant-dernière année ne dépasse pas 5 000 € ([CFE](https://entreprendre.service-public.gouv.fr/vosdroits/F23999))
 
 ---

@@ -8,6 +8,8 @@ import { ACTIONS_COLUMN_WIDTH } from "@/lib/admin/table-widths"
 import { formatShortInstantDate, formatShortTimeOrNull } from "@/lib/date-time"
 import type { IconComponent } from "@/lib/icons"
 
+export type CellSpec<T> = Pick<Column<T>, "cell" | "sortValue" | "align" | "className">
+
 // Fonctions et non composants : DataTable ne pose EmptyValue que sur un null reçu, pas sur un élément qui rend null.
 export function truncatedCell(value: string | null | undefined) {
   if (!value) return null
@@ -43,9 +45,18 @@ export function actionsColumn<T>(cell: (row: T) => ReactNode): Column<T> {
   }
 }
 
+// Une valeur absente ou inconnue se range après toutes les autres, jamais parmi les zéros.
+export const sortedLast = (value: number | null | undefined): number =>
+  value ?? Number.POSITIVE_INFINITY
+
 // Colonnes de même nature dans toutes les tables comptables.
 export const AMOUNT_COLUMN = { align: "right", className: "tabular-nums" } as const
 export const DATE_COLUMN = { className: "tabular-nums" } as const
+
+// Les notes d'une fiche se lisent en atténué dans toutes les listes.
+export function notesColumn<T>(notesOf: (row: T) => string | null | undefined): CellSpec<T> {
+  return { className: "text-muted-foreground", cell: (row) => truncatedCell(notesOf(row)) }
+}
 
 export function yearFacet<T>(
   label: string,

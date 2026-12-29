@@ -5,6 +5,7 @@ import { isAdminPath } from "@/lib/admin/routes"
 import { ATTACHMENT_LIMITS } from "@/lib/assistant/attachments"
 import { PERIOD_ID_PATTERN } from "@/lib/comptabilite/period-ids"
 import { ACCOUNTING_ENTITIES } from "@/lib/comptabilite/record-links"
+import { FINANCE_ENTITIES } from "@/lib/finances/record-links"
 import { assistantConversationIdSchema } from "@/lib/ids"
 import { MISSION_ENTITIES } from "@/lib/missions/record-links"
 import { attachmentNameSchema } from "@/lib/schemas/agent-job"
@@ -24,6 +25,7 @@ export const ASSISTANT_ENTITIES = [
   "sourcing-candidate",
   ...MISSION_ENTITIES,
   ...ACCOUNTING_ENTITIES,
+  ...FINANCE_ENTITIES,
 ] as const
 
 export type AssistantEntity = (typeof ASSISTANT_ENTITIES)[number]

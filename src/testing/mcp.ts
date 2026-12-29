@@ -30,6 +30,9 @@ export function jsonOf(result: ToolResult): unknown {
   return JSON.parse(textOf(result))
 }
 
+// Un identifiant bien formé qu'aucune fiche ne porte.
+export const MISSING_ID = "0193c0de-0000-7000-8000-000000000001"
+
 export const deleteArgs = (entity: string, id: string, label: string) => ({ entity, id, label })
 
 export const deletedSchema = z.object({

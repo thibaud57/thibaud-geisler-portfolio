@@ -19,6 +19,6 @@ export function deleteTextOf({
 }): ToolText {
   return {
     title: `Delete a ${recordNoun}`,
-    description: `Delete a ${recordNoun} for good. Call ${prefix}_search first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). ${domainRule}${docsOf(entities, ({ delete: remove }) => remove).join(" ")} Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).`,
+    description: `Delete a ${recordNoun} for good. Call ${prefix}_search or ${prefix}_query first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). ${domainRule}${docsOf(entities, ({ delete: remove }) => remove).join(" ")} Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).`,
   }
 }

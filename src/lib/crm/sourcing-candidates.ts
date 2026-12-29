@@ -1,10 +1,6 @@
 import type { CandidateFamily, CandidateRelevance, SignalType } from "@/generated/prisma/client"
-import {
-  addUtcMonths,
-  type COMPANY_SIGNAL_TYPES,
-  signalFreshness,
-  type SignalFreshness,
-} from "@/lib/crm/signals"
+import { type COMPANY_SIGNAL_TYPES, signalFreshness, type SignalFreshness } from "@/lib/crm/signals"
+import { addUtcMonths } from "@/lib/date-time"
 
 export const CANDIDATE_TITLE_MAX_LENGTH = 200
 export const CANDIDATE_CONTACT_MAX_LENGTH = 120

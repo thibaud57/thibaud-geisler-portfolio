@@ -4,7 +4,6 @@ import {
   Building2,
   CalendarClock,
   ChartLine,
-  ChartPie,
   Coins,
   Columns3,
   FilePenLine,
@@ -22,12 +21,13 @@ import {
   Tags,
   User,
   UserPlus,
-  Wallet,
 } from "lucide-react"
 
 import {
   ADMIN_BILLING_PATH,
   ADMIN_BILLING_VIEW_PATHS,
+  ADMIN_BUDGET_PATH,
+  ADMIN_BUDGET_VIEW_PATHS,
   ADMIN_CONTACTS_PATH,
   ADMIN_DECLARATIONS_PATH,
   ADMIN_DECLARATIONS_URSSAF_PATH,
@@ -38,17 +38,29 @@ import {
   ADMIN_DEV_FINDINGS_PATH,
   ADMIN_DEV_PROJECTS_PATH,
   ADMIN_DEV_SPECS_PATH,
+  ADMIN_FORECAST_PATH,
   ADMIN_HISTORY_PATH,
   ADMIN_INTERVIEWS_PATH,
+  ADMIN_LOANS_PATH,
   ADMIN_OPPORTUNITIES_PATH,
+  ADMIN_PLACEMENT_VIEW_PATHS,
+  ADMIN_PLACEMENTS_PATH,
   ADMIN_PURCHASES_PATH,
   ADMIN_SOURCING_PATH,
+  ADMIN_TREASURY_PATH,
   ADMIN_WEEKLY_REVIEWS_PATH,
   devProjectPagePath,
   missionPagePath,
   missionReportsPath,
 } from "@/lib/admin/routes"
-import { BillingIcon, LinkedinIcon, PurchaseIcon } from "@/lib/icons"
+import {
+  BillingIcon,
+  LinkedinIcon,
+  LoanIcon,
+  PlacementIcon,
+  PurchaseIcon,
+  TreasuryIcon,
+} from "@/lib/icons"
 import type { MissionCompany } from "@/lib/missions/missions"
 import type { ActiveDevProject } from "@/server/queries/dev-projects"
 
@@ -222,10 +234,30 @@ export const ADMIN_NAV_GROUPS: readonly AdminNavGroup[] = [
   {
     label: "Finances",
     items: [
-      { label: "Trésorerie", icon: Wallet },
-      { label: "Prévisionnel", icon: ChartLine },
-      { label: "Budget", icon: Coins },
-      { label: "Investissement", icon: ChartPie },
+      { label: "Trésorerie", icon: TreasuryIcon, href: ADMIN_TREASURY_PATH },
+      { label: "Prévisionnel", icon: ChartLine, href: ADMIN_FORECAST_PATH },
+      {
+        label: "Budget",
+        icon: Coins,
+        href: ADMIN_BUDGET_PATH,
+        subItems: [
+          { label: "Tout", href: ADMIN_BUDGET_VIEW_PATHS.all },
+          { label: "Perso", href: ADMIN_BUDGET_VIEW_PATHS.perso },
+          { label: "Pro", href: ADMIN_BUDGET_VIEW_PATHS.pro },
+          { label: "Prêts", href: ADMIN_BUDGET_VIEW_PATHS.prets },
+          { label: "Versements", href: ADMIN_BUDGET_VIEW_PATHS.versements },
+        ],
+      },
+      { label: "Dettes", icon: LoanIcon, href: ADMIN_LOANS_PATH },
+      {
+        label: "Investissement",
+        icon: PlacementIcon,
+        href: ADMIN_PLACEMENTS_PATH,
+        subItems: [
+          { label: "Placements", href: ADMIN_PLACEMENT_VIEW_PATHS.placements },
+          { label: "Par année", href: ADMIN_PLACEMENT_VIEW_PATHS.annees },
+        ],
+      },
     ],
   },
   {

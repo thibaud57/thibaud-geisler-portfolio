@@ -1,5 +1,6 @@
 import { yearSections } from "@/lib/admin/year-sections"
 import { assertNever } from "@/lib/assert-never"
+import { computedDeductions, receivedCents } from "@/lib/comptabilite/invoice-amounts"
 import type { InvoiceRowStatus } from "@/lib/comptabilite/invoices"
 import { formatEuroCents } from "@/lib/currency"
 import type { ActivityReportId, InvoiceId, OpportunityId } from "@/lib/ids"
@@ -189,18 +190,13 @@ export interface InvoiceRowTotals {
 export function invoiceRowTotals(rows: readonly InvoiceTableRow[]): InvoiceRowTotals {
   const invoices = invoicesOf(rows)
   // Sans taux, une facture n'entre dans aucun des montants qui en dépendent.
-  const deductions = invoices.flatMap(({ amounts }) =>
-    amounts.deductions.kind === "computed" ? [amounts.deductions] : [],
-  )
+  const deductions = computedDeductions(invoices)
   const vatable = invoices.some(({ amounts }) => amounts.ttcCents !== null)
 
   return {
     htCents: sumOrNull(invoices.map(({ amounts }) => amounts.htCents)),
     vatCents: vatable ? sumOrNull(invoices.map(({ amounts }) => amounts.vatCents)) : null,
-    // TTC vide (franchise) compté au HT : c'est la somme réellement reçue.
-    ttcCents: vatable
-      ? sum(invoices.map(({ amounts }) => amounts.ttcCents ?? amounts.htCents))
-      : null,
+    ttcCents: vatable ? sum(invoices.map(({ amounts }) => receivedCents(amounts))) : null,
     contributionsCents: sumOrNull(deductions.map((item) => item.contributionsCents)),
     netAfterContributionsCents: sumOrNull(
       deductions.map((item) => item.netAfterContributionsCents),

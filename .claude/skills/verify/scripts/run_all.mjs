@@ -31,6 +31,11 @@ const SCENARIOS = [
   "cra-mission",
   "facturation",
   "achats",
+  "budget",
+  "dettes",
+  "investissement",
+  "tresorerie",
+  "previsionnel",
   "declarations",
   "historique-experiences",
   "projets-dev",
@@ -45,6 +50,7 @@ const SCENARIOS = [
   "agents-portfolio-suppression-depot",
   "agents-crm-suppression-depot",
   "agents-comptabilite",
+  "agents-finances",
 ]
 const { values } = parseArgs({ options: { help: { type: "boolean", short: "h" } }, strict: true })
 if (values.help) {

@@ -37,6 +37,20 @@ Backend : Node.js + TypeScript strict (Next.js App Router, Server Actions) | Fro
 
 > Les règles techniques (Zod, Prisma, Next.js, secrets, etc.) sont dans [.claude/rules/](rules/) et chargées dynamiquement.
 
+### Juridique
+
+Un changement qui touche une donnée personnelle met à jour ses documents dans le même travail, et seulement ceux-là :
+
+| Document | À modifier quand... |
+|----------|---------------------|
+| `docs/registre-traitements.md` | un traitement s'ajoute ou change : donnée, finalité, destinataire, sous-traitant, durée, accès des agents |
+| `docs/aipd-prospection.md` | la prospection par agents change : source, canal, outil, critère du score |
+| Analyse d'intérêt légitime (document privé du propriétaire, le lui signaler) | les relations professionnelles (Traitement 7) changent : source, canal, outil |
+| Politique de confidentialité, FR et EN (page `/confidentialite`) | quelque chose change pour un visiteur ou un prospect : formulaire, cookie, mesure d'audience, sous-traitant, durée, droits. Jamais pour les données du seul propriétaire (ex. finances) |
+| Mentions légales, FR et EN (page `/mentions-legales`) | l'identité de l'éditeur, son statut ou l'hébergeur change |
+
+Textes des deux pages : `content/legal/<locale>/` et `messages/` (date de mise à jour comprise) ; éditeur, hébergeur et sous-traitants viennent de la base (`src/server/queries/legal.ts`). Modifiés depuis un worktree, registre et AIPD se recopient dans le dépôt principal.
+
 ### Workflow Git
 
 Flux : `<type>/<slug>` → `develop` → `main` → tag `vX.Y.Z` (auto via release-please) → deploy auto au tag (Dokploy → build sur le VPS) | `hotfix/<slug>` → `main`, PR titrée `fix:`

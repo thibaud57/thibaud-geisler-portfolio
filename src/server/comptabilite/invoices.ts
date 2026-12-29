@@ -13,12 +13,16 @@ import {
   lockOwnedRow,
   readOwnerOpportunityId,
 } from "@/server/missions/locks"
-import type { MissionFileError, StoredFileChange } from "@/server/missions/storage"
+import {
+  type MissionFileError,
+  type StoredFileChange,
+  withOptionalFile,
+} from "@/server/missions/storage"
 import { notFoundOnMissing } from "@/server/missions/workstream-writes"
 import { checkRowVersion } from "@/server/record-version"
 import { fail, ok, type DomainResult } from "@/server/result"
 
-import { discardInvoiceFile, withOptionalFile, withStoredInvoiceFile } from "./storage"
+import { discardInvoiceFile, withStoredInvoiceFile } from "./storage"
 
 export type InvoiceWriteError =
   | { code: "not_found" }

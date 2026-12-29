@@ -2,7 +2,9 @@ import type { ErasePersonExchangesState, OptOutPersonState } from "@/server/acti
 
 export const GENERIC_ERROR_TOAST = "Une erreur est survenue, réessayez"
 
-export const PERSON_NOT_FOUND_TOAST = "Cette personne n'existe plus, recharge la page"
+export const PERSON_NOT_FOUND_TOAST = "Cette personne n'existe plus, rechargez la page"
+
+export const COMPANY_GONE_TOAST = "Cette entreprise n'existe plus"
 
 export const WORKSTREAM_GONE_TOAST = "Ce chantier a été supprimé"
 

@@ -16,6 +16,7 @@ import {
   vatAmounts,
   vatEditLabel,
   vatFormTitle,
+  vatPeriodAt,
   vatPeriodLabel,
   vatPeriodTitle,
   vatPeriods,
@@ -314,6 +315,42 @@ describe("vatPeriods", () => {
     ],
   ])("lists %s", (_case, regime, stored, today, periods, regimeIncomplete) => {
     expect(vatPeriods(regime, stored, day(today))).toMatchObject({ periods, regimeIncomplete })
+  })
+})
+
+describe("vatPeriodAt", () => {
+  const quarterly: VatRegimeTimeline = { ...NORMAL_MONTHLY, vatReturnFrequency: "TRIMESTRIELLE" }
+  const march: VatPeriodKey = {
+    kind: "CA3_MENSUELLE",
+    periodStart: day("2027-03-01"),
+    periodEnd: day("2027-03-31"),
+  }
+
+  it.each<[string, VatRegimeTimeline, string, VatPeriodKey]>([
+    ["the month under monthly returns", NORMAL_MONTHLY, "2027-03-15", march],
+    ["the civil quarter under quarterly returns", quarterly, "2027-03-15", FIRST_QUARTER],
+    [
+      "the whole quarter of a regime starting inside it",
+      { ...quarterly, vatLiableSince: day("2027-02-10") },
+      "2027-02-10",
+      FIRST_QUARTER,
+    ],
+    ["the exercise under the simplified regime", SIMPLIFIED, "2026-12-31", exerciseOf(2026)],
+    ["the quarter once the simplified regime ends", SIMPLIFIED, "2027-01-01", FIRST_QUARTER],
+  ])("returns %s", (_case, regime, today, period) => {
+    const current = vatPeriodAt(regime, day(today))
+
+    expect(current).toEqual(period)
+  })
+
+  it.each<[string, VatRegimeTimeline]>([
+    ["under the exemption", EXEMPT],
+    ["without a return frequency", { ...NORMAL_MONTHLY, vatReturnFrequency: null }],
+    ["before the regime starts", { ...NORMAL_MONTHLY, vatRegimeSince: day("2027-04-01") }],
+  ])("has no current period %s", (_case, regime) => {
+    const current = vatPeriodAt(regime, day("2027-03-15"))
+
+    expect(current).toBeNull()
   })
 })
 

@@ -18,6 +18,7 @@ import {
   seedAccountingRate,
   seedActivityReport,
   seedCompanyId,
+  seedExpense,
   seedFebruaryPayments,
   seedInvoicedMission,
   seedKeyboard,
@@ -41,8 +42,13 @@ import {
   findInvoiceFormContextForAdmin,
   findInvoicesForAdmin,
   findPurchasesForAdmin,
+  findPurchasingDataForAdmin,
+  findReportsToInvoiceForAdmin,
   findUrssafDeclarationsForAdmin,
   findVatDeclarationsForAdmin,
+  readDeclarationSources,
+  urssafPeriodsFrom,
+  vatPeriodsFrom,
 } from "./comptabilite"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -114,7 +120,10 @@ describe("findInvoicesForAdmin", () => {
   it("applies the rate in force at payment", async () => {
     const seed = await seedInvoicedMission()
     await seedAccountingRate({ contributionRateBp: 1290, withAcre: true })
-    await seedAccountingRate({ validFrom: isoDayToDate("2028-01-01") })
+    await seedAccountingRate({
+      validFrom: isoDayToDate("2028-01-01"),
+      microCeilingCents: 8_360_000,
+    })
     await seed({
       month: isoDayToDate("2027-12-01"),
       number: "F202712-2",
@@ -197,7 +206,10 @@ describe("findInvoicesForAdmin", () => {
 
 describe("findAccountingRatesForAdmin", () => {
   it("reads the publisher rates in start order", async () => {
-    const later = await seedAccountingRate({ validFrom: isoDayToDate("2028-01-01") })
+    const later = await seedAccountingRate({
+      validFrom: isoDayToDate("2028-01-01"),
+      microCeilingCents: 8_360_000,
+    })
     const first = await seedAccountingRate({ contributionRateBp: 1290, withAcre: true })
     const version = await storedRecordVersion(
       prisma.accountingRate.findUniqueOrThrow({ where: { id: first } }),
@@ -213,8 +225,9 @@ describe("findAccountingRatesForAdmin", () => {
         contributionRateBp: 1290,
         withAcre: true,
         taxProvisionRateBp: 1000,
+        microCeilingCents: null,
       },
-      { id: later, validFrom: isoDayToDate("2028-01-01") },
+      { id: later, validFrom: isoDayToDate("2028-01-01"), microCeilingCents: 8_360_000 },
     ])
   })
 
@@ -256,6 +269,17 @@ describe("findBillingDataForAdmin", () => {
         client: { name: "Acme" },
       },
     ])
+  })
+
+  it("returns the reports to invoice unchanged", async () => {
+    const { opportunityId, phaseId, reportId } = await seedMarchReport()
+    await seedActivityReport(opportunityId, phaseId, { month: isoDayToDate("2027-04-01") })
+    const now = new Date("2027-04-02T10:00:00Z")
+
+    const { reportsToInvoice } = await findBillingDataForAdmin(now)
+
+    expect(reportsToInvoice.map(({ id }) => id)).toEqual([reportId])
+    expect(reportsToInvoice).toEqual(await findReportsToInvoiceForAdmin(now))
   })
 })
 
@@ -573,6 +597,32 @@ describe("findVatDeclarationsForAdmin", () => {
 
 const MID_MARCH = new Date("2027-03-15T10:00:00Z")
 
+describe("readDeclarationSources", () => {
+  // Les factures arrivent par rang décroissant, les périodes les listent par date de paiement.
+  it("derives from one reading the periods each declaration reads on its own", async () => {
+    await seedMonthlyVatPublisher()
+    await seedAccountingRate()
+    const seed = await seedInvoicedMission()
+    await seed({ paidOn: isoDayToDate("2027-02-15") })
+    await seed({ ...invoiceOfRank(2), paidOn: isoDayToDate("2027-02-28") })
+    await seed({ ...invoiceOfRank(3) })
+    await seedPurchase()
+    await seedUrssafDeclaration({ declaredOn: isoDayToDate("2027-03-10") })
+    await seedVatDeclaration({ ...JANUARY, declaredOn: isoDayToDate("2027-02-15") })
+    const today = isoDayToDate("2027-03-15")
+
+    const sources = await readDeclarationSources(MID_MARCH)
+
+    const { paidInvoices: invoices, rates, regime, purchases } = sources
+    expect(urssafPeriodsFrom({ records: sources.urssafRecords, invoices, rates }, today)).toEqual(
+      await findUrssafDeclarationsForAdmin(MID_MARCH),
+    )
+    expect(
+      vatPeriodsFrom({ records: sources.vatRecords, invoices, purchases, regime }, today),
+    ).toEqual(await findVatDeclarationsForAdmin(MID_MARCH))
+  })
+})
+
 // 11 700 € HT à 20 % payés en janvier, 12 000 € en février.
 async function seedTwoTaxedMonths() {
   await seedMonthlyVatPublisher()
@@ -813,6 +863,7 @@ describe("findPurchasesForAdmin", () => {
         label: "Écran 27 pouces",
         supplier: "Acme Store",
         invoiceNumber: "AS-1",
+        expense: null,
         category: "MATERIEL",
         vatKind: "FACTUREE",
         htCents: 100000,
@@ -847,5 +898,17 @@ describe("findPurchasesForAdmin", () => {
     }
     expect(purchases).toMatchObject([nothing, nothing])
     expect((await readTwoMonths()).january).toMatchObject({ purchases: [] })
+  })
+})
+
+describe("findPurchasingDataForAdmin", () => {
+  it("offers only the active professional expenses as budget lines", async () => {
+    const hosting = await seedExpense()
+    await seedExpense({ name: "Assurance habitation", usage: "PERSO" })
+    await seedExpense({ name: "Ancien forfait", endsOn: isoDayToDate("2027-03-14") })
+
+    const { expenseOptions } = await findPurchasingDataForAdmin(MID_MARCH)
+
+    expect(expenseOptions).toEqual([{ id: hosting, name: "Hébergement web" }])
   })
 })

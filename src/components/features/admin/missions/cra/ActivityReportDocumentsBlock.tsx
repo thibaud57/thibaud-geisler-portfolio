@@ -10,7 +10,7 @@ import { StoredFileChip } from "@/components/features/admin/missions/StoredFileC
 import { ToolKindGlyph } from "@/components/features/admin/missions/cra/ToolKindGlyph"
 import { EditRowButton } from "@/components/features/admin/table/EditRowButton"
 import { RowActionButton } from "@/components/features/admin/table/RowActionButton"
-import { ItemLine, useDeleteItem } from "@/components/features/admin/display/ItemRow"
+import { ItemLine, ItemList, useDeleteItem } from "@/components/features/admin/display/ItemRow"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { acceptAttribute } from "@/lib/accepted-files"
@@ -68,7 +68,7 @@ export function ActivityReportDocumentsBlock({ report }: Props) {
             : "Aucun relevé déposé."}
         </p>
       ) : (
-        <ul className="flex flex-col gap-1">
+        <ItemList>
           {rows.map((row) =>
             isOfExpectedTool(row) ? (
               // Une ligne par outil reste montée du dépôt au retrait : son focus et ses états ne sautent pas.
@@ -82,7 +82,7 @@ export function ActivityReportDocumentsBlock({ report }: Props) {
               <RemovedToolRow key={`document-${row.documentId}`} row={row} onVanish={focusBox} />
             ),
           )}
-        </ul>
+        </ItemList>
       )}
     </div>
   )

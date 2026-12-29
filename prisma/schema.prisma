@@ -5,7 +5,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "freelance", "auth", "dev_tracking"]
+  schemas  = ["public", "freelance", "auth", "finances", "dev_tracking"]
 }
 
 enum ProjectType {
@@ -97,6 +97,8 @@ enum CompanyType {
   ESN_RECRUTEMENT
   PARTENAIRE
   MA_SOCIETE
+  FOURNISSEUR
+  ETABLISSEMENT_FINANCIER
 
   @@schema("freelance")
 }
@@ -385,28 +387,28 @@ enum DataCategory {
 }
 
 model Project {
-  id                  String          @id @default(uuid(7))
-  slug                String          @unique
+  id                  String                   @id @default(uuid(7))
+  slug                String                   @unique
   titleFr             String
   titleEn             String
   descriptionFr       String
   descriptionEn       String
   type                ProjectType
-  status              ProjectStatus   @default(DRAFT)
+  status              ProjectStatus            @default(DRAFT)
   formats             ProjectFormat[]
-  startedAt           DateTime?       @db.Timestamptz
-  endedAt             DateTime?       @db.Timestamptz
+  startedAt           DateTime?                @db.Timestamptz
+  endedAt             DateTime?                @db.Timestamptz
   githubUrl           String?
   demoUrl             String?
   coverFilename       String?
   caseStudyMarkdownFr String?
   caseStudyMarkdownEn String?
-  displayOrder        Int             @default(1)
+  displayOrder        Int                      @default(1)
   tags                ProjectTag[]
   clientMeta          ClientMeta?
   devProjectLink      DevProjectPublicProject?
-  createdAt           DateTime        @default(now()) @db.Timestamptz
-  updatedAt           DateTime        @updatedAt @db.Timestamptz
+  createdAt           DateTime                 @default(now()) @db.Timestamptz
+  updatedAt           DateTime                 @updatedAt @db.Timestamptz
 
   @@schema("public")
 }
@@ -457,6 +459,10 @@ model Company {
   phasesAsContractor   MissionPhase[]     @relation("MissionPhaseContractor")
   invoicesAsContractor Invoice[]          @relation("InvoiceContractor")
   tools                CompanyTool[]
+  expenses             Expense[]
+  loans                Loan[]
+  placements           Placement[]
+  bankAccounts         BankAccount[]
 
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -739,6 +745,7 @@ model AccountingRate {
   contributionRateBp Int
   withAcre           Boolean
   taxProvisionRateBp Int
+  microCeilingCents  Int?
 
   publisherId String
   publisher   Publisher @relation(fields: [publisherId], references: [id], onDelete: Cascade)
@@ -863,11 +870,16 @@ model Purchase {
   vatDeclarationId String?
   vatDeclaration   VatDeclaration? @relation(fields: [vatDeclarationId], references: [id], onDelete: SetNull)
 
+  // Ligne du budget que la facture règle : une dépense d'usage Pro, imposée par le domaine.
+  expenseId String?
+  expense   Expense? @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
 
   @@unique([supplier, invoiceNumber])
   @@index([vatDeclarationId])
+  @@index([expenseId])
   @@schema("freelance")
 }
 
@@ -1470,6 +1482,268 @@ model DataTransfer {
 
   @@unique([processingId, country])
   @@schema("public")
+}
+
+enum ExpenseUsage {
+  PERSO
+  PRO
+
+  @@schema("finances")
+}
+
+enum ExpenseCategory {
+  LOGEMENT
+  ALIMENTATION
+  TRANSPORT
+  ASSURANCE
+  SANTE
+  LOISIRS
+  TELECOM
+  LOGICIEL
+  IMPOT
+  AUTRE
+
+  @@schema("finances")
+}
+
+enum ExpenseFrequency {
+  HEBDOMADAIRE
+  MENSUEL
+  TRIMESTRIEL
+  SEMESTRIEL
+  ANNUEL
+
+  @@schema("finances")
+}
+
+// Dépense récurrente : ses coûts et son prochain prélèvement se calculent, jamais stockés.
+model Expense {
+  id            String           @id @default(uuid(7))
+  name          String
+  companyId     String?
+  company       Company?         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  usage         ExpenseUsage
+  category      ExpenseCategory
+  frequency     ExpenseFrequency
+  amountCents   Int
+  firstChargeOn DateTime?        @db.Date
+  endsOn        DateTime?        @db.Date
+  notes         String?
+  purchases     Purchase[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+enum LoanKind {
+  IMMOBILIER
+  CONSOMMATION
+  ENTRE_PROCHES
+
+  @@schema("finances")
+}
+
+enum LoanDirection {
+  EMPRUNTE
+  PRETE
+
+  @@schema("finances")
+}
+
+enum LoanPhaseNature {
+  AMORTISSEMENT
+  DIFFERE
+  SUSPENSION
+
+  @@schema("finances")
+}
+
+// Une contrepartie et une seule : la migration ajoute en SQL les CHECK que Prisma ne sait pas écrire.
+model Loan {
+  id               String         @id @default(uuid(7))
+  name             String
+  kind             LoanKind
+  direction        LoanDirection
+  companyId        String?
+  company          Company?       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  counterpartyName String?
+  capitalCents     Int
+  startedOn        DateTime       @db.Date
+  chargeDay        Int
+  notes            String?
+  phases           LoanPhase[]
+  balances         LoanBalance[]
+  documents        LoanDocument[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+model LoanPhase {
+  id             String          @id @default(uuid(7))
+  loanId         String
+  loan           Loan            @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  nature         LoanPhaseNature
+  startsOn       DateTime        @db.Date
+  endsOn         DateTime?       @db.Date
+  // Taux annuel en centièmes de pour cent.
+  rateBp         Int
+  // Hors assurance.
+  paymentCents   Int
+  insuranceCents Int             @default(0)
+
+  @@index([loanId])
+  @@schema("finances")
+}
+
+model LoanBalance {
+  id           String   @id @default(uuid(7))
+  loanId       String
+  loan         Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  on           DateTime @db.Date
+  balanceCents Int
+
+  @@unique([loanId, on])
+  @@schema("finances")
+}
+
+model LoanDocument {
+  id       String @id @default(uuid(7))
+  loanId   String
+  loan     Loan   @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  fileKey  String @unique
+  fileName String
+  size     Int
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([loanId])
+  @@schema("finances")
+}
+
+enum PlacementCategory {
+  ACTIONS
+  OR
+  CRYPTO
+  EPARGNE
+  RETRAITE
+
+  @@schema("finances")
+}
+
+enum PlacementStatus {
+  EN_COURS
+  EN_PAUSE
+  CLOTURE
+
+  @@schema("finances")
+}
+
+// La migration ajoute en SQL les CHECK que Prisma ne sait pas écrire.
+model Placement {
+  id                  String               @id @default(uuid(7))
+  name                String
+  companyId           String
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  category            PlacementCategory
+  vehicle             String
+  // Part visée en pour cent : un placement sans cible reste hors de la répartition.
+  targetShare         Int?
+  monthlyPaymentCents Int                  @default(0)
+  paymentDay          Int?
+  status              PlacementStatus      @default(EN_COURS)
+  notes               String?
+  statements          PlacementStatement[]
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+model PlacementStatement {
+  id          String    @id @default(uuid(7))
+  placementId String
+  placement   Placement @relation(fields: [placementId], references: [id], onDelete: Cascade)
+  on          DateTime  @db.Date
+  valueCents  Int
+  // Versé depuis le relevé précédent, retraits déduits : saisi, jamais recalculé.
+  paidInCents Int?
+  fileKey     String?   @unique
+  fileName    String?
+  size        Int?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@unique([placementId, on])
+  @@schema("finances")
+}
+
+enum BankAccountKind {
+  PRO
+  PERSO
+  PROVISION
+
+  @@schema("finances")
+}
+
+// Nommé ainsi : `Account` est pris par Better Auth. Le solde est le dernier relevé, sans historique.
+model BankAccount {
+  id           String          @id @default(uuid(7))
+  name         String
+  companyId    String
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  kind         BankAccountKind
+  // Négatif pour un découvert.
+  balanceCents Int
+  balanceOn    DateTime        @db.Date
+  notes        String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@index([companyId])
+  @@schema("finances")
+}
+
+// Jours et TJM saisis pour un mois : ils remplacent la part projetée de ce mois.
+model ForecastAdjustment {
+  id        String   @id @default(uuid(7))
+  // Premier jour du mois.
+  month     DateTime @unique @db.Date
+  days      Float
+  // Euros entiers, comme `MissionPhase.dailyRate`.
+  dailyRate Int
+  notes     String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("finances")
+}
+
+// Année type lue pour l'année suivante : ses montants se calculent, jamais stockés.
+model ForecastScenario {
+  id          String  @id @default(uuid(7))
+  name        String
+  daysPerWeek Float
+  dailyRate   Int
+  workingDays Int     @default(218)
+  leaveDays   Int     @default(25)
+  notes       String?
+
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+
+  @@schema("finances")
 }
 
 // Better Auth fournit id/createdAt/updatedAt à l'insertion : pas de @default(uuid(7))

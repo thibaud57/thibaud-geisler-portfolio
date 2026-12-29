@@ -16,6 +16,7 @@ import {
   actionsColumn,
   enumFacet,
   hideableColumn,
+  notesColumn,
   truncatedCell,
 } from "@/components/features/admin/table/table-cells"
 import { enumBadge } from "@/components/features/admin/display/badges"
@@ -172,9 +173,8 @@ function buildColumns(
       key: "notes",
       header: COMPANY_FIELD_LABELS.notes,
       width: COMPANY_COLUMN_WIDTHS.notes,
-      className: "text-muted-foreground",
       ...hideableColumn(visibleByDefault, "notes"),
-      cell: (company) => truncatedCell(company.notes),
+      ...notesColumn((company: AdminCompany) => company.notes),
     },
     {
       key: "projects",

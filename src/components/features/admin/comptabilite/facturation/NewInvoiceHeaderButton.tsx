@@ -1,7 +1,5 @@
-import { Suspense } from "react"
-
 import { InvoiceFormDialog } from "@/components/features/admin/comptabilite/facturation/InvoiceFormDialog"
-import { NewInvoiceTrigger } from "@/components/features/admin/comptabilite/facturation/NewInvoiceTrigger"
+import { HeaderCreateButton } from "@/components/features/admin/form/CreateButton"
 import type { BillingData } from "@/server/queries/comptabilite"
 
 interface Props {
@@ -16,9 +14,8 @@ async function NewInvoiceButton({ data }: Props) {
 
 export function NewInvoiceHeaderButton({ data }: Props) {
   return (
-    // Lecture sans cache : sous <Suspense>.
-    <Suspense fallback={<NewInvoiceTrigger disabled />}>
+    <HeaderCreateButton label="Nouvelle facture">
       <NewInvoiceButton data={data} />
-    </Suspense>
+    </HeaderCreateButton>
   )
 }

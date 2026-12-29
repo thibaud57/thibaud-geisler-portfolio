@@ -6,6 +6,7 @@ import { COMPTABILITE_ENTITIES } from "./comptabilite/registry"
 import { CRM_ENTITIES } from "./crm/registry"
 import { DEV_ENTITIES } from "./dev/registry"
 import type { RegisteredEntity } from "./entity-definition"
+import { FINANCES_ENTITIES } from "./finances/registry"
 import { MISSIONS_ENTITIES } from "./missions/registry"
 import { PORTFOLIO_ENTITIES } from "./portfolio/registry"
 
@@ -15,6 +16,7 @@ export const NAMED_ENTITIES: readonly RegisteredEntity<string>[] = [
   ...MISSIONS_ENTITIES,
   ...PORTFOLIO_ENTITIES,
   ...COMPTABILITE_ENTITIES,
+  ...FINANCES_ENTITIES,
   ...DEV_ENTITIES,
 ]
 

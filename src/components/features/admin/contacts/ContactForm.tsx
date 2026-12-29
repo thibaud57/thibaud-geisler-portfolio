@@ -125,7 +125,7 @@ function ContactFormBody({
     findLeadForContactAttach(leadId)
       .then((result) => {
         if (ignore) return
-        if (result === null) fail("Ce lead n'existe plus, recharge la page")
+        if (result === null) fail("Ce lead n'existe plus, rechargez la page")
         else setLoadedLead(result)
       })
       .catch(() => {

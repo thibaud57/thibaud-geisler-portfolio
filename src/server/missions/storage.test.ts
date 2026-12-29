@@ -1,3 +1,4 @@
+import type { PutObjectCommand } from "@aws-sdk/client-s3"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/r2", () => ({
@@ -8,6 +9,7 @@ vi.mock("@/lib/r2", () => ({
 import { MISSION_FOLDER } from "@/lib/asset-keys"
 import { MAX_FILE_BYTES } from "@/lib/file-limits"
 import { adminR2 } from "@/lib/r2"
+import { decryptPrivateFile } from "@/server/assets/private-files"
 import { pdfBytes, svgBytes } from "@/testing/files"
 import { objectMatch } from "@/testing/matchers"
 import { type Bytes, imageOf } from "@/testing/upload"
@@ -57,7 +59,7 @@ describe("checkMissionFile", () => {
 })
 
 describe("putMissionFile", () => {
-  it("puts the bytes on the admin bucket under their key", async () => {
+  it("puts the bytes encrypted on the admin bucket under their key", async () => {
     const key = "freelance/missions/pieces/0b9e6f2a.pdf"
 
     await putMissionFile(key, pdfBytes(), "application/pdf", MISSION_FOLDER)
@@ -67,11 +69,11 @@ describe("putMissionFile", () => {
         input: objectMatch({
           Bucket: "test-admin-bucket",
           Key: key,
-          ContentType: "application/pdf",
-          ContentLength: pdfBytes().byteLength,
         }),
       }),
     )
+    const command = vi.mocked(adminR2.send).mock.calls[0]?.[0] as PutObjectCommand
+    expect(decryptPrivateFile(key, command.input.Body as Uint8Array)).toEqual(pdfBytes())
   })
 
   it("refuses a key outside the mission folder", async () => {

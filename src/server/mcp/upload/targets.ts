@@ -31,6 +31,15 @@ export const IMAGE_UPLOAD_EXTENSIONS = [
   "webp",
 ] as const satisfies readonly UploadExtension[]
 
+// Pièce justificative d'une fiche : une image ou un PDF.
+export const DOCUMENT_UPLOAD_EXTENSIONS = [
+  ...IMAGE_UPLOAD_EXTENSIONS,
+  "pdf",
+] as const satisfies readonly UploadExtension[]
+
+// `noun` porte son article : « A loan », « An invoice ».
+export const wrongSlot = (noun: string, slot: string): string => `${noun} takes the slot "${slot}".`
+
 // Le type MIME que l'agent annonce se parse en extension à la frontière : le reste du code ne manipule que l'extension.
 // `describe` va sur le côté MIME, celui que l'agent lit dans le JSON Schema.
 export const uploadTypeCodec = (accepted: z.ZodType<UploadContentType, UploadContentType>) =>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest"
 
 import { isoDayToDate } from "@/lib/date-time"
-import { activityReportIdSchema, missionPhaseIdSchema } from "@/lib/ids"
+import { activityReportIdSchema, missionPhaseIdSchema, type OpportunityId } from "@/lib/ids"
 import { missingTools } from "@/lib/missions/activity-reports"
 import {
   idOf,
@@ -31,6 +31,7 @@ import { MISSION_TEST_TABLES } from "@/testing/test-tables"
 import {
   findActiveClientsForAdmin,
   findClientMissionsForAdmin,
+  findForecastPhasesForAdmin,
   findHomeMissionsForAdmin,
   findMissionRecordLocation,
   findMissionForAdmin,
@@ -38,6 +39,7 @@ import {
   findMissionReportForAdmin,
   findMissionRowsForAdmin,
   findRecipientCandidatesForAdmin,
+  findSignedPhasePeriodsForAdmin,
 } from "./missions"
 
 const NOW = new Date("2027-02-01T10:00:00Z")
@@ -569,5 +571,78 @@ describe("findMissionRecordLocation", () => {
     const location = await findMissionRecordLocation("mission", opportunityId)
 
     expect(location).toBeNull()
+  })
+})
+
+describe("findSignedPhasePeriodsForAdmin", () => {
+  it("lists signed phases of every mission", async () => {
+    const acme = await seedCompanyId()
+    const signed = await seedContractDocument(acme, { signedAt: isoDayToDate("2026-12-15") })
+    const unsigned = await seedContractDocument(acme)
+    const first = await seedAcceptedOpportunity({ clientId: acme })
+    const second = await seedAcceptedOpportunity({ clientId: acme })
+    const lost = await seedOpportunity({ clientId: acme, contract: "FREELANCE" })
+    const phase = (opportunityId: OpportunityId, documentId: string | null, start: string) =>
+      seedMissionPhase(opportunityId, acme, {
+        documentId,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+      })
+    await phase(first, signed, "2027-01-04")
+    await phase(second, signed, "2027-02-01")
+    await phase(first, unsigned, "2027-03-01")
+    await phase(second, null, "2027-04-01")
+    await phase(lost, signed, "2027-05-03")
+
+    const periods = await findSignedPhasePeriodsForAdmin()
+
+    expect(periods).toEqual([
+      { startDate: isoDayToDate("2027-01-04"), endDate: isoDayToDate("2027-06-30") },
+      { startDate: isoDayToDate("2027-02-01"), endDate: isoDayToDate("2027-06-30") },
+    ])
+  })
+})
+
+describe("findForecastPhasesForAdmin", () => {
+  it("lists the phases of every accepted freelance mission with their client", async () => {
+    const acme = await seedCompanyId()
+    const globex = await seedGlobex()
+    const initech = await seedInitech()
+    const signed = await seedContractDocument(globex, { signedAt: isoDayToDate("2026-12-15") })
+    const withClient = await seedAcceptedOpportunity({ clientId: acme, intermediaryId: globex })
+    const throughIntermediary = await seedAcceptedOpportunity({ intermediaryId: initech })
+    const withoutCompany = await seedAcceptedOpportunity()
+    const lost = await seedOpportunity({ clientId: acme, contract: "FREELANCE" })
+    const employment = await seedAcceptedOpportunity({ clientId: acme, contract: "CDI" })
+    const phase = (opportunityId: OpportunityId, start: string, documentId?: string) =>
+      seedMissionPhase(opportunityId, globex, {
+        documentId,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+        dailyRate: 650,
+        soldDays: 40.5,
+      })
+    await phase(withClient, "2027-01-04", signed)
+    await phase(throughIntermediary, "2027-02-01")
+    await phase(withoutCompany, "2027-03-01")
+    await phase(lost, "2027-04-01")
+    await phase(employment, "2027-05-03")
+
+    const phases = await findForecastPhasesForAdmin()
+
+    expect(phases.map(({ client, ...read }) => ({ ...read, client: client?.name }))).toEqual(
+      [
+        { missionId: withClient, start: "2027-01-04", client: "Acme" },
+        { missionId: throughIntermediary, start: "2027-02-01", client: "Initech" },
+        { missionId: withoutCompany, start: "2027-03-01", client: "Globex" },
+      ].map(({ missionId, start, client }) => ({
+        missionId,
+        client,
+        startDate: isoDayToDate(start),
+        endDate: isoDayToDate("2027-06-30"),
+        dailyRate: 650,
+        soldDays: 40.5,
+      })),
+    )
   })
 })

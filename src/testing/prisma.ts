@@ -13,6 +13,7 @@ import {
   accountingRateIdSchema,
   activityReportDocumentIdSchema,
   activityReportIdSchema,
+  bankAccountIdSchema,
   companyIdSchema,
   companyToolIdSchema,
   contractDocumentIdSchema,
@@ -22,10 +23,15 @@ import {
   devProjectIdSchema,
   devSpecSessionIdSchema,
   engagementNoteIdSchema,
+  expenseIdSchema,
+  forecastScenarioIdSchema,
   invoiceIdSchema,
+  loanDocumentIdSchema,
+  loanIdSchema,
   missionPhaseIdSchema,
   opportunityIdSchema,
   personIdSchema,
+  placementIdSchema,
   projectIdSchema,
   prospectingActionIdSchema,
   publisherIdSchema,
@@ -42,13 +48,19 @@ import {
   workstreamTaskIdSchema,
   type ActivityReportDocumentId,
   type ActivityReportId,
+  type BankAccountId,
   type CompanyId,
   type CompanyToolId,
   type ContractDocumentId,
   type EngagementNoteId,
+  type ExpenseId,
+  type ForecastScenarioId,
   type InvoiceId,
+  type LoanDocumentId,
+  type LoanId,
   type MissionPhaseId,
   type OpportunityId,
+  type PlacementId,
   type PublisherId,
   type PurchaseId,
   type UrssafDeclarationId,
@@ -59,10 +71,12 @@ import {
   type DevProjectId,
   type ProjectId,
 } from "@/lib/ids"
+import { loanDocumentKey } from "@/lib/asset-keys"
 import { DEV_PROJECT_DETAILS_TEMPLATE } from "@/lib/dev/details-template"
 import { prisma } from "@/lib/prisma"
 import type { JobRunTarget } from "@/server/crm/job-runs"
 import { findPublisherId, PUBLISHER_SLUG } from "@/server/queries/legal"
+import { loanLine, loanPhaseLine, placementLine, scenarioLine } from "@/testing/finances"
 import { assertTestDatabase } from "@/testing/test-database"
 import { ALL_TEST_TABLES, truncateStatement, type NonEmptyTables } from "@/testing/test-tables"
 
@@ -362,6 +376,141 @@ export const seedKeyboard = () =>
     issuedOn: new Date("2027-01-20"),
     paidOn: new Date("2027-01-20"),
   })
+
+export async function seedExpense(
+  data: Partial<Prisma.ExpenseUncheckedCreateInput> = {},
+): Promise<ExpenseId> {
+  const row = await prisma.expense.create({
+    data: {
+      name: "Hébergement web",
+      usage: "PRO",
+      category: "LOGICIEL",
+      frequency: "MENSUEL",
+      amountCents: 10800,
+      firstChargeOn: new Date("2026-09-01"),
+      ...data,
+    },
+  })
+  return expenseIdSchema.parse(row.id)
+}
+
+// Rejouable : deux prêts, placements ou comptes semés dans un même test partagent l'établissement.
+export async function seedInstitution(slug: string, name: string) {
+  const institution = await prisma.company.upsert({
+    where: { slug },
+    create: { slug, name, types: ["ETABLISSEMENT_FINANCIER"] },
+    update: {},
+  })
+  return institution.id
+}
+
+export async function seedBankAccount(
+  data: Partial<Prisma.BankAccountUncheckedCreateInput> = {},
+): Promise<BankAccountId> {
+  const companyId = data.companyId ?? (await seedInstitution("globex-banque", "Globex Banque"))
+  const row = await prisma.bankAccount.create({
+    data: {
+      name: "Compte courant",
+      kind: "PERSO",
+      balanceCents: 560000,
+      balanceOn: new Date("2027-03-10"),
+      ...data,
+      companyId,
+    },
+  })
+  return bankAccountIdSchema.parse(row.id)
+}
+
+export async function seedForecastScenario(
+  data: Partial<Prisma.ForecastScenarioUncheckedCreateInput> = {},
+): Promise<ForecastScenarioId> {
+  const row = await prisma.forecastScenario.create({
+    data: { name: "Trois jours par semaine", ...scenarioLine(), ...data },
+  })
+  return forecastScenarioIdSchema.parse(row.id)
+}
+
+export async function seedForecastAdjustment(
+  data: Partial<Prisma.ForecastAdjustmentUncheckedCreateInput> = {},
+): Promise<void> {
+  await prisma.forecastAdjustment.create({
+    data: { month: new Date("2027-04-01"), days: 12, dailyRate: 650, ...data },
+  })
+}
+
+// Une entreprise n'est semée que si `loan` ne dit rien de la contrepartie.
+export async function seedLoan({
+  loan = {},
+  phases = [loanPhaseLine()],
+  balances = [...loanLine().balances],
+}: {
+  loan?: Partial<Prisma.LoanUncheckedCreateInput>
+  phases?: Prisma.LoanPhaseCreateWithoutLoanInput[]
+  balances?: Prisma.LoanBalanceCreateWithoutLoanInput[]
+} = {}): Promise<LoanId> {
+  const companyId =
+    loan.companyId === undefined && loan.counterpartyName === undefined
+      ? await seedInstitution("globex-banque", "Globex Banque")
+      : loan.companyId
+  const { direction, capitalCents, startedOn, chargeDay } = loanLine()
+  const row = await prisma.loan.create({
+    data: {
+      name: "Prêt auto",
+      kind: "CONSOMMATION",
+      direction,
+      capitalCents,
+      startedOn,
+      chargeDay,
+      ...loan,
+      companyId,
+      phases: { create: phases },
+      balances: { create: balances },
+    },
+  })
+  return loanIdSchema.parse(row.id)
+}
+
+export async function seedLoanDocument(
+  loanId: LoanId,
+  data: Partial<Prisma.LoanDocumentUncheckedCreateInput> = {},
+): Promise<LoanDocumentId> {
+  const row = await prisma.loanDocument.create({
+    data: {
+      fileKey: loanDocumentKey(crypto.randomUUID(), "pdf"),
+      fileName: "offre.pdf",
+      size: 1024,
+      ...data,
+      loanId,
+    },
+  })
+  return loanDocumentIdSchema.parse(row.id)
+}
+
+export async function seedPlacement({
+  placement = {},
+  statements = placementLine().statements,
+}: {
+  placement?: Partial<Prisma.PlacementUncheckedCreateInput>
+  statements?: readonly Prisma.PlacementStatementCreateWithoutPlacementInput[]
+} = {}): Promise<PlacementId> {
+  const companyId = placement.companyId ?? (await seedInstitution("globex-bourse", "Globex Bourse"))
+  const { category, status, targetShare, monthlyPaymentCents, paymentDay } = placementLine()
+  const row = await prisma.placement.create({
+    data: {
+      name: "ETF Monde",
+      vehicle: "PEA",
+      category,
+      status,
+      targetShare,
+      monthlyPaymentCents,
+      paymentDay,
+      ...placement,
+      companyId,
+      statements: { create: [...statements] },
+    },
+  })
+  return placementIdSchema.parse(row.id)
+}
 
 // Clés des périodes que sèment `seedFebruaryPayments`, `seedFebruaryReturn` et `seedJulyDeposit`.
 export const FEBRUARY = "urssaf:2027-02"
@@ -948,6 +1097,14 @@ export const storedReview = (id: string) => prisma.weeklyReview.findUniqueOrThro
 export const storedInvoice = (id: string) => prisma.invoice.findUniqueOrThrow({ where: { id } })
 
 export const storedPurchase = (id: string) => prisma.purchase.findUniqueOrThrow({ where: { id } })
+
+export const storedExpense = (id: string) => prisma.expense.findUniqueOrThrow({ where: { id } })
+
+export const storedBankAccount = (id: string) =>
+  prisma.bankAccount.findUniqueOrThrow({ where: { id } })
+
+export const storedForecastScenario = (id: string) =>
+  prisma.forecastScenario.findUniqueOrThrow({ where: { id } })
 
 export const loadPerson = (id: string) =>
   prisma.person.findUniqueOrThrow({ where: { id }, include: { lead: true, contact: true } })

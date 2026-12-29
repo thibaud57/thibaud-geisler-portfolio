@@ -1,0 +1,1608 @@
+[
+  {
+    "name": "finances_search",
+    "title": "Search finance records by name",
+    "description": "Find a finance record by name, case and accents ignored. Call this first: finances_fetch, finances_update, finances_delete and finances_upload need the id it returns. Returns { results: [{ entity, id, label, hint }] }. It finds an expense of the budget by its name or its company; a loan by its name or its lender or borrower; a placement by its name or its institution; a bank account by its name or its bank; a forecast scenario by its name.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name or part of the name, case and accents ignored (e.g. \"societe acm\")."
+        },
+        "entities": {
+          "description": "Record types to search. All by default.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "loan",
+              "loan-phase",
+              "loan-balance",
+              "loan-document",
+              "placement",
+              "placement-statement",
+              "bank-account",
+              "forecast-scenario"
+            ]
+          }
+        },
+        "limit": {
+          "default": 10,
+          "description": "Maximum hits, 1 to 50. Defaults to 10.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 50
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "finances_fetch",
+    "title": "Fetch a finance record",
+    "description": "Fetch one finance record by id. For an expense (a recurring charge of the budget): name, company, usage, category, frequency, amount, monthlyCost and yearlyCost (null once ended), first charge, end, next charge and notes. For a loan: name, kind, direction, company or counterpartyName, capital, startedOn, chargeDay, currentPayment (insurance included, null once repaid), projectedEndOn (computed from the latest balance and the phases, null when it cannot be), notes, and its phases, outstanding balances and documents, each with the label that names it. For a loan phase: label, loanId, nature, startsOn, endsOn, rate, payment and insurance. For an outstanding balance of a loan: label, loanId, on (its day) and balance. For a loan document: label, loanId, name (its file name) and size in bytes. For a placement: name, company (its institution), category, vehicle, monthlyPayment, paymentDay, nextPaymentOn (null when no payment is running), targetShare, status, notes, its statements from the latest and years: for each year that has a statement, value (that of its last statement), paidIn and gain. A null gain is unknown, not zero. For a placement statement: label, placementId, on (its day), value, paidIn, gain since the previous statement (null when unknown) and hasReport. For a bank account: name, bank, kind, balance, the day of that balance and notes. For a forecast scenario (a what-if year of billing): name, daysPerWeek, dailyRate, workingDays, leaveDays, notes, and the amounts of next year (year, days billed, revenue, contributions, tax, net), the last three null while no accounting rate applies. Get the id from finances_search or finances_query. Returns an error naming the id if nothing matches. Amounts are in euros, rates in percent a year, days YYYY-MM-DD.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "expense",
+            "loan",
+            "loan-phase",
+            "loan-balance",
+            "loan-document",
+            "placement",
+            "placement-statement",
+            "bank-account",
+            "forecast-scenario"
+          ],
+          "description": "Type of finance record to fetch."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from finances_search or finances_query first."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "finances_query",
+    "title": "List finance records",
+    "description": "List the finance records of one entity, filtered and paginated. Rows are, for an expense (filters usage, category, active) its id and the same fields as finances_fetch, without notes; for a loan (filters kind, direction) its id and the same fields as finances_fetch, without notes, phases, balances and documents; for a loan phase (filter loanId, required) the same fields as finances_fetch; for an outstanding balance (filter loanId, required) the same fields as finances_fetch; for a loan document (filter loanId, required) the same fields as finances_fetch; for a placement (filters category, status) its id and the same fields as finances_fetch, without notes, statements and years; for a placement statement (filters placementId, required, and year) the same fields as finances_fetch; for a bank account (filter kind) its id and the same fields as finances_fetch; for a forecast scenario (no filter) its id, name, daysPerWeek, dailyRate, workingDays, leaveDays and notes, its amounts being read with finances_fetch. Returns { rows, total }: rows and the total count before pagination. Page with offset. The sort argument is ignored: each entity has its own order, and order only picks its direction. Expenses are sorted by name: asc (default) or desc. Loans are sorted by name: asc (default) or desc. The phases of a loan are sorted by start day: asc (default) from the oldest. The balances of a loan are sorted by day: asc (default) from the oldest. The documents of a loan are listed in the order they were added. Placements are sorted by name: asc (default) or desc. The statements of a placement are sorted by day: asc (default) from the oldest. Bank accounts are sorted by name: asc (default) or desc. Scenarios are listed in the order of their creation: asc (default) from the oldest. Amounts are in euros, rates in percent a year.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "expense",
+            "loan",
+            "loan-phase",
+            "loan-balance",
+            "loan-document",
+            "placement",
+            "placement-statement",
+            "bank-account",
+            "forecast-scenario"
+          ],
+          "description": "Type of finance record to list."
+        },
+        "filters": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "expense",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "usage": {
+                  "description": "Only this usage.",
+                  "type": "string",
+                  "enum": [
+                    "PERSO",
+                    "PRO"
+                  ]
+                },
+                "category": {
+                  "description": "Only this category.",
+                  "type": "string",
+                  "enum": [
+                    "LOGEMENT",
+                    "ALIMENTATION",
+                    "TRANSPORT",
+                    "ASSURANCE",
+                    "SANTE",
+                    "LOISIRS",
+                    "TELECOM",
+                    "LOGICIEL",
+                    "IMPOT",
+                    "AUTRE"
+                  ]
+                },
+                "active": {
+                  "description": "true: only the expenses still running. false: only the ended ones.",
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "description": "Only this kind.",
+                  "type": "string",
+                  "enum": [
+                    "IMMOBILIER",
+                    "CONSOMMATION",
+                    "ENTRE_PROCHES"
+                  ]
+                },
+                "direction": {
+                  "description": "Only this direction.",
+                  "type": "string",
+                  "enum": [
+                    "EMPRUNTE",
+                    "PRETE"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-phase",
+              "description": "Filters. loanId is required.",
+              "type": "object",
+              "properties": {
+                "loanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The loan whose phases to list. Required."
+                }
+              },
+              "required": [
+                "loanId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-balance",
+              "description": "Filters. loanId is required.",
+              "type": "object",
+              "properties": {
+                "loanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The loan whose balances to list. Required."
+                }
+              },
+              "required": [
+                "loanId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-document",
+              "description": "Filters. loanId is required.",
+              "type": "object",
+              "properties": {
+                "loanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The loan whose documents to list. Required."
+                }
+              },
+              "required": [
+                "loanId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "placement",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "category": {
+                  "description": "Only this category.",
+                  "type": "string",
+                  "enum": [
+                    "ACTIONS",
+                    "OR",
+                    "CRYPTO",
+                    "EPARGNE",
+                    "RETRAITE"
+                  ]
+                },
+                "status": {
+                  "description": "Only this status.",
+                  "type": "string",
+                  "enum": [
+                    "EN_COURS",
+                    "EN_PAUSE",
+                    "CLOTURE"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "placement-statement",
+              "description": "Filters. placementId is required.",
+              "type": "object",
+              "properties": {
+                "placementId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The placement whose statements to list. Required."
+                },
+                "year": {
+                  "description": "Only the statements of this year (2026).",
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "placementId"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "bank-account",
+              "description": "Filters.",
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "description": "Only this kind.",
+                  "type": "string",
+                  "enum": [
+                    "PRO",
+                    "PERSO",
+                    "PROVISION"
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "forecast-scenario",
+              "description": "No filter.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": false
+            }
+          ],
+          "description": "Filters, all optional. The accepted filters depend on entity: use the branch titled with that entity."
+        },
+        "sort": {
+          "description": "Sort key. Defaults to name.",
+          "type": "string",
+          "enum": [
+            "name",
+            "createdAt",
+            "updatedAt"
+          ]
+        },
+        "order": {
+          "description": "Sort direction. Defaults to asc.",
+          "type": "string",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "limit": {
+          "description": "Page size, 1 to 100. Defaults to 20.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "description": "Number of rows to skip. Defaults to 0.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true
+    }
+  },
+  {
+    "name": "finances_create",
+    "title": "Create a finance record",
+    "description": "Create a finance record. Call finances_search or finances_query first to check it does not exist yet. For an expense: name, usage, category, frequency and amount (one charge) are required. A loan payment and a placement payment are never expenses: they are recorded on their own record. For a loan: name, kind, direction, capital, startedOn, chargeDay and its situation (balance, balanceOn, payment, rate) are required, insurance defaults to 0. Give companyId, except between relatives (ENTRE_PROCHES), which takes counterpartyName. It is created with that balance and one AMORTISSEMENT phase from startedOn: record a deferral or a suspension as a loan-phase. Its documents are added afterwards with finances_upload. For a loan phase: loanId, nature and startsOn are required, and rate and payment outside a SUSPENSION, insurance defaults to 0. A phase created inside another one splits it, the latter resuming after its endsOn with the same terms. For an outstanding balance: loanId, on and balance are required. On a day that already has one, it corrects it. A loan document is not created by this tool: add its file with finances_upload (entity loan, slot document, name). For a placement: name, companyId, category and vehicle are required, targetShare too for ACTIONS, OR and CRYPTO, paymentDay too with a monthlyPayment above 0. monthlyPayment defaults to 0 and status to EN_COURS. It is created without statement: record its value as a placement-statement. For a placement statement: placementId, on and value are required. Send paidIn only when it is known, without it the gain stays unknown. A placement has one statement per day. Its report is attached afterwards with finances_upload. For a bank account: name, companyId (the bank), kind, balance and balanceOn are required. Only the latest balance is kept, without history. For a forecast scenario: name, daysPerWeek and dailyRate are required, workingDays defaults to 218 and leaveDays to 25. Never send a login, a code or a full account or contract number. Returns the id of the new record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "expense",
+            "loan",
+            "loan-phase",
+            "loan-balance",
+            "loan-document",
+            "placement",
+            "placement-statement",
+            "bank-account",
+            "forecast-scenario"
+          ],
+          "description": "Type of finance record to create."
+        },
+        "data": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "expense",
+              "description": "Fields of the expense to create. Required: name, usage, category, frequency and amount.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the budget line (e.g. \"Assurance habitation\")."
+                },
+                "companyId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the company paid, from crm_search (entity company). null: none."
+                },
+                "usage": {
+                  "type": "string",
+                  "enum": [
+                    "PERSO",
+                    "PRO"
+                  ],
+                  "description": "PERSO (personal) or PRO (business)."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "LOGEMENT",
+                    "ALIMENTATION",
+                    "TRANSPORT",
+                    "ASSURANCE",
+                    "SANTE",
+                    "LOISIRS",
+                    "TELECOM",
+                    "LOGICIEL",
+                    "IMPOT",
+                    "AUTRE"
+                  ],
+                  "description": "Category of the budget line."
+                },
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "HEBDOMADAIRE",
+                    "MENSUEL",
+                    "TRIMESTRIEL",
+                    "SEMESTRIEL",
+                    "ANNUEL"
+                  ],
+                  "description": "HEBDOMADAIRE (weekly), MENSUEL (monthly), TRIMESTRIEL (quarterly), SEMESTRIEL (half-yearly) or ANNUEL (yearly)."
+                },
+                "amount": {
+                  "description": "Amount of one charge, in euros (240 or 12.99), not cents.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "firstChargeOn": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day of the first charge, YYYY-MM-DD: the next ones follow the frequency. null: unknown."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endsOn": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Last day of the expense, YYYY-MM-DD, not before firstChargeOn. null: still running."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "required": [
+                "name",
+                "usage",
+                "category",
+                "frequency",
+                "amount"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan",
+              "description": "Fields of the loan to create. Required: name, kind, direction, capital, startedOn, chargeDay, balance, balanceOn, payment, rate, and companyId or counterpartyName according to kind.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the loan (e.g. \"Prêt travaux\")."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "IMMOBILIER",
+                    "CONSOMMATION",
+                    "ENTRE_PROCHES"
+                  ],
+                  "description": "IMMOBILIER (mortgage), CONSOMMATION (consumer) or ENTRE_PROCHES (between relatives)."
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "EMPRUNTE",
+                    "PRETE"
+                  ],
+                  "description": "EMPRUNTE (the owner borrows) or PRETE (the owner lends)."
+                },
+                "companyId": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the other party when it is a company (bank), from crm_search (entity company). Required unless kind is ENTRE_PROCHES, where it stays null."
+                },
+                "counterpartyName": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Name of the relative (e.g. \"Jane Doe\"): required for ENTRE_PROCHES, null otherwise."
+                },
+                "capital": {
+                  "description": "Borrowed capital in euros (200000), not cents.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "startedOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the loan started, YYYY-MM-DD, not after any of its outstanding balances."
+                },
+                "chargeDay": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31,
+                  "description": "Day of the month of the charge, 1 to 31."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                },
+                "balance": {
+                  "description": "Outstanding balance in euros (187500), not cents.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "balanceOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of that balance, YYYY-MM-DD, from startedOn to today."
+                },
+                "payment": {
+                  "description": "Monthly payment without insurance, in euros (980), not cents.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "insurance": {
+                  "default": 0,
+                  "description": "Monthly insurance in euros (25.5), not cents.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rate": {
+                  "description": "Annual rate in percent with two decimals at most (3.45 for 3.45 %), not basis points.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "name",
+                "kind",
+                "direction",
+                "capital",
+                "startedOn",
+                "chargeDay",
+                "balance",
+                "balanceOn",
+                "payment",
+                "rate"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-phase",
+              "description": "Fields of the phase to create. Required: loanId, nature, startsOn, and rate and payment outside a SUSPENSION.",
+              "type": "object",
+              "properties": {
+                "loanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the loan. Get it from finances_search."
+                },
+                "nature": {
+                  "type": "string",
+                  "enum": [
+                    "AMORTISSEMENT",
+                    "DIFFERE",
+                    "SUSPENSION"
+                  ],
+                  "description": "AMORTISSEMENT (repayment), DIFFERE (deferral) or SUSPENSION. A SUSPENSION has no payment and no rate."
+                },
+                "startsOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "First day of the phase, YYYY-MM-DD."
+                },
+                "endsOn": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Last day of the phase, YYYY-MM-DD, not before startsOn. null: no end, for the last phase only."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rate": {
+                  "description": "Annual rate in percent with two decimals at most (3.45 for 3.45 %), not basis points. Required at creation, except for a SUSPENSION: leave it out.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "payment": {
+                  "description": "Monthly payment without insurance, in euros (980), not cents. Required at creation, except for a SUSPENSION: leave it out.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "insurance": {
+                  "default": 0,
+                  "description": "Monthly insurance in euros (25.5), not cents. It may stay due during a SUSPENSION.",
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "loanId",
+                "nature",
+                "startsOn"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-balance",
+              "description": "Fields of the balance to create. Required: loanId, on and balance.",
+              "type": "object",
+              "properties": {
+                "loanId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the loan. Get it from finances_search."
+                },
+                "on": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the balance, YYYY-MM-DD, from the start of the loan to today."
+                },
+                "balance": {
+                  "description": "Outstanding balance in euros (187500.5), not cents. 0: repaid.",
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "loanId",
+                "on",
+                "balance"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-document",
+              "description": "No field: a loan document is added with finances_upload.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            {
+              "title": "placement",
+              "description": "Fields of the placement to create. Required: name, companyId, category and vehicle.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the placement (e.g. \"PEA Acme\")."
+                },
+                "companyId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the institution that holds it, from crm_search (entity company)."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIONS",
+                    "OR",
+                    "CRYPTO",
+                    "EPARGNE",
+                    "RETRAITE"
+                  ],
+                  "description": "ACTIONS (shares), OR (gold), CRYPTO, EPARGNE (savings) or RETRAITE (retirement)."
+                },
+                "vehicle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Vehicle of the placement (e.g. \"PEA\" or \"Assurance vie\")."
+                },
+                "monthlyPayment": {
+                  "default": 0,
+                  "description": "Monthly payment in euros (500), not cents. 0: none.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "paymentDay": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 31,
+                      "description": "Day of the month of the payment, 1 to 31, required with a monthlyPayment above 0. null: none."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "targetShare": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "description": "Target share in percent, a whole number from 1 to 100: required for ACTIONS, OR and CRYPTO, null for EPARGNE and RETRAITE."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "default": "EN_COURS",
+                  "type": "string",
+                  "enum": [
+                    "EN_COURS",
+                    "EN_PAUSE",
+                    "CLOTURE"
+                  ],
+                  "description": "EN_COURS (running), EN_PAUSE (paused) or CLOTURE."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "required": [
+                "name",
+                "companyId",
+                "category",
+                "vehicle"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "placement-statement",
+              "description": "Fields of the statement to create. Required: placementId, on and value.",
+              "type": "object",
+              "properties": {
+                "placementId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the placement. Get it from finances_search."
+                },
+                "on": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the statement, YYYY-MM-DD, not after today."
+                },
+                "value": {
+                  "description": "Value of the placement that day, in euros (19400), not cents.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "paidIn": {
+                  "description": "Net amount paid in since the previous statement, in euros (6000), negative for a net withdrawal, not cents. Leave it out when it is not known: never estimate it. Refused on the first statement of a placement.",
+                  "type": "number"
+                }
+              },
+              "required": [
+                "placementId",
+                "on",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "bank-account",
+              "description": "Fields of the bank account to create. Required: name, companyId, kind, balance and balanceOn.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the account (e.g. \"Compte courant\")."
+                },
+                "companyId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the bank, from crm_search (entity company)."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "PRO",
+                    "PERSO",
+                    "PROVISION"
+                  ],
+                  "description": "PRO (business), PERSO (personal) or PROVISION (money set aside for taxes and levies)."
+                },
+                "balance": {
+                  "description": "Balance in euros (1250.5), negative for an overdraft, not cents.",
+                  "type": "number"
+                },
+                "balanceOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the balance was read, YYYY-MM-DD, not in the future."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "required": [
+                "name",
+                "companyId",
+                "kind",
+                "balance",
+                "balanceOn"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "title": "forecast-scenario",
+              "description": "Fields of the scenario to create. Required: name, daysPerWeek and dailyRate.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the scenario (e.g. \"Quatre jours par semaine\")."
+                },
+                "daysPerWeek": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 5,
+                  "description": "Days billed each week, 0.5 to 5 by half days."
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in whole euros (650), not cents."
+                },
+                "workingDays": {
+                  "default": 218,
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 366,
+                  "description": "Working days of the year."
+                },
+                "leaveDays": {
+                  "default": 25,
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 366,
+                  "description": "Days of leave taken from the working days, not above workingDays."
+                },
+                "notes": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "required": [
+                "name",
+                "daysPerWeek",
+                "dailyRate"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields of the new record. They depend on entity: use the branch titled with that entity."
+        }
+      },
+      "required": [
+        "entity",
+        "data"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "finances_update",
+    "title": "Update a finance record",
+    "description": "Update a finance record by id: fields (absent stays unchanged, null clears an optional field). The patch is merged into the stored record, which is checked as a whole. When the record changes during the call, nothing is written and the error asks to fetch it again. Call finances_fetch first to read the current values. For an expense: the same rules as at creation apply, checked against its stored values. An expense with linked purchases stays PRO. For a loan: its own fields only. Its balances change through loan-balance, its payment, insurance and rate through loan-phase. Changing startedOn does not move its first phase: change that phase through loan-phase. For a loan phase: the same rules as at creation apply, checked against its stored values. Turned into a SUSPENSION it loses its payment and rate, and leaving a SUSPENSION requires both. Changing endsOn also moves the start of the phase that began the day after the former end, so that it still follows: do not move that one yourself. For an outstanding balance: fields on and balance. A loan document cannot be changed: add a new file with finances_upload. For a placement: the same rules as at creation apply, checked against its stored values. Another category may require targetShare, or require it to be null. For a placement statement: fields on, value and paidIn. null clears paidIn, its report is kept: it is replaced with finances_upload. For a bank account: a new balance replaces the previous one, so send its balanceOn with it. For a forecast scenario: leaveDays stays at most workingDays. Returns the id of the record.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "expense",
+            "loan",
+            "loan-phase",
+            "loan-balance",
+            "loan-document",
+            "placement",
+            "placement-statement",
+            "bank-account",
+            "forecast-scenario"
+          ],
+          "description": "Type of finance record to update."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from finances_search or finances_query first."
+        },
+        "fields": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": {},
+          "anyOf": [
+            {
+              "title": "expense",
+              "description": "Fields to change. A field left out stays unchanged, null clears companyId, firstChargeOn, endsOn and notes.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the budget line (e.g. \"Assurance habitation\")."
+                },
+                "companyId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the company paid, from crm_search (entity company). null: none."
+                },
+                "usage": {
+                  "type": "string",
+                  "enum": [
+                    "PERSO",
+                    "PRO"
+                  ],
+                  "description": "PERSO (personal) or PRO (business)."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "LOGEMENT",
+                    "ALIMENTATION",
+                    "TRANSPORT",
+                    "ASSURANCE",
+                    "SANTE",
+                    "LOISIRS",
+                    "TELECOM",
+                    "LOGICIEL",
+                    "IMPOT",
+                    "AUTRE"
+                  ],
+                  "description": "Category of the budget line."
+                },
+                "frequency": {
+                  "type": "string",
+                  "enum": [
+                    "HEBDOMADAIRE",
+                    "MENSUEL",
+                    "TRIMESTRIEL",
+                    "SEMESTRIEL",
+                    "ANNUEL"
+                  ],
+                  "description": "HEBDOMADAIRE (weekly), MENSUEL (monthly), TRIMESTRIEL (quarterly), SEMESTRIEL (half-yearly) or ANNUEL (yearly)."
+                },
+                "amount": {
+                  "description": "Amount of one charge, in euros (240 or 12.99), not cents.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "firstChargeOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Day of the first charge, YYYY-MM-DD: the next ones follow the frequency. null: unknown."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "endsOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Last day of the expense, YYYY-MM-DD, not before firstChargeOn. null: still running."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan",
+              "description": "Fields to change. A field left out stays unchanged, null clears notes. Balances change through loan-balance, payment, insurance and rate through loan-phase.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the loan (e.g. \"Prêt travaux\")."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "IMMOBILIER",
+                    "CONSOMMATION",
+                    "ENTRE_PROCHES"
+                  ],
+                  "description": "IMMOBILIER (mortgage), CONSOMMATION (consumer) or ENTRE_PROCHES (between relatives)."
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "EMPRUNTE",
+                    "PRETE"
+                  ],
+                  "description": "EMPRUNTE (the owner borrows) or PRETE (the owner lends)."
+                },
+                "companyId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Id of the other party when it is a company (bank), from crm_search (entity company). Required unless kind is ENTRE_PROCHES, where it stays null."
+                },
+                "counterpartyName": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Name of the relative (e.g. \"Jane Doe\"): required for ENTRE_PROCHES, null otherwise."
+                },
+                "capital": {
+                  "description": "Borrowed capital in euros (200000), not cents.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "startedOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the loan started, YYYY-MM-DD, not after any of its outstanding balances."
+                },
+                "chargeDay": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 31,
+                  "description": "Day of the month of the charge, 1 to 31."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-phase",
+              "description": "Fields to change. A field left out stays unchanged, null clears endsOn.",
+              "type": "object",
+              "properties": {
+                "nature": {
+                  "type": "string",
+                  "enum": [
+                    "AMORTISSEMENT",
+                    "DIFFERE",
+                    "SUSPENSION"
+                  ],
+                  "description": "AMORTISSEMENT (repayment), DIFFERE (deferral) or SUSPENSION. A SUSPENSION has no payment and no rate."
+                },
+                "startsOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "First day of the phase, YYYY-MM-DD."
+                },
+                "endsOn": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                      "description": "Last day of the phase, YYYY-MM-DD, not before startsOn. null: no end, for the last phase only."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "rate": {
+                  "description": "Annual rate in percent with two decimals at most (3.45 for 3.45 %), not basis points. Required at creation, except for a SUSPENSION: leave it out.",
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "payment": {
+                  "description": "Monthly payment without insurance, in euros (980), not cents. Required at creation, except for a SUSPENSION: leave it out.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "insurance": {
+                  "description": "Monthly insurance in euros (25.5), not cents. It may stay due during a SUSPENSION.",
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-balance",
+              "description": "Fields to change. A field left out stays unchanged.",
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the balance, YYYY-MM-DD, from the start of the loan to today."
+                },
+                "balance": {
+                  "description": "Outstanding balance in euros (187500.5), not cents. 0: repaid.",
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "loan-document",
+              "description": "No field: a loan document is added with finances_upload.",
+              "type": "object",
+              "properties": {},
+              "additionalProperties": {}
+            },
+            {
+              "title": "placement",
+              "description": "Fields to change. A field left out stays unchanged, null clears paymentDay, targetShare and notes.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the placement (e.g. \"PEA Acme\")."
+                },
+                "companyId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the institution that holds it, from crm_search (entity company)."
+                },
+                "category": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIONS",
+                    "OR",
+                    "CRYPTO",
+                    "EPARGNE",
+                    "RETRAITE"
+                  ],
+                  "description": "ACTIONS (shares), OR (gold), CRYPTO, EPARGNE (savings) or RETRAITE (retirement)."
+                },
+                "vehicle": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Vehicle of the placement (e.g. \"PEA\" or \"Assurance vie\")."
+                },
+                "monthlyPayment": {
+                  "description": "Monthly payment in euros (500), not cents. 0: none.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "paymentDay": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 31,
+                      "description": "Day of the month of the payment, 1 to 31, required with a monthlyPayment above 0. null: none."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "targetShare": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100,
+                      "description": "Target share in percent, a whole number from 1 to 100: required for ACTIONS, OR and CRYPTO, null for EPARGNE and RETRAITE."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "EN_COURS",
+                    "EN_PAUSE",
+                    "CLOTURE"
+                  ],
+                  "description": "EN_COURS (running), EN_PAUSE (paused) or CLOTURE."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "placement-statement",
+              "description": "Fields to change. A field left out stays unchanged, null clears paidIn.",
+              "type": "object",
+              "properties": {
+                "on": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day of the statement, YYYY-MM-DD, not after today."
+                },
+                "value": {
+                  "description": "Value of the placement that day, in euros (19400), not cents.",
+                  "type": "number",
+                  "minimum": 0
+                },
+                "paidIn": {
+                  "anyOf": [
+                    {
+                      "description": "Net amount paid in since the previous statement, in euros (6000), negative for a net withdrawal, not cents. Leave it out when it is not known: never estimate it. Refused on the first statement of a placement.",
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "bank-account",
+              "description": "Fields to change. A field left out stays unchanged, null clears notes.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the account (e.g. \"Compte courant\")."
+                },
+                "companyId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Id of the bank, from crm_search (entity company)."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "PRO",
+                    "PERSO",
+                    "PROVISION"
+                  ],
+                  "description": "PRO (business), PERSO (personal) or PROVISION (money set aside for taxes and levies)."
+                },
+                "balance": {
+                  "description": "Balance in euros (1250.5), negative for an overdraft, not cents.",
+                  "type": "number"
+                },
+                "balanceOn": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                  "description": "Day the balance was read, YYYY-MM-DD, not in the future."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "additionalProperties": false
+            },
+            {
+              "title": "forecast-scenario",
+              "description": "Fields to change. A field left out stays unchanged, null clears notes.",
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Name of the scenario (e.g. \"Quatre jours par semaine\")."
+                },
+                "daysPerWeek": {
+                  "type": "number",
+                  "minimum": 0.5,
+                  "maximum": 5,
+                  "description": "Days billed each week, 0.5 to 5 by half days."
+                },
+                "dailyRate": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647,
+                  "description": "Daily rate in whole euros (650), not cents."
+                },
+                "workingDays": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 366,
+                  "description": "Working days of the year."
+                },
+                "leaveDays": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 366,
+                  "description": "Days of leave taken from the working days, not above workingDays."
+                },
+                "notes": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Short markers, at most 200 characters, never a login, a code or a full account or contract number. null clears them."
+                }
+              },
+              "additionalProperties": false
+            }
+          ],
+          "description": "Fields to change. They depend on entity: use the branch titled with that entity. A field left out stays unchanged, null clears an optional field."
+        }
+      },
+      "required": [
+        "entity",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "idempotentHint": true
+    }
+  },
+  {
+    "name": "finances_delete",
+    "title": "Delete a finance record",
+    "description": "Delete a finance record for good. Call finances_search or finances_query first, then pass its id and its exact name as label: the call is refused, and nothing is deleted, when the name differs. Only call it once the owner's proposal names this record (its name and its id). An expense is named by its name. Its linked purchases are kept, without budget line. A loan is named by its name: its phases and balances go with it. A loan that carries a document is refused to an agent. A loan phase: label is the `label` of the row returned by finances_query. An outstanding balance: label is the `label` of the row returned by finances_query. The last one of a loan is refused. A placement is named by its name: its statements go with it. A placement with a statement that carries a report is refused to an agent. A placement statement: label is the `label` of the row returned by finances_query. The last one of a placement is refused, and one that carries a report is refused to an agent. A bank account is named by its name. A forecast scenario is named by its name. Returns { deleted: { entity, id, label }, cascade }, where cascade lists what went with the record ([{ entity, ids }], empty when nothing did).",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "enum": [
+            "expense",
+            "loan",
+            "loan-phase",
+            "loan-balance",
+            "placement",
+            "placement-statement",
+            "bank-account",
+            "forecast-scenario"
+          ],
+          "description": "Type of finance record to delete."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Id of the record. Get it from finances_search or finances_query first."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Exact name of the record, as returned by search or query (case and accents count). The deletion is refused when it differs from the stored name."
+        }
+      },
+      "required": [
+        "entity",
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  },
+  {
+    "name": "finances_upload",
+    "title": "Upload a file to a finance record",
+    "description": "Upload a local file to a finance record, in two steps. This tool checks the target and returns { uploadUrl, expiresAt, maxBytes, command }: run command on the file within ten minutes, once. The upload attaches the file to its target, so no other tool call is needed. A ticket serves one upload only: if the upload is refused, call finances_upload again. Only call it once the owner's proposal names the target and the local file. At most 32 MiB, PNG, JPG, WebP or PDF. Targets: { entity: \"loan\", id, slot: \"document\", name } adds a document to a loan (finances_search gives its id). name is the file name without its extension, such as \"Offre de prêt\": the extension comes from the file type, so \"offre.pdf\" would be stored as \"offre.pdf.pdf\". { entity: \"placement-statement\", id, slot: \"report\" } sets or replaces the report of a statement (finances_query gives its id) and takes no name. There is no fixed file: leave file out. The answer of the upload gives the key of the stored file, and its cascade the key of the report it replaced.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "properties": {
+        "entity": {
+          "description": "Type of record that takes the file, with id and slot. Leave out with file.",
+          "type": "string",
+          "enum": [
+            "loan",
+            "placement-statement"
+          ]
+        },
+        "id": {
+          "description": "Id of the record. Get it from finances_search or finances_query first. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "slot": {
+          "description": "Which file of the record the upload replaces or adds. Leave out with file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "description": "Short label of an added file, made part of its file name. Only for a slot that adds files.",
+          "type": "string",
+          "minLength": 1
+        },
+        "file": {
+          "description": "Name of a fixed file of the site to replace. Leave out entity, id and slot with it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentType": {
+          "type": "string",
+          "enum": [
+            "image/png",
+            "image/jpeg",
+            "image/webp",
+            "application/pdf"
+          ],
+          "description": "Type of the file you will send. The real content must match it."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 33554432,
+          "description": "Size of the file in bytes, at most 33554432 (32 MiB)."
+        }
+      },
+      "required": [
+        "contentType",
+        "size"
+      ],
+      "additionalProperties": false
+    },
+    "annotations": {
+      "destructiveHint": true
+    }
+  }
+]

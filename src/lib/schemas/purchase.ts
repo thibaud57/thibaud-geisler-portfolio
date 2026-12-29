@@ -2,10 +2,12 @@ import { z } from "zod"
 
 import { PurchaseCategory, PurchaseVatKind } from "@/generated/prisma/browser"
 import { PROFESSIONAL_SHARE_RANGE, vatAmountIssue } from "@/lib/comptabilite/purchases"
+import { expenseIdSchema } from "@/lib/ids"
 import {
   notesField,
   optionalDateField,
   optionalEuroCentsField,
+  optionalId,
   optionalTextField,
   requiredDateField,
 } from "@/lib/schemas/fields"
@@ -28,6 +30,7 @@ const purchaseFields = z.object({
   label: z.string().trim().min(1, "L'objet est requis"),
   supplier: z.string().trim().min(1, "Le fournisseur est requis"),
   invoiceNumber: optionalTextField,
+  expenseId: optionalId(expenseIdSchema),
   category: z.enum(PurchaseCategory, { error: "Choisissez une catégorie" }),
   vatKind: z.enum(PurchaseVatKind, { error: "Choisissez le type de TVA" }),
   htCents: optionalEuroCentsField(HT_MESSAGE).pipe(z.number({ error: HT_MESSAGE })),

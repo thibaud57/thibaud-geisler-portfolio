@@ -5,7 +5,7 @@ import { TriangleAlert } from "lucide-react"
 export function WarningLabel({ children }: { children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-warning">
-      <TriangleAlert aria-hidden className="size-4" />
+      <TriangleAlert aria-hidden className="size-4 shrink-0" />
       {children}
     </span>
   )

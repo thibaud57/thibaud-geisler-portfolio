@@ -1,5 +1,8 @@
 export const LABEL_CLASS = "text-sm font-medium tracking-[0.25em] text-muted-foreground uppercase"
 
+// Titre d'une section de l'admin, hors card.
+export const SECTION_TITLE_CLASS = "font-sans text-lg font-semibold tracking-tight"
+
 // Lien dans du texte courant : soulignement permanent mais léger, plein au survol. Il doit se
 // repérer sans la couleur (WCAG 1.4.1, le vert sombre ne contraste pas assez avec le texte),
 // et un trait plein sur chaque lien d'une liste se lisait comme une erreur.

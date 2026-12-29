@@ -20,7 +20,7 @@ export interface ActionEvents {
 }
 
 export const MISSING_COMPANY = {
-  text: "Cette entreprise n'existe plus, recharge la page",
+  text: "Cette entreprise n'existe plus, rechargez la page",
   code: "company_not_found",
 } as const
 
@@ -30,12 +30,12 @@ export const MISSING_PERSON = {
 } as const
 
 export const MISSING_REFERRER = {
-  text: "Cet apporteur n'existe plus, recharge la page",
+  text: "Cet apporteur n'existe plus, rechargez la page",
   code: "referrer_not_found",
 } as const
 
 export const MISSING_TAG = {
-  text: "Un des tags n'existe plus, recharge la page",
+  text: "Un des tags n'existe plus, rechargez la page",
   code: "tag_not_found",
 } as const
 

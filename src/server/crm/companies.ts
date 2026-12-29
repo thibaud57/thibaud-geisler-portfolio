@@ -436,9 +436,17 @@ export async function setCompanyLogo(
   return ok({ id, slug: previous.slug, removedFiles })
 }
 
-type CompanyCauses = Pick<
+export type CompanyCauses = Pick<
   CompanyDeletionFacts,
-  "opportunities" | "projects" | "contractDocuments" | "phases" | "invoices"
+  | "opportunities"
+  | "projects"
+  | "contractDocuments"
+  | "phases"
+  | "invoices"
+  | "expenses"
+  | "loans"
+  | "placements"
+  | "bankAccounts"
 >
 
 export type CompanyDeleteError =
@@ -455,30 +463,34 @@ export interface CompanyDeleted {
   readonly removedFiles: readonly string[]
 }
 
-const companyInUse = ({
+// Seul tri des causes parmi les faits lus : une cause de plus casse ici au typage.
+const causesOf = ({
   opportunities,
   projects,
   contractDocuments,
   phases,
   invoices,
-}: CompanyCauses) =>
-  fail({
-    code: "company_in_use" as const,
-    opportunities,
-    projects,
-    contractDocuments,
-    phases,
-    invoices,
-  })
+  expenses,
+  loans,
+  placements,
+  bankAccounts,
+}: CompanyDeletionFacts): CompanyCauses => ({
+  opportunities,
+  projects,
+  contractDocuments,
+  phases,
+  invoices,
+  expenses,
+  loans,
+  placements,
+  bankAccounts,
+})
 
-const isHeld = (causes: CompanyCauses): boolean =>
-  [
-    causes.opportunities,
-    causes.projects,
-    causes.contractDocuments,
-    causes.phases,
-    causes.invoices,
-  ].some((held) => held.length > 0)
+const companyInUse = (facts: CompanyDeletionFacts) =>
+  fail({ code: "company_in_use" as const, ...causesOf(facts) })
+
+const isHeld = (facts: CompanyDeletionFacts): boolean =>
+  Object.values(causesOf(facts)).some((held) => held.length > 0)
 
 // Les signaux et les runs partent par cascade : leurs identifiants se lisent avant la suppression, pour que l'appelant les nomme.
 // L'entité légale part avec l'entreprise, sauf si elle sert aux pages légales (éditeur, sous-traitant) : sa suppression les emporterait par cascade.

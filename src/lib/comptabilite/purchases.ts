@@ -129,6 +129,7 @@ export const PURCHASE_FIELD_LABELS = {
   label: "Objet",
   supplier: "Fournisseur",
   invoiceNumber: "N° de facture",
+  budgetLine: "Ligne du budget",
   category: "Catégorie",
   professionalShare: "Part professionnelle (%)",
   // En lecture, la valeur porte elle-même son unité.

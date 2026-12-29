@@ -8,9 +8,12 @@ import {
   contractDocumentKey,
   declarationFileKey,
   invoiceFileKey,
+  isAdminAssetKey,
   isGuardedAssetKey,
   isOverwritableAssetKey,
   isProjectAssetKey,
+  loanDocumentKey,
+  placementReportKey,
   projectAssetFolder,
   purchaseFileKey,
   storedFolderOf,
@@ -80,6 +83,33 @@ describe("purchase keys", () => {
     expect(isGuardedAssetKey(key)).toBe(true)
     expect(validateAssetPath(key.split("/")).ok).toBe(true)
     expect(storedFolderOf(key)).toMatchObject({ domain: "Comptabilité", label: "Achats" })
+  })
+})
+
+describe("finance file keys", () => {
+  it.each([
+    {
+      files: "loan documents",
+      keyOf: loanDocumentKey,
+      expected: "freelance/finances/dettes/0192f3a0-eeee-7000-8000-000000000007.pdf",
+      id: "0192f3a0-eeee-7000-8000-000000000007",
+      label: "Documents de prêt",
+    },
+    {
+      files: "placement reports",
+      keyOf: placementReportKey,
+      expected: "freelance/finances/placements/0192f3a0-ffff-7000-8000-000000000008.pdf",
+      id: "0192f3a0-ffff-7000-8000-000000000008",
+      label: "Rapports de placement",
+    },
+  ])("keeps $files in the private folder", ({ keyOf, id, expected, label }) => {
+    const key = keyOf(id, "pdf")
+
+    expect(key).toBe(expected)
+    expect(isAdminAssetKey(key)).toBe(true)
+    expect(isGuardedAssetKey(key)).toBe(true)
+    expect(validateAssetPath(key.split("/")).ok).toBe(true)
+    expect(storedFolderOf(key)).toMatchObject({ domain: "Finances", label })
   })
 })
 

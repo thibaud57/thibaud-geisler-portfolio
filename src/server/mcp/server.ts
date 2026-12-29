@@ -9,6 +9,8 @@ import { CRM_ENTITY_NAMES } from "@/server/mcp/crm/registry"
 import { devDomain } from "@/server/mcp/dev/domain"
 import { DEV_ENTITY_NAMES } from "@/server/mcp/dev/registry"
 import { domainToolsOf, type McpDomainConfig } from "@/server/mcp/domain-tools"
+import { financesDomain } from "@/server/mcp/finances/domain"
+import { FINANCES_ENTITY_NAMES } from "@/server/mcp/finances/registry"
 import { missionsDomain } from "@/server/mcp/missions/domain"
 import { MISSIONS_ENTITY_NAMES } from "@/server/mcp/missions/registry"
 import { portfolioDomain } from "@/server/mcp/portfolio/domain"
@@ -50,6 +52,10 @@ const DOMAINS: Record<
   comptabilite: {
     instructions: `Accounting of the owner's freelance company, entities: ${COMPTABILITE_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about an invoice, a purchase, an accounting rate or a URSSAF or VAT declaration.${deleteInstructions("comptabilite", comptabiliteDomain)}${uploadInstructions("comptabilite")}`,
     registerTools: domainToolsOf(comptabiliteDomain),
+  },
+  finances: {
+    instructions: `Personal and professional finances of the owner, entities: ${FINANCES_ENTITY_NAMES.join(", ")}. Use these tools when the user asks about a finance record. Create or change only what the owner's proposal names, and never write a login, a code or a full account or contract number.${deleteInstructions("finances", financesDomain)}${uploadInstructions("finances")}`,
+    registerTools: domainToolsOf(financesDomain),
   },
 }
 

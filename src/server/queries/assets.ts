@@ -97,6 +97,8 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
     urssafDeclarations,
     vatDeclarations,
     purchases,
+    loanDocuments,
+    placementReports,
   ] = await Promise.all([
     prisma.project.findMany({
       select: {
@@ -153,6 +155,13 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
     prisma.purchase.findMany({
       where: { fileKey: { not: null } },
       select: { fileKey: true, fileName: true, label: true, supplier: true },
+    }),
+    prisma.loanDocument.findMany({
+      select: { fileKey: true, fileName: true, loan: { select: { name: true } } },
+    }),
+    prisma.placementStatement.findMany({
+      where: { fileKey: { not: null } },
+      select: { fileKey: true, fileName: true, placement: { select: { name: true } } },
     }),
   ])
   const declarations = [
@@ -215,6 +224,19 @@ export async function loadAssetReferences(): Promise<AssetReferences> {
                   name: fileName ?? nameOfAssetKey(fileKey),
                   usage: `Achat ${label} · ${supplier}`,
                 },
+              ] as const,
+            ],
+      ),
+      ...loanDocuments.map(
+        ({ fileKey, fileName, loan }) => [fileKey, { name: fileName, usage: loan.name }] as const,
+      ),
+      ...placementReports.flatMap(({ fileKey, fileName, placement }) =>
+        fileKey === null
+          ? []
+          : [
+              [
+                fileKey,
+                { name: fileName ?? nameOfAssetKey(fileKey), usage: placement.name },
               ] as const,
             ],
       ),

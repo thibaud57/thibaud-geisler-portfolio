@@ -18,6 +18,10 @@ export async function register() {
     // via l'auto-capture Pino de `pinoIntegration`.
     unhandledErrorLogger = logger.child({})
     Sentry.pinoIntegration.untrackLogger(unhandledErrorLogger)
+
+    const { encryptExistingFiles } = await import("./server/assets/encrypt-existing-files")
+    // Sans await : le serveur répond pendant la reprise.
+    void encryptExistingFiles()
   }
 
   if (process.env["NEXT_RUNTIME"] === "edge") await import("../sentry.edge.config")

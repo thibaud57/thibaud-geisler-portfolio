@@ -12,13 +12,14 @@ import {
 } from "@/server/comptabilite/accounting-rates"
 import { dateColumnDay } from "@/server/mcp/day-fields"
 import { defineEntity } from "@/server/mcp/entity-definition"
+import { percentField } from "@/server/mcp/money-fields"
 import { pageOf } from "@/server/mcp/paging"
 import { pageQueryShape } from "@/server/mcp/query-page"
 import { byId, writeRecord, writeTexts } from "@/server/mcp/results"
 import { updateSchemaWithoutDetailsOf } from "@/server/mcp/update-input"
 import { findAccountingRatesForAdmin } from "@/server/queries/comptabilite"
 
-import { percentField } from "../fields"
+import { microCeilingEurosField } from "../fields"
 import { accountingRateView } from "../views"
 
 const entityField = z
@@ -40,6 +41,11 @@ const fieldShape = {
   taxProvisionRate: percentField.describe(
     "Share of the total excluding tax set aside for income tax, in percent (10 for 10 %).",
   ),
+  microCeiling: microCeilingEurosField
+    .nullable()
+    .describe(
+      "Yearly turnover ceiling of the micro-enterprise regime from this day, in whole euros (83600). null: not recorded.",
+    ),
 } as const
 
 const querySchema = z.strictObject({
@@ -50,7 +56,10 @@ const querySchema = z.strictObject({
 
 const createSchema = z.strictObject({
   entity: entityField,
-  data: z.strictObject(fieldShape).describe("Fields of the rate to create, all required."),
+  data: z
+    // `prefault` : un `default` posé sur un codec ou un pipe disparaît du schéma que voit l'agent.
+    .strictObject({ ...fieldShape, microCeiling: fieldShape.microCeiling.prefault(null) })
+    .describe("Fields of the rate to create, all required except microCeiling."),
 })
 
 const updateSchema = updateSchemaWithoutDetailsOf(
@@ -88,13 +97,14 @@ export const accountingRateEntity = defineEntity({
   entity: "accounting-rate",
   docs: {
     fetch:
-      "For an accounting rate: the day it applies from, the contribution rate, whether it is the ACRE rate and the tax provision rate.",
+      "For an accounting rate: the day it applies from, the contribution rate, whether it is the ACRE rate, the tax provision rate and the micro-enterprise ceiling.",
     queryRow:
-      "for an accounting rate (no filter) its id, first day, contribution rate, ACRE flag and tax provision rate",
+      "for an accounting rate (no filter) its id, first day, contribution rate, ACRE flag, tax provision rate and micro-enterprise ceiling",
     querySort: "Rates are sorted by the day they apply from: asc (default) from the oldest.",
     create:
-      "For an accounting rate: validFrom, contributionRate, withAcre and taxProvisionRate are required. A rate applies until the next one: add a new record when it changes, never rewrite the past one. A rate is never deleted.",
-    update: "For an accounting rate: correct a rate that was typed wrong.",
+      "For an accounting rate: validFrom, contributionRate, withAcre and taxProvisionRate are required. microCeiling is optional: record the ceiling of the micro-enterprise regime with the rates. A rate applies until the next one: add a new record when it changes, never rewrite the past one. A rate is never deleted.",
+    update:
+      "For an accounting rate: correct a rate that was typed wrong, or fill in its micro-enterprise ceiling.",
   },
   search: () => Promise.resolve([]),
   async fetch(id) {
@@ -112,13 +122,14 @@ export const accountingRateEntity = defineEntity({
   },
   createSchema,
   create: ({ data }, ctx) => {
-    const { contributionRate, taxProvisionRate, ...input } = data
+    const { contributionRate, taxProvisionRate, microCeiling, ...input } = data
     return writeRecord({
       run: () =>
         createAccountingRate({
           ...input,
           contributionRateBp: contributionRate,
           taxProvisionRateBp: taxProvisionRate,
+          microCeilingCents: microCeiling,
         }),
       ctx,
       texts: WRITES.create,
@@ -130,13 +141,14 @@ export const accountingRateEntity = defineEntity({
   },
   updateSchema,
   update: ({ id, fields = {} }, ctx) => {
-    const { contributionRate, taxProvisionRate, ...patch } = fields
+    const { contributionRate, taxProvisionRate, microCeiling, ...patch } = fields
     return writeRecord({
       run: () =>
         updateAccountingRate(id, {
           ...patch,
           contributionRateBp: contributionRate,
           taxProvisionRateBp: taxProvisionRate,
+          microCeilingCents: microCeiling,
         }),
       ctx,
       texts: WRITES.update,
